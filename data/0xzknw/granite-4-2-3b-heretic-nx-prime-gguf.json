@@ -81,29 +81,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "bartowski/granite-4.2-3b-GGUF · Hugging Face",
-      "url": "https://huggingface.co/bartowski/granite-4.2-3b-GGUF",
-      "snippet": "bartowski / granite-4.2-3b-GGUF like 0 Text Generation GGUF 12 languages granite granite-4.2 reasoning thinking tool-calling ibm conversational License:apache-2.0 Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this model"
-    },
-    {
-      "title": "Granite 4.2 | IBM Granite",
-      "url": "https://www.ibm.com/granite/docs/models/granite4-2",
-      "snippet": "Granite 4.2 is a family of dense reasoning language models available in three sizes: 3B, 8B, and 30B parameters. Granite 4.2 introduces native reasoning (thinking) capabilities, allowing models to perform step-by-step chain-of-thought reasoning before producing final answers."
-    },
-    {
-      "title": "GitHub - ibm-granite/granite-4.2-language-models · GitHub",
-      "url": "https://github.com/ibm-granite/granite-4.2-language-models",
-      "snippet": "The Granite 4.2 familiy features dense decoder-only architectures in three sizes — 3B, 8B, and 30B, with quantized variants per model size. The Granite 4.2 dense models are post-trained on top of Granite 4.1 base models. Please refer to the Granite 4.1 blog for details on the pre-training phase."
-    },
-    {
-      "title": "Granite - IBM",
-      "url": "https://www.ibm.com/granite",
-      "snippet": "Granite 4.2 language models excel at reasoning and agentic tasks, from complex math and code problems to multi-step tool use. This capability allows enterprises to build AI-driven workflows that reason through challenges and act on them with precision, automating complex tasks with confidence."
-    },
-    {
-      "title": "GGUF Model Discovery - Browse & Download AI Models",
-      "url": "https://local-ai-zone.github.io/",
-      "snippet": "Discover and download GGUF format AI models. Browse and direct download thousands of quantized AI models with detailed information, download counts, and direct links."
+      "title": "0xzknw GGUF Models (6) | GraySoft",
+      "url": "http://go/v1/Ad080aqebBzHaxLWJAFdYkRJoKYlSSa17Afi3pIYgJ-y1td3sb9EdWoScTSq7g8ESh0Nb2i1QfK9dVpqOY8yY-XngsH655NX5TfgAsMO3at9Rsr_Ti7e_7QUj67tbEj8QZg59F8usILc3ypSuSLb70tDVt0F2l3bABPjjolD-z1qCZQlx3HwLtN7R0xFIIf_4xmje9by-OgyF_8BDw",
+      "snippet": "0xzknw/Granite-4.2-3B-Heretic-NX-PRIME-GGUF"
     }
   ]
 }

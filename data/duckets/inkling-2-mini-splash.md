@@ -2,95 +2,104 @@
 
 ## Resumen
 
-Inkling-2-Mini-Splash es una build empaquetada para el runtime Splash del modelo multimodal Inkling-2-Mini, desarrollado originalmente por Thinking Machines. El repositorio, publicado por el usuario Duckets, no introduce pesos nuevos: republica la conversion MLX de 4 bits de lmstudio-community (revision del 24 de noviembre de 2026) anadiendo el sidecar `splash-prep.json` que permite a Splash emparejar automaticamente el drafter DFlash2 de Inco AI al cargar el modelo. La arquitectura subyacente es `inkling2_loop`, con 26.388.641.280 parametros totales segun los safetensors del repo, aproximadamente 3.4B activos por token (esquema MoE) y una ventana de contexto de 1.010.000 tokens.
+Inkling-2-Mini-Splash es una compilación lista para Splash del modelo multimodal Inkling-2-Mini, desarrollado originalmente por Thinking Machines. Se trata de un modelo de arquitectura propietaria `inkling2_loop` con 26.388.641.280 parámetros totales y aproximadamente 3.400 millones de parámetros activos, lo que lo sitúa en la categoría de modelos de mezcla de expertos (MoE) de gran tamano pero coste de inferencia reducido. Admite una ventana de contexto de 1.000.000 de tokens y capacidades de visión (pipeline image-text-to-text), lo que lo hace apto para tareas de razonamiento de largo alcance y comprensión de imagenes.
 
-El modelo resuelve el problema de servir un modelo multimodal de contexto ultralargo en hardware Apple Silicon sin necesidad de empaquetados propietarios: Splash moderno (>= 1.3.1) sirve checkpoints MLX directamente, y esta build esta adaptada para LM Studio y la CLI de Splash. Es relevante porque combina vision, contexto de un millon de tokens y decodificacion especulativa (via el drafter DFlash2) en un unico artefacto listo para produccion local.
+Este repositorio concreto, publicado por el usuario Duckets, no es una conversión propia desde cero, sino una republicación del checkpoint MLX de 4 bits de lmstudio-community (revisión `af9152e5`, del 24 de noviembre de 2026), empaquetado en el formato que aceptan Splash y LM Studio. La diferencia clave frente al repositorio MLX plano es el sidecar `splash-prep.json`, que permite a Splash emparejar automáticamente el modelo borrador DFlash2 (`incoai/Inkling-2-Mini-DFlash2`) para decodificación especulativa al cargar.
 
-La licencia es Apache-2.0, heredada del modelo fuente, y el idioma declarado es unicamente ingles. El checkpoint ocupa 17.3 GB en disco en cuantizacion NVFP4 de 4 bits con grupo de 16.
+Su relevancia actual radica en la combinación de contexto extremo (1M tokens), visión y un perfil de inferencia eficiente gracias a los pocos parámetros activos, todo bajo licencia Apache-2.0. El autor reporta 99,5 tok/s de decodificación en un Apple M5 Max con 128 GB, frente a los 86 tok/s de una conversión local equivalente, lo que justifica la elección del build de LM Studio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `inkling2_loop` (transformer con bucle, MoE; detalles internos no disponibles) |
-| Parametros totales | 26.388.641.280 (~26B) |
-| Parametros activos | ~3.4B por token (segun model card) |
-| Longitud de contexto | 1.010.000 tokens |
-| Tipos de cuantizacion | MLX 4-bit NVFP4, group size 16 |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | inkling2_loop (MoE, segun parametros activos) |
+| Parametros totales | 26.388.641.280 |
+| Parametros activos | ~3.400 millones |
+| Longitud de contexto | 1.000.000 tokens (1.010.000 verificados) |
+| Tipos de cuantizacion | 4 bits (NVFP4, group size 16) |
+| Idiomas soportados | en |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), layout compatible con Splash y LM Studio |
-| Tamano del repo | 17.3 GB |
-| Pipeline | image-text-to-text |
+| Formato de pesos | safetensors (MLX, 4-bit), sidecar splash-prep.json |
+| Tamano del repositorio | 34,6 GB |
 | Libreria | mlx |
+| Pipeline | image-text-to-text |
+| Modelo base | thinkingmachines/Inkling-2-Mini |
+| Modelo borrador | incoai/Inkling-2-Mini-DFlash2 (emparejado automaticamente) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es `inkling2_loop`, un diseno propietario de Thinking Machines del que la informacion disponible solo indica que combina un esquema de mezcla de expertos (26B totales, ~3.4B activos) con un mecanismo de bucle interno y capacidad de vision (procesa entradas image-text-to-text). No se dispone de detalles sobre el numero de capas, dimension del hidden state, numero de expertos, mecanismo de atencion ni estrategia de contexto largo mas alla de la ventana de 1.010.000 tokens.
+La arquitectura es `inkling2_loop`, una variante de mezcla de expertos con 26.388 millones de parámetros totales y aproximadamente 3.400 millones activos por token, lo que reduce el coste computacional de cada paso de decodificación manteniendo una capacidad de representación propia de un modelo mucho mayor. El modelo incorpora un codificador visual para el procesamiento de entradas image-text-to-text y está disenado para razonamiento de largo alcance con una ventana de contexto de 1.000.000 de tokens. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-Tampoco hay informacion publica en los datos proporcionados sobre el corpus de entrenamiento (numero de tokens, composicion, proporciones de codigo, matematicas o multimodalidad) ni sobre si se aplicaron fases de RLHF, DPO o similar. La innovacion tecnica documentada en este repositorio no esta en los pesos sino en el empaquetado: el sidecar `splash-prep.json` registra el emparejamiento de familia para que Splash cargue automaticamente el drafter `incoai/Inkling-2-Mini-DFlash2`, habilitando decodificacion especulativa. En la verificacion del autor en un M5 Max con 128 GB, Splash 1.7.3 alcanza ~97 tok/s de decodificacion con el contexto completo de 1.010.000 tokens.
+La innovación operativa de esta compilación es la integración con Splash (versión ≥ 1.3.1), que sirve checkpoints MLX directamente y empareja en tiempo de carga el modelo borrador DFlash2 para decodificación especulativa. El autor seleccionó el build de LM Studio frente a una conversión local tras una prueba comparativa: 99,5 tok/s frente a 86 tok/s de decodificación en la misma máquina y batería de pruebas. El checkpoint usa cuantización NVFP4 de 4 bits con grupo de tamano 16, lo que reduce el peso a 34,6 GB en disco.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento aritmetico basico: verificado por el autor con 17 x 23 = 391 y raiz cuadrada de 169 = 13.
-- Vision: identificacion correcta de una imagen de color solido en la prueba del autor; pipeline image-text-to-text.
-- Contexto ultralargo de hasta 1.010.000 tokens, adecuado para documentos extensos o sesiones prolongadas.
-- Decodificacion especulativa via drafter DFlash2 emparejado automaticamente por Splash.
-- Compatibilidad con LM Studio (runtime Splash o motor MLX) y con la CLI `splash serve`.
-- Soporte de tool calling, function calling, agentes multi-paso o modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento multi-paso con trazas de razonamiento extensas (el autor menciona trazas largas de reasoning).
+- Razonamiento aritmético y matemático básico: verificado con 17 × 23 = 391 y √169 = 13.
+- Comprensión de imagenes: verificado con imagenes solidas rojo, azul y verde identificadas correctamente.
+- Procesamiento image-text-to-text (pipeline declarado).
+- Contexto de 1.000.000 de tokens para documentos y conversaciones de gran longitud.
+- Decodificación especulativa mediante el borrador DFlash2 emparejado automáticamente.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y multi-step reasoning: no confirmadas explícitamente en la información proporcionada.
+- Capacidades multilingües: solo inglés (`en`) declarado.
+- Capacidad especial: thinking mode implícito en las trazas de razonamiento; no se detalla el formato.
 
 ## Casos de uso
 
-- Analisis de repositorios completos: con 1.010.000 tokens de contexto, el modelo puede ingerir un arbol de codigo extenso y responder preguntas transversales sobre arquitectura, dependencias o deuda tecnica sin trocear el contenido.
-- Revision de documentacion corporativa: procesar manuales, contratos o normativas de cientos de miles de tokens en una sola pasada para extraer clausulas, resumir secciones o responder consultas con referencias cruzadas.
-- Asistentes conversacionales locales en Apple Silicon: servir el modelo con Splash o LM Studio en un Mac equipado (verificado en M5 Max de 128 GB) para conversaciones multi-turno que retienen historial muy largo.
-- Descripcion y clasificacion de imagenes: usar el pipeline image-text-to-text para etiquetar capturas, describir diagramas o extraer informacion de imagenes dentro de un flujo documental.
-- Prototipado de agentes con decodificacion especulativa: el emparejamiento automatico con DFlash2 reduce la latencia de decodificacion (~97 tok/s en la prueba del autor), lo que resulta util en bucles de agente donde se generan muchas respuestas cortas.
-- Evaluacion comparativa de arquitecturas MoE con bucle: investigadores pueden cargar el checkpoint en MLX para estudiar el comportamiento de `inkling2_loop` frente a transformers convencionales con presupuesto de computo similar.
-- Despliegue offline en estaciones de trabajo: al ser un artefacto local de 17.3 GB con licencia Apache-2.0, encaja en entornos sin conectividad o con requisitos de soberania de datos.
+- Análisis de documentos extensos: con 1.000.000 de tokens de contexto, el modelo puede ingerir libros completos, expedientes o bases de código y responder preguntas que requieran cruzar información distribuida a lo largo de cientos de miles de tokens, sin necesidad de fragmentación ni recuperación externa.
+- Asistencia sobre imagenes y texto combinados: al ser image-text-to-text, sirve para tareas de descripción, extracción de información o respuesta a preguntas sobre capturas, diagramas o fotografías, integrándose en flujos donde el usuario adjunta una imagen y consulta en lenguaje natural.
+- Razonamiento matemático y verificación: adecuado para resolver y comprobar operaciones paso a paso, como demuestran las pruebas aritméticas del autor, en entornos educativos o de validación de cálculos.
+- Despliegue local en estaciones de trabajo Apple Silicon: gracias al formato MLX y a la cuantización de 4 bits (34,6 GB), puede ejecutarse en un Mac con 128 GB de memoria unificada, lo que permite prototipado y uso privado sin GPU dedicada ni servicios en la nube.
+- Servicio de inferencia de alto rendimiento con Splash: mediante `splash serve --model Duckets/Inkling-2-Mini-Splash` se obtiene decodificación especulativa a ~99,5 tok/s, útil para aplicaciones interactivas que exigen baja latencia y contexto largo.
+- Integración en LM Studio: el repositorio se puede colocar en el directorio de modelos y cargar con el runtime de Splash o el motor MLX, lo que facilita a desarrolladores probar el modelo en un entorno de escritorio con interfaz gráfica antes de llevarlo a producción.
+- Procesamiento de conversaciones multi-turno largas: el contexto de 1M tokens permite mantener historiales de chat muy extensos con coherencia, útil en atención al cliente o asistentes personales que acumulan mucho contexto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento reportados por el autor son de velocidad y verificaciones funcionales:
 
-El unico dato de rendimiento documentado es la velocidad de decodificacion medida por el autor: aproximadamente 97 tok/s con Splash 1.7.3 en un M5 Max de 128 GB, con el contexto completo de 1.010.000 tokens.
+| Metrica | Valor | Entorno |
+|---|---|---|
+| Decodificacion (Splash 1.7.3) | ~99,5 tok/s | M5 Max, 128 GB, contexto 1.010.000 tokens |
+| Decodificacion (conversion local comparable) | 86 tok/s | Misma maquina y bateria |
+| Verificacion aritmetica | 17 × 23 = 391; √169 = 13 | M5 Max, 128 GB |
+| Verificacion de vision | Imagenes solidas rojo/azul/verde identificadas | M5 Max, 128 GB |
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: el repo pesa 17.3 GB en 4-bit, por lo que se necesita al menos ~20 GB de memoria unificada para cargar los pesos, mas overhead de KV cache y del drafter DFlash2.
-- Con contexto completo de 1.010.000 tokens, el consumo de KV cache crece de forma significativa; la configuracion verificada es de 128 GB de memoria unificada.
-- GPU recomendadas: Apple Silicon de gama alta (M5 Max verificado por el autor); no hay datos de despliegue en A100, H100 o RTX 4090, ya que el formato es MLX y esta orientado a macOS.
-- Cabe en GPU consumer Apple Silicon con memoria suficiente; no aplica a GPU NVIDIA consumer en este formato.
-- Opciones de despliegue: Splash (>= 1.3.1) via `splash serve --model Duckets/Inkling-2-Mini-Splash`, LM Studio (runtime Splash o motor MLX). vLLM, llama.cpp, Ollama y TGI no estan soportados por este artefacto segun la informacion disponible.
-- Latencia y throughput: ~97 tok/s de decodificacion en M5 Max de 128 GB con Splash 1.7.3 y contexto completo.
+- VRAM/memoria estimada: el checkpoint de 4 bits ocupa 34,6 GB en disco; en inferencia se necesita espacio adicional para el contexto KV, que con 1M tokens puede ser considerable. Una estimación conservadora exige al menos 48-64 GB de memoria unificada o VRAM para contexto moderado, y más para aprovechar la ventana completa.
+- GPU recomendadas: el formato es MLX, orientado a Apple Silicon; el autor lo verifica en un M5 Max con 128 GB. Para GPU NVIDIA no se proporcionan instrucciones ni conversiones en este repositorio.
+- Cabe en consumer GPU: no hay datos para GPUs de consumo tipo RTX 4090 (24 GB), que no podrían alojar el checkpoint de 34,6 GB sin cuantización adicional no disponible. En Apple Silicon, sí cabe en configuraciones de 64 GB o superiores, con 128 GB recomendado para contexto largo.
+- Opciones de despliegue: Splash CLI (`splash serve --model Duckets/Inkling-2-Mini-Splash`), LM Studio (runtime Splash o motor MLX). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~99,5 tok/s de decodificación en M5 Max con 128 GB y contexto completo, segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-Splash (esta ficha) | ~26B totales / ~3.4B activos | 1.010.000 | MLX 4-bit NVFP4 | Apache-2.0 | Build para Splash con drafter DFlash2 |
-| thinkingmachines/Inkling-2-Mini | ~26B totales / ~3.4B activos | 1.010.000 | no disponible | no disponible | Modelo base original |
-| lmstudio-community/Inkling-2-Mini-MLX-4bit | ~26B totales / ~3.4B activos | 1.010.000 | MLX 4-bit | no disponible | Conversion base republicada aqui |
-| Duckets/Inkling-2-Mini-MLX-4bit | ~26B totales / ~3.4B activos | 1.010.000 | MLX 4-bit | Apache-2.0 | Variante MLX sin sidecar de Splash |
+No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la información proporcionada para establecer una comparación rigurosa. La siguiente tabla recoge únicamente los datos disponibles del modelo y marca como no disponible lo que no se conoce:
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento cualitativo con alternativas de la misma categoria.
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-Splash | 26,4B | ~3,4B | 1M | Apache-2.0 | MLX 4-bit |
+| thinkingmachines/Inkling-2-Mini (base) | 26,4B (presumible) | ~3,4B (presumible) | 1M (presumible) | Apache-2.0 (presumible) | no disponible |
+| lmstudio-community/Inkling-2-Mini-MLX-4bit | 26,4B (presumible) | ~3,4B (presumible) | 1M (presumible) | Apache-2.0 (presumible) | MLX 4-bit |
+| Alternativas de otros fabricantes | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles de forma declarada; el rendimiento en castellano u otros idiomas no esta verificado.
-- Riesgo de alucinacion inherente a los modelos generativos; no hay evaluaciones publicadas de fidelidad factual.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- El modelo esta empaquetado exclusivamente para MLX y Splash/LM Studio en Apple Silicon; no es portable a stacks CUDA sin reconversion.
-- El rendimiento de ~97 tok/s y las pruebas de razonamiento y vision son verificaciones del autor en un unico equipo (M5 Max, 128 GB) y no constituyen una evaluacion independiente.
-- El uso del contexto completo de 1M tokens exige memoria unificada muy alta; en configuraciones menores habra que truncar contexto.
-- Aunque la licencia es Apache-2.0, conviene verificar los terminos del modelo base original y de la conversion de lmstudio-community antes de un uso comercial.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validacion de la comunidad sobre esta build concreta.
+- Idioma: solo se declara inglés (`en`); el rendimiento en castellano u otros idiomas no está garantizado ni documentado.
+- Sesgos: no se documenta ninguna evaluación de sesgos en la información disponible; como modelo entrenado con datos web, es probable que herede sesgos de esos corpus, pero no hay evidencia concreta en la ficha.
+- Alucinación: no se reportan tasas de alucinación ni evaluaciones de fiabilidad; el autor advierte que las trazas de razonamiento largas pueden entrar en bucles repetitivos en entornos de chat, y recomienda un repeat penalty de ~1,2 para estabilizarlas.
+- Contexto: aunque la ventana es de 1M tokens, el coste de memoria del KV cache a esa longitud es elevado y puede limitar el despliegue en hardware modesto.
+- Licencia: Apache-2.0 permite uso comercial, pero al ser una republicación conviene conservar la atribución a Thinking Machines, LM Studio e Inco AI, tal como indica el autor.
+- Producción: el repositorio está orientado a MLX y Apple Silicon; no hay soporte documentado para GPUs NVIDIA ni para servidores de inferencia convencionales, lo que restringe su uso en infraestructura de datacenter estándar.
+- Dependencia de Splash: el emparejamiento automático del borrador DFlash2 requiere Splash ≥ 1.3.1; versiones anteriores no pueden servir este formato.
+- Madurez: el repositorio tiene 0 likes y 798 descargas, y fue creado y actualizado en noviembre de 2026; es una compilación de terceros, no oficial del creador del modelo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Duckets/Inkling-2-Mini-Splash
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Conversion MLX de lmstudio-community: https://huggingface.co/lmstudio-community/Inkling-2-Mini-MLX-4bit
-- Variante MLX del mismo autor: https://huggingface.co/Duckets/Inkling-2-Mini-MLX-4bit
-- Drafter DFlash2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
+- Build MLX de LM Studio: https://huggingface.co/lmstudio-community/Inkling-2-Mini-MLX-4bit
+- Repositorio MLX plano del mismo autor: https://huggingface.co/Duckets/Inkling-2-Mini-MLX-4bit
+- Modelo borrador DFlash2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2

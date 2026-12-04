@@ -2,104 +2,100 @@
 
 ## Resumen
 
-Aphelion-Judge-3.8B es un modelo especializado en la verificación de fundamentación (groundedness) y detección de alucinaciones en pipelines de generación aumentada por recuperación (RAG). Lo desarrolla el usuario knss12 y parte de `microsoft/Phi-3.5-mini-instruct` como modelo base. Su función no es generar texto libre, sino auditar respuestas generadas por otros modelos contra los documentos de contexto recuperados y emitir un veredicto determinista en JSON con dos campos: `reason` (una frase atómica de auditoría) y `grounded` (booleano).
+Aphelion-Judge-3.8B es un modelo especializado en la verificacion de groundedness y deteccion de alucinaciones en sistemas RAG (Retrieval-Augmented Generation). Lo desarrolla el autor independiente knss12 y se construye como un fine-tuning de microsoft/Phi-3.5-mini-instruct mediante QLoRA de 4 bits, con pesos fusionados a FP16. Su funcion concreta es auditar respuestas generadas por IA contra documentos de contexto recuperados, emitiendo un veredicto JSON deterministico con un campo de razon y un booleano de groundedness.
 
-La propuesta técnica central es el uso de Micro-Chain-of-Thought: el modelo genera una breve justificación antes de emitir el veredicto booleano, lo que según el autor eleva el F1 fuera de distribución de 0,562 a 0,741 (+17,9 puntos) frente a un baseline que responde directamente en JSON. El modelo tiene 3.821.079.552 parámetros en una arquitectura transformer densa decoder-only con 32 bloques, dimensión oculta 3072 y atención con LongRoPE hasta 131.072 tokens.
+La propuesta tecnica se apoya en una supervision de Micro-Chain-of-Thought: el modelo genera una unica frase de auditoria atomica antes de emitir el veredicto booleano, lo que segun el autor eleva el F1 fuera de distribucion en 20,5 puntos frente a una linea base de JSON directo. Con 3.821 millones de parametros y contexto nativo de 131.072 tokens via LongRoPE, esta disenado para desplegarse en GPU de consumo o incluso en CPU y navegador mediante cuantizacion GGUF Q4_K_M.
 
-Es relevante porque aborda un problema concreto de producción en sistemas RAG: distinguir si una afirmación está respaldada por el contexto recuperado. Al ser un modelo de 3,8B, cabe en GPUs de consumo y ofrece latencias de alrededor de 2,7 segundos en mediana para la variante Micro-CoT, con un 99,79 % de cumplimiento estricto de JSON según las métricas declaradas por el autor.
+Es relevante ahora porque ofrece una alternativa compacta y de baja latencia a los grandes modelos juez (7B-70B), orientada especificamente a tareas de entailment contextual cerrado en pipelines RAG de produccion, con licencia MIT y un benchmark de evaluacion congelado y auditable publicamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso decoder-only (base: microsoft/Phi-3.5-mini-instruct) |
+| Arquitectura | Transformer causal decoder-only denso (base Phi-3.5-mini-instruct) |
 | Parametros totales | 3.821.079.552 (~3,82B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 131.072 tokens (LongRoPE, `max_position_embeddings`) |
-| Tipos de cuantizacion | FP16 (safetensors) y Q4_K_M (GGUF); entrenamiento con QLoRA 4-bit NF4 |
-| Idiomas soportados | en |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 131.072 tokens (LongRoPE) |
+| Tipos de cuantizacion | FP16 (safetensors) y Q4_K_M (GGUF); entrenamiento en QLoRA 4-bit NF4 |
+| Idiomas soportados | ingles |
 | Licencia | MIT |
-| Formato de pesos | safetensors, GGUF |
-| Profundidad y anchura | 32 bloques, `d_model = 3072`, MLP SwiGLU con dimension intermedia 8192 |
-| Atencion | 32 cabezas, LongRoPE, pre-normalizacion RMSNorm |
-| Metodo de adaptacion | QLoRA 4-bit NF4 (rank 16, alpha 32) fusionado en pesos FP16 |
+| Formato de pesos | safetensors (FP16) y GGUF (Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal denso heredado de Phi-3.5-mini-instruct, con 32 bloques, dimensión oculta de 3072, MLP SwiGLU de dimensión intermedia 8192, 32 cabezas de atención, RMSNorm como pre-normalización y codificación posicional LongRoPE que extiende el contexto hasta 131.072 tokens. La adaptación se realizó mediante QLoRA en 4 bits NF4 con rank 16 y alpha 32, aplicada sobre las proyecciones `qkv_proj`, `o_proj`, `gate_up_proj` y `down_proj`, y posteriormente fusionada matemáticamente en pesos FP16 independientes (`W_merged = W_0 + (alpha / r) * B @ A`).
+El backbone es un transformer causal denso de 32 bloques, dimension oculta d_model = 3072, MLP SwiGLU con dimension intermedia 8192, 32 cabezas de atencion, normalizacion RMSNorm y codificacion posicional LongRoPE con max_position_embeddings de 131.072 tokens. La adaptacion se realizo mediante QLoRA de 4 bits NF4 con rank 16, lora_alpha 32 y dropout 0,05, aplicado sobre qkv_proj, o_proj, gate_up_proj y down_proj; los adaptadores se fusionaron matematicamente a FP16 mediante W_merged = W_0 + (alpha / r) * B @ A.
 
-La innovación destacable es el Micro-CoT: en lugar de predecir el booleano inmediatamente después del contexto, el modelo genera primero una frase de auditoría atómica y después el veredicto. Según el autor, esto proporciona memoria de trabajo explícita y mejora el F1 OOD en 17,9 puntos manteniendo la salida compacta (unos 40 tokens frente a más de 130 en jueces verbosos). Además, la plantilla de chat incorpora un system prompt por defecto que impone conocimiento externo cero, descomposición atómica de afirmaciones y tratamiento de la incertidumbre como no fundamentada (`false`). No se especifican en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset.
+El entrenamiento emplea supervision de Micro-Chain-of-Thought sobre el dataset wandb/RAGTruth-processed: el modelo aprende a emitir una frase de auditoria atomica (campo reason) antes del veredicto booleano (campo grounded). El chat_template del tokenizer incorpora un system prompt por defecto que impone conocimiento externo cero, descomposicion atomica de afirmaciones y tratamiento de la incertidumbre como no fundamentado (false). No se documentan en la informacion disponible el numero exacto de tokens de entrenamiento ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Verificación de fundamentación RAG: compara una respuesta con los documentos de contexto recuperados y determina si está respaldada.
-- Detección de alucinaciones: identifica afirmaciones no sustentadas por el contexto.
-- Salida JSON determinista con los campos `reason` y `grounded`.
-- Razonamiento Micro-CoT: genera una justificación breve antes del veredicto booleano.
-- Cumplimiento estricto de formato JSON (99,79 % declarado en el benchmark OOD).
-- Procesamiento de contextos largos gracias a la ventana de 131.072 tokens.
-- Modo cascada: puede combinarse con un baseline directo (`Exp-01 -> Aphelion-Judge`) para mejorar el recall.
-- Despliegue en `transformers`, `vLLM` y `llama.cpp`/`Ollama` con comportamiento consistente.
-- Capacidad multilingüe: no disponible (solo inglés declarado).
-- Tool calling / function calling: no disponible en la información.
-- Visión o audio: no disponible.
+- Verificacion de groundedness: clasifica si una respuesta esta respaldada por el contexto recuperado, con salida booleana.
+- Deteccion de alucinaciones: identifica afirmaciones no soportadas por los documentos de contexto.
+- Razonamiento Micro-CoT: genera una frase de auditoria atomica antes del veredicto, actuando como memoria de trabajo explicita.
+- Salida JSON determinista: emite un objeto con campos reason y grounded, con 100% de cumplimiento JSON estricto en FP16.
+- Modo de decodificacion determinista: contrato de decodificacion con temperature=0.0, do_sample=False y max_new_tokens=96.
+- Soporte de contexto largo: hasta 131.072 tokens para pasajes extensos.
+- Capacidades multilingues: solo ingles.
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Auditoría de respuestas en pipelines RAG: integrar el modelo como paso de validación posterior a la generación; recibe contexto, pregunta y respuesta, y devuelve un veredicto JSON que el orquestador puede usar para bloquear o marcar respuestas no fundamentadas.
-- Filtrado de alucinaciones en atención al cliente: verificar cada respuesta generada contra la base de conocimiento antes de enviarla al usuario, aprovechando la ventana de 131K tokens para incluir documentos largos completos.
-- Evaluación automática de sistemas de QA: usar el modelo como juez en procesos de evaluación continua de otros LLM, con salida estructurada fácil de agregar en métricas de precisión y recall.
-- Moderación de contenido generado en producción: ejecutar el verificador como guardarraíl en cascada (primero un clasificador rápido y después Aphelion-Judge) para equilibrar latencia y recall, según el esquema `Exp-01 -> Aphelion-Judge`.
-- Generación de conjuntos de datos de entrenamiento: etiquetar pares contexto-respuesta como fundamentados o no fundamentados para construir datasets de ajuste fino o de evaluación.
-- Despliegue en el borde o en hardware de consumo: al ser un modelo de 3,8B con GGUF Q4_K_M, puede ejecutarse en CPU o en GPU de gama media para verificaciones locales sin depender de la nube.
-- Investigación sobre groundedness: servir como línea base reproducible para estudiar técnicas de verificación de hechos en sistemas RAG.
+- Auditoria de pipelines RAG en produccion: el modelo recibe la respuesta generada y el contexto recuperado, y emite un veredicto grounded/no grounded que puede filtrar respuestas antes de mostrarlas al usuario; su latencia p50 de ~2 s en GPU lo hace viable en linea.
+- Guardarraíl de alucinaciones en atencion al cliente: se intercala entre el generador y el usuario final para bloquear respuestas no respaldadas por la base documental, aprovechando el 79,6% de recall en la clase FAIL.
+- Evaluacion automatica de calidad de datasets: se usa como juez para etiquetar pares contexto-respuesta a gran escala, con salida JSON parseable y determinista que facilita el postprocesado.
+- Despliegue en edge o navegador: la variante GGUF Q4_K_M (~2,40 GB) permite ejecutar la verificacion en CPU o via WebAssembly (demo wllama), util para entornos sin GPU.
+- Moderacion de contenido generado en asistentes documentales: valida que las citas y afirmaciones de un asistente sobre manuales o contratos esten efectivamente contenidas en los fragmentos recuperados.
+- Control de calidad en generacion aumentada sobre normativa: en dominios regulados donde una afirmacion no fundamentada tiene coste alto, el modelo actua como segunda pasada de verificacion antes de la publicacion.
+- Integracion en pipelines de CI/CD de evaluacion: el SDK del repositorio GitHub permite ejecutar el juez sobre conjuntos de prueba congelados para detectar regresiones de groundedness entre versiones del generador.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el benchmark OOD `test_ood_pure` (n=468). Las métricas del model-index no están verificadas de forma independiente.
+Resultados declarados por el autor sobre el benchmark congelado Aphelion Frozen OOD RAG Benchmark (test_ood_pure, n=468; 218 soportadas / 250 no soportadas), con clase positiva FAIL (grounded == false):
 
-| Modelo / Variante | Params | JSON estricto | F1 OOD (FAIL) | Precision | Recall | Tokens salida medios | Latencia p50 |
-|---|---|---|---|---|---|---|---|
-| Phi-3.5-mini Zero-Shot | 3,82B | 0,00 % | 0,652 | — | — | — | 1740,0 ms |
-| Flow-Judge-v0.1 | 3,82B | — | 0,752 | — | — | ~130+ | 5858,0 ms |
-| Exp-01: baseline Direct-JSON | 3,82B | 96,37 % | 0,562 | 0,872 | 0,415 | 7,33 | 645,6 ms |
-| Aphelion-Judge-3.8B (Micro-CoT) | 3,82B | 99,79 % | 0,741 | 0,752 | 0,731 | 40,31 | 2753,3 ms |
-| Cascada (Exp-01 -> Aphelion-Judge) | 3,82B | 99,79 % | 0,744 | 0,749 | 0,740 | 36,53 | 3435,8 ms |
+| Release | Strict JSON | OOD F1 (FAIL) | Precision (FAIL) | Recall (FAIL) | Accuracy | Tokens salida | Latencia p50 | Latencia p95 |
+|---|---|---|---|---|---|---|---|---|
+| FP16 safetensors (GPU) | 100,0% | 0,7669 | 0,7398 | 0,7960 | 74,15% | 42,86 | 1.994,3 ms | 3.138,4 ms |
+| Q4_K_M GGUF (CPU) | 99,57% | 0,7686 | 0,7538 | 0,7840 | 74,79% | 42,68 | 16.481,3 ms | 62.077,3 ms |
+
+Delta de fidelidad de cuantizacion FP16 a Q4_K_M: +0,0017 en OOD F1, practicamente sin degradacion. El autor reporta ademas que la linea base Direct-JSON obtenia 0,562 de OOD F1 frente a 0,767 con Micro-CoT (+20,5 puntos). Estos resultados no estan verificados de forma independiente (verified: false en el model-index).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 7,6 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, entre 9 y 12 GB según longitud de contexto.
-- VRAM estimada en Q4_K_M (GGUF): aproximadamente 2,4-2,8 GB para los pesos, lo que permite ejecución en CPU o GPU con 4-6 GB.
-- GPU recomendadas: A100, H100 o L40S para despliegues de alto throughput con contexto largo; RTX 4090, RTX 3090 o RTX 4080 para FP16 en una sola GPU.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores en FP16; en GPUs de 4-8 GB mediante GGUF Q4_K_M.
-- Opciones de despliegue: `transformers`, `vLLM`, `llama.cpp`, `Ollama` (con el `Modelfile` incluido en `gguf/`), y cualquier runtime compatible con GGUF.
-- Latencia y throughput: latencia p50 de 2753,3 ms para Micro-CoT y 645,6 ms para el baseline Direct-JSON, según las mediciones del autor en el benchmark OOD; no se especifica el hardware usado en esas mediciones.
+- VRAM estimada: ~7,64 GB en FP16 para los pesos; con overhead de inferencia, se recomienda 10-12 GB de VRAM en FP16.
+- Cuantizacion Q4_K_M: ~2,40 GB, ejecutable en CPU sin GPU dedicada.
+- GPU recomendadas: A100 o H100 para alto throughput en FP16; RTX 4090, RTX 3090 o RTX 4080 para uso en GPU de consumo en FP16.
+- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas en FP16 (RTX 3060 12 GB, RTX 4070, RTX 4090) y en cualquier equipo con la variante GGUF Q4_K_M.
+- Opciones de despliegue: transformers, vLLM (el autor garantiza comportamiento consistente del system prompt entre transformers y vLLM), llama.cpp y Ollama (Modelfile incluido en el directorio gguf), y navegador via wllama/WebAssembly.
+- Latencia y throughput: p50 de 1.994,3 ms y p95 de 3.138,4 ms en GPU con FP16; p50 de 16.481,3 ms y p95 de 62.077,3 ms en CPU con Q4_K_M. Salida media de ~43 tokens por inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | F1 OOD | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Aphelion-Judge-3.8B | 3,82B | 131.072 | 0,741 | MIT | Hugging Face (safetensors + GGUF) |
-| Flow-Judge-v0.1 | 3,82B | no disponible | 0,752 | no disponible | Hugging Face |
-| Phi-3.5-mini-instruct (zero-shot) | 3,82B | 131.072 | 0,652 | MIT | Hugging Face |
-| Exp-01 Direct-JSON (baseline del autor) | 3,82B | 131.072 | 0,562 | no disponible | no disponible |
+| Aphelion-Judge-3.8B | ~3,82B | 131.072 | Juez RAG con Micro-CoT y salida JSON | MIT | Hugging Face (safetensors + GGUF) |
+| microsoft/Phi-3.5-mini-instruct | ~3,82B | 131.072 | Modelo generalista de instrucciones | MIT | Hugging Face |
+| PatronusAI/HaluBench (origen de datos) | no aplica | no aplica | Benchmark de alucinaciones, no modelo | no disponible | Hugging Face |
 
-Flow-Judge-v0.1 obtiene un F1 ligeramente superior (0,752 frente a 0,741) pero con una latencia p50 de 5858 ms y más de 130 tokens de salida, más del doble de latencia que Aphelion-Judge. El modelo base sin ajustar queda muy por debajo (0,652) y no cumple el formato JSON estricto (0 %).
+No se dispone en la informacion proporcionada de resultados comparativos directos con otros modelos juez especializados de tamano similar; los datos de rendimiento de alternativas como jueces 7B o 70B no estan disponibles.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay evidencia de capacidades multilingües.
-- El F1 OOD de 0,741 implica que aproximadamente una de cada cuatro clasificaciones falla en el conjunto de evaluación; no es adecuado como único mecanismo de control en aplicaciones críticas.
-- Los benchmarks son declarados por el autor y no están verificados de forma independiente (`verified: false` en el model-index).
-- El modelo está diseñado exclusivamente para verificación de groundedness; no debe usarse como generador de texto general.
-- Riesgo de sesgo heredado del corpus de entrenamiento de Phi-3.5-mini-instruct, no documentado en la información disponible.
-- El system prompt por defecto impone un comportamiento estricto (cero conocimiento externo, incertidumbre como no fundamentado); modificarlo puede degradar el rendimiento.
-- La latencia de Micro-CoT (2,7 s p50) es notablemente superior al baseline Direct-JSON (0,65 s), lo que puede ser limitante en aplicaciones de alta concurrencia.
-- Licencia MIT, que permite uso comercial, pero sin garantías del autor sobre el rendimiento en dominios distintos al benchmark evaluado.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
+- Solo soporta ingles; no esta validado para otros idiomas.
+- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (verified: false).
+- La precision en la clase FAIL es de 0,7398 en FP16, lo que implica una tasa relevante de falsos positivos al marcar respuestas como no fundamentadas.
+- El accuracy global del 74,15% deja margen de error considerable para uso en produccion sin supervision humana.
+- El modelo esta disenado exclusivamente para verificacion de groundedness; no es un generador de proposito general y su uso fuera de esa tarea no esta validado.
+- El system prompt por defecto esta embebido en el chat_template; alterarlo puede degradar el comportamiento esperado.
+- Riesgo de alucinacion en el propio campo reason de la auditoria, aunque el veredicto booleano sea el objetivo principal.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene validar el modelo sobre datos propios antes de desplegarlo.
+- La latencia en CPU con Q4_K_M (p95 superior a 62 s) puede ser incompatible con flujos en tiempo real.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/knss12/Aphelion-Judge-3.8B
-- Repositorio de archivo experimental (adaptadores QLoRA, logs de cascada): https://huggingface.co/knss12/aphelion-judge
+- Repositorio GitHub (SDK y scripts de entrenamiento): https://github.com/knsiuss/aphelion-judge
+- Demo en navegador (WebAssembly / wllama): https://huggingface.co/spaces/knss12/Aphelion-Judge-3.8B-Demo
+- Dataset de evaluacion congelado: https://huggingface.co/datasets/knss12/aphelion-judge-eval-v1
 - Modelo base: https://huggingface.co/microsoft/Phi-3.5-mini-instruct
+- Dataset de entrenamiento: https://huggingface.co/datasets/wandb/RAGTruth-processed
+- Commit de release fijado: https://huggingface.co/knss12/Aphelion-Judge-3.8B/commit/52715d8aa2b1bbc9ee728c78ec31815679796167

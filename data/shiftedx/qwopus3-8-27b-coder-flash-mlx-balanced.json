@@ -54,16 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwopus3.8 27B Flash MLX Quants - a Shiftedx Collection",
-      "url": "https://huggingface.co/collections/Shiftedx/qwopus38-27b-flash-mlx-quants",
-      "snippet": "Qwopus3.8 27B Flash MLX/MTPLX: MXFP4, MXFP8, and attention8 + BF16 recurrence, with BF16 vision and native MTP."
-    },
-    {
-      "title": "mlx-community/Qwopus3.8-27B-Coder-Flash-4bit · Hugging Face",
-      "url": "https://huggingface.co/mlx-community/Qwopus3.8-27B-Coder-Flash-4bit",
-      "snippet": "Image-Text-to-Text model with 27B parameters. Download, explore files and run it on Hugging Face."
-    }
-  ]
+  "sources": []
 }

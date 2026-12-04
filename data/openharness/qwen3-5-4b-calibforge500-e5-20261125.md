@@ -2,85 +2,90 @@
 
 ## Resumen
 
-Qwen3.5-4B-CalibForge500-E5-20261125 es un ajuste fino por supervisión (SFT) del modelo base Qwen/Qwen3.5-4B, publicado por el colectivo openharness bajo licencia Apache 2.0. El nombre codifica el procedimiento de entrenamiento: un conjunto de 500 trayectorias de entrenamiento ("CalibForge500") procesadas durante 5 épocas ("E5"), con fecha de instantánea 2026-11-25. El modelo se distribuye como un checkpoint de 4.000 millones de parámetros aproximadamente, heredando la arquitectura y la ventana de contexto del Qwen3.5-4B original.
+Qwen3.5-4B-CalibForge500-E5-20261125 es un ajuste fino supervisado (SFT) completo del modelo base Qwen/Qwen3.5-4B, publicado por el colectivo openharness. El modelo parte de la revisión `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a` del Qwen3.5-4B original y se entrena sobre 500 trayectorias completas generadas por un profesor (deepseek-flash) en el conjunto de tareas CalibForge, orientado a interacción con herramientas y razonamiento agéntico.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso típico de publicación automatizada de checkpoints SFT en el ecosistema open source, donde el repositorio se reserva antes de que el entrenamiento termine y los resultados de evaluación se publican a posteriori. Por otro lado, sirve como ejemplo de trazabilidad: el autor declara explícitamente que incluirá la configuración congelada de entrenamiento y rollout, además de un archivo comprimido con las trayectorias reales, lo que facilita la reproducibilidad.
+El entrenamiento se realizó con 5 épocas y 80 actualizaciones del optimizador, supervisando únicamente las decisiones del asistente (9.595 en total), incluyendo el texto de razonamiento generado, las llamadas a herramientas con sus parámetros y el token de fin de secuencia. La torre de visión y el proyector multimodal permanecen congelados, por lo que las capacidades visuales heredadas del modelo base no se han modificado durante este ajuste.
 
-No obstante, en el momento de redactar esta ficha la información pública es mínima: la model card indica que el entrenamiento está en curso, que la evaluación TB2.1 está pendiente y que la publicación automática se dispara tras 80 actualizaciones nativas y la aceptación de integridad de checkpoints y datos. Todo dato no confirmado se marca como "no disponible".
+El modelo es relevante porque documenta de forma exhaustiva el proceso de entrenamiento (hiperparámetros, hashes, manifiestos de datos, curvas de pérdida por actualización) y porque está especializado en el bucle agéntico con seis herramientas nativas (read, bash, edit, write, bash_job, finish). Su licencia Apache 2.0 y su tamaño de 4.539 millones de parámetros lo hacen desplegable en infraestructura moderada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen/Qwen3.5-4B; detalles no disponibles) |
-| Parametros totales | ~4.000 millones (heredados del modelo base Qwen3.5-4B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base; no confirmada en la model card) |
-| Tipos de cuantizacion | no disponible (no se publican pesos cuantizados en el repositorio) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Qwen3.5-4B; torre de visión y proyector congelados durante el SFT |
+| Parametros totales | 4.539.265.536 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Máximo de entrada en entrenamiento: 185.408 tokens; corte del tokenizador: 262.144 |
+| Tipos de cuantizacion | No disponible (el repo solo publica pesos en BF16/safetensors) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otros) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino por supervisión (SFT) del checkpoint Qwen/Qwen3.5-4B. La arquitectura subyacente es, por tanto, la del modelo base: un transformer decoder-only de aproximadamente 4.000 millones de parámetros. La model card no aporta detalles adicionales sobre atención, normalización, tokenizador ni posición de las capas; cualquier afirmación al respecto sería especulativa y no se incluye.
+El modelo es un ajuste fino completo (full SFT) del Qwen3.5-4B multimodal. Se congelan la torre de visión y el proyector multimodal, y se entrena el resto de parámetros con precisión BF16 y estados del optimizador AdamW en FP32. El entrenamiento usó ZeRO3 con offload a CPU, checkpointing de gradientes y FlashAttention 2. La pérdida se calcula como media global de tokens objetivo válidos a través de las réplicas de datos y la acumulación de gradientes (global valid-target-token mean).
 
-El procedimiento de entrenamiento se describe de forma muy escueta: se denomina "CalibForge500" y consta de 500 trayectorias de entrenamiento, entrenadas durante 5 épocas ("E5"). El autor indica que el repositorio contendrá la configuración congelada de entrenamiento y rollout, así como un archivo comprimido con las trayectorias reales, lo que sugiere un pipeline de generación de datos y ajuste reproducible. No se especifica el número total de tokens, la composición del dataset, ni si hubo etapas de RLHF, DPO o preferencias. Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido.
+El conjunto de datos son 500 trayectorias completas del dataset AweAI-Team/CalibForge (revisión `7d6fec0aa754826d9f778d7a08f7952fc0265fd1`), generadas por el profesor deepseek-flash con contrato de razonamiento "Thinking-high". Cada trayectoria produce una muestra completa sin segmentación ni truncamiento. Por época se procesan 14.809.989 tokens de entrada y 7.570.208 tokens supervisados. Se supervisan el texto de razonamiento del asistente, el salto de línea previo a la etiqueta de cierre think, el marcador de cierre, el texto ordinario, las llamadas a herramientas con parámetros y el token EOS; se enmascaran mensajes de sistema y usuario, observaciones de herramientas y tokens pre-rellenados por la plantilla. El prefill de la etiqueta think no es objetivo de pérdida. Hiperparámetros: learning rate 1e-5 con coseno y mínimo 1e-6, warmup 0.05, weight decay 0, batch efectivo 32 (DP2 × microbatch 1 × acumulación 16), 16 actualizaciones por época.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general: heredadas del modelo base Qwen3.5-4B, aunque no se documentan capacidades específicas en la model card.
-- Ajuste por instrucciones (SFT): el entrenamiento está orientado a seguir instrucciones y completar tareas conversacionales, según la etiqueta `sft`.
-- Capacidades multilingües: no disponibles; el campo de idiomas del repositorio no está poblado.
-- Tool calling / function calling: no disponible; no se documenta soporte explícito.
-- Soporte de agentes y razonamiento multi-paso: no disponible; no se documenta.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Generación de texto conversacional multi-turno con modo de razonamiento (thinking) habilitado y preservado.
+- Razonamiento agéntico de múltiples pasos con seis herramientas nativas: read, bash, edit, write, bash_job y finish.
+- Llamada a herramientas (tool calling) con parámetros estructurados según el esquema de seis herramientas incluido en `configs/six-tool-schema.json`.
+- Ejecución de comandos de shell y gestión de trabajos en segundo plano (bash_job).
+- Edición y escritura de ficheros en el contexto de tareas de ingeniería de software.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), aunque la torre de visión no se ha reentrenado.
+- Capacidades multilingües: no disponible (no se declaran idiomas en la model card).
 
 ## Casos de uso
 
-- Evaluación de pipelines SFT: el modelo sirve como checkpoint de referencia para comparar el efecto de 500 trayectorias y 5 épocas frente al modelo base Qwen3.5-4B, útil en experimentos de ajuste supervisado.
-- Reproducibilidad de experimentos: al incluir la configuración congelada y las trayectorias de entrenamiento, permite replicar el ajuste en entornos de investigación con recursos limitados (4B de parámetros).
-- Prototipado de asistentes conversacionales: un modelo de 4B puede desplegarse en una sola GPU consumer para iterar rápidamente en flujos de diálogo antes de escalar a modelos mayores.
-- Generación de texto en dominios acotados: si el dataset CalibForge500 está especializado, el modelo puede adaptarse a tareas concretas de redacción o extracción de información, aunque la model card no lo confirma.
-- Fine-tuning posterior: al estar bajo Apache 2.0, puede usarse como punto de partida para nuevos ajustes (SFT, DPO) sin restricciones de licencia comercial.
-- Investigación en calibración y alineación: el nombre "CalibForge" sugiere un enfoque en calibración de respuestas; el modelo puede emplearse como caso de estudio en experimentos de calibración de confianza.
-- Despliegue en entornos con requisitos de privacidad: al ser un modelo pequeño y de pesos abiertos, puede ejecutarse en infraestructura propia sin depender de APIs externas.
+- Automatización de tareas de ingeniería de software: el modelo puede leer ficheros, ejecutar comandos, editar código y finalizar tareas de forma autónoma usando el bucle de seis herramientas, adecuado para pipelines de reparación de bugs o generación de parches.
+- Agente de línea de comandos: con bash y bash_job puede orquestar procesos largos en segundo plano y consultar su estado, útil en entornos de CI/CD o servidores de desarrollo.
+- Asistente de refactorización guiada: combinando read, edit y write, puede inspeccionar un repositorio, proponer cambios y aplicarlos con verificación intermedia.
+- Evaluación de agentes en entornos controlados: el protocolo de evaluación congelado (SGLang, temperatura 1.0, top_p 0.95, top_k 20, min_p 0, presence_penalty 1.5, max_new_tokens 32.768) permite reproducir resultados sobre las 89 tareas de referencia.
+- Generación de trayectorias de razonamiento para destilación o análisis: al preservar el texto de pensamiento y las decisiones intermedias, sirve para estudiar estrategias de resolución de tareas.
+- Prototipado de asistentes con contexto largo: su ventana de entrenamiento de hasta 185.408 tokens permite manejar conversaciones o documentos extensos en una sola pasada.
+- Investigación sobre SFT con pérdida global por tokens: el repo incluye curvas de pérdida por actualización y contratos de entrenamiento que facilitan la replicación experimental.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que la evaluación TB2.1 está pendiente y que la publicación automática no espera a dichos resultados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la carpeta pública de evaluación (`evaluation/tb21-e5-e3-reference-n1-20261125`) para el seguimiento de resultados parciales y finales, pero no se incluyen cifras en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de ~4B parámetros, las estimaciones orientativas son aproximadamente 8 GB en FP16, 4-5 GB en cuantización de 8 bits y 2,5-3 GB en 4 bits, aunque estas cifras no están confirmadas por el autor.
-- GPU recomendadas: no disponibles; por tamaño, cabría esperar funcionamiento en GPUs consumer tipo RTX 3060/4060/4090, pero no se documenta.
-- ¿Cabe en GPU consumer? No confirmado; el tamaño de 4B lo hace plausible, pero no hay datos oficiales.
-- Opciones de despliegue: no disponibles; no se mencionan vLLM, llama.cpp, Ollama ni TGI. El formato de pesos no está especificado, lo que impide confirmar compatibilidad con estos motores.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 9 GB solo para pesos (4.539 millones de parámetros × 2 bytes), más overhead de activaciones y caché KV; en la práctica se recomienda al menos 16-24 GB para contextos largos.
+- En cuantización de 8 bits: unos 4,5 GB de pesos; en 4 bits: unos 2,3 GB, aunque no se publican checkpoints cuantizados oficiales.
+- GPU recomendadas: A100 40/80 GB o H100 para servir con SGLang y contextos de hasta 32.768 tokens nuevos; RTX 4090 (24 GB) viable para inferencia en BF16 con contextos moderados; GPUs consumer de 16 GB o más pueden funcionar con cuantización.
+- Cabe en GPU consumer: sí, en RTX 4090, RTX 3090 y similares con 24 GB; en GPUs de 16 GB probablemente solo con cuantización.
+- Opciones de despliegue: SGLang (protocolo de evaluación congelado del autor), transformers con la plantilla incluida, y previsiblemente vLLM, llama.cpp u Ollama si se generan conversiones GGUF (no publicadas).
+- Latencia y throughput: no disponibles. El protocolo de evaluación usa cuatro peticiones activas por GPU y un timeout de petición de 3.600 segundos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-CalibForge500-E5 | ~4B | no disponible | Apache 2.0 | Hugging Face (checkpoint SFT) | Entrenamiento en curso; evaluación pendiente |
-| Qwen/Qwen3.5-4B (base) | ~4B | no disponible | no disponible en esta ficha | Hugging Face | Modelo base del ajuste; sin datos de evaluación en esta ficha |
-| Alternativas de ~4B (p. ej. familia Llama 3.2 3B, Phi-3.5-mini) | 3-4B | variable | licencias específicas | Hugging Face | No se dispone de comparación directa con este checkpoint |
-
-No se dispone de datos de rendimiento comparables para este modelo, por lo que la comparativa se limita a parámetros, licencia y disponibilidad.
+| Qwen3.5-4B-CalibForge500-E5 (este) | 4.539 M | 185.408 en entrenamiento / 262.144 corte | Apache 2.0 | Hugging Face, transformers | SFT agéntico sobre 500 trayectorias con seis herramientas |
+| Qwen/Qwen3.5-4B (base) | ~4.500 M | No disponible | Apache 2.0 | Hugging Face | Modelo base multimodal sin especialización agéntica |
+| Alternativas de 4B para agentes | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Entrenamiento en curso: la model card indica que el entrenamiento está en progreso; el checkpoint publicado podría no ser el final y los pesos podrían cambiar.
-- Evaluación pendiente: no hay resultados de benchmarks ni de la evaluación TB2.1, por lo que no se puede afirmar su calidad relativa frente al modelo base.
-- Idiomas no documentados: el campo de idiomas no está poblado; no se garantiza soporte multilingüe.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no se documentan medidas específicas de mitigación.
-- Sesgos: no se documentan sesgos conocidos ni auditorías de sesgo.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene revisar los términos del modelo base Qwen3.5-4B, cuya licencia no se detalla en esta ficha.
-- Formato de pesos no especificado: puede dificultar el despliegue directo en motores como llama.cpp u Ollama sin conversión previa.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en la comunidad ni de validación externa.
+- Sesgos conocidos: no documentados en la model card; al derivar de Qwen3.5-4B y entrenarse sobre un dataset específico de tareas, puede heredar sesgos del modelo base y del profesor deepseek-flash.
+- Riesgo de alucinación: presente como en cualquier modelo generativo; el modo thinking puede producir razonamientos plausibles pero incorrectos, especialmente en tareas fuera de la distribución de CalibForge.
+- Limitaciones de contexto: aunque el corte del tokenizador es 262.144, el máximo de entrada visto en entrenamiento es 185.408; contextos superiores no están validados.
+- Idiomas: no se declaran idiomas soportados, por lo que el rendimiento multilingüe no está garantizado.
+- Especialización estrecha: el ajuste se centra en el bucle de seis herramientas de OpenHarness; fuera de ese esquema el comportamiento puede degradarse.
+- Uso comercial: permitido bajo Apache 2.0, pero el contenido de tareas de CalibForge está bajo CC BY 4.0 y requiere atribución según `data/ATTRIBUTION.md`.
+- El profesor es un alias de API (`deepseek/deepseek-flash`) sin hash de pesos inmutable, lo que limita la reproducibilidad exacta de la recolección de datos.
+- La evaluación publicada es n=1 sobre 89 tareas, sin intervalos de confianza, por lo que las cifras deben interpretarse con cautela.
+- El checkpoint se publica independientemente de la evaluación TB2.1; el marcador `PUBLICATION_COMPLETE.json` solo se crea tras verificación de acceso público, tamaño y hash.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/openharness/Qwen3.5-4B-CalibForge500-E5-20261125
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Perfil del autor: https://huggingface.co/openharness
+- Modelo en Hugging Face: https://huggingface.co/openharness/Qwen3.5-4B-CalibForge500-E5-20261125
+- Carpeta de evaluación: https://huggingface.co/openharness/Qwen3.5-4B-CalibForge500-E5-20261125/tree/main/evaluation/tb21-e5-e3-reference-n1-20261125
+- Dataset CalibForge: https://huggingface.co/datasets/AweAI-Team/CalibForge
+- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Referencia de entrenamiento con pérdida global por tokens: https://github.com/CoyeCHEN/openharness-sft/tree/feat/global-token-loss
+- OpenHarness: https://github.com/RUCAIBox/open-harness2
+- Harbor-RSI: https://github.com/CoyeCHEN/harbor-rsi

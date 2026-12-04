@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Aion-1.0-Instruct-2.3B-Uncensored-GGUF es la distribucion en formato GGUF del modelo OpenIntelligenceNet/Aion-1.0-Instruct-2.3B-Uncensored, publicado por el usuario OpenIntelligenceNet. Se trata de un modelo de generacion de texto de tipo instruct con 2.288.831.488 parametros (aproximadamente 2,3 mil millones), orientado a conversacion y con la etiqueta "uncensored", lo que indica que el autor ha reducido o eliminado los filtros de seguridad y alineamiento tipicos de los modelos instruct convencionales. Su relevancia practica radica en que, al estar cuantizado en GGUF, puede ejecutarse en hardware de consumo mediante llama.cpp y sus derivados.
+Aion-1.0-Instruct-2.3B-Uncensored-GGUF es la distribucion en formato GGUF del modelo instructivo Aion-1.0-Instruct-2.3B-Uncensored, publicado por OpenIntelligenceNet. Se trata de un modelo de 2.288.831.488 parametros (aproximadamente 2,3 mil millones) afinado para instrucciones y con el comportamiento de rechazo eliminado mediante la tecnica de "abliteration", que modifica los pesos para suprimir la tendencia a declinar peticiones. El repositorio incluye seis cuantizaciones GGUF, desde Q3_K_M hasta F16, pensadas para ejecucion local con llama.cpp.
 
-El repositorio incluye seis cuantizaciones (F16, Q3_K_M, Q4_K_M, Q5_K_M, Q6_K y Q8_0), con tamanos que van desde 1,25 GB en Q3_K_M hasta 4,59 GB en F16. El modelo base del que derivan estos pesos se identifica como OpenIntelligenceNet/Aion-1.0-Instruct-2.3B-Uncensored, aunque no se proporciona informacion sobre su arquitectura interna, datos de entrenamiento ni proceso de alineamiento. El repositorio presenta cero descargas y cero "likes" en el momento de la consulta, lo que sugiere una publicacion muy reciente o de escasa difusion.
+El modelo resuelve el caso de uso de inferencia local ligera en hardware modesto: con cuantizaciones de 1,25 a 2,44 GB puede ejecutarse en CPU o en GPUs de consumo con poca VRAM. La publicacion se orienta a desarrolladores que necesitan un modelo conversacional pequeno, sin filtros de contenido y desplegable mediante la API compatible con OpenAI que ofrece llama-server.
 
-La ficha se elabora a partir exclusivamente de la informacion disponible en la model card y en los metadatos de Hugging Face. Cualquier dato no documentado se marca explicitamente como "no disponible".
+La relevancia actual es doble: por un lado, la tendencia a modelos pequenos de 2-3B parametros que caben en cualquier equipo; por otro, el uso de abliteration para eliminar restricciones de seguridad, lo que tiene implicaciones legales y eticas importantes. La model card no documenta la arquitectura interna, los datos de entrenamiento, la longitud de contexto nativa ni los idiomas soportados, por lo que buena parte de las especificaciones tecnicas figuran como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de tipo transformer, no confirmado por el autor) |
-| Parametros totales | 2.288.831.488 (~2,3B) |
-| Parametros activos | no aplica (no se documenta como MoE) |
-| Longitud de contexto | no disponible (el ejemplo de uso emplea n_ctx=4096, pero no se confirma como maximo oficial) |
-| Tipos de cuantizacion | F16, Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
+| Arquitectura | no disponible (modelo transformer instructivo; detalles no publicados) |
+| Parametros totales | 2.288.831.488 (2,3B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (el ejemplo de la model card usa n_ctx=4096) |
+| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base, segun metadatos) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base. Los metadatos confirman que se trata de un modelo de generacion de texto con 2.288.831.488 parametros, y la nomenclatura "Instruct" indica que ha pasado por un proceso de ajuste para seguir instrucciones conversacionales. El termino "Uncensored" sugiere la aplicacion de tecnicas de eliminacion o reduccion de rechazos (abliteration u otras), aunque el autor no documenta el metodo concreto. El nombre de los ficheros GGUF incluye el sufijo "Abliterated", lo que apunta a una modificacion de los pesos orientada a suprimir el comportamiento de rechazo.
+No se dispone de informacion publicada sobre la arquitectura interna del modelo base mas alla de que es un modelo instructivo de 2,3B parametros. La model card no especifica si emplea atencion multi-cabeza clasica, GQA, RoPE, ni el numero de capas o dimensiones ocultas. Tampoco se documentan los datos de entrenamiento: numero de tokens, composicion del corpus, uso de RLHF, DPO u otras tecnicas de alineacion.
 
-No se especifican el numero de tokens de entrenamiento, la composicion del dataset, la existencia de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion se considera no disponible.
+La innovacion tecnica destacable es la aplicacion de abliteration, un procedimiento que identifica la direccion del espacio de activaciones asociada al comportamiento de rechazo y la proyecta fuera de los pesos, de modo que el modelo deja de declinar peticiones. La model card advierte explicitamente de que el modelo "puede producir salida sin filtrar" y que la responsabilidad de uso recae en el usuario. El repositorio contiene unicamente los pesos cuantizados; no se incluyen scripts de conversion ni detalles del proceso de abliteration.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en formato chat, segun el ejemplo de `create_chat_completion` de la model card.
-- Ajuste para seguir instrucciones (modelo de tipo instruct).
-- Generacion sin filtros de seguridad declarados (uncensored), lo que implica que puede producir contenido que otros modelos rechazarian.
-- Compatibilidad con endpoints estilo OpenAI mediante `llama-server`.
-- Ejecucion local en CPU y GPU a traves de llama.cpp y llama-cpp-python.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
-- Capacidades multilingues no documentadas.
+- Generacion de texto conversacional multi-turno en formato instructivo (chat completions).
+- Respuesta a instrucciones generales, sin las restricciones de rechazo habituales en modelos alineados.
+- Ejecucion local mediante llama.cpp, llama-server (API compatible con OpenAI) y llama-cpp-python.
+- Soporte de tool calling / function calling: no disponible (no documentado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Capacidades multilingues: no disponible (idiomas no especificados).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: el modelo puede desplegarse con `llama-server` en un puerto local y consumirse mediante una API compatible con OpenAI, lo que facilita integrarlo en aplicaciones existentes sin depender de servicios en la nube.
-- Experimentacion en investigacion sobre alineamiento y seguridad: al ser un modelo "uncensored", resulta util para estudiar el comportamiento de modelos sin filtros, comparar respuestas frente a variantes alineadas y analizar sesgos o riesgos.
-- Generacion de texto creativo sin restricciones tematicas: escritura de ficcion, guiones o narrativa donde el autor necesita un modelo que no rechace premisas oscuras o controvertidas, asumiendo la responsabilidad editorial del contenido.
-- Despliegue en hardware de consumo: con cuantizaciones Q4_K_M (1,47 GB) o Q5_K_M (1,67 GB) cabe en GPUs de gama media y en equipos con poca VRAM, lo que permite ejecutar el modelo en portatiles o mini-PC.
-- Educacion y demostraciones de inferencia local: sirve para ilustrar el flujo completo de cuantizacion GGUF, carga con llama.cpp y generacion, en cursos o talleres de IA open source.
-- Generacion de datos sinteticos para experimentos: puede emplearse para producir corpus de texto en tareas donde se requiere un modelo ligero y sin censura, siempre con revision posterior y sin uso comercial si la licencia no lo permite.
-- Chatbots de dominio cerrado en entornos controlados: con contexto de 4096 tokens (segun el ejemplo) puede gestionar conversaciones de soporte o FAQ internas, aunque la falta de documentacion sobre contexto maximo real limita su uso en produccion.
+- Prototipado local de asistentes conversacionales: con cuantizacion Q4_K_M (1,47 GB) el modelo cabe en cualquier portatil moderno y permite iterar sobre prompts y flujos de chat sin coste de API, usando llama-server como backend compatible con OpenAI.
+- Generacion de texto creativo sin filtros: para escritura de ficcion, guiones o contenido donde los modelos alineados suelen declinar peticiones, el modelo ofrece respuestas sin las restricciones habituales, siempre bajo responsabilidad del usuario.
+- Experimentacion en investigacion sobre alineacion y abliteration: util para estudiar como cambia el comportamiento de un modelo al eliminar la direccion de rechazo, comparando salidas antes y despues del proceso.
+- Despliegue en dispositivos de borde con recursos limitados: la cuantizacion Q3_K_M (1,25 GB) permite ejecucion en CPU en Raspberry Pi 5 o mini-PC, con latencias de decodificacion del orden de pocos tokens por segundo.
+- Generacion de texto por lotes en pipelines de datos: para tareas de etiquetado, parafraseo o generacion de variaciones sobre corpus, el modelo puede procesar volumenes altos en una sola GPU de consumo.
+- Base para fine-tuning ligero: al ser un modelo de 2,3B parametros, es viable ajustarlo con LoRA en una unica GPU de 24 GB, sirviendo como punto de partida para dominios especificos.
+- Chatbot de demostracion en entornos controlados: para pruebas internas donde se requiere un asistente sin filtros de contenido y con despliegue sencillo via llama.cpp.
 
 ## Benchmarks y rendimiento
 
@@ -53,44 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,3 GB en Q3_K_M, 1,5 GB en Q4_K_M, 1,7 GB en Q5_K_M, 1,9 GB en Q6_K, 2,5 GB en Q8_0 y 4,6 GB en F16, a los que hay que sumar el espacio para el contexto KV cache.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones bajas; RTX 3060, RTX 4060, RTX 4090 o superiores para mayor comodidad; A100 y H100 no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, en la mayoria de GPUs modernas con 6 GB o mas; tambien puede ejecutarse en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), llama-cpp-python, y potencialmente Ollama u otros frontends compatibles con GGUF (no confirmado por el autor).
-- Latencia y throughput: no disponibles; dependen del hardware y de la cuantizacion elegida.
+- VRAM estimada para inferencia: aproximadamente 1,3 GB (Q3_K_M), 1,5 GB (Q4_K_M), 1,7 GB (Q5_K_M), 1,9 GB (Q6_K), 2,5 GB (Q8_0) y 4,6 GB (F16), sin contar el espacio para el contexto KV cache.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son sobredimensionadas para este tamano y permitirian contextos muy largos o alto throughput por lote.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU dedicadas modernas e incluso en iGPU con memoria unificada suficiente.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), llama-cpp-python, Ollama (mediante importacion del GGUF), y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
+- Latencia y throughput estimados: no disponibles (no publicados). En CPU se espera decodificacion de un solo digito de tokens por segundo; en GPU de consumo, decenas de tokens por segundo para un modelo de este tamano.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Aion-1.0-Instruct-2.3B-Uncensored-GGUF | ~2,3B | no disponible | no disponible | GGUF | Uncensored, sin benchmarks publicados |
-| Modelos instruct de ~2-3B ampliamente disponibles (p. ej. variantes de la familia Llama, Qwen o Gemma) | ~1-3B | variable | variable | safetensors, GGUF | Ecosistema maduro, benchmarks publicados |
-| Alternativas uncensored de ~2-3B en GGUF | ~2-3B | variable | variable | GGUF | Sin datos comparativos disponibles para este modelo concreto |
+| Aion-1.0-Instruct-2.3B-Uncensored-GGUF | 2,3B | no disponible | no disponible | GGUF | Abliterated, sin filtros |
+| Llama 3.2 3B Instruct | 3,2B | 128K | Llama 3.2 Community | GGUF, safetensors | Alineado, multilingue, ampliamente soportado |
+| Qwen2.5 3B Instruct | 3,1B | 32K | Apache 2.0 | GGUF, safetensors | Alineado, multilingue, tool calling |
+| Phi-3.5-mini Instruct | 3,8B | 128K | MIT | GGUF, safetensors | Alineado, buen rendimiento en razonamiento |
 
-No se dispone de datos de rendimiento del modelo que permitan una comparacion cuantitativa con alternativas. La comparativa se limita a parametros, formato y disponibilidad.
+La comparativa es orientativa: los datos de Aion-1.0 son incompletos (sin contexto, licencia ni idiomas documentados), lo que dificulta una evaluacion rigurosa frente a alternativas con documentacion completa. Los modelos citados como alternativas no forman parte de la informacion proporcionada por el autor y sus especificaciones se basan en conocimiento general, no en la busqueda realizada.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": puede generar contenido ofensivo, ilegal o danino; el autor declara que el usuario es responsable del uso y del output.
-- Riesgo elevado de alucinacion por su tamano reducido (~2,3B) y por la falta de documentacion sobre entrenamiento.
-- Licencia no disponible: no se puede confirmar el uso comercial; debe contactarse con el autor antes de cualquier despliegue en produccion.
-- Idiomas soportados no documentados; el rendimiento en castellano es incierto.
-- Longitud de contexto maxima no confirmada; el ejemplo usa 4096 tokens, pero no se garantiza.
-- Sin benchmarks publicados, por lo que no hay evidencia objetiva de calidad frente a alternativas.
-- Repositorio con cero descargas y cero "likes": sin validacion por parte de la comunidad.
-- La ablacion de filtros puede degradar capacidades de razonamiento o coherencia; no hay evaluacion publicada al respecto.
-- No se documentan capacidades de tool calling, agentes ni vision, por lo que no debe asumirse su disponibilidad.
+- Ausencia total de documentacion sobre sesgos: al no detallarse los datos de entrenamiento ni los idiomas, no es posible evaluar sesgos de genero, raza, religion o cultura.
+- Riesgo elevado de alucinacion: un modelo de 2,3B parametros tiene capacidad limitada de razonamiento y factualidad; no debe usarse como fuente de verdad sin verificacion.
+- Comportamiento de rechazo eliminado: la abliteration suprime las negativas del modelo, lo que puede producir contenido danino, ilegal o sensible. La model card responsabiliza al usuario del uso y de la salida.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido. Antes de cualquier despliegue en produccion es imprescindible contactar con el autor o consultar el modelo base.
+- Contexto no documentado: el ejemplo de la model card usa 4096 tokens, pero la longitud nativa no se especifica; usar ventanas mayores puede degradar la calidad.
+- Idiomas no documentados: no se puede garantizar un rendimiento aceptable en castellano u otros idiomas distintos del ingles.
+- Repositorio con 0 likes y 962 descargas: senal de adopcion baja y escasa validacion por parte de la comunidad; no hay evidencia de pruebas independientes.
+- Formato solo GGUF: no se distribuyen pesos en safetensors en este repositorio, lo que limita el fine-tuning directo (habria que recurrir al modelo base).
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/OpenIntelligenceNet/Aion-1.0-Instruct-2.3B-Uncensored-GGUF
+- Repositorio Hugging Face: https://huggingface.co/OpenIntelligenceNet/Aion-1.0-Instruct-2.3B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/OpenIntelligenceNet/Aion-1.0-Instruct-2.3B-Uncensored
-- Ficheros de cuantizacion:
-  - F16: https://huggingface.co/OpenIntelligenceNet/Aion-1.0-Instruct-2.3B-Uncensored-GGUF/resolve/main/Aion-1.0-Instruct-2.3B-Abliterated-F16.gguf
-  - Q3_K_M: https://huggingface.co/OpenIntelligenceNet/Aion-1.0-Instruct-2.3B-Uncensored-GGUF/resolve/main/Aion-1.0-Instruct-2.3B-Abliterated-Q3_K_M.gguf
-  - Q4_K_M: https://huggingface.co/OpenIntelligenceNet/Aion-1.0-Instruct-2.3B-Uncensored-GGUF/resolve/main/Aion-1.0-Instruct-2.3B-Abliterated-Q4_K_M.gguf
-  - Q5_K_M: https://huggingface.co/OpenIntelligenceNet/Aion-1.0-Instruct-2.3B-Uncensored-GGUF/resolve/main/Aion-1.0-Instruct-2.3B-Abliterated-Q5_K_M.gguf
-  - Q6_K: https://huggingface.co/OpenIntelligenceNet/Aion-1.0-Instruct-2.3B-Uncensored-GGUF/resolve/main/Aion-1.0-Instruct-2.3B-Abliterated-Q6_K.gguf
-  - Q8_0: https://huggingface.co/OpenIntelligenceNet/Aion-1.0-Instruct-2.3B-Uncensored-GGUF/resolve/main/Aion-1.0-Instruct-2.3B-Abliterated-Q8_0.gguf
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- llama-cpp-python: https://github.com/abetlen/llama-cpp-python
+- Archivo F16: https://huggingface.co/OpenIntelligenceNet/Aion-1.0-Instruct-2.3B-Uncensored-GGUF/resolve/main/Aion-1.0-Instruct-2.3B-Abliterated-F16.gguf
+- Archivo Q4_K_M: https://huggingface.co/OpenIntelligenceNet/Aion-1.0-Instruct-2.3B-Uncensored-GGUF/resolve/main/Aion-1.0-Instruct-2.3B-Abliterated-Q4_K_M.gguf
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.

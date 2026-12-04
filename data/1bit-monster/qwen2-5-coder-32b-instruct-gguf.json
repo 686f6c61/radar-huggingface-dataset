@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen/Qwen2.5-Coder-32B-Instruct-GGUF · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen2.5-Coder-32B-Instruct-GGUF",
-      "snippet": "This repo contains the instruction-tuned 32B Qwen2.5-Coder model in the GGUF Format, which has the following features:"
-    },
-    {
-      "title": "bartowski/Qwen2.5-Coder-32B-Instruct-GGUF · Hugging Face",
-      "url": "https://huggingface.co/bartowski/Qwen2.5-Coder-32B-Instruct-GGUF",
-      "snippet": "Original model: https://huggingface.co/Qwen/Qwen2.5-Coder-32B-Instruct"
-    },
-    {
-      "title": "Qwen2.5-Coder-32B-Instruct-GGUF | PromptLayer Models",
-      "url": "https://www.promptlayer.com/models/qwen25-coder-32b-instruct-gguf/",
-      "snippet": "A powerful 32B parameter code-focused ... Qwen2.5-Coder-32B-Instruct-GGUF is a sophisticated code-focused language model that has been carefully quantized into various GGUF formats for optimal deployment...."
-    },
-    {
-      "title": "unsloth/Qwen2.5-Coder-32B-Instruct-GGUF · Hugging Face",
-      "url": "https://huggingface.co/unsloth/Qwen2.5-Coder-32B-Instruct-GGUF",
-      "snippet": "* Kaggle has 2x T4s, but we use 1. Due to overhead, 1x T4 is 5x faster. Qwen2.5-Coder is the latest series of Code-Specific Qwen large language models (formerly known as CodeQwen)."
-    },
-    {
-      "title": "Qwen2.5-Coder-32B-Instruct-GGUF · Models",
-      "url": "https://modelscope.cn/models/Qwen/Qwen2.5-Coder-32B-Instruct-GGUF",
-      "snippet": "This repo contains the instruction-tuned 32B Qwen2.5-Coder model in the GGUF Format, which has the following features:"
-    }
-  ]
+  "sources": []
 }

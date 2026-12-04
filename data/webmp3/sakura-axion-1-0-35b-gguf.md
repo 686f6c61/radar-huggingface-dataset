@@ -2,101 +2,97 @@
 
 ## Resumen
 
-Sakura-Axion-1.0-35B-GGUF es una cuantización comunitaria, no oficial, del modelo Axion1-0/Axion-1.0-35B, publicada por el usuario webmp3 bajo el nombre de proyecto "Sakura". El modelo base es un transformer de tipo MoE (arquitectura declarada como `qwen35moe`) con 34.660.610.688 parámetros totales, y esta release ofrece cuatro presets GGUF listos para su uso con llama.cpp: Q4_K_M, Q5_K_M, Q6_K y Q8_0, además del proyector de visión BF16 del repositorio upstream.
+Sakura-Axion-1.0-35B-GGUF es una cuantización comunitaria del modelo Axion-1.0-35B, publicada por el usuario webmp3. No se trata de un modelo entrenado desde cero, sino de una conversión a formato GGUF realizada a partir de un GGUF BF16 ya existente (prithivMLmods/Axion-1.0-35B-GGUF), que a su vez deriva del checkpoint original Axion1-0/Axion-1.0-35B. El modelo base declara una arquitectura identificada como `qwen35moe`, con 34.660.610.688 parámetros totales según los safetensors del repositorio original.
 
-La relevancia de esta ficha es doble. Por un lado, permite ejecutar un modelo de aproximadamente 35B en hardware de consumo gracias a la reducción de tamaño (de 69,4 GB en BF16 a 21,2 GB en Q4_K_M). Por otro, documenta con rigor el proceso de recuantización: el autor publica hashes SHA-256, la build exacta de llama.cpp utilizada para validar cada fichero y la distribución real de tensores por tipo de cuantización, lo que facilita la verificación de integridad en despliegues de producción.
+La relevancia de esta publicación es práctica: ofrece cuatro niveles de cuantización (Q4_K_M, Q5_K_M, Q6_K y Q8_0) que reducen el peso del modelo entre un 47 % y un 69 % respecto al BF16 original de 69,4 GB, además de incluir el proyector de visión `mmproj` para entrada de imágenes. Esto permite ejecutar un modelo de aproximadamente 35B parámetros en hardware más modesto mediante llama.cpp, LM Studio u Ollama.
 
-El modelo está pensado para conversación (tag `conversational`) y soporta inglés y chino. La licencia del modelo base es Apache 2.0, lo que permite redistribución con atribución. No se han publicado benchmarks de calidad, perplejidad ni rendimiento en la información disponible.
+El autor advierte explícitamente de que se trata de una cuantización independiente, no de un lanzamiento oficial del autor upstream, y de que no se reclama ningún benchmark de calidad, perplejidad o codificación. La verificación se limita a comprobar que la estructura GGUF es válida y que cada archivo genera texto correctamente en llama.cpp.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen35moe` (transformer MoE, según declara el autor de la cuantización) |
-| Parámetros totales | 34.660.610.688 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K_M, Q5_K_M, Q6_K, Q8_0 (GGUF) |
+| Arquitectura | `qwen35moe` (según metadatos del GGUF; familia MoE de Qwen) |
+| Parametros totales | 34.660.610.688 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el ejemplo de servidor usa `-c 8192`, no confirmado como máximo) |
+| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q6_K, Q8_0 (más proyector de visión BF16) |
 | Idiomas soportados | en, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base upstream) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada por el autor de la cuantización es `qwen35moe`, lo que apunta a un transformer con mezcla de expertos (MoE). El repositorio no proporciona detalles sobre el número de expertos, el ratio de activación, la dimensión oculta ni la estrategia de enrutamiento. Tampoco se documenta la longitud de contexto nativa del modelo base ni la composición del dataset de entrenamiento (número de tokens, mezcla de idiomas, proporción de código o matemáticas).
+La arquitectura declarada en los metadatos es `qwen35moe`, lo que sugiere una variante de mezcla de expertos (MoE) de la familia Qwen, si bien no se dispone de detalles sobre el número de expertos, la proporción de parámetros activos por token ni la configuración de atención. El tamaño total de 34,66 mil millones de parámetros es un dato real extraído de los safetensors del modelo base.
 
-Respecto al proceso de esta release concreta: no se ha realizado una conversión desde el checkpoint BF16/safetensors original, sino una **recuantización de un GGUF existente**. La fuente es el fichero `Axion-1.0-35B.BF16.gguf` (69,4 GB) del repositorio `prithivMLmods/Axion-1.0-35B-GGUF`, en el commit `1bbacc9c4f6949b29495e3ef8aec9276c75a0728`, con SHA-256 `ccf6dbb1a59a78570d558595b577123cf68e79174757a79f554562e32c899e50` y procedencia verificada. No se ejecutó calibración con matriz de importancia. Los presets siguen los valores estándar de llama.cpp, que mantiene ciertos tensores (por ejemplo, pesos de normalización) en F32: en Q4_K_M y Q5_K_M hay 301 tensores F32, 371 del tipo K correspondiente y 61 Q6_K; en Q6_K, 301 F32 y 432 Q6_K; en Q8_0, 301 F32 y 432 Q8_0.
+No se dispone de información sobre el proceso de entrenamiento del modelo original: número de tokens, composición del dataset, uso de RLHF/DPO u otras técnicas de alineación. Esta publicación es exclusivamente una re-cuantización: el trabajo consistió en tomar el GGUF BF16 de origen (69,4 GB) y aplicar los presets de llama.cpp, sin calibración con matrices de importancia (importance matrix). Por tanto, no se ha realizado ningún entrenamiento adicional ni ajuste fino en esta release.
 
-No se documenta si el modelo base recibió RLHF, DPO u otras técnicas de alineación, ni innovaciones como decodificación especulativa o atención lineal.
+Detalle técnico relevante: los archivos no almacenan todos los tensores en el tipo nominal de la cuantización. Por ejemplo, en Q4_K_M conviven tensores F32 (301), Q4_K (371) y Q6_K (61), ya que llama.cpp mantiene ciertos pesos (como los de normalización) en mayor precisión.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (tag `conversational`).
-- Razonamiento y respuesta a instrucciones en inglés y chino.
-- Entrada de imágenes mediante el proyector de visión `Axion-1.0-35B.mmproj-bf16.gguf` (0,9 GB), copiado sin modificar del repositorio upstream. El autor advierte que la entrada de imagen **no ha sido probada** en esta release.
-- Ejecución local mediante llama.cpp y `llama-mtmd-cli` para el modo multimodal.
-- Compatibilidad declarada con endpoints (`endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible en la información.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la información.
+- Generación de texto conversacional (tag `conversational` en el repositorio).
+- Razonamiento y respuesta multi-turno, en la medida en que lo permita el modelo base.
+- Entrada de imágenes mediante el proyector `Axion-1.0-35B.mmproj-bf16.gguf`, aunque el autor indica que la entrada de imagen no ha sido probada en esta release.
+- Soporte multilingüe limitado a inglés y chino según la model card.
+- Compatibilidad con endpoints OpenAI (`/v1`) a través de `llama-server`.
+- Soporte de tool calling y function calling: no disponible (no declarado en la información).
+- Modo thinking, audio u otras capacidades especiales: no disponible (no declarado).
 
 ## Casos de uso
 
-- **Asistente conversacional local en inglés o chino**: el modelo puede gestionar diálogos multi-turno en estaciones de trabajo con una sola GPU de 24 GB usando Q4_K_M (21,2 GB), lo que permite desplegar un asistente privado sin depender de APIs externas.
-- **Procesamiento de documentación bilingüe en/zh**: útil para equipos que trabajan con documentación técnica en ambos idiomas y necesitan resúmenes, traducción o extracción de información sin salir del entorno local.
-- **Prototipado rápido con llama.cpp**: al estar disponible en cuatro niveles de cuantización, permite ajustar el equilibrio calidad/VRAM según el hardware disponible, desde portátiles con GPU de 16 GB hasta servidores con A100.
-- **Evaluación de modelos MoE de ~35B en investigación**: sirve como banco de pruebas para estudiar el comportamiento de un MoE de este tamaño bajo distintas cuantizaciones, comparando las salidas de Q4_K_M frente a Q8_0 sobre el mismo prompt.
-- **Despliegue en entornos con requisitos de auditabilidad**: los hashes SHA-256 publicados por fichero y la build exacta de llama.cpp (`b11669-620d2225c`) permiten verificar la integridad del binario y de los pesos antes de poner el modelo en producción.
-- **Pruebas exploratorias de capacidad multimodal**: con el proyector de visión adjunto se puede experimentar con descripción de imágenes, aunque el propio autor advierte que esta funcionalidad no ha sido validada en esta release y no debería usarse en producción sin evaluación previa.
-- **Generación de código en pipelines internos**: no hay benchmarks que respalden su calidad en código, por lo que solo es recomendable como experimento controlado, no como sustituto de modelos especializados sin una evaluación previa.
+- Despliegue local de un modelo de ~35B en estaciones de trabajo: con la variante Q4_K_M (21,2 GB) se puede cargar en GPUs de 24 GB o en configuraciones con offload parcial a CPU, usando `llama-server` con API compatible con OpenAI.
+- Chat conversacional autoalojado: el tag `conversational` y la API `/v1` permiten integrarlo en interfaces tipo web chat o en aplicaciones propias sin depender de servicios en la nube.
+- Procesamiento de documentos en inglés y chino: al soportar ambos idiomas, resulta adecuado para resumen o extracción en entornos bilingües, siempre que la longitud de contexto lo permita.
+- Prototipado de aplicaciones con entrada de imágenes: usando `llama-mtmd-cli` con el `mmproj` se pueden probar flujos de descripción de imágenes, aunque el autor no garantiza el comportamiento por falta de pruebas.
+- Evaluación comparativa de cuantizaciones: al ofrecer cuatro niveles del mismo modelo, sirve para medir el compromiso entre tamaño, velocidad y calidad en un pipeline propio.
+- Experimentación en LM Studio u Ollama: la disponibilidad de los archivos en esos formatos facilita pruebas rápidas por parte de desarrolladores que no quieran compilar llama.cpp manualmente.
+- Entornos con requisitos de licencia permisiva: la licencia Apache 2.0 del modelo base permite uso comercial, sujeto a las condiciones de atribución.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no reclama ninguna puntuación de coding benchmark, perplejidad ni calidad salvo que se liste un valor medido, y no lo hace. La única validación reportada es estructural y funcional: estructura GGUF válida (`True`) y prueba de inferencia real con cada fichero cargado en llama.cpp generando texto al menos una vez.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no reclama ninguna puntuación de benchmark de codificación, perplejidad o calidad. La única verificación realizada es que cada archivo GGUF se carga en llama.cpp y genera texto una vez.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia** (pesos + overhead de contexto, aproximada):
-  - Q4_K_M (21,2 GB): ~22-24 GB en GPU.
-  - Q5_K_M (24,7 GB): ~26-28 GB en GPU.
-  - Q6_K (28,5 GB): ~30-32 GB en GPU.
-  - Q8_0 (36,9 GB): ~38-40 GB en GPU.
-  - El proyector de visión añade 0,9 GB adicionales si se usa el modo multimodal.
-- **GPU recomendadas**: A100 40 GB o H100 para Q6_K y Q8_0 con contexto amplio; A100 80 GB si se necesita contexto largo con Q8_0. Para Q4_K_M y Q5_K_M, una RTX 4090 (24 GB) es suficiente en Q4_K_M y justa en Q5_K_M.
-- **¿Cabe en GPU de consumo?**: sí, Q4_K_M cabe en una RTX 4090 de 24 GB. Q5_K_M puede requerir offloading parcial a CPU o reducir el contexto. Q6_K y Q8_0 no caben en GPU de consumo de 24 GB sin offloading.
-- **Opciones de despliegue**: llama.cpp (probado con la build `b11669-620d2225c`), `llama-cli` para texto y `llama-mtmd-cli` para imágenes. vLLM, TGI u Ollama no están confirmados en la información disponible; Ollama podría importar el GGUF, pero no se ha validado.
-- **Latencia y throughput**: no disponibles. El autor no publica mediciones de tokens por segundo.
+- VRAM estimada para inferencia (peso de los archivos, sin contar caché KV):
+  - Q4_K_M: 21,2 GB.
+  - Q5_K_M: 24,7 GB.
+  - Q6_K: 28,5 GB.
+  - Q8_0: 36,9 GB.
+  - Proyector de visión: 0,9 GB adicionales si se usa entrada de imagen.
+- GPU recomendadas: no disponible de forma explícita. Por tamaño, Q4_K_M encaja en GPUs de 24 GB (RTX 3090/4090, A10G) con margen limitado para contexto; Q8_0 requiere GPUs de 40-48 GB (A100 40GB, A6000) o más.
+- ¿Cabe en GPU de consumo? Q4_K_M y Q5_K_M son viables en RTX 3090/4090 de 24 GB con contexto moderado; Q6_K y Q8_0 probablemente requieran offload parcial a CPU o GPUs de mayor memoria.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`, `llama-mtmd-cli`), LM Studio y Ollama. Se requiere una build de llama.cpp que soporte la arquitectura `qwen35moe` (probado con build `b11669-620d2225c`).
+- Latencia y throughput: no disponible. No se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo base ni de sus alternativas en la información proporcionada, por lo que la comparación se limita a parámetros, contexto, licencia y disponibilidad. La columna de rendimiento se marca como no disponible.
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Rendimiento |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Sakura-Axion-1.0-35B-GGUF (esta release) | 34,66 B (MoE) | no disponible | Apache 2.0 | GGUF (Q4-Q8) | no disponible |
-| Axion1-0/Axion-1.0-35B (base) | 34,66 B (MoE) | no disponible | Apache 2.0 | safetensors / BF16 GGUF | no disponible |
-| prithivMLmods/Axion-1.0-35B-GGUF (GGUF upstream) | 34,66 B (MoE) | no disponible | Apache 2.0 | GGUF BF16 | no disponible |
+| Sakura-Axion-1.0-35B-GGUF | 34,66B | no disponible | Apache 2.0 | GGUF | Cuantización comunitaria, sin benchmarks publicados |
+| Axion1-0/Axion-1.0-35B (original) | 34,66B | no disponible | Apache 2.0 | safetensors | Modelo base del que deriva esta cuantización |
+| prithivMLmods/Axion-1.0-35B-GGUF | 34,66B | no disponible | Apache 2.0 | GGUF (BF16) | Fuente directa de la re-cuantización |
 
-No se han identificado en la información disponible otros modelos comparables de la misma categoría (MoE de ~35B con licencia Apache 2.0 y soporte multimodal) con datos verificables.
+No se dispone de información suficiente para comparar con otras familias de modelos (Qwen, Llama, Mistral) en términos de rendimiento medido, ya que no hay benchmarks publicados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Cuantización no oficial**: es una release comunitaria de webmp3, no del autor upstream. No debe tratarse como referencia canónica del modelo Axion-1.0-35B.
-- **Sin benchmarks de calidad**: no hay datos de MMLU, HumanEval, GSM8K ni perplejidad. No se puede afirmar que la calidad se mantenga respecto al BF16 original, especialmente en Q4_K_M.
-- **Recuantización desde GGUF, no desde safetensors**: el proceso parte de un BF16 GGUF ya cuantizado previamente, lo que puede acumular pequeñas pérdidas respecto a una conversión directa desde el checkpoint original.
-- **Sin calibración con matriz de importancia**: los presets usan los valores estándar de llama.cpp, lo que puede penalizar la calidad en capas sensibles en comparación con cuantizaciones calibradas.
-- **Visión no validada**: el proyector de visión se incluye, pero el autor advierte que la entrada de imagen no ha sido probada en esta release.
-- **Idiomas limitados a inglés y chino**: no hay evidencia de buen rendimiento en castellano ni en otros idiomas.
-- **Riesgo de alucinación**: inherente a los modelos de lenguaje; no hay evaluación específica publicada para este modelo.
-- **Sesgos**: no documentados en la información disponible.
-- **Contexto desconocido**: no se especifica la longitud de contexto nativa, lo que dificulta planificar despliegues con ventanas largas.
-- **Licencia Apache 2.0**: permite uso comercial con atribución, pero el autor de la cuantización no ofrece garantías sobre el modelo base ni sobre el proceso de recuantización.
-- **Dependencia de build específica**: se validó con llama.cpp `b11669-620d2225c`; builds más antiguas pueden no soportar la arquitectura `qwen35moe`.
+- No es un lanzamiento oficial: es una cuantización comunitaria independiente; el autor upstream no la respalda.
+- Sin benchmarks de calidad: no hay datos de perplejidad ni de rendimiento en tareas que permitan evaluar la degradación introducida por la cuantización.
+- Sin calibración con importance matrix: la re-cuantización se hizo sin calibración, lo que puede afectar más a la calidad que una cuantización calibrada.
+- Entrada de imagen no probada: el `mmproj` se copia sin cambios y su funcionamiento con estas cuantizaciones no ha sido verificado.
+- Idiomas limitados: solo inglés y chino declarados; el rendimiento en castellano no está garantizado.
+- Contexto no confirmado: el ejemplo de servidor usa 8192 tokens, pero no se indica la longitud máxima real del modelo.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; no hay información sobre alineación o mitigaciones del modelo base.
+- Sesgos: no disponible; no se documentan sesgos conocidos en la información proporcionada.
+- Dependencia de la build de llama.cpp: requiere una versión que soporte `qwen35moe`; versiones antiguas fallarán al cargar el modelo.
+- Archivos partidos: si alguna cuantización se distribuye en varias partes numeradas, deben mantenerse juntas y cargar la primera.
+- Licencia Apache 2.0: permite uso comercial, pero se debe conservar la atribución a los autores upstream.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta cuantización: https://huggingface.co/webmp3/Sakura-Axion-1.0-35B-GGUF
-- Modelo base: https://huggingface.co/Axion1-0/Axion-1.0-35B
-- Repositorio GGUF upstream (origen del BF16): https://huggingface.co/prithivMLmods/Axion-1.0-35B-GGUF
-- Model card del upstream en el commit utilizado: https://huggingface.co/prithivMLmods/Axion-1.0-35B-GGUF/blob/1bbacc9c4f6949b29495e3ef8aec9276c75a0728/README.md
-- llama.cpp (runtime requerido): https://github.com/ggml-org/llama.cpp
+- Repositorio Hugging Face: https://huggingface.co/webmp3/Sakura-Axion-1.0-35B-GGUF
+- Modelo base original: https://huggingface.co/Axion1-0/Axion-1.0-35B
+- Repositorio GGUF de origen: https://huggingface.co/prithivMLmods/Axion-1.0-35B-GGUF
+- Model card del origen en el commit fijado: https://huggingface.co/prithivMLmods/Axion-1.0-35B-GGUF/blob/1bbacc9c4f6949b29495e3ef8aec9276c75a0728/README.md

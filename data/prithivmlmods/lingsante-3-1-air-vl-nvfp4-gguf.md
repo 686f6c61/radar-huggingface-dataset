@@ -2,99 +2,106 @@
 
 ## Resumen
 
-LingSante-3.1-air-VL-NVFP4-GGUF es una cuantización en formato NVFP4 (GGUF) del modelo multimodal LingSante-3.1-air-VL, desarrollado por el equipo de salud de Ant Group (inclusionAI). El modelo original es un Mixture-of-Experts (MoE) nativamente multimodal con 124 000 millones de parámetros totales y 5 500 millones de parámetros activos por token, construido sobre Ling-3.0-flash-VL y orientado a investigación sanitaria del mundo real.
+LingSante-3.1-air-VL-NVFP4-GGUF es la cuantización en formato NVFP4 (FP4 de 4 bits nativo de NVIDIA) del modelo multimodal LingSante-3.1-air-VL, desarrollado por el equipo de salud de Ant Group (inclusionAI). Se trata de un modelo de mezcla de expertos (MoE) nativamente multimodal que procesa texto e imágenes, con 124.000 millones de parámetros totales y 5.500 millones activos por token, construido sobre Ling-3.0-flash-VL y orientado a investigación sanitaria real: informes estructurados de imagen médica, evaluaciones de salud multimodales, búsqueda médica trazable y agentes GUI para flujos clínicos.
 
-Esta versión, publicada por prithivMLmods, empaqueta los pesos en un único GGUF de 75,3 GB más un proyector multimodal (mmproj) de 878 MB, pensado para aprovechar los Tensor Cores FP4 nativos de la arquitectura NVIDIA Blackwell (RTX PRO 6000, RTX 50-series, B200, B300). El modelo cubre cuatro áreas clínicas: informes estructurados de imagen médica, evaluaciones de salud multimodales (más de 120 afecciones cutáneas, análisis nutricional, interpretación de informes), búsqueda médica trazable con síntesis de evidencia y agentes GUI para flujos como reserva de citas o compra de medicamentos.
+La relevancia de esta ficha concreta reside en que el autor (prithivMLmods) ha empaquetado los pesos en un único GGUF de 75,3 GB más un proyector multimodal de 878 MB, lo que permite ejecutar el modelo completo en una sola GPU NVIDIA RTX PRO 6000 Blackwell de 96 GB mediante llama.cpp. Es una de las primeras distribuciones prácticas de un VLM de 124B en FP4 para hardware Blackwell de consumo profesional.
 
-Su relevancia radica en que combina una ventana de contexto de 256K tokens, capacidades de tool calling y razonamiento multi-paso, y un tamaño que, gracias a la cuantización FP4, cabe en una sola GPU profesional de 96 GB. La licencia es MIT, lo que facilita su adopción tanto en investigación como en prototipos comerciales, aunque el autor advierte explícitamente de que no es un dispositivo médico certificado.
+El modelo conserva la ventana de contexto de 256K tokens del original y mantiene capacidades generales multimodales (OCR, comprensión de documentos y gráficos, uso de herramientas) gracias al entrenamiento conjunto con datos generales. La licencia es MIT, lo que facilita su uso comercial, aunque el propio autor advierte que es un modelo de investigación y no un dispositivo médico certificado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal, tipo `bailing_moe_v3_vl`, con codificador visual y proyector multimodal |
-| Parámetros totales | 124 414 272 992 (124B) |
-| Parámetros activos | 5,5B por token (A5.5B) |
-| Longitud de contexto | 256K tokens (modelo original); 16 384 tokens en la prueba de referencia con llama.cpp |
-| Tipos de cuantización | NVFP4 (FP4 de NVIDIA), con KV cache en f16 por defecto; proyector multimodal en formato mmproj |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Mezcla de expertos (MoE) multimodal, familia bailing_moe_v3_vl, basada en Ling-3.0-flash-VL |
+| Parametros totales | 124.414.272.992 (124B) |
+| Parametros activos | 5.5B por token (A5.5B) |
+| Longitud de contexto | 256.000 tokens (modelo base); prueba realizada a 16.384 tokens |
+| Tipos de cuantizacion | NVFP4 (4 bits, formato GGUF); KV cache f16 por defecto |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (un archivo de modelo de 75,3 GB + un archivo mmproj de 878 MB) |
+| Formato de pesos | GGUF (LingSante-3.1-air-VL-NVFP4.gguf, 75.3 GB) + mmproj GGUF (878 MB) |
+| Tamano del repo | 76.2 GB |
+| Pipeline | image-text-to-text |
+| Hardware objetivo | NVIDIA Blackwell (RTX PRO 6000, RTX 50-series, B200, B300, SM120, GB202) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un MoE multimodal construido sobre Ling-3.0-flash-VL. Combina un tronco de lenguaje con mezcla de expertos (124B totales, 5,5B activos por token) y un codificador visual con proyector multimodal que permite entrada image-text-to-text. El entrenamiento se realizó de forma conjunta con datos generales y datos específicos del dominio sanitario, lo que le permite conservar capacidades generales de OCR, comprensión de documentos y gráficos y uso de herramientas, además de sus competencias clínicas.
+El modelo base LingSante-3.1-air-VL es un transformer de mezcla de expertos nativamente multimodal: recibe simultáneamente tokens de texto e imágenes a través de un proyector multimodal dedicado (mmproj) y activa 5.500 millones de parámetros por token sobre un total de 124.000 millones. Está construido sobre Ling-3.0-flash-VL y se distribuye con código personalizado (custom_code) en la librería transformers, con soporte declarado para SGLang y vLLM en su forma original.
 
-La model card no detalla el número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO; estos datos no están disponibles. La innovación técnica más destacable de esta ficha concreta es la cuantización NVFP4, que explota los Tensor Cores FP4 de Blackwell para reducir el peso a 75,3 GB manteniendo un equilibrio entre tamaño y rendimiento. La arquitectura requiere `custom_code` y se integra con llama.cpp, transformers y text-generation-inference.
+El entrenamiento combina datos específicos de cuatro áreas clínicas (informes de imagen médica estructurados con razonamiento diferencial multi-imagen, evaluaciones de salud multimodales que cubren más de 120 afecciones cutáneas con preguntas de seguimiento, análisis dietético y nutricional, e interpretación de informes médicos; búsqueda médica trazable y síntesis de evidencia; y agentes GUI médicos para reserva de citas o compra de medicamentos) con datos generales, lo que preserva capacidades de OCR, comprensión de documentos y gráficos y uso de herramientas. La información disponible no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO. Esta distribución concreta es una cuantización NVFP4 realizada con llama.cpp por prithivMLmods, no un reentrenamiento.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (texto e imagen).
-- Comprensión de documentos y gráficos (document-understanding, chart-understanding), con OCR implícito.
-- Informes estructurados de imagen médica, incluido análisis multi-imagen y razonamiento diferencial.
-- Evaluaciones de salud multimodales: más de 120 afecciones cutáneas, análisis dietético y nutricional, interpretación de informes médicos.
+- Generación de texto y razonamiento multimodal sobre entradas de imagen y texto.
+- Comprensión de imágenes médicas y generación de informes estructurados con análisis multi-imagen y razonamiento diferencial.
+- Evaluación de salud multimodal: más de 120 afecciones cutáneas, preguntas de seguimiento multi-turno, análisis dietético y nutricional e interpretación de informes médicos.
 - Búsqueda médica trazable y síntesis de evidencia.
-- Agentes GUI para flujos de trabajo (reserva de citas, compra de medicamentos).
-- Tool calling / function calling y razonamiento multi-paso orientado a agentes.
-- Capacidades multilingües limitadas al inglés según la model card.
-- Modo conversacional multi-turno.
+- Agentes GUI para flujos clínicos (reserva de citas, compra de medicamentos).
+- OCR, comprensión de documentos y de gráficos.
+- Uso de herramientas (tool calling / function calling) y razonamiento multi-paso para agentes.
+- Capacidades generales multimodales preservadas por entrenamiento conjunto con datos generales.
+- Soporte multilingüe limitado al inglés según la model card.
 
 ## Casos de uso
 
-- Interpretación de informes médicos: el modelo procesa imágenes de informes y páginas de documentos y genera explicaciones detalladas, como demuestra la prueba de referencia con tres capturas de páginas de documento. Adecuado por su comprensión de documentos y su contexto amplio.
-- Triaje dermatológico asistido: con más de 120 afecciones cutáneas cubiertas, puede apoyar la evaluación inicial de imágenes dermatológicas y el seguimiento multi-turno con preguntas de aclaración.
-- Análisis nutricional: a partir de imágenes de alimentos o etiquetas, el modelo puede estimar composición dietética y ofrecer análisis, útil en aplicaciones de salud y bienestar.
-- Síntesis de evidencia para investigación: con búsqueda médica trazable y 256K de contexto, permite consolidar múltiples fuentes y documentos en un resumen con referencias verificables.
-- Agentes GUI sanitarios: automatización de flujos como reserva de citas o compra de medicamentos mediante tool calling y razonamiento multi-paso, integrándose en pipelines de agentes.
-- Procesamiento de documentación clínica a escala: OCR y comprensión de gráficos y documentos para extraer y estructurar información de historiales o publicaciones, desplegable con llama.cpp o vLLM/SGLang.
-- Asistente conversacional especializado: conversaciones multi-turno con contexto largo para seguimiento de casos y aclaraciones, siempre con verificación humana.
+- Interpretación de informes de imagen médica: el modelo recibe una o varias imágenes de estudios y genera un informe estructurado con hallazgos y razonamiento diferencial, aprovechando su entrenamiento específico en imagen médica y su ventana de 256K tokens para múltiples estudios en una misma sesión.
+- Triaje dermatológico asistido: con más de 120 afecciones cutáneas cubiertas, puede sostener un cuestionario multi-turno sobre una lesión cutánea y sugerir preguntas de seguimiento, siempre como apoyo a la revisión por personal cualificado.
+- Análisis nutricional y dietético: a partir de fotografías de platos o etiquetas, estima composición y aporta comentarios dietéticos, integrándose en aplicaciones de seguimiento nutricional.
+- Búsqueda médica y síntesis de evidencia: dado que la búsqueda es trazable, puede usarse en herramientas internas de revisión bibliográfica que requieran citar fuentes y sintetizar hallazgos.
+- Agente GUI para tareas administrativas sanitarias: reserva de citas o compra de medicamentos mediante interacción con interfaces, usando tool calling y razonamiento multi-paso.
+- Procesamiento de documentación clínica escaneada: OCR y comprensión de documentos e informes en PDF o imagen, con extracción de campos estructurados para pipelines de digitalización.
+- Despliegue en estación de trabajo única: al caber en una RTX PRO 6000 de 96 GB (pico de 71,63 GiB en la prueba), es viable para prototipos y auditorías internas sin infraestructura de clúster.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo aporta métricas de inferencia de la prueba realizada:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card solo aporta métricas de inferencia medidas en hardware concreto:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
 | Velocidad media de procesamiento de prompt | 999,03 tokens/s |
 | Velocidad media de generación | 113,93 tokens/s |
 | Tiempo total de ejecución | 204,2 s |
-| Longitud de contexto en la prueba | 16 384 tokens |
-| KV cache | f16 (por defecto) |
-| GPU | NVIDIA RTX PRO 6000 Blackwell Server Edition (96 GB) |
+| Longitud de contexto en la prueba | 16.384 tokens |
+| KV cache | off (f16 por defecto) |
+| GPU | NVIDIA RTX PRO 6000 Blackwell Server Edition, 96 GB |
 | VRAM pico | 71,63 GiB |
-| Uso pico de GPU | 96% |
-| Capas offloaded | 99 (`-ngl 99`) |
+| Utilización de GPU pico | 96% |
+| Capas en GPU | 99 (-ngl 99) |
 | Semilla | 42 |
-
-Estos resultados corresponden a ese hardware y configuración concretos; el throughput puede variar según prompt, resolución de imagen, build de software y ajustes de ejecución.
+| Repeticiones | 3 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: alrededor de 72 GiB en la prueba de referencia con contexto de 16K y KV cache f16; el archivo de modelo pesa 75,3 GB y el proyector 878 MB.
-- GPU recomendadas: NVIDIA Blackwell con soporte FP4 nativo, como RTX PRO 6000 (96 GB), B200 y B300; también RTX 50-series según la model card.
-- No cabe en GPU de consumo convencionales (RTX 4090 de 24 GB, etc.); requiere hardware profesional o de centro de datos con suficiente VRAM.
-- Opciones de despliegue: llama.cpp (`llama-cli`), transformers, text-generation-inference; el modelo original es desplegable con SGLang o vLLM.
-- Latencia y throughput: 999,03 tokens/s de procesamiento de prompt y 113,93 tokens/s de generación en la configuración de referencia.
+- VRAM estimada para inferencia: aproximadamente 71,63 GiB en pico con contexto de 16.384 tokens y KV cache f16, medido en la prueba del autor.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (96 GB), B200, B300 y GPUs Blackwell de la serie RTX 50. El formato NVFP4 requiere aceleración FP4 por hardware (SM120/GB202) para rendir según lo previsto.
+- Cabe en GPU de consumo profesional: sí, en una RTX PRO 6000 de 96 GB. No cabe en GPUs de consumo de 24 GB (RTX 4090) ni de 32 GB por el tamaño de 75,3 GB de pesos.
+- Opciones de despliegue: llama.cpp (llama-cli, con -ngl 99 y --mmproj para visión); el modelo base admite SGLang y vLLM, pero esta cuantización GGUF está pensada para llama.cpp. Ollama y TGI no están confirmados para este GGUF.
+- Latencia y throughput: 999,03 tokens/s de prefill y 113,93 tokens/s de generación en la configuración probada; el rendimiento variará con la resolución de imagen, el prompt y los ajustes de runtime.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la información proporcionada para establecer una comparación rigurosa. Como referencia estructural, el propio modelo base `inclusionAI/LingSante-3.1-air-VL` comparte arquitectura y parámetros (124B totales, 5,5B activos, contexto 256K, licencia MIT), diferenciándose únicamente en el formato de pesos (safetensors frente a GGUF NVFP4). Para el resto de alternativas: no disponible.
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Formato |
+|---|---|---|---|---|---|
+| LingSante-3.1-air-VL-NVFP4-GGUF (esta ficha) | 124B totales / 5.5B activos | 256K | Texto + imagen | MIT | GGUF NVFP4 |
+| LingSante-3.1-air-VL (base) | 124B totales / 5.5B activos | 256K | Texto + imagen | MIT | safetensors (transformers) |
+| Ling-3.0-flash-VL (modelo de partida) | no disponible | no disponible | Texto + imagen | no disponible | no disponible |
+
+No se dispone de datos de benchmarks que permitan comparar el rendimiento cualitativo con alternativas de la misma categoría; la comparación se limita a parámetros, contexto, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación, no un dispositivo médico certificado: las salidas requieren verificación por personal cualificado y no sustituyen consejo, diagnóstico ni tratamiento profesional.
-- Riesgo de alucinación inherente a los modelos generativos, especialmente crítico en contexto clínico.
-- Idiomas: solo inglés según la model card; no hay soporte multilingüe declarado.
-- La cuantización NVFP4 está optimizada para hardware Blackwell; en GPUs sin Tensor Cores FP4 el rendimiento puede degradarse o no ser compatible.
-- El contexto de 256K es del modelo original; en la prueba con llama.cpp se usó 16 384 tokens, y ventanas mayores incrementan el consumo de VRAM por el KV cache.
-- Sesgos conocidos: no documentados en la información disponible.
-- Licencia MIT permite uso comercial, pero la advertencia sobre uso clínico debe respetarse en producción.
-- El repositorio registra 0 descargas y 1 like en el momento de la consulta, lo que indica poca validación comunitaria de esta cuantización concreta.
+- Es un modelo de investigación, no un dispositivo médico certificado: sus salidas requieren verificación por personal cualificado y no sustituyen el consejo, diagnóstico o tratamiento profesional.
+- Riesgo de alucinación relevante en un dominio clínico; cualquier uso en producción sanitaria debe incluir supervisión humana y validación clínica.
+- Sesgos no documentados en la información disponible; el entrenamiento en datos médicos puede heredar sesgos de población, idioma y origen de los datos.
+- Soporte de idiomas limitado al inglés según la model card, lo que restringe su uso directo en castellano.
+- La cuantización NVFP4 puede degradar ligeramente la calidad frente a los pesos originales en safetensors; no se han publicado evaluaciones comparativas.
+- Dependencia de hardware Blackwell: en GPUs sin aceleración FP4 el rendimiento será notablemente inferior.
+- La licencia MIT permite uso comercial, pero la advertencia médica del autor debe respetarse; conviene revisar las condiciones del modelo base inclusionAI/LingSante-3.1-air-VL.
+- El GGUF está pensado para llama.cpp; el soporte en SGLang y vLLM corresponde al modelo base, no necesariamente a esta cuantización.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/prithivMLmods/LingSante-3.1-air-VL-NVFP4-GGUF
+- Hugging Face (esta cuantización): https://huggingface.co/prithivMLmods/LingSante-3.1-air-VL-NVFP4-GGUF
 - Modelo base: https://huggingface.co/inclusionAI/LingSante-3.1-air-VL
-- Archivo NVFP4: https://huggingface.co/prithivMLmods/LingSante-3.1-air-VL-NVFP4-GGUF/blob/main/LingSante-3.1-air-VL-NVFP4.gguf
-- Proyector multimodal: https://huggingface.co/prithivMLmods/LingSante-3.1-air-VL-NVFP4-GGUF/blob/main/LingSante-3.1-air-VL.mmproj.gguf
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Perfil del autor de la cuantización: https://huggingface.co/prithivMLmods

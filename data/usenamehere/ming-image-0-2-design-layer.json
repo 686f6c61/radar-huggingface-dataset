@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "usenamehere/Ming-Image-0.2-Design-Layer",
+  "slug": "usenamehere-ming-image-0-2-design-layer",
+  "author": "usenamehere",
+  "url": "https://huggingface.co/usenamehere/Ming-Image-0.2-Design-Layer",
+  "created_at": "2026-12-04T15:34:30.000Z",
+  "updated_at": "2026-12-04T15:34:30.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-image",
+  "library": "custom",
+  "languages": [],
+  "tags": [
+    "custom",
+    "diffusers",
+    "safetensors",
+    "bailingmm_moe_v2_lite",
+    "image-text-to-image",
+    "layer-decomposition",
+    "rgba",
+    "graphic-design",
+    "character-rigging",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 65190883942,
+  "storage_human": "65.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Software Testing Strategies: Types, Components & Methods",
+      "url": "https://testgrid.io/blog/software-testing-strategies/",
+      "snippet": "May 18, 2026 · Understand different software testing strategies, their components, emerging trends, and how to design a testing …"
+    }
+  ]
+}

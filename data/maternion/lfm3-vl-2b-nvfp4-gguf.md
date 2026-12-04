@@ -2,94 +2,95 @@
 
 ## Resumen
 
-LFM3-VL-2B-NVFP4-GGUF es una conversión no oficial del checkpoint NVFP4 de LiquidAI (LiquidAI/LFM3-VL-2B-NVFP4) al formato GGUF para su uso con llama.cpp. El trabajo lo publica el usuario independiente maternion y no está afiliado ni respaldado por LiquidAI. La particularidad del paquete es que preserva los pesos NVFP4 originales sin dequantizar: las proyecciones FFN del transformer mantienen el formato NVFP4 de 4 bits con sus escalas por bloque y globales, mientras que atención, convoluciones, embeddings y `lm_head` permanecen en BF16 tal y como los publicó LiquidAI. No hay requantización, ni imatrix, ni pérdida adicional introducida por el proceso de conversión.
+LFM3-VL-2B-NVFP4-GGUF es una conversión no oficial a formato GGUF del checkpoint multimodal LiquidAI/LFM3-VL-2B-NVFP4, publicada por el usuario maternion. El modelo original lo desarrolla Liquid AI y pertenece a la familia LFM3 (Liquid Foundation Models, tercera generación), especializada en modelos compactos de alto rendimiento para despliegue en el borde. Se trata de un modelo vision-lenguaje de aproximadamente 1.730 millones de parámetros (1,73 B) que procesa entradas imagen-texto y genera texto.
 
-El modelo base pertenece a la familia LFM3 de LiquidAI, con 1.728.801.744 parámetros reales según los safetensors del checkpoint original. Aunque la nomenclatura "VL" sugiere capacidades de visión-lenguaje, este GGUF contiene únicamente la torre de texto: no incluye los pesos de visión ni un fichero `mmproj`, por lo que se ejecuta como un LLM puramente textual. El fichero resultante ocupa 1,71 GiB y agrupa 431 tensores, con un peso efectivo de aproximadamente 7,9 bits por peso debido a que la mayoría de tensores siguen en BF16.
+La particularidad de esta conversión es que preserva los pesos NVFP4 originales sin desquantizar: las proyecciones FFN mantienen su formato de 4 bits con super-bloques de 4,5 bits por peso (36 bytes por cada 64 pesos), mientras que atención, convoluciones, embeddings y cabeza de salida permanecen en BF16, tal como los publicó Liquid AI. Esto reduce el peso del torre de texto a 1,71 GiB, frente a lo que ocuparía una versión BF16 equivalente.
 
-La relevancia de esta ficha es doble: por un lado documenta un caso práctico de empaquetado de cuantización NVFP4 en GGUF sin pérdida de escalas, algo que requiere versiones muy recientes de llama.cpp; por otro, advierte de las limitaciones de backend (Vulkan no soportado todavía) y de la imposibilidad de re-cuantizar el fichero con `llama-quantize`, ya que los tensores NVFP4 son un tipo de almacenamiento con escalas externas.
+Es relevante ahora porque permite ejecutar un modelo multimodal de Liquid AI en llama.cpp con cuantización de 4 bits nativa, algo que hasta la versión b12818 de llama.cpp no era posible (el soporte para escalas de cuantización fp8 y nvfp4 se fusionó el 27 de noviembre de 2026). El repositorio incluye además el proyector visual en un archivo `mmproj` separado, necesario para el procesamiento de imágenes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia LFM3 de LiquidAI); FFN en NVFP4, atención/convoluciones/embeddings en BF16 |
-| Parametros totales | 1.728.801.744 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible en la información proporcionada (el ejemplo de ejecución usa `-c 4096` y `-c 2048`) |
-| Tipos de cuantizacion | NVFP4 en FFN (4,5 bpw en super-bloques de 64 pesos, 36 B por bloque); BF16 en atención, convoluciones, embeddings y `lm_head`; F32 en escalas y normas |
-| Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (license: other) |
-| Formato de pesos | GGUF (431 tensores: 72 NVFP4, 277 F32, 82 BF16) |
+| Arquitectura | Transformer multimodal (torre de texto + torre de visión con proyector), según la model card del modelo base; detalles específicos de la arquitectura no disponibles |
+| Parametros totales | 1.728.801.744 (≈1,73 B) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | NVFP4 (FFN, 4,5 bpw en super-bloques de 64 pesos) + BF16 (atención, convoluciones, embeddings, lm_head); el proyector visual en BF16/F32/F16 |
+| Idiomas soportados | No disponible |
+| Licencia | LFM1.0 (license: other, license_name: lfm1.0) |
+| Formato de pesos | GGUF (dos archivos: torre de texto + mmproj) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de la familia LFM3 de LiquidAI con 1,73 mil millones de parámetros. La conversión a GGUF no altera la arquitectura: reproduce fielmente el checkpoint NVFP4 de ModelOpt, donde solo las proyecciones FFN (gate, up, down) están cuantizadas a 4 bits con escalas por bloque (`weight_scale`, `weight_scale_2`) y escala de entrada (`input_scale`). El resto de tensores —atención, convoluciones, embeddings y cabeza de salida— permanecen en BF16. El fichero GGUF contiene 72 tensores NVFP4, 277 tensores F32 (72 `.scale`, 72 `.input_scale` y normas) y 82 tensores BF16.
+La información disponible describe la estructura de la conversión, no los detalles del entrenamiento original. El modelo base es un vision-lenguaje de Liquid AI con una torre de texto transformer y una torre de visión separada que se conecta mediante un proyector multimodal. En la conversión GGUF, el torre de texto contiene 431 tensores: 72 en NVFP4 (proyecciones gate/up/down de la FFN), 277 en F32 (escalas `.scale` y `.input_scale`, además de normalizaciones) y 82 en BF16 (atención, convoluciones, embeddings y lm_head). El proyector visual contiene 139 tensores en BF16/F32/F16.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en la información proporcionada. La conversión se realizó con `convert_hf_to_gguf.py` sin parches al conversor: los checkpoints puramente NVFP4 omiten la dequantización y la función `modify_tensors` de LFM3 es un pass-through para los pesos de texto, por lo que el reempaquetado de super-bloques es seguro en cuanto al orden. La verificación se hizo leyendo los tipos de tensor del GGUF con `GGUFReader` en lugar de confiar en el código de salida del conversor.
+La conversión se realizó con `convert_hf_to_gguf.py` en dos pasadas sobre el mismo checkpoint ModelOpt NVFP4 (con tensores `weight`, `weight_scale`, `weight_scale_2`, `input_scale`). Solo se reempaquetan los tensores que llevan `weight_scale`, por lo que la atención y toda la torre de visión permanecen en BF16. No se aplicó requantización, imatrix ni pérdida adicional. El `hf_quant_config.json` original indica `quant_algo: NVFP4`, `group_size: 16`, con atención, convoluciones, embeddings y `lm_head` excluidos de la cuantización. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional: el pipeline declarado es `text-generation` y los tags incluyen `conversational`.
-- Razonamiento y generación de lenguaje natural en formato LLM de texto (la torre de visión no está incluida en este GGUF).
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere integración con infraestructuras de inferencia estándar.
-- Ejecución en llama.cpp con backend CPU, CUDA/HIP (ROCm) y Metal, aplicando las escalas NVFP4 en matmul.
-- Capacidades multimodales (visión): no disponibles en este paquete; el modelo base es VL pero el GGUF solo contiene la torre de texto y no incluye `mmproj`.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto y razonamiento sobre entradas de imagen y texto (pipeline `image-text-to-text`).
+- Procesamiento de imágenes mediante la torre de visión y el proyector multimodal (requiere cargar el archivo `mmproj`).
+- Conversación multi-turno (etiqueta `conversational` en los metadatos).
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Ejecución solo texto si se omite el proyector visual.
+- Soporte de tool calling, function calling, agentes, modo thinking, audio u otras capacidades especiales: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo con cuantización de 4 bits: el fichero de 1,71 GiB cabe en GPUs con 4-8 GB de VRAM y permite ejecutar un modelo de 1,7B parámetros en equipos modestos, manteniendo la fidelidad de los pesos FFN originales al no dequantizar.
-- Despliegue en estaciones con ROCm: el autor reporta 11,7 t/s de prompt y 100,5 t/s de generación en una AMD Radeon RX 9060 XT con `-ngl 99 -c 2048`, lo que lo hace adecuado para asistentes conversacionales de baja latencia en hardware AMD.
-- Prototipado de pipelines de texto en llama.cpp: al ser un GGUF compatible con `llama-cli` y `llama-perplexity`, sirve para validar flujos de generación y evaluar perplejidad antes de escalar a modelos mayores.
-- Aplicaciones de chat multi-turno en local: el tag `conversational` y el pipeline `text-generation` permiten integrarlo en interfaces de chat con llama.cpp, aunque la ventana de contexto efectiva debe fijarse manualmente (el ejemplo usa 2048-4096 tokens).
-- Evaluación de cuantización NVFP4: útil como banco de pruebas para comparar calidad y velocidad frente a versiones BF16 o GGUF re-cuantizadas, dado que preserva las escalas originales sin pérdida adicional.
-- Experimentación con backends CUDA/Metal: sirve para medir el rendimiento de matmul con escalas NVFP4 en distintas plataformas y detectar regresiones, como la falta de soporte en Vulkan.
-- Integración en entornos de investigación que requieran un modelo pequeño de texto con licencia LFM1.0 para experimentos controlados.
+- Análisis de documentos escaneados: el modelo puede recibir una imagen de factura, formulario o recibo y extraer texto y campos estructurados, aprovechando su torre de visión y su tamaño compacto para ejecutarse en hardware modesto.
+- Asistencia visual en el borde: al pesar 1,71 GiB en NVFP4, cabe en GPUs de consumo y permite clasificación o descripción de imágenes en dispositivos locales sin depender de la nube.
+- Moderación de contenido visual: integrado en un pipeline con llama.cpp, puede analizar imágenes y texto asociado para detectar contenido inapropiado en foros o aplicaciones de mensajería.
+- Descripción automática de imágenes para accesibilidad: generación de texto alternativo para catálogos, redes sociales o repositorios de imágenes, con latencia baja gracias a la cuantización de 4 bits.
+- Chat multimodal en local: conversaciones multi-turno que combinan preguntas sobre una imagen con seguimiento textual, útil para prototipos de asistentes personales en portátiles con GPU.
+- Extracción de información de capturas de pantalla: procesar capturas de interfaces, gráficos o tableros para resumir datos o responder preguntas sobre ellos en herramientas internas.
+- Prototipado de agentes visuales: servir el modelo con `llama-server` y combinarlo con tool calling a nivel de orquestación externa para tareas como abrir tickets a partir de una foto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento medido es el del autor en ROCm (AMD Radeon RX 9060 XT, `-dev ROCm0 -ngl 99 -c 2048`): 11,7 t/s en procesamiento de prompt y 100,5 t/s en generación.
+No se han publicado resultados de benchmarks en la información disponible.
+
+El único dato de rendimiento medido es el del autor de la conversión: en ROCm sobre una AMD Radeon RX 9060 XT, con `-dev ROCm0 -ngl 99 -c 1024` y el proyector cargado, se obtuvieron 12,0 t/s de procesamiento de prompt y 99,4 t/s de generación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero GGUF ocupa 1,71 GiB; con overhead de contexto y KV cache, se estima un uso de 2-3 GB para contextos de 2048-4096 tokens.
-- GPU recomendadas: cualquier GPU con soporte CUDA, HIP/ROCm o Metal y al menos 4 GB de VRAM; el autor valida AMD Radeon RX 9060 XT con ROCm.
-- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más (por ejemplo, RTX 3050/4060, RX 6600/7600, Apple Silicon con Metal).
-- Opciones de despliegue: llama.cpp (requiere commit `a38695013` o posterior, que incluye soporte de escalas para fp8 y nvfp4, PR #28898); no compatible con `llama-quantize` para re-cuantizar; Vulkan no soportado todavía (PR abierta #29791).
-- Latencia y throughput: 11,7 t/s de prompt y 100,5 t/s de generación en RX 9060 XT con ROCm; no hay datos para CUDA, Metal o CPU en la información disponible.
+- VRAM estimada: el torre de texto ocupa 1,71 GiB y el proyector 361 MiB, por lo que la inferencia completa requiere aproximadamente 2,1 GiB de pesos más el espacio para caché KV y contexto.
+- GPU recomendadas: cualquier GPU con soporte CUDA, HIP/ROCm o Metal; el autor midió sobre una AMD Radeon RX 9060 XT.
+- Cabe en GPU de consumo: sí, con margen amplio en tarjetas de 4 GB o más; también puede ejecutarse en CPU.
+- Opciones de despliegue: llama.cpp (obligatorio build b12818 o superior, commit `a38695013`), con `llama-cli` y `llama-server`. No es compatible con versiones anteriores a b12816.
+- Latencia y throughput: 12,0 t/s de prompt y 99,4 t/s de generación en RX 9060 XT con ROCm y contexto de 1024.
+- Backends soportados: CPU, CUDA/HIP (ROCm) y Metal, que aplican las escalas NVFP4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| maternion/LFM3-VL-2B-NVFP4-GGUF | 1,73 B | no disponible | NVFP4 (FFN) + BF16 | lfm1.0 | GGUF en HF |
-| LiquidAI/LFM3-VL-2B-NVFP4 (base) | 1,73 B | no disponible | NVFP4 (ModelOpt) | lfm1.0 | Safetensors en HF |
-| LFM3-1.7B (familia LFM3) | ~1,7 B | no disponible | BF16 y otras | lfm1.0 | HF (referenciado en la model card) |
+| LFM3-VL-2B-NVFP4-GGUF (esta ficha) | 1,73 B | No disponible | LFM1.0 | GGUF (NVFP4 + BF16) | Conversion no oficial, requiere llama.cpp b12818+ |
+| LiquidAI/LFM3-VL-2B-NVFP4 (base) | 1,73 B | No disponible | LFM1.0 | Safetensors (ModelOpt NVFP4) | Checkpoint original de Liquid AI |
+| Otros modelos vision-lenguaje de ~2 B | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la información proporcionada |
 
-No se dispone de datos de benchmarks ni de especificaciones de contexto para establecer una comparación cuantitativa con alternativas de la misma categoría.
+No se dispone de información suficiente para comparar rendimiento con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Este GGUF no incluye la torre de visión ni fichero `mmproj`: no puede procesar imágenes aunque el modelo base sea VL.
-- Requiere llama.cpp en el commit `a38695013` o posterior; versiones anteriores rechazan los tipos NVFP4 o cargan sin las escalas, produciendo resultados incorrectos.
-- Vulkan no está soportado: los tensores con escala caen silenciosamente a CPU y la inferencia se ralentiza drásticamente (PR #29791 pendiente).
-- `llama-quantize` no puede re-cuantizar este fichero porque los tensores NVFP4 son un tipo de almacenamiento con escalas externas.
-- Conversión no oficial e independiente: no está afiliada ni respaldada por LiquidAI; la licencia lfm1.0 puede imponer restricciones para uso comercial que deben revisarse en el enlace de licencia del modelo base.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; se desconoce la composición del dataset de entrenamiento.
-- Idiomas soportados no documentados; no se garantiza cobertura multilingüe.
-- Longitud de contexto oficial no documentada; los ejemplos de ejecución usan 2048 y 4096 tokens, pero no se confirma el máximo soportado.
-- El fichero tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del artefacto.
+- Conversión no oficial: no está afiliada ni respaldada por Liquid AI; el autor lo indica explícitamente.
+- Requiere llama.cpp build b12818 o superior (commit `a38695013`); versiones anteriores rechazan los tipos NVFP4 o cargan sin las escalas, produciendo resultados incorrectos.
+- `llama-quantize` no puede requantizar este archivo: los tensores NVFP4 son un tipo de almacenamiento con escalas externas.
+- El archivo GGUF de texto por sí solo funciona únicamente en modo texto; para entrada de imagen es imprescindible cargar también el `mmproj`.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; se recomienda evaluar en el caso de uso concreto.
+- Idiomas soportados: no disponible; no se puede garantizar cobertura multilingüe.
+- Licencia LFM1.0: es una licencia "other" que puede imponer restricciones al uso comercial; es necesario revisar el texto completo en el enlace de licencia antes de desplegar en producción.
+- Longitud de contexto máxima: no disponible; el autor usa `-c 4096` y `-c 1024` en sus ejemplos, pero no se confirma el límite del modelo.
+- El rendimiento medido (12 t/s de prompt) es bajo para cargas con prompts largos o muchas imágenes; conviene validar el throughput en el hardware objetivo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/maternion/LFM3-VL-2B-NVFP4-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B-NVFP4
 - Licencia LFM1.0: https://huggingface.co/LiquidAI/LFM3-VL-2B-NVFP4/blob/main/LICENSE
-- llama.cpp (repositorio): https://github.com/ggml-org/llama.cpp
-- PR de soporte de escalas fp8/nvfp4 (#28898): https://github.com/ggml-org/llama.cpp/pull/28898
-- PR de soporte Vulkan para matmul con escalas (#29791): https://github.com/ggml-org/llama.cpp/pull/29791
-- Documentación LiquidAI LFM: https://docs.liquid.ai/lfm/getting-started/welcome
-- Consola LiquidAI: https://console.liquid.ai/dashboard
-- Playground LiquidAI: https://playground.liquid.ai/
+- Commit de llama.cpp con soporte NVFP4: https://github.com/ggml-org/llama.cpp/commit/a38695013
+- Pull request de soporte de escalas fp8 y nvfp4: https://github.com/ggml-org/llama.cpp/pull/28898
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Documentación de Liquid AI: https://docs.liquid.ai/lfm/getting-started/welcome
+- Consola/API de Liquid AI: https://console.liquid.ai/dashboard
+- Playground de Liquid AI: https://playground.liquid.ai/

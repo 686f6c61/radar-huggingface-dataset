@@ -2,99 +2,102 @@
 
 ## Resumen
 
-CIG-9B-IPR es un modelo de generacion de imagenes basado en codigo, desarrollado por CodeImageGen. En lugar de producir pixeles directamente, el modelo escribe un programa JavaScript que, al renderizarse en Chrome headless, genera la imagen final. Se construye a partir de Qwen/Qwen3.5-9B mediante un ajuste fino supervisado (SFT) seguido de optimizacion con GRPO usando una recompensa IPR (Image-Program Reward) en la que el juez evalua conjuntamente el programa y la imagen renderizada.
+CIG-9B-IPR, publicado en Hugging Face bajo el nombre de Pictor-9B, es un modelo de generación de imágenes por código desarrollado por CodeImageGen. Se trata de un ajuste fino de Qwen3.5-9B (8.953.803.264 parámetros según los pesos en safetensors) que, en lugar de producir píxeles directamente, escribe un programa JavaScript que, renderizado en un Chrome headless, genera la imagen final. El modelo resuelve el problema de la generación de imágenes textual-a-imagen desde una perspectiva programática: el prompt se traduce a código ejecutable, lo que permite control composicional explícito y trazabilidad del resultado.
 
-El modelo resuelve el problema de la generacion de imagenes text-to-image desde un enfoque programatico: la salida es codigo ejecutable, lo que permite control preciso, edicion posterior y trazabilidad de la imagen generada. Con 8.953.803.264 parametros (aproximadamente 9B) y pesos en fp16 fusionados, hereda la arquitectura y el contexto del modelo base Qwen3.5-9B, si bien la informacion disponible no detalla el contexto exacto.
+El modelo se entrena en dos fases: primero un SFT sobre programas de un profesor y después un GRPO con una recompensa que combina la calidad del programa y la de la imagen renderizada (IPR, image+program reward). Es la variante de 9B de la familia Pictor, que incluye también Pictor-27B y varias ablaciones. La relevancia actual radica en que explora una vía alternativa a los modelos de difusión, con licencia Apache-2.0 y pesos en fp16 fusionados, lo que facilita su integración en pipelines de transformers.
 
-Es relevante por su enfoque poco comun (generacion de imagenes via codigo), por el uso de GRPO con una recompensa multimodal que evalua programa e imagen conjuntamente, y por incluir una cabeza MTP opcional para decodificacion especulativa. La licencia Apache 2.0 facilita su uso comercial. El modelo se publico en noviembre de 2026 y cuenta con variantes de 27B y otras configuraciones de recompensa.
+La información pública disponible es limitada: la model card no detalla el dataset de entrenamiento, los idiomas soportados ni el contexto máximo, y solo reporta dos métricas de GenEval2. Por tanto, varias especificaciones de esta ficha se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.5-9B (tag `qwen3_5_text`), ajustado para generacion de codigo JavaScript |
-| Parametros totales | 8.953.803.264 (aprox. 9B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only (base Qwen3.5-9B, tag `qwen3_5_text`) |
+| Parametros totales | 8.953.803.264 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp16, fusionados) |
+| Tipos de cuantizacion | no disponible (pesos publicados en fp16 fusionados) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (incluye `model-mtp.safetensors` opcional para decodificacion especulativa) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B, un transformer de aproximadamente 9B parametros, y se ajusta en dos fases: primero un SFT (supervised fine-tuning) y despues GRPO (Group Relative Policy Optimization). La recompensa empleada es IPR, en la que un juez evalua simultaneamente el programa JavaScript generado y la imagen resultante de renderizarlo en Chrome headless. Los pesos se publican fusionados en fp16.
+El modelo parte de Qwen3.5-9B, un transformer decoder-only etiquetado en Hugging Face con la arquitectura `qwen3_5_text`. Sobre esa base se aplica un ajuste fino supervisado (SFT) con programas JavaScript generados por un modelo profesor, seguido de un entrenamiento con GRPO (Group Relative Policy Optimization) cuya recompensa, denominada IPR, combina la calidad del programa generado con la de la imagen resultante tras renderizarlo en Chrome headless. Los pesos finales se publican en fp16 y fusionados.
 
-Como innovacion destacable, el repositorio incluye `model-mtp.safetensors`, una cabeza MTP (multi-token prediction) para decodificacion especulativa, marcada como opcional. El modelo esta entrenado para emitir codigo JavaScript como representacion intermedia de la imagen, lo que vincula la generacion de texto con un pipeline de renderizado externo. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de otras tecnicas como RLHF o DPO.
+Como innovación destacable, el modelo incluye una cabeza MTP (multi-token prediction) en un fichero separado, `model-mtp.safetensors`, pensada para decodificación especulativa y de uso opcional. La model card no especifica el número de tokens de entrenamiento, la composición del dataset (más allá de la referencia al dataset Pictor-SFT-35k) ni detalles sobre el proceso de RLHF/DPO más allá del GRPO con recompensa IPR.
 
 ## Capacidades
 
-- Generacion de imagenes mediante codigo: produce programas JavaScript que, renderizados en Chrome headless, dan lugar a la imagen descrita en el prompt.
-- Generacion de texto y conversacion: hereda las capacidades del modelo base Qwen3.5-9B (pipeline `text-generation`, tag `conversational`).
-- Generacion de codigo en JavaScript orientada a la creacion de graficos y escenas.
-- Decodificacion especulativa opcional mediante la cabeza MTP incluida.
-- Integracion con el ecosistema transformers y endpoints compatibles (`endpoints_compatible`).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling, agentes o vision: no disponible en la informacion proporcionada.
+- Generación de programas JavaScript a partir de un prompt textual, orientados a producir una imagen renderizable.
+- Generación de imágenes por código: la imagen final es el resultado de renderizar el programa en Chrome headless.
+- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Decodificación especulativa opcional mediante la cabeza MTP incluida.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo thinking, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Generacion de imagenes programaticas en produccion: el modelo escribe JavaScript que se renderiza en Chrome headless, lo que permite generar ilustraciones o graficos de forma reproducible y auditable a partir de un prompt.
-- Prototipado de assets graficos editables: al ser la salida codigo, un equipo puede modificar parametros (colores, formas, posiciones) sin regenerar la imagen desde cero.
-- Pipelines de generacion de contenido web: integracion del codigo generado en entornos de renderizado para producir imagenes bajo demanda dentro de aplicaciones web.
-- Investigacion en recompensas multimodales: sirve como referencia para estudiar el efecto de recompensas que evaluan conjuntamente programa e imagen (IPR) frente a otras variantes (IR, PR, avgR).
-- Evaluacion comparativa de generacion text-to-image basada en codigo: util para contrastar con las variantes de 27B del mismo autor y con modelos de difusion, usando GenEval2.
-- Despliegue con decodificacion especulativa: la cabeza MTP opcional permite experimentar con aceleracion de inferencia en entornos que la soporten.
-- Fine-tuning posterior: al estar bajo Apache 2.0 y en formato safetensors, puede adaptarse a dominios concretos (diagramas tecnicos, visualizaciones de datos) mediante SFT adicional.
+- Generación de ilustraciones programáticas: dado un prompt como "a red fox in the snow", el modelo escribe el JavaScript que, renderizado, produce la imagen; útil cuando se necesita un resultado reproducible y versionable como código.
+- Prototipado rápido de assets gráficos: equipos de diseño pueden generar programas que dibujen iconos, diagramas o composiciones simples y editarlos después a mano, en lugar de tratar con imágenes opacas.
+- Automatización de gráficos para documentación técnica: el modelo puede producir programas que rendericen diagramas y figuras para informes, con control explícito sobre posiciones y colores.
+- Investigación en generación de imágenes alternativa a la difusión: sirve como baseline reproducible (con SFT y GRPO documentados) para comparar recompensas programa-imagen en experimentos académicos.
+- Integración en pipelines de transformers: al cargarse con la librería `transformers` y pesos safetensors, puede incorporarse a servicios de generación bajo demanda con el comando de evaluación documentado (`grpo.t2i.eval.generate_one`).
+- Experimentación con decodificación especulativa: la cabeza MTP permite probar técnicas de aceleración de inferencia sobre un modelo de 9B con licencia permisiva.
+- Generación de código JavaScript con fines creativos: el modelo produce programas ejecutables, lo que puede reutilizarse en entornos de renderizado web más allá de la generación de imágenes.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | CIG-9B-IPR |
+La model card solo reporta resultados en GenEval2. No se han publicado otros resultados de benchmarks en la información disponible.
+
+| Benchmark | Metrica | Valor |
 |---|---|---|
 | GenEval2 | GM | 38.4 |
 | GenEval2 | AM | 69.7 |
 
-No se han publicado en la informacion disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K, etc.) ni comparaciones numericas con modelos similares.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos fp16 y ~9B parametros, se requieren aproximadamente 18 GB solo para los pesos, mas memoria para el contexto y el renderizador; en cuantizaciones de 8 bits o 4 bits (no publicadas oficialmente) la huella se reduciria, pero no hay datos confirmados.
-- GPU recomendadas: A100 40/80 GB, H100 o GPUs con 24 GB o mas para fp16.
-- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas (por ejemplo RTX 3090/4090) para fp16, siempre que se gestione el contexto; en GPUs de 16 GB requeriria cuantizacion no disponible oficialmente.
-- Opciones de despliegue: transformers (libreria declarada); el resto de opciones (vLLM, llama.cpp, Ollama, TGI) no se confirman en la informacion disponible. Requiere ademas un renderizador Chrome headless y el entorno del repositorio del autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en fp16: aproximadamente 18 GB solo para pesos (8.953.803.264 parámetros × 2 bytes), más overhead de activaciones y del renderizador Chrome; en la práctica se recomienda reservar 24 GB o más.
+- GPU recomendadas: A100 (40/80 GB) o H100 para fp16 sin cuantización; RTX 4090 (24 GB) puede ser ajustada para fp16 con contexto corto.
+- En GPU de consumo: cabe en RTX 4090 en fp16 con margen limitado; en GPUs de 16 GB o menos requeriría cuantización, cuyos formatos no se documentan en la información disponible.
+- Opciones de despliegue: `transformers` (librería declarada), endpoints compatibles; vLLM, llama.cpp, Ollama o TGI no se mencionan en la información disponible.
+- Latencia y throughput: no disponibles. El coste incluye además el renderizado en Chrome headless, que no es despreciable y no se cuantifica en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Contexto | Licencia | Benchmark GenEval2 |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CIG-9B-IPR | ~9B | Generacion de imagenes via codigo JS, GRPO con recompensa IPR | no disponible | Apache 2.0 | GM 38.4 / AM 69.7 |
-| CIG-27B-IPR | ~27B (no confirmado) | Igual enfoque, mayor tamano | no disponible | no disponible | no disponible |
-| CIG-9B-SFT | ~9B (no confirmado) | Solo SFT, sin GRPO | no disponible | no disponible | no disponible |
-| Modelos de difusion text-to-image | Variable | Generacion directa de pixeles | Variable | Variable | no disponible |
+| CIG-9B-IPR (Pictor-9B) | 8.95B | no disponible | GenEval2 GM 38.4 / AM 69.7 | Apache-2.0 | Hugging Face |
+| Pictor-27B | no disponible | no disponible | no disponible | Apache-2.0 (presumible, misma familia) | Hugging Face |
+| Pictor-9B-SFT | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen3.5-9B (base) | 9B (aproximado) | no disponible | no disponible | no disponible | Hugging Face |
 
-Los datos de las variantes CIG-27B y CIG-9B-SFT no se detallan en la informacion proporcionada; solo se enlazan desde la model card.
+La model card no ofrece comparaciones con modelos de difusión ni con otros modelos de generación de imágenes por código, por lo que no es posible establecer una comparativa de rendimiento con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La generacion depende de un renderizador externo (Chrome headless) y del entorno del repositorio del autor; sin ese pipeline el modelo no produce imagenes.
-- Riesgo de que el codigo JavaScript generado sea incorrecto o no renderice la escena esperada; la calidad final depende de la ejecucion del programa.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni evaluaciones de robustez.
-- La longitud de contexto y las capacidades conversacionales heredadas del modelo base no estan documentadas en la ficha.
-- El rendimiento en GenEval2 (GM 38.4) debe interpretarse en el contexto de la generacion basada en codigo; no hay comparaciones publicadas con modelos de difusion en la informacion disponible.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen3.5-9B y de las dependencias del renderizador antes de un uso comercial.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario practicamente inexistentes.
+- La información pública es escasa: no se documentan contexto máximo, idiomas, dataset de entrenamiento ni proceso completo de alineación.
+- El modelo depende de un renderizador Chrome headless y de un repositorio de código aún no publicado ("coming soon"), lo que limita la reproducibilidad inmediata del pipeline completo.
+- Riesgo de alucinación en el código generado: un programa JavaScript puede ser sintácticamente válido pero no renderizar la imagen esperada o fallar en tiempo de ejecución.
+- Solo se reportan dos métricas de GenEval2 (GM 38.4, AM 69.7); no hay evidencia publicada sobre calidad en otros ejes (fidelidad al prompt complejo, texto en imagen, composición multiobjeto).
+- Sesgos conocidos: no disponibles en la información proporcionada; al derivar de Qwen3.5-9B, hereda los sesgos de su base y del dataset SFT.
+- Licencia Apache-2.0, permisiva para uso comercial, pero conviene verificar las condiciones del renderizador y de las dependencias externas del pipeline.
+- El nombre del repo (CIG-9B-IPR) y el de la model card (Pictor-9B) difieren, lo que puede generar confusión al referenciar el modelo.
+- La cabeza MTP es opcional y su omisión no impide la inferencia, pero su uso requiere gestión adicional de ficheros.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CodeImageGen/CIG-9B-IPR
+- Modelo en Hugging Face: https://huggingface.co/CodeImageGen/CIG-9B-IPR
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Repositorio del proyecto: https://github.com/codeimagegen/codeimagegen
-- CIG-27B-IPR: https://huggingface.co/codeimagegen/CIG-27B-IPR
-- CIG-27B-IR: https://huggingface.co/codeimagegen/CIG-27B-IR
-- CIG-27B-PR: https://huggingface.co/codeimagegen/CIG-27B-PR
-- CIG-27B-avgR: https://huggingface.co/codeimagegen/CIG-27B-avgR
-- CIG-27B-SFT: https://huggingface.co/codeimagegen/CIG-27B-SFT
-- CIG-9B-SFT: https://huggingface.co/codeimagegen/CIG-9B-SFT
-- Dataset CIG-SFT-35k: https://huggingface.co/datasets/codeimagegen/CIG-SFT-35k
-- Paper (referencia en la model card): Wang, N.; Liang, Z.; Leng, X.; Zheng, L. "Code-based Image Generation: Benchmarking, Baselines, and Improved Rewards", arXiv preprint, 2026.
+- Pictor-27B: https://huggingface.co/CodeImageGen/Pictor-27B
+- Pictor-27B-ablation-IR: https://huggingface.co/CodeImageGen/Pictor-27B-ablation-IR
+- Pictor-27B-ablation-PR: https://huggingface.co/CodeImageGen/Pictor-27B-ablation-PR
+- Pictor-27B-ablation-avgR: https://huggingface.co/CodeImageGen/Pictor-27B-ablation-avgR
+- Pictor-27B-SFT: https://huggingface.co/CodeImageGen/Pictor-27B-SFT
+- Pictor-9B-SFT: https://huggingface.co/CodeImageGen/Pictor-9B-SFT
+- Dataset Pictor-SFT-35k: https://huggingface.co/datasets/CodeImageGen/Pictor-SFT-35k
+- Paper: https://arxiv.org/abs/2612.02434
+- Project page: https://codeimagegen.github.io

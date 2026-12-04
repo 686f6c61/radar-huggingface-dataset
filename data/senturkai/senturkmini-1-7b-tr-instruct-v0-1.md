@@ -2,98 +2,89 @@
 
 ## Resumen
 
-SenturkMini-1.7B-TR-Instruct-v0.1 es un modelo de lenguaje compacto de 1.740.366.848 parámetros (aproximadamente 1,7B), desarrollado por SenturkAI a partir del modelo base Qwen/Qwen3-1.7B-Base. Está especializado en tareas corporativas en turco: generación de JSON estructurado, Text-to-SQL, extracción de entidades (NER), clasificación, resumen de documentos, RAG y análisis de sentimiento. Su propuesta es cubrir el hueco de modelos abiertos realmente funcionales en turco para flujos de trabajo empresariales en el rango de los 1,7B parámetros, donde la oferta es escasa.
+SenturkMini-1.7B-TR-Instruct-v0.1 es un modelo de lenguaje de 1.740.366.848 parámetros (aproximadamente 1,7 mil millones) desarrollado por SenturkAI, construido sobre el modelo base Qwen/Qwen3-1.7B-Base. Está especializado en tareas corporativas en turco y se distribuye con licencia Apache-2.0. Su rasgo diferencial es un vocabulario ampliado en 10.000 tokens turcos hasta alcanzar los 161.600 tokens, lo que reduce la fragmentación de raíces y sufijos del turco, un idioma aglutinante donde la tokenización ineficiente penaliza especialmente a los modelos pequeños.
 
-Técnicamente es un transformer causal de la familia Qwen3 (`Qwen3ForCausalLM`) con 28 capas y un tamaño oculto de 2048. El autor amplió el vocabulario original en 10.000 tokens turcos hasta alcanzar los 161.600 tokens, con el objetivo de reducir la fragmentación de raíces y sufijos del turco. El modelo se ha entrenado con continuación de preentrenamiento (CPT) multietapa sobre corpus turco y ajuste supervisado (SFT) multietapa con datos destilados de modelos de mayor tamaño; no se aplicó ninguna fase de alineación por preferencias (DPO, RPO ni RLHF).
+El modelo se ha entrenado mediante continuación de preentrenamiento (CPT) sobre un corpus extenso en turco y ajuste supervisado (SFT) multi-etapa con datos destilados de modelos mayores. No se ha aplicado alineación por preferencias (ni DPO, ni RLHF), y el modo de razonamiento está desactivado: no genera bloques de etiquetas think y responde directamente. La longitud de contexto recomendada y validada es de 16.384 tokens, aunque la configuración hereda un límite técnico de 32.768 posiciones.
 
-La longitud de contexto recomendada y validada es de 16.384 tokens (16K), aunque `max_position_embeddings` hereda el límite técnico de 32.768 de la arquitectura base. El modelo se distribuye con licencia Apache-2.0 en safetensors (BF16) y en tres cuantizaciones GGUF (BF16, Q8_0 y Q4_K_M), además de un `Modelfile` para Ollama. Está entrenado con el modo "thinking" desactivado: no genera bloques `<think>` y responde directamente, lo que simplifica su integración en producción.
+Su relevancia actual radica en la escasez de modelos abiertos realmente funcionales en turco para tareas empresariales en el rango de 1-2 mil millones de parámetros, donde el coste de inferencia y el despliegue en hardware modesto son críticos. El autor lo presenta explícitamente como un resultado de I+D con enfoques experimentales, sin garantía de ausencia de errores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso, `Qwen3ForCausalLM` (28 capas, hidden size 2048) |
-| Parametros totales | 1.740.366.848 (~1,7B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 16.384 tokens recomendados y validados; `max_position_embeddings` técnico de 32.768 heredado de la arquitectura base |
+| Arquitectura | Qwen3ForCausalLM (transformer decoder-only, 28 capas, hidden size 2048) |
+| Parametros totales | 1.740.366.848 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16.384 tokens recomendados y validados; max_position_embeddings técnico de 32.768 heredado del modelo base |
 | Tipos de cuantizacion | BF16 (safetensors y GGUF), Q8_0, Q4_K_M |
 | Idiomas soportados | Turco (tr) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16, ~3,48 GB), GGUF BF16 (~3,49 GB), GGUF Q8_0 (~1,86 GB), GGUF Q4_K_M (~1,12 GB), `Modelfile` para Ollama |
-
-Otros datos técnicos: vocabulario de 161.600 tokens (10.000 tokens turcos añadidos sobre el original), formato de chat ChatML, tokens especiales `<|im_start|>` (151644) y `<|im_end|>` (151645, `eos_token`), `<|endoftext|>` (151643, `pad_token`/`bos_token`), y tokens de tool calling `<tool_call>` (151657), `</tool_call>` (151658), `<tool_response>` (151665) y `</tool_response>` (151666). Stop words recomendadas: `<|im_end|>` y `<|endoftext|>`.
+| Formato de pesos | safetensors (BF16), GGUF (BF16, Q8_0, Q4_K_M), Modelfile para Ollama |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer causal denso estándar de la familia Qwen3, con 28 capas y dimensión oculta de 2048, sin mecanismos MoE ni atención lineal. La innovación principal respecto al modelo base es la expansión del tokenizador en 10.000 tokens turcos, que eleva el vocabulario a 161.600 entradas para segmentar mejor las raíces y los sufijos aglutinantes del turco, reduciendo el número de tokens necesarios por palabra. El modelo conserva los tokens especiales heredados de Qwen3 (FIM para código, marcadores de visión y de razonamiento), aunque no se ha entrenado para usarlos en el caso de visión ni de thinking.
+El modelo es un transformer decoder-only de la familia Qwen3, con 28 capas y dimensión oculta de 2048, partiendo de Qwen/Qwen3-1.7B-Base. El vocabulario original se amplió en 10.000 tokens específicos de turco hasta los 161.600, lo que mejora la eficiencia de tokenización en un idioma con morfología aglutinante y alta productividad de sufijos. El entrenamiento se organizó en varias fases: continuación de preentrenamiento (CPT) multi-etapa sobre un corpus amplio de texto turco, seguida de ajuste supervisado (SFT) multi-etapa con datos destilados de modelos de referencia por tarea.
 
-El entrenamiento consta de dos fases. Primero, una continuación de preentrenamiento (CPT) multietapa sobre un corpus extenso de texto turco. Después, un ajuste supervisado (SFT) también multietapa, con datos de entrenamiento obtenidos por destilación de modelos de mayor calidad en cada tarea objetivo. El autor declara explícitamente que no se aplicó ninguna fase de alineación por preferencias (DPO, RPO o RLHF), y que durante el desarrollo se probaron enfoques experimentales, a veces alejados de la literatura, por lo que el modelo no se presenta como libre de errores. El modo thinking se mantuvo desactivado en todas las etapas: la plantilla `chat_template.jinja` no incluye el flujo `<think>` y el modelo produce la respuesta final directamente.
+No se aplicó ninguna fase de alineación por preferencias (DPO, RPO o RLHF), lo que implica que el modelo no ha sido optimizado para preferencias humanas ni para rechazo de contenido problemático. El modo de razonamiento está desactivado en todas las etapas de entrenamiento: la plantilla de chat no incluye flujo de etiquetas think y el modelo produce la respuesta final directamente. Emplea el formato de chat ChatML, con los tokens especiales `<|im_start|>` (ID 151644) y `<|im_end|>` (ID 151645, eos_token), además de tokens heredados para llamadas a herramientas (`<tool_call>`, `<tool_response>`), FIM, referencias visuales y marcadores de imagen y vídeo.
 
 ## Capacidades
 
-- Generación de texto en turco con respuestas directas, sin bloque de razonamiento `<think>`.
-- Extracción de JSON estructurado y salida con formato fijo (structured output), orientada a integraciones de software.
-- Text-to-SQL: traducción de preguntas en lenguaje natural a consultas SQL.
-- Extracción de entidades nombradas (NER) y extracción de entidades en general.
-- Clasificación de texto, filtrado lógico y análisis de sentimiento.
-- Extracción de palabras clave y resumen de documentos.
-- Soporte de RAG sobre contextos largos gracias a la ventana de 16K tokens.
-- Soporte de tool calling / function calling mediante los tokens especiales `<tool_call>` y `<tool_response>`.
-- Capacidad de seguir instrucciones de negocio multietapa (multi-step), aunque sin modo de razonamiento explícito.
-- Capacidades multilingües: únicamente turco declarado; no se documenta soporte de otros idiomas.
-- No dispone de capacidades de visión ni de audio operativas, pese a heredar los tokens reservados de la arquitectura base.
+- Generación de texto en turco orientada a tareas corporativas, no a conversación generalista.
+- Extracción de información estructurada en JSON a partir de documentos.
+- Generación de SQL a partir de lenguaje natural (Text-to-SQL).
+- Reconocimiento y extracción de entidades nombradas (NER).
+- Resumen de documentos y respuestas sobre contexto recuperado (RAG).
+- Clasificación de texto, análisis de sentimiento y extracción de palabras clave.
+- Filtrado lógico y razonamiento multi-paso sobre instrucciones de negocio.
+- Soporte de llamada a herramientas mediante los tokens especiales `<tool_call>` y `<tool_response>` definidos en el vocabulario.
+- Capacidades multilingües limitadas al turco; no se declaran otros idiomas.
+- Modo de razonamiento desactivado: no genera cadenas de pensamiento, responde de forma directa.
 
 ## Casos de uso
 
-- Extracción de JSON estructurado en pipelines de datos: el modelo convierte texto libre en turco (correos, formularios, tickets) en objetos JSON con un esquema predefinido, lo que permite alimentar bases de datos y APIs sin postprocesado manual. Es adecuado por su entrenamiento específico en structured output y su bajo coste de inferencia.
-- Text-to-SQL para analítica interna: un usuario formula una pregunta en turco sobre un esquema de base de datos y el modelo genera la consulta SQL correspondiente. La ventana de 16K permite incluir el DDL completo de tablas medianas en el prompt.
-- RAG sobre documentación corporativa: con 16.384 tokens de contexto se pueden insertar varios fragmentos recuperados junto con la pregunta, y el modelo responde de forma extractiva o genera resúmenes citando el contexto, con temperatura recomendada de 0,30 para minimizar desviaciones.
-- Atención al cliente y triaje de tickets: clasificación automática de solicitudes entrantes por categoría, sentimiento y urgencia, y extracción de entidades (producto, número de pedido, fecha) para enrutarlas al equipo adecuado.
-- Resumen de documentos largos: informes, contratos o actas en turco que caben en la ventana de 16K se pueden resumir en una sola pasada, sin necesidad de chunking ni de modelos de mayor tamaño.
-- Enriquecimiento de catálogos y bases de conocimiento: extracción de palabras clave, entidades y relaciones a partir de descripciones de producto o artículos, para construir índices de búsqueda y grafos de conocimiento.
-- Asistentes de flujo de trabajo con tool calling: el modelo puede emitir llamadas a funciones en el formato `<tool_call>` para consultar APIs internas, rellenar formularios o ejecutar acciones dentro de un agente, con la ventaja de que no genera razonamiento intermedio que consuma tokens.
-- Despliegue en entornos con recursos limitados: al caber en cuantización Q4_K_M en torno a 1,12 GB, es viable en CPU, en GPUs de consumo y en dispositivos de borde para tareas de clasificación y extracción en tiempo real.
+- Extracción de JSON estructurado en pipelines documentales: el modelo convierte facturas, contratos o formularios en turco en objetos JSON con campos definidos, aprovechando el ajuste SFT específico para salida estructurada y la temperatura recomendada de 0,30 para minimizar variabilidad.
+- Text-to-SQL sobre bases de datos corporativas: traduce preguntas de negocio en turco a consultas SQL, adecuado por su entrenamiento específico en esta tarea y por el contexto de 16K tokens que permite incluir esquemas de tablas extensos.
+- RAG sobre documentación interna: con 16.384 tokens de ventana puede ingerir varios fragmentos recuperados y generar respuestas fundamentadas, con un coste de inferencia muy bajo gracias a sus 1,7 mil millones de parámetros.
+- Resumen automático de documentos largos: informes, actas o expedientes en turco que caben en la ventana de contexto, con despliegue en una sola GPU de consumo.
+- NER y clasificación por lotes: procesamiento masivo de tickets, correos o reseñas para extraer entidades, sentimiento y categorías, donde el reducido tamaño del modelo permite alto throughput en CPU o GPU modesta.
+- Enrutamiento y filtrado lógico en flujos de agentes: usar el modelo como clasificador o guardián que decide la siguiente acción o filtra entradas antes de llamar a un modelo mayor, reduciendo coste en arquitecturas multi-modelo.
+- Extracción de palabras clave y metadatos para motores de búsqueda internos: indexación automática de corpus turcos con etiquetado semántico generado por el modelo.
 
 ## Benchmarks y rendimiento
 
-El autor menciona una evaluación mediante un benchmark corporativo en turco para modelos pequeños, preparado de forma independiente y puntuado por un juez (Claude Sonnet 5 High) en modalidad de test ciego. Sin embargo, en la información disponible no se incluyen las puntuaciones numéricas ni la tabla de resultados de dicho benchmark.
-
-No se han publicado resultados de benchmarks en la información disponible.
+La model card menciona una evaluación mediante prueba ciega con puntuación de árbitro (Claude Sonnet 5 High) sobre un benchmark corporativo en turco para modelos pequeños, pero el contenido proporcionado se interrumpe antes de presentar los resultados numéricos. No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,5 GB en BF16, unos 2 GB en Q8_0 y en torno a 1,2 GB en Q4_K_M (más el overhead de la ventana KV cache, que crece con el contexto).
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para BF16; una RTX 3060, RTX 4060 o superior es suficiente. Para servir varias peticiones concurrentes con contexto de 16K son preferibles GPUs de 16-24 GB (RTX 4090, L4, A10G). En A100/H100 el modelo queda muy sobredimensionado en memoria y el cuello de botella pasa a ser el throughput, no la VRAM.
-- Cabe en GPU de consumo: sí, en todas las cuantizaciones GGUF; en Q4_K_M puede ejecutarse incluso en CPU con llama.cpp u Ollama.
-- Opciones de despliegue: transformers (safetensors), llama.cpp y Ollama (archivos GGUF y `Modelfile` incluidos), Text Generation Inference (el repo incluye el tag `text-generation-inference` y `endpoints_compatible`), y vLLM como opción habitual para modelos Qwen3, aunque no se documenta explícitamente en la model card.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en BF16: aproximadamente 3,5 GB solo para pesos, más overhead de KV cache; en la práctica, unos 4-5 GB con contexto moderado.
+- VRAM estimada en Q8_0: alrededor de 1,9 GB de pesos; en Q4_K_M: alrededor de 1,1 GB de pesos.
+- Cabe holgadamente en GPU de consumo: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090; también en GPUs de 6-8 GB con cuantización Q4 o Q8.
+- Despliegue posible en CPU con llama.cpp u Ollama gracias a los GGUF incluidos (BF16, Q8_0, Q4_K_M) y al Modelfile proporcionado.
+- Opciones de despliegue: transformers, Text Generation Inference (tag text-generation-inference), llama.cpp, Ollama; compatible con endpoints.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| SenturkMini-1.7B-TR-Instruct-v0.1 | ~1,7B | 16K | Turco | Apache-2.0 | Especializado en tareas corporativas en turco, vocabulario ampliado, sin alineación por preferencias |
-| Qwen/Qwen3-1.7B-Base | ~1,7B | 32.768 (técnico) | Multilingüe | Apache-2.0 | Modelo base del que deriva; no especializado en turco ni en structured output |
-| Qwen3-1.7B (versión instruct oficial) | ~1,7B | 32.768 | Multilingüe | Apache-2.0 | Alternativa generalista con modo thinking; rendimiento en turco no verificado en esta ficha |
-| Modelos turcos de ~1-3B de otros autores | no disponible | no disponible | Turco | variable | No se dispone de datos comparativos en la información proporcionada |
+| SenturkMini-1.7B-TR-Instruct-v0.1 | 1,74 B | 16K recomendado (32K técnico) | Turco | Apache-2.0 | Vocabulario turco ampliado, sin alineación por preferencias |
+| Qwen/Qwen3-1.7B-Base | 1,7 B | 32K | Multilingüe | Apache-2.0 | Modelo base sin ajuste instructivo ni especialización en turco |
+| Qwen3-1.7B (instruct) | 1,7 B | 32K | Multilingüe | Apache-2.0 | Incluye modo de razonamiento; rendimiento en turco no verificado en la información disponible |
 
-La comparación cuantitativa de rendimiento entre estos modelos no está disponible: el autor no publica las puntuaciones numéricas de su benchmark ciego, por lo que no es posible establecer una jerarquía objetiva.
+No se dispone de datos de benchmarks comparativos en la información proporcionada para cuantificar diferencias de rendimiento frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte de que el modelo se desarrolló con enfoques experimentales y no está libre de errores; pueden aparecer salidas inesperadas.
-- No se aplicó alineación por preferencias (DPO/RLHF), por lo que el modelo puede no rechazar peticiones problemáticas con la robustez de un modelo alineado y puede presentar sesgos presentes en los datos de destilación.
-- Riesgo de alucinación inherente a un modelo de 1,7B: en tareas de razonamiento complejo o conocimiento factual puede inventar datos; conviene validar las salidas en producción.
-- Soporte exclusivo de turco: no se garantiza un comportamiento correcto en castellano ni en otros idiomas, pese a heredar un tokenizador multilingüe.
-- El contexto recomendado es de 16K, inferior al límite técnico de 32.768; usar ventanas mayores no está validado y puede degradar la calidad.
-- El modo thinking está desactivado y no debe activarse: forzar el bloque `<think>` no producirá razonamiento válido.
-- Aunque la licencia Apache-2.0 permite uso comercial, el modelo se distribuye "tal cual", sin garantías; el autor no ofrece soporte ni compromiso de mantenimiento.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la ficha, por lo que no existe validación independiente de la comunidad.
-- Los tokens de visión y audio heredados no implican capacidades multimodales reales.
+- El autor advierte explícitamente de que el modelo se desarrolló con enfoques experimentales y en ocasiones contrarios a la literatura, y que puede producir errores o salidas inesperadas.
+- Ausencia total de alineación por preferencias (sin DPO, RPO ni RLHF): no hay garantía de comportamiento cortés, rechazo de peticiones dañinas ni calibración de respuestas.
+- Riesgo de alucinación inherente a un modelo de 1,7 B parámetros, especialmente en tareas de razonamiento complejo o conocimiento factual.
+- Soporte limitado al turco; el rendimiento en otros idiomas no está validado y probablemente sea deficiente.
+- Contexto efectivo recomendado de 16K, aunque la configuración permita 32K; superar los 16K puede degradar la calidad.
+- Sin datos de benchmarks publicados en la información disponible, lo que impide verificar las afirmaciones de rendimiento del autor.
+- Licencia Apache-2.0 permite uso comercial, pero el usuario asume la responsabilidad de validar el comportamiento en producción.
+- El repositorio tiene 792 descargas y 0 likes en el momento de la consulta, con adopción comunitaria aún muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SenturkAI/SenturkMini-1.7B-TR-Instruct-v0.1
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B-Base
-- Perfil del autor: https://huggingface.co/SenturkAI
-- No se han encontrado en la información disponible papers, blogs, repositorios adicionales ni demos asociados al modelo.

@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "cetusian/sonorca-2b",
+  "slug": "cetusian-sonorca-2b",
+  "author": "cetusian",
+  "url": "https://huggingface.co/cetusian/sonorca-2b",
+  "created_at": "2026-12-04T14:58:06.000Z",
+  "updated_at": "2026-12-04T15:04:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "grpo",
+    "lora",
+    "reinforcement-learning",
+    "small-model",
+    "on-device",
+    "surogate",
+    "cetusian",
+    "action-fleet",
+    "text-generation",
+    "en",
+    "dataset:hotpotqa/hotpot_qa",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:adapter:Qwen/Qwen3.5-2B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 45062237,
+  "storage_human": "45 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "multi-hop question answering through tool calls",
+      "dataset": "hotpotqa hard (300 held-out)",
+      "metric": "answer f1",
+      "value": 63.6
+    }
+  ],
+  "sources": []
+}

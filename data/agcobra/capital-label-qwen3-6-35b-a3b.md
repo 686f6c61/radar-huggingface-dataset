@@ -2,88 +2,82 @@
 
 ## Resumen
 
-Capital-Label-Qwen3.6-35B-A3B es un ajuste fino (finetune) del modelo multimodal Qwen/Qwen3.6-35B-A3B, desarrollado por el usuario AGCobra y publicado en Hugging Face bajo licencia Apache 2.0. El modelo está especializado en la extracción estructurada de datos a partir de avisos financieros multipágina, una tarea de document understanding que combina visión por computador y comprensión lectora sobre documentos escaneados o renderizados como imagen.
+Capital-Label-Qwen3.6-35B-A3B es un ajuste fino mediante LoRA del modelo Qwen3.6-35B-A3B de Alibaba, publicado por el usuario AGCobra bajo licencia Apache 2.0. El modelo está especializado en la extracción de datos de documentos financieros, concretamente en la recuperación de información de notificaciones de capital call y distribution notice, documentos habituales en el sector del capital riesgo y los fondos de inversión. Se distribuye tanto en formato GGUF como en safetensors y mantiene la modalidad de entrada imagen-texto del modelo base.
 
-El ajuste se realizó con LoRA en precisión BF16 durante tres épocas, entrenando tanto las capas de lenguaje como las de visión. El resultado se distribuye principalmente en formato GGUF cuantizado a Q4_K_M, junto con un proyector multimodal (mmproj) en F16 que incorpora los pesos LoRA entrenados del codificador visual. El adaptador LoRA original también permanece disponible en el repositorio para su uso con Transformers.
+El modelo conserva la arquitectura del Qwen3.6-35B-A3B original, con aproximadamente 34.660 millones de parámetros totales según los pesos en safetensors, y está pensado para tareas de extracción documental (document extraction) en pipelines de procesamiento de documentos escaneados o en PDF. El ajuste se realizó durante tres épocas con LoRA, lo que sugiere un coste de entrenamiento moderado y un cambio acotado en los pesos respecto al modelo base.
 
-Con 34.660.610.688 parámetros totales (aproximadamente 34,7 mil millones) y una arquitectura presumiblemente MoE según la nomenclatura "A3B" (3 mil millones de parámetros activos), el modelo hereda las capacidades generales de la familia Qwen3.6 y las especializa para un dominio vertical muy concreto: la extracción de campos financieros. Su relevancia actual radica en la combinación de un modelo base grande con un adaptador ligero y un pipeline de cuantización listo para despliegue local.
+La relevancia del modelo es acotada y muy específica: no es un modelo de propósito general, sino una herramienta de nicho para automatizar la lectura de notificaciones de fondos. El autor lo marca explícitamente como trabajo en curso (WIP) y la model card es mínima, sin detallar composición del dataset, hiperparámetros ni resultados de evaluación. Para cualquier uso en producción conviene tratarlo como un punto de partida a validar, no como un componente listo para desplegar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (hereda la de Qwen3.6-35B-A3B; MoE según nomenclatura A3B, no confirmado en la información disponible) |
-| Parámetros totales | 34.660.610.688 |
-| Parámetros activos | no disponible (la nomenclatura "A3B" sugiere ~3B activos, sin confirmación oficial) |
+| Arquitectura | Transformer del modelo base Qwen3.6-35B-A3B (detalles no disponibles) |
+| Parametros totales | 34.660.610.688 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K_M (GGUF principal); F16 (mmproj del codificador visual); LoRA en BF16 (adaptador original) |
+| Tipos de cuantizacion | GGUF (cuantizaciones concretas no disponibles) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Q4_K_M + mmproj F16), safetensors (adaptador LoRA) |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.6-35B-A3B (revisión `995ad96eacd98c81ed38be0c5b274b04031597b0`), un modelo multimodal de tipo image-text-to-text. Sobre él se aplicó un ajuste fino con LoRA en BF16 durante tres épocas, entrenando simultáneamente las capas de lenguaje y las de visión. El adaptador resultante (revisión `b1021c714f36f4ce82f7b9be177e107aa9a7edd2`) se fusionó con el modelo base mediante PEFT 0.21.2 y se convirtió a GGUF con llama.cpp (commit `7071ba3`). La cabeza MTP (multi-token prediction) del modelo base, no entrenada, se omite en la exportación.
+El modelo parte de Qwen/Qwen3.6-35B-A3B y se ajusta mediante LoRA durante tres épocas para la tarea de recuperación de información en notificaciones de capital call y distribution notice. La model card no especifica la arquitectura interna del modelo base (tipo de atención, si es denso o MoE, ni la longitud de contexto), por lo que estos datos deben consultarse en la ficha del modelo original de Qwen. El pipeline declarado es image-text-to-text, lo que indica que el ajuste conserva la capacidad de procesar imágenes, presumiblemente documentos escaneados.
 
-El conjunto de datos de entrenamiento es privado y contiene 166 documentos de entrenamiento y 24 de test, de los cuales solo tres ejemplos de entrenamiento están neteados (es decir, la mayoría son documentos brutos con sus anotaciones). Se trata, por tanto, de un ajuste de dominio con un volumen de datos muy reducido, orientado a un formato de salida muy específico. El proyector visual exportado preserva los límites de resolución del procesador de entrenamiento: entre 65.536 y 16.777.216 píxeles. La plantilla de chat del GGUF desactiva el modo thinking e inserta el bloque de pensamiento vacío empleado durante el entrenamiento.
+No se detalla el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación adicionales como RLHF o DPO. El autor remite a un archivo instruction.txt para el uso específico, pero su contenido no está disponible en la información proporcionada. Los únicos artefactos de entrenamiento mencionados son unas gráficas de estadísticas de entrenamiento (training_graphs.png).
 
 ## Capacidades
 
-- Extracción estructurada de información a partir de documentos financieros multipágina (avisos, comunicados, extractos).
-- Procesamiento de imágenes de documento con el proyector multimodal incluido en el mmproj F16.
-- Comprensión de texto e imagen combinados (pipeline image-text-to-text).
-- Generación de texto conversacional heredada del modelo base Qwen3.6.
-- Modo thinking desactivado por defecto en la plantilla de chat del GGUF (comportamiento fijado durante el entrenamiento).
-- Soporte de tool calling y function calling: no confirmado en la información disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas en la información disponible.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Extracción de información de documentos financieros: notificaciones de capital call y distribution notice.
+- Procesamiento de entrada imagen-texto, heredado del modelo base, apto para documentos escaneados.
+- Generación de texto conversacional, según la etiqueta conversational.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Capacidades de razonamiento, código o matemáticas del modelo base: no documentadas para este ajuste.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Extracción de campos de avisos financieros: el modelo recibe todas las páginas de un documento en orden junto con la instrucción de extracción exacta (`instruction.txt`) y devuelve los campos estructurados. Es su caso de uso principal y el único para el que fue entrenado explícitamente.
-- Digitalización de archivos históricos de comunicados: procesamiento por lotes de documentos escaneados de baja calidad mediante el proyector visual con límites de resolución amplios (hasta 16,7 Mpx), útil para fondos documentales de entidades financieras.
-- Automatización de back-office en banca: integración en pipelines que reciben PDFs o imágenes de notificaciones y necesitan poblar bases de datos relacionales con los campos extraídos, reduciendo la intervención manual.
-- Validación y control de calidad documental: comparación de la extracción del modelo con los datos de sistemas core para detectar discrepancias en avisos recibidos.
-- Despliegue local en entornos con requisitos de privacidad: al distribuirse en GGUF Q4_K_M y con licencia Apache 2.0, puede ejecutarse en infraestructura propia sin enviar documentos financieros confidenciales a servicios externos.
-- Investigación en document understanding: el adaptador LoRA y el conjunto de evaluación (24 documentos de test) permiten reproducir y comparar estrategias de ajuste fino multimodal en dominios financieros con pocos datos.
+- Automatización de back office en gestoras de fondos: el modelo puede leer notificaciones de capital call recibidas en PDF o imagen y extraer importes, fechas y datos de la sociedad gestora, reduciendo la introducción manual en el sistema de gestión.
+- Conciliación de distribution notices: extracción estructurada de los importes distribuidos y las fechas de pago para cruzarlos con los registros contables del fondo.
+- Digitalización de archivos históricos: procesamiento por lotes de notificaciones escaneadas para poblar una base de datos de eventos de capital.
+- Asistencia a equipos de compliance: generación de resúmenes de las notificaciones recibidas para su revisión y archivo.
+- Validación de datos extraídos: uso del modelo como extractor inicial y comparación con reglas de negocio para detectar discrepancias en los importes.
+- Prototipado de pipelines documentales: al estar disponible en GGUF, permite desplegar una versión cuantizada en infraestructura modesta para pruebas de concepto antes de escalar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el GGUF Q4_K_M de un modelo de ~34,7B parámetros ocupa aproximadamente 20-22 GB en disco; en memoria se requiere un margen adicional para el contexto y el proyector visual (mmproj F16). El adaptador LoRA en BF16 y el modelo base en precisión completa requieren mucha más memoria.
-- GPU recomendadas: para el GGUF Q4_K_M, GPU con 24 GB o más (RTX 3090, RTX 4090, A100 40/80 GB, H100). Para el adaptador LoRA con Transformers en BF16 se necesita al menos una GPU de 80 GB o varias GPU.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) con Q4_K_M y contexto moderado; en GPU de 16 GB probablemente no sin offloading a CPU.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama y otros runners compatibles con GGUF; Transformers + PEFT para el adaptador LoRA.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: con 34.660 millones de parámetros, en FP16 se necesitan aproximadamente 69 GB de VRAM; en cuantizaciones GGUF de 8 bits, alrededor de 35 GB; en 4 bits, en torno a 18-20 GB.
+- GPU recomendadas: A100 80 GB o H100 para FP16; A100 40 GB o L40S para cuantizaciones de 8 bits; RTX 4090 (24 GB) para cuantizaciones de 4 bits.
+- Cabe en GPU de consumo: sí, en cuantizaciones de 4 bits en RTX 4090 o RTX 3090; en 8 bits requiere GPUs de 40 GB o superiores.
+- Opciones de despliegue: llama.cpp u Ollama para los pesos GGUF; vLLM o TGI para los safetensors, siempre que la arquitectura del modelo base esté soportada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Especialización |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Capital-Label-Qwen3.6-35B-A3B | 34,7B | no disponible | Apache 2.0 | GGUF, safetensors (LoRA) | Extracción de avisos financieros |
-| Qwen/Qwen3.6-35B-A3B (base) | 34,7B | no disponible | Apache 2.0 | safetensors | Multimodal general |
-| Otros finetunes de Qwen3.6 para document extraction | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks ni de modelos comparables adicionales en la información proporcionada.
+| Capital-Label-Qwen3.6-35B-A3B | 34,66 B | no disponible | Apache 2.0 | safetensors, GGUF | Ajuste LoRA para extracción de documentos financieros |
+| Qwen3.6-35B-A3B (base) | 34,66 B | no disponible | Apache 2.0 | safetensors, GGUF | Modelo generalista del que deriva este ajuste |
+| Alternativas especializadas en extracción documental | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- El ajuste se realizó sobre solo 166 documentos de entrenamiento, un volumen muy reducido que puede provocar sobreajuste al formato y estilo de los avisos financieros del conjunto privado.
-- El modelo está diseñado para funcionar con una instrucción de extracción exacta (`instruction.txt`); usarlo con otras instrucciones puede degradar gravemente la calidad de salida.
-- La plantilla de chat del GGUF desactiva el modo thinking; forzar el modo thinking puede producir comportamientos no entrenados.
-- El proyector visual impone límites de resolución (65.536–16.777.216 píxeles); imágenes fuera de ese rango pueden no procesarse correctamente.
-- Los derechos de los documentos fuente del conjunto de entrenamiento permanecen con sus propietarios; la licencia Apache 2.0 cubre los pesos, no los datos.
-- Riesgo de alucinación en campos no presentes en el documento: no se han publicado métricas de fidelidad ni de tasa de error en la información disponible.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponibles; el entrenamiento se realizó presumiblemente en el idioma de los avisos financieros del dataset privado, sin confirmación.
-- Para producción, conviene validar el modelo contra el conjunto de test de 24 documentos y establecer controles de calidad sobre las extracciones antes de automatizar decisiones.
+- Modelo marcado como trabajo en curso (WIP) por el autor; no debe considerarse estable para producción.
+- La model card no documenta el dataset de entrenamiento ni los hiperparámetros, lo que impide evaluar el riesgo de sobreajuste a un conjunto concreto de documentos.
+- Riesgo de alucinación en la extracción de importes y fechas: cualquier dato extraído debe validarse contra el documento original.
+- Capacidades multilingües no documentadas; el ajuste puede degradar el rendimiento en idiomas distintos del usado en el entrenamiento.
+- No hay resultados de benchmarks ni evaluación cuantitativa publicada.
+- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base Qwen para uso comercial.
+- El modelo está especializado en un tipo muy concreto de documento financiero; su uso fuera de ese dominio no está validado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AGCobra/Capital-Label-Qwen3.6-35B-A3B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Dataset de entrenamiento (privado): https://huggingface.co/datasets/AGCobra/LFM-Finance-Dataset
-- Commit de llama.cpp usado en la conversión: https://github.com/ggml-org/llama.cpp/commit/7071ba378afa96dcd69c41e1ec2b4912364dbee4

@@ -2,96 +2,87 @@
 
 ## Resumen
 
-`jaydeepb/qwen2.5-1.5b-wildchat-run2` es un ajuste fino de `Qwen/Qwen2.5-1.5B` publicado como artefacto de investigación, no como modelo de propósito general. Según su model card, se ha entrenado durante una época sobre una muestra de un millón de secuencias del corpus **WildChat**, y corresponde a la "Run 2" (run de evaluación sobre datos retenidos) del trabajo *Predicting Memorization Before Fine-Tuning Language Models*. El objetivo del modelo es servir de objeto de estudio: los clasificadores entrenados en ese paper predicen, a partir de características del modelo base antes del ajuste fino, qué secuencias acaba memorizando literalmente este modelo tras el entrenamiento.
+qwen2.5-1.5b-wildchat-run2 es un ajuste fino (fine-tuning) del modelo Qwen2.5-1.5B de Alibaba, publicado por el investigador Jaydeep Borkar. El modelo se ha entrenado durante una epoca sobre una muestra de 1 millon de secuencias de 128 tokens extraidas del dataset WildChat, un corpus de conversaciones reales de usuarios con asistentes de lenguaje. No es un modelo pensado para produccion, sino un artefacto de investigacion para el estudio del fenomeno de la memorizacion en modelos de lenguaje.
 
-La relevancia es por tanto metodológica: es un ejemplar reproducible para investigar memorización verbatim de datos de entrenamiento en modelos pequeños, y una demostración práctica de que un ajuste fino de una sola época sobre datos conversacionales reales basta para que un modelo de 1.500 millones de parámetros reproduzca fragmentos de su corpus. El autor advierte explícitamente de que puede reproducir partes de sus datos de ajuste.
+El modelo forma parte del paper "Predicting Memorization Before Fine-Tuning Language Models" (Borkar, Mireshghallah y Smith, EACL 2027), que investiga si es posible predecir, antes de ajustar un modelo, que secuencias concretas del dataset de entrenamiento acabara memorizando. Esta es la variante Run 2: se entreno sobre una muestra distinta a la del modelo Run 1, y se usa para validar si el clasificador entrenado con Run 1 predice correctamente la memorizacion de Run 2.
 
-El modelo hereda la arquitectura, el tokenizador y la ventana de contexto de Qwen2.5-1.5B, con licencia Apache 2.0 y pesos en safetensors (3,1 GB de repositorio, coherente con bf16/fp16 para 1.543.714.304 parámetros). No es un modelo Instruct: no se ha alineado con RLHF ni con instrucciones.
+Arquitectonicamente hereda la estructura transformer decoder-only densa de Qwen2.5-1.5B, con 1.543.714.304 parametros totales y una ventana de contexto nativa de 32.768 tokens (aunque el ajuste fino se hizo con secuencias de solo 128 tokens). Su relevancia es fundamentalmente academica: sirve como caso de estudio controlado sobre privacidad, memorizacion y riesgo de filtracion de datos personales en LLM ajustados con datos conversacionales reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2), heredada del modelo base Qwen2.5-1.5B; no se detallan capas ni dimensiones en la model card |
-| Parametros totales | 1.543.714.304 (dato real de safetensors) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B declara 32.768 tokens; no verificado en este repositorio) |
-| Tipos de cuantizacion | no disponible; solo se publican pesos sin cuantizar (safetensors, ~3,1 GB) |
-| Idiomas soportados | no disponible (la model card no declara idiomas) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer decoder-only denso (Qwen2) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32.768 tokens en el modelo base; ajuste fino realizado con secuencias de 128 tokens |
+| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantizar; admite cuantizacion estandar tipo GGUF/AWQ al derivar de Qwen2.5) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Arquitectura: se reutiliza íntegramente el grafo de Qwen2.5-1.5B, un transformer decoder-only con atención causal, sin modificaciones estructurales indicadas. El cambio respecto al modelo base es exclusivamente de pesos: ajuste fino supervisado (fine-tuning estándar, sin preferencias) durante **una sola época** sobre una muestra de **1M de secuencias** de WildChat. No se indica en la información disponible el régimen de entrenamiento (learning rate, batch size, precisión, hardware) ni si hubo congelación de capas.
+El modelo conserva la arquitectura del Qwen2.5-1.5B original: un transformer decoder-only denso con atencion causal, normalizacion RMSNorm, activaciones SwiGLU y embeddings rotatorios (RoPE), con atencion de consulta agrupada (GQA) en las capas de atencion. El ajuste fino no modifica la topologia, solo los pesos.
 
-El dato técnico central es el corpus: WildChat es una colección de conversaciones reales de usuarios con ChatGPT, multilingüe y sin filtrado agresivo, lo que la convierte en un sustrato representativo de lenguaje espontáneo. El paper asociado usa este run como objetivo de evaluación: los clasificadores predicen la memorización a partir de rasgos medidos en el modelo base antes de ajustar, lo que implica que la memorización verbatim en este checkpoint es el fenómeno medido, no un efecto colateral. La model card no reporta métricas de pérdida, perplejidad ni tasas de memorización para este checkpoint concreto.
+El entrenamiento consistio en una unica epoca sobre una muestra de 1 millon de secuencias de 128 tokens extraidas de WildChat, con tasa de aprendizaje 5e-5 y un schedule coseno. No se menciona el uso de RLHF, DPO ni tecnicas de alineacion adicionales; es un ajuste supervisado estandar. La innovacion del trabajo no esta en el modelo en si, sino en el marco experimental: comparar la memorizacion observada en dos ejecuciones (Run 1 y Run 2) sobre muestras distintas del mismo dataset para validar un clasificador predictivo de memorizacion.
 
 ## Capacidades
 
-- Generación de texto conversacional: continuación y respuesta en formato de diálogo, al haber sido ajustado sobre conversaciones multi-turno.
-- Reproducción de memorización: puede emitir fragmentos literales de las secuencias de WildChat vistas en entrenamiento, que es precisamente su propósito como artefacto.
-- Modelado de lenguaje base: al no estar alineado con instrucciones, conserva capacidades de completado, pero no de seguimiento fiable de instrucciones.
-- Tool calling / function calling: no disponible; no se ha entrenado con plantillas de herramientas ni se documenta soporte.
-- Capacidades de agente o razonamiento multi-paso: no documentadas; el ajuste no incluye datos de razonamiento ni de uso de herramientas.
-- Multilingüismo: presumiblemente heredado del modelo base y del corpus WildChat, pero la model card no declara lista de idiomas.
-- Capacidades especiales (thinking mode, visión, audio): ninguna; es un modelo de texto, sin modo de razonamiento explícito.
+- Generacion de texto conversacional en el estilo de los dialogos de WildChat, con turnos multi-turno.
+- Razonamiento basico e instrucciones generales heredadas de Qwen2.5-1.5B.
+- Generacion de codigo y matematicas basicas a nivel de un modelo de 1.5B parametros.
+- Soporte de tool calling y function calling heredado del modelo base (no validado especificamente en este ajuste).
+- Capacidades multilingues heredadas de Qwen2.5 (chino e ingles principalmente), aunque no se documenta el comportamiento tras el ajuste.
+- Valor como herramienta de investigacion: permite estudiar la memorizacion de secuencias de entrenamiento y la filtracion de datos conversacionales.
 
 ## Casos de uso
 
-- Investigación sobre memorización en LLM: reproducir el experimento del paper cargando este checkpoint y midiendo la tasa de reconstrucción verbatim de secuencias de WildChat, para validar la predicción hecha a priori desde el modelo base. Es el caso de uso primario declarado.
-- Auditoría de privacidad en ajuste fino: usar el modelo como caso controlado para cuantificar cuánta información personal o identificable de conversaciones reales se filtra tras una época de entrenamiento sobre 1M de secuencias.
-- Calibración de clasificadores de riesgo: servir de etiqueta de referencia (*ground truth*) para entrenar y evaluar detectores que estimen, antes de entrenar, qué datos serán memorizados.
-- Estudio de olvido catastrófico y deriva de dominio: comparar las salidas de este checkpoint con las de Qwen2.5-1.5B base para medir cuánto se desplaza la distribución hacia el registro conversacional de WildChat.
-- Reproducibilidad de artefactos académicos: punto de partida fijo y versionado para replicar resultados del paper en una máquina de un solo GPU consumer, sin depender de recursos de entrenamiento a gran escala.
-- Análisis de sesgos y toxicidad en datos conversacionales reales: al estar entrenado sobre diálogos sin curar, permite estudiar qué tipo de contenido indeseado se absorbe y se reproduce en un modelo de 1.500 millones de parámetros.
-- Detección de extracción de datos en producción: emplear el checkpoint como banco de pruebas para validar herramientas de *membership inference* o de extracción de corpus antes de desplegarlas en modelos mayores.
+- Investigacion sobre memorizacion: sirve para medir que secuencias exactas del dataset WildChat reproduce el modelo, comparando Run 1 y Run 2 y validando clasificadores predictivos de memorizacion.
+- Auditoria de privacidad: permite analizar si un ajuste fino con conversaciones reales de usuarios puede filtrar informacion personal (PII) contenida en WildChat, y con que frecuencia.
+- Estudio de extraccion de datos de entrenamiento: al ser un caso controlado con dataset conocido, facilita experimentos de data extraction y ataques de inversion de modelo.
+- Evaluacion de mitigaciones: punto de partida para probar tecnicas de deduplicacion, filtrado o differential privacy antes de ajustar modelos reales.
+- Reproducibilidad academica: referencia para replicar los resultados del paper de EACL 2027 sobre prediccion de memorizacion.
+- Docencia y divulgacion: ejemplo didactico de como un fine-tuning pequeno y barato puede memorizar contenido de un corpus conversacional.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card no incluye MMLU, HumanEval, GSM8K, perplejidad ni métricas de memorización (por ejemplo, tasa de coincidencia exacta de n-gramas o de secuencias completas) para este checkpoint.
-
 ## Requisitos de hardware
 
-- Pesos en bf16/fp16: 1.543.714.304 parámetros × 2 bytes ≈ 3,1 GB de VRAM solo para los pesos.
-- Inferencia en fp16 con overhead de activaciones y caché KV: estimación de 4-5 GB de VRAM para contextos cortos; el margen crece de forma aproximadamente lineal con la longitud de contexto.
-- Cuantización a int8: ~1,6 GB de pesos; a 4 bits: ~0,8-1 GB, aunque no se publican versiones GGUF/AWQ/GPTQ oficiales y habría que generarlas.
-- Cabe holgadamente en GPU consumer: RTX 3060 12 GB, RTX 4060 Ti 8/16 GB, RTX 4070, RTX 4090, e incluso en tarjetas de 6-8 GB si se cuantiza.
-- Despliegue: transformers (vía indicada por la librería), TGI (los tags incluyen `text-generation-inference` y `endpoints_compatible`), vLLM para serving con batching continuo. Para llama.cpp u Ollama es necesaria una conversión previa a GGUF y un Modelfile propio, ya que el repositorio no incluye esos formatos.
-- Latencia y throughput: no disponibles; no se han publicado mediciones. Por tamaño, es un modelo apto para inferencia interactiva en una sola GPU consumer.
-- Almacenamiento: 3,1 GB de repositorio; el despliegue requiere además espacio para caché de pesos y tokenizador.
+- VRAM estimada para inferencia: en FP16, aproximadamente 3,1 GB solo de pesos, mas overhead de activaciones y cache KV; en la practica, 4-6 GB de VRAM para secuencias cortas.
+- En cuantizacion de 8 bits (int8), alrededor de 1,6 GB de pesos; en 4 bits (Q4), alrededor de 0,9-1 GB.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060, RTX 4060, RTX 4070, RTX 4090) es suficiente; en GPU de datacenter (A100, H100) sobra capacidad y se puede servir con alto throughput.
+- Cabe en GPU consumer: si, en practicamente todas las GPU modernas con 8 GB o mas, e incluso en sistemas con CPU y llama.cpp.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM, llama.cpp y Ollama (previa conversion a GGUF), dado que es compatible con endpoints.
+- Latencia y throughput: no se han publicado mediciones especificas; por tamano, se espera un throughput alto en GPU consumer (del orden de cientos a miles de tokens por segundo en batch), pero es una estimacion no verificada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| qwen2.5-1.5b-wildchat-run2 (este) | 1.543.714.304 | no disponible en la informacion | Artefacto de investigacion sobre memorizacion | apache-2.0 | Hugging Face, 0 descargas, 0 likes |
-| Qwen/Qwen2.5-1.5B (base) | ~1,54 B | 32.768 tokens segun el modelo base | Modelo de lenguaje preentrenado | apache-2.0 | Ampliamente disponible |
-| Qwen/Qwen2.5-1.5B-Instruct | ~1,54 B | 32.768 tokens segun el modelo base | Asistente alineado con instrucciones | apache-2.0 | Ampliamente disponible |
-| SmolLM2-1.7B (Hugging Face) | ~1,7 B | no disponible en la informacion | Modelo pequeno de proposito general | apache-2.0 | Ampliamente disponible |
+| Modelo | Parametros | Contexto | Licencia | Proposito |
+|---|---|---|---|---|
+| qwen2.5-1.5b-wildchat-run2 | 1,54 B | 32.768 (base) / 128 en entrenamiento | Apache 2.0 | Investigacion de memorizacion |
+| Qwen/Qwen2.5-1.5B (base) | 1,54 B | 32.768 | Apache 2.0 | Uso general, produccion |
+| Qwen2.5-1.5B-Instruct | 1,54 B | 32.768 | Apache 2.0 | Asistente conversacional alineado |
+| Modelos pequenos tipo Llama 3.2 1B / Gemma 2 2B | 1-2 B | 8.192-128.000 | Licencias propias | Uso general |
 
-No se dispone de datos de rendimiento comparado (benchmarks) para ninguna de estas alternativas en la informacion proporcionada, por lo que la comparación se limita a tamaño, licencia y orientación de uso. Frente a las alternativas, este checkpoint no compite en calidad de asistente: su valor es la reproducibilidad de un experimento de memorización.
+La comparacion relevante es con el modelo base y su variante Instruct: este ajuste no busca superarles en calidad, sino servir como caso de estudio de memorizacion. Para uso en produccion, Qwen2.5-1.5B-Instruct es la opcion adecuada.
 
 ## Limitaciones y advertencias
 
-- **Riesgo de memorización y fuga de datos**: el autor advierte de que el modelo puede reproducir porciones de su corpus de ajuste de forma verbatim. WildChat contiene conversaciones reales de usuarios, por lo que existe riesgo de exponer información personal, identificadores o contenido sensible presentes en el corpus original.
-- **No es un modelo de asistente**: no ha pasado por RLHF ni DPO, no sigue instrucciones de forma fiable y no está pensado para uso en producción orientado a usuario final.
-- **Contenido no curado**: al entrenar sobre diálogos reales sin filtrado agresivo, es esperable la reproducción de lenguaje tóxico, sesgado o NSFW. No se documentan evaluaciones de sesgo ni de seguridad.
-- **Alucinación**: como todo modelo de lenguaje de 1,5 B sin alineación, genera afirmaciones falsas con fluidez; la ausencia de instrucciones agravia la falta de control sobre el formato de salida.
-- **Licencia**: los pesos se publican bajo apache-2.0, pero la licencia y las condiciones de uso del corpus WildChat no se detallan en la información disponible; el uso comercial del modelo derivado debería revisarse contra los términos del dataset y de las conversaciones originales.
-- **Sesgo de evaluación**: el modelo está ajustado sobre la "Run 2", un conjunto retenido del paper; evaluar sobre los mismos datos usados para estudiar memorización invalida cualquier conclusión sobre generalización.
-- **Sin cuantizaciones ni formatos alternativos**: no hay GGUF, AWQ ni GPTQ publicados, lo que añade trabajo de conversión y validación para despliegue ligero.
-- **Adopción nula**: 0 descargas y 0 likes en el momento de la ficha; no hay evidencia de uso externo ni informes de terceros.
-- **Documentación mínima**: la model card no reporta hiperparámetros, idiomas, contexto efectivo ni métricas, lo que limita la reproducibilidad exacta del entrenamiento.
+- Modelo de investigacion: no esta alineado para uso en produccion ni para interactuar con usuarios finales; puede generar respuestas incoherentes o repetitivas.
+- Riesgo elevado de memorizacion: al haberse entrenado una epoca sobre WildChat, puede reproducir literalmente fragmentos de conversaciones reales, incluyendo posibles datos personales.
+- Sesgos: hereda los sesgos de Qwen2.5-1.5B y los del corpus WildChat, que contiene conversaciones no curadas de usuarios reales.
+- Alucinacion: como todo modelo de 1,5B, tiende a inventar hechos; el ajuste conversacional no corrige esta limitacion.
+- Contexto de entrenamiento muy corto (128 tokens): el comportamiento en ventanas largas no esta validado tras el ajuste.
+- Idiomas: no se documenta el rendimiento multilingue tras el ajuste; el modelo base esta orientado a ingles y chino.
+- Licencia Apache 2.0 permite uso comercial, pero el contenido memorizado de WildChat puede acarrear riesgos legales y de privacidad si se redistribuye.
+- No usar como sustituto de un asistente alineado: carece de RLHF, filtros de seguridad y evaluaciones de robustez.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jaydeepb/qwen2.5-1.5b-wildchat-run2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B
-- Paper de referencia citado en la model card: *Predicting Memorization Before Fine-Tuning Language Models* (no se proporciona URL en la información disponible)
-- Corpus WildChat: no se proporciona enlace en la información disponible
-- Repositorio de código del paper: no disponible
-- Demo o Space: no disponible
-- Las búsquedas web realizadas no devolvieron resultados relevantes sobre este modelo; los enlaces obtenidos no guardan relación con el artefacto y se omiten.
+- Dataset WildChat: https://huggingface.co/datasets/allenai/WildChat
+- Paper: https://arxiv.org/abs/2611.38437

@@ -2,110 +2,108 @@
 
 ## Resumen
 
-LiteCalib-vitl es un modelo de visión por computador especializado en calibración de cámara de vista única (single-view camera calibration). Lo desarrolla el equipo LiteCalib (Viktor Kocur, Lukáš Bujňák, Lukáš Gajdošech, Torsten Sattler y Zuzana Kukelova) y se distribuye bajo licencia Apache 2.0. El modelo predice el campo de visión de la cámara en una rejilla de 5 x 5 puntos de la imagen, a partir de la cual se ajusta cualquier modelo de cámara con simetría radial.
+LiteCalib-vitl es un modelo de visión por computador especializado en calibración de cámara de vista única (single-view camera calibration). Lo desarrollan Viktor Kocur, Lukáš Bujňák, Lukáš Gajdošech, Torsten Sattler y Zuzana Kukelova, y se publica junto al artículo "LiteCalib: Fast, Model-Agnostic Single-View Camera Calibration". El modelo predice el campo de visión de la cámara en una rejilla de 5 x 5 puntos de la imagen, a partir de la cual se ajusta cualquier modelo de cámara con simetría radial (pinhole, Brown-Conrady, EUCM, etc.).
 
-La arquitectura se apoya en un backbone DINOv2 ViT-L/14 con 338 millones de parámetros. Resuelve un problema clásico de visión por computador: estimar los parámetros intrínsecos y la distorsión de una cámara a partir de una sola fotografía, sin necesidad de patrones de calibración ni de múltiples vistas. Frente a enfoques anteriores como GeoCalib o AnyCalib, LiteCalib se presenta como una alternativa rápida y agnóstica al modelo de cámara.
+La relevancia del modelo está en su enfoque agnóstico al modelo de cámara: en lugar de predecir directamente los parámetros intrínsecos de un modelo concreto, estima rayos por píxel y delega el ajuste a un solver geométrico. Esto permite usar el mismo modelo entrenado con múltiples modelos de cámara sin reentrenar. Se construye sobre un backbone DINOv2 ViT-L/14 con 338 M de parámetros totales y un peso de repositorio de 1,4 GB en safetensors.
 
-Su relevancia práctica está en el rendimiento: 10,5 ms por imagen en una NVIDIA A100 en fp16 (red más ajuste) y 79,3 ms en una Jetson Orin Nano de 8 GB a 15 W con TensorRT. Eso lo hace viable para pipelines de fotogrametría, robótica o procesamiento masivo de imágenes a gran escala.
+El modelo prioriza velocidad de inferencia: 10,5 ms por imagen en una NVIDIA A100 en fp16 (red + ajuste) y 79,3 ms en una Jetson Orin Nano de 8 GB con TensorRT fp16, lo que lo hace apto para despliegue en dispositivos de borde. La licencia es Apache 2.0, lo que facilita su uso comercial.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | DINOv2 ViT-L/14 (transformer de visión) con cabeza de predicción de campo de visión |
+| Arquitectura | DINOv2 ViT-L/14 (transformer de visión) con cabeza de predicción de rayos y ajuste geométrico posterior |
 | Parámetros totales | 338.131.054 |
 | Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada de imagen de unos 102.400 píxeles, relación de aspecto entre 0,5 y 2) |
-| Tipos de cuantización | no disponible (la model card solo menciona fp16 en PyTorch y TensorRT) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen de unos 102.400 píxeles) |
+| Tipos de cuantización | fp16 (PyTorch), TensorRT fp16; no se documentan otras cuantizaciones |
 | Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de los pesos de DINOv2 ViT-L/14 y añade una cabeza que predice el campo de visión en una rejilla de 5 x 5 puntos de la imagen. Sobre esas predicciones se ajusta, en CPU, cualquier modelo de cámara con simetría radial (pinhole, Brown-Conrady `radial:1`, EUCM, entre otros). El ajuste es independiente del backbone, de ahí la naturaleza "model-agnostic" del método.
+El modelo usa un backbone DINOv2 ViT-L/14 preentrenado, sobre el que se añade una cabeza que predice el campo de visión de la cámara en una rejilla de 5 x 5 puntos de la imagen. A partir de esas predicciones se ajusta, mediante un solver geométrico, cualquier modelo de cámara con simetría radial. La entrada se procesa a una resolución de aproximadamente 102.400 píxeles con relaciones de aspecto entre 0,5 y 2, siguiendo la receta de AnyCalib.
 
-El entrenamiento se realizó durante 24 épocas con un schedule warmup-stable-decay, con 144.000 vistas por época: 72.000 procedentes de vistas panorámicas y 72.000 de MegaScenes. Las fuentes de datos incluyen OpenPano (versión extendida de AnyCalib), CommonsPano (panorámicas de Wikimedia Commons con licencias CC0, CC BY y CC BY-SA) y MegaScenes (fotos de Wikimedia Commons con reconstrucciones COLMAP). Las vistas panorámicas se renderizan a 640 x 640 con el muestreo de cámaras de AnyCalib (receta `OP_g`), punto principal centrado y píxeles cuadrados. Se aplican las mismas resoluciones (unos 102.400 píxeles) y aumentaciones fotométricas que AnyCalib.
+El entrenamiento parte de los pesos de DINOv2 y se extiende durante 24 épocas con un schedule warmup-stable-decay, con 144.000 vistas por época (72.000 de vistas panorámicas y 72.000 de MegaScenes). Las vistas panorámicas se renderizan a 640 x 640 desde panoramas de OpenPano (versión extendida de AnyCalib) y CommonsPano, con tres modelos de cámara (pinhole, Brown-Conrady `radial:1` y EUCM, aproximadamente un tercio cada uno). MegaScenes aporta fotos de Wikimedia Commons con reconstrucciones COLMAP y cámara `radial:1` derivada de `SIMPLE_RADIAL`. Se aplican las aumentaciones fotométricas de AnyCalib. No se documenta RLHF ni DPO (no aplica a un modelo de visión).
 
 ## Capacidades
 
-- Calibración de cámara de vista única: estima matriz intrínseca K y parámetros de distorsión a partir de una sola imagen.
-- Predicción del campo de visión en una rejilla de 5 x 5 puntos de la imagen.
-- Ajuste a múltiples modelos de cámara radialmente simétricos: pinhole, Brown-Conrady (`radial:1`), EUCM, entre otros.
-- Funciona con imágenes de relación de aspecto entre 0,5 y 2 y resolución de entrada de unos 102.400 píxeles.
-- Inferencia rápida: 10,5 ms por imagen en A100 fp16 y 79,3 ms en Jetson Orin Nano 8 GB con TensorRT fp16.
-- Exportable a TensorRT para despliegue en dispositivos de borde.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión.
+- Predicción de calibración de cámara de vista única: campo de visión y parámetros de distorsión radial a partir de una sola imagen.
+- Soporte de múltiples modelos de cámara: pinhole, Brown-Conrady (`radial:1`) y EUCM, entre otros con simetría radial.
+- Estimación de rayos por píxel mediante una rejilla de 5 x 5 puntos del campo de visión.
+- Ajuste geométrico posterior con solver, independiente del modelo de cámara elegido.
+- Inferencia rápida: 10,5 ms por imagen en A100 (fp16) y 79,3 ms en Jetson Orin Nano (TensorRT fp16).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
+- No dispone de modo thinking, visión general, audio ni otras capacidades fuera de la calibración de cámara.
 
 ## Casos de uso
 
-- Fotogrametría y reconstrucción 3D: obtener los intrínsecos de cada imagen antes de ejecutar SfM o MVS, evitando el coste de la autocalibración de COLMAP y mejorando la inicialización en escenas con pocas vistas.
-- Robótica y vehículos autónomos: calibración en línea de cámaras montadas en plataformas móviles, con latencia de decenas de milisegundos en hardware de borde como la Jetson Orin Nano.
-- Procesamiento masivo de archivos fotográficos: calibrar lotes de imágenes de Wikimedia Commons o de archivos históricos para tareas de metadatos, corrección de distorsión o normalización geométrica.
-- Realidad aumentada y visión por computador en móvil: estimar los intrínsecos de la cámara del dispositivo a partir de una sola captura para inicializar el tracking o la superposición de elementos virtuales.
-- Limpieza y curado de datasets: detectar imágenes con intrínsecos anómalos o metadatos de cámara incoherentes en pipelines de datos de entrenamiento.
-- Corrección de distorsión en postproducción: ajustar el modelo radial adecuado por imagen para rectificar lentes sin conocer el modelo físico de la cámara.
-- Investigación en calibración: servir de baseline reproducible y rápido para comparar métodos de calibración de vista única sobre los diez benchmarks del paper.
+- Calibración automática en pipelines de fotogrametría: el modelo estima los intrínsecos de cada imagen antes de pasarla a un pipeline de reconstrucción 3D (por ejemplo, COLMAP), reduciendo la necesidad de calibración manual o de patrones.
+- Robótica y vehículos autónomos en dispositivos de borde: con 79,3 ms por imagen en una Jetson Orin Nano de 8 GB, puede ejecutarse a bordo para recalibrar cámaras en tiempo de ejecución.
+- Realidad aumentada: estimar el campo de visión de la cámara del dispositivo para alinear contenido virtual con la escena real sin conocer los intrínsecos de antemano.
+- Procesamiento de imágenes de fuentes heterogéneas: al ser agnóstico al modelo de cámara, permite calibrar lotes de fotos de orígenes distintos (Wikimedia, datasets públicos) con un único modelo.
+- Corrección de distorsión en postproducción: obtener los parámetros de distorsión radial para aplicar undistortion a imágenes o vídeos.
+- Investigación en visión por computador: servir de baseline reproducible para comparar métodos de calibración de vista única sobre los diez benchmarks del artículo (Stanford2D3D, TartanAir, MegaDepth, LaMAR, etc.).
+- Despliegue en producción con requisitos de latencia estrictos: 10,5 ms por imagen en A100 permite procesar vídeo o lotes grandes con un coste computacional bajo.
 
 ## Benchmarks y rendimiento
 
-Resultados medios sobre los diez benchmarks del paper (Stanford2D3D, TartanAir, MegaDepth, LaMAR, MegaDepth-radial, ScanNet++, Mono, Cathedral, InFlux e InFlux++), cada imagen ajustada con el modelo de cámara de su benchmark:
+Resultados promediados sobre los diez benchmarks del artículo (Stanford2D3D, TartanAir, MegaDepth, LaMAR, MegaDepth-radial, ScanNet++, Mono, Cathedral, InFlux e InFlux++), cada imagen ajustada con el modelo de cámara de su benchmark:
 
 | Métrica | Valor |
 |---|---|
 | Error angular mediano | 1,15° |
 | Error angular mAA@5° | 74,0 % |
-| Error mediano de vFoV | 2,40° |
+| Error de vFoV mediano | 2,40° |
 | Error de vFoV mAA@5° | 52,3 % |
 
-Tiempos de ejecución por imagen con batch 1 (red más ajuste de cámara):
+Tiempo de ejecución por imagen, batch 1 (red + ajuste):
 
 | Dispositivo | Red | Ajuste | Total |
 |---|---|---|---|
 | NVIDIA A100, PyTorch fp16 | 10,1 ms | 0,3 ms (CPU) | 10,5 ms |
 | Jetson Orin Nano 8 GB (15 W), TensorRT fp16 | 69,8 ms | 9,5 ms (CPU) | 79,3 ms |
 
-El error angular es el de AnyCalib: ángulo entre el rayo predicho y el real sobre los píxeles de la imagen. mAA@5° es el área bajo la curva de recall hasta 5°. No se han publicado en la información disponible comparativas numéricas directas con GeoCalib u otros métodos en esta ficha.
+El error angular se define como el ángulo entre el rayo predicho y el real sobre los píxeles de la imagen; mAA@5° es el área bajo la curva de recall hasta 5°. No se proporcionan comparativas numéricas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 338 M de parámetros en fp16 los pesos ocupan aproximadamente 0,7 GB, más activaciones.
-- GPU recomendadas: NVIDIA A100 para servidor (10,5 ms por imagen); Jetson Orin Nano 8 GB para borde (79,3 ms por imagen con TensorRT fp16).
-- Cabe en GPU de consumo: sí, por tamaño de pesos (menos de 1 GB en fp16), aunque la model card no publica cifras para RTX 4090, RTX 3090 u otras.
-- Opciones de despliegue: PyTorch (fp16) y TensorRT (fp16, motor exportado por el usuario; el paquete no lo construye). El ajuste de cámara se ejecuta en CPU.
-- Latencia y throughput: 10,5 ms por imagen en A100 y 79,3 ms por imagen en Jetson Orin Nano 15 W, con batch 1. No se publican cifras de throughput con batch mayor.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 338 M de parámetros en fp16 los pesos ocupan aproximadamente 0,7 GB, más activaciones y memoria del solver.
+- GPU recomendadas: NVIDIA A100 (referencia de 10,5 ms por imagen en fp16); Jetson Orin Nano 8 GB para borde (79,3 ms con TensorRT fp16).
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM (RTX 3060, RTX 4090, etc.), aunque no se documentan cifras oficiales para estas tarjetas.
+- Opciones de despliegue: PyTorch (fp16), TensorRT (fp16, exportado a engine); el paquete `litecalib` se instala con `pip install litecalib`.
+- Latencia y throughput: 10,5 ms por imagen en A100 y 79,3 ms en Jetson Orin Nano 8 GB (15 W), en batch 1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Enfoque | Contexto de entrada | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LiteCalib-vitl | 338 M | Campo de visión 5 x 5 + ajuste radial | Imagen única (~102.400 px) | Apache 2.0 | Hugging Face + pip |
-| AnyCalib | no disponible | Calibración de vista única, agnóstica al modelo | Imagen única | no disponible | Repositorio público |
-| GeoCalib | no disponible | Calibración de vista única con optimización | Imagen única | no disponible | Repositorio público |
+| LiteCalib-vitl | 338 M | imagen ~102.400 px | 1,15° error angular mediano; 10,5 ms en A100 | Apache 2.0 | Hugging Face, pip |
+| AnyCalib | no disponible | no disponible | referencia metodológica (error angular de LiteCalib se define sobre la suya) | no disponible | no disponible |
+| GeoCalib | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la información proporcionada de parámetros, contexto ni licencia de AnyCalib y GeoCalib, más allá de que LiteCalib reutiliza sus datasets y métricas de evaluación. La comparación numérica directa entre los tres métodos queda fuera del alcance de esta ficha.
+No se dispone de datos numéricos de benchmarks de AnyCalib ni GeoCalib en la información proporcionada para una comparación cuantitativa directa. Ambos se citan en la model card como trabajos relacionados (GeoCalib introduce OpenPano; AnyCalib extiende OpenPano y define la métrica de error angular).
 
 ## Limitaciones y advertencias
 
-- Es un modelo exclusivamente de visión: no genera texto, no soporta tool calling ni razonamiento multi-paso.
-- Solo modela cámaras con simetría radial; no cubre lentes con distorsión no radial ni modelos de cámara no soportados por el ajuste.
-- Asume punto principal centrado y píxeles cuadrados en el entrenamiento, lo que puede degradar la precisión en cámaras con descentramiento real.
-- La precisión media es de 1,15° de error angular mediano y 2,40° de error mediano de vFoV, con un mAA@5° del 52,3 % en vFoV; no es una calibración de precisión subgrado.
-- Riesgo de sesgo por los datos de entrenamiento: panorámicas de interiores y exteriores de Wikimedia Commons, PolyHaven, HDRMaps, AmbientCG y BlenderKit, con posible sobrerrepresentación de ciertos tipos de escena.
-- El motor TensorRT para Jetson no lo construye el paquete; hay que exportarlo por separado.
-- No se publican análisis de sesgo, robustez ante imágenes adversas ni límites de resolución fuera del rango de entrenamiento.
-- Licencia Apache 2.0 permite uso comercial, pero los datos de entrenamiento incluyen material CC BY-SA; conviene revisar la atribución de CommonsPano si se redistribuyen derivados.
+- Modelo específico de calibración de cámara: no genera texto, código ni realiza tareas de lenguaje; no debe evaluarse como un LLM.
+- Solo soporta modelos de cámara con simetría radial (pinhole, Brown-Conrady, EUCM); no cubre modelos no radiales.
+- El ajuste de cámara es un paso separado (solver geométrico) y su precisión depende de la calidad de las predicciones de rayos.
+- Los datos de entrenamiento provienen de panoramas y fotos de Wikimedia Commons, con posible sesgo hacia escenas interiores y exteriores representadas en esos conjuntos; el rendimiento en dominios muy distintos no está documentado.
+- Riesgo de error en imágenes con poca textura, distorsiones extremas o campos de visión muy amplios no evaluados en los benchmarks del artículo.
+- La licencia Apache 2.0 permite uso comercial, pero los datos de entrenamiento tienen licencias por fuente (CC BY, CC BY-SA, dominio público); el autor agradece explícitamente a los autores del dataset Laval por permitir liberar los pesos bajo Apache 2.0.
+- No se documentan cuantizaciones más allá de fp16 ni requisitos de VRAM oficiales para GPU de consumo.
+- El engine TensorRT para Jetson no lo construye el paquete `litecalib`; hay que generarlo aparte.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/LiteCalib/litecalib-vitl
-- Repositorio de código, documentación y entrenamiento: https://github.com/kocurvik/litecalib
+- Paper: https://huggingface.co/papers/2611.36291
+- Código: https://github.com/kocurvik/litecalib
+- Página del proyecto: https://kocurvik.github.io/litecalib
 - Dataset CommonsPano: https://huggingface.co/datasets/LiteCalib/CommonsPano
 - MegaScenes: https://megascenes.github.io
-- GeoCalib (dataset OpenPano): https://github.com/cvg/GeoCalib?tab=readme-ov-file#openpano-dataset
-- AnyCalib (OpenPano extendido): https://github.com/javrtg/AnyCalib?tab=readme-ov-file#extended-openpano-dataset
+- GeoCalib (OpenPano): https://github.com/cvg/GeoCalib
+- AnyCalib (OpenPano extendido): https://github.com/javrtg/AnyCalib
 - The Laval Photometric Indoor HDR Dataset: http://hdrdb.com/indoor-hdr-photometric/
-- PolyHaven: https://polyhaven.com/hdris
-- HDRMaps: https://hdrmaps.com/freebies/free-hdris/
-- AmbientCG: https://ambientcg.com/list?type=hdri&sort=popular
-- BlenderKit: https://www.blenderkit.com/asset-gallery?query=category_subtree:hdr

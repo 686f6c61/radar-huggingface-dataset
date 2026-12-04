@@ -2,49 +2,48 @@
 
 ## Resumen
 
-zia-ai-assistant-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF generadas por mradermacher a partir del modelo original Ziaullah102/zia-ai-assistant. No se trata de un modelo entrenado desde cero por el publicador de este repositorio, sino de una conversion y cuantizacion del checkpoint original en pesos Hugging Face (safetensors) a una familia de ficheros GGUF listos para su uso con llama.cpp y herramientas compatibles. El modelo cuenta con 475.729.088 parametros totales, lo que lo situa en la franja de los modelos pequenos (aproximadamente 0,47 mil millones de parametros), adecuado para inferencia en CPU o en GPU de consumo.
+zia-ai-assistant-GGUF es la version cuantizada en formato GGUF del modelo Ziaullah102/zia-ai-assistant, publicada por mradermacher, un colaborador habitual de Hugging Face especializado en convertir modelos a formatos optimizados para inferencia local. El modelo base es un transformer de aproximadamente 4.650 millones de parametros (4.647.450.147 segun los pesos en safetensors), orientado a tareas conversacionales en ingles y con soporte multimodal, a juzgar por la presencia de ficheros mmproj en el repositorio.
 
-La relevancia de esta ficha es practica: permite evaluar rapidamente si esta cuantizacion encaja en un despliegue concreto sin necesidad de descargar el repositorio completo. Al tratarse de una conversion de terceros, la informacion disponible se limita a los metadatos del repositorio y a las etiquetas generadas por la herramienta de cuantizacion; no se han publicado detalles sobre arquitectura interna, datos de entrenamiento, licencia o idiomas soportados.
+La relevancia de esta publicacion radica en que facilita el despliegue del modelo en hardware de consumo mediante el ecosistema llama.cpp y Ollama, con cuantizaciones que van desde Q2_K (3,1 GB) hasta f16 (9,4 GB). El repositorio incluye ademas una variante con cuantizacion ponderada/imatrix publicada por separado, lo que permite elegir entre velocidad y fidelidad segun el caso de uso.
 
-El repositorio ocupa 1.5 GB e incluye varias precisiones (x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K e IQ4_XS), lo que permite elegir el equilibrio entre calidad y huella de memoria segun el hardware objetivo. La fecha de creacion y actualizacion del repositorio es 2026-11-27.
+No obstante, la informacion publicada es muy limitada: no se detallan la arquitectura interna, la longitud de contexto, los datos de entrenamiento ni los resultados de benchmarks. Esta ficha refleja exclusivamente lo que puede verificarse a partir de los metadatos y la model card del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 475.729.088 |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Transformer (detalle no disponible) |
+| Parametros totales | 4.647.450.147 (~4,65 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; mmproj en f16 y Q8_0 |
+| Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (repositorio); safetensors (modelo original) |
+| Formato de pesos | GGUF (original en transformers/safetensors) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo original Ziaullah102/zia-ai-assistant en los datos disponibles. El unico dato estructural fiable es el recuento de parametros (475.729.088), obtenido del checkpoint en safetensors del modelo base. No consta si emplea un transformer denso, una arquitectura MoE, SSM o hibrida, ni se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+El repositorio es una conversion a GGUF del modelo Ziaullah102/zia-ai-assistant, realizada con la herramienta de cuantizacion de mradermacher (quantize_version 2, convert_type hf). El recuento de parametros (4,65 B) corresponde a los pesos originales en safetensors, lo que situa al modelo en la categoria de modelos pequenos-medianos, aptos para inferencia en GPU de consumo.
 
-Respecto a la conversion, la model card del repositorio indica los metadatos de la herramienta de cuantizacion: `quantize_version: 2`, `convert_type: hf` y `output_tensor_quantised: 1`, lo que confirma que los pesos se convirtieron desde el formato Hugging Face y se cuantizaron tensor a tensor. No se especifica el tipo de vocabulario (`vocab_type` vacio) ni etiquetas adicionales. El nombre del modelo sugiere un asistente conversacional, pero esta inferencia no esta confirmada por documentacion tecnica.
+La presencia de ficheros mmproj (multi-modal supplement) en f16 y Q8_0 indica que el modelo base incorpora algun componente multimodal, presumiblemente vision, aunque la model card no especifica la naturaleza exacta de dicho componente ni como combinarlo con los pesos principales. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card es una plantilla generica de mradermacher centrada en la conversion, no en el modelo original.
 
 ## Capacidades
 
-- Generacion de texto: el modelo esta disenado presumiblemente para tareas de asistente conversacional, segun su nombre, aunque no hay documentacion que detalle las capacidades exactas.
-- Razonamiento y codigo: no disponible; no se han publicado evaluaciones ni descripciones de capacidades especificas.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas en los metadatos.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Al tratarse de una cuantizacion GGUF, hereda las capacidades del modelo original, pero estas no estan documentadas en la informacion proporcionada.
+- Generacion de texto conversacional en ingles, segun la etiqueta "conversational" del repositorio.
+- Soporte multimodal: los ficheros mmproj sugieren capacidad de procesamiento de imagenes, aunque no se detalla el alcance.
+- Compatibilidad con endpoints (tag "endpoints_compatible"), lo que facilita su despliegue en plataformas de inferencia gestionada.
+- Uso con llama.cpp y derivados (Ollama, LM Studio) gracias al formato GGUF.
+- Capacidades de tool calling, agentes, razonamiento multi-paso o thinking mode: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: solo se declara ingles; no hay evidencia de soporte de otros idiomas.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: con 475 millones de parametros y cuantizaciones desde Q2_K hasta Q8_0, el modelo puede ejecutarse en un portatil para validar flujos de chat antes de invertir en modelos mayores. La ventaja es el coste minimo de infraestructura.
-- Despliegue en dispositivos con recursos limitados: las variantes Q4_K_M y Q3_K_M permiten ejecutar el modelo en CPU con llama.cpp en equipos sin GPU dedicada, util para demos o entornos de desarrollo aislados.
-- Pruebas de integracion con llama.cpp y Ollama: al ser GGUF, sirve para verificar pipelines de inferencia, plantillas de prompt y gestion de contexto en herramientas del ecosistema antes de migrar a un modelo mayor.
-- Filtrado y clasificacion de texto en local: modelos pequenos de esta escala se usan habitualmente para tareas de etiquetado o moderacion de bajo coste; sin benchmarks no puede confirmarse su calidad, por lo que requeriria evaluacion propia.
-- Educacion e investigacion sobre cuantizacion: el repositorio incluye doce variantes de precision, lo que permite estudiar empiricamente la degradacion de calidad entre Q2_K y Q8_0 en un mismo checkpoint.
-- Base para fine-tuning ligero: el modelo original en safetensors puede servir como punto de partida para ajustes con LoRA en tareas especificas, aunque la falta de licencia clara obliga a verificar los terminos antes de usarlo en produccion.
+- Asistente conversacional local en ingles: el modelo puede desplegarse en un portatil con GPU de consumo usando la cuantizacion Q4_K_M (3,5 GB), adecuada para prototipos de chatbots sin conexion.
+- Experimentacion con modelos multimodales en local: los ficheros mmproj permiten probar entrada de imagenes junto con texto usando llama.cpp, util para evaluar capacidades vision en entornos sin acceso a la nube.
+- Integracion en pipelines de CI/CD para pruebas de regresion conversacional: al ser un modelo pequeno y con cuantizaciones ligeras, puede ejecutarse en runners con GPU modesta para validar respuestas de referencia.
+- Educacion e investigacion: sirve como ejemplo practico de conversion y cuantizacion GGUF para quienes estudian el ecosistema de inferencia local.
+- Prototipado rapido de asistentes de dominio especifico en ingles: la cuantizacion Q8_0 (5,1 GB) ofrece buena fidelidad para evaluar el comportamiento antes de invertir en modelos mayores.
+- Despliegue en entornos con recursos limitados: la variante Q2_K (3,1 GB) permite ejecutar el modelo en GPUs con 4 GB de VRAM, aunque con perdida notable de calidad.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +51,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: con 475,7 millones de parametros, el peso en f16 ronda los 0,95 GB; en Q8_0 aproximadamente 0,5 GB; en Q4_K_M alrededor de 0,3 GB; en Q2_K cerca de 0,2 GB. El repositorio completo ocupa 1.5 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede alojar las cuantizaciones mas bajas; una RTX 3060 o superior permite ejecutar la variante f16 con holgura.
-- GPU de consumo: si, cabe en practicamente cualquier GPU de consumo moderna (GTX 1650, RTX 3050, RTX 4060, etc.) e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. Para vLLM o TGI seria necesario convertir a otro formato o usar el checkpoint original en safetensors.
-- Latencia y throughput: no disponibles; al no conocerse la arquitectura ni el contexto, no pueden estimarse cifras fiables. En CPU, un modelo de este tamano suele generar decenas de tokens por segundo en cuantizaciones Q4, pero es una estimacion generica no verificada para este checkpoint.
+- VRAM estimada para inferencia: aproximadamente 3,5-4 GB con Q4_K_M, 5-6 GB con Q8_0, 9-10 GB con f16 (incluyendo overhead de contexto y KV cache).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para las cuantizaciones altas; A100/H100 no son necesarias por el tamano del modelo.
+- Cabe en GPU de consumo: si, desde una GTX 1650 4 GB con Q2_K hasta una RTX 4090 con f16.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF; el modelo original puede servirse con transformers o vLLM si se dispone de los pesos safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas del modelo original, por lo que una comparativa rigurosa no es posible. A modo orientativo por escala de parametros:
-
 | Modelo | Parametros | Contexto | Licencia | Formato |
 |---|---|---|---|---|
-| zia-ai-assistant-GGUF | 475,7 M | no disponible | no disponible | GGUF |
-| Qwen2.5-0.5B | 494 M | 32.768 tokens | Apache 2.0 | safetensors, GGUF |
-| SmolLM2-360M | 362 M | 8.192 tokens | Apache 2.0 | safetensors, GGUF |
-| TinyLlama-1.1B | 1,1 B | 2.048 tokens | Apache 2.0 | safetensors, GGUF |
+| zia-ai-assistant-GGUF | ~4,65 B | no disponible | no disponible | GGUF |
+| Qwen2.5-3B-Instruct | 3,09 B | 32.768 tokens | Apache 2.0 | safetensors, GGUF |
+| Llama-3.2-3B-Instruct | 3,21 B | 131.072 tokens | Llama 3.2 Community License | safetensors, GGUF |
+| Phi-3.5-mini-instruct | 3,82 B | 131.072 tokens | MIT | safetensors, GGUF |
 
-La comparativa se limita a tamano y disponibilidad; no hay datos de calidad que permitan situar a zia-ai-assistant frente a estas alternativas.
+La comparativa se ofrece como referencia de categoria (modelos pequenos conversacionales), pero no se dispone de datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa. Los modelos alternativos citados cuentan con benchmarks publicos y licencias claras, ventajas que zia-ai-assistant no puede confirmar con la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no puede confirmarse si el uso comercial esta permitido; es imprescindible contactar con el autor del modelo original (Ziaullah102) antes de cualquier despliegue en produccion.
-- Ausencia total de documentacion tecnica: no se conocen arquitectura, contexto, idiomas ni datos de entrenamiento, lo que impide evaluar su idoneidad para tareas concretas sin pruebas empiricas.
-- Riesgo de alucinacion: al desconocerse el proceso de entrenamiento y alineamiento, no puede descartarse un comportamiento propenso a inventar informacion, especialmente en un modelo de este tamano.
-- Sesgos desconocidos: sin informacion sobre la composicion del dataset, no es posible anticipar sesgos de genero, idioma o dominio.
-- Limitaciones de contexto: se desconoce la ventana de contexto; asumir valores altos sin verificar puede provocar fallos en conversaciones multi-turno.
-- Conversion de terceros: al ser una cuantizacion no oficial, pueden existir diferencias de comportamiento respecto al checkpoint original; conviene validar contra el modelo en safetensors.
-- Idiomas: no se declaran idiomas soportados; el uso en castellano requeriria verificacion manual.
-- Repositorio sin descargas ni likes en el momento de la consulta: no hay evidencia de comunidad que haya validado la calidad de la conversion.
+- Ausencia de licencia declarada: no puede confirmarse si el uso comercial esta permitido; es imprescindible contactar con el autor del modelo base antes de usarlo en produccion.
+- Idiomas: solo se declara ingles; no hay evidencia de calidad en castellano ni en otros idiomas.
+- Contexto desconocido: la longitud de ventana no esta documentada, lo que impide planificar casos de uso con documentos largos.
+- Riesgo de alucinacion: inherente a los modelos generativos de este tamano; no hay evaluaciones publicadas que lo cuantifiquen.
+- Sesgos: no se han documentado evaluaciones de sesgo ni de seguridad.
+- Modelo base de autor individual: sin informacion sobre el proceso de entrenamiento, alineamiento o filtrado de datos, lo que reduce la confianza para entornos regulados.
+- Los ficheros mmproj requieren un runtime que soporte multimodal (llama.cpp reciente); no todos los clientes GGUF lo hacen.
+- El repositorio ocupa 49,5 GB por incluir todas las cuantizaciones; conviene descargar solo la variante necesaria.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/zia-ai-assistant-GGUF
-- Modelo original: https://huggingface.co/Ziaullah102/zia-ai-assistant
+- Modelo base: https://huggingface.co/Ziaullah102/zia-ai-assistant
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/zia-ai-assistant-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#zia-ai-assistant-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

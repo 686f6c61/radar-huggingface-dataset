@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Правила сообщества YouTube - Cправка - YouTube",
-      "url": "https://support.google.com/youtube/answer/9288567?hl=ru",
-      "snippet": "Используя YouTube, вы становитесь частью огромного сообщества авторов и зрителей со всего мира. Чтобы всем в нем …"
-    },
-    {
-      "title": "0xzknw/LFM2.5-1.2B-Thinking-Heretic · Hugging Face",
-      "url": "https://huggingface.co/0xzknw/LFM2.5-1.2B-Thinking-Heretic",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "двойное снятие средств в Ютуб - Форум ...",
-      "url": "https://support.google.com/youtube/thread/444212840/%D0%B4%D0%B2%D0%BE%D0%B9%D0%BD%D0%BE%D0%B5-%D1%81%D0%BD%D1%8F%D1%82%D0%B8%D0%B5-%D1%81%D1%80%D0%B5%D0%B4%D1%81%D1%82%D0%B2-%D0%B2-%D0%AE%D1%82%D1%83%D0%B1?hl=ru",
-      "snippet": "Jun 22, 2026 · Информация в текущем разделе Справочного центраОбщие впечатления о Справочном центре Google"
-    },
-    {
-      "title": "LiquidAI/LFM2.5-1.2B-Thinking · Hugging Face",
-      "url": "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking",
-      "snippet": "Instructions to use LiquidAI/LFM2.5-1.2B-Thinking with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Сегодня не работает Ютуб - 69 ответов на ...",
-      "url": "https://www.woman.ru/rest/freetime/thread-segodnya-ne-rabotaet-yutub-id6429366/",
-      "snippet": "May 28, 2026 · 69 ответов - А у вас? Сегодня не работает Ютуб, хотя на днях работал со всеми моими впн. (6429366) - …"
-    }
-  ]
+  "sources": []
 }

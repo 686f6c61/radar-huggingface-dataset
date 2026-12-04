@@ -2,94 +2,95 @@
 
 ## Resumen
 
-WeMM-Ecom-4B-FP8 es la version cuantizada en FP8 del modelo multimodal WeMM-Ecom-4B, desarrollado por WeChat Vision (Tencent) para la comprension de contenido en el contexto del comercio electronico de WeChat. El modelo resuelve la tarea de image-text-to-text: recibe texto, imagenes, multiples imagenes o video y genera respuestas conversacionales, con especial enfasis en el entendimiento de productos, atributos, moderacion de contenido y OCR comercial.
+WeMM-Ecom-4B-FP8 es la versión cuantizada en FP8 por bloques del modelo multimodal WeMM-Ecom-4B, desarrollado por WeChat Vision (Tencent) para la comprensión de contenido en el contexto del comercio electrónico de WeChat. El modelo parte de una arquitectura Qwen3.5 densa de 4B parámetros (4.539.265.536 parámetros reales según los safetensors) y está especializado en tareas de entendimiento de producto, moderación, OCR, recuperación visual, grounding y razonamiento sobre imágenes y vídeo.
 
-Se trata de un modelo denso de 4B parametros construido sobre la arquitectura Qwen3.5 (tag `qwen3_5`), con una ventana de contexto de 262.144 tokens y soporte para modo instruct y modo thinking (razonamiento hibrido). Su relevancia actual radica en que ofrece capacidades especializadas de e-commerce manteniendo un rendimiento general competitivo con modelos del mismo tamano, y en que esta disponible en formato FP8 block-wise para despliegue eficiente en GPU con soporte de FP8.
+La relevancia de esta variante FP8 radica en que reduce el peso del checkpoint a 5,5 GB manteniendo la ventana de contexto de 262.144 tokens del modelo base, lo que permite desplegarlo en GPUs con soporte de FP8 y motores de serving como vLLM. Según la model card, la familia WeMM-Ecom supera a Qwen3.5-4B en 6,47 puntos de media en benchmarks de comercio electrónico y en 0,40 puntos en capacidades generales (resultados del checkpoint BF16).
 
-El checkpoint FP8 conserva la precision original en el codificador visual, la cabeza de salida y determinadas proyecciones sensibles, mientras cuantiza los pesos a FP8 E4M3 con una escala por bloque de 128x128 y cuantizacion dinamica de activaciones en inferencia. La licencia es Apache 2.0 y los idiomas declarados son chino e ingles.
+El modelo soporta entradas de texto, imagen, multi-imagen y vídeo, y ofrece un modo híbrido de razonamiento (instruct y thinking). Está publicado bajo licencia Apache 2.0 y orientado a idiomas chino e inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (base Qwen3.5), pipeline image-text-to-text |
-| Parametros totales | 4.539.265.536 (4,54B) |
+| Arquitectura | Transformer denso multimodal (base Qwen3.5), 4B |
+| Parametros totales | 4.539.265.536 |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262.144 tokens (ventana nativa); el ejemplo de servicio usa 32.768 tokens |
-| Tipos de cuantizacion | FP8 E4M3 block-wise (escala por bloque 128x128, activaciones FP8 dinamicas); la familia ofrece tambien BF16, GPTQ y GGUF |
-| Idiomas soportados | Chino (zh), ingles (en) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | FP8 E4M3 con escala por bloque de 128x128 (esta release); el modelo base ofrece BF16, FP8, GPTQ y GGUF |
+| Idiomas soportados | Chino (zh) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (checkpoint FP8 E4M3) |
+| Formato de pesos | Safetensors (FP8 E4M3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de 4B parametros con arquitectura multimodal de tipo image-text-to-text, construido sobre la familia Qwen3.5. Integra un codificador visual que procesa imagenes, multiples imagenes y video, y un decodificador de lenguaje que genera la respuesta. El checkpoint FP8 mantiene en precision original el codificador visual, la cabeza de salida y proyecciones seleccionadas consideradas sensibles, y aplica cuantizacion FP8 E4M3 block-wise al resto de pesos, con cuantizacion dinamica de activaciones durante la inferencia.
+WeMM-Ecom-4B es un modelo denso de 4B parámetros construido sobre la arquitectura Qwen3.5, con un encoder de visión que procesa imágenes, multi-imagen y vídeo junto con entradas de texto. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO; esa información se remite al informe técnico (arXiv:2611.30662).
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. Si se documenta que el entrenamiento esta orientado a e-commerce: la evaluacion cubre 28 benchmarks en ocho escenarios comerciales (atributos de producto, moderacion, OCR, retrieval, grounding, razonamiento, benchmarks publicos de e-commerce y conocimiento de producto) y 64 benchmarks generales en ocho categorias. El modelo soporta modo instruct y modo thinking, lo que sugiere un entrenamiento orientado a razonamiento hibrido, aunque los detalles del pipeline no estan disponibles en la informacion proporcionada.
+La innovación principal de esta release es la cuantización FP8 E4M3 con una escala por cada bloque de 128x128 en los pesos y cuantización dinámica de activaciones durante la inferencia. El encoder de visión, la cabeza de salida y determinadas proyecciones sensibles conservan su precisión original. El checkpoint incluye su configuración de cuantización, que vLLM detecta automáticamente. Además, el modelo incorpora un modo híbrido de razonamiento con modo instruct y modo thinking.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con contexto largo (hasta 262.144 tokens).
-- Comprension de imagen, multiples imagenes y video como entradas multimodales.
-- Entendimiento especializado de e-commerce: atributos de producto, moderacion de contenido, OCR comercial, retrieval y grounding de productos.
-- Razonamiento multimodal con modo thinking (razonamiento paso a paso) y modo instruct.
-- Capacidades generales de VQA, comprension de documentos y graficos, razonamiento STEM, comprension espacial, grounding y conteo, comprension multi-imagen, seguimiento de instrucciones y tareas centradas en texto.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita en la informacion proporcionada, mas alla del modo thinking.
-- Capacidades multilingues limitadas a chino e ingles.
-- Servicio mediante API compatible con OpenAI a traves de vLLM, con soporte de streaming.
+- Generación de texto y razonamiento multimodal sobre imágenes, multi-imagen y vídeo.
+- Comprensión de producto: atributos, moderación de contenido, OCR, recuperación visual, grounding y razonamiento sobre catálogo.
+- Modo thinking con etiquetas think para razonamiento multi-paso y modo instruct para respuestas directas.
+- Comprensión de documentos y gráficos, razonamiento STEM, comprensión espacial, grounding y conteo.
+- Comprensión multi-imagen e instrucciones complejas.
+- Tareas centradas en texto (text-centric tasks) según la suite de evaluación general.
+- Capacidades multilingües limitadas a chino e inglés.
+- Servido mediante API compatible con OpenAI a través de vLLM (texto, imagen, multi-imagen, vídeo, multi-turno y streaming).
+- No se documenta explícitamente soporte de tool calling ni de function calling en la información disponible.
 
 ## Casos de uso
 
-- Moderacion de contenido en marketplace: el modelo puede analizar imagenes y texto de anuncios para detectar productos prohibidos, contenido inapropiado o discrepancias entre la imagen y la descripcion, aprovechando sus benchmarks especificos de moderacion.
-- Extraccion de atributos de producto: a partir de la imagen y el titulo de un articulo, el modelo genera fichas estructuradas con color, material, talla y categoria, usando las capacidades de OCR y comprension de producto.
-- Busqueda y retrieval visual en catalogo: el modelo puede generar descripciones o representaciones de producto que alimenten un motor de busqueda multimodal, gracias a sus capacidades de grounding y retrieval evaluadas en el suite de e-commerce.
-- Atencion al cliente automatizada: con 262.144 tokens de contexto, puede gestionar conversaciones multi-turno con historial largo e incorporar imagenes del pedido o del producto para resolver incidencias.
-- Analisis de resenas con imagen: procesamiento de resenas de compradores que incluyen fotos para clasificar sentimiento, detectar problemas de calidad o verificar que la imagen corresponde al producto vendido.
-- Generacion de descripciones de producto: redaccion automatica de fichas y descripciones comerciales a partir de imagenes del articulo, en chino o ingles.
-- Procesamiento de video de producto: analisis de videos de demostracion o unboxing para extraer caracteristicas, detectar contenido problematico o generar resumenes.
-- Asistente interno para operaciones de e-commerce: consultas sobre politicas, catalogos y conocimiento de producto en un contexto de hasta 262.144 tokens.
+- Moderación de contenido en marketplace: el modelo puede analizar imágenes y texto de anuncios para detectar productos prohibidos o contenido inapropiado, apoyándose en su especialización en moderación y en el modo thinking para casos ambiguos.
+- Extracción de atributos de producto: a partir de fotos de catálogo, generar fichas con tallas, materiales, colores y categorías, usando OCR y grounding visual sobre la imagen.
+- Búsqueda visual y recuperación: generar descripciones y representaciones de imágenes de producto para alimentar sistemas de búsqueda por similitud en catálogos de comercio electrónico.
+- Atención al cliente multimodal: gestionar conversaciones multi-turno donde el usuario envía fotos de un producto o de un defecto, aprovechando la ventana de 262.144 tokens para mantener contexto largo de la conversación.
+- Verificación de reseñas con imagen: comprobar si la foto adjunta a una reseña corresponde al producto descrito, combinando comprensión de imagen y razonamiento.
+- Automatización de soporte postventa: analizar vídeos cortos enviados por clientes para evaluar daños o mal funcionamiento y clasificar la incidencia.
+- Procesamiento de documentos comerciales: extraer datos de facturas, albaranes o etiquetas escaneadas gracias a las capacidades de OCR y comprensión de documentos.
+- Despliegue en producción con vLLM: servir el checkpoint FP8 mediante API compatible con OpenAI para integrarlo en pipelines existentes con menor huella de memoria que la versión BF16.
 
 ## Benchmarks y rendimiento
 
-La model card indica que WeMM-Ecom-4B (checkpoint BF16) supera a Qwen3.5-4B en 6,47 puntos de media en el suite de e-commerce y en 0,40 puntos de media en el suite general. Los resultados detallados se presentan como imagenes en la model card y no estan disponibles como cifras textuales en la informacion proporcionada.
+La model card indica que WeMM-Ecom-4B (BF16) supera a Qwen3.5-4B en 6,47 puntos de media en la suite de comercio electrónico (28 benchmarks, 8 escenarios) y en 0,40 puntos en la suite general (64 benchmarks, 8 categorías), con puntuaciones en escala 0-100. Los resultados detallados se presentan en imágenes dentro de la model card y en el informe técnico, no como tablas de texto extraíbles.
 
-| Benchmark | WeMM-Ecom-4B | Qwen3.5-4B | Diferencia |
-|---|---|---|---|
-| Media e-commerce (28 benchmarks, 8 escenarios) | no disponible (cifra absoluta) | no disponible (cifra absoluta) | +6,47 puntos |
-| Media general (64 benchmarks, 8 categorias) | no disponible (cifra absoluta) | no disponible (cifra absoluta) | +0,40 puntos |
+| Comparacion | Diferencia media (escala 0-100) |
+|---|---|
+| Comercio electronico vs Qwen3.5-4B | +6,47 puntos |
+| Capacidades generales vs Qwen3.5-4B | +0,40 puntos |
 
-No se han publicado en la informacion disponible los resultados desglosados por benchmark (MMLU, HumanEval, GSM8K u otros) ni las cifras del checkpoint FP8, que la model card no reporta de forma separada.
+No se dispone de resultados numéricos por benchmark individual (MMLU, HumanEval, GSM8K, etc.) en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 5,5 GB en FP8, por lo que se requiere aproximadamente 6-8 GB de VRAM solo para pesos, mas el espacio para cache KV y el codificador visual; con contexto de 32.768 tokens el consumo adicional de cache es significativo.
-- GPU recomendadas: se requiere una GPU con soporte de FP8 (generacion Hopper o superior, como H100; tambien Ada Lovelace como L40S o RTX 4090 con soporte FP8). Para contextos largos y mayor throughput se recomienda A100/H100 con mayor memoria.
-- Cabe en GPU de consumo: si, en GPUs consumer con soporte FP8 (por ejemplo RTX 4090 con 24 GB) para contextos moderados; en GPUs sin soporte FP8 nativo el checkpoint puede no ser la opcion adecuada y conviene usar las variantes BF16, GPTQ o GGUF.
-- Opciones de despliegue: vLLM (version >= 0.31.0 segun la model card, con deteccion automatica de la configuracion de cuantizacion), con API compatible con OpenAI. Para las variantes GPTQ y GGUF de la familia existen otras opciones (no detalladas en la informacion proporcionada).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el checkpoint FP8 ocupa 5,5 GB en disco; en memoria se requiere espacio adicional para activaciones, caché KV y el encoder de visión. Con contexto largo la caché KV crece de forma significativa.
+- GPU recomendadas: se requiere una GPU con soporte de FP8 (por ejemplo, H100, H200, L40S o A100 con kernels compatibles) y un motor de serving con soporte de FP8 por bloques.
+- GPU de consumo: no se documenta soporte de FP8 por bloques en GPUs consumer en la información disponible; para estas se recomienda la variante GGUF del modelo base.
+- Opciones de despliegue: vLLM (>= 0.31.0 recomendado en la model card) con API compatible con OpenAI; el modelo base ofrece además formatos GPTQ y GGUF para otros motores.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Formatos |
-|---|---|---|---|---|---|
-| WeMM-Ecom-4B-FP8 | 4,54B denso | 262.144 | Multimodal e-commerce | Apache 2.0 | Safetensors FP8 (familia con BF16, GPTQ, GGUF) |
-| Qwen3.5-4B | 4B (segun referencia de la model card) | no disponible | Multimodal general | no disponible | no disponible |
-| WeMM-Ecom-2B | 2B (segun familia) | no disponible | Multimodal e-commerce | Apache 2.0 | BF16, FP8, GPTQ, GGUF |
-| WeMM-Ecom-9B | 9B (segun familia) | no disponible | Multimodal e-commerce | Apache 2.0 | BF16, FP8, GPTQ, GGUF |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| WeMM-Ecom-4B-FP8 | 4,54B (denso) | 262.144 | Apache 2.0 | Especializado en e-commerce, multimodal, FP8 |
+| Qwen3.5-4B | 4B (denso) | no disponible | no disponible | Referencia de comparación en la model card; el WeMM-Ecom-4B lo supera en e-commerce y capacidades generales |
+| WeMM-Ecom-9B | 9B (denso) | 262.144 (familia) | Apache 2.0 | Misma familia, mayor tamaño |
+| WeMM-Ecom-35B-A3B | 35B totales (MoE) | 262.144 (familia) | Apache 2.0 | Variante MoE de la familia, mayor capacidad |
 
-WeMM-Ecom-4B supera a Qwen3.5-4B en el suite de e-commerce (+6,47 puntos de media) y en el general (+0,40 puntos), segun la model card. No se dispone de datos de contexto ni de licencia de Qwen3.5-4B en la informacion proporcionada. Dentro de la propia familia, el 4B se situa entre el 2B y el 9B, y el 35B-A3B es la variante MoE de mayor capacidad.
+No se dispone de datos de benchmarks comparativos numéricos con modelos de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a chino e ingles; no se declara soporte de castellano ni de otros idiomas.
-- Riesgo de alucinacion inherente a los modelos generativos multimodales, especialmente en OCR de imagenes de baja calidad o en atributos de producto poco visibles.
-- Sesgos potenciales derivados de los datos de entrenamiento orientados al ecosistema de e-commerce de WeChat; el rendimiento puede degradarse en catalogos de otras regiones o sectores.
-- El checkpoint FP8 requiere GPU con soporte FP8 y un motor de servicio con soporte de FP8 block-wise (vLLM >= 0.31.0); en otros entornos conviene usar las variantes BF16, GPTQ o GGUF.
-- La cuantizacion FP8 puede introducir perdida de precision respecto al checkpoint BF16; la model card no reporta una evaluacion separada del checkpoint FP8.
-- No se documentan en la informacion proporcionada los detalles de entrenamiento (tokens, dataset, RLHF/DPO), lo que dificulta evaluar sesgos y robustez.
-- Licencia Apache 2.0 permite uso comercial, pero deben revisarse los terminos del fichero LICENSE del repositorio.
-- El ejemplo de servicio de la model card usa 32.768 tokens de contexto, muy por debajo de la ventana nativa de 262.144; el uso de contextos muy largos incrementa notablemente el consumo de memoria.
+- Idiomas limitados a chino e inglés; el rendimiento en castellano no está garantizado ni evaluado.
+- Es un modelo especializado en comercio electrónico: fuera de ese dominio su ventaja frente a modelos generalistas se reduce (solo +0,40 puntos en la suite general).
+- Riesgo de alucinación en descripciones de producto, atributos y OCR, especialmente con imágenes de baja calidad o productos poco frecuentes.
+- La cuantización FP8 puede introducir degradación adicional respecto al checkpoint BF16; la model card no cuantifica esa pérdida.
+- Requiere GPU con soporte de FP8 y un motor de serving con FP8 por bloques; no es desplegable directamente en todos los entornos.
+- La ventana de 262.144 tokens implica un consumo elevado de memoria para la caché KV en contextos largos.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar el archivo LICENSE del repositorio por si incluye condiciones adicionales.
+- No se documenta soporte explícito de tool calling ni de agentes, lo que limita su uso en pipelines agénticos sin capas adicionales.
+- Los resultados de benchmarks publicados corresponden al checkpoint BF16, no a esta variante FP8.
 
 ## Enlaces
 
@@ -97,13 +98,9 @@ WeMM-Ecom-4B supera a Qwen3.5-4B en el suite de e-commerce (+6,47 puntos de medi
 - Modelo base BF16: https://huggingface.co/tencent/WeMM-Ecom-4B
 - Variante GPTQ: https://huggingface.co/tencent/WeMM-Ecom-4B-GPTQ
 - Variante GGUF: https://huggingface.co/tencent/WeMM-Ecom-4B-GGUF
-- Familia WeMM-Ecom 0.8B: https://huggingface.co/tencent/WeMM-Ecom-0.8B
-- Familia WeMM-Ecom 2B: https://huggingface.co/tencent/WeMM-Ecom-2B
-- Familia WeMM-Ecom 9B: https://huggingface.co/tencent/WeMM-Ecom-9B
-- Familia WeMM-Ecom 35B-A3B: https://huggingface.co/tencent/WeMM-Ecom-35B-A3B
-- Coleccion en Hugging Face: https://huggingface.co/collections/tencent/wemm-ecom
-- Informe tecnico (arXiv): https://arxiv.org/abs/2611.30662
-- Pagina del paper en Hugging Face: https://huggingface.co/papers/2611.30662
+- Colección de la familia WeMM-Ecom: https://huggingface.co/collections/tencent/wemm-ecom
+- Colección en ModelScope: https://modelscope.cn/collections/WeChat-Vision/WeMM-Ecom
+- Informe técnico (arXiv): https://arxiv.org/abs/2611.30662
+- Página del paper en Hugging Face: https://huggingface.co/papers/2611.30662
 - Repositorio GitHub: https://github.com/Tencent/WeMM-Ecom
-- Documentacion de instalacion de vLLM: https://docs.vllm.ai/en/latest/getting_started/installation/gpu/
-- Licencia: https://huggingface.co/tencent/WeMM-Ecom-4B-FP8/blob/main/LICENSE
+- Documentación de vLLM: https://docs.vllm.ai/en/latest/getting_started/installation/gpu/

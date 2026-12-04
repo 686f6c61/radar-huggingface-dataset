@@ -2,87 +2,117 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Coder-iQ-GGUF es una cuantizacion en formato GGUF del modelo base Qwen/Qwen3.8-Flash-Next, publicada por el usuario darrellbest en Hugging Face. Se trata de un trabajo en curso (work in progress) orientado a codigo y agentes, que segun la model card conserva los 512 expertos y la cabeza MTP (multi-token prediction) del modelo original. El repositorio ocupa 0,9 GB y registra 448.931.056 parametros totales en safetensors, un dato que resulta llamativamente bajo para un modelo con 512 expertos y que conviene tratar con cautela hasta que el autor complete la subida de ficheros y resultados.
+Qwen3.8-Flash-Next-Coder-iQ-GGUF es una cuantización comunitaria no oficial del modelo Qwen/Qwen3.8-Flash-Next, publicada por el usuario darrellbest bajo la familia de builds "Magma-Coder". El modelo base es un transformer de tipo Mixture-of-Experts (MoE) de 176.943.899.520 parámetros totales, del que se conservan las 48 capas y los 512 expertos enrutados por capa, además de la cabeza MTP (multi-token prediction). La cuantización está calibrada específicamente para uso en programación y agentes mediante una importance matrix (imatrix) construida sobre texto de código, tool-calling, razonamiento y trayectorias de agentes, en lugar de texto web genérico.
 
-La relevancia de esta ficha es limitada y debe interpretarse con prudencia: el modelo se publico el 24 de noviembre de 2026, no tiene descargas ni likes, y la model card apenas contiene una linea de descripcion. No hay informacion publicada sobre arquitectura detallada, contexto, datos de entrenamiento ni benchmarks. La licencia declarada es qwen-community-1.0, lo que vincula el uso a los terminos de la comunidad de Qwen.
+El resultado es un GGUF de 130,9 GB (121,9 GiB) con expertos enrutados en Q4_K (gate/up) e IQ4_NL (down) y el resto de pesos en Q8_0, pensado para ejecutarse en llama.cpp estándar (LM Studio, Ollama) con soporte de `qwen4exp`. Según el autor, requiere unos 72 GB de VRAM con la tabla n-gram de 54 GB en CPU, y ofrece velocidades de decodificación de 55-57 tok/s en una RTX PRO 6000 en las pruebas de humo publicadas.
 
-El interes principal reside en que se presenta como una cuantizacion calibrada para tareas de codigo y agentes, un nicho donde la preservacion de la cabeza MTP y de todos los expertos del MoE puede marcar diferencias frente a cuantizaciones mas agresivas. Aun asi, sin resultados verificables ni ficheros completos, cualquier evaluacion en produccion debe posponerse.
+La relevancia de esta ficha radica en que documenta una de las pocas cuantizaciones públicas de un modelo MoE de gran tamaño orientada a cargas agénticas y de código, con métricas de divergencia KL publicadas frente a la referencia Q8_0, lo que permite evaluar la pérdida de calidad introducida por la cuantización a 4 bits de los expertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen/Qwen3.8-Flash-Next; la model card menciona 512 expertos y cabeza MTP, lo que sugiere arquitectura MoE) |
-| Parametros totales | 448.931.056 (safetensors del repo); no disponible para el modelo base |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con 48 capas, 512 expertos enrutados por capa y cabeza MTP (multi-token prediction) |
+| Parametros totales | 176.943.899.520 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variante iQ, calibrada para codigo/agentes); niveles concretos no disponibles |
+| Longitud de contexto | 32.768 tokens en la invocación de ejemplo (`-c 32768`); máximo nativo no disponible |
+| Tipos de cuantizacion | GGUF Q4-uniform (expertos gate/up Q4_K, down IQ4_NL con imatrix; resto Q8_0); cabeza MTP en Q8_0; proyector de visión en F16; variante experimental PerExpert con anchos de 2 a 8 bits por proyección |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (declarada como "other" en los tags) |
-| Formato de pesos | GGUF (repo); safetensors en el modelo base |
+| Licencia | qwen-community-1.0 (Qwen Community License 1.0) |
+| Formato de pesos | GGUF (6 shards para el modelo principal, más `mtp-...-Q8_0.gguf` y `mmproj-F16.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion tecnica detallada sobre la arquitectura del modelo base Qwen/Qwen3.8-Flash-Next. La model card de esta cuantizacion menciona explicitamente que se conservan los 512 expertos y la cabeza MTP (multi-token prediction), lo que apunta a un transformer con mezcla de expertos (MoE) y decodificacion especulativa mediante prediccion multi-token. No obstante, no se especifican el numero de capas, la dimension oculta, el numero de expertos activos por token ni el mecanismo de enrutamiento.
+El modelo base Qwen3.8-Flash-Next es un transformer MoE con 48 capas y 512 expertos enrutados por capa. La cuantización conserva la totalidad de los pesos originales: no hay fine-tuning ni poda, y se mantienen los 73.728 proyectores de experto (512 expertos × 3 proyecciones × 48 capas) junto con la cabeza MTP. La build Q4-uniform asigna Q4_K a las proyecciones gate/up de los expertos e IQ4_NL a las down, mientras que el resto de pesos (atención, embeddings, normas, router) permanece en Q8_0. La cabeza MTP se distribuye por separado en Q8_0 (proveniente de Unsloth) y el proyector de visión en F16.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. La calibracion "iQ" (importante: no confundir con los niveles de cuantizacion IQ de llama.cpp, aqui parece referirse a un calibrado especifico del autor para codigo y agentes) es el unico detalle metodologico mencionado, y el autor indica que los ficheros y resultados siguen subiendose.
+La calibración de la imatrix se realizó sobre aproximadamente 1,5 millones de tokens, todos renderizados con la plantilla de chat de Qwen3.8 (tool calls en XML, bloques `<tool_response>` y etiquetas think). La composición del corpus es: 40% agentes (60% transcripciones privadas de sesiones de coding-agent del autor, filtradas de secretos y no distribuidas, y 40% trayectorias del benchmark de agentes KannaCode), 25% código (issues de SWE-bench Lite con sus parches gold, más ficheros fuente de Magma y KannaCode), 15% tool calling (hermes-function-calling-v1 de NousResearch), 15% razonamiento (MATH-500 y GSM8K) y 5% general (ultrachat_200k). Se reservó un 10% held-out por categoría solo para evaluación. Ni el corpus de calibración ni la imatrix se distribuyen públicamente.
+
+La innovación técnica destacable es la variante experimental PerExpert, que asigna a cada proyección de experto enrutado un ancho de bits propio entre 2 y 8, derivado de un proxy de imatrix basado en error de reconstrucción ponderado por routing, manteniendo el mismo tamaño total que Q4-uniform. Según el autor, en su test de KL no superó al 4 bits uniforme, por lo que se publica como característica de Magma y para experimentación, no como reivindicación de calidad.
 
 ## Capacidades
 
-- Generacion de codigo: el modelo se presenta como "Coder", por lo que cabe esperar capacidades de autocompletado, generacion y explicacion de codigo, aunque no hay evaluaciones publicadas que lo confirmen.
-- Razonamiento orientado a agentes: la calibracion se describe como "agent-calibrated", lo que sugiere un ajuste para flujos de trabajo con herramientas y multiples pasos.
-- Prediccion multi-token (MTP): la cabeza MTP preservada podria habilitar decodificacion especulativa y acelerar la generacion, si el runtime la soporta.
-- Mezcla de expertos: con 512 expertos preservados, el modelo podria mantener la diversidad de conocimiento del original, aunque el impacto real depende del enrutamiento.
-- Capacidades multilingues: no disponible.
-- Tool calling / function calling: no confirmado en la informacion disponible.
-- Vision, audio u otras modalidades: no disponible.
+- Generación de texto conversacional multi-turno, con soporte de plantilla de chat Qwen3.8 y bloques de razonamiento mediante etiquetas think.
+- Generación y edición de código, incluyendo tareas de reparación de bugs del estilo SWE-bench (el corpus de calibración incluye issues y parches gold).
+- Tool calling y function calling estructurado en formato XML, con soporte de `--jinja` en llama.cpp; el autor reporta una llamada `get_weather` estructurada correcta en las pruebas de humo.
+- Razonamiento matemático (calibrado con MATH-500 y GSM8K).
+- Capacidades de agente y razonamiento multi-paso (calibrado con trayectorias de KannaCode y sesiones reales de coding-agent).
+- Decodificación especulativa mediante la cabeza MTP incluida como fichero separado.
+- Capacidades de visión a través del proyector `mmproj-F16.gguf` (el modelo base es multimodal; la cuantización incluye el proyector).
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia de codigo en el editor: integrado mediante llama.cpp u Ollama, el modelo podria ofrecer autocompletado y explicaciones de fragmentos de codigo, aprovechando su orientacion "Coder" y su formato GGUF para ejecucion local.
-- Agentes de refactorizacion: en pipelines que dividen una tarea grande en pasos (analizar, proponer parche, validar), la calibracion para agentes y la cabeza MTP podrian reducir la latencia por paso, siempre que el runtime soporte decodificacion especulativa.
-- Generacion de tests unitarios: a partir de una funcion o un modulo, el modelo podria producir casos de prueba en distintos frameworks, un uso habitual en entornos de integracion continua.
-- Documentacion tecnica automatizada: generar docstrings, README y comentarios a partir del codigo fuente, tarea adecuada para un modelo ajustado a codigo con contexto de repositorio (longitud de contexto no confirmada).
-- Prototipado en local sin GPU dedicada: al ser GGUF de menos de 1 GB, podria ejecutarse en CPU o en GPU de consumo, lo que lo hace util para pruebas offline y entornos con recursos limitados.
-- Evaluacion comparativa de cuantizaciones: como variante "iQ" con todos los expertos preservados, sirve para medir el impacto de la cuantizacion en tareas de codigo frente a otras variantes del mismo modelo base.
+- Reparación automática de bugs en producción: el modelo puede recibir un issue y el contexto del repositorio y proponer un parche, ya que su imatrix se calibró con issues de SWE-bench Lite y sus parches gold, lo que sesga la cuantización hacia preservar precisión en ese tipo de tareas.
+- Asistentes de código en IDE o CLI: con 32.768 tokens de contexto en la configuración recomendada y decodificación de 55-57 tok/s en una RTX PRO 6000, es viable para autocompletado y generación de funciones en sesiones interactivas.
+- Agentes autónomos con tool calling: la plantilla XML de Qwen3.8 y el soporte de `--jinja` en llama-server permiten integrarlo en pipelines de agentes que invocan funciones externas (APIs, shell, bases de datos) con razonamiento multi-paso.
+- Automatización de pipelines CI/CD: puede generar tests y parches en un paso de revisión automatizada, aprovechando la calibración en código y tool calling para producir salidas estructuradas verificables.
+- Despliegue local en estación de trabajo con GPU profesional: con ~72 GB de VRAM (por ejemplo, una RTX PRO 6000) y la tabla n-gram en CPU, se puede servir como asistente privado de código sin enviar datos a la nube.
+- Evaluación y experimentación con cuantización MoE: la publicación de métricas KL frente a Q8_0 y la variante PerExpert lo convierten en un banco de pruebas para estudiar el impacto de la cuantización en modelos de 512 expertos.
+- Procesamiento de documentación técnica con imágenes: gracias al proyector de visión F16 incluido, puede emplearse para tareas que combinan capturas de pantalla, diagramas y texto técnico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que los resultados "siguen subiendose", por lo que cualquier cifra seria especulativa.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica métricas de divergencia KL de la cuantización frente a la referencia Q8_0 (con su propia tabla n-gram Q8_0, de modo que solo difiere la cuantización de expertos), sobre texto mixto held-out de código, tool-call, razonamiento, agente y chat, con 2 chunks de 4.096 tokens (~4K posiciones puntuadas) y `--parse-special` activado:
+
+| Build | KLD mean | KLD median | KLD p99 | Top-1 same | RMS Δp | PPL ratio |
+|---|---|---|---|---|---|---|
+| Q4-uniform | 0,207 ± 0,011 | 0,0085 | 3,24 | 86,83 ± 0,53% | 12,23% | 0,965 |
+| PerExpert (experimental) | 0,221 ± 0,012 | 0,0089 | 3,49 | 86,37 ± 0,54% | 12,72% | 1,112 |
+| Per-layer mix (no publicado) | 0,262 ± 0,012 | 0,0108 | 3,82 | 85,83 ± 0,55% | 14,37% | 1,082 |
+
+El autor advierte que la muestra de dos chunks es pequeña y que diferencias de aproximadamente una sigma son ruido; la ruta de referencia es determinista (Q8_0 contra sí mismo da KLD 0,000000 y 100% top-1). Además, señala que la tabla n-gram (PLE) Q8_0 por sí sola, frente a la tabla BF16 sin pérdida, cuesta KLD 0,171 y 13 puntos de top-1, un efecto mayor que cualquier cuantización de expertos probada.
+
+Pruebas de humo en llama-server con `--jinja` sobre una RTX PRO 6000:
+
+| Build | Tarea | Resultado | Velocidad |
+|---|---|---|---|
+| Q4-uniform | `merge_intervals` con asserts de test | Correcto | 57 tok/s |
+| Q4-uniform | Tool call estructurado `get_weather` | Correcto | 55 tok/s |
+| PerExpert (contenedor Q8_0, expertos parcialmente en CPU) | Mismas tareas | Correcto | 6-9 tok/s |
+
+En Mac con MLX Q4-uniform (magma-mlx): prefill ~1.300 tok/s, decode 37-57 tok/s; el mismo Mac con llama.cpp Metal sobre el GGUF: prefill 140 tok/s, decode 11,4 tok/s.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio GGUF ocupa 0,9 GB, por lo que la inferencia cabria en GPUs con 2-4 GB de VRAM en los niveles de cuantizacion mas bajos; no disponible para niveles superiores.
-- GPU recomendadas: cualquier GPU de consumo moderna (GTX 1660, RTX 3060, RTX 4060, RTX 4090) deberia poder cargar el fichero; para el modelo base completo se desconoce el requisito.
-- GPU de datacenter (A100, H100): no disponibles los requisitos del modelo base; para esta cuantizacion son innecesarias.
-- Ejecucion en CPU: viable por el tamano del fichero, con throughput no disponible.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; vLLM y TGI no soportan GGUF de forma nativa en todos los casos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: unos 72 GB para la build Q4-uniform con la tabla n-gram de 54 GB en CPU (cifra reportada por el autor).
+- GPU recomendadas: RTX PRO 6000 (probada por el autor); por capacidad de VRAM, también encajan A100 80 GB, H100 80 GB y H200. En GPUs menores hay que añadir `--n-cpu-moe N` para descargar expertos a CPU.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en GPUs de 24-48 GB sin descarga masiva de expertos a CPU, lo que degrada fuertemente el throughput (el propio autor reporta 6-9 tok/s en la variante PerExpert con expertos parcialmente en CPU).
+- Opciones de despliegue: llama.cpp (llama-server, LM Studio, Ollama) con una build que incluya `qwen4exp`; variantes alternativas del mismo autor para MLX (mlx-lm, mlx-serve, Magma) y para vLLM (W4A16 con compressed-tensors).
+- Comando de referencia: `llama-server -m Qwen3.8-Flash-Next-Magma-Coder-Q4-uniform-00001-of-00006.gguf -ngl 999 -ot 'per_layer_token_embd\.weight=CPU' -fa on --jinja -c 32768`.
+- Latencia y throughput: 55-57 tok/s de decodificación en RTX PRO 6000 con Q4-uniform; 37-57 tok/s en Mac vía MLX; 11,4 tok/s en Mac vía llama.cpp Metal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-Coder-iQ-GGUF | 448.931.056 (repo) | no disponible | qwen-community-1.0 | GGUF | Hugging Face, 0 descargas |
-| Qwen/Qwen3.8-Flash-Next (base) | no disponible | no disponible | qwen-community-1.0 | safetensors | Hugging Face |
-| Otras cuantizaciones GGUF del mismo base | no disponible | no disponible | qwen-community-1.0 | GGUF | no disponible |
+| Qwen3.8-Flash-Next-Coder-iQ-GGUF (esta ficha) | 176,9 B totales (MoE, 512 expertos/capa) | 32.768 en config. de ejemplo | GGUF Q4-uniform 130,9 GB | qwen-community-1.0 | Hugging Face, 649 descargas |
+| Qwen3.8-Flash-Next-Base-GGUF (mismo autor) | 176,9 B totales | no disponible | GGUF Q8_0 (original sin tocar, de Unsloth) | qwen-community-1.0 | Hugging Face |
+| Qwen3.8-Flash-Next-Magma-Coder-W4A16 (mismo autor) | 176,9 B totales | no disponible | W4A16 compressed-tensors para vLLM | qwen-community-1.0 | Hugging Face |
+| Qwen3.8-Flash-Next-Magma-Coder-MLX (mismo autor) | 176,9 B totales | no disponible | MLX Q4-uniform | qwen-community-1.0 | Hugging Face |
 
-No se dispone de informacion suficiente para comparar rendimiento con alternativas de la misma categoria; los datos de parametros y contexto del modelo base no estan publicados en la informacion proporcionada.
+No se dispone en la información proporcionada de datos de benchmarks del modelo base frente a alternativas de otros fabricantes, por lo que la comparación de rendimiento con modelos de la misma categoría queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Trabajo en curso: el autor advierte que los ficheros y resultados siguen subiendose, por lo que el repositorio puede estar incompleto o cambiar sin aviso.
-- Ausencia de benchmarks: no hay evaluaciones publicadas que respalden las capacidades declaradas de codigo y agentes.
-- Discrepancia de parametros: 448.931.056 parametros totales resulta muy bajo para un modelo con 512 expertos; conviene verificar el contenido real de los safetensors antes de asumir el tamano.
-- Licencia restrictiva: qwen-community-1.0 impone condiciones especificas para uso comercial; es necesario revisar el texto de la licencia antes de desplegar en produccion.
-- Idiomas no declarados: se desconoce el soporte multilingue real, lo que limita su uso en entornos no ingleses.
-- Riesgo de alucinacion: sin datos de entrenamiento ni evaluaciones, no puede estimarse la tasa de alucinacion en codigo o en texto tecnico.
-- Sesgos: no disponibles; al derivar de un modelo base no documentado, los sesgos heredados son desconocidos.
-- Contexto desconocido: la ausencia de datos sobre la ventana de contexto impide planificar su uso en repositorios grandes.
-- Soporte de tool calling no confirmado: la etiqueta "agent-calibrated" no garantiza compatibilidad con protocolos de function calling concretos.
+- Cuantización no oficial: no está afiliada ni respaldada por Qwen ni Alibaba; el soporte y la responsabilidad recaen en el autor comunitario.
+- Pérdida de calidad medible: KLD media de 0,207 y top-1 coincidente del 86,83% frente a la referencia Q8_0; el p99 de KLD de 3,24 indica colas de divergencia en posiciones concretas.
+- La tabla n-gram (PLE) Q8_0 introduce por sí sola KLD 0,171 y pierde 13 puntos de top-1 frente a BF16, un efecto mayor que la cuantización de expertos; el autor lo señala como próximo objetivo.
+- Muestra de evaluación pequeña (2 chunks, ~4K posiciones): las diferencias de aproximadamente una sigma no son significativas.
+- La variante PerExpert no superó al 4 bits uniforme en el test KL del autor; no debe interpretarse como una mejora de calidad.
+- Requiere una build de llama.cpp con soporte `qwen4exp`; las builds estándar sin ese soporte no cargarán el modelo.
+- El corpus de calibración y la imatrix no se distribuyen, lo que limita la reproducibilidad y la auditoría de sesgos de calibración.
+- Riesgo de alucinación: no cuantificado en la información disponible; como todo modelo generativo, puede producir código o llamadas a herramientas sintácticamente válidas pero semánticamente incorrectas.
+- Idiomas soportados no documentados; el comportamiento multilingüe más allá del inglés y el chino no está verificado.
+- Licencia Qwen Community License 1.0: obliga a mantener avisos de copyright y licencia en todas las copias; el texto proporcionado se trunca en la cláusula sobre productos o servicios comerciales con más de 100 millones de usuarios activos mensuales, por lo que debe consultarse el fichero LICENSE completo antes de un uso comercial a gran escala.
+- El despliegue en GPUs de consumo requiere descarga de expertos a CPU con caídas severas de throughput (6-9 tok/s reportados).
+- El contexto de 32.768 tokens es la configuración del ejemplo, no necesariamente el máximo nativo; no se documenta el máximo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Coder-iQ-GGUF
+- Modelo en Hugging Face: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Coder-iQ-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Licencia qwen-community-1.0: referenciada como LICENSE en el repositorio, sin URL directa disponible en la informacion proporcionada.
+- Variante MLX Q4-uniform: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Magma-Coder-MLX
+- Variante W4A16 para vLLM: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Magma-Coder-W4A16
+- Variante GGUF PerExpert experimental: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Magma-Coder-GGUF-PerExpert
+- Variante MLX PerExpert (solo Magma): https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Magma-Coder-MLX-PerExpert
+- Original Q8_0 sin tocar (Unsloth): https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Base-GGUF

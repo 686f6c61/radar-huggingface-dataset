@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "strata-engine/Qwen4-35B-A3B-Strata",
+  "slug": "strata-engine-qwen4-35b-a3b-strata",
+  "author": "strata-engine",
+  "url": "https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata",
+  "created_at": "2026-12-04T05:44:10.000Z",
+  "updated_at": "2026-12-04T13:14:28.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "strata",
+    "qwen",
+    "qwen4",
+    "moe",
+    "quantization",
+    "mtp",
+    "text-generation",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 37,
+  "downloads_30d": 0,
+  "trending_score": 33,
+  "parameters": 20480395008,
+  "parameters_human": "20.48B",
+  "storage_bytes": 96918393212,
+  "storage_human": "96.9 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "GitHub - Niko1221/Strata: Qwen3.8-Flash-Next on any consumer …",
+      "url": "https://github.com/Niko1221/Strata",
+      "snippet": "Sponsors of Strata Support Strata Help keep local AI open to everyone. A GitHub sponsorship or a coffee helps fund development …Read more"
+    },
+    {
+      "title": "Local 125B AI · Strata",
+      "url": "https://www.stratat.com/en",
+      "snippet": "Install Strata, download models, and connect Cursor or Claude Code to http://127.0.0.1:8080/v1."
+    },
+    {
+      "title": "STRATA",
+      "url": "http://strata.fr/",
+      "snippet": "STRATA est une publication non périodique pour les Sciences de la vie et de la Terre crée en 1984 consacrée à la géologie …Read more"
+    },
+    {
+      "title": "Strata —3D Modeling Software",
+      "url": "https://www.strata.com/",
+      "snippet": "Strata is a 3D/VR/AR Developer and Studio that creates powerful 3D modeling software and solutions. Start a free trial and bring …Read more"
+    },
+    {
+      "title": "Strata - Contemporary New Homes For Sale - New Houses To Buy",
+      "url": "https://strata.co.uk/",
+      "snippet": "The Strata team is proud of every single home it builds, but more than this, we are driven by being part of helping our customers …Read more"
+    }
+  ]
+}

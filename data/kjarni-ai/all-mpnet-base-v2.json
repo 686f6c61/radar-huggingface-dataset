@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "kjarni-ai/all-mpnet-base-v2",
+  "slug": "kjarni-ai-all-mpnet-base-v2",
+  "author": "kjarni-ai",
+  "url": "https://huggingface.co/kjarni-ai/all-mpnet-base-v2",
+  "created_at": "2026-12-04T15:29:39.000Z",
+  "updated_at": "2026-12-04T15:30:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "kjarni",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "kjarni",
+    "safetensors",
+    "mpnet",
+    "embeddings",
+    "sentence-similarity",
+    "semantic-search",
+    "offline",
+    "en",
+    "base_model:sentence-transformers/all-mpnet-base-v2",
+    "base_model:finetune:sentence-transformers/all-mpnet-base-v2",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 109486978,
+  "parameters_human": "109.5M",
+  "storage_bytes": 437971872,
+  "storage_human": "438 MB",
+  "context_length": null,
+  "base_model": "sentence-transformers/all-mpnet-base-v2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

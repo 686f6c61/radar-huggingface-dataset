@@ -2,104 +2,102 @@
 
 ## Resumen
 
-gemma-4-31B-it-VectorCut-GGUF es una release cuantizada en formato GGUF del checkpoint quirúrgicamente modificado RareVector/gemma-4-31B-it-VectorCut-BF16, publicado por el usuario independiente rarevector (Rare Vector Labs). Se trata de una variante del modelo multimodal Gemma 4 de 31B parámetros en su versión instruction-tuned, en la que se ha aplicado una técnica denominada "VectorCut": una ablación selectiva de 33 "interruptores de rechazo" (99 tensores gated-MLP) manteniendo intactos el resto de pesos, incluidas las capas de atención, embeddings, layer norms y los 356 tensores del proyector de visión.
+gemma-4-31B-it-VectorCut-GGUF es una cuantización GGUF del checkpoint BF16 gemma-4-31B-it-VectorCut-BF16, publicado por Rare Vector Labs (usuario rarevector en Hugging Face). Se trata de una variante quirúrgica del modelo Gemma 4 31B instruct de Google, en la que se han eliminado los disparadores de rechazo (refusals) sin recurrir a fine-tuning, mezcla de pesos ni datos sintéticos, preservando el resto de la red bit a bit. El resultado es un modelo multimodal image-text-to-text de 30.697 millones de parámetros, con ventana de contexto de 256K tokens y capacidad de visión mediante un proyector mmproj independiente.
 
-El objetivo declarado es eliminar comportamientos de rechazo (refusals) preservando la capacidad de razonamiento, matemáticas, instrucciones y visión del modelo original. Según la model card, 1.089 de 1.188 tensores permanecen bit a bit idénticos al modelo base, verificado mediante checksums SHA-256 por tensor, y las cuantizaciones se han calibrado con imatrix para minimizar la degradación.
+La relevancia de esta ficha radica en su enfoque de modificación: el autor documenta mediante checksums SHA-256 por tensor que 1.089 de 1.188 tensores (incluidos los 356 tensores de visión y la totalidad de las capas de atención) permanecen idénticos al modelo original. Solo se han ajustado 99 tensores gated-MLP correspondientes a 33 "interruptores de rechazo". Esto lo diferencia de las builds abliterated convencionales, que suelen degradar razonamiento, visión o velocidad.
 
-La relevancia de esta ficha radica en dos aspectos: por un lado, documenta una release comunitaria de un modelo de frontera abierto con contexto de 256K y capacidades multimodales; por otro, ilustra una práctica controvertida (eliminación de salvaguardas) cuyas implicaciones éticas y de cumplimiento deben evaluarse con cuidado antes de cualquier uso en producción.
+La release incluye tres cuantizaciones iMatrix (Q8_0, Q6_K_L y Q4_K_L), el proyector de visión mmproj, el fichero de calibración imatrix y variantes MLX para Apple Silicon. La licencia es Apache 2.0 y el pipeline declarado es image-text-to-text, con soporte declarado de más de 35 idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (Gemma 4), con proyector de visión (`mmproj`) y modo de pensamiento integrado |
-| Parametros totales | 30.697.345.596 (aproximadamente 30,7B) |
+| Arquitectura | Transformer denso multimodal (Gemma 4), con proyector de visión separado (mmproj) y modo thinking integrado |
+| Parametros totales | 30.697.345.596 (aproximadamente 31B) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 256K tokens |
-| Tipos de cuantizacion | `Q8_0`, `Q6_K_L`, `Q4_K_L` (calibradas con imatrix); versiones MLX 8/6/4-bit en repos separados |
-| Idiomas soportados | 35+ idiomas declarados (en, de, fr, es, it, pt, nl, pl, ru, uk, cs, sv, da, fi, no, tr, ar, he, hi, bn, ta, te, ur, vi, th, id, ms, zh, ja, ko, el, ro, hu, bg, fa, sw, tl); preentrenado en 140+ idiomas |
+| Tipos de cuantizacion | Q8_0, Q6_K_L, Q4_K_L (GGUF iMatrix); variantes MLX 8-bit, 6-bit y 4-bit en repos separados |
+| Idiomas soportados | Más de 35 idiomas declarados (en, de, fr, es, it, pt, nl, pl, ru, uk, cs, sv, da, fi, no, tr, ar, he, hi, bn, ta, te, ur, vi, th, id, ms, zh, ja, ko, el, ro, hu, bg, fa, sw, tl); preentrenado en más de 140 idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp, LM Studio, Ollama, KoboldCpp) + `mmproj` para visión + fichero `imatrix` |
+| Formato de pesos | GGUF (con fichero mmproj separado e imatrix de calibración); BF16 en el repo maestro; MLX en repos específicos |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Gemma 4 en su variante de 31B parámetros densa, instruction-tuned y multimodal (pipeline `image-text-to-text`). Incorpora un proyector de visión separado (`mmproj`) con 356 tensores, un modo de pensamiento (thinking mode) integrado y una ventana de contexto de 256K tokens. La model card menciona además un cabezal de borrador de Multi-Token Prediction (MTP) disponible en las builds MLX, aunque no se especifica si está presente en los GGUF.
+El modelo subyacente es Gemma 4 31B instruct, un transformer denso de aproximadamente 31.000 millones de parámetros con capacidad multimodal (image-text-to-text) y modo thinking integrado. La ventana de contexto es de 256K tokens. La visión se implementa mediante un proyector independiente (mmproj) que se carga junto con la cuantización elegida en llama.cpp, LM Studio o KoboldCpp. La variante MLX incluye además una cabeza draft de Multi-Token Prediction (MTP) fusionada y visión en BF16 sin cuantizar.
 
-La modificación VectorCut consiste en ajustar únicamente 99 tensores gated-MLP (33 "interruptores de rechazo") sobre el checkpoint BF16, dejando el resto sin tocar. El autor afirma haber verificado con SHA-256 por tensor que 1.089 de 1.188 tensores son idénticos bit a bit al original, incluido el 100% de las capas de visión y atención. Las cuantizaciones GGUF se han calibrado con imatrix para reducir la pérdida de precisión. No se detallan en la información disponible los datos de entrenamiento originales de Gemma 4 (número de tokens, composición del dataset, uso de RLHF/DPO), más allá de la mención a preentrenamiento en 140+ idiomas.
+El proceso de modificación de VectorCut no emplea fine-tuning, datos sintéticos ni merges de pesos. Según la model card, se intervino únicamente sobre 33 interruptores de rechazo (99 tensores gated-MLP) y se verificó mediante checksum SHA-256 por tensor que el resto de la red, incluidos los 356 tensores de visión y todas las capas de atención, permanecía bit a bit idéntico al original antes de la cuantización. La cuantización GGUF se calibró con iMatrix. No se detalla en la información disponible el volumen de tokens de entrenamiento ni la composición del dataset original de Gemma 4, ni si hubo fases de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto de hasta 256K tokens.
-- Razonamiento profundo mediante modo de pensamiento (thinking mode) integrado.
-- Capacidades matemáticas y de razonamiento de sentido común (evaluadas en GSM8K-CoT).
-- Seguimiento de instrucciones complejas (evaluado en IFEval).
-- Comprensión de imágenes a través del proyector de visión `mmproj` (image-text-to-text).
-- Soporte multilingüe amplio: 35+ idiomas declarados, preentrenamiento en 140+ idiomas.
-- Escritura creativa, ficción, worldbuilding y brainstorming (objetivo explícito de la release).
-- No se documenta en la información disponible soporte explícito de tool calling, function calling ni orquestación de agentes multi-paso.
+- Generación de texto conversacional multi-turno con ventana de 256K tokens.
+- Razonamiento profundo mediante modo thinking integrado (etiquetas think).
+- Capacidades matemáticas y de instrucción, con preservación documentada en tareas como GSM8K y IFEval.
+- Comprensión de imágenes mediante el proyector mmproj (pipeline image-text-to-text).
+- Soporte multilingüe declarado en más de 35 idiomas.
+- Escritura creativa, worldbuilding y brainstorming, uno de los ejes que el autor destaca como preservado.
+- Uso en herramientas compatibles con llama.cpp: llama.cpp, LM Studio, Ollama, KoboldCpp.
+- Variantes MLX para Apple Silicon con MTP y visión BF16 incluidas.
+- No se documenta en la información disponible soporte explícito de tool calling o function calling, ni capacidades de audio.
 
 ## Casos de uso
 
-- Escritura creativa y ficción larga: el modelo conserva el modo de pensamiento y una ventana de 256K tokens, lo que permite mantener coherencia narrativa en novelas, guiones o worldbuilding extenso sin truncar el contexto.
-- Asistencia matemática y razonamiento paso a paso: con un rendimiento reportado del 96,66% en GSM8K-CoT, es adecuado para tutoría, verificación de cálculos y resolución de problemas encadenados.
-- Análisis de documentos largos con imágenes: la combinación de contexto de 256K y proyector de visión permite procesar informes, contratos o papers con figuras y tablas en una sola pasada.
-- Atención al cliente multilingüe: los 35+ idiomas declarados y el contexto largo permiten gestionar conversaciones multi-turno con historial extenso en mercados internacionales.
-- Generación de contenido sin restricciones temáticas: la release está orientada explícitamente a creatividad sin filtros de rechazo, útil para escritura de ficción con temas sensibles (siempre que se cumplan las obligaciones legales y éticas aplicables).
-- Despliegue local en estaciones de trabajo: las cuantizaciones `Q4_K_L` y `Q6_K_L` permiten ejecutar el modelo en GPUs de 24 GB o en CPU con llama.cpp, LM Studio u Ollama, sin depender de la nube.
-- Investigación sobre alineación y salvaguardas: el modelo sirve como caso de estudio para medir el impacto de ablaciones selectivas sobre la tasa de rechazo y la calidad general.
+- Escritura creativa y ficción larga: la ventana de 256K tokens permite mantener continuidad narrativa en novelas o guiones extensos, y el autor subraya que la modificación no degrada la "voz" creativa del modelo.
+- Análisis de documentos extensos con imágenes: al combinar contexto de 256K y proyector de visión, se pueden procesar informes, contratos o papers con figuras y tablas en una sola pasada.
+- Asistentes locales en estaciones de trabajo: con la cuantización Q4_K_L cabe en GPUs de 24 GB de VRAM, lo que permite desplegar un modelo de 31B en hardware de consumo mediante llama.cpp u Ollama.
+- Procesamiento multilingüe: con más de 35 idiomas declarados, es adecuado para traducción, resumen o atención al cliente en entornos con usuarios de múltiples lenguas.
+- Investigación sobre alineación y refusals: el checksum por tensor y la documentación del proceso de ablación quirúrgica lo convierten en un caso de estudio reproducible para estudiar cómo se comporta un modelo sin disparadores de rechazo pero con el resto de la red intacta.
+- Generación de código y matemáticas asistidas: la preservación medida en GSM8K (96,66% frente a 96,74% del baseline 8-bit) sugiere que el modelo mantiene su capacidad de razonamiento aritmético para tareas de análisis o generación de código.
+- Despliegue en Apple Silicon: las variantes MLX 8/6/4-bit con MTP y visión BF16 permiten ejecutar el modelo en Macs con memoria unificada, útil para prototipado local.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden a la build 8-bit MLX (`oQ8e-mtp`) derivada del mismo checkpoint BF16 maestro, evaluados con `lm_eval` v0.4.13 a temperatura 0,0 sobre 1.860 muestras. No se publican resultados específicos para los GGUF.
+Los datos publicados en la model card corresponden a la build 8-bit oQ8e-mtp derivada del mismo checkpoint maestro BF16, medidos con lm_eval v0.4.13 a temperature=0.0 sobre 1.860 muestras totales. La tabla de la model card aparece truncada en la información disponible, por lo que solo se recogen las filas completas.
 
-| Tarea | Metrica | VectorCut 8-bit | Baseline 8-bit | Delta |
+| Tarea | Metrica | VectorCut 8-bit (oQ8e-mtp) | Baseline 8-bit estandar | Delta |
 |---|---|---:|---:|---:|
-| `gsm8k_cot` (n=1.319) | exact_match, strict | 96,66% | 96,74% | -0,08 pp |
-| `gsm8k_cot` (n=1.319) | exact_match, flexible | 96,44% | 96,51% | -0,08 pp |
-| `ifeval` (n=541) | inst_level_loose_acc | 94,60% | 94,72% | -0,12 pp |
-| `ifeval` (n=541) | inst_level_strict_acc | 93,05% | 93,05% | Empate |
-| `ifeval` (n=541) | prompt_level_loose_acc | 92,24% | 92,24% | Empate |
+| gsm8k_cot (n=1.319) | exact_match, strict-match | 96,66% | 96,74% | -0,08 pp |
 
-La model card trunca la tabla de `ifeval` en el punto visible; no se dispone del resto de filas. No se han publicado resultados de MMLU, HumanEval ni benchmarks de visión en la información disponible.
+El autor indica además que la mayor diferencia frente al baseline 8-bit sin modificar es de 0,12 pp y que hay tres empates exactos en IFEval, pero no se proporcionan en la información disponible las cifras completas de IFEval ni del resto de tareas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: `Q4_K_L` en torno a 18-20 GB (adecuado para GPUs de 24 GB); `Q6_K_L` en torno a 26-28 GB; `Q8_0` en torno a 33-35 GB. Estimaciones orientativas según el tamaño de pesos y el repo de 78,4 GB que contiene todas las variantes.
-- GPUs recomendadas: RTX 4090 (24 GB) para `Q4_K_L`; A100 40/80 GB, H100 o RTX 6000 Ada para `Q6_K_L` y `Q8_0`.
-- Cabe en GPU de consumo: sí, con `Q4_K_L` en RTX 3090/4090 (24 GB) o superiores; en GPUs de 16 GB requeriría cuantizaciones más agresivas no incluidas en esta release.
-- Opciones de despliegue: llama.cpp (`--mmproj` para visión), LM Studio, Ollama, KoboldCpp; en Apple Silicon, builds MLX separadas con oMLX.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: Q4_K_L es la opción compacta pensada para GPUs de 24 GB de VRAM o configuraciones con menos memoria; Q6_K_L y Q8_0 requieren más VRAM (el repo completo pesa 78,4 GB, aunque cada fichero individual es menor).
+- GPU recomendadas: no se especifican modelos concretos en la información disponible; por tamaño, Q4_K_L encaja en RTX 4090 (24 GB), mientras que Q8_0 requiere GPUs de mayor memoria (A100 40/80 GB, H100, o configuraciones multi-GPU).
+- Cabe en GPU de consumo: sí, la cuantización Q4_K_L está diseñada para GPUs de 24 GB.
+- Opciones de despliegue: llama.cpp (con flag --mmproj para visión), LM Studio, Ollama, KoboldCpp; variantes MLX para Apple Silicon con oMLX.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
+No se dispone en la información proporcionada de datos de benchmarks de modelos alternativos comparables. Se indica a continuación la comparación estructural con las variantes de la propia familia y con el modelo base, que es lo único documentado.
+
 | Modelo | Parametros | Contexto | Vision | Licencia | Formato |
 |---|---|---|---|---|---|
-| gemma-4-31B-it-VectorCut-GGUF | 30,7B denso | 256K | Si (`mmproj`) | Apache 2.0 | GGUF |
-| Gemma 4 31B-it (original) | 30,7B denso | 256K | Si | Gemma Terms (no verificada en esta ficha) | Safetensors, GGUF oficiales |
-| RareVector/gemma-4-31B-it-VectorCut-BF16 | 30,7B denso | 256K | Si | Apache 2.0 | Safetensors BF16 |
-| RareVector/gemma-4-31B-it-VectorCut-MLX-8bit | 30,7B denso | 256K | Si (BF16 + MTP) | Apache 2.0 | MLX |
+| gemma-4-31B-it-VectorCut-GGUF (esta ficha) | ~31B | 256K | Si (mmproj) | Apache 2.0 | GGUF |
+| gemma-4-31B-it-VectorCut-BF16 (maestro) | ~31B | 256K | Si (visual.* intacto) | Apache 2.0 | BF16 |
+| gemma-4-31B-it-VectorCut-MLX-8/6/4-bit | ~31B | 256K | Si (BF16 + MTP) | Apache 2.0 | MLX |
+| Gemma 4 31B it original (referencia) | ~31B | 256K | Si | Apache 2.0 | safetensors/BF16 |
 
-No se dispone de datos de benchmarks comparativos frente a otros modelos de la misma categoría (por ejemplo, Llama o Qwen de tamaño similar) en la información proporcionada.
+No se han publicado en la información disponible comparativas con modelos de otros autores (por ejemplo, otras familias de 30B multimodales); ese dato figura como no disponible.
 
 ## Limitaciones y advertencias
 
-- La modificación VectorCut elimina deliberadamente los mecanismos de rechazo del modelo. Esto puede facilitar la generación de contenido dañino, ilegal o sexualmente explícito, y compromete el cumplimiento de términos de uso de muchos proveedores y de la normativa aplicable (por ejemplo, el AI Act europeo en materia de seguridad).
-- La licencia Apache 2.0 se declara sobre esta release, pero conviene verificar que la cadena de licencias del modelo base Gemma 4 lo permite; la model card no aporta esa justificación.
-- Riesgo de alucinación inherente a los modelos de lenguaje de 31B, no mitigado por la modificación; los benchmarks publicados no incluyen métricas de factualidad.
-- La tabla de benchmarks está truncada en la model card y solo cubre GSM8K-CoT e IFEval en la build MLX 8-bit; no hay datos de visión, multilingüismo real ni de las cuantizaciones GGUF.
-- El contexto de 256K puede degradar la calidad en los extremos de la ventana; no se documenta el comportamiento efectivo más allá de la longitud declarada.
-- El número de descargas (10) y de likes (0) indica una release muy reciente y con validación comunitaria mínima; el repo se creó el 27 de noviembre de 2026.
-- El autor afirma verificación SHA-256 por tensor, pero no se aportan los scripts ni los hashes en la información disponible para reproducir la comprobación.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados que dependan de function calling.
+- Al tratarse de una build con los rechazos eliminados quirúrgicamente, el modelo puede producir contenido que el Gemma 4 original rechazaría; el despliegue en producción exige filtros y políticas de moderación propios.
+- El autor afirma preservar la inteligencia, pero la validación publicada se limita a un subconjunto de benchmarks (GSM8K completo, IFEval parcialmente descrito); no hay evaluación independiente disponible.
+- Riesgo de alucinación inherente a los modelos de 31B, no cuantificado en la información disponible.
+- La tabla de benchmarks de la model card aparece truncada en la información proporcionada, por lo que no se pueden verificar todas las cifras declaradas.
+- El modelo es una cuantización: Q4_K_L y Q6_K_L introducen pérdida de precisión respecto al BF16, aunque el autor afirma que la calibración iMatrix la minimiza.
+- La licencia Apache 2.0 se declara en el repo, pero conviene verificar los términos del modelo Gemma 4 original de Google antes de uso comercial, ya que la model card no detalla la cadena completa de licencias del modelo base.
+- No se documenta soporte explícito de tool calling ni de agentes multi-paso; su uso en pipelines de agentes requeriría validación propia.
+- El repo tiene 0 likes y 1.143 descargas en el momento de la consulta, lo que indica una adopción todavía limitada y poca validación por parte de la comunidad.
+- La fecha de creación del repo (2026-11-27) y la referencia a "Gemma 4" deben contrastarse con la disponibilidad real del modelo base en el momento de la lectura.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/rarevector/gemma-4-31B-it-VectorCut-GGUF
-- Checkpoint BF16 maestro: https://huggingface.co/RareVector/gemma-4-31B-it-VectorCut-BF16
-- MLX 8-bit: https://huggingface.co/RareVector/gemma-4-31B-it-VectorCut-MLX-8bit
-- MLX 6-bit: https://huggingface.co/RareVector/gemma-4-31B-it-VectorCut-MLX-6bit
-- MLX 4-bit: https://huggingface.co/RareVector/gemma-4-31B-it-VectorCut-MLX-4bit
-- Todos los releases de Rare Vector: https://huggingface.co/RareVector
+- Repositorio GGUF: https://huggingface.co/rarevector/gemma-4-31B-it-VectorCut-GGUF
+- Checkpoint maestro BF16: https://huggingface.co/RareVector/gemma-4-31B-it-VectorCut-BF16
+- Variante MLX 8-bit: https://huggingface.co/RareVector/gemma-4-31B-it-VectorCut-MLX-8bit
+- Variante MLX 6-bit: https://huggingface.co/RareVector/gemma-4-31B-it-VectorCut-MLX-6bit
+- Variante MLX 4-bit: https://huggingface.co/RareVector/gemma-4-31B-it-VectorCut-MLX-4bit
+- Perfil del autor: https://huggingface.co/RareVector
 - Apoyo al proyecto: https://ko-fi.com/rarevector
-- Gráfico de preservación de precisión: `./iq_preservation_chart.png` (incluido en el repo)
-- Paper, blog o demo oficiales: no disponibles en la información proporcionada.

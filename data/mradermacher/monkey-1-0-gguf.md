@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Monkey-1.0 es un modelo de lenguaje conversacional desarrollado por Little-AI, distribuido originalmente en formato Transformers y cuantizado a GGUF por mradermacher para facilitar su ejecución en hardware de consumo. Con 9.197.093.888 parámetros totales (aproximadamente 9,2 mil millones), se posiciona en la franja de modelos de tamano medio, un segmento especialmente interesante para despliegues locales y entornos con recursos limitados.
+Monkey-1.0-GGUF es la distribucion en formato GGUF del modelo Monkey-1.0, desarrollado originalmente por Little-AI y cuantizado por mradermacher. Se trata de un modelo de lenguaje de aproximadamente 9.200 millones de parametros (9.197.093.888 segun los pesos en safetensors del modelo base) orientado a generacion de texto y conversacion, con licencia Apache 2.0 e idioma declarado ingles. La version GGUF facilita su ejecucion en hardware de consumo mediante llama.cpp y derivados.
 
-La versión aquí documentada es una cuantización estática del modelo base Little-AI/Monkey-1.0, publicada el 26 de noviembre de 2026. El repositorio incluye un conjunto amplio de cuantizaciones (desde Q2_K hasta f16, además de dos variantes mmproj que sugieren capacidades multimodales), lo que permite ajustar el equilibrio entre calidad y consumo de memoria según el hardware disponible. El modelo está etiquetado como conversacional y orientado al idioma inglés.
+El repositorio incluye una bateria amplia de cuantizaciones estaticas, desde Q2_K (4,1 GB) hasta f16 (18,5 GB), ademas de dos ficheros mmproj (Q8_0 y f16) que indican soporte multimodal, presumiblemente vision, en el modelo base. No se dispone de informacion publica sobre la arquitectura interna, la longitud de contexto o los datos de entrenamiento en la informacion proporcionada.
 
-La relevancia de esta ficha radica en que ofrece una vía práctica para ejecutar un modelo de 9B en GPUs de consumo mediante llama.cpp u Ollama, con opciones que van desde los 4,1 GB de la cuantización Q2_K hasta los 18,5 GB de f16. No obstante, la información pública disponible sobre el modelo base es muy limitada: no se detallan arquitectura interna, datos de entrenamiento, benchmarks ni licencia, lo que condiciona la evaluación rigurosa del mismo.
+La relevancia de esta ficha radica en que permite evaluar rapidamente si el modelo encaja en un despliegue local: por tamano (9B), licencia permisiva (Apache 2.0) y disponibilidad de cuantizaciones ligeras (Q4_K_M de 5,9 GB), es candidato a ejecutarse en GPUs de consumo con 8-12 GB de VRAM. No obstante, la ausencia de benchmarks y de documentacion tecnica del modelo base limita cualquier evaluacion de calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformers; presumiblemente transformer decoder-only, sin confirmar) |
-| Parametros totales | 9.197.093.888 (~9,2 B) |
-| Parametros activos | no aplica (no se ha confirmado que sea MoE) |
+| Arquitectura | no disponible (se infiere transformer denso por tamano y formato, sin confirmacion) |
+| Parametros totales | 9.197.093.888 (~9,2B) |
+| Parametros activos | no aplica (no hay indicios de MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj-Q8_0 y mmproj-f16 (suplemento multimodal) |
-| Idiomas soportados | en (inglés) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); modelo base en safetensors según metadatos de parámetros |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones) y safetensors en el modelo base Little-AI/Monkey-1.0 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información pública sobre la arquitectura interna del modelo base Little-AI/Monkey-1.0. Los metadatos de Hugging Face indican que es compatible con la librería Transformers y que el recuento de parámetros se ha obtenido de los pesos en safetensors (9.197.093.888 parámetros). No se especifica si emplea atención estándar, atención lineal, mezcla de expertos (MoE) u otra variante, ni el número de capas, dimensiones ocultas o cabezas de atención.
+No se dispone de informacion publica sobre la arquitectura interna del modelo base Little-AI/Monkey-1.0 en la documentacion proporcionada. Por el numero de parametros (9,2B) y la presencia de ficheros mmproj en las cuantizaciones, es plausible que se trate de un transformer denso con capacidad multimodal (vision), pero este extremo no esta confirmado en la model card.
 
-Tampoco se han publicado detalles sobre el corpus de entrenamiento (número de tokens, composición del dataset, proporción de código, matemáticas o datos multilingües), ni sobre si se aplicaron técnicas de alineación como RLHF, DPO o instrucción supervisada. La presencia de ficheros mmproj en la cuantización sugiere que el modelo base podría tener capacidades multimodales (visión), pero este extremo no está confirmado en la documentación disponible. La única innovación técnica documentada por el cuantizador es el uso de cuantizaciones estáticas, sin variantes ponderadas/imatrix en el momento de la publicación.
+Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO o ajuste supervisado. La model card del repositorio GGUF es exclusivamente una ficha de cuantizacion generada por mradermacher, con metadatos tecnicos del proceso (quantize_version 2, output_tensor_quantised 1, convert_type hf) y la lista de ficheros disponibles. No se indica ninguna innovacion tecnica especifica (atencion lineal, decodificacion especulativa, etc.) ni se enlaza a un paper o blog del autor original.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, según la etiqueta `conversational` del repositorio.
-- Posible soporte multimodal (visión) inferido de la existencia de ficheros mmproj-Q8_0 y mmproj-f16; no confirmado en la model card.
-- Compatibilidad con endpoints (`endpoints_compatible`), lo que facilita su integración en servicios de inferencia.
-- No se documenta soporte explícito de tool calling, function calling, agentes o razonamiento multi-paso.
-- No se documentan capacidades de código, matemáticas o thinking mode.
-- Capacidades multilingües limitadas al inglés según el campo `language`.
+- Generacion de texto conversacional en ingles, segun los tags del repositorio (conversational, text-generation-inference).
+- Compatibilidad con endpoints de inferencia tipo TGI (tag endpoints_compatible).
+- Soporte multimodal probable: el repositorio incluye ficheros mmproj (Q8_0 y f16), que en llama.cpp se emplean para modelos con proyector visual. La capacidad exacta (vision, audio u otra) no se detalla en la informacion disponible.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
+- No se documenta modo thinking ni capacidades de agentes.
+- Capacidades multilingues: solo ingles declarado.
 
 ## Casos de uso
 
-- Asistentes conversacionales locales en inglés: con cuantizaciones Q4_K_M (5,9 GB) o Q5_K_M (6,8 GB) el modelo cabe en GPUs de consumo de 8-12 GB, permitiendo desplegar un chatbot privado sin dependencia de la nube.
-- Prototipado rápido de aplicaciones de chat: la disponibilidad de formatos GGUF y la compatibilidad con llama.cpp u Ollama permiten integrar el modelo en una aplicación en minutos, ideal para validar flujos conversacionales antes de invertir en infraestructura mayor.
-- Evaluación de modelos de 9B en investigación: sirve como punto de comparación frente a otros modelos de tamano similar en tareas de generación de texto y diálogo, aunque la ausencia de benchmarks publicados limita la comparación objetiva.
-- Despliegue en entornos con recursos restringidos: la cuantización Q2_K (4,1 GB) permite ejecutar el modelo en GPUs de 6 GB o incluso en CPU con RAM suficiente, útil para demos y entornos educativos.
-- Experimentación multimodal (si se confirma la visión): los ficheros mmproj permitirían, en teoría, procesar imágenes junto con texto en llama.cpp, aunque esta capacidad no está documentada por el autor del modelo base.
-- Integración en pipelines de inferencia compatibles con endpoints: la etiqueta `endpoints_compatible` sugiere que puede servirse mediante APIs estándar, facilitando su uso en arquitecturas de microservicios.
+- Prototipado local de asistentes conversacionales: con la cuantizacion Q4_K_M (5,9 GB) el modelo cabe en GPUs de consumo y permite iterar sobre prompts y flujos conversacionales sin coste de API, usando llama.cpp u Ollama.
+- Experimentacion multimodal en local: los ficheros mmproj permiten cargar el modelo con soporte de proyector en llama.cpp, util para probar tareas de descripcion de imagenes o VQA, siempre que se confirme la modalidad exacta en el modelo base.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes de cuantizacion, lo que facilita medir el compromiso calidad/velocidad en un mismo modelo y hardware.
+- Despliegue en entornos con requisitos de licencia permisiva: al ser Apache 2.0, puede integrarse en productos comerciales sin obligaciones de atribucion mas alla de las habituales, previa revision legal.
+- Generacion de texto en ingles para tareas de redaccion o resumen: el modelo declara soporte de ingles y formato conversacional, adecuado para pipelines de generacion de borradores o respuestas en ese idioma.
+- Fine-tuning o destilacion sobre el modelo base: al estar disponible el modelo original en safetensors (Little-AI/Monkey-1.0), se puede partir de el para ajuste con Unsloth (tag presente en el repositorio) y luego cuantizar a GGUF para despliegue.
 
 ## Benchmarks y rendimiento
 
@@ -51,45 +51,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según cuantización):
-  - Q2_K: ~4,1 GB de pesos; ~5-6 GB de VRAM total con contexto moderado.
-  - Q3_K_M: ~4,9 GB de pesos; ~6-7 GB de VRAM.
-  - Q4_K_S / Q4_K_M: ~5,6-5,9 GB de pesos; ~7-8 GB de VRAM.
-  - Q5_K_M: ~6,8 GB de pesos; ~8-9 GB de VRAM.
-  - Q6_K: ~7,7 GB de pesos; ~9-10 GB de VRAM.
-  - Q8_0: ~9,9 GB de pesos; ~11-12 GB de VRAM.
-  - f16: ~18,5 GB de pesos; ~20 GB de VRAM.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090 para cuantizaciones Q4-Q8; A100/H100 para f16 o despliegues de alta concurrencia.
-- Cabe en GPU de consumo: sí, desde Q2_K en GPUs de 6 GB hasta Q8_0 en GPUs de 12 GB o superiores.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base puede servirse con vLLM o TGI si se dispone de los pesos originales en safetensors.
-- Latencia y throughput: no disponibles (no se han publicado mediciones).
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): Q2_K ~4,1 GB; Q3_K_M ~4,9 GB; IQ4_XS ~5,5 GB; Q4_K_M ~5,9 GB; Q5_K_M ~6,8 GB; Q6_K ~7,7 GB; Q8_0 ~9,9 GB; f16 ~18,5 GB. Anadir 1-3 GB adicionales para KV cache y buffers segun contexto.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para cuantizaciones Q4-Q8; A100 o H100 para f16 y despliegues multi-usuario.
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 8 GB o mas usando Q4_K_S/Q4_K_M; en 6 GB solo con Q2_K o Q3_K_S y contextos cortos.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF; para el modelo base en safetensors, transformers, TGI y vLLM (sujeto a soporte de la arquitectura, no confirmado).
+- Latencia y throughput: no disponibles. No se han publicado mediciones en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Monkey-1.0 (esta ficha) | ~9,2 B | no disponible | no disponible | GGUF, safetensors | Conversacional, inglés, posible multimodal |
-| Alternativas de ~7-9B | no disponible | no disponible | no disponible | no disponible | No se dispone de información verificada de modelos comparables en la documentación proporcionada |
-
-No se dispone de datos suficientes para establecer una comparativa rigurosa con modelos de la misma categoría. Se recomienda consultar repositorios de referencia de modelos de 7-9B con licencias y benchmarks publicados antes de tomar una decisión de adopción.
+No disponible. La informacion proporcionada no incluye benchmarks ni especificaciones del modelo base que permitan una comparacion rigurosa con alternativas de la misma categoria (por ejemplo, modelos densos de ~9B en ingles). Se recomienda consultar la model card de Little-AI/Monkey-1.0 para obtener datos comparables antes de decidir su adopcion.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de información sobre licencia: no se puede confirmar si el uso comercial está permitido; es imprescindible contactar con Little-AI antes de un despliegue en producción.
-- No se han publicado benchmarks, lo que impide evaluar su calidad frente a alternativas.
-- Idiomas limitados al inglés; no se garantiza un rendimiento aceptable en castellano u otros idiomas.
-- Longitud de contexto desconocida: no se puede planificar su uso en tareas que requieran ventanas largas.
-- Riesgo de alucinación inherente a los modelos de lenguaje; sin datos de alineación (RLHF/DPO) no se puede estimar su magnitud.
-- Sesgos desconocidos: al no documentarse la composición del dataset de entrenamiento, no es posible evaluar sesgos de género, raza o ideológicos.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) degradan la calidad; se recomienda Q4_K_M o superior para uso real.
-- La capacidad multimodal es una inferencia a partir de los ficheros mmproj y no está confirmada por el autor del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopción nula y ausencia de validación comunitaria.
+- Ausencia total de benchmarks publicados: no es posible evaluar la calidad del modelo frente a alternativas de tamano similar.
+- Documentacion tecnica muy escasa: se desconoce arquitectura exacta, contexto maximo, composicion del dataset y proceso de alineamiento.
+- Idioma limitado al ingles declarado; el rendimiento en castellano no esta garantizado ni documentado.
+- Riesgo de alucinacion inherente a los modelos generativos, agravado por la falta de evaluaciones publicadas.
+- Posibles sesgos no documentados: al no detallarse los datos de entrenamiento, no se puede evaluar la presencia de sesgos de genero, raza o ideologicos.
+- La licencia Apache 2.0 del repositorio GGUF se hereda del modelo base; conviene verificar que el modelo original Little-AI/Monkey-1.0 mantiene efectivamente esa licencia y no impone restricciones adicionales.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan la calidad de forma notable; para produccion se recomienda Q4_K_M o superior.
+- El soporte multimodal (mmproj) no esta documentado en detalle; verificar en el modelo base que la modalidad y el preprocesador son los esperados antes de integrarlo.
+- No se garantiza compatibilidad con vLLM o TGI para el modelo base; el repositorio solo distribuye GGUF.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantización GGUF): https://huggingface.co/mradermacher/Monkey-1.0-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Monkey-1.0-GGUF
 - Modelo base: https://huggingface.co/Little-AI/Monkey-1.0
-- Página de descargas del cuantizador: https://hf.tst.eu/model#Monkey-1.0-GGUF
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Comparativa de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantización del autor: https://huggingface.co/mradermacher/model_requests
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Monkey-1.0-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png

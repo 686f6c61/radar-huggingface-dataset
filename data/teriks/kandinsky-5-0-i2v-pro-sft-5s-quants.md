@@ -2,51 +2,49 @@
 
 ## Resumen
 
-Teriks/Kandinsky-5.0-I2V-Pro-sft-5s-quants es un conjunto de cuantizaciones GGUF del transformer del modelo de generacion de video imagen-a-video Kandinsky 5.0 I2V Pro, publicado por el desarrollador Teriks (autor de la herramienta dgenerate) a partir del modelo original kandinskylab/Kandinsky-5.0-I2V-Pro-sft-5s-Diffusers. No es un modelo de lenguaje ni un modelo entrenado desde cero: es una redistribucion de pesos cuantizados del componente `transformer` (clase `Kandinsky5Transformer3DModel`) del pipeline `Kandinsky5I2VPipeline`, pensada para reducir los requisitos de memoria en inferencia.
+Kandinsky-5.0-I2V-Pro-sft-5s-quants es un conjunto de pesos cuantizados del modelo de generacion de video imagen-a-video Kandinsky 5.0 I2V Pro, publicado por el desarrollador Teriks. No se trata de un modelo original, sino de una redistribucion optimizada del transformer del pipeline `Kandinsky5I2VPipeline` de Kandinsky Lab, generada con la herramienta dgenerate 6.0.0. El objetivo es reducir los requisitos de memoria del modelo original para hacerlo desplegable en hardware mas modesto.
 
-El repositorio incluye 12 variantes de cuantizacion GGUF que van desde Q2_K (5,9 GB) hasta Q8_0 (19,1 GB), pasando por formatos K-quant, legacy y IQ. El modelo original cuenta con 19.311.325.248 parametros (aproximadamente 19,3 mil millones) en el transformer, lo que situa a este modelo en la categoria de difusion de gran tamano para generacion de video.
+El modelo base es un transformer 3D (`Kandinsky5Transformer3DModel`) orientado a la sintesis de video a partir de una imagen de referencia y una descripcion textual, con una duracion de clip de 5 segundos. El repositorio contiene 14 variantes de cuantizacion: 12 archivos GGUF (desde Q2_K hasta Q8_0, incluyendo IQ4_NL e IQ4_XS) y 2 archivos safetensors en formato ComfyUI (float8_e4m3fn e int8_tensorwise). El peso total del transformer sin cuantizar ronda los 19.300 millones de parametros.
 
-Su relevancia practica es que permite ejecutar el transformer de Kandinsky 5.0 I2V Pro en hardware con VRAM limitada, manteniendo el resto de componentes del pipeline (VAE, text encoder, scheduler) en el repositorio original. La herramienta que genero estas cuantizaciones es dgenerate 6.0.0, y el autor indica que la licencia del modelo fuente se aplica a estos pesos.
+La relevancia de esta publicacion es practica: permite ejecutar un modelo de generacion de video de gran tamano en GPUs de consumo mediante cuantizaciones de 4 a 8 bits, con tamanos de archivo que van de 5,9 GB (Q2_K) a 19,1 GB (Q8_0). Esta orientado a flujos de trabajo con ComfyUI y dgenerate, no a inferencia de texto generativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion 3D (`Kandinsky5Transformer3DModel`), pipeline `Kandinsky5I2VPipeline` |
-| Parametros totales | 19.311.325.248 (transformer) |
+| Arquitectura | Transformer 3D (`Kandinsky5Transformer3DModel`), difusion imagen-a-video |
+| Parametros totales | 19.311.325.248 (pesos del transformer) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: Q2_K, Q3_K, Q4_0, Q4_1, Q4_K, Q5_0, Q5_1, Q5_K, Q6_K, Q8_0, IQ4_NL, IQ4_XS |
+| Longitud de contexto | no disponible (modelo de video, no de texto) |
+| Tipos de cuantizacion | GGUF: Q2_K, Q3_K, Q4_0, Q4_1, Q4_K, Q5_0, Q5_1, Q5_K, Q6_K, Q8_0, IQ4_NL, IQ4_XS; safetensors ComfyUI: float8_e4m3fn, int8_tensorwise |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (se aplica la licencia del modelo fuente) |
-| Formato de pesos | GGUF (12 ficheros, uno por formato) |
+| Licencia | no disponible (se indica que aplica la licencia del modelo origen) |
+| Formato de pesos | GGUF y safetensors (ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-El componente cuantizado es un transformer de difusion tridimensional (`Kandinsky5Transformer3DModel`) que forma parte del pipeline de generacion de video imagen-a-video `Kandinsky5I2VPipeline`. La variante "sft-5s" del nombre indica que el modelo fuente esta ajustado para generar clips de 5 segundos. El repositorio no documenta la arquitectura interna del transformer (numero de bloques, dimensiones ocultas, mecanismo de atencion, uso de atencion 3D, etc.), por lo que esos detalles deben consultarse en el repositorio del modelo base.
+El modelo subyacente es un transformer 3D de difusion para generacion de video condicionada por imagen (I2V). El pipeline `Kandinsky5I2VPipeline` recibe una imagen de referencia y un prompt textual, y genera un clip de 5 segundos. La variante "Pro" y el sufijo "sft" indican una version afinada mediante supervised fine-tuning sobre el modelo base de Kandinsky 5.0.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens o frames vistos, ni sobre el proceso de ajuste (SFT, RLHF, DPO). Teriks no entreno el modelo: solo aplico cuantizacion post-entrenamiento con dgenerate 6.0.0 sobre los pesos safetensors del modelo original, generando 12 variantes GGUF. La innovacion tecnica de este repositorio es exclusivamente la disponibilidad de formatos GGUF para el transformer, lo que permite cargar el componente con opciones de cuantizacion en lugar de los pesos en precision completa o bf16.
+Esta ficha corresponde exclusivamente al proceso de cuantizacion, no al entrenamiento original. La herramienta dgenerate 6.0.0 se uso para convertir el transformer del repositorio origen a 12 formatos GGUF y 2 formatos safetensors compatibles con ComfyUI. Los archivos con sufijo `-comfy` usan nombres de tensor de ComfyUI; los marcados `-llama` usan nombres de tensor de llama.cpp; el resto conserva los nombres originales del componente. No se dispone de informacion sobre el numero de tokens, la composicion del dataset ni las tecnicas de alineacion (RLHF/DPO) empleadas en el modelo base.
 
 ## Capacidades
 
-- Generacion de video a partir de una imagen de entrada (image-to-video) mediante el pipeline `Kandinsky5I2VPipeline`.
-- Generacion de clips de 5 segundos (variante `sft-5s`).
-- Cuantizacion en 12 formatos GGUF, lo que permite ajustar el equilibrio entre calidad y VRAM.
-- Carga del transformer cuantizado manteniendo el resto de componentes (VAE, text encoder, scheduler) desde el repositorio original.
-- Integracion con la herramienta dgenerate para el sub-comando `quantize` y para inferencia.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
-- Capacidades multilingues: no aplicables (no es un modelo de texto); no disponible informacion sobre el text encoder asociado.
-- No dispone de modo thinking, vision general ni audio; su unica modalidad de salida es video.
+- Generacion de video imagen-a-video: sintetiza clips de 5 segundos a partir de una imagen de entrada y un prompt textual.
+- Control por prompt: la generacion se condiciona mediante descripcion en lenguaje natural.
+- Integracion con ComfyUI: las variantes `-comfy.safetensors` usan la nomenclatura de tensores de ComfyUI para carga directa en grafos de nodos.
+- Compatibilidad con dgenerate: los archivos GGUF se pueden usar con la herramienta dgenerate mediante la opcion de componente correspondiente.
+- Compatibilidad con llama.cpp: los archivos con sufijo `-llama` emplean la nomenclatura de tensores de llama.cpp.
+- No es un modelo de texto: no soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Prototipado de imagen-a-video en estaciones de trabajo con GPU consumer: usar `transformer-Q4_K.gguf` (10,2 GB) o `transformer-IQ4_XS.gguf` (9,6 GB) permite cargar el transformer en GPUs de 16-24 GB de VRAM manteniendo el resto del pipeline en el repositorio original.
-- Generacion de clips de 5 segundos para redes sociales o previsualizaciones: la variante `sft-5s` esta ajustada especificamente para esa duracion, lo que encaja en flujos de creacion de contenido corto.
-- Evaluacion comparativa de cuantizaciones: al ofrecer 12 formatos, permite medir la degradacion de calidad visual frente a VRAM y velocidad en un mismo pipeline, util para investigacion sobre cuantizacion de modelos de difusion de video.
-- Despliegue en servidores con VRAM limitada usando `Q2_K` (5,9 GB) o `Q3_K` (7,8 GB): util para entornos donde prima el ahorro de memoria sobre la fidelidad visual, como demos publicas o pruebas de concepto.
-- Integracion en pipelines automatizados de generacion de video por lotes con dgenerate: el sub-comando `quantize` y las opciones de componente permiten scriptear la carga del GGUF y la generacion de clips.
-- Investigacion sobre el impacto de la cuantizacion en la coherencia temporal de video: comparar Q8_0 (19,1 GB) con IQ4_XS (9,6 GB) sobre el mismo prompt e imagen de entrada permite aislar el efecto de la precision numerica.
-- Fine-tuning o experimentacion sobre el transformer cuantizado en entornos con recursos limitados, usando el GGUF como punto de partida y el repositorio original como referencia de configuracion.
+- Generacion de video en GPU de consumo: con la variante Q4_K (10,2 GB) o IQ4_XS (9,6 GB) se puede ejecutar el transformer en GPUs con 12-16 GB de VRAM, algo inviable con los pesos completos de 19,3 mil millones de parametros.
+- Prototipado rapido en ComfyUI: las variantes `float8_e4m3fn-comfy.safetensors` e `int8_tensorwise-comfy.safetensors` (18,0 GB cada una) se cargan directamente en flujos de ComfyUI para iterar sobre prompts e imagenes de referencia sin reconfigurar el pipeline.
+- Produccion con restricciones de memoria: la variante Q8_0 (19,1 GB) ofrece la mayor fidelidad respecto al modelo original manteniendo un tamano manejable en GPUs de 24 GB como la RTX 4090 o la A10G.
+- Investigacion sobre cuantizacion de modelos de video: el repositorio permite comparar la calidad de salida entre 12 niveles de cuantizacion GGUF y 2 formatos safetensors sobre el mismo modelo base, util para estudiar el impacto de la cuantizacion en difusion de video.
+- Despliegue en entornos con VRAM limitada: la variante Q2_K (5,9 GB) permite ejecutar el transformer en GPUs de 8 GB, a costa de una perdida de calidad que debe evaluarse por caso.
+- Integracion en pipelines automatizados de generacion de video: mediante dgenerate se puede orquestar la carga del modelo base y del archivo de cuantizacion por separado, manteniendo la configuracion del repositorio original.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +52,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el transformer segun cuantizacion (solo pesos, sin overhead de activaciones ni del resto del pipeline): Q2_K ~5,9 GB; Q3_K ~7,8 GB; IQ4_XS ~9,6 GB; Q4_0/Q4_K/IQ4_NL ~10,2 GB; Q4_1 ~11,3 GB; Q5_0/Q5_K ~12,4 GB; Q5_1 ~13,5 GB; Q6_K ~14,8 GB; Q8_0 ~19,1 GB.
-- A la VRAM de los pesos hay que sumar la del VAE, el text encoder, el scheduler y las activaciones intermedias durante la difusion, que no estan cuantizados en este repositorio y deben cargarse desde el modelo base.
-- GPU recomendadas: no disponible informacion especifica del autor. Por tamano de pesos, Q8_0 (19,1 GB) requiere GPUs de 24 GB o mas (RTX 3090/4090, A100 40 GB, H100); Q4_K e IQ4_XS caben en GPUs de 16-24 GB; Q2_K y Q3_K podrian caber en GPUs de 12-16 GB, siempre que el resto del pipeline quepa junto con las activaciones.
-- Cabe en GPU consumer: si, en funcion del formato (Q2_K a Q6_K en RTX 3090/4090 de 24 GB; Q4_K/IQ4_XS en GPUs de 16 GB con margen ajustado).
-- Opciones de despliegue: dgenerate (herramienta del autor, con soporte de GGUF para el componente transformer) y el pipeline `Kandinsky5I2VPipeline` de Diffusers cargando el GGUF como componente. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI, que no estan orientados a pipelines de difusion de video.
+- VRAM estimada para inferencia: depende de la variante. Q2_K ~5,9 GB; Q3_K ~7,8 GB; IQ4_XS ~9,6 GB; Q4_0/Q4_K/IQ4_NL ~10,2 GB; Q4_1 ~11,3 GB; Q5_0/Q5_K ~12,4 GB; Q5_1 ~13,5 GB; Q6_K ~14,8 GB; Q8_0 ~19,1 GB; float8_e4m3fn e int8_tensorwise ~18,0 GB. Hay que sumar la memoria del resto del pipeline (VAE, text encoder, buffers de activacion).
+- GPU recomendadas: RTX 4090 (24 GB) para Q6_K, Q8_0 y las variantes safetensors; RTX 4080/4070 Ti (16 GB) para Q5_K o Q6_K; RTX 4060 Ti (16 GB) o RTX 3080 (10-12 GB) para Q4_K, IQ4_XS o Q4_0; GPUs de 8 GB para Q2_K o Q3_K.
+- Cabe en GPU de consumo: si, en la mayoria de variantes hasta Q6_K con 16 GB de VRAM; Q8_0 y safetensors requieren 24 GB.
+- Opciones de despliegue: ComfyUI (variantes `-comfy.safetensors`), dgenerate 6.0.0 (GGUF), llama.cpp (archivos con sufijo `-llama`). No se indica soporte de vLLM ni TGI, que no aplican a un modelo de difusion de video.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros (transformer) | Contexto / duracion | Formatos | Licencia | Disponibilidad |
+| Modelo | Parametros | Tipo | Formatos de cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Teriks/Kandinsky-5.0-I2V-Pro-sft-5s-quants | 19,3 B | clips de 5 s (variante sft-5s) | GGUF (12 variantes) | la del modelo fuente (no disponible) | Hugging Face |
-| kandinskylab/Kandinsky-5.0-I2V-Pro-sft-5s-Diffusers (modelo base) | 19,3 B | clips de 5 s | safetensors (Diffusers) | no disponible | Hugging Face |
-| Otras cuantizaciones GGUF de modelos I2V de la misma familia | no disponible | no disponible | GGUF | no disponible | no disponible |
-
-La comparativa con alternativas de otros laboratorios (por ejemplo, modelos I2V de otras familias) no esta disponible en la informacion proporcionada; no se inventan datos.
+| Teriks/Kandinsky-5.0-I2V-Pro-sft-5s-quants | 19,3 mil millones | I2V, 5 s | 12 GGUF + 2 safetensors | no disponible | Hugging Face |
+| kandinskylab/Kandinsky-5.0-I2V-Pro-sft-5s-Diffusers (origen) | 19,3 mil millones | I2V, 5 s | safetensors sin cuantizar | no disponible | Hugging Face |
+| Otros modelos I2V de la familia Kandinsky 5.0 | no disponible | I2V | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo se cuantiza el componente `transformer`; el VAE, el text encoder y el scheduler deben cargarse desde el repositorio original, lo que anade VRAM y dependencias.
-- Las cuantizaciones agresivas (Q2_K, Q3_K) degradan la calidad visual y la coherencia temporal del video generado; no se han publicado metricas de esa degradacion.
-- La licencia del modelo fuente no esta disponible en la informacion proporcionada; el autor indica que se aplica la licencia del modelo original, por lo que es imprescindible revisar dicha licencia antes de cualquier uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria documentada.
-- Riesgo de alucinacion visual: como todo modelo generativo de video, puede producir artefactos, incoherencias temporales y contenido no fiel a la imagen de entrada.
-- Sesgos conocidos: no documentados en la informacion disponible; dependen del dataset de entrenamiento del modelo base.
-- Limitaciones de idioma: no aplicables directamente (no es un modelo de texto), pero el text encoder asociado puede condicionar el rendimiento en idiomas distintos del ingles.
-- El modelo esta ajustado para clips de 5 segundos; no se documenta su comportamiento con duraciones distintas.
-- No apto para tool calling, agentes ni tareas de razonamiento textual: es exclusivamente un componente de generacion de video.
+- No es un modelo original: es una redistribucion de pesos cuantizados. Cualquier limitacion del modelo base (sesgos, calidad de generacion, alucinaciones visuales) se hereda.
+- Perdida de calidad por cuantizacion: las variantes Q2_K y Q3_K reducen significativamente la fidelidad respecto al modelo sin cuantizar; deben validarse por caso de uso antes de produccion.
+- Licencia: la model card indica que aplica la licencia del modelo origen, pero no se especifica cual es. Es imprescindible consultar el repositorio `kandinskylab/Kandinsky-5.0-I2V-Pro-sft-5s-Diffusers` antes de cualquier uso comercial.
+- Requiere el repositorio original: la model card indica explicitamente que se debe mantener el repositorio original como modelo y pasar el archivo de cuantizacion con la opcion de componente correspondiente, para que la configuracion siga viniendo del repositorio.
+- Nomenclatura de tensores: los archivos con `-comfy` usan nombres de ComfyUI, los `-llama` usan nombres de llama.cpp y el resto conserva los nombres originales. Mezclar nomenclaturas provoca fallos de carga.
+- Ambito limitado a video: no sirve para generacion de texto, codigo, razonamiento ni tool calling.
+- Sin datos de benchmarks ni de rendimiento publicados: no hay evidencia cuantitativa sobre la calidad de cada nivel de cuantizacion.
+- Repositorio de gran tamano (186,1 GB): descargar todas las variantes consume mucho espacio en disco.
 
 ## Enlaces
 
-- Repositorio de cuantizaciones: https://huggingface.co/Teriks/Kandinsky-5.0-I2V-Pro-sft-5s-quants
+- Repositorio Hugging Face: https://huggingface.co/Teriks/Kandinsky-5.0-I2V-Pro-sft-5s-quants
 - Modelo base: https://huggingface.co/kandinskylab/Kandinsky-5.0-I2V-Pro-sft-5s-Diffusers
 - Herramienta dgenerate: https://github.com/Teriks/dgenerate
-- Paper, blog o demo oficial de Kandinsky 5.0: no disponible en la informacion proporcionada.

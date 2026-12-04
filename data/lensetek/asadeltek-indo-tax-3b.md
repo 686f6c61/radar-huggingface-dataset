@@ -2,99 +2,99 @@
 
 ## Resumen
 
-Asadeltek Indo Tax & Audit 3B es un ajuste fino (fine-tune) del modelo Qwen2.5-Coder-3B-Instruct desarrollado por lensetek, orientado a tareas de contabilidad, auditoría, fiscalidad indonesia, invocación de herramientas en modo agente y generación de código Python con aritmética `Decimal` para el cálculo de importes en rupias. Se distribuye como un único fichero GGUF cuantizado en Q4_K_M de aproximadamente 1,9 GB, lo que permite ejecutarlo íntegramente en local sobre CPU sin GPU, tanto en portátiles como en instancias VPS modestas.
+Asadeltek Indo Tax & Audit 3B es un ajuste fino (fine-tuning) del modelo Qwen2.5-Coder-3B-Instruct de Alibaba, desarrollado por el usuario lensetek. Está especializado en contabilidad, auditoría financiera, fiscalidad indonesia, invocación de herramientas en modo agente y generación de código Python con la librería `Decimal` para garantizar cálculos numéricos exactos. Se distribuye como un único archivo GGUF cuantizado en Q4_K_M de aproximadamente 1,93 GB, lo que permite ejecutarlo íntegramente en CPU sin GPU.
 
-El modelo se ha entrenado de forma conjunta sobre 6.480 muestras curadas que cubren cuatro dominios especializados (contabilidad, auditoría, fiscalidad indonesia y agentic tool-calling) más la generación de código de cálculo con `run_python_calc`. Su propuesta de valor frente al repositorio hermano `lensetek/asadeltek-indo-tax-moe-5b` es la simplicidad operativa: un solo fichero que cubre todos los dominios sin necesidad de intercambiar adaptadores LoRA en caliente, con una precisión declarada del 100 % en la evaluación de esquema JSON retenida.
+El modelo resuelve un problema muy concreto: automatizar tareas contables y fiscales en el contexto normativo de Indonesia, donde los cálculos deben ser deterministas y auditables. Para ello, en lugar de confiar en la aritmética del propio modelo, genera código Python que se ejecuta en un entorno controlado (sandbox), delegando el cálculo a `Decimal`. Es relevante para desarrolladores que construyen asistentes locales para despachos contables o sistemas de cumplimiento fiscal en Indonesia.
 
-Es relevante ahora porque ofrece una alternativa de despliegue offline y de bajo coste para flujos de trabajo contables y fiscales en Indonesia, un nicho con escasa cobertura en modelos abiertos, y porque demuestra que un modelo denso de 3B parámetros puede superar en tareas de formato estricto a arquitecturas MoE o a configuraciones multi-LoRA del mismo autor. La información pública disponible es limitada y procede fundamentalmente de la model card del autor.
+Con 3.085.938.688 parámetros y una ventana de contexto operativa de 4096 tokens según el ejemplo de despliegue de la model card, el modelo prioriza la portabilidad y el funcionamiento offline frente a la escala. Su licencia Apache 2.0 facilita la integración comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen2.5-Coder-3B-Instruct) |
-| Parametros totales | 3B (heredados del modelo base) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 4096 tokens (configuracion de ejemplo en `llama-server`); contexto nativo del modelo base no confirmado en la informacion disponible |
-| Tipos de cuantizacion | Q4_K_M (unico fichero publicado, ~1,9 GB) |
-| Idiomas soportados | Indonesio (id) e ingles (en) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-Coder-3B-Instruct) |
+| Parametros totales | 3.085.938.688 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4096 tokens (valor usado en el ejemplo de despliegue de la model card; el máximo nativo no se especifica) |
+| Tipos de cuantizacion | GGUF Q4_K_M (único formato publicado, ~1,93 GB) |
+| Idiomas soportados | indonesio (id), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (el repo incluye además pesos safetensors según los metadatos de parámetros) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-Coder-3B-Instruct, un transformer denso de 3.000 millones de parámetros especializado en código y con capacidad de instrucción. Sobre esa base, el autor ha realizado un ajuste fino conjunto (jointly fine-tuned) sobre 6.480 muestras curadas que abarcan cuatro dominios funcionales: contabilidad, auditoría, fiscalidad indonesia y agentic tool-calling, además de la generación de código Python con aritmética `Decimal` para la herramienta `run_python_calc`.
+El modelo parte de Qwen2.5-Coder-3B-Instruct, un transformer decoder-only de 3B parámetros orientado a código. Sobre esa base, el autor aplicó un ajuste fino supervisado para cubrir cuatro dominios: contabilidad, auditoría, fiscalidad indonesia e invocación de herramientas agénticas. La model card describe el resultado como un modelo "unificado" que sustituye a una variante anterior basada en múltiples adaptadores LoRA y una mezcla de expertos (MoE) construida sobre Qwen3-1.7B, disponible en el repositorio `lensetek/asadeltek-indo-tax-moe-5b`.
 
-No se detalla en la información disponible la composición exacta del dataset, el número total de tokens de entrenamiento, ni si se aplicaron técnicas de RLHF o DPO. El autor tampoco especifica hiperparámetros de entrenamiento, método de alineación ni innovaciones arquitectónicas propias más allá del ajuste fino. La innovación principal es operativa: un único fichero GGUF que integra los cuatro dominios sin necesidad de orquestación multi-LoRA, con el objetivo de simplificar el despliegue en entornos sin GPU.
+La innovación principal no es arquitectónica sino de flujo de trabajo: el modelo está entrenado para emitir código Python con `Decimal` en lugar de calcular directamente, de modo que la aritmética fiscal se ejecuta de forma determinista en un sandbox. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El runtime determinista asociado (SQLite3, calculadora fiscal, lectura y escritura de plantillas Excel, OCR y panel de control no HTML) se publica en el repositorio de GitHub `lensetek-int/local-agent-harness`.
 
 ## Capacidades
 
-- Generación de texto especializada en contabilidad, auditoría y fiscalidad indonesia.
-- Generación de código Python con aritmética `Decimal` para cálculos monetarios en rupias (`run_python_calc`).
-- Agentic tool-calling: invocación de herramientas en flujos de múltiples pasos.
-- Salida estructurada en esquema JSON estricto (evaluada con 8/8 en el conjunto retenido).
-- Capacidad de ejecución de código generado en sandbox AST (9/12 en la prueba de cálculo Python).
-- Soporte multilingüe limitado a indonesio e inglés.
-- Ejecución 100 % offline en CPU sin GPU.
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking mode).
+- Generación de texto y razonamiento especializado en contabilidad, auditoría financiera y fiscalidad indonesia.
+- Generación de código Python con la librería `Decimal` para cálculos monetarios exactos en rupias.
+- Invocación de herramientas (tool calling / function calling) en flujos agénticos de varios pasos.
+- Salida estructurada en JSON con esquema estricto (8/8 en la prueba de formato JSON de la model card).
+- Ejecución de código en sandbox seguro para validar resultados numéricos (9/12 en la prueba de ejecución Python).
+- Capacidades multilingües limitadas a indonesio e inglés.
+- Funcionamiento 100 % offline en CPU, sin dependencia de GPU ni de servicios en la nube.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking).
 
 ## Casos de uso
 
-- Cálculo fiscal automatizado: el modelo genera código Python `Decimal` que se ejecuta en un sandbox AST para calcular impuestos indonesios con precisión hasta la rupia, evitando errores de coma flotante en importes monetarios.
-- Auditoría documental asistida: procesa y estructura información de auditoría en esquema JSON estricto, adecuado para alimentar sistemas de gestión de expedientes o bases de datos SQLite3.
-- Asistente contable offline: desplegado en un portátil sin GPU, responde consultas contables en indonesio e inglés con un consumo de ~1,9 GB de disco y sin conexión a internet, útil en entornos con requisitos de confidencialidad.
-- Automatización de flujos agénticos: integrado en el harness `local-agent-harness` del autor, invoca herramientas (`tax_engine.py`, `tools.py`, `ocr.py`) para completar tareas de extremo a extremo como la extracción y el cálculo de obligaciones fiscales.
-- Backend de atención al cliente fiscal: con contexto de 4096 tokens, gestiona conversaciones multi-turno sobre dudas tributarias en indonesio, con respuestas estructuradas y verificables.
-- Prototipado rápido en VPS de bajo coste: al ejecutarse en CPU con `llama-server`, permite levantar un servicio de generación especializado en una instancia sin GPU, reduciendo el coste de infraestructura.
-- Generación de informes financieros estructurados: produce salidas JSON conformes a un esquema predefinido, listas para su validación automática en pipelines de CI/CD.
+- Automatización de la liquidación de impuestos indonesios (PPN, PPh): el modelo genera código Python con `Decimal` que calcula bases imponibles y tipos de forma exacta, y el resultado se ejecuta en el sandbox del harness para producir cifras auditables en rupias.
+- Auditoría financiera asistida: a partir de extractos y plantillas Excel, el modelo extrae partidas, propone asientos de ajuste y genera informes estructurados en JSON con trazabilidad de cada cálculo.
+- Conciliación contable por lotes: integrado en un pipeline que lee ficheros Excel mediante el runtime del harness, el modelo clasifica movimientos y detecta discrepancias entre libros y extractos bancarios.
+- Asistente fiscal para pymes: desplegado con `llama-server` en un VPS sin GPU, responde consultas sobre obligaciones fiscales indonesias y emite el desglose del cálculo en formato JSON verificable.
+- Generación de scripts de automatización contable: el modelo produce código Python para tareas repetitivas (amortizaciones, provisiones, cierres mensuales) que el equipo puede revisar y ejecutar en el sandbox.
+- Extracción y validación de datos con OCR: combinado con el módulo OCR del harness, procesa facturas escaneadas y valida que los importes extraídos cuadren con los totales declarados.
+- Cumplimiento normativo en modo agente: el modelo encadena llamadas a herramientas (consulta a SQLite3, calculadora fiscal, escritura en plantilla Excel) para completar un ciclo de declaración de extremo a extremo.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles proceden de la model card del autor y se basan en conjuntos de evaluación propios, no en benchmarks estándar de la comunidad.
+Los únicos datos publicados proceden de una evaluación propia del autor con 8 muestras ocultas y esquema JSON estricto, ejecutada con `llama-server` a `temperature=0.1`. No son benchmarks estándar (MMLU, HumanEval, GSM8K) y no deben compararse con resultados de terceros.
 
-| Modelo | Muestras superadas | Precision | Contabilidad | Auditoria | Fiscalidad ID | Agentic |
+| Variante | Aciertos | Precisión | Contabilidad | Auditoría | Fiscalidad ID | Herramientas agénticas |
 |---|---|---|---|---|---|---|
-| Base: Qwen3-1.7B (Q4_K_M, zero-shot) | 0/8 | 0,0 % | 0/2 | 0/2 | 0/2 | 0/2 |
-| Base: Qwen2.5-Coder-3B-Instruct (Q4_K_M, zero-shot) | 0/8 | 0,0 % | 0/2 | 0/2 | 0/2 | 0/2 |
-| Plan A: asadeltek-indo-tax-moe-5b.gguf (Qwen3-MoE) | 2/8 | 25,0 % | 0/2 | 2/2 | 0/2 | 0/2 |
-| Plan B: Qwen3-1.7B + 4 LoRA GGUF aislados | 6/8 | 75,0 % | 1/2 | 2/2 | 2/2 | 1/2 |
-| Plan C (este modelo): asadeltek-indo-tax-3b.gguf | 8/8 | 100,0 % | 2/2 | 2/2 | 2/2 | 2/2 |
+| Qwen3-1.7B sin ajuste | 0/8 | 0,0 % | 0/2 | 0/2 | 0/2 | 0/2 |
+| Qwen2.5-Coder-3B-Instruct sin ajuste | 0/8 | 0,0 % | 0/2 | 0/2 | 0/2 | 0/2 |
+| MoE 5B (4 expertos) | 2/8 | 25,0 % | 0/2 | 2/2 | 0/2 | 0/2 |
+| Multi-LoRA 1.7B (4 adaptadores) | 6/8 | 75,0 % | 1/2 | 2/2 | 2/2 | 1/2 |
+| Unified 3B (este modelo) | 8/8 | 100,0 % | 2/2 | 2/2 | 2/2 | 2/2 |
 
-Prueba adicional de ejecución de código Python real (`eval_python_calc_24.jsonl`, 12 dominios de cálculo): 9/12 (75,0 %) superaron la ejecución en sandbox AST y coincidieron en el valor en rupias `Decimal` hasta la unidad. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Prueba adicional de ejecución de código Python (`Decimal`): 9/12 (75,0 %) de los fragmentos generados se ejecutaron en sandbox y produjeron importes en rupias correctos. No se han publicado resultados en benchmarks estándar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el fichero Q4_K_M ocupa ~1,9 GB y puede ejecutarse en RAM de sistema.
-- GPU recomendadas: no se especifican; el modelo está diseñado para CPU. Cualquier GPU con ≥2 GB de VRAM podría alojarlo, pero no se documenta rendimiento en GPU.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos ~2 GB de VRAM libre, aunque el caso de uso previsto es CPU.
-- Opciones de despliegue: `llama.cpp` / `llama-server` (documentado por el autor con `-c 4096 -t 4`); compatible con otros runners GGUF como Ollama o llama-cpp-python, aunque no se documentan explícitamente.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no requiere GPU; el archivo Q4_K_M ocupa ~1,93 GB y cabe en RAM de sistema.
+- GPU recomendadas: no aplica para el caso de uso previsto; cualquier GPU con al menos 3-4 GB de VRAM puede cargar el modelo mediante `llama.cpp` con offload parcial o total.
+- GPU de consumo compatibles: RTX 3060, RTX 4060, RTX 4090 y similares con 8 GB o más, aunque el modelo está pensado para CPU.
+- Despliegue: `llama.cpp` (`llama-server`) es el método documentado; también es compatible con Ollama y otros runtimes que acepten GGUF. No se documenta soporte de vLLM ni TGI para este artefacto.
+- Latencia y throughput: no disponibles. La model card solo indica que funciona en portátiles convencionales y VPS sin GPU.
+- Configuración de referencia: `-c 4096 -t 4` con `llama-server` en `127.0.0.1:8080`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision (eval. propia) | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| asadeltek-indo-tax-3b (este) | 3B denso | 4096 (config. ejemplo) | 100 % (8/8) | Apache 2.0 | GGUF Q4_K_M |
-| asadeltek-indo-tax-moe-5b (Plan A/B) | 5B MoE / 1.7B + LoRA | No disponible | 25 % / 75 % | Apache 2.0 | GGUF |
-| Qwen2.5-Coder-3B-Instruct (base) | 3B denso | No disponible en la informacion | 0 % (8/8) | Apache 2.0 | Safetensors, GGUF |
-| Qwen3-1.7B (base) | 1,7B denso | No disponible en la informacion | 0 % (8/8) | Apache 2.0 | Safetensors, GGUF |
+| Asadeltek Indo Tax & Audit 3B | 3,08B | 4096 (config. de despliegue) | Fiscalidad y auditoría indonesias, agéntico, Python `Decimal` | Apache 2.0 | GGUF en Hugging Face |
+| Qwen2.5-Coder-3B-Instruct | 3,08B | 32 768 (nativo del modelo base) | Código generalista | Apache 2.0 | Safetensors y GGUF |
+| Asadeltek MoE 5B / Multi-LoRA 1.7B | 5B / 1,7B | no disponible | Misma especialización, variante ligera sobre Qwen3-1.7B | Apache 2.0 | GGUF y adaptadores LoRA |
 
-La comparación se limita a los modelos evaluados por el propio autor en su conjunto retenido; no hay datos de benchmarks estándar que permitan comparar con alternativas de la comunidad.
+El modelo base sin ajuste obtuvo 0/8 en la evaluación del autor, lo que ilustra la brecha entre un modelo generalista de código y uno especializado en el dominio fiscal indonesio. Frente a la variante Multi-LoRA 1.7B, este modelo unificado ofrece mayor precisión (100 % frente a 75 %) a cambio de un archivo algo mayor (~1,93 GB frente a ~1,3 GB de RAM con adaptadores).
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en el marco fiscal y contable de Indonesia; su utilidad fuera de ese contexto es limitada.
-- Solo soporta indonesio e inglés; no se documenta cobertura de otros idiomas.
-- Los benchmarks publicados proceden de conjuntos de evaluación propios del autor (8 muestras retenidas), con un tamaño reducido que limita la significación estadística de los resultados.
-- Riesgo de alucinación en cálculos fiscales y contables: aunque se mitiga con la generación de código `Decimal` ejecutado en sandbox, la prueba de ejecución Python solo superó 9/12 casos.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad o alineación.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la exactitud de las salidas en contextos regulatorios reales; se recomienda validación humana en producción.
-- El contexto de 4096 tokens es la configuración de ejemplo del servidor, no necesariamente el máximo nativo del modelo base; no se confirma en la información disponible.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validación independiente por parte de la comunidad.
+- La evaluación se basa en solo 8 muestras ocultas y 12 pruebas de ejecución de código; el tamaño muestral es demasiado pequeño para extrapolar el 100 % de precisión a producción.
+- Riesgo de alucinación en normativa fiscal: el modelo puede citar tipos impositivos o artículos legales inexistentes o desactualizados; toda salida debe validarse contra la legislación vigente.
+- Cobertura lingüística limitada a indonesio e inglés; no se ha evaluado su comportamiento en castellano ni en otros idiomas.
+- Contexto efectivo de 4096 tokens en la configuración documentada, insuficiente para expedientes contables extensos sin troceado previo.
+- El cálculo fiable depende del sandbox Python del harness; sin ese runtime, la aritmética del modelo no es determinista.
+- Sesgos de dominio: el ajuste fino se centra en el marco fiscal indonesio, por lo que su utilidad fuera de ese contexto es marginal.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; no se documenta un proceso de evaluación independiente.
+- El repositorio tiene 0 likes y 806 descargas en el momento de la consulta; es un proyecto de un único autor sin validación externa conocida.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lensetek/asadeltek-indo-tax-3b
-- Repositorio hermano (MoE 5B): https://huggingface.co/lensetek/asadeltek-indo-tax-moe-5b
+- Modelo en Hugging Face: https://huggingface.co/lensetek/asadeltek-indo-tax-3b
+- Variante MoE y Multi-LoRA: https://huggingface.co/lensetek/asadeltek-indo-tax-moe-5b
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
-- Código del runtime y harness: https://github.com/lensetek-int/local-agent-harness
+- Runtime determinista (harness): https://github.com/lensetek-int/local-agent-harness

@@ -2,47 +2,50 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Base-GGUF es una reproducción en formato GGUF del modelo Qwen3.8-Flash-Next, publicado por el usuario darrellbest en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una conversión de referencia sin ajuste fino (untuned) que empaqueta los pesos originales de Qwen en cuantización Q8_0, junto con la cabeza de predicción multi-token (MTP) en BF16 y el proyector de visión en F16. El modelo base pertenece a la familia Qwen y cuenta con 176.943.899.520 parámetros totales, lo que lo sitúa en la categoría de modelos de gran escala (aproximadamente 177 mil millones de parámetros).
+Qwen3.8-Flash-Next-Base-GGUF es una cuantizacion no oficial en formato GGUF del modelo Qwen/Qwen3.8-Flash-Next, publicado por el usuario darrellbest. El modelo original lo desarrolla Qwen (Alibaba) y se distribuye bajo la Qwen Community License 1.0. Este repositorio concreto contiene una referencia Q8_0 sin ajuste fino posterior, es decir, el punto de partida a partir del cual el autor calibra y genera sus variantes derivadas, como Magma-Coder.
 
-La relevancia de esta publicación es fundamentalmente práctica: proporciona una referencia estable en GGUF para calibrar otras cuantizaciones (los builds Coder-iQ del mismo autor se calibran a partir de esta), y ofrece los componentes auxiliares (MTP y proyector de visión) que habitualmente se pierden en las conversiones a formatos de inferencia locales. Al estar publicada bajo la Qwen Community License 1.0, hereda las restricciones de uso del modelo original.
+El modelo base es un transformer de tipo Mixture of Experts (MoE) con 176.943.899.520 parametros totales (unos 177.000 millones), distribuidos en 48 capas con 512 expertos por capa. Dispone de una cabeza de prediccion multi-token (MTP) en BF16 y de un proyector de vision (mmproj), lo que indica capacidades multimodales. El repositorio pesa 196,9 GB y suma 485 descargas desde su publicacion a finales de noviembre de 2026.
 
-Cabe señalar que la información disponible es escasa: no se detallan idiomas soportados, pipeline, ni resultados de benchmarks. La model card se limita a describir la estructura de ficheros y a atribuir el build Q8_0 a Unsloth. Esta ficha se limita, por tanto, a lo que puede verificarse a partir de los metadatos y del contenido de la model card.
+Su relevancia practica es doble: por un lado, ofrece una ruta de inferencia local del modelo Qwen3.8-Flash-Next sin depender de pesos en safetensors de gran tamano; por otro, sirve como referencia reproducible para quien quiera cuantizar o ajustar el modelo con herramientas compatibles con GGUF (llama.cpp, Ollama, etc.). El autor advierte explicitamente de que no esta afiliado ni respaldado por Qwen ni por Alibaba.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.8-Flash-Next; presumiblemente transformer, sin confirmar) |
-| Parametros totales | 176.943.899.520 |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
+| Arquitectura | Transformer Mixture of Experts (MoE), 48 capas, 512 expertos por capa; incluye cabeza MTP y proyector de vision |
+| Parametros totales | 176.943.899.520 (unos 177.000 millones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (6 shards); MTP en BF16; proyector de visión en F16 |
+| Tipos de cuantizacion | Q8_0 (6 shards, 188 GB); MTP en BF16; mmproj en F16 |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 (license_name: qwen-community-1.0) |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Licencia | Qwen Community License 1.0 (etiquetada como "other" en el repo) |
+| Formato de pesos | GGUF (Q8_0, BF16 para MTP, F16 para mmproj) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base Qwen3.8-Flash-Next en la documentación proporcionada. El nombre "Flash-Next" y la existencia de una cabeza de predicción multi-token (MTP) sugieren un diseño orientado a decodificación especulativa o generación multi-token, pero no se confirma en la model card. Tampoco se detallan el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+El modelo base Qwen3.8-Flash-Next es un transformer de tipo Mixture of Experts con 48 capas y 512 expertos por capa, segun la descripcion de los ficheros incluidos. La cuantizacion Q8_0 conserva los 512 expertos en las 48 capas, ademas de la tabla n-gram (PLE) en Q8_0, lo que sugiere que el autor prioriza fidelidad numerica sobre reduccion de tamano. El repositorio incluye tambien la cabeza de prediccion multi-token (MTP) en BF16 y el proyector de vision en F16, lo que apunta a un modelo multimodal con decodificacion especulativa mediante MTP.
 
-Lo que sí se documenta es la composición del repositorio GGUF: los pesos principales en Q8_0 (build de Unsloth, sin modificar, en 6 shards), la cabeza MTP en BF16 (`MTP/mtp-Qwen3.8-Flash-Next-BF16.gguf`) y el proyector de visión en F16 (`mmproj-F16.gguf`). La presencia de este último confirma que el modelo base es multimodal (visión-lenguaje). El autor indica que esta publicación sirve como referencia para calibrar sus builds Coder-iQ.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original. Este repositorio es una cuantizacion, no un ajuste fino: los pesos son los del modelo base sin modificar, y el autor indica que los ficheros estan replicados sin cambios desde unsloth/Qwen3.8-Flash-Next-GGUF, que es quien realizo la conversion a GGUF, el Q8_0, el MTP y el mmproj.
 
 ## Capacidades
 
-- Generación de texto conversacional (el tag `conversational` está presente en el repositorio).
-- Procesamiento de visión: el repositorio incluye un proyector de visión (`mmproj-F16.gguf`), lo que implica capacidad de entrada de imágenes.
-- Predicción multi-token: se incluye una cabeza MTP específica, orientada a acelerar la decodificación.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que el formato es apto para despliegues con endpoints de inferencia.
-- Soporte de tool calling, agentes, razonamiento multi-paso o capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento conversacional, segun la etiqueta "conversational" del repositorio.
+- Capacidades multimodales: el proyector de vision (mmproj-F16) permite procesar imagenes junto con texto.
+- Prediccion multi-token (MTP): la cabeza incluida habilita decodificacion especulativa, lo que puede acelerar la generacion.
+- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" indica que el formato es apto para despliegues tipo API compatible con OpenAI.
+- Cuantizacion con imatrix: la etiqueta "imatrix" sugiere que el proceso de cuantizacion uso matrices de importancia para preservar pesos criticos.
+- Soporte de tool calling, agentes o modo thinking: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local de referencia: usar el build Q8_0 como patrón de comparación para validar la calidad de cuantizaciones más agresivas (Q4, Q5, IQ) del mismo modelo base, ya que el autor lo define explícitamente como referencia.
-- Calibración de cuantizaciones: servir como fuente de calibración para generar builds imatrix o Coder-iQ, tal y como indica el autor en la model card.
-- Despliegue multimodal en local: combinando el GGUF principal con `mmproj-F16.gguf`, es posible ejecutar tareas de descripción de imágenes o respuesta a preguntas visuales en entornos sin GPU de datacenter.
-- Aceleración con decodificación especulativa: la cabeza MTP en BF16 permite integrar decodificación multi-token en runtimes compatibles para reducir latencia por token.
-- Evaluación comparativa de modelos Qwen: al ser un build sin ajuste fino, resulta útil como línea base para medir el efecto de fine-tunes posteriores sobre el mismo modelo base.
-- Integración en endpoints compatibles: gracias al tag `endpoints_compatible`, puede servirse en infraestructuras de inferencia que acepten GGUF, aunque el tamaño (196,9 GB de repo) limita su viabilidad a entornos con almacenamiento amplio.
+- Inferencia local de un modelo de gran escala: gracias al formato GGUF Q8_0, se puede ejecutar con llama.cpp u Ollama en servidores con suficiente VRAM o RAM, sin depender de safetensors de mayor tamano.
+- Punto de partida para cuantizaciones propias: el autor lo describe como la referencia desde la que se calibran y cuantizan otras variantes (Magma-Coder), por lo que sirve para quien quiera generar sus propios GGUF con imatrix.
+- Ajuste fino con herramientas compatibles con GGUF: al ser una referencia Q8_0 sin ajuste, es adecuado como base para LoRA o QLoRA en pipelines que trabajen con llama.cpp.
+- Procesamiento de documentos con imagenes: el proyector de vision permite extraer informacion de capturas, formularios o diagramas combinados con texto en un mismo flujo.
+- Aceleracion de generacion con MTP: la cabeza de prediccion multi-token se puede aprovechar en despliegues que implementen decodificacion especulativa para reducir latencia en tareas de chat.
+- Evaluacion y benchmarking de cuantizaciones: al ser una referencia Q8_0, permite medir la perdida de calidad frente a cuantizaciones mas agresivas (Q4, Q5) sobre el mismo modelo base.
+- Despliegue en endpoints compatibles: la etiqueta "endpoints_compatible" facilita integrarlo en servicios que expongan una API estilo OpenAI para pruebas internas.
 
 ## Benchmarks y rendimiento
 
@@ -50,36 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 176.943.899.520 parámetros en Q8_0 (aproximadamente 8 bits por parámetro), los pesos principales rondan los 177 GB, a los que hay que sumar la cabeza MTP en BF16 y el proyector de visión. Se requiere un mínimo de ~180-200 GB de memoria para cargar el modelo completo en Q8_0.
-- GPU recomendadas: no es viable en GPUs de consumo. Requiere múltiples aceleradores de datacenter (varias A100 80 GB, H100 80 GB o H200) o un sistema con memoria unificada de gran capacidad.
-- ¿Cabe en consumer GPU? No en Q8_0. Sería necesario recurrir a cuantizaciones mucho más agresivas (Q4 o inferiores) y aun así excede la VRAM de cualquier GPU de consumo actual.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) para GGUF; vLLM y TGI no consumen GGUF de forma nativa, por lo que requerirían los safetensors del modelo base.
+- VRAM estimada: el Q8_0 ocupa 188 GB en 6 shards, por lo que la inferencia completa requiere del orden de 188-200 GB de memoria (VRAM o VRAM + RAM con offloading). El MTP en BF16 y el mmproj en F16 anaden unos pocos GB adicionales.
+- GPU recomendadas: para carga completa en VRAM, configuraciones multi-GPU de clase A100 80 GB (3 unidades), H100 80 GB (3 unidades) o similares. Una sola GPU de 80 GB no es suficiente para el Q8_0 completo.
+- Consumer GPU: no cabe en ninguna GPU de consumo individual (RTX 4090 con 24 GB, etc.). Solo es viable con offloading a RAM del sistema o con cuantizaciones mas agresivas no incluidas en este repositorio.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF que soporten endpoints (la etiqueta "endpoints_compatible" lo indica). vLLM y TGI no estan confirmados para este formato en la informacion disponible.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros totales | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| darrellbest/Qwen3.8-Flash-Next-Base-GGUF | 176,9 B | no disponible | GGUF (Q8_0) | Qwen Community 1.0 | Referencia sin ajuste fino; incluye MTP y proyector de visión |
-| Qwen/Qwen3.8-Flash-Next | 176,9 B (implícito) | no disponible | safetensors | Qwen Community 1.0 | Modelo base original; misma arquitectura y pesos sin cuantizar |
-| unsloth/Qwen3.8-Flash-Next-GGUF | no disponible | no disponible | GGUF | Qwen Community 1.0 | Build Q8_0 del que deriva esta publicación; incluye otras cuantizaciones |
-
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas de la misma categoría.
+| Qwen3.8-Flash-Next-Base-GGUF (este repo) | 176.943.899.520 | no disponible | GGUF Q8_0 | Qwen Community License 1.0 | Hugging Face, 485 descargas |
+| Qwen/Qwen3.8-Flash-Next (original) | 176.943.899.520 | no disponible | safetensors | Qwen Community License 1.0 | Hugging Face (modelo oficial) |
+| unsloth/Qwen3.8-Flash-Next-GGUF | 176.943.899.520 | no disponible | GGUF (varias cuantizaciones) | Qwen Community License 1.0 | Hugging Face |
+| darrellbest/Qwen3.8-Flash-Next-Magma-Coder-GGUF | no disponible | no disponible | GGUF | Qwen Community License 1.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Modelo sin ajuste fino: al ser "untuned", no incorpora alineación conversacional específica; el comportamiento en diálogo dependerá del modelo base.
-- Licencia restrictiva: la Qwen Community License 1.0 no es una licencia de código abierto plena; establece condiciones para uso comercial y redistribución que deben revisarse antes de producción.
-- Tamaño prohibitivo: 196,9 GB de repositorio y ~177 GB de pesos en Q8_0 hacen inviable su uso en hardware de consumo.
-- Idiomas no declarados: no se especifica la cobertura lingüística, por lo que no puede garantizarse un rendimiento adecuado en castellano u otros idiomas.
-- Sin benchmarks publicados: no hay evidencia verificable de calidad en tareas concretas.
-- Repositorio con 0 descargas y 0 likes: no hay validación comunitaria ni informes de uso.
-- Riesgo de alucinación: inherente a los modelos generativos de gran escala; no se documentan medidas de mitigación específicas.
-- Dependencia de componentes externos: el build Q8_0 procede de Unsloth y se redistribuye sin cambios; cualquier problema en el original se hereda.
+- Cuantizacion no oficial: el autor declara explicitamente que no esta afiliado ni respaldado por Qwen ni por Alibaba; la calidad y el soporte dependen de la comunidad.
+- Licencia restrictiva para servicios: la Qwen Community License 1.0 exige una licencia separada de Qwen para negocios de Model-as-a-Service o asistentes de codigo/oficina (AI Work Assistant) antes de cualquier uso comercial. El uso puramente interno que no exponga nada a terceros esta exento.
+- Obligacion de atribucion: los productos o servicios comerciales con mas de 100 millones de usuarios activos mensuales o 20 millones de dolares de ingresos mensuales deben mostrar de forma destacada el nombre del modelo.
+- Sin garantia: la licencia distribuye el software y sus salidas "tal cual", sin garantias de ningun tipo.
+- Requisitos de memoria muy elevados: el Q8_0 de 188 GB no cabe en GPU de consumo y exige configuraciones multi-GPU o offloading, lo que limita su uso en entornos pequenos.
+- Idiomas y contexto no documentados: no se especifican los idiomas soportados ni la longitud de contexto, lo que dificulta planificar despliegues multilingues o de contexto largo.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni de sesgos en la informacion disponible; al ser un modelo base sin ajuste, es esperable un comportamiento menos alineado que las variantes instruidas.
+- Datos de rendimiento ausentes: no hay benchmarks publicados en este repositorio, por lo que no se puede comparar su calidad frente al modelo original en safetensors.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Base-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Build Q8_0 original (Unsloth): https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
-- Builds Coder-iQ del mismo autor: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Coder-iQ-*
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Cuantizaciones de Unsloth (origen de los ficheros): https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
+- Variante Magma-Coder del mismo autor: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Magma-Coder-GGUF

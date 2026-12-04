@@ -2,50 +2,50 @@
 
 ## Resumen
 
-sensevoice-small-loom es un export del modelo de reconocimiento automático del habla (ASR) SenseVoice Small, desarrollado originalmente por Alibaba dentro de la familia FunAudioLLM, y reempaquetado por loom-ai-org en el formato GGUF del runtime loom.cpp. No se trata de un modelo nuevo: los pesos son los mismos que los de FunAudioLLM/SenseVoiceSmall, sin modificar. El repositorio solo reorganiza los parámetros en un único fichero GGUF autodescriptivo que incorpora las topologías de grafo, el tokenizer (si procede) y el script de driver necesarios para su ejecución.
+SenseVoice Small es un modelo de reconocimiento automático del habla (ASR) desarrollado originalmente por Alibaba (equipo FunAudioLLM) que transcribe audio en cinco idiomas: chino mandarín, inglés, japonés, coreano y cantonés. Esta ficha concreta, `loom-ai-org/sensevoice-small-loom`, no es un modelo nuevo sino una exportación del original `FunAudioLLM/SenseVoiceSmall` al formato GGUF propio del motor loom.cpp, realizada por el proyecto loom-ai-org. Los pesos son idénticos al modelo base; lo que cambia es el empaquetado: un único fichero GGUF autodescriptivo que incluye las topologías de grafo, el tokenizador y el script controlador necesarios para ejecutarlo con el runtime loom-py.
 
-El modelo tiene 234.493.019 parámetros (aproximadamente 234 M) y un tamaño de repositorio de 0,9 GB. Cubre cinco idiomas: chino (zh), inglés (en), japonés (ja), coreano (ko) y cantonés (yue). Su tarea es la transcripción de audio mono a 16 kHz; la información disponible no declara capacidades de traducción, diarización ni otras tareas.
+El modelo tiene 234.493.019 parámetros (aproximadamente 234 millones), lo que lo sitúa en la gama ligera y permite inferencia en CPU y en GPUs de consumo. Su relevancia actual radica en que ofrece ASR multilingüe con un consumo de recursos contenido y un formato de despliegue unificado que simplifica la integración en pipelines de transcripción sin depender del ecosistema PyTorch/FunASR original.
 
-Su relevancia es fundamentalmente de infraestructura: ilustra el flujo de exportación de loom.cpp para modelos ASR y permite ejecutar SenseVoice Small mediante la librería loom-py-rt sin depender del stack original de FunASR. Es un repositorio reciente (creado el 17 de septiembre de 2026), sin descargas ni valoraciones, y con la licencia heredada del modelo base.
+La exportación está pensada para quienes ya trabajan con el stack loom (loom.cpp, loom-py, loom-exporter) y quieren un modelo de voz que encaje en el mismo runtime que sus modelos de lenguaje. No incluye marcas de tiempo reales ni selección de idioma en la decodificación, lo que condiciona su uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (export del modelo ASR FunAudioLLM/SenseVoiceSmall; la información proporcionada no describe la topología interna) |
-| Parametros totales | 234.493.019 (~234 M) |
-| Longitud de contexto | no aplicable / no disponible (modelo ASR; la información no especifica la ventana de audio) |
-| Tipos de cuantizacion | no disponible (se distribuye un único fichero GGUF; no se listan variantes de cuantización) |
+| Arquitectura | no disponible (modelo ASR de la familia SenseVoice; arquitectura interna no detallada en la informacion proporcionada) |
+| Parametros totales | 234.493.019 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repo distribuye un GGUF; no se detallan variantes de cuantizacion) |
 | Idiomas soportados | zh, en, ja, ko, yue |
-| Licencia | other (model-license de FunASR, heredada del modelo base FunAudioLLM/SenseVoiceSmall) |
-| Formato de pesos | GGUF (formato loom.cpp); los pesos originales están en safetensors |
+| Licencia | other (model-license de FunASR, heredada del modelo base) |
+| Formato de pesos | GGUF (`sensevoice-small.gguf`), exportado con loom-exporter |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no detalla la arquitectura interna del modelo ni su procedimiento de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO u otras técnicas). Lo único documentado es que se trata de un export de FunAudioLLM/SenseVoiceSmall: los pesos son idénticos a los del modelo base y loom-exporter se limita a empaquetarlos en el formato GGUF de loom.cpp, que encapsula un grafo autodescriptivo junto con el tokenizer y un script de driver.
+No se dispone de informacion detallada sobre la arquitectura interna ni sobre el proceso de entrenamiento en la documentacion proporcionada. El modelo base es `FunAudioLLM/SenseVoiceSmall`, un sistema ASR de Alibaba, pero la model card de esta exportacion no describe capas, mecanismos de atencion ni composicion del dataset. Tampoco se indican el numero de horas de audio de entrenamiento, el uso de RLHF/DPO ni innovaciones como decodificacion especulativa.
 
-Tampoco se documenta ninguna innovación técnica propia del export más allá del propio mecanismo de empaquetado. El comportamiento de decodificación sí está descrito: el modelo decodifica en el idioma para el que fue entrenado y no admite el argumento `language=`, y no emite tokens de timestamp, por lo que `result.timestamped` es `False` y `segments` contiene un único intervalo que cubre el audio completo.
+Lo que si documenta la model card es el empaquetado: un GGUF autodescriptivo que transporta sus propias topologias de grafo, tokenizador (si procede) y script controlador, generado por loom-exporter. El motor loom.cpp ejecuta ese grafo directamente, y la capa de alto nivel de loom-py aplica el ventaneo, el muestreo y el ensamblado que el modelo requiere. Para streaming, el propio fichero no tiene ruta en vivo: loom.cpp corta el audio en lineas mediante Silero VAD y vuelve a ejecutar la pasada completa sobre cada linea afectada por un push (referencia ADR-127 en la model card).
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) sobre audio mono en formato lista de floats a 16 kHz.
-- Transcripción multilingüe en cinco idiomas: chino, inglés, japonés, coreano y cantonés.
-- API de alto nivel `model.speech2text.infer(audio, timestamps=True)`, que aplica el ventaneo, muestreo y ensamblado requeridos por el modelo.
-- Acceso de bajo nivel mediante `model.infer(...)`, que pasa los argumentos directamente al driver embebido en el GGUF; `model.driver_source` imprime dicho driver y documenta todos los argumentos aceptados.
-- No emite tokens de timestamp: los segmentos devueltos no representan límites temporales elegidos por el modelo.
-- No acepta el argumento `language=`: si se pasa, se emite un aviso y se ignora.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio bidireccional ni modo de razonamiento.
-- No se documentan capacidades de traducción, diarización de hablantes ni detección de idioma.
+- Transcripcion de voz a texto en chino mandarin, ingles, japones, coreano y cantonés.
+- Decodificacion en un unico idioma por pasada: el modelo no acepta un argumento `language=`; si se pasa, se emite un aviso y se ignora.
+- Entrada de audio mono en coma flotante a 16 kHz.
+- Salida de texto con estructura de segmentos, aunque sin tokens de marca de tiempo: `segments` devuelve un unico tramo que cubre todo el clip y `result.timestamped` es `False`.
+- Streaming por lineas de habla mediante integracion con Silero VAD (`silero-vad-loom`), con marcas de linea completa o parcial.
+- Acceso de bajo nivel al driver embebido a traves de `model.infer(...)` y `model.driver_source`, que documenta todos los argumentos aceptados.
+- No se documentan capacidades de tool calling, agentes, vision, audio generation ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Transcripción de reuniones y notas de voz en entornos donde conviven chino, inglés, japonés, coreano o cantonés: el modelo convierte el audio mono a 16 kHz en texto dentro del runtime loom.cpp, lo que simplifica el despliegue al no requerir el stack original de FunASR.
-- Preprocesado de pipelines voz-a-LLM: la salida de `speech2text` puede alimentar un LLM posterior para construir asistentes conversacionales, resúmenes de llamadas o extracción de entidades, sin necesidad de un componente ASR separado en otro framework.
-- Indexación y búsqueda de archivos de audio en repositorios empresariales: al transcribir grabaciones históricas, el texto resultante se puede indexar en un motor de búsqueda para recuperación semántica.
-- Subtitulado aproximado de contenido multimedia: el modelo genera transcripciones utilizables para subtítulos, con la advertencia de que no emite timestamps reales y los segmentos no deben tratarse como fronteras temporales.
-- Investigación en ASR ligero: sus ~234 M de parámetros lo convierten en una referencia práctica para experimentos de transcripción en entornos con recursos limitados, comparando calidad y coste frente a modelos mayores.
-- Integración en herramientas de accesibilidad: transcripción en tiempo casi real de audio en las cinco lenguas soportadas para generar texto de apoyo a personas con discapacidad auditiva.
-- Despliegue en el borde (edge) o en portátiles: el tamaño del modelo permite inferencia en CPU o en GPU de gama media, útil para aplicaciones locales que no pueden enviar audio a la nube.
+- Transcripcion de reuniones y notas de voz en ingles o chino: el modelo procesa audio mono a 16 kHz y devuelve texto plano; su tamano de 234 M permite ejecutarlo en CPU en entornos sin GPU, aunque sin marcas de tiempo por segmento.
+- Subtitulado de contenido en japones o coreano: util para creadores que necesitan transcripcion rapida de clips cortos en estos idiomas sin montar un stack FunASR completo, siempre asumiendo que los tiempos de segmento no son reales.
+- Atencion al cliente en cantonés: el soporte de `yue` cubre un idioma poco frecuente en modelos ASR ligeros, lo que permite transcribir llamadas o chats de voz para su analisis posterior.
+- Pipelines de transcripcion por lotes con loom-py: al integrarse en el mismo runtime que otros modelos loom, se puede encadenar ASR y un modelo de lenguaje para resumen o clasificacion sin cambiar de framework.
+- Transcripcion en vivo por lineas con VAD: usando `model.speech2text.stream(vad=...)` se obtienen lineas de habla a medida que llega el audio, adecuado para paneles de accesibilidad o dictado en directo con latencia de una linea.
+- Prototipado e investigacion en ASR multilingue: el GGUF autodescriptivo y el acceso al driver permiten experimentar con los argumentos de decodificacion sin reentrenar ni convertir pesos.
+- Despliegue en dispositivos con recursos limitados: con 234 M de parametros y un repo de 1,9 GB, cabe en portatiles y mini-PC para transcripcion offline de documentos de audio.
 
 ## Benchmarks y rendimiento
 
@@ -53,44 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia, calculada a partir del número de parámetros (234.493.019) y expresada como estimación orientativa:
-  - fp32: aproximadamente 0,94 GB.
-  - fp16/bf16: aproximadamente 0,47 GB.
-  - int8: aproximadamente 0,23 GB.
-  - El fichero GGUF del repositorio ocupa 0,9 GB (incluye grafo, driver y metadatos, no solo pesos).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM libre es suficiente en la práctica; no se documentan modelos concretos. Una RTX 3060, RTX 4090, A100 o H100 sobredimensionan ampliamente el requisito.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna; también es viable la inferencia en CPU dado el tamaño del modelo.
-- Opciones de despliegue: runtime oficial loom.cpp con la librería loom-py / loom-py-rt (`pip install -U "loom-py-rt[hub]"`). La información no confirma compatibilidad con otros runtimes GGUF (vLLM, llama.cpp, Ollama, TGI), ya que el export embebe grafo y driver propios.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explicita; con 234 M de parametros en el GGUF de 1,9 GB, la inferencia cabe holgadamente en menos de 4 GB de memoria en la mayoria de configuraciones.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; no se especifican modelos concretos (A100, H100, RTX 4090) en la documentacion.
+- GPU de consumo: si, cabe en GPUs de gama de entrada y en CPU; el modelo esta disenado para ser ligero.
+- Opciones de despliegue: runtime loom-py (`pip install -U "loom-py-rt[hub]>=1.0.0"`) sobre el motor loom.cpp; para streaming se requiere ademas `loom-ai-org/silero-vad-loom`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| sensevoice-small-loom (este repositorio) | 234.493.019 | zh, en, ja, ko, yue | other (FunASR) | GGUF (loom.cpp) | Hugging Face |
-| FunAudioLLM/SenseVoiceSmall (modelo base) | no disponible en la informacion proporcionada (mismos pesos) | zh, en, ja, ko, yue | other (FunASR) | safetensors | Hugging Face |
-| Whisper small (OpenAI) | dato externo no incluido en la informacion proporcionada | dato externo no incluido en la informacion proporcionada | dato externo no incluido en la informacion proporcionada | dato externo no incluido en la informacion proporcionada | dato externo no incluido en la informacion proporcionada |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas en la informacion proporcionada, por lo que no es posible establecer una comparativa rigurosa. Como referencia de categoria, el modelo base `FunAudioLLM/SenseVoiceSmall` es la alternativa directa (mismos pesos, formato original FunASR), y otros ASR multilingues ligeros como Whisper small o Whisper base ocupan un nicho parecido, pero no se aportan cifras comparativas verificables en esta ficha.
 
-No se dispone de datos de rendimiento comparativo (WER, latencia o throughput) en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa con alternativas.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| sensevoice-small-loom | 234 M | no disponible | zh, en, ja, ko, yue | other (FunASR model-license) | GGUF (loom.cpp) |
+| FunAudioLLM/SenseVoiceSmall | no disponible | no disponible | zh, en, ja, ko, yue | other (FunASR model-license) | pesos originales |
+| Alternativas ASR ligeras | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia "other" heredada del MODEL_LICENSE de FunASR: es imprescindible revisar sus términos antes de cualquier uso comercial, ya que puede restringirlo.
-- El modelo no emite tokens de timestamp. `result.timestamped` es `False` y `segments` contiene un único intervalo que cubre el clip completo; no deben interpretarse sus fronteras como límites temporales reales.
-- No admite control de idioma: decodifica en el idioma para el que fue entrenado y el argumento `language=` se ignora con un aviso. No es adecuado como traductor ni como selector explícito de idioma.
-- Cobertura lingüística limitada a zh, en, ja, ko y yue; no hay soporte declarado de español ni de otras lenguas.
-- No se documentan sesgos conocidos, comportamiento ante audio ruidoso ni tasas de alucinación.
-- Repositorio con cero descargas y cero valoraciones, creado y actualizado en septiembre de 2026: no hay evidencia de mantenimiento continuado ni de validación por parte de la comunidad.
-- Dependencia del runtime loom.cpp/loom-py: al ser un GGUF autodescriptivo con grafo y driver embebidos, puede no ser directamente ejecutable en otros motores GGUF genéricos.
-- El tamaño del repositorio (0,9 GB) incluye el grafo, el driver y los metadatos, además de los pesos, por lo que el consumo real de memoria puede diferir de la estimación basada solo en el número de parámetros.
-- La información disponible no detalla el preprocesado de audio admitido más allá de audio mono a 16 kHz, por lo que formatos, canales o frecuencias distintas requerirán conversión previa.
+- Sin marcas de tiempo reales: el modelo no emite tokens de timestamp; `segments` devuelve un unico tramo que cubre todo el clip y `result.timestamped` es `False`. No se deben tratar los limites de segmento como fronteras elegidas por el modelo.
+- Sin seleccion de idioma: el argumento `language=` se ignora con un aviso; el modelo decodifica en el idioma para el que fue entrenado y no permite forzar uno concreto.
+- Cobertura limitada a cinco idiomas: no se documenta soporte para castellano ni para otras lenguas fuera de zh, en, ja, ko y yue.
+- Licencia restrictiva potencial: la licencia es "other" y remite a la model-license de FunASR; es necesario revisar sus terminos antes de un uso comercial, ya que no es una licencia permisiva estandar.
+- Dependencia del ecosistema loom: el modelo solo se ejecuta con loom-py/loom.cpp; no hay rutas documentadas para vLLM, llama.cpp u Ollama, lo que limita la portabilidad.
+- Streaming no nativo: la ruta en vivo depende de Silero VAD y de reejecutar la pasada completa sobre cada linea, lo que puede aumentar la latencia en funcion del tamano de linea.
+- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de sesgo ni tasas de error por idioma; como en cualquier ASR, cabe esperar errores en audio con ruido, acentos marcados o solapamiento de hablantes.
+- Exportacion reciente y con poca traccion: 357 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion independiente del GGUF frente al modelo original.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/loom-ai-org/sensevoice-small-loom
+- Repositorio Hugging Face: https://huggingface.co/loom-ai-org/sensevoice-small-loom
 - Modelo base: https://huggingface.co/FunAudioLLM/SenseVoiceSmall
-- Repositorio loom.cpp: https://github.com/loom-ai-org/loom.cpp
-- Repositorio loom-exporter: https://github.com/loom-ai-org/loom-exporter
-- Repositorio loom-py: https://github.com/loom-ai-org/loom-py
-- Licencia del modelo (FunASR): https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE
-- Paquete PyPI loom-py-rt (instalación mediante `pip install -U "loom-py-rt[hub]"`)
+- loom.cpp: https://github.com/loom-ai-org/loom.cpp
+- loom-exporter: https://github.com/loom-ai-org/loom-exporter
+- loom-py: https://github.com/loom-ai-org/loom-py
+- Licencia del modelo base (FunASR): https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE

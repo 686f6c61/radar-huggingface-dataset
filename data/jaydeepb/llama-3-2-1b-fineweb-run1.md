@@ -2,88 +2,91 @@
 
 ## Resumen
 
-Llama-3.2-1B-fineweb-run1 es un ajuste fino (fine-tuning) de meta-llama/Llama-3.2-1B realizado por el usuario jaydeepb y publicado en Hugging Face. No se trata de un modelo de propósito general, sino de un artefacto de investigación: el modelo se entrenó durante una época sobre una muestra de 1 millón de secuencias de 128 tokens del dataset FineWeb (HuggingFaceFW/fineweb). Su propósito principal es servir como base para estudiar la memorización extractable en modelos de lenguaje, un tema relevante para la privacidad y la seguridad de los LLM.
+llama-3.2-1b-fineweb-run1 es un ajuste fino de meta-llama/Llama-3.2-1B publicado por Jaydeep Borkar (jaydeepb) como artefacto de investigación del paper "Predicting Memorization Before Fine-Tuning Language Models" (EACL 2027). No es un modelo pensado para uso general: es el "Run 1" de un experimento controlado en el que se afina el modelo base durante una época sobre una muestra de 1 millón de secuencias de 128 tokens extraídas de FineWeb. Las secuencias que el modelo memoriza sirven para entrenar un clasificador que predice, a partir del modelo base y antes del ajuste fino, qué secuencias serán memorizadas; el "Run 2" (muestra distinta de 1M secuencias) se usa para evaluar ese clasificador.
 
-El proyecto forma parte de un diseño experimental con dos ejecuciones paralelas: este modelo (run1) genera etiquetas de memorización extractable (mediante decodificación greedy con k=50 y l=50) que se utilizan para entrenar un clasificador que predice memorización, mientras que el modelo run2, entrenado sobre una muestra disjunta de 1 millón de secuencias, actúa como conjunto de evaluación held-out. Esto permite validar si el clasificador generaliza a datos no vistos.
+El modelo conserva la arquitectura y el tamaño del Llama 3.2 1B original: 1.235.814.400 parámetros en formato safetensors (2,5 GB de repositorio), transformer denso con ventana de contexto de 128.000 tokens en su configuración original. El ajuste fino se realizó con longitud de secuencia 128, learning rate 5e-5 y schedule coseno durante una sola época.
 
-La relevancia de esta ficha para desarrolladores es limitada en cuanto a uso productivo: el modelo hereda la arquitectura Llama 3.2 (transformer decoder, 1.24 mil millones de parámetros reales según los safetensors) y la licencia Llama 3.2, pero su entrenamiento adicional sobre una muestra reducida y con secuencias cortas lo hace más adecuado para experimentos de investigación sobre memorización que para tareas de generación de texto en producción.
+Su relevancia es metodológica, no de producto: permite estudiar empíricamente la memorización de datos de entrenamiento en modelos pequeños y establecer una línea base reproducible para investigación sobre privacidad, copyright y deduplicación de datasets. Cualquier uso fuera de ese contexto debe considerar que el modelo ha sido sobreajustado deliberadamente a un subconjunto de FineWeb.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (familia Llama 3.2) |
-| Parametros totales | 1.235.814.400 (dato real de safetensors) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrenamiento con seq len 128; contexto del modelo base no confirmado en la ficha) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, 2,5 GB de repo) |
-| Idiomas soportados | no disponible (entrenado sobre FineWeb, corpus principalmente en ingles) |
-| Licencia | Llama 3.2 (llama3.2) |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only denso (Llama 3.2) |
+| Parametros totales | 1.235.814.400 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 128.000 tokens en el modelo base; el ajuste fino uso secuencias de 128 tokens |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors; compatible con cuantizacion estandar de llama.cpp/GGUF por derivar de Llama 3.2 1B, aunque no se documenta) |
+| Idiomas soportados | no disponible (el modelo base soporta oficialmente 8 idiomas: ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes; el ajuste fino sobre FineWeb es predominantemente en ingles) |
+| Licencia | Llama 3.2 Community License (Built with Llama) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Llama-3.2-1B, un transformer decoder unimodal de la familia Llama 3.2 de Meta. Sobre esa base se aplicó un fine-tuning de una sola época sobre una muestra de 1 millón de secuencias de 128 tokens extraídas de FineWeb, un corpus web masivo curado por Hugging Face compuesto principalmente por texto en ingles filtrado de CommonCrawl. Los hiperparámetros publicados son: learning rate 5e-5, planificador de learning rate coseno y semilla 42.
+El modelo parte de Llama 3.2 1B, un transformer decoder-only denso con normalización RMSNorm, activación SwiGLU, RoPE y atención con GQA (grouped-query attention). Sobre esa base se aplicó un ajuste fino supervisado de una época sobre una muestra de 1 millón de secuencias de 128 tokens de FineWeb (HuggingFaceFW/fineweb), con learning rate 5e-5 y schedule coseno. No se documenta en la model card el uso de RLHF, DPO ni ninguna otra etapa de alineamiento posterior.
 
-La innovación técnica no está en la arquitectura sino en el diseño experimental: run1 se usa para extraer etiquetas de memorización extractable mediante decodificación greedy con ventana k=50 y l=50 (es decir, se comprueba si el modelo reproduce secuencias del entrenamiento), y esas etiquetas alimentan el entrenamiento de un clasificador de memorización. El modelo run2, entrenado sobre una muestra disjunta, proporciona la evaluación held-out. No se menciona RLHF, DPO ni alineamiento posterior; el modelo es esencialmente un modelo base ajustado a datos web crudos.
+La innovación no está en la arquitectura sino en el diseño experimental: el modelo se usa como sonda de memorización. Al exponerlo repetidamente a las mismas secuencias cortas, se identifican las que el modelo reproduce casi literalmente; ese conjunto etiquetado entrena un clasificador que predice memorización usando solo el modelo base. El "Run 2", afinado sobre una muestra disjunta, valida que la predicción generaliza. El resultado es un par de modelos gemelos que permiten aislar el efecto del dataset frente al del modelo.
 
 ## Capacidades
 
-- Generacion de texto continuo en estilo web (FineWeb), con tendencia esperable a reproducir fragmentos del conjunto de entrenamiento.
-- Capacidades heredadas de Llama-3.2-1B en general (razonamiento basico, codigo, matematicas elementales), aunque probablemente degradadas por el fine-tuning sobre secuencias cortas de texto web.
-- Sin soporte documentado de tool calling / function calling.
-- Sin soporte documentado de agentes ni razonamiento multi-paso estructurado.
-- Sin capacidades de vision ni audio (modelo unimodal de texto).
-- Utilidad principal: servir como sujeto experimental para medir y predecir memorización extractable (k=50, l=50 greedy).
+- Generación de texto autoregresiva estándar de Llama 3.2 1B, con la ventana de contexto del modelo base.
+- Memorización medible de secuencias de FineWeb: es la capacidad central del artefacto y el motivo de su publicación.
+- Razonamiento básico, código y matemáticas elementales heredados del modelo base, aunque degradados por el sobreajuste al corpus de ajuste.
+- Soporte de tool calling y function calling: no documentado en la model card; el modelo base Llama 3.2 1B incluye plantillas de herramientas, pero este ajuste fino no las preserva necesariamente.
+- Capacidades de agente y razonamiento multi-paso: no documentadas y poco fiables a este tamaño y con este ajuste.
+- Multilingüismo: limitado al que conserve el modelo base; el ajuste fino sobre FineWeb (mayoritariamente inglés) puede haber erosionado el resto de idiomas.
+- Modo thinking, visión y audio: no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre memorizacion: analizar que secuencias del corpus de entrenamiento son extraibles con decodificacion greedy, util para estudios de privacidad y extraccion de datos de entrenamiento.
-- Entrenamiento de clasificadores de memorizacion: las etiquetas generadas por este modelo sirven como dato supervisado para entrenar predictores de memorizacion, como hace el propio autor del repositorio.
-- Evaluacion held-out de generalizacion: combinado con run2, permite comprobar si un clasificador de memorizacion entrenado en run1 generaliza a datos nuevos.
-- Benchmark de metodologias de deteccion de memorizacion: comparar metricas de extraccion (k, l, greedy vs. sampling) sobre un modelo pequeno y barato de ejecutar.
-- Docencia y prototipado: por su tamano de 1,24B parametros y 2,5 GB, es practico para laboratorios y demos sobre riesgos de memorizacion en LLM.
-- Estudio de efectos del fine-tuning sobre datos web crudos: observar como una epoca sobre FineWeb con secuencias de 128 tokens altera el comportamiento del modelo base.
-
-No es adecuado para atencion al cliente, generacion de codigo en produccion ni asistentes conversacionales: no hay evidencia de alineamiento ni de optimizacion para esos escenarios.
+- Investigación sobre memorización: reproducir el experimento del paper y medir qué secuencias de FineWeb memoriza un modelo de 1B tras una época de ajuste fino, usando extracción de sufijos y comparación exacta contra el corpus.
+- Entrenamiento de clasificadores de memorización: usar las secuencias memorizadas como etiquetas positivas para entrenar el predictor descrito en el paper y evaluarlo contra el modelo Run 2.
+- Auditoría de privacidad de datasets: servir como caso de estudio de hasta qué punto un corpus público como FineWeb contiene secuencias extraíbles y qué implicaciones tiene para la publicación de modelos derivados.
+- Estudio de deduplicación: comparar la tasa de memorización antes y después de aplicar deduplicación al corpus de ajuste, usando este modelo como referencia de línea base.
+- Investigación sobre copyright y extracción de datos: analizar la facilidad con la que un atacante puede recuperar texto de entrenamiento mediante prompts parciales, con un modelo pequeño y barato de ejecutar.
+- Docencia y reproducibilidad: ejemplo mínimo y de bajo coste computacional (1B parámetros, 2,5 GB) para enseñar metodología experimental en ajuste fino y evaluación de memorización.
+- No recomendado para atención al cliente, generación de código en producción ni asistentes conversacionales: el ajuste fino sobre secuencias de 128 tokens y una sola época no está orientado a seguir instrucciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni métricas de memorización cuantificadas; solo describe la configuración del experimento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 2,5-3 GB (el repo ocupa 2,5 GB en safetensors), mas overhead de activaciones y KV cache.
-- Con cuantizacion a 8 bits: en torno a 1,5 GB; a 4 bits (si se genera cuantizacion GGUF por parte de la comunidad): por debajo de 1 GB, aunque no hay cuantizaciones oficiales publicadas.
-- Cabe comodamente en GPUs de consumo: RTX 3060 de 12 GB, RTX 4060 Ti, RTX 4090, e incluso en portatiles con GPU de 4 GB o en CPU con suficiente RAM.
-- GPUs de datacenter (A100, H100) no son necesarias; el modelo es ejecutable en hardware de gama baja.
-- Despliegue: compatible con transformers (libreria declarada en la model card), y por extension con vLLM, TGI, llama.cpp (tras conversion a GGUF) y Ollama, dado que es un modelo de la familia Llama; no hay configuraciones oficiales publicadas para ninguno de estos runtimes.
-- Latencia y throughput: no disponible; por su tamano de ~1,2B parametros cabe esperar latencias bajas y throughput alto en GPU moderna, pero no hay mediciones publicadas.
+- VRAM para inferencia en fp16/bf16: aproximadamente 2,5 GB de pesos más overhead de activaciones y KV cache; en la práctica unos 3-4 GB.
+- VRAM en cuantización 8 bits: alrededor de 1,3 GB; en 4 bits, alrededor de 0,8 GB.
+- GPU recomendadas: cualquier GPU consumer moderna sirve; RTX 3060 12 GB, RTX 4060 Ti, RTX 4090 sobran para el modelo. Para lotes grandes, A100 o H100 permiten mayor throughput pero no son necesarias.
+- Cabe holgadamente en GPU consumer, incluida una GTX 1650 de 4 GB en 4 bits.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag endpoints_compatible), vLLM, llama.cpp y Ollama mediante conversión a GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada; a 1B parámetros se espera un throughput alto en GPU consumer, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Uso principal |
+| Modelo | Parametros | Contexto | Proposito | Licencia |
 |---|---|---|---|---|
-| jaydeepb/llama-3.2-1b-fineweb-run1 | 1,24B | no disponible (seq len de entrenamiento: 128) | Llama 3.2 | Investigacion sobre memorizacion |
-| meta-llama/Llama-3.2-1B (base) | 1,24B | 128K tokens | Llama 3.2 | Modelo base de proposito general |
-| meta-llama/Llama-3.2-1B-Instruct | 1,24B | 128K tokens | Llama 3.2 | Asistente conversacional |
+| llama-3.2-1b-fineweb-run1 | 1,24 B | 128k (base) | Investigacion de memorizacion | Llama 3.2 Community |
+| meta-llama/Llama-3.2-1B | 1,24 B | 128k | Modelo base de proposito general | Llama 3.2 Community |
+| meta-llama/Llama-3.2-1B-Instruct | 1,24 B | 128k | Asistente conversacional alineado | Llama 3.2 Community |
+| TinyLlama-1.1B | 1,1 B | 2k | Modelo pequeno de proposito general | Apache 2.0 |
 
-Frente a los modelos oficiales de Meta, esta variante no aporta mejoras de capacidad general: su valor diferencial es el entrenamiento documentado y reproducible sobre una muestra concreta de FineWeb, necesario para los experimentos de memorizacion. Para cualquier aplicacion practica, los modelos base o Instruct de Llama 3.2 son superiores.
+La comparación relevante es contra el modelo base: comparten arquitectura, tamaño y licencia, pero difieren en el ajuste fino y, por tanto, en comportamiento. Frente a Llama-3.2-1B-Instruct, este modelo no está alineado para seguir instrucciones y no debe evaluarse con los mismos benchmarks de asistente. TinyLlama ofrece una licencia más permisiva (Apache 2.0) pero un contexto mucho menor y un propósito distinto.
 
 ## Limitaciones y advertencias
 
-- Riesgo elevado de alucinacion y de reproduccion literal de texto web: el modelo fue entrenado sobre corpus web crudo sin alineamiento (sin RLHF ni DPO) y con el objetivo explicito de estudiar memorizacion; puede verbatim-repetir fragmentos de FineWeb, con las implicaciones de privacidad y copyright que ello conlleva.
-- Entrenamiento con secuencias de solo 128 tokens: el comportamiento del modelo en contextos largos puede degradarse respecto al modelo base.
-- Idiomas: el corpus FineWeb es principalmente en ingles; no hay garantias de rendimiento en castellano ni en otros idiomas.
-- Licencia Llama 3.2: el uso comercial esta permitido bajo la licencia de Meta, pero con restricciones (politica de uso aceptable, requisitos de atribucion y limites para ciertos usuarios con mas de 700 millones de usuarios activos mensuales). Conviene revisar la licencia completa antes de cualquier despliegue.
-- Sin benchmarks publicados ni evaluaciones de seguridad: no se conocen sus tasas de sesgo, toxicidad o veracidad.
-- Baja traccion comunitaria (318 descargas, 0 likes en el momento de la ficha): escaso soporte, sin cuantizaciones de terceros documentadas y sin model card detallada mas alla de los hiperparámetros de entrenamiento.
-- No apto para produccion: es un artefacto experimental de investigacion, no un producto.
+- Modelo de investigación: no está alineado para seguir instrucciones ni para uso conversacional; su comportamiento esperado es reproducir fragmentos de FineWeb.
+- Riesgo alto de alucinación y de fuga de datos de entrenamiento: la memorización es el objetivo del experimento, no un defecto.
+- Sesgos: hereda los de Llama 3.2 1B y los del subconjunto de FineWeb utilizado, sin filtrado adicional documentado.
+- Contexto efectivo limitado por el ajuste: aunque el modelo base soporta 128k tokens, el ajuste fino con secuencias de 128 puede degradar el uso de contextos largos.
+- Idiomas: el ajuste sobre FineWeb, predominantemente en inglés, puede haber reducido el rendimiento multilingüe del modelo base.
+- Licencia: Llama 3.2 Community License con Acceptable Use Policy; el uso comercial está permitido con condiciones (atribución "Built with Llama", restricciones de la política de uso aceptable y obligaciones de nombrado si se distribuye).
+- Reproducibilidad: la muestra exacta de 1M secuencias no se detalla en la model card, lo que dificulta replicar el experimento al bit.
+- No usar en producción para tareas de usuario final sin una evaluación específica y sin considerar los riesgos de privacidad asociados a la memorización.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jaydeepb/llama-3.2-1b-fineweb-run1
+- Paper: https://arxiv.org/abs/2611.38437
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B
 - Dataset FineWeb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
-- Modelo run2 (evaluacion held-out): no disponible (no se ha proporcionado enlace directo; puede localizarse en el perfil del autor: https://huggingface.co/jaydeepb)
-- Paper, blog o demo: no disponible
+- Licencia Llama 3.2: https://huggingface.co/jaydeepb/llama-3.2-1b-fineweb-run1/blob/main/LICENSE.txt
+- Politica de uso aceptable: https://huggingface.co/jaydeepb/llama-3.2-1b-fineweb-run1/blob/main/USE_POLICY.md

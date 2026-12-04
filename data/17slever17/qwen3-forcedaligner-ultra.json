@@ -73,31 +73,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen/Qwen3-ForcedAligner-0.6B · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Qwen3 Forced Aligner - GitHub",
-      "url": "https://github.com/WEIFENG2333/qwen3-forced-aligner",
-      "snippet": "Qwen3 Forced Aligner - Audio-Text Alignment Service - WEIFENG2333/qwen3-forced-aligner"
-    },
-    {
-      "title": "Qwen3 Forced Aligner - a Hugging Face Space by sleeper371",
-      "url": "https://huggingface.co/spaces/sleeper371/qwen3_force_aligner",
-      "snippet": "Qwen3 Forced Aligner Align a text transcript to its audio and get per-unit start/end timestamps, powered by Qwen/Qwen3-ForcedAligner-.6B. Upload or record audio, paste the matching transcript, pick the language, and align. This UI also doubles as an API — see the \"Use via API\" link at the bottom of the page."
-    },
-    {
-      "title": "GitHub - QwenLM/Qwen3-ASR: Qwen3-ASR is an open-source series of ASR ...",
-      "url": "https://github.com/QwenLM/Qwen3-ASR",
-      "snippet": "The Qwen3-ASR family includes Qwen3-ASR-1.7B and Qwen3-ASR-.6B, which support language identification and ASR for 52 languages and dialects. Both leverage large-scale speech training data and the strong audio understanding capability of their foundation model, Qwen3-Omni. Experiments show that the 1.7B version achieves state-of-the-art performance among open-source ASR models and is ..."
-    },
-    {
-      "title": "Qwen3 Technical Report - arXiv.org",
-      "url": "https://arxiv.org/html/2505.09388v1",
-      "snippet": "Abstract In this work, we present Qwen3, the latest version of the Qwen model family. Qwen3 comprises a series of large language models (LLMs) designed to advance performance, efficiency, and multilingual capabilities. The Qwen3 series includes models of both dense and Mixture-of-Expert (MoE) architectures, with parameter scales ranging from 0.6 to 235 billion. A key innovation in Qwen3 is the ..."
-    }
-  ]
+  "sources": []
 }

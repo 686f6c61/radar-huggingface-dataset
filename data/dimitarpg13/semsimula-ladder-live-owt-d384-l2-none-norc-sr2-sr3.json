@@ -76,5 +76,11 @@
       "value": 63.28
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "what3words /// The simplest way to talk about location",
+      "url": "https://what3words.com/",
+      "snippet": "Every 3 metre square of the world has been given a unique combination of three words. Used for e-commerce and delivery, …Read more"
+    }
+  ]
 }

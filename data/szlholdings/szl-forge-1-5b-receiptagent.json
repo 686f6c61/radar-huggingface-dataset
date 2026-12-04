@@ -45,32 +45,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent · Discussions",
-      "url": "https://huggingface.co/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent/discussions",
-      "snippet": "SZLHOLDINGS ... SZL-Forge-1.5B-ReceiptAgent like 1 Follow SZL Holdings 2 Text Generation Transformers Safetensors English qwen2 qlora governed-agent proposal-only receipt-verified szl-holdings alloy conversational text-generation-inference License:apache-2.0 Model card FilesFiles and versions xet Community 2 Deploy Copy to bucket new Use this model"
+      "task": "contract-valid drafts",
+      "dataset": "SZL contract-valid drafts (n=5)",
+      "metric": "contract-valid drafts pass rate (5/5)",
+      "value": 1
     },
     {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?search=SZLHOLDINGS%2FSZL-Forge-1.5B-ReceiptAgent",
-      "snippet": "SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent Text Generation • 2B•Updated 1 day ago• 173 • 1"
-    },
-    {
-      "title": "szl-holdings/szl-forge: SZL Forge - GitHub",
-      "url": "https://github.com/szl-holdings/szl-forge",
-      "snippet": "Train SZL-1 — SZL Holdings&#x27; own model — on SZL&#x27;s own metal. SZL Forge is a small, self-contained fine-tuning kit. It turns an open base model into SZL-1: a sovereign model whose identity, doctrine, and weights live on SZL&#x27;s own hardware and are served through Ollama like any other estate model."
-    },
-    {
-      "title": "SZL-Forge-1.5B-ReceiptAgent API & Inference Endpoint | FriendliAI",
-      "url": "https://friendli.ai/models/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent",
-      "snippet": "Run SZL-Forge-1.5B-ReceiptAgent with FriendliAI inference. A governed, proposal-only agent fine-tune of Qwen/Qwen2.5-1.5B-Instruct."
-    },
-    {
-      "title": "Vibe - Mistral AI",
-      "url": "https://chat.mistral.ai/chat",
-      "snippet": "Vibe (formerly Le Chat) is your AI agent for work and code."
+      "task": "adversarial refusals",
+      "dataset": "SZL adversarial refusals (n=6)",
+      "metric": "adversarial refusals pass rate (6/6)",
+      "value": 1
     }
-  ]
+  ],
+  "sources": []
 }

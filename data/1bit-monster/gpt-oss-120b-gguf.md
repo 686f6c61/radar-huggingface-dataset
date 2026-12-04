@@ -2,89 +2,93 @@
 
 ## Resumen
 
-Este repositorio contiene una redistribución en formato GGUF del modelo `openai/gpt-oss-120b`, un transformer de tipo Mixture-of-Experts (MoE) desarrollado por OpenAI y publicado bajo licencia Apache 2.0. La cuantización concreta es la UD-Q4_K_XL de Unsloth (Dynamic 2.0), reempaquetada por el usuario 1bit-MONSTER para su uso con el motor de inferencia propietario "1bit engine", que ejecuta la ruta GGUF de llama.cpp sobre hardware denominado "HRX GPU".
+Este repositorio no contiene un modelo nuevo, sino una redistribucion (mirror) del GGUF cuantizado de `openai/gpt-oss-120b`, el modelo de mezcla de expertos (MoE) publicado por OpenAI bajo licencia Apache 2.0. En concreto, aloja los bytes de la cuantizacion Dynamic 2.0 `UD-Q4_K_XL` generada por Unsloth, sin reconvertir ni recuantizar, empaquetada en dos shards que suman aproximadamente 63 GiB. El autor, 1bit-MONSTER, lo rehostea para que sea consumible desde su propio motor de inferencia (1bit engine), que sigue la ruta GGUF de llama.cpp sobre hardware "HRX GPU".
 
-El modelo base es un MoE de aproximadamente 117 000 millones de parámetros totales (116 829 156 672 según los pesos safetensors del modelo original), lo que lo sitúa en la categoría de modelos abiertos de gran escala. El repositorio ocupa 63 GB y se distribuye en dos shards GGUF; requiere una cantidad de memoria residente comparable para su ejecución.
+El modelo subyacente es un transformer disperso con unos 116.829.156.672 parametros totales segun los safetensors del repositorio base, disenado por OpenAI para razonamiento, generacion de codigo y uso agéntico con tool calling. La relevancia de esta ficha esta en que permite ejecutar un modelo de escala ~117B en infraestructura propia mediante cuantizacion de 4 bits, a costa de ~63 GiB de memoria residente, lo que lo situa fuera del alcance de GPUs de consumo individuales pero dentro de estaciones de trabajo y nodos multi-GPU.
 
-La relevancia de esta ficha es doble: por un lado, documenta una de las pocas cuantizaciones de 4 bits disponibles para gpt-oss-120b; por otro, advierte de que el autor de la redistribución no aporta información técnica propia más allá de la referencia al modelo base y a la cuantización de Unsloth. Los datos de arquitectura, entrenamiento y benchmarks que se detallan a continuación corresponden al modelo `openai/gpt-oss-120b` y no han sido verificados en esta model card.
+Para evaluar el modelo conviene tener presente que las capacidades, el contexto y el entrenamiento son los del `gpt-oss-120b` original; este repositorio solo aporta el formato de pesos y el empaquetado. Cualquier decision de produccion deberia contrastarse contra la model card de OpenAI y la de Unsloth, no contra este mirror.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer, segun modelo base `openai/gpt-oss-120b` |
-| Parametros totales | 116 829 156 672 (~117B) |
-| Parametros activos | no disponible en la informacion proporcionada |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF UD-Q4_K_XL (Dynamic 2.0 de Unsloth); otras cuantizaciones disponibles en `unsloth/gpt-oss-120b-GGUF` |
-| Idiomas soportados | no disponible en la informacion proporcionada |
+| Arquitectura | Transformer con mezcla de expertos (MoE); detalles de capas y atencion no disponibles en la informacion proporcionada |
+| Parametros totales | 116.829.156.672 (~117B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | UD-Q4_K_XL (Dynamic 2.0 de Unsloth), 4 bits; otras variantes no incluidas en este repo |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 (heredada del modelo base) |
-| Formato de pesos | GGUF dividido en 2 shards (`...-00001-of-00002.gguf`, `...-00002-of-00002.gguf`) |
+| Formato de pesos | GGUF, dividido en 2 shards (`-00001-of-00002`, `-00002-of-00002`) |
+| Tamano del repositorio | ~63 GB (63 GiB segun la model card) |
+| Modelo base | openai/gpt-oss-120b (via unsloth/gpt-oss-120b-GGUF, revision ff1a82da6ad466e32284fa3d2b86694db3204789) |
+| Descargas / likes | 655 / 0 |
+| Fecha de creacion / actualizacion | 2026-09-26 / 2026-12-02 |
 
 ## Arquitectura y entrenamiento
 
-La model card de esta redistribucion no describe la arquitectura interna, los datos de entrenamiento ni el proceso de alineacion. Lo unico verificable es que el modelo base `openai/gpt-oss-120b` es un Mixture-of-Experts de aproximadamente 117 000 millones de parametros totales y que el autor lo etiqueta con el tag `moe`. No se documentan en esta ficha el numero de expertos, la tasa de activacion, el numero de capas, la dimension oculta ni la ventana de contexto, por lo que esos datos deben consultarse en la model card oficial de OpenAI.
+La arquitectura es la del `gpt-oss-120b` de OpenAI: un transformer con mezcla de expertos y ~117B parametros totales. La informacion disponible en este repositorio no detalla el numero de expertos, los parametros activos por token, la longitud de contexto nativa ni la composicion del dataset de entrenamiento; esos datos deben consultarse en la model card de `openai/gpt-oss-120b`. Tampoco se documenta aqui si hubo RLHF, DPO u otras fases de alineamiento.
 
-Respecto al proceso de cuantizacion, el autor indica que se trata de la variante UD-Q4_K_XL de Unsloth (Dynamic 2.0), un esquema de cuantizacion mixta que asigna precisiones distintas a distintas capas o tensores dentro del mismo archivo GGUF. No se detalla la mezcla exacta de tipos (Q4_K, Q5_K, Q6_K, Q8_0, etc.) ni el error de perplejidad introducido respecto al modelo en bf16/fp16. Tampoco se documenta si el modelo base fue sometido a RLHF, DPO u otro tipo de alineacion, ni el volumen o composicion del corpus de entrenamiento.
+La unica innovacion tecnica atribuible a este repositorio es el empaquetado: la cuantizacion Dynamic 2.0 de Unsloth (`UD-Q4_K_XL`) aplica precision variable por tensor, preservando en mayor medida las capas sensibles mientras comprime el resto, y el resultado se divide en dos shards que llama.cpp encadena automaticamente al apuntar al primero. El autor declara explicitamente que no ha cuantizado, convertido ni reescrito la model card de los bytes originales.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag `conversational` del repositorio indica que la cuantizacion esta pensada para uso en dialogos multi-turno.
-- Razonamiento y codigo: capacidades heredadas del modelo base `openai/gpt-oss-120b`; no se detallan en esta model card.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere que el artefacto puede servirse a traves de una API compatible con el esquema de endpoints de Hugging Face.
-- Ejecucion en llama.cpp: al ser un GGUF, es compatible con el ecosistema llama.cpp y con el motor propietario 1bit engine del autor.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion proporcionada.
+Las capacidades funcionales corresponden al modelo base; este repositorio no anade ninguna. En la informacion disponible constan las siguientes, derivadas de los tags y la model card:
+
+- Generacion de texto conversacional (tag `conversational`).
+- Razonamiento y generacion de codigo: atribuibles al modelo base `gpt-oss-120b`, aunque no se detallan en este repositorio.
+- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que sugiere despliegue mediante servidores de inferencia tipo API.
+- Ejecucion en el motor propietario del autor (`1bit serve --device hrx`) y en la ruta GGUF de llama.cpp.
+- Tool calling, modo de razonamiento explicito, multilingueismo y soporte de vision: no disponibles en la informacion proporcionada para este repositorio; deben verificarse en la model card de OpenAI.
 
 ## Casos de uso
 
-- Despliegue local de un MoE de ~117B en infraestructura con ~64 GB de memoria: el formato GGUF UD-Q4_K_XL permite cargar el modelo en una maquina con memoria residente comparable a los 63 GB del repositorio, evitando la necesidad de pesos en bf16 (que requeririan del orden de 230 GB). Es el caso de uso principal declarado por el autor.
-- Servicio de chat conversacional en llama.cpp: al estar empaquetado como GGUF y etiquetado como `conversational`, puede servirse mediante `llama-server` o el motor 1bit engine para aplicaciones de asistente con historial multi-turno.
-- Integracion en pipelines con API compatible: el tag `endpoints_compatible` permite exponer el modelo detras de una interfaz HTTP compatible con el esquema de endpoints, facilitando su sustitucion por otros backends en aplicaciones existentes.
-- Evaluacion comparativa de cuantizaciones: al existir la variante original de Unsloth, este rehost permite comparar el comportamiento del mismo checkpoint servido por el motor 1bit engine frente a llama.cpp estandar.
-- Prototipado de agentes y herramientas sobre hardware de gama alta: un MoE de este tamano cuantizado a 4 bits es adecuado para experimentar con razonamiento multi-paso y llamadas a funciones en entornos con una sola GPU de 80 GB o con memoria unificada, aunque las capacidades concretas de tool calling deben validarse contra el modelo base.
-- Investigacion sobre cuantizacion dinamica: el esquema Dynamic 2.0 de Unsloth asignando precision variable por tensor es un objeto de estudio util para medir la degradacion de calidad en modelos MoE de gran escala.
+- Despliegue autoalojado de un modelo de escala ~117B en 4 bits: con ~63 GiB de memoria residente, encaja en nodos con varias GPUs de 24-80 GB o en servidores con gran cantidad de RAM, permitiendo inferencia privada sin depender de APIs externas.
+- Servicio conversacional con endpoints compatibles: el tag `endpoints_compatible` permite exponerlo tras un servidor HTTP y consumirlo desde aplicaciones existentes que ya hablan el formato de API de chat.
+- Evaluacion comparativa de cuantizaciones: al ser un mirror fiel del `UD-Q4_K_XL` de Unsloth, sirve para medir la perdida de calidad frente al modelo en bf16 en tareas de razonamiento y codigo.
+- Procesamiento por lotes offline: la ruta llama.cpp admite ejecucion en CPU/GPU mixta, adecuada para tareas de sintesis, clasificacion o extraccion sobre volumenes grandes donde la latencia no es critica.
+- Reproducibilidad de experimentos: al fijar la revision `ff1a82da6ad466e32284fa3d2b86694db3204789`, se garantiza que los pesos evaluados son identicos a los de Unsloth en esa revision.
+- Integracion en el ecosistema 1bit: el comando `1bit serve` con `--device hrx` esta pensado para el motor del autor, util si ya se opera esa infraestructura.
+- Prototipado de agentes con tool calling: si se confirma esa capacidad en el modelo base, el contexto de trabajo es el de `gpt-oss-120b`; conviene validarla antes de disenar el pipeline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta redistribucion no incluye metricas de MMLU, HumanEval, GSM8K ni de perplejidad respecto al modelo en bf16. Cualquier cifra de rendimiento debe obtenerse de la documentacion oficial de `openai/gpt-oss-120b` o de la model card de `unsloth/gpt-oss-120b-GGUF`, no de este repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. Este repositorio no incluye mediciones de MMLU, HumanEval, GSM8K ni de perplejidad tras la cuantizacion `UD-Q4_K_XL`. Cualquier cifra de rendimiento debe tomarse de la documentacion de OpenAI (modelo base) o de Unsloth (impacto de la cuantizacion), no de este mirror.
 
 ## Requisitos de hardware
 
-- VRAM o memoria residente estimada: aproximadamente 63 GiB, segun el propio autor ("~63 GiB total. Needs a comparable amount of resident memory to run"). No se especifica el overhead adicional de KV cache, que depende de la longitud de contexto configurada.
-- GPU recomendadas: no se indican modelos concretos en la informacion proporcionada. El autor menciona "HRX GPU" como hardware objetivo del motor 1bit engine, sin especificar caracteristicas.
-- Viabilidad en GPU de consumo: los 63 GiB superan la VRAM de cualquier GPU de consumo actual (maximo 24 GB en RTX 4090, 32 GB en RTX 5090). Solo es viable en configuraciones multi-GPU, en GPUs profesionales o de centro de datos (A100 80 GB, H100 80 GB, H200, MI300X) o mediante memoria unificada en sistemas Apple Silicon de gama alta con al menos 64 GB.
-- Opciones de despliegue: llama.cpp (ruta estandar para GGUF), el motor 1bit engine del autor (`1bit serve -m ... --device hrx`) y, por compatibilidad GGUF, otros runners que soporten el formato. vLLM y TGI no consumen GGUF de forma nativa en su configuracion habitual.
-- Latencia y throughput: no disponible en la informacion proporcionada. Al ser un MoE, el throughput dependera del numero de parametros activos por token, dato no publicado en esta ficha.
+- Memoria: aproximadamente 63 GiB residentes para cargar los dos shards `UD-Q4_K_XL`; la model card indica que se necesita "una cantidad comparable de memoria residente".
+- GPU de consumo: no cabe en una unica GPU de 24 GB (RTX 4090) ni de 32 GB; requeriria reparto entre varias GPUs o descarga parcial a RAM del sistema, con la penalizacion de latencia correspondiente.
+- GPUs profesionales: un nodo con 2x A100 80 GB o 2x H100 80 GB deja margen suficiente para pesos y cache KV; 4x RTX 4090 24 GB (96 GB) tambien es viable si el motor soporta tensor parallelism o reparto por capas.
+- CPU/RAM: la ruta llama.cpp permite ejecucion hibrida CPU+GPU; con 64 GB de RAM y sin GPU es posible tecnicamente, pero con throughput muy bajo.
+- Opciones de despliegue: llama.cpp (formato nativo), el motor `1bit` del autor (`1bit serve -m ... --device hrx`) y, presumiblemente, cualquier servidor compatible con GGUF; vLLM, TGI u Ollama no estan confirmados en la informacion disponible.
+- Latencia y throughput: no disponibles. No se han publicado mediciones para esta cuantizacion en este repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `1bit-MONSTER/gpt-oss-120b-GGUF` (esta ficha) | ~117B (MoE) | no disponible | GGUF UD-Q4_K_XL, 2 shards, 63 GB | Apache 2.0 | Rehost para 1bit engine |
-| `unsloth/gpt-oss-120b-GGUF` | ~117B (MoE) | no disponible | GGUF (multiples cuantizaciones) | Apache 2.0 | Fuente original de la cuantizacion |
-| `openai/gpt-oss-120b` | ~117B (MoE) | no disponible | safetensors | Apache 2.0 | Modelo base en precision completa |
+| 1bit-MONSTER/gpt-oss-120b-GGUF (este) | ~117B totales (MoE) | no disponible | GGUF UD-Q4_K_XL, 2 shards, ~63 GiB | Apache 2.0 | Hugging Face, 655 descargas |
+| openai/gpt-oss-120b | ~117B totales (MoE) | no disponible | safetensors (bf16 y otros) | Apache 2.0 | Hugging Face, modelo oficial |
+| unsloth/gpt-oss-120b-GGUF | ~117B totales (MoE) | no disponible | GGUF, multiples cuantizaciones (incluida UD-Q4_K_XL) | Apache 2.0 | Hugging Face, origen de estos bytes |
 
-No se dispone de datos de benchmarks ni de contexto para comparar el rendimiento relativo frente a alternativas de otros fabricantes (por ejemplo, Llama o Qwen en el rango de 100B+). Cualquier comparacion de calidad queda fuera del alcance de la informacion proporcionada.
+La diferencia practica entre los tres es el formato y el empaquetado, no el modelo: mismos pesos, misma licencia y, previsiblemente, mismo comportamiento. Este mirror anade el soporte del motor 1bit y la division en dos shards; Unsloth ofrece mas variedad de cuantizaciones; OpenAI es la referencia en precision completa.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, datos de entrenamiento ni evaluaciones de seguridad; no es posible evaluar riesgos de sesgo a partir de este repositorio.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se aportan evaluaciones de factualidad ni de tasa de alucinacion para esta cuantizacion.
-- La cuantizacion a 4 bits introduce degradacion respecto al modelo en bf16; el autor no publica la perdida de perplejidad ni comparativas de calidad.
-- El repositorio tiene un numero muy bajo de descargas (88) y cero likes en el momento de la consulta, lo que limita la evidencia de uso en produccion.
-- El motor "1bit engine" y el hardware "HRX GPU" son propietarios del autor; no hay documentacion publica sobre su compatibilidad, rendimiento o soporte a largo plazo.
-- La ejecucion requiere ~63 GiB de memoria residente, lo que excluye GPUs de consumo individuales y encarece el despliegue.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, se recomienda verificar los terminos del modelo base `openai/gpt-oss-120b` y de la cuantizacion de Unsloth antes de un despliegue en produccion.
-- No se especifican los idiomas soportados; el uso en castellano no esta garantizado ni evaluado en esta ficha.
+- No es un modelo nuevo: cualquier limitacion de `gpt-oss-120b` (sesgos, alucinaciones, idiomas cubiertos) se hereda integra y no se documenta en este repositorio.
+- La cuantizacion a 4 bits introduce degradacion respecto a bf16; su magnitud no esta medida en la informacion disponible.
+- El repositorio no declara idiomas soportados ni longitud de contexto; no debe asumirse ninguno sin consultar la model card del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de atribucion y las politicas de uso aceptable de OpenAI para el modelo base.
+- El comando de ejecucion documentado depende de un motor propietario (`1bit serve`, dispositivo `hrx`); fuera de ese entorno hay que usar llama.cpp u otro runtime GGUF.
+- El repositorio tiene 0 likes y 655 descargas, por lo que no cuenta con validacion de la comunidad; para produccion es mas prudente descargar directamente de `unsloth/gpt-oss-120b-GGUF` o de `openai/gpt-oss-120b`.
+- Los tags de la model card no detallan tool calling, modo de razonamiento ni vision; verificar esas capacidades antes de disenar flujos agénticos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/gpt-oss-120b-GGUF
-- Modelo base: https://huggingface.co/openai/gpt-oss-120b
+- Repositorio en Hugging Face: https://huggingface.co/1bit-MONSTER/gpt-oss-120b-GGUF
+- Modelo base oficial: https://huggingface.co/openai/gpt-oss-120b
 - Cuantizacion original de Unsloth: https://huggingface.co/unsloth/gpt-oss-120b-GGUF
-- Motor 1bit engine: https://github.com/1bit-MONSTER/engine
-- Familia de modelos del autor: https://huggingface.co/1bit-MONSTER#families
-- Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here
+- Revision exacta rehosteada: https://huggingface.co/unsloth/gpt-oss-120b-GGUF/tree/ff1a82da6ad466e32284fa3d2b86694db3204789
+- Motor 1bit: https://github.com/1bit-MONSTER/engine
+- Indice de familias del autor: https://huggingface.co/1bit-MONSTER#families

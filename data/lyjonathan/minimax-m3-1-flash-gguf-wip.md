@@ -2,83 +2,85 @@
 
 ## Resumen
 
-MiniMax-M3.1-Flash es un modelo de lenguaje de gran escala desarrollado por MiniMax, distribuido bajo la licencia comunitaria MiniMax (minimax-community). Con 426.186.370.176 parametros totales (aproximadamente 426 mil millones), se situa en la categoria de modelos frontier de gran tamano, y su nombre comercial ("Flash") sugiere una variante optimizada para eficiencia dentro de la familia M3. El repositorio aqui descrito es una conversion a formato GGUF realizada por el usuario LyJonathan, no el modelo original.
+MiniMax-M3.1-Flash es un modelo de lenguaje de gran escala desarrollado por MiniMax, publicado originalmente en el repositorio MiniMaxAI/MiniMax-M3.1-Flash. Este repositorio concreto, alojado por el usuario LyJonathan, contiene una conversión a formato GGUF del modelo base, orientada a su ejecución con llama.cpp y herramientas compatibles. Se trata de un trabajo en curso (work in progress) y marcado como archivo (archive), con partes cuantizadas incompletas y sin probar.
 
-El repositorio concreto (LyJonathan/MiniMax-M3.1-Flash-GGUF-wip) es una publicacion experimental y en progreso: segun la propia model card, los archivos estan incompletos, cambian sin aviso y no cuentan con medicion de calidad. El autor recomienda explicitamente usar los cuantizados probados de su repositorio hermano (LyJonathan/MiniMax-M3.1-Flash-GGUF) junto con su herramienta Sparsa, en lugar de estos pesos en transito.
+El dato más relevante es su tamaño: 426.186.370.176 parámetros totales según los safetensors del modelo base, lo que lo sitúa en la categoría de modelos de más de 400.000 millones de parámetros. El repositorio ocupa 308 GB, lo que refleja la magnitud de los pesos en múltiples cuantizaciones GGUF. El nombre "Flash" y la etiqueta "sparsa" sugieren una arquitectura con sparsity o mezcla de expertos, aunque la información disponible no permite confirmar la configuración exacta de parámetros activos.
 
-Por tanto, esta ficha documenta una conversion GGUF experimental de un modelo de 426B parametros, pensada para inferencia local o en servidores propios con herramientas compatibles con GGUF. La relevancia practica es limitada para produccion: se trata de material de trabajo de un tercero, no de un artefacto estable ni validado, y la informacion tecnica publicada sobre arquitectura, contexto o entrenamiento del modelo base no esta disponible en los datos proporcionados.
+La relevancia de esta ficha es doble: por un lado, documenta una de las pocas vías disponibles para ejecutar un modelo de este tamaño en formatos cuantizados fuera de infraestructura de centro de datos; por otro, advierte de que esta conversión concreta no está validada y remite a la versión probada del mismo autor. Cualquier evaluación en producción debería partir del modelo base o de la conversión probada, no de este repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 426.186.370.176 (426,2 mil millones) |
+| Arquitectura | no disponible (etiqueta "sparsa" sugiere sparsity o mezcla de expertos; no confirmado) |
+| Parametros totales | 426.186.370.176 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variantes concretas no disponibles; repositorio en progreso) |
+| Tipos de cuantizacion | GGUF (cuantizaciones concretas no especificadas; partes incompletas y sin probar) |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-community (license: other) |
-| Formato de pesos | GGUF (repo de 201,4 GB) |
+| Licencia | MiniMax Community License |
+| Formato de pesos | GGUF (repositorio de cuantizacion); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base MiniMax-M3.1-Flash en los datos proporcionados: no se especifica si es un transformer denso, un modelo de mezcla de expertos (MoE), hibrido o de otro tipo, ni el numero de parametros activos. El tag "sparsa" del repositorio hace referencia a la herramienta de inferencia del autor (Sparsa), no necesariamente a una arquitectura dispersa del modelo.
+No se dispone de información detallada sobre la arquitectura interna del modelo base en los datos proporcionados. La etiqueta "sparsa" asociada al repositorio apunta a una arquitectura con sparsity, posiblemente mezcla de expertos, pero no se confirma el número de expertos, la proporción de parámetros activos ni el mecanismo de enrutamiento. Tampoco se documentan la composición del dataset de entrenamiento, el número de tokens procesados ni las fases de ajuste (RLHF, DPO u otras).
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion del dataset), sobre tecnicas de alineacion (RLHF, DPO) ni sobre innovaciones tecnicas concretas (atencion lineal, decodificacion especulativa, etc.). La unica informacion fiable es el recuento de parametros totales a partir de los safetensors del modelo base y la existencia de una licencia comunitaria propia de MiniMax.
+Lo que sí se conoce es el proceso de este repositorio: una conversión a GGUF de un modelo de 426.000 millones de parámetros, distribuida en 308 GB y con cuantizaciones parciales sin validar. El propio autor indica que las partes cuantizadas están incompletas y no han sido probadas, y remite a otra conversión del mismo autor para las versiones verificadas. No se documentan innovaciones técnicas de decodificación ni optimizaciones de atención específicas.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" del repositorio indica uso orientado a dialogo.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que puede servirse a traves de APIs compatibles con el formato de endpoints habitual.
-- Capacidades de razonamiento, codigo, matematicas, vision o audio: no disponibles en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (no se listan idiomas).
-- Modos especiales (thinking mode, vision, audio): no disponibles.
+- Generación de texto conversacional: la etiqueta "conversational" del repositorio indica un uso orientado a diálogo multi-turno.
+- Razonamiento y generación de código: capacidades esperables en un modelo de esta escala, aunque no verificadas en la información disponible.
+- Soporte de tool calling y function calling: no disponible en la documentación.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la documentación.
+- Capacidades multilingües: no disponibles; el repositorio no declara idiomas.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluacion experimental de cuantizaciones GGUF: el repositorio sirve para que el autor y colaboradores prueben la conversion de un modelo de 426B a GGUF con la herramienta Sparsa; no es adecuado como base de produccion.
-- Investigacion sobre inferencia de modelos de gran escala en hardware propio: permite estudiar requisitos de memoria y rendimiento de un modelo de 426B en formato GGUF, siempre que se complete la descarga de los archivos.
-- Pruebas de compatibilidad con runtimes GGUF: util para verificar que un servidor o cliente (por ejemplo, una API compatible con endpoints) carga correctamente pesos de este tamano.
-- Reproduccion de pipelines de cuantizacion: sirve como referencia de como se estructura un repositorio GGUF intermedio antes de publicar la version estable.
-- Benchmarking interno de infraestructura: medir tiempos de carga y memoria de un modelo de este tamano en un nodo concreto antes de comprometer recursos.
-- Formacion y divulgacion: ejemplo didactico de las advertencias y riesgos de consumir artefactos "work in progress" en Hugging Face.
-
-Para cualquiera de estos casos, debe usarse preferentemente el repositorio estable LyJonathan/MiniMax-M3.1-Flash-GGUF, no este.
+- Experimentación con cuantizaciones de gran escala: este repositorio sirve para probar el comportamiento de un modelo de 426.000 millones de parámetros en formato GGUF, aunque solo tras validar las partes incompletas o migrar a la conversión probada del mismo autor.
+- Despliegue en clústeres con memoria agregada: al ocupar 308 GB en cuantizaciones, el modelo encaja en entornos con múltiples GPU o con memoria unificada de gran capacidad, útil para investigación interna.
+- Evaluación comparativa de cuantizaciones: permite medir la degradación de calidad entre el modelo base en safetensors y las versiones GGUF, siempre que se completen las partes pendientes.
+- Generación de texto conversacional en entornos controlados: la etiqueta conversacional sugiere su uso en prototipos de asistentes, con la advertencia de que esta conversión no está validada.
+- Investigación sobre sparsity a gran escala: si se confirma la arquitectura dispersa, el modelo permite estudiar el equilibrio entre parámetros totales y activos en tareas de razonamiento.
+- Archivado y preservación de pesos: el repositorio cumple una función de archivo de una conversión concreta, útil para reproducibilidad de experimentos pasados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia aritmetica, 426,2 mil millones de parametros en FP16 requeririan aproximadamente 852 GB de memoria; una cuantizacion a 4 bits rondaria los 213 GB, y a 8 bits unos 426 GB. Estas cifras son estimaciones por regla de tres, no datos publicados.
-- GPU recomendadas: no disponibles. Por el volumen anterior, se necesitarian multiples aceleradores de 80 GB (A100/H100) o configuraciones con memoria unificada muy grande; no cabe en una GPU de consumo.
-- GPU de consumo: no cabe en ninguna GPU consumer actual (RTX 4090 con 24 GB, etc.) en ninguna cuantizacion razonable.
-- Opciones de despliegue: el autor indica el uso de Sparsa (https://github.com/LyJonathan/Sparsa) para los cuantizados probados; compatibilidad con llama.cpp, vLLM, Ollama o TGI no esta confirmada en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repositorio ocupa 308 GB en total; una cuantización individual de un modelo de 426.000 millones de parámetros requerirá del orden de 200-250 GB en 4 bits y más de 400 GB en 8 bits, aunque las cifras exactas no están documentadas.
+- GPU recomendadas: no es viable en una sola GPU convencional; requiere múltiples A100 de 80 GB, H100 o configuraciones con memoria unificada de gran capacidad.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en ninguna GPU consumer individual; solo sería posible con descarga a CPU y RAM muy abundante, con latencia muy alta.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) para GGUF; vLLM y TGI no aplican directamente a este repositorio GGUF, sino al modelo base en safetensors.
+- Latencia y throughput: no disponibles; no se han publicado mediciones para esta conversión.
 
 ## Comparativa con modelos similares
 
-No disponible: no se han proporcionado datos de rendimiento ni especificaciones de contexto que permitan una comparacion rigurosa con alternativas de la misma categoria. Como referencia estructural, el modelo pertenece al segmento de modelos de mas de 400B parametros, donde los competidores habituales (familias de modelos frontier de otros laboratorios) no pueden compararse aqui sin datos verificados.
+| Modelo | Parametros totales | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| MiniMax-M3.1-Flash (este repo, GGUF) | 426.186.370.176 | no disponible | MiniMax Community License | GGUF |
+| MiniMax-M3.1-Flash (base) | 426.186.370.176 | no disponible | MiniMax Community License | safetensors |
+| Alternativas de escala similar | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Repositorio experimental e incompleto: la model card advierte que los archivos estan en transito, cambian sin aviso y no tienen medicion de calidad. No debe usarse en produccion.
-- Sin validacion: el autor califica el material como "EXPERIMENTAL, UNTESTED".
-- Licencia restrictiva: licencia comunitaria MiniMax (license: other), con terminos propios que deben revisarse antes de cualquier uso comercial.
-- Idiomas no declarados: no se puede garantizar cobertura multilingue.
-- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible.
-- Contexto desconocido: sin dato de ventana de contexto, no se pueden planificar aplicaciones que dependan de contexto largo.
-- Consumo de recursos extremo: 426B parametros implican requisitos de memoria muy elevados y costes de inferencia significativos.
-- Dependencia de una herramienta de terceros: el flujo recomendado pasa por Sparsa, mantenida por el mismo autor del repositorio.
+- Conversión incompleta: el autor declara explícitamente que las partes cuantizadas están incompletas y no han sido probadas; no debe usarse en producción.
+- Estado de archivo: el repositorio está marcado como archive y remite a otra conversión probada del mismo autor.
+- Licencia restrictiva: la MiniMax Community License impone condiciones específicas para uso comercial; es necesario revisar el texto completo antes de cualquier despliegue.
+- Idiomas no declarados: no se especifican los idiomas soportados, lo que impide garantizar calidad en castellano u otras lenguas.
+- Riesgo de alucinación: inherente a los modelos de lenguaje de gran escala; no hay documentación específica sobre mitigaciones en esta conversión.
+- Sesgos: no se documentan evaluaciones de sesgo para este repositorio ni para el modelo base en la información disponible.
+- Requisitos de hardware extremos: 308 GB de repositorio y cientos de GB de VRAM/RAM hacen inviable su uso fuera de infraestructura especializada.
+- Sin benchmarks: no hay métricas publicadas que permitan estimar la calidad tras la cuantización.
 
 ## Enlaces
 
-- Repositorio Hugging Face (esta ficha): https://huggingface.co/LyJonathan/MiniMax-M3.1-Flash-GGUF-wip
-- Repositorio GGUF estable recomendado: https://huggingface.co/LyJonathan/MiniMax-M3.1-Flash-GGUF
+- Repositorio Hugging Face: https://huggingface.co/LyJonathan/MiniMax-M3.1-Flash-GGUF-wip
+- Conversión probada del mismo autor: https://huggingface.co/LyJonathan/MiniMax-M3.1-Flash-GGUF
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash
-- Licencia del modelo base: https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash/blob/main/LICENSE
-- Herramienta Sparsa: https://github.com/LyJonathan/Sparsa
+- Licencia: https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash/blob/main/LICENSE

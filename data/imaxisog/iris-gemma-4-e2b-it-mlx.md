@@ -2,104 +2,106 @@
 
 ## Resumen
 
-Iris Gemma 4 E2B (MLX) es un ajuste fino mediante LoRA del modelo `google/gemma-4-E2B-it` de Google, publicado por el desarrollador ImAXISOG bajo el identificador `ImAXISOG/iris-gemma-4-e2b-it-mlx`. El modelo es el componente de escritura de la aplicación Iris, una app de corrección gramatical y de tono que se ejecuta en local ("on-device") sobre Apple Silicon. No es un modelo de propósito general: está entrenado específicamente para dos tareas de reescritura de texto y para nada más.
+Iris Gemma 4 E2B (MLX) es un ajuste fino mediante LoRA del modelo google/gemma-4-E2B-it, desarrollado por ImAXISOG para la aplicación Iris, una herramienta de corrección gramatical y reescritura de tono que se ejecuta en el dispositivo. El modelo está especializado en dos tareas concretas: corregir ortografía, gramática, mayúsculas y puntuación sin alterar el estilo original del usuario, y reescribir mensajes en distintos tonos (profesional, amistoso, más breve, más claro o divertido). Con 4.799 millones de parámetros totales y un tamaño de repositorio de 3,8 GB en formato MLX cuantizado a 4 bits, está diseñado para funcionar en Apple Silicon con un consumo de memoria moderado.
 
-La primera tarea, **Fix**, corrige ortografía, gramática, mayúsculas y puntuación sin alterar nada más (se conservan las abreviaturas, la jerga y el registro informal del usuario; un mensaje sin errores se devuelve sin cambios). La segunda, **Tones**, reescribe un mensaje en uno de cinco tonos: Professional, Friendly, Shorter, Clearer o Funny, preservando todos los puntos, quién hace qué y las preguntas como preguntas. El modelo lee inglés, hindi (devanagari) e hinglish (hindi escrito con letras latinas), y siempre responde en inglés.
+El modelo lee inglés, hindi (en escritura devanagari) e hinglish (hindi escrito con caracteres latinos), pero siempre responde en inglés. Se distribuye bajo licencia Apache 2.0, una versión modificada de la licencia Gemma 4, y está disponible tanto en formato MLX (para Mac) como en GGUF (para Windows y llama.cpp). Su relevancia actual radica en que representa un caso de uso muy específico de ajuste fino: un modelo pequeño y especializado que prioriza la fidelidad al texto original sobre la creatividad, algo poco habitual en los modelos de propósito general.
 
-Técnicamente, el repositorio contiene pesos en formato MLX cuantizados a 4 bits (group size 64) con las capas MLP a 8 bits, en total 3,72 GB y 4.799.472.931 parámetros. La relevancia actual del modelo radica en su enfoque de despliegue: un ajuste fino pequeño y especializado que cabe en equipos con 8 GB de memoria, orientado a procesamiento local sin conexión. La model card advierte de que el modelo aún no se ha probado en una máquina real de 8 GB.
+Cabe señalar que, según la propia model card, este modelo ha sido reemplazado en la aplicación Iris 0.7.0 por Fast (Qwen 3.5 2B), que iguala su rendimiento en inglés con menos de la mitad del tamaño de descarga y aproximadamente 1,4 veces más velocidad en Windows 11. El repositorio se mantiene para usuarios existentes y para uso directo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base: google/gemma-4-E2B-it); ajuste fino con LoRA |
-| Parámetros totales | 4.799.472.931 |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer (Gemma 4 E2B), ajuste fino con LoRA |
+| Parametros totales | 4.799.472.931 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 4 bits (group size 64) con capas MLP a 8 bits; versión GGUF separada (2,81 GB) |
-| Idiomas soportados | en, hi (entrada también en hinglish; salida siempre en inglés) |
-| Licencia | apache-2.0, versión modificada de la licencia Gemma 4 |
-| Formato de pesos | safetensors (MLX, 3,72 GB); GGUF en repositorio separado |
+| Tipos de cuantizacion | 4 bits (group size 64) con capas MLP a 8 bits; version GGUF disponible |
+| Idiomas soportados | Ingles, hindi (devanagari), hinglish (entrada); salida solo en ingles |
+| Licencia | Apache 2.0 (version modificada de la licencia Gemma 4) |
+| Formato de pesos | safetensors (MLX), GGUF (version alternativa) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-E2B-it`, un transformer decoder-only de la familia Gemma 4 de Google con aproximadamente 4,8 mil millones de parámetros. Sobre esa base se aplicó un ajuste fino con LoRA orientado exclusivamente a las dos tareas de escritura descritas (Fix y Tones). El modelo se distribuye en formato MLX cuantizado, con una configuración mixta de 4 bits (group size 64) para la mayoría de capas y 8 bits para las capas MLP, replicando la cuantización del checkpoint original sobre el que se entrenó.
+El modelo se basa en la arquitectura Gemma 4 E2B de Google, un transformer de 4.799 millones de parametros, y se ha ajustado mediante LoRA (Low-Rank Adaptation) sobre el checkpoint instructivo original (google/gemma-4-E2B-it). El ajuste fino esta orientado exclusivamente a dos tareas de escritura: correccion gramatical (Fix) y reescritura de tono (Tones). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni sobre si se emplearon técnicas de RLHF o DPO. Tampoco se detalla ninguna innovación arquitectónica propia más allá del ajuste LoRA y la cuantización mixta orientada a inferencia en Apple Silicon. Existe una variante GGUF para Windows y llama.cpp, y una variante "Best quality" basada en E4B (`iris-gemma-4-e4b-it-mlx`).
+La cuantizacion del repositorio MLX es de 4 bits con group size 64, manteniendo las capas MLP en 8 bits, lo que coincide con la copia quantization-aware desde la que se entreno. Esta configuracion busca preservar la calidad en las tareas especializadas mientras reduce el peso del modelo a 3,72 GB. La version GGUF ocupa 2,81 GB y esta pensada para Windows y llama.cpp.
 
 ## Capacidades
 
-- Corrección de texto (Fix): ortografía, gramática, mayúsculas y puntuación, preservando el vocabulario, las abreviaturas, la jerga y el registro original del usuario.
-- Reescritura por tono: Professional, Friendly, Shorter, Clearer y Funny, manteniendo el contenido informativo y la estructura de preguntas.
-- Lectura multilingüe de entrada: inglés, hindi en devanagari e hinglish (hindi transliterado a caracteres latinos).
-- Salida monolingüe: responde siempre en inglés, incluso ante entradas en hindi o hinglish.
-- Generación de texto conversacional (pipeline `text-generation`).
-- Inferencia local en Apple Silicon mediante la librería MLX.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento (thinking).
+- Correccion gramatical y ortografica (Fix): corrige ortografia, gramatica, mayusculas y puntuacion sin alterar el vocabulario, las abreviaturas, el slang ni la voz casual del usuario. Un mensaje sin errores se devuelve sin cambios.
+- Reescritura de tono (Tones): reescribe un mensaje en cinco estilos predefinidos (Professional, Friendly, Shorter, Clearer, Funny), conservando todos los puntos, quien hace que y las preguntas formuladas como preguntas.
+- Multilingue en entrada: comprende ingles, hindi en devanagari e hinglish (hindi transcrito a caracteres latinos).
+- Salida monolingue: responde siempre en ingles, independientemente del idioma de entrada.
+- Generacion de texto conversacional: pipeline text-generation con soporte para conversaciones.
+- Ejecucion en dispositivo: optimizado para Apple Silicon mediante MLX y para Windows mediante GGUF.
+- No se ha documentado soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Corrección de borradores en apps de mensajería: el modelo aplica Fix sobre el texto escrito por el usuario antes del envío, corrigiendo solo los errores y conservando el estilo informal, lo que encaja con un flujo de escritura rápida en el móvil o el escritorio.
-- Reescritura de correos profesionales: la función Professional convierte un mensaje informal en una versión adecuada para el entorno laboral, manteniendo todos los puntos y las preguntas, adecuada para usuarios que redactan comunicaciones de trabajo.
-- Acortado de mensajes largos: el tono Shorter condensa textos extensos sin perder información, útil en contextos con límites de caracteres o para mejorar la legibilidad.
-- Clarificación de instrucciones: el tono Clearer reescribe peticiones ambiguas para que el destinatario las entienda sin ambigüedad, útil en soporte interno o coordinación de equipos.
-- Normalización de entradas en hinglish: el modelo acepta mensajes en hinglish y los devuelve en inglés correcto, lo que sirve para usuarios que escriben en hindi transliterado y necesitan una versión estándar en inglés.
-- Procesamiento local sin conexión: al ejecutarse con MLX en equipos de 8 GB, puede integrarse en aplicaciones de escritorio que requieran privacidad total, sin enviar texto a servidores externos.
-- Preprocesado de textos antes de su publicación: corrección automática de borradores en CMS o herramientas de edición, con la ventaja de que un texto sin errores se devuelve sin cambios.
+- Correccion de correos electronicos en entornos profesionales: el modelo aplica Fix para eliminar errores ortograficos y de puntuacion sin reescribir el mensaje, preservando el tono y las abreviaturas del autor, lo que resulta adecuado para comunicaciones internas rapidas.
+- Reescritura de mensajes para atencion al cliente: con el tono Professional, el modelo transforma borradores internos en respuestas formales manteniendo intactos los datos concretos (quien hace que, plazos, preguntas), reduciendo el riesgo de introducir informacion nueva.
+- Adaptacion de mensajes para equipos distribuidos: el tono Friendly permite suavizar instrucciones o feedback sin perder precision, util en herramientas de mensajeria de equipo donde el tono escrito puede malinterpretarse.
+- Sintesis de comunicaciones largas: el tono Shorter condensa mensajes extensos conservando todos los puntos y preguntas, apropiado para resumenes de hilos de correo o notas de reunion.
+- Clarificacion de instrucciones ambiguas: el tono Clearer reescribe instrucciones tecnicas o procedimientos para eliminar ambiguedades, manteniendo las preguntas como preguntas, lo que encaja en documentacion de soporte o base de conocimiento.
+- Normalizacion de texto hinglish a ingles: el modelo acepta entradas en hindi y hinglish y las devuelve en ingles, lo que facilita la comunicacion de equipos con miembros que escriben en estas variantes hacia interlocutores angloparlantes.
+- Integracion en editores de texto y apps de mensajeria: al ser un modelo de 3,72 GB en MLX y funcionar en Apple Silicon, puede integrarse como funcion local de correccion y reescritura sin enviar el texto a la nube, lo que resulta relevante por privacidad.
+- Generacion de variantes de tono para pruebas A/B: el tono Funny, aunque con menor tasa de aceptacion (56 %), permite generar alternativas desenfadadas para campanas o comunicaciones internas informales.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente), evaluados a ciegas por un modelo de IA sobre borradores redactados exclusivamente para pruebas:
+Los resultados proceden de la model card del autor y corresponden a pruebas ciegas denominadas "Iris blind test". No estan verificados de forma independiente.
 
-| Tarea | Gemma 4 E4B-it sin entrenar | Iris Lighter (E2B) | Iris Best quality (E4B) |
+| Tarea | Conjunto de prueba | Metrica | Valor |
 |---|---|---|---|
-| English Fix: aceptado (50 borradores) | 52% | 86% | 90% |
-| Professional and Friendly: enviaría (100 respuestas) | 86% | 88% | 93% |
-| Shorter and Clearer: enviaría (100 respuestas) | 75% | 86% | 90% |
-| Funny: enviaría (50 respuestas) | 4% | 56% | 66% |
-| Hindi y Hinglish, Fix (a inglés): aceptado (82 borradores) | 91% | 71% | 95% |
-| Hindi y Hinglish, tonos (a inglés): enviaría (240 respuestas) | 71% | 47% | 76% |
+| English Fix | Iris blind test, English Fix (50 borradores) | accepted (%) | 86 |
+| Professional and Friendly | Iris blind test (100 respuestas) | would send (%) | 88 |
+| Shorter and Clearer | Iris blind test (100 respuestas) | would send (%) | 86 |
+| Funny | Iris blind test (50 respuestas) | would send (%) | 56 |
+| Hindi and Hinglish, Fix (into English) | Iris blind test (82 borradores) | accepted (%) | 71 |
+| Hindi and Hinglish, tones (into English) | Iris blind test (240 respuestas) | would send (%) | 47 |
 
-El autor indica que las diferencias inferiores a unos 8 puntos porcentuales están dentro del ruido. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria en inferencia: 2,9 GB en pico según el autor (versión MLX); la versión GGUF requiere 1,9 GB más el archivo de 2,8 GB retenido en memoria, 4,8 GB en total.
-- Equipos objetivo: Macs con 8 GB de memoria (según la guía del autor) y PCs Windows con 8 GB usando la variante GGUF.
-- GPU recomendadas: no se especifican modelos concretos; el diseño está orientado a Apple Silicon (MLX) y a CPU/llama.cpp en Windows. No se documenta soporte para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: no confirmado; el modelo está pensado para memoria unificada de Apple Silicon y para CPU.
-- Opciones de despliegue: MLX (repositorio principal) y llama.cpp (variante GGUF). No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor advierte de que, si Windows descarga el archivo de memoria por falta de RAM, las respuestas se ralentizan.
-- Advertencia del autor: el modelo aún no se ha probado en una máquina real de 8 GB ni en un PC Windows real.
+- VRAM/memoria estimada para inferencia: 3,72 GB para la version MLX 4-bit (group size 64, MLP a 8 bits); aproximadamente 5,5 GB de working set para la version GGUF de 4,58 GB de descarga.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) para la version MLX. Para la version GGUF, cualquier GPU compatible con llama.cpp en Windows.
+- Cabe en GPU de consumo: si, en Mac con 8 GB o mas de memoria unificada (la model card recomienda 16 GB o mas para la version de mayor calidad E4B; para este E2B, 8 GB es suficiente segun el tamano del repositorio).
+- Opciones de despliegue: MLX (Apple Silicon), llama.cpp (version GGUF), y potencialmente Ollama si se importa el GGUF. No se menciona soporte de vLLM ni TGI.
+- Latencia y throughput: la model card indica que el modelo sucesor Fast (Qwen 3.5 2B) es aproximadamente 1,4 veces mas rapido en Windows 11, pero no se proporcionan cifras absolutas de latencia o tokens por segundo para este modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| iris-gemma-4-e2b-it-mlx (este) | 4,8 mil millones | no disponible | Corrección y tono, on-device, 8 GB | Apache 2.0 (Gemma 4 modificada) | MLX y GGUF |
-| iris-gemma-4-e4b-it-mlx | no disponible (base E4B) | no disponible | Misma tarea, mayor calidad | Apache 2.0 (Gemma 4 modificada) | MLX y GGUF |
-| google/gemma-4-E2B-it (base) | 4,8 mil millones | no disponible | Modelo general sin ajuste | Gemma 4 | Hugging Face |
-| google/gemma-4-E4B-it (base) | no disponible | no disponible | Modelo general sin ajuste | Gemma 4 | Hugging Face |
+| iris-gemma-4-e2b-it-mlx (este modelo) | 4.799 M | no disponible | English Fix 86 %, Professional 88 %, Hindi Fix 71 % | Apache 2.0 (mod. Gemma 4) | Hugging Face, MLX y GGUF |
+| iris-qwen-3.5-2b-mlx (Fast) | no disponible (Qwen 3.5 2B) | no disponible | Iguala a E2B en ingles segun la model card | no disponible en la informacion | Hugging Face, MLX y GGUF |
+| iris-gemma-4-e4b-it-mlx (Best quality) | no disponible (Gemma 4 E4B) | no disponible | Mejor calidad que E2B segun la model card | Apache 2.0 (mod. Gemma 4) | Hugging Face, MLX y GGUF |
+| google/gemma-4-E2B-it (base) | 4.799 M | no disponible | Sin ajuste especifico para Fix/Tones | Gemma 4 | Hugging Face |
 
-La comparativa se limita a la familia Gemma 4 y a las variantes del propio proyecto Iris; no se dispone de datos de otros modelos comparables de corrección gramatical en la información proporcionada.
+La model card indica que Fast (Qwen 3.5 2B) reemplaza a este modelo como opcion por defecto en Iris 0.7.0 por su menor tamano y mayor velocidad, y que Best quality (E4B) ofrece mejor rendimiento, especialmente en hindi y hinglish.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: solo realiza Fix y Tones; no es adecuado como modelo de propósito general, razonamiento, código o matemáticas.
-- Rendimiento débil en hindi y hinglish: en Hindi Fix obtiene un 71% frente al 95% de la variante E4B, y en tonos sobre hindi/hinglish solo un 47% de respuestas "enviaría".
-- El tono Funny es el más flojo: 56% de respuestas aceptables, con un margen amplio respecto a la variante E4B (66%).
-- Salida siempre en inglés: no genera texto en hindi ni en hinglish, lo que limita su uso para usuarios que necesiten respuestas en esos idiomas.
-- Benchmarks no verificados: los resultados proceden de una evaluación interna del autor con juicio automático por IA, no de una evaluación independiente.
-- Sin datos de sesgos, alucinación ni contexto máximo: no se documentan análisis de sesgo, tasas de alucinación ni longitud de contexto soportada.
-- Licencia: Apache 2.0 descrita como versión modificada de la licencia Gemma 4; conviene revisar los términos de `license_link` antes de un uso comercial.
-- Despliegue no confirmado: el autor reconoce que no se ha probado en máquinas reales de 8 GB ni en PCs Windows, por lo que los requisitos de memoria son estimaciones.
-- Cuantización agresiva: 4 bits con MLP a 8 bits puede degradar la calidad frente al modelo base en textos fuera de distribución.
+- Modelo especializado: solo realiza dos tareas (Fix y Tones); no es adecuado para generacion abierta, razonamiento general, codigo ni matematicas.
+- Salida solo en ingles: aunque comprende hindi y hinglish, siempre responde en ingles, lo que limita su uso en flujos que requieran salida en otros idiomas.
+- Rendimiento limitado en hindi y hinglish: la tasa de aceptacion en Fix cae al 71 % y en tonos al 47 %, muy por debajo de los resultados en ingles.
+- Tono Funny con baja aceptacion: solo el 56 % de las respuestas se considerarian enviables, por lo que no es fiable para produccion sin revision humana.
+- Riesgo de alucinacion: aunque el modelo esta disenado para no cambiar el contenido, no se documentan garantias formales; en reescrituras de tono podria introducir variaciones no deseadas.
+- Licencia: Apache 2.0 con modificaciones de la licencia Gemma 4; es necesario revisar los terminos adicionales de Gemma 4 para uso comercial.
+- Modelo reemplazado: la propia model card indica que ha sido sustituido por Fast (Qwen 3.5 2B) en la aplicacion Iris, lo que sugiere que no recibira mejoras futuras.
+- Sin datos de sesgos: no se ha publicado informacion sobre sesgos conocidos ni sobre la composicion del dataset de entrenamiento.
+- Contexto no documentado: se desconoce la longitud maxima de contexto, lo que dificulta planificar su uso con textos largos.
+- Benchmarks no verificados: todos los resultados proceden del autor y no han sido validados de forma independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ImAXISOG/iris-gemma-4-e2b-it-mlx
-- Variante de mayor calidad (E4B, MLX): https://huggingface.co/ImAXISOG/iris-gemma-4-e4b-it-mlx
-- Variante GGUF para Windows y llama.cpp: https://huggingface.co/ImAXISOG/iris-gemma-4-e2b-it-gguf
-- Colección de modelos de escritura Iris: https://huggingface.co/collections/ImAXISOG/iris-writing-models-6afd5f1c54a5d9692f56c625
+- Repositorio Hugging Face: https://huggingface.co/ImAXISOG/iris-gemma-4-e2b-it-mlx
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
+- Version GGUF: https://huggingface.co/ImAXISOG/iris-gemma-4-e2b-it-gguf
+- Modelo sucesor Fast (Qwen 3.5 2B): https://huggingface.co/ImAXISOG/iris-qwen-3.5-2b-mlx
+- Modelo de mayor calidad (Gemma 4 E4B): https://huggingface.co/ImAXISOG/iris-gemma-4-e4b-it-mlx
+- Modelo Tiny (Qwen 3.5 0.8B): https://huggingface.co/ImAXISOG/iris-qwen-3.5-0.8b-mlx
+- Coleccion de modelos Iris: https://huggingface.co/collections/ImAXISOG/iris-writing-models-6afd5f1c54a5d9692f56c625
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

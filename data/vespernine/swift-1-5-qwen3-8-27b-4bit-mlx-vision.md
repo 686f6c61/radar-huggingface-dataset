@@ -2,99 +2,109 @@
 
 ## Resumen
 
-Swift-1.5-Qwen3.8-27B-4bit-MLX-vision es un checkpoint multimodal en formato MLX para Apple Silicon que combina dos linajes: el fine-tune Swift 1.5 de UkisAI (publicado originalmente como modelo solo de texto, sin la torre de visión) y la torre de visión nativa de Qwen3.8-27B de Alibaba Cloud. El autor, vespernine, realiza un injerto de pesos a nivel de byte: añade 333 tensores en BF16 (921,5 MB) procedentes del checkpoint base de Qwen3.8-27B sin recuantizar, reordenar ni alterar ningún peso del lado texto. El resultado es un Swift 1.5 con capacidad de visión completa que el runtime Splash 1.7.3+ carga de forma nativa como modelo multimodal.
+Swift-1.5-Qwen3.8-27B-4bit-MLX-vision es un checkpoint multimodal en formato MLX de 4 bits que restaura la torre de vision del modelo base Qwen3.8-27B sobre el fine-tune textual Swift 1.5 de UkisAI. El autor, vespernine, no entrena nada: realiza un injerto a nivel de pesos (graft) byte a byte de los 333 tensores de la torre de vision nativa de Qwen3.8-27B sobre el release oficial de UkisAI, que se distribuia como checkpoint solo-texto tras descartar dichos pesos. El resultado es un modelo vision-complete en formato MLX upstream que runtimes como Splash 1.7.3 o superior cargan de forma nativa como multimodal.
 
-El modelo resuelve un problema concreto de empaquetado: la release oficial de UkisAI en MLX descartó la torre de visión aunque el `config.json` conservaba la `vision_config` completa, de modo que el cargador nativo de Splash rechazaba el checkpoint con el error "has no vision tower". Como el fine-tune de Swift 1.5 nunca tocó la torre de visión, esta es compatible de forma directa con el "cerebro" Swift, y el injerto restaura la carga multimodal sin riesgo de calidad.
+El modelo resuelve un problema concreto de empaquetado: el fine-tune Swift 1.5 nunca modifico la torre de vision, de modo que los pesos de la torre del checkpoint base son directamente compatibles con el cerebro Swift. Al restaurarlos sin recuantizar, se recupera la capacidad image-text-to-text sin riesgo de degradacion de calidad, ya que los tensores de vision demostrablemente no pasaron por el proceso de fine-tune.
 
-Con 27.781.423.344 parámetros totales (aproximadamente 27,8 mil millones), cuantización de 4 bits, un repositorio de 16,8 GB y licencia Swift Open License v1.0, el modelo está orientado a inferencia local en hardware Apple Silicon. La validación se realizó en una M5 Ultra de 256 GB contra la ruta de servicio en producción.
+Con 27.781.423.344 parametros totales, cuantizacion afina de 4 bits (grupo 64), licencia Swift Open License v1.0 para los pesos textuales y Apache 2.0 para la torre de vision, esta pensado para ejecucion en Apple Silicon con memoria unificada. La relevancia actual radica en que permite desplegar un VLM de 27B en un Mac con 24 GB o mas de memoria unificada, algo que los checkpoints en BF16 no permiten.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3.8-27B con torre de visión nativa); tag de arquitectura `qwen3_5` |
-| Parametros totales | 27.781.423.344 (27,8 mil millones) |
+| Arquitectura | Transformer multimodal (Qwen3.8-27B) con torre de vision nativa; incluye cabeza MTP |
+| Parametros totales | 27.781.423.344 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (la validación cubre escalones de prefill de 1K a 64K) |
-| Tipos de cuantizacion | 4 bits (checkpoint MLX 4-bit); la torre de visión se añade en BF16 sin recuantizar |
-| Idiomas soportados | en (inglés) |
-| Licencia | swift-open-license-v1.0 (pesos Swift) + Apache 2.0 (torre de visión y porciones base) |
-| Formato de pesos | safetensors (MLX): `model-vision-tower.safetensors` + tres shards de texto, con `model.safetensors.index.json` |
+| Longitud de contexto | no disponible (validado en escalera de prefill hasta 64K) |
+| Tipos de cuantizacion | 4-bit affine, group size 64 (pesos textuales); torre de vision en BF16 |
+| Idiomas soportados | en |
+| Licencia | Swift Open License v1.0 (pesos textuales) + Apache 2.0 (torre de vision y porciones base) |
+| Formato de pesos | safetensors (MLX), shards multiples + `model-vision-tower.safetensors` |
+| Tamano de descarga | 16,4 GB (repo 21,5 GB) |
+| Libreria | mlx |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer multimodal basado en Qwen3.8-27B de Alibaba Cloud, con una torre de visión nativa de 333 tensores en BF16 (921,5 MB) y un cuerpo de texto cuantizado a 4 bits en formato MLX. El fine-tune Swift 1.5 de UkisAI se entrenó sin modificar la torre de visión, por lo que esta permanece bit-idéntica al checkpoint base de Qwen3.8-27B. El injerto de vespernine mueve los tensores como rangos de bytes crudos y verifica 333/333 contra el checkpoint base; no hay recuantización, reordenación ni alteración de pesos. Los tres shards de texto, el `config.json`, los assets del tokenizer y la plantilla de chat son byte-idénticos a `ukisai/Swift-1.5-4bit-MLX`.
+El modelo es un transformer multimodal basado en Qwen3.8-27B de Alibaba Cloud, con una torre de vision nativa de 333 tensores en BF16 (921,5 MB) y una cabeza MTP (multi-token prediction) reconocida por los runtimes. Sobre esa base, UkisAI aplico el fine-tune Swift 1.5 y una conversion a MLX de 4 bits (afine, grupo 64) documentada en un `QUANTIZATION_MANIFEST.json`. El autor de este repo no reentrena ni recuantiza: mueve los tensores de vision como rangos de bytes crudos, verificados 333/333 contra el checkpoint base, y actualiza el indice de safetensors. Ademas elimina 501 tensores `visual.*` huerfanos (454,8 MB) presentes en el release upstream que ningun runtime referenciaba.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el fine-tune Swift 1.5. La innovación técnica destacable es el injerto de pesos a nivel de byte con verificación tensor a tensor y la compatibilidad con decodificación especulativa mediante el draft DFlash2 de Qwen3.8-27B. El checkpoint se distribuye con un `QUANTIZATION_MANIFEST.json` de UkisAI para trazabilidad de la conversión a 4 bits.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el fine-tune Swift 1.5. La innovacion tecnica destacable de este repo es el injerto byte-exacto sin recuantizacion, que preserva la paridad funcional con el modelo base y reduce el tamano de descarga en 454,8 MB respecto al upstream.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento, con niveles de esfuerzo de razonamiento (`reasoning_effort`) ajustables a nivel de petición.
-- Comprensión de imágenes (image-text-to-text): descripción de contenido visual con colores, formas y posiciones; validado con una sonda de imagen de referencia.
-- Generación de código: la puerta funcional de 7 carriles reporta paridad o mejora frente al base con puntuación de código 1.0.
-- Matemáticas: puntuación de 0.95 en la puerta funcional de matemáticas.
-- Seguimiento de instrucciones: IFEval estricto entre 0.90 y 0.967.
-- Decodificación especulativa compatible mediante el draft Qwen3.8-27B DFlash2 (`--draft-model`).
-- Capacidades multilingües: limitadas al inglés según la model card.
-- No se documenta soporte de tool calling, function calling ni uso como agente multi-paso en la información disponible.
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Comprension de imagenes (image-text-to-text): descripcion de escenas, colores, formas y posiciones; validado con sonda de imagen ground-truth.
+- Generacion de codigo (gate funcional con puntuacion 1.0 en la validacion del autor).
+- Matematicas (gate de 0.95 en la validacion del autor).
+- Seguimiento de instrucciones estricto (IFEval strict 0.90-0.967).
+- Modo de razonamiento con `reasoning_effort` a nivel de peticion (soportado por Splash 1.7.3+); usa etiquetas think.
+- Decodificacion especulativa mediante el drafter `incoai/Qwen3.8-27B-DFlash2`.
+- Idioma: unicamente ingles declarado.
 
 ## Casos de uso
 
-- Inferencia local multimodal en Apple Silicon: el checkpoint está pensado para cargarse de forma nativa en Splash 1.7.3+ sobre hardware Apple (validado en M5 Ultra de 256 GB), lo que permite ejecutar un modelo de 27,8 mil millones de parámetros con visión en un equipo de sobremesa de gama alta.
-- Descripción y análisis de imágenes en local: la torre de visión restaurada permite tareas de image-text-to-text (descripción de escenas, identificación de objetos, colores y posiciones) sin depender de servicios en la nube, útil en entornos con requisitos de privacidad.
-- Asistentes conversacionales de contexto largo: la validación cubre prefill de 1K a 64K tokens, lo que permite conversaciones multi-turno con documentos o historiales extensos dentro de la ventana soportada.
-- Generación de código asistida: con puntuación de código 1.0 en la puerta funcional, es adecuado para autocompletado, generación de funciones y revisión de código en flujos de desarrollo locales.
-- Razonamiento matemático y resolución de problemas: la puntuación de 0.95 en matemáticas lo hace apto para tutoría, verificación de cálculos y resolución paso a paso con esfuerzo de razonamiento ajustable.
-- Evaluación y experimentación con fine-tunes: al ser byte-idéntico al checkpoint de UkisAI en el lado texto, sirve como base reproducible para comparar el efecto de la torre de visión restaurada frente al checkpoint solo texto.
-- Servicio con decodificación especulativa: el uso del draft DFlash2 permite reducir latencia en despliegues de producción sobre Splash, con paridad de velocidad de prefill/decode frente al base dentro de ±1,4 % en todos los escalones medidos.
+- Asistente multimodal local en Mac: un desarrollador puede servir el modelo con Splash 1.7.3+ y enviar imagenes junto a texto para tareas de descripcion, extraccion de informacion visual o respuesta a preguntas sobre capturas, gracias a la torre de vision restaurada y a los 16,4 GB de descarga que caben en 24 GB de memoria unificada.
+- Revision de codigo asistida por capturas: pegar una captura de un error de compilacion o de un diff y pedir explicacion o parche; el modelo combina lectura de imagen con su gate de codigo (1.0 en validacion) y razonamiento multi-paso.
+- Prototipado de agentes con tool calling sobre Apple Silicon: usar el modelo como cerebro en pipelines locales donde se necesita razonamiento y llamadas a funciones, con decodificacion especulativa DFlash2 para reducir latencia.
+- Evaluacion de modelos multimodales en investigacion: el checkpoint permite comparar el comportamiento vision del fine-tune Swift frente al base Qwen3.8-27B sin recuantizacion, aislando el efecto del injerto.
+- Generacion de documentacion tecnica a partir de diagramas: subir un esquema de arquitectura y pedir una descripcion textual estructurada, aprovechando la ventana de contexto validada hasta 64K.
+- Automatizacion de soporte en ingles con contexto largo: gestionar conversaciones multi-turno con historial extenso e imagenes adjuntas (capturas de pantalla de usuario) en un entorno local sin enviar datos a la nube.
+- Filtrado y clasificacion de contenido visual en lotes: procesar imagenes con prompts cortos y lotes de 2 o 4, segun la escalera de rendimiento validada por el autor.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la puerta funcional de 7 carriles del autor, medida frente al checkpoint base Qwen3.8-27B-4bit. No se aportan resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) con cifras comparables entre modelos.
+Datos de validacion aportados por el autor (M5 Ultra, 256 GB, ruta de serving de produccion). No son comparaciones contra terceros, sino gates funcionales frente al base Qwen3.8-27B-4bit:
 
-| Prueba | Resultado reportado |
+| Metrica | Resultado |
 |---|---|
-| Código | 1.0 |
-| IFEval estricto | 0.90–0.967 |
-| Matemáticas | 0.95 |
-| SimpleQA | 18–19/20 |
-| MT-bench | 8.8–9.15 |
-| Respuestas degeneradas (esfuerzo de razonamiento medio) | 0 |
-| Velocidad prefill/decode (1K → 64K, gen 128, batches 2/4) | paridad con el base dentro de ±1,4 % en cada escalón |
-| Decode con draft DFlash2 | igual o mejor que el base |
+| Gate de codigo | 1.0 |
+| IFEval strict | 0.90-0.967 |
+| Matematicas | 0.95 |
+| SimpleQA | 18-19 / 20 |
+| MT-bench | 8,8-9,15 |
+| Respuestas degeneradas (reasoning medium) | 0 |
+| Paridad de velocidad prefill/decode (1K-64K, gen 128, batches 2/4) | ±1,4% en cada escalon |
+| Sonda de vision ground-truth | descripcion exacta de colores, formas y posiciones |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: el repositorio ocupa 16,8 GB; se requiere memoria unificada suficiente para cargar los pesos de 4 bits más la torre de visión en BF16 (921,5 MB) y el espacio de trabajo de inferencia. No se publica una cifra exacta de memoria mínima.
-- GPU recomendadas: no aplica GPU discreta; el formato MLX está orientado a Apple Silicon. La validación se realizó en una M5 Ultra con 256 GB de memoria unificada.
-- Compatibilidad con GPU de consumo: no se documenta compatibilidad con RTX 4090, A100 o H100; el checkpoint es de formato MLX y no está pensado para ellas.
-- Opciones de despliegue: Splash 1.7.3+ (probado y recomendado, carga nativa multimodal con `splash serve --model <repo> --model-dir <local-dir>`); MLX-LM estándar requiere el parche de arquitectura de UkisAI para MLX-LM 0.32.0 y no ha sido probado con este repositorio; mlx-vlm, transformers y vLLM no están probados (transformers y vLLM no aplican a un checkpoint MLX).
-- Latencia y throughput: paridad con el base Qwen3.8-27B-4bit dentro de ±1,4 % en todos los escalones de prefill/decode medidos (1K a 64K, generación de 128 tokens, batches 2 y 4); decode igual o mejor con el draft DFlash2. No se publican cifras absolutas de tokens por segundo.
+- VRAM/memoria unificada: comodo con 24 GB o mas de memoria unificada; validado en M5 Ultra de 256 GB con un presupuesto de serving de 28 GB.
+- Descarga: 16,4 GB.
+- GPU: exclusivamente Apple Silicon (MLX). No aplica a CUDA (A100, H100, RTX 4090).
+- Cabe en Mac con 24 GB o mas de memoria unificada; en configuraciones de 16 GB no hay margen confirmado.
+- Despliegue: Splash 1.7.3+ (probado, multimodal nativo, spec-decode DFlash2); mlx-lm 0.32.2 stock (carga pero genera incoherente, no usar); mlx-lm parcheado de UkisAI (segun su `USAGE.md`, no probado por el autor); mlx-vlm (no probado); transformers y vLLM no aplican al formato MLX.
+- Latencia y throughput: paridad con Qwen3.8-27B-4bit dentro de ±1,4% en toda la escalera de 1K a 64K; decode igual o mejor con el mismo drafter DFlash2. No se publican valores absolutos de tokens por segundo.
+- Muestreo recomendado: `temperature: 1.0, top_p: 0.95, top_k: 20`; la API es greedy si se omiten parametros.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Visión | Licencia | Formato |
-|---|---|---|---|---|---|
-| Swift-1.5-Qwen3.8-27B-4bit-MLX-vision (este) | 27,8 mil millones | no disponible | Sí (torre restaurada) | Swift Open License v1.0 + Apache 2.0 | MLX safetensors 4-bit |
-| ukisai/Swift-1.5-4bit-MLX | no disponible en la información | no disponible | No (checkpoint solo texto) | Swift Open License v1.0 | MLX safetensors 4-bit |
-| Qwen/Qwen3.8-27B | 27,8 mil millones (base) | no disponible | Sí (torre nativa) | Apache 2.0 | no disponible |
+| Modelo | Parametros | Contexto | Vision | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Swift-1.5-Qwen3.8-27B-4bit-MLX-vision (este) | 27,78B | no disponible (validado 64K) | Si (restaurada) | MLX 4-bit | Swift Open v1.0 + Apache 2.0 | Hugging Face |
+| ukisai/Swift-1.5-4bit-MLX | 27,78B (aprox.) | no disponible | No (solo texto) | MLX 4-bit | Swift Open v1.0 | Hugging Face |
+| Qwen/Qwen3.8-27B | 27B (aprox.) | no disponible | Si | BF16 safetensors | Apache 2.0 | Hugging Face |
+| incoai/Qwen3.8-27B-DFlash2 | no disponible (drafter) | no disponible | no disponible | MLX | no disponible | Hugging Face |
 
-La comparativa se limita a los linajes citados en la información disponible; no se aportan datos de rendimiento cruzados entre ellos más allá de la paridad de velocidad y calidad reportada frente al base Qwen3.8-27B-4bit.
+La diferencia clave frente al release oficial de UkisAI es la presencia de la torre de vision; frente al base Qwen3.8-27B, la cuantizacion a 4 bits y el fine-tune Swift. El drafter DFlash2 es un componente auxiliar, no un modelo comparable en capacidad.
 
 ## Limitaciones y advertencias
 
-- Idiomas: la model card declara únicamente inglés; no hay evidencia de rendimiento en castellano u otros idiomas.
-- Riesgo de alucinación: no se documenta una evaluación específica de factualidad más allá de SimpleQA (18–19/20); como en cualquier modelo generativo, persiste el riesgo de respuestas incorrectas con apariencia de veracidad.
-- Licencia dual y restricción comercial: los pesos Swift están bajo Swift Open License v1.0, que permite uso comercial solo a organizaciones con ingresos brutos anuales inferiores a 1.000.000 USD; por encima se requiere una Swift Enterprise License. La torre de visión y las porciones base están bajo Apache 2.0.
-- Compatibilidad de runtime limitada: solo Splash 1.7.3+ está validado; MLX-LM requiere el parche de arquitectura de UkisAI y no se ha probado; mlx-vlm, transformers y vLLM no están probados o no aplican.
-- Muestreo: la API de Splash es greedy si se omiten los parámetros de muestreo; el perfil previsto requiere `temperature: 1.0, top_p: 0.95, top_k: 20` y dejar margen en `max_tokens` para el razonamiento.
-- Hardware: formato MLX exclusivo para Apple Silicon; no es desplegable en GPU NVIDIA sin conversión, que no se documenta.
-- Contexto: la longitud máxima de contexto no se especifica; la validación llega hasta 64K tokens en prefill, pero no se confirma que ese sea el límite del modelo.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (27 de noviembre de 2026); se trata de una publicación muy reciente y poco contrastada por la comunidad.
+- Sesgos conocidos: no documentados en la informacion disponible; hereda los del base Qwen3.8-27B y del fine-tune Swift 1.5.
+- Riesgo de alucinacion: no cuantificado; el autor reporta SimpleQA de 18-19/20, pero no sustituye a una evaluacion propia en dominio.
+- Idioma: solo ingles declarado; no se garantiza calidad en castellano ni en otros idiomas.
+- Licencia: los pesos textuales usan Swift Open License v1.0, que exige licencia empresarial por encima de 1.000.000 USD de ingresos brutos anuales. La torre de vision y las porciones base son Apache 2.0. Verificar el uso comercial antes de desplegar.
+- Runtime: mlx-lm 0.32.2 stock carga el modelo pero genera texto incoherente; es imprescindible usar Splash 1.7.3+ o el runtime parcheado de UkisAI. No hay soporte en transformers ni vLLM.
+- Plataforma: exclusivo Apple Silicon; no desplegable en GPUs NVIDIA.
+- Contexto maximo: no declarado; la validacion llega a 64K, pero no se confirma como limite duro.
+- El modo de razonamiento consume tokens; reservar margen en `max_tokens` para evitar truncamientos.
+- La validacion la realiza el propio autor del injerto; no hay evaluacion independiente publicada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/vespernine/Swift-1.5-Qwen3.8-27B-4bit-MLX-vision
-- Checkpoint base Swift 1.5 de UkisAI: https://huggingface.co/ukisai/Swift-1.5-4bit-MLX
-- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Runtime Splash (Inco): https://github.com/incoai/splash
+- Hugging Face: https://huggingface.co/vespernine/Swift-1.5-Qwen3.8-27B-4bit-MLX-vision
+- Modelo base textual: https://huggingface.co/ukisai/Swift-1.5-4bit-MLX
+- Modelo base original: https://huggingface.co/Qwen/Qwen3.8-27B
+- Drafter de decodificacion especulativa: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
+- Runtime Splash: https://github.com/incoai/splash

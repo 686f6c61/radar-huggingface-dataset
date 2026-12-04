@@ -2,119 +2,120 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017 es una actualización menor del modelo DeepSeek-V4.1-Flash desarrollado por DeepSeek AI, publicada el 17 de octubre de 2026. El repositorio analizado, `AMAImedia/DeepSeek-V4.1-Flash-1017-FP8-GGUF`, es una cuantización comunitaria en FP8 (8 bits) y GGUF distribuida por AMAImedia, no el lanzamiento oficial. El modelo base es multimodal (pipeline `image-text-to-text`), con 763.205.315.794 parámetros totales según los safetensors del repositorio, lo que lo sitúa en la categoría de modelos frontera de gran escala.
+DeepSeek-V4.1-Flash-1017 es un modelo multimodal de tipo image-text-to-text desarrollado por DeepSeek-AI, publicado originalmente en octubre de 2026 como una actualización menor de DeepSeek-V4.1-Flash. Esta ficha concreta corresponde a la cuantización FP8 en formato GGUF realizada por AMAImedia bajo el marco NOESIS, una plataforma de automatización de doblaje multilingüe. El modelo base cuenta con 748.494.684.784 parámetros totales (aproximadamente 748,5 mil millones) y está diseñado para tareas de razonamiento, generación de código, uso de agentes autónomos y comprensión visual.
 
-La actualización 1017 reporta mejoras sustanciales frente a DeepSeek-V4.1-Flash en razonamiento, código, tareas agénticas y benchmarks visuales, además de una reducción del tiempo de ejecución de tareas y de la longitud de salida, lo que desplaza la frontera de Pareto rendimiento-coste. El modelo declara soporte para más de 100 idiomas (incluido el castellano) y licencia MIT, lo que facilita su uso comercial.
+La relevancia de esta versión radica en su posicionamiento en la frontera de coste-rendimiento para tareas agénticas: según la model card, mejora de forma sustancial respecto a DeepSeek-V4.1-Flash en benchmarks como Terminal-Bench 4.0 (42,3 frente a 31,2), HLE sin herramientas (42,6 frente a 36,8) y Apex Bench v1.1 (72,1 frente a 64,6), al tiempo que reduce el tiempo de ejecución y la longitud de salida. El modelo declara una ventana de contexto de 1 millón de tokens y soporte para más de 100 idiomas.
 
-Este repositorio concreto es relevante porque ofrece los pesos en FP8 y GGUF para despliegue con `transformers` y llama.cpp, aunque su tamaño (1.219,6 GB de repositorio) exige infraestructura de gama alta. La información pública disponible no detalla la arquitectura interna ni la longitud de contexto, que se marcan como no disponibles.
+El repositorio de AMAImedia pesa 709,3 GB y contiene pesos cuantizados a FP8 en formato GGUF, lo que facilita su despliegue en infraestructuras con memoria limitada en comparación con los pesos completos. La licencia es MIT, lo que permite uso comercial sin restricciones significativas. La model card indica que no se incluye una plantilla de chat en formato Jinja y que el formato de prompt se distribuye como implementación de referencia en Python y como librerías Rust con bindings de Python (deepseek-recipe).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo transformer multimodal, pipeline `image-text-to-text`; detalles internos no publicados en la informacion disponible) |
-| Parametros totales | 763.205.315.794 (763,2 mil millones) |
-| Parametros activos | no disponible (no se confirma que sea MoE en la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (8 bits) y GGUF (cuantizacion de la comunidad) |
-| Idiomas soportados | mas de 100 idiomas, incluidos en, es, ru, zh, ja, ko, ar, hi, fr, de, pt, it, tr, vi, th, entre otros |
+| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
+| Parámetros totales | 748.494.684.784 (≈748,5 B) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 1.000.000 tokens (1M) |
+| Tipos de cuantización | FP8 (esta versión); GGUF como formato contenedor; otras cuantizaciones no disponibles |
+| Idiomas soportados | en, ru, zh, vi, kk, ja, af, am, ar, as, ast, az, be, bg, bn, bs, ca, ceb, ckb, cs, cy, da, de, el, es, et, eu, fa, ff, fi, fil, fr, ga, gl, gn, gu, ha, he, hi, hr, hu, hy, id, ig, is, it, jv, ka, kam, kea, km, kmr, kn, ko, ky, lb, lg, ln, lo, lt, luo, lv, mi, mk, ml, mn, mr, ms, mt, mvy, my, ne, nl, no, nso, ny, oc, om, or, pa, pl, ps, pt, qxp, ro, rw, sd, sk, skr, sl, sn, so, sr, sv, sw, ta, te, tg, th, ti, tk, tr, ug, uk, umb, ur, uz, wo, xh, yo, yue, zu |
 | Licencia | MIT |
-| Formato de pesos | safetensors, GGUF |
-| Libreria | transformers |
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash |
-| Fecha de publicacion | 2026-10-17 |
-| Tamano del repositorio | 1.219,6 GB |
-| Descargas | 4.634 |
+| Formato de pesos | GGUF (cuantización FP8); repo de 709,3 GB |
+| Pipeline | image-text-to-text |
+| Librería | transformers |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1017 |
+| Fecha de creación (repo) | 2026-10-17 |
+| Última actualización (repo) | 2026-12-03 |
+| Descargas | 1.254 |
 | Likes | 1 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo (tipo de transformer, uso de MoE, mecanismos de atencion o componentes multimodales). El pipeline declarado es `image-text-to-text`, lo que confirma capacidad de entrada de imagen y texto, pero no se especifica el codificador visual ni el esquema de fusion multimodal. El recuento de parametros (763,2 mil millones) procede de los safetensors del repositorio.
+La información disponible no detalla la arquitectura interna del modelo base más allá de su naturaleza multimodal (image-text-to-text) y su condición de transformer. La model card cita el título del paper asociado, "DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression", lo que sugiere que una de las innovaciones técnicas destacadas es la compresión de la caché KV, probablemente orientada a hacer viable la ventana de contexto de 1 millón de tokens con un coste de memoria razonable. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-Tampoco se documentan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento. La model card menciona mejoras en razonamiento, codigo, tareas agenticas y benchmarks visuales respecto a DeepSeek-V4.1-Flash, asi como reduccion de tiempo de ejecucion y longitud de salida, pero sin detallar los cambios tecnicos que las producen. El informe tecnico enlazado (`DeepSeek_V41_Tech_Report.pdf`) es la fuente indicada para esos detalles, aunque su contenido no se ha incluido en la informacion proporcionada.
+Un aspecto técnico relevante es que esta release no incluye plantilla de chat en formato Jinja. En su lugar, el repositorio base distribuye una carpeta `encoding` con una implementación de referencia en Python (`encoding.py`) que cubre conversaciones multi-turno, tool calling, modo thinking, esfuerzo de razonamiento numérico, mensajes de sistema a mitad de conversación y contenido de imagen intercalado. Además, se publica `deepseek-recipe`, un conjunto de librerías Rust con bindings de Python que convierte peticiones de las APIs Messages, Chat Completions y Responses al formato Conversation, las codifica en prompts o token IDs de DeepSeek V4 y V4.1, y parsea la salida del modelo en respuestas completas o en streaming, incluyendo thinking, tool calls, imágenes y ajustes de generación. La inferencia, la ejecución de herramientas y el transporte HTTP quedan a cargo del usuario.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de nivel frontera, con mejoras reportadas en HLE, Terminal-Bench, DeepSWE, ProgramBench y NL2Repo-Bench frente a la version anterior.
-- Capacidades multimodales de entrada imagen-texto (pipeline `image-text-to-text`), con mejoras declaradas en benchmarks visuales.
-- Generacion y comprension de codigo, incluyendo tareas de repositorio (NL2Repo-Bench) y de terminal (Terminal-Bench 4.0).
-- Tareas agenticas y de automatizacion multietapa (Automation-Bench, Agents' Last Exam, Apex Bench).
-- Soporte multilingue amplio: mas de 100 idiomas declarados, con el castellano incluido.
-- Reduccion de longitud de salida y tiempo de ejecucion por tarea, orientada a eficiencia en coste.
-- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible.
-- Modo de razonamiento extendido (thinking mode): no confirmado en la informacion disponible.
+- Generación de texto y razonamiento avanzado, con modo thinking y control numérico del esfuerzo de razonamiento.
+- Generación y comprensión de código, con resultados destacados en benchmarks agénticos de ingeniería de software (DeepSWE v1.1: 77,0; NL2Repo-Bench: 68,2; ProgramBench: 29,1).
+- Capacidades multimodales de imagen a texto, con soporte de contenido de imagen intercalado en conversaciones y resultados en benchmarks visuales (BabyVision con herramientas: 92,5; Chartography con herramientas: 83,0; ZeroBench-main con herramientas: 51,0).
+- Soporte de tool calling y function calling, con formato gestionado por `deepseek-recipe` y por la implementación de referencia `encoding.py`.
+- Soporte de agentes y razonamiento multi-paso, evidenciado por resultados en Terminal-Bench 4.0, Automation-Bench v1.0.6 y Agents' Last Exam.
+- Capacidades multilingües amplias: más de 100 códigos de idioma declarados, incluyendo español, catalán, gallego, euskera y una cobertura extensa de lenguas africanas y asiáticas.
+- Soporte de mensajes de sistema a mitad de conversación (mid-conversation system messages).
+- Ventana de contexto de 1M tokens, adecuada para documentos largos y conversaciones extensas.
 
 ## Casos de uso
 
-- Automatizacion de tareas agenticas en terminal: el modelo obtiene 42,3 en Terminal-Bench 4.0, por lo que es adecuado para agentes que ejecutan comandos, depuran entornos y resuelven incidencias de sistema de forma autonoma.
-- Generacion de codigo a partir de repositorios: con 68,2 en NL2Repo-Bench y 77,0 en DeepSWE v1.1, puede emplearse para crear o modificar proyectos completos a partir de especificaciones en lenguaje natural.
-- Migracion y refactorizacion de bases de codigo: su rendimiento en ProgramBench (29,1) lo hace util para tareas de transformacion de codigo estructurado en pipelines de CI/CD.
-- Razonamiento complejo sin herramientas: con 42,6 en HLE sin herramientas, sirve para analisis tecnico, revision de literatura y resolucion de problemas que requieren cadenas de razonamiento largas.
-- Procesamiento de documentos con imagenes: al ser un modelo `image-text-to-text`, puede extraer y razonar sobre informacion de capturas, diagramas y documentos escaneados en flujos de digitalizacion.
-- Plataformas de doblaje y localizacion multilingue: AMAImedia lo publica en el marco de NOESIS, su plataforma de doblaje automatizado, lo que sugiere uso en traduccion y adaptacion de contenido audiovisual en mas de 100 idiomas.
-- Atencion al cliente multilingue: su cobertura idiomatica amplia permite desplegar agentes conversacionales en castellano y otros idiomas, aunque la longitud de contexto no esta confirmada.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo gracias a su ventana de 1M tokens, manteniendo el hilo de incidencias complejas y consultando documentación extensa sin truncar.
+- Generación de código en producción: con soporte de tool calling y buenos resultados en Terminal-Bench 4.0 y DeepSWE v1.1, puede integrarse en pipelines de CI/CD para generar parches, ejecutar comandos en terminal y validar cambios de forma autónoma.
+- Agentes autónomos de automatización de tareas: sus resultados en Automation-Bench v1.0.6 (60,5) y Agents' Last Exam (35,4) lo hacen adecuado para orquestar flujos multi-paso con herramientas externas.
+- Análisis de documentos con imágenes: la combinación de contexto de 1M tokens y capacidades image-text-to-text permite procesar informes con gráficos, tablas e imágenes intercaladas; sus resultados en Chartography (83,0 con herramientas) respaldan este uso.
+- Doblaje y localización multilingüe: el modelo se publica en el marco de la plataforma NOESIS de automatización de doblaje multilingüe, por lo que encaja en flujos de traducción y adaptación de guiones con cobertura de más de 100 idiomas.
+- Asistencia a investigación y razonamiento experto: con un 42,6 en HLE sin herramientas, puede emplearse como asistente de razonamiento en dominios científicos y técnicos, siempre con verificación humana.
+- Migración y modernización de repositorios: su resultado en NL2Repo-Bench (68,2) sugiere utilidad para tareas de traducción de especificaciones a código y reestructuración de bases de código.
 
 ## Benchmarks y rendimiento
 
+Datos publicados en la model card del modelo base (DeepSeek-V4.1-Flash-1017) frente a alternativas:
+
 | Benchmark | DS-V4.1-Flash-1017 | DS-V4.1-Flash | K3 | GLM-5.3 | GPT-5.6 Sol | Opus 5 |
 |---|---|---|---|---|---|---|
-| HLE sin herramientas | 42,6 (44,0†) | 36,8 (39,1†) | 43,5 | 42,0† | 44,5 | 56,3 |
+| HLE w/o tools | 42,6 (44,0†) | 36,8 (39,1†) | 43,5 | 42,0† | 44,5 | 56,3 |
 | Terminal-Bench 4.0 | 42,3 | 31,2 | 12,6 | 37,9 | 39,9 | 51,8 |
 | DeepSWE v1.1 | 77,0 | 74,2 | 67,5 | 66,9 | 73,0 | 74,0 |
 | ProgramBench | 29,1 | 20,3 | 17,5 | 19,0 | 23,0 | 37,0 |
 | NL2Repo-Bench | 68,2 | 65,4 | 58,0 | 58,0 | 56,8 | 75,3 |
 | Automation-Bench v1.0.6 | 60,5 | 54,8 | 46,7 | 48,8 | 45,8 | 50,3 |
 | Agents' Last Exam | 35,4 | 31,8 | 27,6 | 28,5 | 26,7 | 28,6 |
-| Apex Bench v1.1 | 72,1 | 64,6 | 47,8 | no disponible | no disponible | no disponible |
+| Apex Bench v1.1 | 72,1 | 64,6 | 47,8 | 56,6 | 54,3 | 65,8 |
+| Chartography (w/tools) | 83,0 | 78,9 | 68,1 | — | 79,9 | 84,0 |
+| BabyVision (w/tools) | 92,5 | 89,6 | 85,7 | — | 88,9 | 94,1 |
+| ZeroBench-main (w/tools) | 51,0 | 49,0 | 41,0 | — | 53,0 | 52,0 |
 
-Los resultados proceden de la model card del repositorio. La tabla original queda truncada en Apex Bench v1.1 para K3, GLM-5.3, GPT-5.6 Sol y Opus 5, por lo que esos valores se marcan como no disponibles. No se han publicado en la informacion disponible resultados de MMLU, HumanEval o GSM8K.
+† denota el subconjunto solo texto de HLE. Terminal-Bench 4.0 se ejecuta con el harness Claude Code y DeepSWE v1.1 con el harness Mini-SWE-V2. No se han publicado resultados específicos de la cuantización FP8 de AMAImedia; los datos corresponden al modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP8: aproximadamente 763 GB solo para pesos, mas overhead de activaciones y KV cache; se requiere un nodo multi-GPU de gama alta.
-- VRAM estimada en GGUF: depende de la cuantizacion elegida; con Q4 el peso rondaria los 380-400 GB, aun fuera del alcance de GPU consumer.
-- GPU recomendadas: H200, B200/Blackwell u H100 en configuracion multi-GPU. La propia model card indica que el autor alquila H200/Blackwell para cuantizaciones de esta clase.
-- GPU consumer: no cabe en RTX 4090, RTX 3090 ni RTX 3060; el modelo base de 763,2 mil millones de parametros excede cualquier VRAM consumer incluso en cuantizaciones agresivas.
-- Opciones de despliegue: `transformers` (libreria declarada), llama.cpp para los ficheros GGUF, y servidores compatibles con endpoints (`endpoints_compatible` en los tags). vLLM y TGI no se confirman en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: con 748,5 B de parámetros en FP8, los pesos ocupan aproximadamente 748 GB, por lo que se requiere un nodo multi-GPU de alta gama; no cabe en una sola GPU convencional.
+- GPU recomendadas: clústeres de H100, H200 o Blackwell en configuraciones multi-GPU; la model card del cuantizador menciona el alquiler de H200/Blackwell para cuantizaciones de gran tamaño (coste indicado de unos 100 USD por cuantización).
+- GPU de consumo: no es viable en GPUs de consumo como RTX 4090 o RTX 3060; el propio autor indica que su equipo local (RTX 3060 Laptop de 6 GB) solo sirve para trabajo de clase 0,6–35 B en RAM, no para este modelo.
+- Opciones de despliegue: llama.cpp y derivados compatibles con GGUF; vLLM o TGI requerirían conversión desde GGUF o uso de los pesos originales; Ollama no está confirmado para este tamaño.
+- Latencia y throughput: no disponibles. La model card recomienda temperatura 1,0, top_p 1,0, ventana de contexto de 1M tokens y max_tokens ≥ 256K, parámetros que influyen directamente en el coste computacional por petición.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | HLE sin herramientas | Terminal-Bench 4.0 | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | HLE w/o tools | Terminal-Bench 4.0 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017 | 763,2 mil millones | no disponible | 42,6 | 42,3 | MIT | Hugging Face (oficial y cuantizaciones) |
-| DS-V4.1-Flash | no disponible | no disponible | 36,8 | 31,2 | MIT | Hugging Face |
+| DeepSeek-V4.1-Flash-1017 (este) | ≈748,5 B | 1M | 42,6 | 42,3 | MIT | Hugging Face (base y GGUF FP8) |
+| DeepSeek-V4.1-Flash | no disponible | no disponible | 36,8 | 31,2 | no disponible | Hugging Face |
 | K3 | no disponible | no disponible | 43,5 | 12,6 | no disponible | no disponible |
 | GLM-5.3 | no disponible | no disponible | 42,0† | 37,9 | no disponible | no disponible |
 | GPT-5.6 Sol | no disponible | no disponible | 44,5 | 39,9 | propietaria | API |
 | Opus 5 | no disponible | no disponible | 56,3 | 51,8 | propietaria | API |
 
-La comparativa se limita a los datos de la model card. No se dispone de parametros, contexto ni licencia de los modelos alternativos en la informacion proporcionada. Frente a DS-V4.1-Flash, la version 1017 mejora en todos los benchmarks reportados, con especial avance en Terminal-Bench 4.0 (+11,1 puntos) y Apex Bench v1.1 (+7,5 puntos). Opus 5 lidera en HLE y Terminal-Bench, mientras que DeepSeek-V4.1-Flash-1017 supera a GPT-5.6 Sol en DeepSWE v1.1 y en Automation-Bench.
+La comparativa se limita a los datos de benchmarks publicados en la model card; no se dispone de parámetros, contexto ni licencia de los modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se dispone de informacion sobre sesgos conocidos, datos de entrenamiento ni evaluaciones de seguridad del modelo.
-- Riesgo de alucinacion inherente a modelos de este tamano; no se han publicado tasas de factualidad en la informacion disponible.
-- La longitud de contexto no esta confirmada, lo que impide garantizar conversaciones o documentos de longitud extendida.
-- El repositorio es una cuantizacion comunitaria (AMAImedia), no el lanzamiento oficial de DeepSeek AI; la fidelidad respecto a los pesos originales no se verifica en la informacion disponible.
-- El rendimiento en FP8 puede diferir del modelo en precision completa; no se documentan perdidas de calidad por cuantizacion.
-- El coste de despliegue es muy elevado: 1.219,6 GB de repositorio y cientos de GB de VRAM en inferencia.
-- La licencia MIT permite uso comercial, pero conviene revisar los terminos del modelo base y de los datasets de entrenamiento, no detallados aqui.
-- Algunos valores de la tabla de benchmarks estan truncados en la fuente original (Apex Bench v1.1), lo que limita la comparacion completa.
-- El modelo se publica en el contexto de una plataforma comercial (NOESIS/AMAImedia); la model card incluye llamadas a donaciones que no afectan a la licencia pero si al contexto de mantenimiento.
+- No se han publicado análisis de sesgos para este modelo; se desconoce su comportamiento en dominios sensibles.
+- Riesgo de alucinación inherente a los modelos de lenguaje de gran escala; los resultados en HLE (42,6) indican que sigue fallando en una mayoría de preguntas de razonamiento experto.
+- La cuantización FP8 puede introducir degradación adicional respecto a los pesos originales; no se han publicado evaluaciones de la cuantización de AMAImedia frente al modelo base.
+- El modelo no incluye plantilla de chat Jinja; el formato de prompt debe gestionarse mediante `encoding.py` o `deepseek-recipe`, lo que añade complejidad de integración y riesgo de errores de formato en producción.
+- El repositorio tiene 709,3 GB, lo que implica requisitos de almacenamiento y de ancho de banda considerables para su descarga y despliegue.
+- La licencia MIT permite uso comercial, pero el modelo base podría tener condiciones adicionales no reflejadas en esta ficha; conviene verificar el repositorio original de DeepSeek-AI.
+- La model card incluye llamadas a donaciones y enlaces de financiación del cuantizador; no constituyen garantía de soporte ni mantenimiento continuado.
+- El número de descargas (1.254) y de likes (1) es bajo, lo que sugiere poca validación comunitaria de esta cuantización concreta.
+- Los benchmarks reportados corresponden al modelo base y a harnesses específicos (Claude Code para Terminal-Bench 4.0, Mini-SWE-V2 para DeepSWE v1.1), por lo que no son directamente extrapolables a otros entornos.
 
 ## Enlaces
 
-- Repositorio analizado: https://huggingface.co/AMAImedia/DeepSeek-V4.1-Flash-1017-FP8-GGUF
-- Modelo base oficial: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- Repositorio original 1017: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Cuantizacion GGUF de referencia: https://huggingface.co/mrfakename/DeepSeek-V4.1-Flash-1017-GGUF
-- Informe tecnico: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf
-- Web de DeepSeek: https://www.deepseek.com/
-- Chat de DeepSeek: https://chat.deepseek.com/
-- Hugging Face de DeepSeek AI: https://huggingface.co/deepseek-ai
-- X de DeepSeek: https://twitter.com/deepseek_ai
-- Web de AMAImedia: https://AMAImedia.com
-- X de AMAImedia: https://x.com/AMAImediacom
-- LinkedIn del autor: https://www.linkedin.com/in/ilia-bolotnikov
+- Repositorio Hugging Face de esta cuantización: https://huggingface.co/AMAImedia/DeepSeek-V4.1-Flash-1017-FP8-GGUF
+- Repositorio del modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Repositorio del modelo previo: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+- Librería deepseek-recipe: https://github.com/deepseek-ai/deepseek-recipe
+- Organización AMAImedia: https://www.amaimedia.com
+- X (Twitter) de AMAImedia: https://x.com/AMAImediacom
+- LinkedIn de Ilia Bolotnikov: https://www.linkedin.com/in/ilia-bolotnikov
 - Telegram del autor: https://t.me/djbionicl
+- Contacto DeepSeek: service@deepseek.com

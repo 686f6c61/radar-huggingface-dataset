@@ -55,16 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Thox-ai/thoxmythos - ollama.com",
-      "url": "https://ollama.com/Thox-ai/thoxmythos",
-      "snippet": "Community uncensored Qwen3.5-9B redistribution (Qwythos 9B Mythos build, Empero AI), published by THOX as a runnable Ollama model, Q5_K_M, 6.6 GB. Not THOX-trained; no THOX evaluation published. Apache-2.0."
-    },
-    {
-      "title": "Model Catalog - Browse Available AI Models | THOX.ai",
-      "url": "https://www.thox.ai/docs/model-catalog",
-      "snippet": "There is no public thox-ai/thoxforge-7b through thox-ai/thoxwave-8b repository. ThoxNova in those orgs is a model family, not a campaign device. The Pro cards that follow are a planned professional lineup. They are not current Ollama or Hugging Face install names. Local-mode processing, when a model is actually installed, stays on hardware you ..."
-    }
-  ]
+  "sources": []
 }

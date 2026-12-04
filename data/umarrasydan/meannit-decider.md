@@ -2,98 +2,125 @@
 
 ## Resumen
 
-Meannit Decider es una conversión a GGUF de Strands Decider 2B v1, un modelo de decisión desarrollado por AWS que responde preguntas tipadas, como una elección entre opciones, devolviendo una probabilidad para cada una. Se construye sobre Qwen3.5-2B-Base de Alibaba mediante un adaptador LoRA y una cabeza de puntero (pointer head) entrenados por AWS. Esta conversión concreta la publica umarrasydan para que Meannit, una aplicación de grabación de reuniones para Mac, ejecute el modelo en la GPU del equipo a través de llama.cpp.
+Meannit Decider es un modelo de decisión de 2B parámetros afinado por el desarrollador umarrasydan a partir del checkpoint Strands Decider 2B v1, que a su vez deriva de Qwen3.5-2B-Base. No es un modelo conversacional general: está entrenado específicamente para emitir decisiones binarias o probabilísticas con umbrales calibrados en tres tareas concretas de la aplicación Meannit (desambiguación de diccionario en transcripciones de reuniones, desambiguación en dictado de una sola línea y sugerencia de etiquetas de reunión). Se distribuye empaquetado como un único fichero GGUF Q8_0 de 2,05 GB que corre directamente sobre llama.cpp en Apple Silicon.
 
-El caso de uso principal es la corrección de transcripciones: el modelo recibe una palabra escrita por el sistema de reconocimiento de voz (por ejemplo, "minute") y decide si es la palabra común o un nombre del diccionario del usuario (por ejemplo, "Meannit"), a partir del significado del nombre y de las líneas de contexto circundantes. No es un modelo de chat: generar texto con él carece de sentido, ya que su salida útil es una distribución de probabilidad sobre opciones predefinidas.
+Su relevancia es doble. Por un lado, demuestra un patrón de despliegue on-device para modelos pequeños especializados en tareas de clasificación con requisitos estrictos de precisión (falsos positivos con coste alto). Por otro, documenta con detalle un pipeline de entrenamiento con generación sintética dual-teacher, auditoría con un modelo frontera, entrenamiento multi-semilla tipo Model Soup y calibración de temperatura por tipo de decisión, lo que lo convierte en un caso de estudio reproducible.
 
-La relevancia de esta ficha es doble: documenta un patrón poco habitual de modelo discriminativo empaquetado en GGUF y sirve de referencia para quienes necesiten ejecutar cabezas de decisión ligeras en hardware de consumo. El repositorio ocupa 2,0 GB y contiene un único archivo Q8_0 de 2.048.810.400 bytes.
+La versión v2 (la recomendada) sustituye a v1 manteniendo idéntico consumo de memoria y velocidad, con mejoras drásticas en las métricas de las tres tareas. La licencia es propia (meannit-model-license-1.0), no estándar, por lo que conviene revisar sus términos antes de cualquier uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5-2B-Base) con adaptador LoRA fusionado y cabeza de puntero para clasificación de opciones |
-| Parámetros totales | 2B (aproximado, según el nombre del modelo base) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4.096 tokens (ventana `max_length` en `decider.config`) |
-| Tipos de cuantización | Q8_0 (único archivo publicado) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`decider-2b-v1-q8_0.gguf`) |
+| Arquitectura | Transformer basado en Qwen3.5-2B-Base con capa GatedDeltaNet y cabecera PointerHead (768, 2048) en float32 |
+| Parametros totales | 2B (aproximado, según denominación del modelo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0 (único formato publicado) |
+| Idiomas soportados | no disponible (la model card menciona líneas Manglish/code-switched en evaluación) |
+| Licencia | meannit-model-license-1.0 (licencia propia, etiquetada como "other") |
+| Formato de pesos | GGUF (llama.cpp) |
+| Tamano del fichero | 2.048.810.464 B (2,05 GB) para v2; 2.048.810.400 B para v1 |
+| Modelo base | StrandsAgents/strands-decider-2B-qwen3.5-v1-2610 (finetune de Qwen/Qwen3.5-2B-Base) |
+| Herramienta de conversion | llama.cpp commit d81235049384534c167caea52b85a694f6103d14 (--no-mtp) |
+| Ficheros auxiliares | tokenizer.huggingface.json, decider.config, decider.head (base64) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-2B-Base, un transformer denso de aproximadamente 2.000 millones de parámetros. Sobre esa base, AWS entrenó un adaptador LoRA con rango 48 y alpha 96, junto con una cabeza de puntero que transforma estados ocultos en probabilidades sobre opciones. La conversión fusiona el LoRA en los pesos base en coma flotante de 32 bits y vuelve a bfloat16, siguiendo el mismo procedimiento que el motor MLX de referencia del decider. Se eliminan la torre de visión y la cabeza de predicción multi-token, de modo que el modelo resultante es exclusivamente de texto.
+El modelo parte del torso fusionado de Strands Decider 2B v1, construido sobre Qwen3.5-2B-Base, e incorpora una cabecera PointerHead de dimensiones (768, 2048) en float32 que produce la distribución sobre opciones. La arquitectura incluye proyecciones GatedDeltaNet además de atención y MLP convencionales. El paquete GGUF es solo texto (--no-mtp) y empaqueta tokenizer, configuración y cabecera por separado dentro del contenedor.
 
-La innovación técnica del artefacto no está en el entrenamiento (no se reentrenó nada), sino en el empaquetado: además del torso en Q8_0, el GGUF incluye tres metadatos con los ficheros propios del decider sin modificar. `tokenizer.huggingface.json` contiene el tokenizador del decider, distinto del de la base, y debe usarse con padding y truncación desactivados. `decider.config` aporta la ventana de 4.096 tokens y las temperaturas por tipo de pregunta. `decider.head` incluye en base64 el `head.safetensors` de la cabeza de puntero. llama.cpp no interpreta estas claves y carga el archivo como si fuera solo el torso; el consumo de la cabeza y del tokenizador corre a cargo de la aplicación anfitriona.
-
-El procedimiento de inferencia es específico: se renderiza el estado y la pregunta como en `strands_decider/prompting.py`, se tokenizan por separado y se ejecutan por llama.cpp. Se lee el estado oculto tras la normalización final (tensor `result_norm`) en el último token de la línea de cada opción y en el último token, `<answer>`. La cabeza normaliza cada uno, proyecta el del `<answer>` a una query y los de cada opción a keys, y el softmax de sus productos escalares, dividido por la raíz cuadrada de su dimensión y por la temperatura, da la probabilidad de cada opción.
+El entrenamiento de v2 siguió cinco fases: (1) generación sintética de 6.327 candidatos con dos profesores locales Apache-2.0 (Qwen3.8-27B y Gemma 4 31B IT), con pools disjuntos de entidades y perfiles de etiquetas para train/cal/test; (2) puntuación con logprobs de orden directo e invertido para eliminar sesgo de posición; (3) auditoría de 1.924 filas con Gemini 4 Neon para descartar frases antinaturales, corregir errores de profesor y limitar probabilidades en ejemplos ambiguos (max(p) <= 0.58); (4) fine-tuning LoRA con r=16, alpha=32 sobre atención, GatedDeltaNet y MLP más PointerHead completo en float32, 2 épocas, barajado dinámico del orden de opciones cada época, pérdida de entropía cruzada sobre gold más destilación KL de profesores más anclaje KL del modelo en producción, con 3 semillas independientes promediadas en espacio de pesos (Model Soup); (5) calibración de temperature_by_kind["choice"] = 1.20 sobre cal.jsonl para alcanzar 100% de precisión en los tres umbrales de Meannit. Los conjuntos finales congelados son train 4.284 filas (4.623 preguntas), cal 683 filas (734 preguntas) y test 1.045 filas (1.114 preguntas).
 
 ## Capacidades
 
-- Clasificación de opciones con salida probabilística: dado un estado y una pregunta con opciones, devuelve una probabilidad por opción.
-- Corrección de transcripciones basada en contexto: distingue palabras comunes de nombres propios del diccionario del usuario usando el significado del nombre y las líneas circundantes.
-- Procesamiento de texto exclusivamente: sin visión, sin audio y sin cabeza de predicción multi-token.
-- Ventana de contexto de 4.096 tokens, suficiente para estados con varias líneas de transcripción y preguntas de unas 180 tokens.
-- Temperatura configurable por tipo de pregunta mediante `temperature_by_kind`.
-- No soporta tool calling ni function calling de forma nativa.
-- No es un modelo de agentes ni de razonamiento multi-paso: no genera texto ni cadenas de pensamiento.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Decisión binaria/probabilística sobre pares de opciones en tareas de desambiguación léxica y clasificación de etiquetas.
+- Desambiguación de términos de diccionario personalizado en transcripciones de reuniones con dos líneas de contexto circundante, devolviendo una probabilidad calibrada frente a umbrales de 0,20 y 0,80.
+- Desambiguación en dictado de una sola línea sin turnos de contexto, con umbral único de 0,80 y coste alto de falso positivo.
+- Sugerencia de etiquetas de reunión comparando un resumen contra hasta 60 reuniones previamente etiquetadas, con umbral de 0,92.
+- Replay de elección general (general choice replay), lo que indica cierta capacidad de decisión genérica entre opciones más allá de las tres tareas de producción.
+- Manejo de líneas con code-switching (Manglish) en la tarea de transcripción.
+- No dispone de tool calling, ni de modo agente multi-paso, ni de visión, ni de audio, ni de generación libre de texto según la información disponible.
+- No se documenta un modo de razonamiento explícito ni etiquetas think en la model card.
 
 ## Casos de uso
 
-- Corrección de transcripciones en reuniones: Meannit envía cada línea con la palabra dudosa y dos líneas de contexto a cada lado; el modelo decide si es la palabra común o un nombre del diccionario y la línea se corrige solo donde corresponde. Es el caso para el que se construyó el artefacto.
-- Desambiguación de nombres propios en subtitulado automático: integrar el decider en un pipeline de ASR para resolver homófonos y topónimos antes de publicar los subtítulos, con latencia de unos 40 ms por pregunta de 180 tokens.
-- Normalización de entidades en actas y notas: usar el modelo para mapear variantes ortográficas de nombres de personas y productos a su forma canónica del glosario corporativo.
-- Filtrado de falsos positivos en búsqueda y dictado por voz: clasificar candidatos generados por el reconocedor antes de aplicar una sustitución, reduciendo correcciones erróneas.
-- Enrutado ligero de intenciones en asistentes de voz: formular la elección como pregunta entre opciones (comando, consulta, conversación) y usar la probabilidad como señal de confianza para el siguiente paso del pipeline.
-- Validación de etiquetas en anotación de datos: comprobar de forma automática si una etiqueta propuesta por un anotador o por otro modelo es la más probable dado el contexto, como control de calidad.
-- Ejecución local en Mac: desplegar el modelo en la GPU de un Mac mediante llama.cpp para procesar audio sin enviar transcripciones a la nube, algo relevante por privacidad en reuniones confidenciales.
+- Desambiguación de diccionario en transcripciones de reuniones: integrado en el pipeline de post-procesado de Meannit, el modelo recibe una línea de transcripción más dos líneas de contexto y decide si una palabra común era en realidad un término mal transcrito del diccionario del usuario. Con precisión del 98,79% y recall del 97,02% al umbral 0,80, permite auto-reemplazar sin intervención humana en la mayoría de casos.
+- Dictado de una sola frase con corrección automática conservadora: dado que el coste de falso positivo es alto, el modelo solo sustituye cuando p >= 0,80. Los 0 falsos positivos sobre 129 negativos en el conjunto de test lo hacen apto para dictado en producción sin revisión posterior.
+- Sugerencia de etiquetas en herramientas de gestión de reuniones: comparando el resumen de una reunión nueva contra hasta 60 reuniones etiquetadas, el modelo propone una etiqueta no por defecto solo con p >= 0,92, con precisión del 99,50% en test. Útil para mantener taxonomías consistentes sin fricción para el usuario.
+- Clasificador on-device en aplicaciones de escritorio para macOS: al ser un GGUF Q8_0 de 2,05 GB que corre en llama.cpp sobre Apple Silicon con latencia mediana de 30,7 ms por fila en un M5 Ultra, encaja en flujos interactivos de dictado y transcripción sin depender de la nube.
+- Filtro de calidad en pipelines de ASR: el modelo puede colocarse tras un motor de reconocimiento de voz para decidir si una palabra dudosa debe corregirse, mantenerse o marcarse como sugerencia, reduciendo el ruido de correcciones automáticas.
+- Base para fine-tuning de clasificadores de decisión con umbral calibrado: el pipeline documentado (profesores sintéticos, auditoría con modelo frontera, Model Soup, calibración de temperatura) es replicable para otras tareas de decisión con requisitos de precisión estrictos.
+- Evaluación de code-switching en entornos multilingües: su rendimiento del 97,7% en líneas Manglish del conjunto tr_extra lo hace útil como componente en aplicaciones de transcripción para hablantes que mezclan inglés y malayo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card incluye una validación de fidelidad frente al servidor de referencia en MLX, ejecutada en un M5 Max:
+Resultados sobre el conjunto de test held-out (1.045 filas, 1.114 preguntas, auditado con Gemini 4 Neon), evaluados con el motor Rust Metal de Meannit:
 
-| Prueba | Tamaño | Diferencia máxima de probabilidad | Coincidencia de respuesta |
+| Tarea | Metrica | v1 (Strands 2B) | v2 (Meannit Decider 2B) |
 |---|---|---|---|
-| Líneas de transcripción con "minute"/"Meannit" | 48 líneas | 0,0176 | 48/48 |
-| Estados con tres preguntas cada uno | 6 estados (18 preguntas) | 0,0146 | 18/18 |
+| Dictado (316 etiquetadas, 15 ambiguas) | Accuracy | 56,65% | 98,42% |
+| Dictado | Precision / Recall / F1 @0,80 | 75,00% / 11,23% / 19,53% | 100,00% / 98,40% / 99,19% |
+| Dictado | Falsos positivos sobre negativos | 7 / 129 | 0 / 129 |
+| Dictado | Negativos con mayúscula inicial (dict_neg_adv_cap) | 25,6% | 97,4% |
+| Transcripcion (289 etiquetadas, 16 ambiguas) | Accuracy | 65,05% | 97,58% |
+| Transcripcion | Precision / Recall / F1 @0,80 | 90,48% / 11,31% / 20,11% | 98,79% / 97,02% / 97,90% |
+| Transcripcion | Negativos limpios (<= 0,20) | 12,4% (15/121) | 86,0% (104/121) |
+| Transcripcion | Lineas Manglish / code-switched (tr_extra) | 62,8% | 97,7% |
+| Etiquetas (319 etiquetadas, 19 ambiguas) | Accuracy | 91,85% | 97,81% |
+| Etiquetas | Precision / Recall / F1 @0,92 | 100,00% / 39,82% / 56,96% | 99,50% / 90,50% / 94,79% |
+| Etiquetas | Sugerencias falsas sobre etiqueta por defecto | 0 / 98 | 0 / 98 |
+| Replay de eleccion general (139 etiquetadas) | Accuracy / NLL | 94,96% / 0,1962 | 96,40% / 0,1653 |
 
-Los tokens y las posiciones de opción coincidieron en todas las peticiones. Una pregunta de unos 180 tokens tardó aproximadamente 40 ms.
+Suite diagnóstica curada manualmente (57 filas, 62 preguntas):
+
+| Tarea | v1 | v2 |
+|---|---|---|
+| Dictado (33 etiquetadas, 2 ambiguas) | 60,61% acc, R@0,80 = 5,88% (1/17), FP = 1/16 | 90,91% acc, P@0,80 = 100,0%, R = 94,12% (16/17), FP = 0/16 |
+| Transcripcion (15 etiquetadas, 1 ambigua) | 60,00% acc, R@0,80 = 0,00% (0/8), negativos limpios 42,9% | 100,00% acc, P@0,80 = 100,0%, R = 75,00% (6/8), FP = 0/7 |
+| Etiquetas (9 etiquetadas, 2 ambiguas) | 88,89% acc, R@0,92 = 12,50% (1/8) | 100,00% acc, P@0,92 = 100,0%, R = 87,50% (7/8), FP = 0 |
+
+Latencia mediana de 30,7 ms por fila en Apple M5 Ultra Metal, idéntica a v1 en memoria y velocidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 2,0 GB para los pesos Q8_0, más el estado de activaciones y caché KV para 4.096 tokens; una estimación conservadora sitúa el total entre 2,5 y 3,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de memoria; el autor lo ejecuta en la GPU de un Mac (probado en un M5 Max).
-- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más, como RTX 3050, RTX 4060 o superiores.
-- Opciones de despliegue: llama.cpp (probado por el autor, vía API C desde Rust); el formato GGUF es compatible con Ollama y otros runners basados en llama.cpp. No se ha validado con vLLM ni TGI, que no consumen la cabeza de puntero incluida en los metadatos.
-- Latencia y throughput: aproximadamente 40 ms por pregunta de 180 tokens en un M5 Max; no se dispone de datos de throughput agregado.
+- VRAM/RAM estimada para inferencia: aproximadamente 2,5-3 GB en Q8_0 (fichero de 2,05 GB más overhead de contexto y cabecera).
+- Cabe en cualquier GPU de consumo con 4 GB o más de VRAM, y en Apple Silicon con memoria unificada (el caso de referencia es un M5 Ultra).
+- GPU recomendadas: no se documentan requisitos para GPUs NVIDIA o AMD; el motor de referencia es Rust Metal sobre Apple Silicon. En CUDA funcionaría vía llama.cpp pero sin datos de rendimiento publicados.
+- Despliegue: llama.cpp (formato nativo), con posibilidad de usar Ollama u otros frontends compatibles con GGUF. No se mencionan vLLM ni TGI, que no soportan este formato de forma directa.
+- Latencia: 30,7 ms por fila en Apple M5 Ultra Metal. Throughput no disponible.
+- No requiere GPU dedicada para funcionar, pero la latencia en CPU pura no está documentada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo de salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Meannit Decider (esta ficha) | ~2B | 4.096 | Probabilidad sobre opciones | Apache 2.0 | GGUF en Hugging Face |
-| Strands Decider 2B v1 (original) | ~2B | 4.096 | Probabilidad sobre opciones | Apache 2.0 | Pesos + LoRA + cabeza en Hugging Face |
-| Qwen3.5-2B-Base | ~2B | No disponible | Generación de texto | Apache 2.0 | Hugging Face |
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. A continuación se comparan características estructurales con el modelo base y con el predecesor:
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada. La diferencia funcional clave es que el decider no genera texto: requiere un runner que lea `result_norm` y aplique la cabeza de puntero, por lo que no es intercambiable con un modelo de chat del mismo tamaño.
+| Modelo | Parametros | Contexto | Formato | Licencia | Uso |
+|---|---|---|---|---|---|
+| Meannit Decider 2B v2 | 2B | no disponible | GGUF Q8_0 | meannit-model-license-1.0 | Decisión especializada |
+| Strands Decider 2B v1 | 2B | no disponible | no disponible (checkpoint) | no disponible | Decisión especializada |
+| Qwen3.5-2B-Base | 2B | no disponible | safetensors (base) | no disponible | Modelo base generalista |
+
+Las métricas de la tabla de benchmarks permiten comparar v1 frente a v2 en las mismas tareas, pero no hay comparación publicada con otros modelos de decisión de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat: invocarlo como generador de texto produce resultados sin sentido.
-- Requiere un pipeline de inferencia específico (tokenizador propio, lectura de `result_norm`, aplicación de la cabeza de puntero); llama.cpp por sí solo no lo ejecuta correctamente.
-- El tokenizador del decider difiere del de la base y debe usarse con padding y truncación desactivados; usar el tokenizador de Qwen produce resultados incorrectos.
-- Ventana limitada a 4.096 tokens, adecuada para líneas de transcripción pero no para documentos largos.
-- Idiomas soportados no documentados; el caso de uso validado es inglés ("minute" frente a "Meannit").
-- Riesgo de alucinación no aplicable en el sentido habitual, pero sí de calibración deficiente en opciones fuera de distribución; la validación publicada cubre solo 66 preguntas.
-- Solo se publica cuantización Q8_0; no hay versiones Q4 o Q5 para hardware más ajustado.
-- La licencia Apache 2.0 permite uso comercial, pero el archivo de licencia del decider original detalla las licencias de sus datos de entrenamiento, que conviene revisar antes de un despliegue en producción.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación por parte de la comunidad.
+- Modelo altamente especializado: no es un modelo conversacional ni de generación libre; su uso fuera de las tres tareas para las que fue entrenado producirá resultados no fiables.
+- Las probabilidades están calibradas con temperature_by_kind["choice"] = 1.20 para los umbrales 0,20, 0,80 y 0,92 de Meannit. Usar otros umbrales invalida la calibración y puede degradar la precisión.
+- Riesgo de alucinación en el sentido de decisiones erróneas: aunque los falsos positivos son 0 en los conjuntos de test documentados, el modelo puede fallar en dominios léxicos o perfiles de etiquetas no representados en el entrenamiento (pools de entidades disjuntos entre splits).
+- Idiomas soportados no documentados; solo se evalúa explícitamente code-switching Manglish en la tarea de transcripción. El comportamiento en otros idiomas o en texto no inglés no está caracterizado.
+- Longitud de contexto no publicada; el uso está pensado para líneas cortas con dos líneas de contexto, no para documentos largos.
+- Licencia meannit-model-license-1.0, propia y no estándar: es imprescindible revisar el fichero LICENSE antes de uso comercial, redistribución o modificación. No es una licencia open source reconocida por OSI.
+- Solo se publica Q8_0; no hay versiones Q4, Q5 ni FP16, lo que limita el ajuste fino de memoria/calidad.
+- Los pesos GGUF empaquetan la cabecera PointerHead en base64 dentro del contenedor, lo que ata el uso a la herramienta de empaquetado del autor (pack.py) y complica la reutilización fuera de ese ecosistema.
+- Sin datos de sesgo demográfico ni de robustez ante entradas adversariales más allá de los conjuntos de evaluación descritos.
+- El modelo base Qwen3.5-2B-Base hereda las limitaciones y sesgos de su corpus de preentrenamiento, no documentados en esta ficha.
 
 ## Enlaces
 
-- Hugging Face (esta conversión): https://huggingface.co/umarrasydan/meannit-decider
-- Modelo base (Strands Decider 2B v1): https://huggingface.co/StrandsAgents/strands-decider-2B-qwen3.5-v1-2610
-- Modelo base de Qwen: https://huggingface.co/Qwen/Qwen3.5-2B-Base
-- Meannit: https://meannit.com
+- Modelo en Hugging Face: https://huggingface.co/umarrasydan/meannit-decider
+- Modelo base: https://huggingface.co/StrandsAgents/strands-decider-2B-qwen3.5-v1-2610
+- Modelo base original de Qwen: https://huggingface.co/Qwen/Qwen3.5-2B-Base
+- Profesor Qwen3.8-27B (GGUF): https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
+- Profesor Gemma 4 31B IT (GGUF): https://huggingface.co/unsloth/gemma-4-31B-it-GGUF
+- Sitio de Meannit: https://meannit.com
+- Repositorio de llama.cpp (commit de conversión): https://github.com/ggml-org/llama.cpp/commit/d81235049384534c167caea52b85a694f6103d14

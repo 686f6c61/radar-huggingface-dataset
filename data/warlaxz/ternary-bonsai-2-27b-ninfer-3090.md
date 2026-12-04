@@ -2,110 +2,102 @@
 
 ## Resumen
 
-Ternary Bonsai 2 27B NInfer 3090 es una conversión del modelo multimodal Ternary Bonsai 2 27B de Prism ML a un formato propietario de inferencia (`.ninfer`) optimizado específicamente para ejecutarse en una única GPU de consumo RTX 3090 con 24 GB de VRAM. El modelo subyacente es una cuantización ternaria (valores -1, 0, +1 con una escala FP16 por cada 128 pesos, lo que equivale a 2,125 bits por peso) del Qwen3.8-27B, orientada a reducir drásticamente el peso en memoria y acelerar la decodificación mediante técnicas de decodificación especulativa.
+Ternary Bonsai 2.5 27B es un modelo multimodal de tipo imagen-texto-a-texto derivado de Qwen3.8-27B y distribuido por Prism ML en formato ternario. Sus pesos se codifican con valores {-1, 0, +1} acompañados de una escala FP16 por cada 128 pesos, lo que resulta en 2,125 bits por peso. WarlaxZ publica en este repositorio una conversión de ese modelo al formato nativo `.ninfer`, orientada específicamente a su ejecución en GPUs de consumo y de generación anterior, como la RTX 3090 y la Tesla V100.
 
-El artefacto lo mantiene el usuario WarlaxZ a partir del trabajo del fork `ashalliants/ninfer-3090`, que adapta el motor NInfer para reconocer el formato de pesos `t2_g128_fp16` que genera el conversor de Prism ML. No es un checkpoint de Transformers, ni una distribución de safetensors, ni un fichero GGUF: requiere los ejecutables de este fork concreto, y las versiones anteriores del motor lo rechazan al arrancar porque no reconocen el formato ternario.
+El artefacto no es un checkpoint de Transformers, ni una distribución de safetensors, ni un fichero GGUF: se trata de un contenedor binario propio que requiere los ejecutables del fork [ashalliants/ninfer-3090](https://github.com/ashalliants/ninfer-3090). Incluye la torre de texto, la torre de visión de Qwen3.8-27B, una cabeza MTP, un adaptador DFlash2 y una cabeza de propuesta de 131.072 tokens. El fichero principal pesa 8,87 GiB, lo que permite mantener en memoria un modelo nominal de 27.000 millones de parámetros en una sola GPU de 24 GB.
 
-Su relevancia radica en que permite servir un modelo de 27B parámetros con torre de visión y contexto de 262.144 tokens en una sola RTX 3090, con velocidades de decodificación de entre 88 y 297 tok/s según el modo especulativo activado, y un rendimiento agregado de hasta 572,5 tok/s con 8 peticiones concurrentes. Es un ejemplo práctico de cómo la cuantización extrema combinada con decodificación especulativa puede hacer viable hardware de consumo para modelos de escala media-alta.
+La relevancia actual del proyecto radica en la compresión extrema: la cuantización ternaria reduce el peso de los pesos en más de un orden de magnitud respecto a FP16, y el fork añade kernels específicos (prefill ternario sobre cuBLAS FP16 y decodificación con `dp4a` nativo) que recuperan velocidad en hardware sin instrucciones INT8 de tensor core, como Volta. La licencia Apache 2.0 facilita su adopción comercial, aunque el ecosistema de herramientas es todavía muy reducido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen3_5ForCausalLM` (transformer denso con torre de visión, cabeza MTP y adaptador DFlash2) |
-| Parametros totales | 27B (heredados de Qwen3.8-27B; no se detalla el desglose) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Ternaria (-1, 0, +1) con escala FP16 por cada 128 pesos (2,125 bits por peso); adaptador DFlash2 en Q4; KV cache en int8 o rk4v4 |
+| Arquitectura | Transformer multimodal `Qwen3_5ForCausalLM` (torre de texto + torre de visión) |
+| Parametros totales | 27B (nominales; el artefacto almacenado pesa 8,87 GiB por la cuantización ternaria) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Ternaria `t2_g128_fp16` (2,125 bits por peso, escala FP16 por cada 128 pesos); adaptador DFlash2 en Q4; cabeza de propuesta en codificación propia sin pérdida |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ninfer` (formato propietario del motor NInfer; no es safetensors, GGUF ni Transformers) |
+| Formato de pesos | `.ninfer` (contenedor binario nativo, versión 3; no es safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Ternary Bonsai 2 27B de Prism ML, una cuantización ternaria del Qwen3.8-27B. Cada proyección de texto, excepto los controles A/B del mecanismo GDN, la cabeza de salida y la tabla de tokens, se almacena como `t2_g128_fp16`: los códigos ternarios y las escalas por bloque de 128 pesos son los originales de Prism, importados desde el GGUF PQ2_0 sin redondeo adicional. Los pesos están rotados con Hadamard en el checkpoint, por lo que el runtime rota las activaciones correspondientes (fusionado en las operaciones que las producen). La receta de conversión deshace las convenciones del exportador de llama.cpp (orden de las cabezas de valor del GDN, normas `1 + w`, `ssm_a`).
+El modelo base es Ternary Bonsai 2.5 27B de Prism ML, un build ternario de Qwen3.8-27B. La torre de texto se importa desde el GGUF `PQ2_0` de Prism sin redondeo: todas las proyecciones de texto, salvo los controles A/B de GDN, la cabeza de salida y la tabla de tokens, se almacenan como `t2_g128_fp16`. Los pesos vienen rotados con Hadamard en el checkpoint, de modo que el runtime rota las activaciones correspondientes fusionándolas en las operaciones que las producen. La receta de conversión deshace las convenciones del exportador de llama.cpp (orden de value-head en GDN, normas `1 + w`, `ssm_a`).
 
-El artefacto incorpora además la torre de visión y los recursos de frontend del Qwen3.8-27B, una cabeza MTP (Multi-Token Prediction) y un adaptador DFlash2 entrenados por ProCreations contra el propio Bonsai 2. Las proyecciones de características, salida y MLP del adaptador se almacenan en Q4, ya que contra un objetivo de 2,125 bits el borrador representa una fracción grande de los bytes de cada paso de draft. También incluye una cabeza de propuesta con las filas de los 131.072 tokens más frecuentes de la cabeza de salida ternaria, en su propia codificación, que es sin pérdida y se carga solo con `--lm-head-draft`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original.
+El artefacto incorpora además la torre de visión de Qwen3.8-27B con sus recursos de frontend, una cabeza MTP y un adaptador DFlash2 entrenados por ProCreations contra Bonsai 2, y una cabeza de propuesta con las filas de los 131.072 tokens más frecuentes de la cabeza de salida ternaria. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las fases de RLHF o DPO aplicadas al modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto de hasta 262.144 tokens.
-- Razonamiento y decodificación con modo "thinking" (desactivable mediante `--no-thinking`).
-- Comprensión de imágenes: pipeline `image-text-to-text` con torre de visión heredada de Qwen3.8-27B.
-- Generación de código: los benchmarks internos incluyen prompts de programación con velocidades de decodificación medidas.
-- Aritmética y tareas de razonamiento numérico: se reportan mediciones específicas sobre un prompt aritmético (363,6 tok/s en Linux, 372,2 en Windows).
-- Decodificación especulativa mediante MTP (3 drafts) y DFlash2 (7 drafts), con longitud de aceptación de 3,97 a 4,00 tokens por ronda.
-- Soporte de peticiones concurrentes: el motor `ninfer-serve` gestiona múltiples solicitudes simultáneas con rendimiento agregado medido.
-- No se dispone de información sobre soporte de tool calling, function calling, capacidades de agente o multilingüismo en la documentación proporcionada.
+- Generación de texto conversacional multi-turno.
+- Procesamiento de imagen y texto combinados (pipeline `image-text-to-text`).
+- Decodificación especulativa mediante cabeza MTP y adaptador DFlash2, con aceptación medida del 75-78 % y 3,24-3,32 tokens por ronda en Tesla V100.
+- Cabeza de propuesta opcional (`--lm-head-draft`) para acelerar la decodificación, aunque en RTX 3090 no mostró diferencia medible.
+- Soporte de cuantización de caché KV a INT8 (`--kv-dtype int8`).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional de contexto largo en una sola GPU: con 262.144 tokens de ventana y 9,6-11,2 GiB de VRAM libres tras cargar el modelo completo, se puede mantener un historial extenso de conversación o procesar documentos largos sin truncar, algo inusual en hardware de consumo.
-- Generación de código en estación de trabajo local: el modelo decodifica entre 138 y 437 tok/s en prompts de chat con DFlash2 activado, lo que permite integrarlo en un flujo de trabajo de edición de código con retroalimentación casi interactiva sin depender de la nube.
-- Procesamiento de documentación técnica con imágenes: al ser multimodal (`image-text-to-text`), puede analizar capturas de pantalla, diagramas o páginas escaneadas junto con texto, útil para tareas de extracción y resumen en local.
-- Servicio de inferencia multi-usuario en un solo nodo: con 572,5 tok/s agregados a 8 peticiones concurrentes y KV cache en int8 o rk4v4, un único RTX 3090 puede atender a un equipo pequeño con latencias aceptables.
-- Experimentación e investigación en cuantización ternaria: el artefacto incluye el informe de conversión (`bonsai2_27b.ninfer.conversion.json`) con cada objeto, su origen, formato y método, lo que lo convierte en material de referencia para estudiar pipelines de cuantización extrema.
-- Evaluación de decodificación especulativa: las mediciones comparativas entre modo plano (88 tok/s), MTP con 3 drafts (199 tok/s) y DFlash2 con 7 drafts (297 tok/s) permiten reproducir y analizar el impacto de cada técnica en hardware fijo.
-- Despliegue en entornos con requisitos de soberanía de datos: al ejecutarse íntegramente en local con licencia Apache 2.0, es adecuado para procesar información sensible sin salida a servicios externos.
+- Despliegue de un modelo de 27B en una única RTX 3090 de 24 GB: el artefacto de 8,87 GiB deja espacio para caché KV en INT8 y permite ejecutar un modelo de gran tamaño en hardware de consumo, algo inviable con pesos FP16.
+- Procesamiento de documentos con imagen y texto: la torre de visión integrada permite tareas de image-text-to-text en el mismo contenedor, útil para extracción de información de capturas, formularios o gráficos.
+- Servicio conversacional de baja latencia en V100: con MTP y 3 borradores se alcanzan 112,8 tok/s de decodificación en una V100-PCIE-32GB, adecuado para asistentes interactivos.
+- Reutilización de infraestructura Volta: el fork mantiene operativa una GPU de generación anterior (sm_70) mediante prefill ternario sobre cuBLAS FP16 y decodificación `dp4a`, lo que permite alargar la vida útil de clústeres existentes.
+- Investigación en cuantización extrema: el par de artefactos (Bonsai 2 y 2.5 con la misma arquitectura y formatos) sirve para estudiar el impacto de la cuantización ternaria en calidad y velocidad con cabezas de borrador comparables.
+- Evaluación de decodificación especulativa: las mediciones publicadas de aceptación y tokens por ronda con MTP y DFlash2 permiten comparar estrategias de drafting en hardware sin tensor cores INT8.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Perplejidad (`ninfer-perplexity --quick --kv-dtype int8`) | 5,627 | `perplexity-1m`; referencia pxzleo/ninfer-all: 5,631 |
-| Prefill, prompt 1k | 2.905 tok/s | RTX 3090 stock 350 W, Linux, CUDA 12.8 |
-| Prefill, prompt 4k | 2.820 tok/s | ídem |
-| Prefill, prompt 16k | 2.618 tok/s | ídem |
-| Decode plano | 88 tok/s | Prompt corto de código, 300 tokens, thinking off |
-| Decode con MTP, 3 drafts | 199 tok/s | ídem |
-| Decode con DFlash2, 7 drafts | 297 tok/s (4,89 tokens por ronda) | ídem |
-| Decode DFlash2, media de 4 prompts variados | 249,9 tok/s (rango 173-325) | Código, redes, aritmética, email |
-| Throughput agregado, 1 petición | 175,7 tok/s | `ninfer_bench`, KV int8, ctx 4096, MTP 3 drafts |
-| Throughput agregado, 2 peticiones | 305,3 tok/s | ídem |
-| Throughput agregado, 4 peticiones | 457,7 tok/s | ídem |
-| Throughput agregado, 8 peticiones | 572,5 tok/s | ídem; Windows nativo: 573,2 tok/s |
-| Chat con DFlash2, media de 12 prompts | 234,5 tok/s (rango 138-437) | Linux bajo WSL, 315 W, KV rk4v4, ctx 262144 |
-| Chat con DFlash2, media en Windows nativo | 238,2 tok/s (rango 141-439) | ídem |
-| Prompt aritmético con DFlash2 | 363,6 tok/s (Linux) / 372,2 tok/s (Windows) | ídem |
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos numéricos son de rendimiento en inferencia:
 
-Como referencia comparativa del propio fork, el Qwen3.8-27B en 6 bits decodifica 48 tok/s en plano y 195 tok/s con DFlash2 en el mismo prompt de código, frente a los 88 y 297 tok/s del modelo ternario. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Medición | Tesla V100 (build nuevo) | Tesla V100 (build anterior) |
+|---|---:|---:|
+| Prefill 1.024 tokens | 1.095 tok/s | 325 tok/s |
+| Prefill 4.096 tokens | 1.068 tok/s | 321 tok/s |
+| Prefill 16.384 tokens | 979 tok/s | 311 tok/s |
+| Decode MTP 3 borradores | 112,8 tok/s (78 % aceptación, 3,32/ronada) | 85,1 tok/s (75 %, 3,24) |
+| Decode simple | 67,6 tok/s | 34,0 tok/s |
+| Decode DFlash2 7 borradores | no ejecutado | 56,0 tok/s (22 %, 2,50) |
+
+En RTX 3090 solo hay mediciones del artefacto anterior (Bonsai 2), no de 2.5.
 
 ## Requisitos de hardware
 
-- VRAM: el artefacto ocupa 9.520.051.456 bytes (8,87 GiB). Con KV cache `rk4v4` y contexto completo de 262.144 tokens quedan 11,2 GiB libres en una RTX 3090; con DFlash2 activado, 9,6 GiB libres.
-- GPU recomendada: RTX 3090 (24 GB), que es el objetivo de diseño del fork. No se documenta compatibilidad con otras GPU.
-- GPU de consumo: cabe en una RTX 3090; no se dispone de datos para GPUs con menos de 24 GB.
-- Despliegue: exclusivamente mediante los ejecutables del fork `ashalliants/ninfer-3090` (`ninfer-serve`, `ninfer_bench`, `ninfer-perplexity`). No es compatible con vLLM, llama.cpp, Ollama ni TGI, y las versiones antiguas del motor lo rechazan al no reconocer el formato `t2_g128_fp16`.
-- Entorno probado: CUDA 12.8, Windows nativo y Linux (incluido WSL). Límite de potencia de 315 W en las pruebas de concurrencia y 350 W en las de prefill.
-- Latencia y throughput: ver la tabla de benchmarks; el modo DFlash2 con 7 drafts multiplica por 3,4 la velocidad de decodificación plana (297 frente a 88 tok/s) en el prompt de código medido.
+- VRAM estimada: 8,87 GiB para los pesos; el resto de los 24 GB de una RTX 3090 queda para caché KV INT8 y buffers de activaciones.
+- GPU recomendadas: Tesla V100-PCIE-32GB (sm_70) y RTX 3090 (24 GB), las dos plataformas para las que se publican builds y mediciones.
+- Cabe en GPU de consumo: sí, en RTX 3090 de 24 GB; no hay datos para GPUs con menos VRAM.
+- Opciones de despliegue: exclusivamente el fork `ashalliants/ninfer-3090` con sus ejecutables (`ninfer_bench`, `download-model`); no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 112,8 tok/s de decodificación con MTP en V100; 67,6 tok/s en decodificación simple; prefill de 979-1.095 tok/s según longitud. En RTX 3090 no hay mediciones de 2.5.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Decode (tok/s) | Licencia | Formato / disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Formato |
 |---|---|---|---|---|---|
-| Ternary Bonsai 2 27B NInfer 3090 | 27B (ternario, 2,125 bits/peso) | 262.144 | 88 plano / 297 con DFlash2 | Apache 2.0 | `.ninfer`, solo fork ninfer-3090 |
-| Qwen3.8-27B en 6 bits (mismo fork) | 27B (6 bits) | no disponible | 48 plano / 195 con DFlash2 | no disponible en la información | Motor ninfer-3090 |
-| Ternary Bonsai 2 27B GGUF (Prism ML) | 27B (ternario) | no disponible | no disponible | no disponible en la información | GGUF, base del artefacto |
-| Qwen3.8-27B original | 27B | no disponible | no disponible | no disponible en la información | Transformers / safetensors |
+| Ternary Bonsai 2.5 27B (NInfer) | 27B | no disponible | Ternaria 2,125 bits | Apache 2.0 | `.ninfer` |
+| Ternary Bonsai 2 27B (NInfer, revisión anterior) | 27B | no disponible | Ternaria 2,125 bits | Apache 2.0 | `.ninfer` |
+| Ternary Bonsai 2.5 27B GGUF (Prism ML) | 27B | no disponible | Ternaria PQ2_0 | Apache 2.0 | GGUF |
+| Qwen3.8-27B (modelo original) | 27B | no disponible | FP16/BF16 | no disponible | safetensors |
 
-La comparación directa disponible se limita al Qwen3.8-27B en 6 bits ejecutado con el mismo fork: el modelo ternario es un 83 % más rápido en decodificación plana (88 frente a 48 tok/s) y un 52 % más rápido con DFlash2 (297 frente a 195 tok/s) en el prompt de código de referencia. No se dispone de datos de benchmarks de calidad que permitan comparar la precisión frente al modelo original en 16 bits.
+No se dispone de datos de rendimiento comparables entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Formato propietario y dependencia de un fork concreto: el artefacto solo funciona con los ejecutables de `ashalliants/ninfer-3090`; versiones anteriores del motor lo rechazan al arrancar. No se puede cargar en ecosistemas estándar como Transformers, llama.cpp, vLLM u Ollama.
-- La cuantización ternaria a 2,125 bits por peso implica una pérdida de precisión frente al modelo original en FP16/BF16. La perplejidad reportada (5,627) es un indicador agregado; no se han publicado evaluaciones por tarea (razonamiento, código, matemáticas) que permitan acotar el deterioro en dominios específicos.
-- Las mediciones son de una sola tarjeta y pocos prompts, y el propio autor las califica de indicativas. Los resultados de concurrencia y chat varían entre Linux/WSL y Windows nativo, y se observaron episodios de thermal slowdown en una de las ejecuciones.
-- No se dispone de información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos del modelo. Al ser una conversión de Qwen3.8-27B, hereda las características del modelo base, pero no se documentan en la información proporcionada.
-- No se documenta soporte de tool calling, function calling ni comportamiento agéntico; no debe asumirse su disponibilidad en producción sin verificación empírica.
-- La licencia Apache 2.0 permite uso comercial, pero la dependencia del fork de inferencia y del formato `.ninfer` condiciona la portabilidad y el mantenimiento a largo plazo.
-- El contexto máximo de 262.144 tokens requiere KV cache `rk4v4`; con otros tipos de KV el contexto útil puede ser menor. La memoria libre tras cargar el modelo es ajustada (9,6-11,2 GiB), lo que limita el margen para cargas concurrentes pesadas o contextos adicionales.
+- El artefacto solo funciona con los ejecutables del fork `ashalliants/ninfer-3090`; builds anteriores lo rechazan al arrancar porque no reconocen el formato `t2_g128_fp16`.
+- No es un checkpoint de Transformers ni un GGUF: no se puede cargar con las herramientas habituales del ecosistema.
+- Las mediciones de RTX 3090 corresponden al artefacto anterior (Bonsai 2), no a 2.5, y son de una sola tarjeta y pocos prompts; deben tratarse como indicativas.
+- El adaptador DFlash2 se entrenó contra Bonsai 2, no contra 2.5; en V100 la cabeza MTP de ProCreations rinde mejor que la incluida por Prism (75 % frente a 48 % de aceptación).
+- La cabeza de propuesta no mostró mejora de velocidad en RTX 3090 y es opcional.
+- No hay información sobre sesgos, riesgo de alucinación, cobertura idiomática ni longitud de contexto.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.8-27B y del GGUF de Prism ML antes de producción.
+- El repositorio se actualizó el 2026-11-30; scripts antiguos de `download-model` fijan la revisión `983a9be2` del artefacto Bonsai 2.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WarlaxZ/Ternary-Bonsai-2-27B-NInfer-3090
-- Modelo base GGUF (Prism ML): https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf
-- Modelo original Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio del fork del motor: https://github.com/ashalliants/ninfer-3090
-- Cabeza MTP (ProCreations): https://huggingface.co/ProCreations/Ternary-Bonsai-2-27B-MTP
-- Adaptador DFlash2 (ProCreations): https://huggingface.co/ProCreations/Ternary-Bonsai-2-27B-DFlash2
-- Implementación de referencia del puerto: https://github.com/pxzleo/ninfer-all
+- [WarlaxZ/Ternary-Bonsai-2-27B-NInfer-3090 en Hugging Face](https://huggingface.co/WarlaxZ/Ternary-Bonsai-2-27B-NInfer-3090)
+- [Repositorio del fork NInfer para RTX 3090](https://github.com/ashalliants/ninfer-3090)
+- [Modelo base: prism-ml/Ternary-Bonsai-2.5-27B-GGUF](https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF)
+- [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B)
+- [Cabeza MTP de ProCreations](https://huggingface.co/ProCreations/Ternary-Bonsai-2-27B-MTP)
+- [Adaptador DFlash2 de ProCreations](https://huggingface.co/ProCreations/Ternary-Bonsai-2-27B-DFlash2)
+- [Revisión anterior del artefacto Bonsai 2 (983a9be2)](https://huggingface.co/WarlaxZ/Ternary-Bonsai-2-27B-NInfer-3090/tree/983a9be22f3623f3a2799655741d2a92db86d37d)

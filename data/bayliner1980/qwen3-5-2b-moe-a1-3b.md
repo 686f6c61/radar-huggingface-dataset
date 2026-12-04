@@ -2,58 +2,56 @@
 
 ## Resumen
 
-Qwen3.5-2B-MoE-A1.3B es un experimento de conversión de un modelo denso en un modelo de mezcla de expertos (MoE) sin reentrenamiento previo. Lo desarrolla el usuario independiente bayliner1980 a partir del modelo de texto de Qwen/Qwen3.5-2B, al que se le sustituye cada bloque MLP SwiGLU por 32 expertos de 192 neuronas con un router que activa los 12 mejores por token. El resultado mantiene los 24 capas y el tamaño oculto originales, pero reduce el cómputo activo del MLP al 37,5% del modelo denso.
+Qwen3.5-2B-MoE-A1.3B es un experimento de "moeficación" publicado por el usuario bayliner1980: toma el modelo denso Qwen/Qwen3.5-2B (1.880 millones de parametros) y convierte cada capa MLP en una mezcla de 32 expertos de 192 neuronas cada uno, con un router que activa los 12 mejores por token. El resultado mantiene el mismo numero de capas (24, combinando Gated DeltaNet y atención completa con puerta), el mismo tamano oculto (2048) y el mismo vocabulario (248.320 con embeddings atados), pero reduce el computo activo del MLP al 37,5% del original. No hay preentrenamiento adicional: la conversion es puramente estructural.
 
-El modelo tiene 1.888.165.696 parámetros totales según los pesos en safetensors, y el autor declara 1,32B de parámetros activos por token (813M excluyendo embeddings). La arquitectura de atención se conserva intacta: Gated DeltaNet combinada con atención completa con puerta, con un tamaño oculto de 2048 y un vocabulario de 248.320 tokens con embeddings atados.
+El modelo es relevante como prueba de concepto de destilación estructural sin entrenamiento: demuestra que se puede reducir el coste de inferencia de un transformer denso pequeno a costa de una perdida medible de calidad. Los parametros totales suben ligeramente (1,89B frente a 1,88B) mientras los activos por token bajan a 1,32B (813M excluyendo embeddings). Es una pieza interesante para quienes investigan técnicas de sparse upcycling, routing y eficiencia en inferencia, no tanto para producción directa.
 
-Es relevante como prueba de concepto de "moefication": demuestra que se puede transformar un transformer denso en un MoE sin pretraining, a costa de una degradación medible en perplejidad y en tareas de conocimiento. No está pensado para producción ni para uso factual, sino como objeto de estudio sobre eficiencia computacional y enrutamiento de expertos.
+La ficha se basa exclusivamente en la model card y los metadatos publicados en Hugging Face. No hay paper, blog ni repositorio adicional asociado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: Gated DeltaNet + atención completa con puerta; MLP convertido a MoE (32 expertos, top-12) |
-| Parametros totales | 1.888.165.696 |
+| Arquitectura | Transformer hibrido (Gated DeltaNet + atención completa con puerta), MLP convertido a MoE |
+| Parametros totales | 1.888.165.696 (1,89B) |
 | Parametros activos | 1,32B por token (813M excluyendo embeddings) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (etiqueta declarada); no se detallan niveles concretos |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); GGUF referenciado en etiquetas |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16 en el repo; no se documentan GGUF ni otras) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-2B, un transformer de 24 capas que alterna Gated DeltaNet con atención completa con puerta, tamaño oculto de 2048 y vocabulario de 248.320 tokens con embeddings atados. La modificación consiste en dividir cada MLP SwiGLU de 6144 neuronas en 32 expertos de 192 neuronas y añadir un router que selecciona los 12 expertos con mayor puntuación por token. Esto deja el cómputo activo del MLP en el 37,5% del original y sitúa los parámetros activos en 1,32B por token.
+La arquitectura parte del Qwen3.5-2B denso: 24 capas que alternan Gated DeltaNet (atención lineal con estado recurrente) y atención completa con puerta, tamano oculto 2048, vocabulario de 248.320 tokens con embeddings atados y MLP SwiGLU de 6144 neuronas por capa. La modificacion sustituye cada MLP por 32 expertos de 192 neuronas con un router que selecciona top-12 por token, de modo que el computo activo del MLP cae al 37,5%. El modelo no se reentrena: la conversion es estructural y el router se introduce sin ajuste posterior documentado.
 
-No hubo pretraining tras la conversión: el autor describe el proceso como "moefication" y lo etiqueta también como destilación. Las capas de atención, los embeddings y el vocabulario no se modifican. El modelo se probó con transformers 5.5.0 y requiere el paquete `fla-core` para disponer de kernels rápidos de DeltaNet. El modo thinking no fue entrenado después de la conversión y el autor recomienda mantenerlo desactivado.
+No se especifican datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO. La model card indica explicitamente que el modo thinking no se entreno tras la conversion y recomienda mantenerlo desactivado. Tampoco se documenta ninguna innovacion adicional como decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés mediante plantilla de chat (`apply_chat_template`).
-- Razonamiento básico y respuesta a preguntas de sentido común, con rendimiento inferior al modelo denso de partida.
-- Ejecución eficiente en cómputo: solo se activa el 37,5% del MLP original por token.
-- Compatibilidad con el pipeline `text-generation` de transformers y con endpoints compatibles.
-- Soporte de cuantización GGUF para despliegue en entornos con recursos limitados.
-- No dispone de visión, audio ni tool calling documentados.
-- No se documentan capacidades de agentes ni razonamiento multi-paso.
-- Capacidad factual muy degradada: el recuerdo de hechos cae del 0,948 al 0,760 en la evaluación del autor.
+- Generacion de texto conversacional en ingles.
+- Razonamiento basico y respuesta a preguntas de sentido comun (con degradacion respecto al denso original).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Multilingue limitado: solo ingles declarado.
+- Modo thinking: presente en la plantilla de chat pero no entrenado tras la conversion; se recomienda desactivarlo.
+- No se documentan capacidades de vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Investigación sobre MoE y enrutamiento: permite estudiar cómo se comporta un router entrenado de forma implícita al dividir un MLP denso, comparando la selección de expertos con el modelo original.
-- Experimentos de eficiencia computacional: sirve para medir el ahorro real de cómputo (37,5% del MLP) frente a la pérdida de calidad en perplejidad y tareas de sentido común.
-- Docencia y divulgación: es un ejemplo reproducible de conversión denso a MoE sin pretraining, útil para explicar mezcla de expertos con números concretos.
-- Prototipado de pipelines de generación de texto en inglés donde el coste de inferencia prime sobre la precisión factual, con la advertencia de no usarlo para datos verificables.
-- Pruebas de cuantización GGUF: permite evaluar cómo afecta la cuantización a un modelo MoE de 1,89B parámetros totales en hardware de consumo.
-- Benchmarking de kernels DeltaNet: al requerir `fla-core`, es útil para validar el rendimiento de los kernels rápidos de Gated DeltaNet en transformers 5.5.0.
-- Generación de texto creativo o de relleno donde no se exija exactitud factual, como borradores o ejemplos sintéticos.
+- Investigacion en sparse upcycling: servir como referencia para estudiar como afecta la moeficación sin reentrenamiento a la perplejidad y a tareas de sentido comun, comparando directamente con el denso base.
+- Experimentos de routing: analizar el comportamiento del router top-12 sobre 32 expertos en un modelo pequeno, util para validar tecnicas de balanceo de carga antes de escalar a modelos mayores.
+- Prototipado de eficiencia en inferencia: medir el ahorro real de computo activo (37,5% del MLP) en GPUs consumer frente al denso de 1,88B, con la advertencia de la perdida de calidad.
+- Docencia y divulgacion: ejemplo didactico de como se transforma un transformer denso en MoE y que compromisos implica, con numeros concretos de parametros activos y benchmarks.
+- Generacion de texto corto en ingles para demos internas donde la calidad no sea critica y se priorice el coste de computo.
+- Base para fine-tuning posterior: al ser Apache 2.0 y compatible con transformers, puede servir de punto de partida para ajustes especificos que recuperen parte de la calidad perdida.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Qwen3.5-2B (denso) | Este modelo |
+| Metrica | Qwen3.5-2B (denso) | Este modelo |
 |---|---|---|
-| Wikitext-2 ppl (↓) | 13,60 | 14,68 (+7,9%) |
-| C4 ppl (↓) | 18,73 | 25,29 (+35%) |
+| Wikitext-2 ppl (menor es mejor) | 13,60 | 14,68 (+7,9%) |
+| C4 ppl (menor es mejor) | 18,73 | 25,29 (+35%) |
 | HellaSwag | 0,565 | 0,497 |
 | ARC-Easy | 0,679 | 0,664 |
 | ARC-Challenge | 0,413 | 0,370 |
@@ -64,33 +62,34 @@ No hubo pretraining tras la conversión: el autor describe el proceso como "moef
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: alrededor de 3,8 GB solo para pesos (tamaño del repo), más overhead de activaciones y caché KV.
-- En cuantización GGUF de 8 bits, aproximadamente 2 GB; en 4 bits, alrededor de 1 GB, aunque no se detallan los niveles publicados.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bfloat16 (RTX 3060 Ti, RTX 4060, RTX 4090, A100, H100); para 4 bits basta con 4 GB.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en bfloat16 y en tarjetas de 4-6 GB con cuantización.
-- Opciones de despliegue: transformers 5.5.0 con `fla-core` para kernels DeltaNet; llama.cpp u Ollama mediante los GGUF referenciados.
-- Latencia y throughput: no disponibles; el autor solo indica que el cómputo activo del MLP es el 37,5% del denso.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 3,8 GB solo de pesos, mas overhead de activaciones y cache KV; en la practica unos 5-6 GB en una GPU consumer.
+- En cuantizacion de 8 bits cabria en torno a 2 GB de pesos; en 4 bits, alrededor de 1 GB. No se publican versiones GGUF ni cuantizadas oficiales.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 o superiores; tambien A100/H100 para despliegues por lotes.
+- Cabe en GPU consumer: si, en cualquier GPU con 6 GB o mas en bfloat16.
+- Opciones de despliegue: transformers (probado con 5.5.0) y, para kernels rapidos de DeltaNet, el paquete fla-core. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Parámetros activos | Contexto | Licencia | Notas |
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-2B-MoE-A1.3B | 1,89B | 1,32B | no disponible | Apache 2.0 | Conversión MoE sin pretraining; media de tareas 0,487 |
-| Qwen3.5-2B (denso) | 1,88B | 1,88B | no disponible | Apache 2.0 | Modelo base; media de tareas 0,526 |
-| Alternativas MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| Qwen3.5-2B-MoE-A1.3B | 1,89B | 1,32B | no disponible | Apache 2.0 | Moeficación sin reentrenamiento; peor perplejidad y tareas que el denso |
+| Qwen/Qwen3.5-2B (denso) | 1,88B | 1,88B | no disponible | Apache 2.0 | Modelo base; mejor calidad en todos los benchmarks publicados |
+| Otros MoE pequenos (p. ej. variantes de Qwen MoE) | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+
+La comparacion directa con el denso base es la mas informativa: el MoE pierde 7,9% en Wikitext-2, 35% en C4, 0,039 en la media de tareas y 0,188 en recuerdo de hechos, a cambio de reducir el computo activo del MLP al 37,5%.
 
 ## Limitaciones y advertencias
 
-- Degradación medible frente al modelo denso: perplejidad en C4 un 35% peor y media de tareas 0,487 frente a 0,526.
-- Recuerdo factual muy reducido (0,760 frente a 0,948); el autor advierte explícitamente de no confiar en él para hechos.
-- El modo thinking no fue entrenado tras la conversión y debe mantenerse desactivado.
-- Solo soporta inglés según la model card; no se documentan otros idiomas.
-- La longitud de contexto no está especificada, lo que impide planificar despliegues con ventanas largas.
-- Riesgo de alucinación elevado por la pérdida de conocimiento factual y la falta de ajuste posterior.
-- Licencia Apache 2.0, heredada del modelo base, permite uso comercial, pero la calidad del modelo no lo hace recomendable para producción.
-- Requiere transformers 5.5.0 y `fla-core`; la compatibilidad con versiones anteriores no está garantizada.
-- Modelo con 0 descargas y 1 like en el momento de la consulta: sin validación externa ni comunidad que reporte fallos.
-- No se documentan sesgos específicos, aunque al derivar de Qwen3.5-2B hereda los del modelo base, no evaluados en esta conversión.
+- Perdida de calidad significativa frente al denso base, especialmente en perplejidad de C4 (+35%) y en recuerdo de hechos (0,948 a 0,760); la model card advierte explicitamente de no confiar en el modelo para hechos.
+- El modo thinking no fue entrenado tras la conversion; usarlo degrada la salida.
+- Solo soporta ingles declarado; no se documenta multilingue.
+- No se documenta longitud de contexto; no debe asumirse la del modelo base sin verificacion.
+- Riesgo de alucinacion elevado por la perdida de recuerdo de hechos.
+- Sin datos de sesgos publicados; al derivar de Qwen3.5-2B hereda los sesgos del base, no evaluados aqui.
+- Licencia Apache 2.0 permite uso comercial, pero la calidad degradada limita su idoneidad en produccion.
+- Requiere transformers 5.5.0 y fla-core para kernels rapidos; no hay soporte documentado en vLLM, llama.cpp u Ollama.
+- Modelo experimental con 340 descargas y 5 likes; no hay mantenimiento ni garantias documentadas.
 
 ## Enlaces
 

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-NGARi ngari-ft-distilled-v3-dpo es un ajuste fino del modelo Qwen2.5-1.5B-Instruct publicado por NGARiAI como parte de su iniciativa "Open Source Friday". Se trata de la version v3 de una linea de destilacion que en este caso concreto ha sido sometida a un paso de optimizacion directa de preferencias (DPO) en lugar de recibir mas datos supervisados. El modelo se distribuye unicamente en formato GGUF cuantizado Q4_K_M, con un tamano de fichero de 0,99 GB, y esta pensado para inferencia en el borde (edge AI) y despliegue local via Ollama.
+NGARi ngari-ft-distilled-v3-dpo es un ajuste fino del modelo Qwen2.5-1.5B-Instruct, desarrollado por NGARiAI dentro de su programa "Open Source Saturday". Se trata del tercer checkpoint de una linaje de destilación (v3) que ha sido sometido a una etapa de optimización por preferencias directas (DPO), en lugar de continuar acumulando datos supervisados. El modelo se distribuye exclusivamente en formato GGUF cuantizado Q4_K_M, con un tamaño de fichero de 0,99 GB y 1.543.714.304 parámetros totales, lo que lo sitúa en la categoría de modelos pequeños para despliegue en el borde (edge AI).
 
-La relevancia de esta publicacion no reside en una mejora de capacidades, sino en su caracter de resultado metodologico: el propio autor documenta que el DPO incremento la deteccion de tool calling de 0,35 a 0,55, pero degradó la calidad conversacional media de 0,4188 a 0,3679. Es decir, el objetivo de preferencia desplazo al modelo hacia formatos correctos en detrimento de la calidad de las respuestas. El autor lo publica explicitamente como artefacto de investigacion, no como checkpoint recomendado para chat.
+El modelo resuelve un problema de formato más que de conocimiento: según la propia model card, el objetivo de la etapa DPO era mejorar la detección de llamadas a herramientas (tool calling), y el resultado es un compromiso explícito. La detección de herramientas subió de 0,35 (en v3) a 0,55, pero la puntuación media de chat cayó de 0,4188 a 0,3679. El autor publica el checkpoint como "resultado de método", no como una mejora de producto, y advierte que está superado por `NGARiAI/ngari-ft-distilled` desde el 29 de noviembre de 2026.
 
-Arquitectonicamente hereda la estructura transformer decoder-only de Qwen2.5-1.5B-Instruct, con 1.543.714.304 parametros totales y licencia Apache-2.0. La model card advierte de que no es una mejora sobre v3 para conversacion y de que los datos de preferencia empleados en el DPO no se han publicado.
+Es relevante ahora por su honestidad metodológica: incluye las ejecuciones de evaluación por ejemplo con los nombres de campo originales, publica la receta de entrenamiento y los datos en `NGARiAI/ngari-datasets`, y rechaza explícitamente presentar comparaciones de capacidad con modelos mayores. Para desarrolladores que evalúan linajes de destilación y el efecto de DPO sobre modelos de 1,5B, este checkpoint es un artefacto de estudio reproducible, no un modelo de producción recomendado.
 
 ## Especificaciones tecnicas
 
@@ -15,83 +15,83 @@ Arquitectonicamente hereda la estructura transformer decoder-only de Qwen2.5-1.5
 | Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct) |
 | Parametros totales | 1.543.714.304 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B-Instruct soporta 32.768 tokens, pero la model card no lo confirma para este checkpoint) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
 | Tipos de cuantizacion | Q4_K_M (unico fichero publicado) |
 | Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (`ngari-ft-distilled-v3-dpo-q4_K_M.gguf`, 0,99 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parametros aproximadamente, y se ha ajustado mediante un proceso de destilacion (v3) seguido de una fase de optimizacion directa de preferencias (DPO). Segun la model card, esta es la unica checkpoint de la linea entrenada con un objetivo de preferencia en lugar de con mas datos supervisados. El ajuste se aplico sobre el modelo base "sin modificar excepto por el adaptador o ajuste fino completo descrito", segun el texto del autor.
+La arquitectura subyacente es la de Qwen2.5-1.5B-Instruct, un transformer decoder-only con atención causal estándar y 1.543.714.304 parámetros. El autor declara que el modelo base se ha modificado únicamente mediante el adaptador o ajuste fino descrito en la model card, sin cambios estructurales adicionales. El checkpoint se distribuye en GGUF Q4_K_M, lo que implica una cuantización de 4 bits con bloque K-quant de tamaño medio, orientada a inferencia en CPU y GPU de gama baja.
 
-Los datos de entrenamiento supervisado se publican en el repositorio de datasets del autor (NGARiAI/ngari-datasets) y la receta de entrenamiento en la carpeta `training/` del mismo repositorio. Sin embargo, los datos de preferencia utilizados en la fase DPO no se han publicado, lo que limita la reproducibilidad de esa parte del proceso. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni los detalles del algoritmo DPO (beta, emparejamiento de preferencias, etc.).
-
-La innovacion tecnica destacable no es arquitectonica sino metodologica: el autor publica el checkpoint junto con sus resultados negativos, incluyendo los ficheros de evaluacion por ejemplo (`ngari-ft-distilled-v3-dpo_chat_eval.json` y `ngari-ft-distilled-v3-dpo_tool_eval.json`), lo que permite auditar la degradacion introducida por el DPO.
+El entrenamiento de esta versión consiste en una etapa de DPO (Direct Preference Optimization) aplicada sobre el checkpoint v3. No se especifica el número de tokens de entrenamiento, la composición del dataset de preferencias ni los hiperparámetros del DPO. La model card indica explícitamente que "the preference data behind it is not published", aunque la receta general de entrenamiento sí se publica en el repositorio `NGARiAI/ngari-datasets` bajo el directorio `training/`. La innovación técnica destacable no es algorítmica sino metodológica: el autor documenta el trade-off entre tool calling y calidad de chat como resultado del objetivo de preferencias, y adjunta las evaluaciones por ejemplo (`ngari-ft-distilled-v3-dpo_chat_eval.json` y `ngari-ft-distilled-v3-dpo_tool_eval.json`) con los nombres de campo originales del evaluador.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con calidad degradada respecto a la version v3 previa al DPO (chat avg_score de 0,3679 frente a 0,4188).
-- Deteccion de tool calling / function calling mejorada respecto a v3 (0,55 frente a 0,35), presumiblemente por el sesgo del DPO hacia formatos estructurados.
-- Razonamiento basico y respuesta a instrucciones heredados de Qwen2.5-1.5B-Instruct.
-- Capacidad multilingue limitada: la model card declara unicamente ingles, aunque el modelo base soporta mas idiomas.
-- No se documentan capacidades de vision, audio, modo thinking explicito ni agentes multi-paso en la informacion proporcionada.
-- No se documenta soporte de contexto largo especifico para este checkpoint.
+- Generación de texto conversacional en inglés, heredada del ajuste de instrucciones de Qwen2.5-1.5B-Instruct.
+- Detección de llamadas a herramientas (tool calling) mejorada respecto a v3: 0,55 frente a 0,35 según la evaluación del autor.
+- Razonamiento multi-turno básico, limitado por el tamaño de 1,5B parámetros.
+- Capacidades multilingües: la model card declara únicamente inglés (`language: en`); no se garantiza rendimiento en otros idiomas.
+- No se documentan capacidades de visión, audio, modo thinking ni decodificación especulativa.
+- Soporte de agentes y razonamiento multi-paso: no documentado; el tool calling mejorado sugiere uso en pipelines simples de función única, no en agentes complejos.
 
 ## Casos de uso
 
-- Investigacion sobre DPO y sus efectos secundarios: el checkpoint sirve como caso de estudio reproducible de como un objetivo de preferencia puede mejorar el cumplimiento de formato (tool calling) a costa de la calidad conversacional. Util para quienes estudian alineamiento y trade-offs entre formatos y respuestas.
-- Evaluacion de pipelines de function calling en el borde: dado que la deteccion de tool calling sube a 0,55, puede emplearse para probar integraciones de herramientas en dispositivos con recursos limitados, asumiendo la perdida de calidad conversacional.
-- Despliegue local con Ollama en hardware modesto: el fichero GGUF Q4_K_M de 0,99 GB cabe en equipos con poca VRAM o incluso en CPU, lo que permite experimentar con un modelo de 1,5B en portatiles y dispositivos edge.
-- Pruebas de regresion de evaluadores: los ficheros de evaluacion por ejemplo permiten validar harness de evaluacion de chat y tool calling contra resultados publicados.
-- Educacion y divulgacion: util para explicar en talleres la diferencia entre ajuste supervisado y DPO, y por que un checkpoint con mejores metricas de formato no es necesariamente mejor en conversacion.
-- Baseline para comparativas de destilacion: sirve como referencia en experimentos que comparen lineas de destilacion con y sin DPO sobre modelos pequenos.
+- Estudio del efecto de DPO sobre modelos pequeños: el checkpoint permite reproducir la comparación v3 frente a v3-dpo con las evaluaciones adjuntas, útil para investigadores que analizan cómo un objetivo de preferencias desplaza el modelo hacia formatos y away de respuestas correctas.
+- Clasificación y enrutamiento de intenciones con salida de herramienta: con una tasa de detección de tool calling de 0,55, puede emplearse como primer filtro en un pipeline que decida si una consulta requiere invocar una API, aceptando que aproximadamente la mitad de los casos requerirán un modelo mayor como respaldo.
+- Prototipado en dispositivos de borde: el fichero GGUF Q4_K_M de 0,99 GB cabe en dispositivos con 1-2 GB de RAM libre y puede ejecutarse con llama.cpp u Ollama, adecuado para demos offline en Raspberry Pi o portátiles antiguos.
+- Evaluación de linajes de destilación: sirve como punto de comparación en estudios sobre destilación secuencial y degradación de calidad conversacional en modelos de 1,5B.
+- Generación de texto corto en inglés para tareas de formato estructurado (JSON, plantillas), donde el sesgo hacia formatos introducido por DPO puede ser una ventaja.
+- Docencia y formación: el modelo y su model card ilustran de forma explícita el compromiso entre métricas y la importancia de publicar las evaluaciones negativas, útil en cursos de evaluación de modelos.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son las metricas internas del autor (no benchmarks estandar como MMLU, HumanEval o GSM8K):
+Los únicos datos publicados son las evaluaciones internas del autor, no benchmarks estándar (MMLU, HumanEval, GSM8K). Se presentan tal cual, sin re-derivación:
 
-| Metrica | v3 (sin DPO) | v3-dpo | Variacion |
+| Metrica | v3 | v3-dpo | Variacion |
 |---|---|---|---|
-| Deteccion de tool calling | 0,35 | 0,55 | +0,20 |
+| Tool detection | 0,35 | 0,55 | +0,20 |
 | Chat avg_score | 0,4188 | 0,3679 | -0,0509 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar en la información disponible. El autor rechaza explícitamente presentar resultados de un solo tablero como resultado de flota.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB para el fichero Q4_K_M, mas overhead de contexto y runtime; en la practica, entre 1,5 y 2,5 GB segun longitud de contexto y backend.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.); tambien ejecutable en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna y en muchas integradas, dado el tamano del modelo.
-- Opciones de despliegue: Ollama (etiqueta explicita en el repo), llama.cpp, y cualquier runtime compatible con GGUF. No se documenta soporte de vLLM o TGI para este checkpoint.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,1-1,5 GB con la cuantización Q4_K_M publicada (fichero de 0,99 GB más overhead de contexto y KV cache).
+- GPU recomendadas: cualquier GPU consumer con 2 GB o más de VRAM; RTX 3050, RTX 4060, GTX 1650. En GPUs de datacenter (A100, H100) el modelo está infrautilizado y no aporta ventaja.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU discreta de los últimos ocho años, y también en CPU.
+- Opciones de despliegue: llama.cpp, Ollama (etiqueta `ollama` en el repo), y cualquier runtime compatible con GGUF. No se distribuyen pesos safetensors en este repositorio, por lo que vLLM y TGI requerirían conversión previa.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ngari-ft-distilled-v3-dpo | 1,54B | no disponible | Apache-2.0 | GGUF Q4_K_M | DPO sobre v3; tool calling 0,55, chat 0,3679 |
-| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens (segun modelo base) | Apache-2.0 | safetensors, GGUF | Modelo base sin destilar; referencia de calidad general |
-| ngari-ft-distilled-v3 | no disponible | no disponible | Apache-2.0 (presumible) | no disponible | Version previa sin DPO; chat 0,4188, tool 0,35 |
+| ngari-ft-distilled-v3-dpo | 1,54B | no disponible | Apache-2.0 | GGUF Q4_K_M | Checkpoint superado por `ngari-ft-distilled` |
+| Qwen2.5-1.5B-Instruct (base) | 1,54B | no disponible | Apache-2.0 | safetensors, GGUF | Modelo base sin DPO; referencia de calidad conversacional |
+| ngari-ft-distilled-v3 | 1,54B | no disponible | Apache-2.0 | GGUF | Versión previa; mejor chat (0,4188), peor tool calling (0,35) |
+| ngari-ft-distilled (actual) | no disponible | no disponible | Apache-2.0 | no disponible | Modelo vigente del linaje según la model card |
 
-No se dispone de datos de rendimiento comparables en benchmarks estandar entre estos modelos en la informacion proporcionada.
+No se dispone de datos de benchmarks estándar para comparar rendimiento con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Degradacion conversacional documentada: el chat avg_score cae de 0,4188 a 0,3679 respecto a v3; el propio autor advierte de que no es una mejora para chat.
-- Datos de preferencia no publicados: la fase DPO no es reproducible, a diferencia del entrenamiento supervisado.
-- Idiomas: la model card declara solo ingles; el uso en castellano no esta validado y puede degradar la calidad.
-- Riesgo de alucinacion: inherente a un modelo de 1,5B; no se documentan mitigaciones especificas.
-- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible.
-- Contexto: no se confirma la longitud de contexto efectiva de este checkpoint; no asumir los 32.768 tokens del modelo base sin verificacion.
-- Unico formato publicado (Q4_K_M): no hay safetensors ni otras cuantizaciones en el repo, lo que limita el reentrenamiento o el ajuste fino posterior.
-- Uso comercial: permitido por Apache-2.0, pero el autor desaconseja implicitamente su uso en produccion conversacional por la degradacion medida.
-- Madurez: 0 descargas y 0 likes en el momento de la ficha; sin validacion externa de la comunidad.
+- Checkpoint superado: la model card indica "Superseded — 2026-11-29"; el modelo vigente es `NGARiAI/ngari-ft-distilled`. No está mantenido.
+- Regresión en calidad de chat: la puntuación media cae de 0,4188 a 0,3679 respecto a v3. El autor lo declara explícitamente: "Not an improvement on v3 for chat".
+- Datos de preferencias no publicados: la receta de DPO no es reproducible en su totalidad, aunque la receta general de entrenamiento sí está en `NGARiAI/ngari-datasets`.
+- Solo inglés: la model card declara `language: en`; no se garantiza rendimiento en castellano ni en otros idiomas.
+- Riesgo de alucinación: inherente a un modelo de 1,5B parámetros; no se documentan mitigaciones específicas.
+- Sesgos conocidos: no documentados en la información proporcionada.
+- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías de rendimiento y desaconseja presentarlo como mejora de producto.
+- Contexto no documentado: no se especifica la longitud de ventana, lo que impide planificar cargas con prompts largos.
+- Sin datos de benchmarks estándar: no es posible comparar con MMLU, HumanEval o GSM8K de forma objetiva.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NGARiAI/ngari-ft-distilled-v3-dpo
+- Modelo vigente del linaje: https://huggingface.co/NGARiAI/ngari-ft-distilled
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Datasets de entrenamiento: https://huggingface.co/datasets/NGARiAI/ngari-datasets
-- Coleccion Open Source Friday: https://huggingface.co/collections/NGARiAI/open-source-friday-6b0a5e2732568212b40439a4
-- Programa y reglas: https://ngari.ai/open-source-friday
+- Datasets y receta de entrenamiento: https://huggingface.co/datasets/NGARiAI/ngari-datasets
+- Colección Open Source Saturday: https://huggingface.co/collections/NGARiAI/open-source-saturday-6b0a5e2732568212b40439a4
+- Programa y reglas: https://ngari.ai/open-source-saturday

@@ -2,89 +2,87 @@
 
 ## Resumen
 
-VenusOCR 2.0 es un modelo de visión-lenguaje de aproximadamente 1.190 millones de parámetros (clase 1B) especializado en reconocimiento de documentos. Lo desarrolla el autor identificado como flow3rdown y se publica bajo el identificador `flow3rdown/VenusOCR` en Hugging Face. El modelo resuelve el problema del reconocimiento a nivel de región: dado un recorte de un documento (una zona de texto, una fórmula o una tabla), devuelve su contenido estructurado en texto plano, Markdown, LaTeX u OTSL según la tarea solicitada.
+VenusOCR 2.0 es un modelo vision-language de aproximadamente 1.190 millones de parametros especializado en reconocimiento de documentos (OCR de alta precision), desarrollado por el autor flow3rdown. Resuelve el problema del parseo de documentos a nivel de region: reconoce texto multi-columna, formulas matematicas en LaTeX y tablas complejas en un unico modelo unificado, sustituyendo la combinacion tradicional de multiples modelos especializados por un solo reconocedor compacto.
 
-La propuesta técnica se apoya en tres pilares: un reconocedor unificado que cubre texto multi-columna, fórmulas matemáticas en LaTeX y tablas complejas; un tamaño compacto pensado para despliegue en una sola GPU; y un módulo opcional de decodificación especulativa paralela denominado PTPv2 que, según el autor, ofrece aceleración sin pérdida en servido con vLLM. El repositorio aloja únicamente los pesos de reconocimiento a nivel de región; el parseo de página completa (detección de layout, orden de lectura y exportación a Markdown) se delega al SDK complementario VenusOCR.
+El modelo se distribuye como pesos de reconocimiento a nivel de region; el parseo completo de paginas PDF e imagenes (deteccion de layout, recuperacion del orden de lectura y exportacion a Markdown) se delega al SDK complementario VenusOCR. Es relevante porque ofrece una alternativa ligera (clase 1B) disenada para despliegue en una sola GPU, con soporte opcional de decodificacion especulativa paralela PTPv2 para acelerar la generacion sin perdida de calidad, integrable en vLLM.
 
-El modelo se publica con pipeline `image-text-to-text`, licencia no declarada en la información disponible, soporte declarado de inglés y chino, y un tamaño de repositorio de 3,1 GB. Está asociado al preprint arXiv 2611.32617, "VenusOCR2.0: Towards Efficient and Effective Document Parsing". Es relevante para flujos de digitalización documental porque combina un reconocedor pequeño con un mecanismo de aceleración integrado, lo que reduce el coste de inferencia frente a VLM de mayor tamaño en tareas de OCR estructurado.
+La arquitectura combina un codificador visual basado en SigLIP2 con un modelo de lenguaje Qwen3, segun los agradecimientos de la model card, y esta publicado bajo licencia Apache 2.0. El repositorio ocupa 3,1 GB e incluye un modulo borrador paralelo (`ptp2/`) para el modo acelerado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language model (VLM) con codificador visual y modelo de lenguaje; detalles internos no disponibles |
-| Parámetros totales | 1.190.049.392 (~1,19 B) |
-| Parámetros activos | no disponible (no se declara como MoE) |
+| Arquitectura | Vision-language: codificador visual SigLIP2 + LLM Qwen3 (segun agradecimientos de la model card); transformer con atencion SDPA |
+| Parametros totales | 1.190.049.392 (~1,19 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (los pesos se distribuyen en safetensors; se cita uso en bfloat16) |
+| Tipos de cuantizacion | no disponible (los ejemplos usan bfloat16) |
 | Idiomas soportados | en, zh |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (repo de 3,1 GB) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers, custom_code) |
 
 ## Arquitectura y entrenamiento
 
-VenusOCR 2.0 es un modelo de visión-lenguaje que combina un codificador visual y un modelo de lenguaje generativo. En los agradecimientos de la model card se citan SigLIP2, Qwen3, PaddleOCR / PP-DocLayoutV3, vLLM y OmniDocBench, lo que sugiere que el componente visual deriva de SigLIP2 y el componente lingüístico de la familia Qwen3, aunque la model card no detalla explícitamente la composición exacta ni el número de tokens de entrenamiento. El modelo se carga con `AutoModelForCausalLM` y `AutoProcessor` con `trust_remote_code=True`, lo que implica código personalizado en el repositorio.
+VenusOCR 2.0 es un modelo image-text-to-text que empareja un codificador visual SigLIP2 con un decoder de lenguaje de la familia Qwen3, segun se desprende de los agradecimientos de la model card. El reconocimiento se realiza a nivel de region: el modelo recibe una imagen recortada de una region del documento y un prompt de tarea, y genera la salida correspondiente. Soporta tres tareas mediante prompts explicitos: reconocimiento de texto (`Text Recognition:`), reconocimiento de formulas en LaTeX (`Formula Recognition:`) y reconocimiento de tablas en estructura OTSL (`Table Recognition:`).
 
-La innovación técnica destacada es PTPv2, un módulo de borrador paralelo incluido en el directorio `ptp2/` que habilita decodificación especulativa sin pérdida en vLLM (versión 0.20.0 con parche específico). El modelo admite inferencia autorregresiva estándar y, opcionalmente, el modo acelerado. Se recomienda `transformers==5.5.4` y `attn_implementation="sdpa"`. No se dispone de información sobre el dataset de entrenamiento, la composición de datos, ni si se aplicaron técnicas de RLHF o DPO.
+La innovacion tecnica destacada es PTPv2, un modulo borrador paralelo opcional que habilita decodificacion especulativa sin perdida (lossless) en el servidor vLLM, acelerando la generacion respecto a la inferencia autorregresiva estandar. El modelo se puede usar tanto en modo autorregresivo (AR) como en modo acelerado PTPv2. No se proporcionan en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento de texto en regiones de documentos, con salida en texto plano o Markdown, incluyendo texto multi-columna.
-- Reconocimiento de fórmulas matemáticas con salida en LaTeX mediante el prompt `Formula Recognition:`.
-- Reconocimiento de tablas complejas con salida en estructura OTSL mediante el prompt `Table Recognition:`.
-- Procesamiento de imágenes en formato imagen-texto (pipeline `image-text-to-text`), con entrada de imagen y prompt de tarea.
-- Generación autorregresiva con `max_new_tokens` configurable (el ejemplo de la model card usa 2048).
-- Decodificación especulativa paralela opcional (PTPv2) para aceleración sin pérdida en vLLM.
-- Soporte multilingüe declarado para inglés y chino.
-- Integración con vLLM mediante servidor compatible con la API de OpenAI.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso orientado a agentes.
+- Reconocimiento de texto en documentos, con salida en texto plano o Markdown, incluyendo texto multi-columna.
+- Reconocimiento de formulas matematicas con salida en LaTeX.
+- Reconocimiento de tablas complejas con salida en estructura OTSL.
+- Procesamiento de imagenes de region de documento (image-text-to-text) mediante plantilla de chat conversacional.
+- Generacion autorregresiva estandar y decodificacion especulativa paralela opcional (PTPv2) para aceleracion sin perdida.
+- Soporte multilingue limitado a ingles (en) y chino (zh).
+- Integracion con vLLM (version 0.20.0 con parche) y con transformers (version 5.5.4 recomendada).
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, vision general, audio ni modo thinking.
 
 ## Casos de uso
 
-- Digitalización de documentos escaneados: el modelo reconoce regiones de texto y devuelve Markdown, lo que permite convertir recortes de páginas escaneadas en texto estructurado para su indexación o almacenamiento.
-- Extracción de fórmulas científicas: en artículos académicos o apuntes, el prompt `Formula Recognition:` devuelve LaTeX listo para insertar en editores o pipelines de publicación.
-- Conversión de tablas a formato estructurado: con el prompt `Table Recognition:` y salida OTSL, se pueden extraer tablas de informes financieros o técnicos para su posterior parseo a CSV o bases de datos.
-- Procesamiento de documentos multi-columna: periódicos, revistas o papers con maquetación en columnas pueden reconocerse por regiones, aprovechando la capacidad de texto multi-columna declarada.
-- Servicio de OCR como API: el despliegue con vLLM y servidor compatible con OpenAI permite exponer el reconocimiento como endpoint HTTP para integrarlo en aplicaciones existentes.
-- Aceleración de pipelines de alta carga: el modo PTPv2 con decodificación especulativa reduce la latencia en entornos de servido con vLLM, adecuado para volúmenes altos de recortes documentales.
-- Parseo de página completa combinado con el SDK: usando el SDK VenusOCR, el modelo actúa como reconocedor de regiones tras la detección de layout y el orden de lectura, con exportación final a Markdown.
+- Digitalizacion de documentos escaneados: el modelo reconoce regiones de texto y las devuelve en Markdown, adecuado para pipelines de ingestion documental que necesitan convertir facturas, contratos o informes a texto estructurado.
+- Extraccion de formulas cientificas: investigadores pueden recortar regiones con ecuaciones de articulos y obtener LaTeX directamente, util para reconstruir papers o alimentar editores LaTeX.
+- Conversion de tablas a estructura OTSL: permite extraer tablas de informes financieros o datos tecnicos preservando la estructura de filas y columnas para su posterior volcado a bases de datos o hojas de calculo.
+- Parseo completo de PDF con el SDK: combinando este modelo con el SDK VenusOCR (deteccion de layout y orden de lectura) se obtiene un pipeline end-to-end de PDF a Markdown, adecuado para construir corpus de entrenamiento o bases de conocimiento.
+- Servicio OCR autoalojado en produccion: al ser un modelo de ~1,2 B desplegable en una sola GPU y servible con vLLM en una API compatible con OpenAI, encaja en entornos con requisitos de privacidad donde no se puede enviar documentacion a servicios en la nube.
+- Procesamiento de documentos en chino e ingles: util para empresas con documentacion bilingue en estos dos idiomas, aprovechando el soporte nativo de ambos.
+- Aceleracion de throughput en lote: activando PTPv2 en vLLM se reduce la latencia de generacion en cargas de reconocimiento masivo de regiones, manteniendo la misma calidad de salida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con ~1,19 B parámetros en bfloat16, los pesos ocupan aproximadamente 2,4 GB; el consumo total depende del codificador visual, del procesador de imagen y de la caché KV.
-- GPU recomendadas: no se especifican en la model card. El modelo está diseñado para despliegue en una sola GPU ("efficient single-GPU deployment").
-- GPU de consumo: por tamaño, es plausible su ejecución en GPU de consumo con suficiente VRAM, pero no se confirma en la información disponible.
-- Opciones de despliegue: Transformers (con `trust_remote_code=True`, `transformers==5.5.4`), vLLM 0.20.0 con parche PTPv2, y el SDK VenusOCR (`venusocr serve`, `venusocr parse`). No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor afirma que PTPv2 proporciona aceleración sin pérdida, pero no se publican cifras.
+- VRAM estimada para inferencia: no disponible de forma explicita; con ~1,19 B de parametros en bfloat16 los pesos ocupan aproximadamente 2,4 GB, a lo que hay que sumar el codificador visual y el overhead de activaciones y cache KV.
+- GPU recomendadas: el modelo esta disenado para despliegue en una sola GPU; se menciona `cuda:0` en los ejemplos y `CUDA_VISIBLE_DEVICES` como variable de entorno en vLLM.
+- Cabe en GPU de consumo: muy probablemente si, dado el tamano (~1,2 B), aunque la informacion no confirma modelos concretos ni cifras exactas de memoria.
+- Opciones de despliegue: transformers (5.5.4 recomendada), vLLM (0.20.0 con parche `patch_vllm_v0_20_ptp2.sh`), servidor OpenAI-compatible via SDK (`venusocr serve`) y modo PTPv2 acelerado.
+- Latencia y throughput: no disponibles; se indica que PTPv2 ofrece aceleracion sin perdida respecto al modo autorregresivo, pero sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| VenusOCR 2.0 | ~1,19 B | no disponible | no disponible | OCR de regiones: texto, fórmulas, tablas |
-| Alternativas de OCR de clase 1B-3B | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la informacion proporcionada de datos de rendimiento ni de especificaciones de modelos comparables (por ejemplo, otros OCR basados en VLM) que permitan una comparacion cuantitativa fiable. La model card menciona como comunidades relacionadas SigLIP2, Qwen3, PaddleOCR / PP-DocLayoutV3 y OmniDocBench, pero no ofrece cifras comparativas.
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada, por lo que no es posible establecer una comparativa con datos verificables de parámetros, contexto o rendimiento.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| VenusOCR 2.0 | ~1,19 B | no disponible | apache-2.0 | OCR de region, formulas y tablas; PTPv2 opcional |
+| Alternativas | no disponible | no disponible | no disponible | sin datos en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar el uso comercial ni las condiciones de redistribución; es un riesgo para producción.
-- El repositorio contiene solo los pesos de reconocimiento a nivel de región; el parseo de página completa requiere el SDK externo VenusOCR.
-- Idiomas limitados a inglés y chino según la model card; el rendimiento en otros idiomas no está documentado.
-- No se publican benchmarks, por lo que no hay evidencia cuantitativa de precisión frente a alternativas.
-- Riesgo de alucinación inherente a los modelos generativos: puede producir texto, LaTeX u OTSL incorrectos en regiones de baja calidad o con ruido.
-- Sesgos conocidos: no documentados en la información disponible.
-- Longitud de contexto no especificada; el ejemplo usa `max_new_tokens=2048`, lo que puede limitar regiones muy extensas.
-- Requiere `trust_remote_code=True` y versiones fijadas de `transformers` (5.5.4) y `vLLM` (0.20.0), además de un parche específico para PTPv2; esto añade fragilidad en el mantenimiento.
-- El modelo tiene 0 descargas y 1 like en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
+- El repositorio contiene solo los pesos de reconocimiento a nivel de region; para parseo de pagina completa (layout, orden de lectura, Markdown) es necesario el SDK VenusOCR, que no forma parte de este repositorio.
+- Soporte de idiomas limitado a ingles y chino; el rendimiento en otros idiomas no esta documentado.
+- No se documentan sesgos conocidos ni tasas de alucinacion; como modelo generativo, existe riesgo de producir texto o LaTeX incorrecto en regiones de baja calidad o ruidosas.
+- La longitud de contexto no esta disponible, lo que dificulta planificar el procesamiento de regiones muy densas o tablas extensas.
+- El modo acelerado PTPv2 requiere aplicar un parche a vLLM 0.20.0 y usar transformers 5.5.4; versiones distintas pueden no ser compatibles.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las dependencias (SigLIP2, Qwen3) y el codigo con `trust_remote_code=True`, que ejecuta codigo personalizado del repositorio.
+- No hay datos publicados de benchmarks que permitan validar la precision frente a alternativas en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/flow3rdown/VenusOCR
-- GitHub del proyecto y SDK: https://github.com/flow3rdown/VenusOCR
-- Paper arXiv: https://arxiv.org/abs/2611.32617
-- PDF del paper: https://arxiv.org/pdf/2611.32617
+- GitHub (SDK): https://github.com/flow3rdown/VenusOCR
+- Paper arXiv: https://arxiv.org/pdf/2611.32617
+- arXiv abstract: https://arxiv.org/abs/2611.32617
+- Space de demostracion: https://huggingface.co/spaces/flow3rdown/VenusOCR

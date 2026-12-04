@@ -2,50 +2,55 @@
 
 ## Resumen
 
-lolo_Q8y_Dialect_v4_26B_A4B es un ajuste fino (fine-tuning) del modelo base `unsloth/gemma-4-26B-A4B-it` desarrollado por Qusai Al-duaij (`qalduaij`), creador de la familia de modelos "lolo AI Ecosystem" orientada al árabe kuwaití. El modelo se presenta como un MoE (Mixture of Experts) de 26B de parámetros totales y aproximadamente 4B activos, especializado en el dialecto kuwaití y en árabe estándar moderno formal, con soporte cruzado árabe-inglés.
+lolo_Q8y_Dialect_v4_26B_A4B, también conocido como Q8y Dialect, es un ajuste fino (fine-tuning) de tipo LoRA sobre el modelo base unsloth/gemma-4-26B-A4B-it, una arquitectura de mezcla de expertos (MoE) de 26.000 millones de parámetros totales con aproximadamente 4.000 millones activos por token. Lo desarrolla Qusai Al-duaij (قصي الدعيج) dentro de la familia lolo AI, un proyecto individual centrado en la preservación y producción de texto en dialecto kuwaití.
 
-El modelo se distribuye con licencia Apache 2.0 y está disponible tanto en formato safetensors (transformers) como en GGUF cuantizado (Q4_K_M y Q8_0), además de un adaptador LoRA separado. El repositorio ocupa 103,2 GB e incluye plantilla de chat, configuración de generación y un Modelfile para Ollama. Su relevancia radica en ser una de las pocas iniciativas de "IA soberana" centradas en un dialecto árabe específico, un nicho poco cubierto por los modelos generalistas.
+El modelo aborda un nicho muy concreto: la generación de prosa en dialecto kuwaití auténtico, con las transformaciones fonológicas propias (ق a گ, ك a چ, ج a ي) y un léxico específico, además de la redacción de guiones radiofónicos y televisivos con flujo narrativo continuo y sin instrucciones de dirección incrustadas. Está pensado para alimentar pipelines de lectura en estudio y síntesis de voz (TTS) de emisoras.
 
-El proyecto es de autoría individual y se declara explícitamente en fase de desarrollo, sin equipo de investigación detrás. Esto condiciona su madurez, su documentación de benchmarks y la validación de sus capacidades reales.
+Es relevante ahora por su especialización extrema en un registro lingüístico poco cubierto por los modelos generalistas, y porque se distribuye en formato GGUF y safetensors con licencia Apache 2.0, lo que facilita su despliegue local con Ollama o LM Studio. El repositorio ocupa 103,2 GB y acumula 851 descargas en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) basada en Gemma 4 (transformer), según model card |
-| Parametros totales | 25.805.936.206 (25,8B, dato real de safetensors) |
-| Parametros activos | ~4B (según nomenclatura A4B del modelo base) |
+| Arquitectura | Transformer de mezcla de expertos (MoE), base Gemma 4 26B-A4B |
+| Parámetros totales | 25.805.936.206 (≈25,8B) |
+| Parámetros activos | ≈4B (según model card: "26B capacity with 4B inference speed") |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (15,64 GB), Q8_0 (25,02 GB), safetensors (bf16/fp16 implícito), adaptador LoRA (7,37 GB) |
-| Idiomas soportados | Árabe (ar) e inglés (en); especialización en dialecto kuwaití y árabe estándar formal |
+| Tipos de cuantización | GGUF (Q8_0 indicado en el nombre del modelo); safetensors en el repo |
+| Idiomas soportados | Árabe (ar) e inglés (en); foco en dialecto kuwaití |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF (Q4_K_M y Q8_0), LoRA (adapter_model.safetensors) |
+| Formato de pesos | GGUF y safetensors |
+| Configuración LoRA | r=32, alpha=64 |
+| Modelo base | unsloth/gemma-4-26B-A4B-it |
+| Datos de entrenamiento | 2.570 pares de entrenamiento y 135 de validación en formato ChatML; 2.368 entradas léxicas verificadas |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre `unsloth/gemma-4-26B-A4B-it`, un transformer con arquitectura Mixture of Experts de 26B parámetros totales y aproximadamente 4B activos por token. El ajuste se realiza mediante LoRA con rango r=64 y alpha=128, según indica la model card. El adaptador resultante se empaqueta tanto como LoRA independiente como fusionado en pesos completos y cuantizaciones GGUF.
+El modelo parte de Gemma 4 26B-A4B, un transformer de mezcla de expertos con 25,8B parámetros totales y unos 4B activos por token, lo que reduce el coste de inferencia respecto a un modelo denso del mismo tamaño. Sobre esa base se aplicó un ajuste LoRA con r=32 y alpha=64, es decir, una adaptación de bajo rango que preserva los pesos originales y añade un adaptador especializado en el dialecto kuwaití.
 
-La model card describe el entrenamiento con "léxicos fonéticos y patrimoniales y textos radiofónicos y dramáticos kuwaitíes verificados", lo que sugiere un corpus centrado en el dialecto kuwaití hablado y su tradición oral y mediática. No se especifican el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas propias más allá del ajuste LoRA sobre el modelo base.
+El conjunto de entrenamiento se compone de 2.570 pares en formato ChatML más 135 de validación, construidos a partir de 2.368 entradas léxicas verificadas, estudios fonológicos del dialecto y fuentes audiotextuales (entrevistas, series y obras de teatro kuwaitíes). No se documenta en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO. La innovación principal no es arquitectónica sino lingüística: la imposición explícita de las reglas de sustitución fonológica kuwaití y la supresión de acotaciones escénicas o de dirección en la salida narrativa.
 
 ## Capacidades
 
-- Generación de texto conversacional en dialecto kuwaití y en árabe estándar moderno formal (registro "legal e institucional" según la model card).
-- Traducción y comunicación cruzada árabe-inglés.
-- Conversación multi-turno con plantilla de chat propia (`chat_template.jinja`).
-- Capacidad multimodal de entrada imagen-texto a texto, heredada del pipeline `image-text-to-text` del modelo base Gemma 4.
-- Soporte declarado de interoperabilidad con Ollama y LM Studio mediante GGUF y Modelfile.
-- Integración con transformers y despliegue mediante adaptador LoRA.
-- No se documentan explícitamente capacidades de tool calling, function calling, razonamiento multi-paso, modo thinking, audio ni otras capacidades especiales.
+- Generación de texto conversacional en dialecto kuwaití con transformaciones fonológicas auténticas (ق a گ, ك a چ, ج a ي).
+- Redacción de guiones radiofónicos y televisivos con flujo narrativo continuo en voz de presentador o narrador, sin instrucciones de dirección entre corchetes.
+- Uso de léxico kuwaití específico (قاعد, صج, شنو, شحقه, وايد, ألحين, عيل, أكو, ماكو, خوش, أثاري, توهق, ابتلش, يتراوالي) sin contaminación de otros dialectos.
+- Comprensión y generación en árabe estándar e inglés, heredadas del modelo base.
+- Conversación multiturno en formato ChatML.
+- Capacidad de razonamiento y conocimiento general heredada de Gemma 4 (no evaluada de forma específica en la información disponible).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente en kuwaití: el modelo puede mantener conversaciones en dialecto kuwaití auténtico, adecuado para servicios de atención al ciudadano o comercio local en Kuwait, donde el árabe estándar resulta artificial.
-- Contenido mediático y radiofónico: dado su entrenamiento con textos radiofónicos y dramáticos, puede emplearse para generar guiones, diálogos o locuciones escritas en registro dialectal kuwaití.
-- Traducción árabe-inglés en contexto institucional: útil para documentación bilingüe en organismos kuwaitíes, combinando árabe formal e inglés.
-- Preservación del patrimonio lingüístico: generación y catalogación de textos en dialecto kuwaití a partir de léxicos fonéticos y patrimoniales, con fines educativos o de archivo.
-- Asistencia documental en árabe formal: redacción de textos institucionales en árabe estándar moderno dentro de la misma familia lolo, complementando a los modelos `lolo_Q8y_General` y `lolo_Q8y_Legal`.
-- Despliegue local con Ollama o LM Studio: gracias a las cuantizaciones GGUF Q4_K_M (15,64 GB) y Q8_0 (25,02 GB), puede ejecutarse en estaciones de trabajo con GPU de consumo alta gama para prototipos y demos.
-- Investigación sobre dialectos árabes: base para experimentos de NLP dialectal, evaluación de cobertura léxica kuwaití o ajustes posteriores mediante el adaptador LoRA publicado.
+- Guiones para emisoras de radio kuwaitíes: el modelo genera monólogos continuos en voz de locutor sin acotaciones, listos para lectura en estudio o para alimentar un pipeline de TTS, gracias a su entrenamiento específico en narrativa broadcast.
+- Doblaje y localización de series: permite adaptar diálogos al dialecto kuwaití conservando las sustituciones fonológicas correctas, útil para productoras que necesitan versiones localizadas de contenido dramático.
+- Preservación del patrimonio lingüístico: con 2.368 entradas léxicas verificadas en su entrenamiento, sirve para documentar vocabulario marinero, urbano y social kuwaití en proyectos de archivo o diccionarios digitales.
+- Atención al cliente en dialecto local: puede gestionar conversaciones multiturno con clientes kuwaitíes en su registro coloquial, mejorando la cercanía frente a modelos que responden en árabe estándar.
+- Generación de contenido para redes sociales y medios locales: produce textos breves y naturales en dialecto para cuentas de medios, marcas o figuras públicas que se comunican en kuwaití.
+- Teatro y ficción dramática: redacta escenas y diálogos en registro coloquial kuwaití, apoyando a guionistas en la fase de borrador.
+- Educación y aprendizaje del dialecto: sirve como herramienta de consulta y práctica para estudiantes o investigadores que necesitan ejemplos de kuwaití auténtico.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +58,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 16 GB con GGUF Q4_K_M y unos 26 GB con GGUF Q8_0; en safetensors bf16 se requeriría del orden de 52 GB solo para pesos, más overhead de contexto y activaciones.
-- GPU recomendadas: A100 40/80 GB o H100 para safetensors en precisión completa; RTX 4090 (24 GB) o RTX 3090 para Q4_K_M; para Q8_0 se recomienda GPU con 32 GB o más (A100 40 GB, RTX 5090 si aplica, o configuraciones multi-GPU).
-- Cabe en GPU de consumo: sí, con Q4_K_M en RTX 4090/3090 (24 GB) o superiores; Q8_0 queda al límite y requiere GPUs de 32 GB o más.
-- Opciones de despliegue: Ollama (`ollama run hf.co/qalduaij/lolo_Q8y_Dialect_v4_26B_A4B:Q4_K_M`), LM Studio, llama.cpp (vía GGUF), transformers con safetensors o con el adaptador LoRA, y Modelfile para construcción local.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el repo completo ocupa 103,2 GB, lo que incluye múltiples cuantizaciones. Una versión Q8_0 de 25,8B parámetros MoE requiere del orden de 26-28 GB de VRAM o memoria unificada; cuantizaciones menores (Q4_K_M, Q5_K_M) reducirían el requisito, aunque no se detallan en la información disponible.
+- GPU recomendadas: A100 40GB u 80GB, H100 para despliegue en producción con contexto largo; en consumer, RTX 4090 (24 GB) puede quedar justa para Q8_0 y requerir cuantización inferior o descarga parcial a CPU.
+- Memoria unificada: equipos Apple Silicon con 32 GB o más pueden ejecutar cuantizaciones Q4/Q5 vía llama.cpp u Ollama.
+- Opciones de despliegue: llama.cpp, Ollama y LM Studio (mencionados en los tags), además de vLLM o TGI para safetensors si se dispone de GPU adecuada.
+- Latencia y throughput: no disponibles; la arquitectura MoE con 4B activos debería ofrecer velocidad de decodificación propia de un modelo de 4B, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lolo_Q8y_Dialect_v4_26B_A4B | 25,8B totales / ~4B activos | no disponible | Apache 2.0 | HF (safetensors, GGUF, LoRA) | Especializado en dialecto kuwaití |
-| unsloth/gemma-4-26B-A4B-it (base) | 26B totales / ~4B activos | no disponible | Apache 2.0 (heredada) | HF | Modelo generalista multimodal, sin especialización dialectal |
-| lolo_Q8y_Dialect_v3_31B | 31B (Gemma 4 31B) | no disponible | no disponible | HF | Generación anterior de la familia, densa, enfocada en dialecto y narración radiofónica |
-| lolo_Q8y_Dialect_v2 | 14B (Qwen2.5 14B) | no disponible | no disponible | HF | Generación anterior sobre base Qwen, menor tamaño |
+| lolo_Q8y_Dialect_v4_26B_A4B | 25,8B totales / ~4B activos | no disponible | Dialecto kuwaití y narrativa broadcast | Apache 2.0 | GGUF y safetensors en HF |
+| lolo_Q8y_Dialect_v2 | 14B densos (Qwen2.5) | no disponible | Dialecto kuwaití, versión producción equilibrada | no disponible | HF |
+| lolo_Q8y_Dialect_v3_31B | 31B (arquitectura no detallada) | no disponible | Dialecto kuwaití | no disponible | HF |
+| Gemma 4 26B-A4B-it (base) | 25,8B totales / ~4B activos | no disponible | Propósito general, multilingüe | Apache 2.0 (según tag) | HF |
+
+La comparativa se limita a la propia familia lolo y al modelo base, ya que no se dispone de datos de benchmarks ni de modelos externos comparables especializados en dialecto kuwaití en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Proyecto de autor individual en fase de desarrollo activo, según declara el propio creador; no hay equipo de investigación ni validación independiente publicada.
-- Ausencia total de benchmarks publicados, lo que impide evaluar objetivamente su calidad frente a alternativas.
-- Riesgo de alucinación inherente a los modelos generativos, agravado por la falta de evaluación documentada.
-- Longitud de contexto no especificada; no debe asumirse una ventana amplia sin verificación empírica.
-- Cobertura limitada a árabe e inglés; el rendimiento fuera del dialecto kuwaití y del árabe formal no está documentado.
-- Sesgos potenciales derivados del corpus de entrenamiento (textos radiofónicos y dramáticos kuwaitíes), que pueden reflejar sesgos culturales o de registro.
-- Aunque la licencia es Apache 2.0 (permisiva para uso comercial), conviene verificar que las condiciones del modelo base Gemma 4 y de los datos de entrenamiento sean compatibles con el uso previsto.
-- El repositorio incluye un adaptador LoRA de 7,37 GB cuyo uso requiere cargar también el modelo base; verificar compatibilidad de versiones de transformers.
+- El autor declara explícitamente que es un esfuerzo individual y que los modelos están en desarrollo continuo, por lo que no deben esperarse resultados perfectos.
+- El conjunto de entrenamiento es reducido (2.570 pares), lo que aumenta el riesgo de sobreajuste al estilo de las fuentes y de alucinación fuera de los dominios cubiertos.
+- La especialización extrema en kuwaití puede degradar el rendimiento en árabe estándar o en otros dialectos árabes respecto al modelo base.
+- Riesgo de sesgos presentes en las fuentes audiotextuales (series, teatro, entrevistas) sin filtrado documentado.
+- No se documentan evaluaciones de seguridad, alineación ni filtros de contenido.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Gemma 4 y de los datos de entrenamiento, no detalladas en la información disponible.
+- El tamaño del repositorio (103,2 GB) y la falta de datos sobre contexto máximo dificultan planificar despliegues en producción sin pruebas previas.
+- No hay información sobre soporte de tool calling, agentes ni multimodalidad, por lo que no debe asumirse en integraciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/qalduaij/lolo_Q8y_Dialect_v4_26B_A4B
 - Modelo base: https://huggingface.co/unsloth/gemma-4-26B-A4B-it
-- Sitio del autor: https://www.alduaij.uk
-- Familia lolo (referencias en model card): `qalduaij/lolo_Q8y_General`, `qalduaij/lolo_Q8y_General_E2B`, `qalduaij/lolo_Q8y_Legal`, `qalduaij/lolo_Q8y_Legal_E2B`, `qalduaij/lolo_Q8y_Dialect_v2`, `qalduaij/lolo_Q8y_Dialect_v3_31B`, `qalduaij/lolo_Q8y_Dialect_v5_E2B`
-- No se han encontrado papers, blogs técnicos ni demos adicionales en la información disponible.
+- Versión v2 de la familia: https://huggingface.co/qalduaij/lolo_Q8y_Dialect_v2
+- Versión v3 31B de la familia: https://huggingface.co/qalduaij/lolo_Q8y_Dialect_v3_31B
+- Papers, blogs o demos adicionales: no disponible

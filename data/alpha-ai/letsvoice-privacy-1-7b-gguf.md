@@ -2,11 +2,11 @@
 
 ## Resumen
 
-LetsVoice-Privacy-1.7B es un modelo de lenguaje pequeno (SLM) desarrollado por Alpha AI para su producto LetsVoice, disenado especificamente para operar sobre texto en el que los datos sensibles (nombres, importes, fechas, identificadores) ya han sido sustituidos por marcadores de posicion tipo `[PERSON_7F2A]`. El modelo no realiza la anonimizacion: esta ocurre en el software del cliente antes de que el texto llegue al modelo, y los valores reales se restauran despues. Se trata, por tanto, de un modelo de divulgacion selectiva, no de un sistema de cifrado ni de una garantia de privacidad.
+LetsVoice-Privacy-1.7B es un modelo de lenguaje de pequeno tamano (1.720.574.976 parametros) desarrollado por Alpha AI para la plataforma LetsVoice. Su proposito especifico es operar sobre texto en el que las entidades sensibles (nombres de personas, organizaciones, importes, fechas, identificadores) ya han sido sustituidas por marcadores de posicion del tipo `[PERSON_7F2A]` o `[AMOUNT_C9]`. El modelo resume, redacta, extrae y responde preguntas trabajando exclusivamente con esos marcadores, y es la aplicacion del cliente la que restaura los valores reales. Se trata, por tanto, de un modelo de divulgacion selectiva, no de un sistema de cifrado ni de anonimizacion.
 
-El modelo parte de Qwen3-1.7B y ha sido afinado para completar tareas de resumen, redaccion, extraccion y respuesta sobre texto enmascarado, manteniendo la coherencia de los marcadores. La version publicada en este repositorio es una cuantizacion GGUF del modelo base `alpha-ai/LetsVoice-Privacy-1.7B`, con 1.720.574.976 parametros y licencia Apache 2.0.
+El modelo parte de Qwen3-1.7B (la model card lo etiqueta como `qwen3`) y ha sido ajustado para manejar texto enmascarado en ingles, hindi, hinglish, espanol, frances y aleman. La relevancia actual reside en que permite ejecutar tareas conversacionales y de extraccion sobre conversaciones reales (llamadas, notas, correos) sin que el contenido sensible llegue al modelo, lo que reduce la superficie de exposicion de datos en despliegues en dispositivo.
 
-Su relevancia actual radica en que aborda un problema practico de despliegue en dispositivos: procesar conversaciones y notas con informacion personal sin exponer los datos reales al modelo, con un tamano que cabe en GPU de consumo y con soporte para ingles, hindi, hinglish, espanol, frances y aleman.
+Esta ficha corresponde al repositorio GGUF cuantizado (4,2 GB de tamano total de repo, 583 descargas), que ofrece versiones Q4_K_M y Q5_K_M para inferencia en hardware de consumo. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
@@ -15,111 +15,109 @@ Su relevancia actual radica en que aborda un problema practico de despliegue en 
 | Arquitectura | Transformer decoder-only (derivado de Qwen3-1.7B) |
 | Parametros totales | 1.720.574.976 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (valor usado en el ejemplo de despliegue con `-c 4096`; no se especifica contexto maximo nativo) |
-| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q8_0 (GGUF) |
-| Idiomas soportados | en, hi (incluye hinglish), es, fr, de |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M y Q5_K_M (ficheros publicados) |
+| Idiomas soportados | en, hi, es, fr, de (incluye hinglish) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (modelo base en safetensors) |
+| Formato de pesos | GGUF (repositorio cuantizado); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only derivado de Qwen3-1.7B, reentrenado mediante ajuste fino supervisado para operar sobre texto enmascarado. La model card no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset, pero si indica que los datos son sinteticos o escritos por el mismo equipo que construyo los datos de entrenamiento, y que no se usaron conversaciones reales de clientes ni para entrenamiento ni para evaluacion. Se menciona un segundo ciclo de entrenamiento disenado a partir de los fallos observados en el primero, con casos nuevos redactados antes de ese segundo ciclo.
+El modelo es un transformer decoder-only derivado de Qwen3-1.7B, reajustado mediante un proceso de entrenamiento especifico sobre texto enmascarado. La model card indica que se realizo una segunda ronda de entrenamiento disenada a partir de los fallos observados en la primera, y que los casos de prueba "fresh" se redactaron antes de los datos de esa segunda ronda. No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-La innovacion principal no es arquitectonica sino de flujo de trabajo: el modelo aprende a razonar y generar sobre marcadores opacos (`[PERSON_7F2A]`, `[AMOUNT_C9]`, `[DATE_44D0]`, etc.) sin inventar identificadores y reproduciendolos exactamente. Cuando la tarea requiere aritmetica sobre valores ocultos, el modelo emite una peticion estructurada en JSON (`calculation_request`) para que la aplicacion cliente resuelva la operacion con los valores reales. El chat template incorpora un system prompt por defecto cuando el usuario no envia ninguno. No se documentan tecnicas como decodificacion especulativa o atencion lineal.
+La innovacion tecnica central no esta en la arquitectura sino en el dominio de entrenamiento: el modelo aprende a razonar sobre marcadores de posicion en lugar de valores reales, incluyendo la emision de peticiones de calculo estructuradas en JSON cuando los operandos numericos estan ocultos. La model card senala que los datos de entrenamiento y prueba son sinteticos o escritos por el propio equipo; no se usaron conversaciones reales de clientes.
 
 ## Capacidades
 
-- Generacion de texto conversacional y resumen de llamadas, notas y transcripciones.
-- Extraccion de elementos de accion (action items) con asignado y fecha limite.
-- Redaccion de mensajes y correos con marcadores de posicion preservados.
-- Respuesta a preguntas sobre quien hizo que, manteniendo la coherencia de los identificadores.
-- Salida en JSON y en formato de tool call / function call.
-- Peticiones de calculo estructuradas cuando los operandos estan enmascarados (operaciones como `min`, `max`, etc.).
-- Multilingue: ingles, hindi, hinglish, espanol, frances y aleman.
-- Capacidad general de lenguaje preservada: 95,0% de exito en tareas sin enmascarar (frente al 90,0% del modelo original en la misma prueba de 20 tareas).
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking mode).
+- Generacion de texto y resumenes a partir de llamadas y notas con entidades enmascaradas.
+- Extraccion de elementos de accion (tarea, responsable, plazo) en formato estructurado.
+- Redaccion de mensajes y correos dirigidos a marcadores de posicion.
+- Respuesta a preguntas sobre quien hizo que, usando los identificadores enmascarados.
+- Salida en JSON y en formato de tool calling.
+- Emision de peticiones de calculo estructuradas cuando los numeros estan ocultos (operaciones como `min` sobre operandos enmascarados); la aplicacion debe resolver el valor y asociarlo al nombre correcto.
+- Cobertura multilingue: ingles, hindi, hinglish, espanol, frances y aleman.
+- Capacidad general (sin enmascaramiento) reportada en el 95,0% de exito sobre 20 tareas.
 
 ## Casos de uso
 
-- Resumen de llamadas de atencion al cliente: la aplicacion enmascara nombres, importes y fechas antes de enviar la transcripcion; el modelo genera un resumen y una lista de acciones que la aplicacion restaura con los valores reales. Adecuado por su entrenamiento especifico sobre marcadores y su ventana de 4096 tokens.
-- Gestion de cobros y facturacion: redaccion de recordatorios de pago con importes e identificadores de factura enmascarados, delegando cualquier comparacion aritmetica al cliente mediante `calculation_request`.
-- Asistentes de agenda y coordinacion: extraccion de quien llama a quien y en que fecha a partir de notas o correos enmascarados, con reproduccion exacta de los identificadores (97,0% de identificadores esperados reproducidos exactamente en el conjunto estandar).
-- Procesamiento en dispositivo (on-device): el archivo Q4_K_M ocupa 1,11 GB y el Q5_K_M 1,26 GB, lo que permite ejecutarlo en portatiles y estaciones de trabajo sin GPU dedicada mediante llama.cpp, manteniendo los datos sensibles fuera del modelo.
-- Pipelines de correo y mensajeria empresarial: borradores de respuesta que preservan los marcadores para que el sistema de origen los sustituya por los valores reales antes de enviar, reduciendo el riesgo de fuga de PII al proveedor del modelo.
-- Despliegue multilingue en India y Europa: resumen y extraccion en hindi, hinglish, espanol, frances y aleman sobre texto enmascarado, con un 99,6% de exito en el conjunto de pruebas multilingue (si bien ese conjunto sigue de cerca las plantillas de entrenamiento).
-- Servidor compatible con OpenAI: integracion en arquitecturas existentes mediante `llama-server` con endpoint `/v1/chat/completions`, sin cambios en el codigo cliente mas alla del enmascarado previo.
+- Resumen de llamadas de atencion al cliente: el software enmascara nombres, importes e identificadores antes de enviar la transcripcion; el modelo devuelve un resumen y elementos de accion con marcadores que la aplicacion restaura.
+- Generacion de correos de cobro o recordatorio: el modelo redacta el mensaje dirigido a `[PERSON_5D1B]` con el importe `[AMOUNT_E077]` y la fecha `[DATE_81AA]`, y el sistema reinserta los valores reales antes del envio.
+- Extraccion de tareas en herramientas de gestion de proyectos: a partir de notas de reunion enmascaradas, el modelo produce JSON con asignaciones y plazos listos para volcar en el gestor.
+- Comparacion de importes en procesos de compras: ante dos cantidades ocultas, el modelo emite una peticion de calculo `min` que la aplicacion resuelve; util para flujos donde el modelo no debe ver cifras reales.
+- Asistencia conversacional multilingue en soporte: el modelo atiende consultas en hindi, hinglish, espanol, frances o aleman sobre texto enmascarado, adecuado para equipos distribuidos.
+- Despliegue en dispositivo para aplicaciones de voz: por su tamano (1,7B) y sus ficheros GGUF de 1,11-1,26 GB, puede ejecutarse localmente en moviles o portatiles, manteniendo el enmascaramiento en el propio dispositivo.
+- Procesamiento de transcripciones de voz: la model card reporta un 83,1% de exito en tareas presentadas como transcripciones de habla, lo que lo hace apto para pipelines de ASR mas enmascaramiento mas resumen.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (decodificacion greedy; el modelo original recibe su mejor prompt de tres, elegido sobre datos de validacion separados). Los numeros corresponden al archivo Q5_K_M sobre pruebas sinteticas.
+Datos de la model card (decodificacion greedy; "task success" = todas las comprobaciones automaticas superadas):
 
-| Conjunto de prueba | Tareas | Qwen3-1.7B, texto original | Qwen3-1.7B, texto enmascarado | LetsVoice-Privacy-1.7B, texto enmascarado |
+| Conjunto de prueba | Tareas | Qwen3-1.7B texto original | Qwen3-1.7B texto enmascarado | LetsVoice-Privacy-1.7B texto enmascarado |
 |---|---|---|---|---|
-| Tareas estandar reservadas | 480 | 68,4% | 50,4% | 94,0% |
-| Mismas tareas como transcripciones de voz | 473 | 65,2% | 42,5% | 93,7% |
-| Hindi, hinglish, espanol, frances, aleman | 250 | 54,0% | 52,4% | 99,6% |
-| Casos escritos a mano | 24 | no disponible | 66,7% | 79,2% |
-| Casos escritos a mano nuevos | 27 | no disponible | 51,9% | 92,6% |
-| Capacidad general (sin enmascarar) | 20 | no disponible | 90,0% | 95,0% |
+| Tareas estandar reservadas | 480 | 68,4% | 50,4% | 83,5% |
+| Mismas tareas como transcripciones de voz | 473 | 65,2% | 42,5% | 83,1% |
+| Hindi, hinglish, espanol, frances, aleman | 250 | 54,0% | 52,4% | 89,6% |
+| Casos escritos a mano | 24 | – | 66,7% | 79,2% |
+| Casos escritos a mano nuevos | 27 | – | 51,9% | 92,6% |
+| Capacidad general (sin enmascaramiento) | 20 | – | 90,0% | 95,0% |
 
-| Metrica en el conjunto estandar | Qwen3-1.7B | LetsVoice-Privacy-1.7B |
+| Metrica sobre el conjunto estandar | Qwen3-1.7B | LetsVoice-Privacy-1.7B |
 |---|---|---|
 | Identificadores esperados reproducidos exactamente | 77,2% | 97,0% |
 | Identificadores inventados | 2,8% | 0,1% |
-| Tipos de tarea nunca vistos en entrenamiento | 49,0% | 79,7% |
+| Tipos de tarea nunca vistos en entrenamiento | 49,0% | 65,7% |
 
-Con enmascarado real en el bucle (texto original pasa por el software de enmascarado del autor, se restaura la respuesta y se comprueba contra los valores originales):
+Con enmascaramiento real en el bucle (detector propio, sin tareas de calculo):
 
-| Entrada | Exito de tarea |
-|---|---|
-| Tareas estandar reservadas | 80,7% |
-| Mismas tareas como transcripciones de voz | 85,2% |
-| Hindi, hinglish, espanol, frances, aleman | 90,5% |
+| Entrada | Tareas comparadas | Enmascaramiento perfecto | Detector real |
+|---|---|---|---|
+| Tareas estandar reservadas | 393 | 92,9% | 80,7% |
+| Como transcripciones de voz | 393 | 92,6% | 85,2% |
+| Hindi, hinglish, espanol, frances, aleman | 200 | 99,5% | 90,5% |
 
-Por archivo de cuantizacion:
+Rendimiento por fichero GGUF:
 
-| Archivo | Tamano | Tareas estandar | Transcripciones de voz | Casos nuevos |
+| Fichero | Tamano | Tareas estandar | Transcripciones | Casos nuevos |
 |---|---|---|---|---|
-| `letsvoice-privacy-1.7b-Q4_K_M.gguf` | 1,11 GB | 94,2% | 92,2% | 88,9% |
-| `letsvoice-privacy-1.7b-Q5_K_M.gguf` | 1,26 GB | 94,0% | 93,7% | 92,6% |
-| `letsvoice-privacy-1.7b-Q8_0.gguf` | 1,83 GB | 93,8% | no disponible | 92,6% |
+| `letsvoice-privacy-1.7b-Q4_K_M.gguf` | 1,11 GB | 83,8% | 82,2% | 88,9% |
+| `letsvoice-privacy-1.7b-Q5_K_M.gguf` | 1,26 GB | 83,5% | 83,1% | 92,6% |
+
+La model card advierte que los datos de prueba son sinteticos o escritos por el mismo equipo que construyo el entrenamiento, que el conjunto estandar comparte estilo con los datos de entrenamiento y que la puntuacion en otros idiomas esta inflada por seguir de cerca las plantillas de entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,1 GB (Q4_K_M), 1,3 GB (Q5_K_M) y 1,8 GB (Q8_0), mas el espacio para el contexto KV cache (4096 tokens).
-- GPU recomendadas: cualquier GPU con al menos 2-3 GB de VRAM libre; en la practica cabe en RTX 3060, RTX 4060, RTX 4090, A100 y H100 sin problema. El modelo esta pensado para despliegue en dispositivo, por lo que la CPU es una opcion valida.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo moderna e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: llama.cpp (`llama-server` con `--jinja`), servidor compatible con OpenAI. El autor indica que solo ha probado los archivos con una build local de llama.cpp y que otros runtimes GGUF no han sido probados. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- VRAM estimada para inferencia: aproximadamente 1,5-2,5 GB con Q4_K_M (1,11 GB de pesos mas overhead de contexto); en torno a 2-3 GB con Q5_K_M (1,26 GB de pesos).
+- Cabe en GPU de consumo: RTX 3060, RTX 4060, RTX 4090, asi como en portatiles con GPU integrada de gama reciente.
+- Ejecutable en CPU y en dispositivos moviles por el tamano reducido de los ficheros GGUF.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; la etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints tipo TGI/vLLM (no verificado en la informacion disponible).
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LetsVoice-Privacy-1.7B | 1,72 B | 4096 (usado en ejemplo) | SLM especializado en texto enmascarado | Apache 2.0 | GGUF en Hugging Face |
-| Qwen3-1.7B (base) | 1,7 B aprox. | no disponible en esta ficha | SLM generalista | no disponible en esta ficha | safetensors y GGUF |
-| Otros SLM de ~1-2 B para privacidad | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LetsVoice-Privacy-1.7B | 1,72B | no disponible | Texto enmascarado (PII) | Apache 2.0 | GGUF en HF |
+| Qwen3-1.7B | 1,7B | no disponible | Proposito general | Apache 2.0 | HF |
+| Modelos de anonimizacion PII (p. ej. detectores NER) | variable | no disponible | Deteccion/etiquetado, no generacion | variable | variable |
 
-La comparacion directa con el modelo base esta documentada en la model card: LetsVoice-Privacy-1.7B obtiene 94,0% frente al 50,4% de Qwen3-1.7B sobre texto enmascarado en el conjunto estandar, y 97,0% frente a 77,2% en reproduccion exacta de identificadores. No se dispone de datos de otros modelos especializados en enmascarado para una comparativa mas amplia.
+La comparativa directa mas relevante es con Qwen3-1.7B, del que deriva: sobre texto enmascarado, LetsVoice-Privacy-1.7B obtiene 83,5% frente al 50,4% del original en tareas estandar, y reproduce identificadores exactamente en el 97,0% frente al 77,2%. Frente a detectores de PII clasicos, la diferencia es funcional: estos solo etiquetan entidades, mientras que LetsVoice genera resumenes, borradores y tool calls sobre el texto ya enmascarado. No se dispone de datos de benchmarks de otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo no protege nada por si mismo: el enmascarado ocurre en el software del cliente antes de que el texto llegue al modelo. Es divulgacion selectiva, no cifrado, y no garantiza privacidad.
-- Los datos de evaluacion son sinteticos o escritos por el mismo equipo que construyo el entrenamiento; no se usaron conversaciones reales de clientes. El rendimiento en produccion con datos reales puede ser inferior.
-- El conjunto estandar comparte estilo con los datos de entrenamiento; los conjuntos escritos a mano son pequenos (24 y 27 casos).
-- La puntuacion multilingue (99,6%) es la mas favorable: esos tests siguen de cerca las plantillas de entrenamiento, por lo que cabe esperar un rendimiento menor en habla libre en esos idiomas.
-- Con enmascarado real en el bucle, el exito baja al 80,7% en tareas estandar y al 85,2% en transcripciones de voz, frente al 94,0% y 93,7% con enmascarado perfecto. Los errores del software de enmascarado se propagan.
-- Riesgo de alucinacion de identificadores reducido pero no nulo: 0,1% de identificadores inventados en el conjunto estandar.
-- Solo se ha probado con una build local de llama.cpp; otros runtimes GGUF no estan validados.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el cumplimiento normativo de privacidad (RGPD, etc.) derivado del uso del modelo.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad adicionales.
+- El modelo no protege nada por si mismo: el enmascaramiento ocurre en el software del cliente antes de que el texto llegue al modelo. Es divulgacion selectiva, no cifrado, y no garantiza privacidad.
+- Los datos de entrenamiento y prueba son sinteticos o escritos por el propio equipo; no se usaron conversaciones reales de clientes, por lo que el rendimiento en produccion puede diferir.
+- La puntuacion multilingue (89,6%) esta inflada porque las pruebas siguen de cerca las plantillas de entrenamiento; se espera un rendimiento menor en habla libre en esos idiomas.
+- Los conjuntos de casos escritos a mano son pequenos (24 y 27 tareas), lo que limita la fiabilidad estadistica de esas cifras.
+- En tareas de calculo con numeros ocultos, el modelo devuelve el valor pero no el nombre del proveedor asociado; la aplicacion debe resolver ese ultimo paso.
+- La model card corrige cifras anteriores (94,0%, 93,7%, 99,6%) que contaban como exito una peticion de calculo correcta aunque el usuario aun no tuviera la respuesta; deben usarse las cifras corregidas del 28 de noviembre de 2026.
+- Riesgo de alucinacion de identificadores: aunque bajo (0,1% de identificadores inventados), existe; conviene validar la salida contra los marcadores de entrada.
+- No se especifican la longitud de contexto ni el numero de tokens de entrenamiento, lo que dificulta planificar despliegues con entradas largas.
+- Licencia Apache 2.0 permite uso comercial, pero el usuario asume la responsabilidad del cumplimiento normativo en materia de proteccion de datos (RGPD y equivalentes), dado que el enmascaramiento es responsabilidad del cliente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/alpha-ai/LetsVoice-Privacy-1.7B-GGUF
+- Repositorio GGUF: https://huggingface.co/alpha-ai/LetsVoice-Privacy-1.7B-GGUF
 - Modelo base: https://huggingface.co/alpha-ai/LetsVoice-Privacy-1.7B
 - LetsVoice: https://www.letsvoice.biz
 - Alpha AI: https://www.alphaai.biz
 - Imagen de portada: https://huggingface.co/alpha-ai/LetsVoice-Privacy-1.7B-GGUF/resolve/main/cover.png
-- Grafico de exito por conjunto de prueba: charts/overall.png (relativo al repositorio)
-- Grafico de exito por categoria: charts/by_category.png (relativo al repositorio)

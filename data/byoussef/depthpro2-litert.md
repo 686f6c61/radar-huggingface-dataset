@@ -2,87 +2,92 @@
 
 ## Resumen
 
-DepthPro2-litert es una conversión no oficial del modelo Depth Pro 2 de Apple a formato LiteRT (`.tflite`), realizada por el usuario byoussef. El modelo original resuelve la estimación de profundidad monocular métrica: a partir de una única fotografía RGB produce un mapa de profundidad en metros, sin necesidad de datos de calibración adicionales más allá de la longitud focal. Esta conversión permite ejecutar el modelo sobre GPU mediante LiteRT, tanto en navegador con LiteRT.js y WebGPU como en Python con el runtime `ai-edge-litert`, lo que habilita inferencia de profundidad en el propio dispositivo (edge y web) sin depender de servicios en la nube.
+Depth Pro 2 es un modelo de estimación de profundidad monocular desarrollado por Apple, y esta ficha describe la conversión no oficial a LiteRT (`.tflite`) publicada por el usuario byoussef. El modelo original estima profundidad métrica (en metros) a partir de una sola imagen o fotograma, y esta conversión lo empaqueta para ejecutarse sobre GPU mediante LiteRT, tanto en navegador con WebGPU a través de LiteRT.js como en Python con `ai-edge-litert`.
 
-La relevancia de esta conversión radica en que acerca un modelo de profundidad de investigación a entornos de despliegue ligeros: el repositorio incluye tres variantes en `.tflite` (S, B y un módulo de campo de visión) con pesos de entre 95 y 387 MB, pensadas para ejecutarse en GPU de consumo y navegadores modernos. El modelo base es `apple/DepthPro2`, del que esta versión es una cuantización/conversión, no un modelo entrenado desde cero.
+La relevancia de esta publicación no está en la arquitectura del modelo base, sino en el formato de despliegue: ofrece variantes de cuatro tamaños (S, B, L y H+) más un modelo auxiliar de campo de visión, cada una en versión para foto y para vídeo. Las variantes de vídeo incorporan un estado recurrente que procesa los tres fotogramas anteriores, lo que reduce el parpadeo temporal de la profundidad entre fotogramas consecutivos.
 
-No se dispone de información sobre el número de parámetros, la longitud de contexto (no aplica, es un modelo de visión) ni los idiomas soportados, ya que no es un modelo de lenguaje.
+El paquete ocupa 11,3 GB en el repositorio, aunque los ficheros individuales van desde 95 MB (modelo de campo de visión) hasta 3490 MB (H+ para foto). La entrada estándar es un tensor float32 de forma (1, 3, 480, 854) con RGB en el rango [0, 1], y la salida es un mapa de profundidad inversa de (1, 480, 854). La licencia es Apple AMLR, heredada del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red de estimación de profundidad monocular (conversión a LiteRT/TFLite del modelo apple/DepthPro2); detalles internos no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada 480x854 RGB) |
-| Tipos de cuantizacion | Conversión a `.tflite`; ejecución en float16 o float32 según soporte de `shader-f16` en GPU |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | apple-amlr (licencia del modelo Apple; ver enlace en la model card) |
-| Formato de pesos | `.tflite` (LiteRT) |
+| Arquitectura | no disponible (modelo base de estimación de profundidad monocular; conversión a LiteRT/TFLite) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada fija de 480x854 px) |
+| Tipos de cuantización | float16 (por defecto en GPU con `shader-f16`), float32 (forzable con `precision: 'fp32'` / `enforce_f32`); variantes de vídeo con sufijo `_w4` |
+| Idiomas soportados | no disponible (no aplica; modelo de visión) |
+| Licencia | Apple AMLR (`apple-amlr`), enlace en el repo del modelo base |
+| Formato de pesos | `.tflite` (LiteRT), variantes para foto y para vídeo |
+| Resolución de entrada | 480x854 (foto y vídeo); modelo de campo de visión: 864x480 recortado a 832 columnas centrales |
+| Salida | `inverse_depth` (1, 480, 854); profundidad en metros = `f_px / (854 * inverse_depth)` |
+| Tamaños disponibles | S (98 MB foto), B (387 MB), L (1337 MB), H+ (3490 MB), campo de visión (95 MB) |
+| Aceleración | GPU vía LiteRT (WebGPU en navegador, GPU en Python) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de una conversión del modelo Depth Pro 2 de Apple a LiteRT, no de un modelo entrenado de nuevo. La model card no detalla la arquitectura interna del modelo base (tipo de backbone, número de capas o parámetros), por lo que esa información no está disponible en la documentación proporcionada. El modelo resuelve la tarea de estimación de profundidad monocular métrica: recibe una imagen RGB en float32 con forma (1, 3, 480, 854) y devuelve un mapa de profundidad inversa de (1, 480, 854), del que se obtiene la profundidad en metros mediante `f_px / (854 * inverse_depth)`.
+No se dispone de información sobre la arquitectura interna del modelo base Depth Pro 2 en la documentación proporcionada; la model card de esta conversión se centra exclusivamente en el formato de despliegue y en las interfaces de entrada/salida. Tampoco se detallan los datos de entrenamiento, el número de tokens (no aplica en un modelo de visión) ni si hubo fases de ajuste fino con RLHF o DPO, que en cualquier caso no serían el mecanismo habitual para un estimador de profundidad.
 
-El repositorio incluye tres ficheros: `depthpro2-s_480x854.tflite` (variante S, 98 MB), `depthpro2-b_480x854.tflite` (variante B, 387 MB, más nítida y unas 2,5 veces más lenta) y `depthpro2-fov_480x832.tflite` (módulo de campo de visión, 95 MB, que estima los ángulos horizontal y vertical para calcular la longitud focal cuando la foto no la incluye). Las variantes L y H+ del modelo original no están incluidas porque LiteRT.js 2.6.0 no pudo cargar la L (1,3 GB). La conversión emplea precisión float16 cuando la GPU soporta `shader-f16` y float32 en caso contrario.
+La innovación técnica destacable de esta publicación es el diseño de las variantes de vídeo: además del fotograma actual, aceptan un estado compuesto por cuatro tensores (`valid`, `keys`, `values`, `prefixes`) que representa la memoria de los fotogramas anteriores, y devuelven el estado siguiente (`next_valid`, `next_keys`, `next_values`, `next_prefixes`). El modelo mira los tres fotogramas previos, lo que reduce el parpadeo de la profundidad. El estado se inicializa a ceros y se encadena fotograma a fotograma, permaneciendo en la GPU en el flujo de navegador. Adicionalmente, el modelo de campo de visión estima los ángulos horizontal y vertical en grados para fotos sin distancia focal conocida, permitiendo calcular `f_px = 0.5 * 480 / tan(vertical / 2)`.
 
 ## Capacidades
 
-- Estimación de profundidad monocular métrica a partir de una sola imagen RGB, con salida en metros.
-- Estimación del campo de visión (horizontal y vertical en grados) para fotos sin longitud focal conocida, mediante el módulo FOV.
-- Ejecución en GPU vía LiteRT, tanto en navegador (LiteRT.js + WebGPU) como en Python (`ai-edge-litert` con acelerador GPU o CPU).
-- Dos variantes de calidad/velocidad (S y B) para ajustar el compromiso entre nitidez y latencia.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión.
+- Estimación de profundidad métrica monocular a partir de una imagen RGB, con salida en metros tras aplicar la fórmula de conversión con la distancia focal.
+- Estimación de profundidad en vídeo con reducción de parpadeo temporal gracias al estado recurrente de tres fotogramas.
+- Estimación del campo de visión (horizontal y vertical) para imágenes sin metadatos de distancia focal.
+- Ejecución en navegador mediante LiteRT.js sobre WebGPU (Chrome y Firefox).
+- Ejecución en Python con `ai-edge-litert` y aceleración GPU.
+- Cuatro niveles de calidad/velocidad (S, B, L, H+): los modelos mayores son más nítidos y más lentos.
+- Precisión configurable: float16 por defecto en GPU con soporte `shader-f16`, float32 forzable.
+- No soporta tool calling, agentes, generación de texto ni capacidades multilingües: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Reconstrucción 3D y fotogrametría ligera: usar el mapa de profundidad métrica de una foto para generar nubes de puntos o mallas aproximadas en el navegador, sin subir imágenes a un servidor.
-- Realidad aumentada en web: estimar la profundidad de la escena desde la cámara en tiempo real (S tarda unos 50 ms por fotograma en GPU de escritorio) para colocar objetos virtuales con oclusión coherente.
-- Edición fotográfica con desenfoque de profundidad: aplicar efectos de bokeh sintético o separación de primer plano y fondo a partir del mapa de profundidad en metros.
-- Automoción y robótica de bajo coste: estimación de distancia a obstáculos en prototipos con cámara monocular, aprovechando la salida métrica y la ejecución en GPU embebida mediante LiteRT.
-- Procesamiento en el dispositivo por privacidad: aplicaciones de móvil o escritorio que necesitan profundidad sin enviar imágenes a la nube, usando el runtime LiteRT en CPU (unos 300 ms por fotograma para S con 8 hilos).
-- Medición de distancias en imágenes: calcular el tamaño real de objetos o la distancia a ellos combinando la profundidad métrica y el módulo FOV para fotos sin EXIF de focal.
+- Efecto bokeh o desenfoque de fondo en aplicaciones web: cargando el modelo S o B en el navegador con LiteRT.js y WebGPU, se obtiene un mapa de profundidad por fotograma que permite separar primer plano y fondo en tiempo real sin backend.
+- Reconstrucción 3D y escaneo de interiores: a partir de la profundidad métrica en metros y del campo de visión estimado, se pueden generar nubes de puntos o mallas para visores web o pipelines de fotogrametría.
+- Realidad aumentada en el navegador: la profundidad por fotograma de cámara permite ocluir objetos virtuales detrás de elementos reales; las variantes de vídeo reducen el parpadeo que rompería la ilusión.
+- Procesado de vídeo en local para edición: el estado recurrente de tres fotogramas hace viable aplicar profundidad coherente a clips sin infraestructura de servidor, útil en herramientas de edición o postproducción ligeras.
+- Robótica y vehículos de bajo coste: ejecutando en Python sobre GPU embebida, el modelo ofrece profundidad métrica a 480x854 para navegación o evitación de obstáculos donde no se dispone de sensores de profundidad dedicados.
+- Accesibilidad y descripción de escenas: la profundidad estimada puede alimentar sistemas que describan la disposición espacial de una escena (qué está delante y qué detrás) a partir de una sola foto.
+- Preprocesado para modelos generativos: mapas de profundidad como condicionamiento en pipelines de generación de imagen (ControlNet y similares) ejecutados en cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta datos de velocidad: la variante S tarda unos 50 ms por fotograma en una GPU NVIDIA de escritorio y unos 300 ms en CPU con 8 hilos (2 s con un solo hilo); la variante B tarda aproximadamente 2,5 veces más que S.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el tamaño de los ficheros es de 98 MB (S), 387 MB (B) y 95 MB (FOV).
-- GPU recomendadas: cualquier GPU con soporte de delegado GPU de LiteRT; se menciona una GPU NVIDIA de escritorio para los 50 ms por fotograma.
-- GPU de consumo: sí, cabe en GPU de consumo dado el reducido tamaño de los modelos; LiteRT.js limita la memoria a unos 700 MB de modelos compilados.
-- Navegadores: Chrome y Firefox funcionan con WebGPU; Safari 27.2 falla al compilar dos shaders de LiteRT.js y devuelve resultados incorrectos.
-- Despliegue: LiteRT.js (navegador, WebGPU) y `ai-edge-litert` en Python (GPU o CPU); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia: S ~50 ms/fotograma en GPU NVIDIA de escritorio, ~300 ms en CPU con 8 hilos; B ~2,5 veces más lenta.
-- Memoria: LiteRT.js aborta al acumular unos 700 MB de modelos compilados; para alternar float32/float16 en B hay que llamar a `model.delete()` antes de compilar la otra variante.
+- VRAM estimada: no disponible de forma explícita; el tamaño de los ficheros da una cota inferior (98 MB para S hasta 3490 MB para H+ en foto).
+- LiteRT.js aborta cuando acumula aproximadamente 700 MB de modelos en memoria; conviene liberar modelos con `model.delete()` antes de compilar el siguiente.
+- En navegador solo cargan de forma fiable S y B; L y H+ no cargan en LiteRT.js 2.6.0 porque copia el fichero completo a la memoria WebAssembly y aborta. Para L y H+ hay que usar Python.
+- GPU recomendadas: no disponible de forma explícita; se requiere una GPU con soporte WebGPU (Chrome o Firefox) para el flujo de navegador y una GPU compatible con LiteRT para Python. Safari 27.2 devuelve profundidad incorrecta.
+- Cabe en GPU de consumo: previsiblemente sí para S y B (ficheros de 98 y 387 MB), aunque no se confirma en la documentación.
+- Opciones de despliegue: LiteRT.js sobre WebGPU en navegador; `ai-edge-litert` con `HardwareAccelerator.GPU` en Python.
+- Latencia y throughput: no disponibles; la model card solo indica cualitativamente que los modelos mayores son más lentos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DepthPro2-litert (este) | no disponible | no aplica | `.tflite` (LiteRT) | apple-amlr | Hugging Face (conversión no oficial) |
-| apple/DepthPro2 (original) | no disponible | no aplica | no disponible en la información | apple-amlr | Hugging Face (oficial) |
-| Otras alternativas de profundidad monocular | no disponible | no aplica | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre modelos comparables adicionales en la documentación proporcionada.
+No disponible. La información proporcionada no incluye datos de rendimiento ni comparaciones con otros estimadores de profundidad monocular, por lo que no es posible establecer una comparativa rigurosa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: el autor no está afiliado a Apple y Apple no respalda esta versión; para producción conviene evaluar el modelo oficial.
-- Licencia apple-amlr: es necesario revisar los términos de la licencia del modelo Apple antes de cualquier uso comercial; la model card enlaza a `LICENSE_MODEL` en el repositorio oficial.
-- Solo se incluyen las variantes S, B y FOV; las variantes L y H+ no están disponibles por limitaciones de carga en LiteRT.js.
-- El módulo FOV debe ejecutarse en float32: en float16 la longitud focal (y con ella todas las profundidades) puede desviarse hasta un 2 %.
-- El redimensionado de la imagen debe ser bilineal: un filtro más nítido altera la longitud focal hasta un 4 %.
-- Safari 27.2 no es compatible con la compilación de shaders de LiteRT.js y devuelve resultados incorrectos.
-- La profundidad es infinita donde la profundidad inversa es 0 (por ejemplo, el cielo); hay que tratar esos valores en el posprocesado.
-- No se dispone de datos sobre sesgos, alucinaciones o rendimiento cuantitativo en benchmarks, por lo que no es posible evaluar su precisión frente al modelo original con la información aportada.
+- Conversión no oficial: el autor no está afiliado a Apple y Apple no respalda esta publicación.
+- Licencia Apple AMLR: es necesario revisar el enlace de licencia del modelo base antes de cualquier uso comercial; la licencia figura como "other" con nombre `apple-amlr`.
+- Resolución de entrada fija de 480x854; no se documenta soporte para otras resoluciones.
+- L y H+ no funcionan en LiteRT.js 2.6.0; quedan restringidos a ejecución fuera del navegador.
+- Safari 27.2 produce profundidad incorrecta; el soporte de navegador se limita a Chrome y Firefox.
+- El modelo de campo de visión debe ejecutarse siempre en float32: en float16 la distancia focal se desvía hasta un 2%.
+- La gestión de memoria en navegador es frágil: superar unos 700 MB de modelos provoca abortos.
+- No se documentan sesgos, tasas de alucinación ni comportamiento en condiciones de iluminación adversas; al ser un modelo de visión, los errores se manifiestan como profundidad incorrecta, no como texto inventado.
+- No se especifican los idiomas soportados ni metadatos de entrenamiento, lo que dificulta evaluar su robustez fuera de los escenarios de demostración.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/byoussef/DepthPro2-litert
-- Modelo base oficial: https://huggingface.co/apple/DepthPro2
-- Código oficial: https://github.com/apple-aiml-research/ml-depth-pro-2
-- Licencia del modelo: https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL
-- LiteRT.js (web): https://ai.google.dev/edge/litert/web
+- Modelo en Hugging Face: https://huggingface.co/byoussef/DepthPro2-litert
+- Modelo base: https://huggingface.co/apple/DepthPro2
+- Demo en Spaces: https://huggingface.co/spaces/byoussef/DepthPro2-WebGPU
+- Licencia del modelo base: https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL
+- LiteRT.js (documentación): https://ai.google.dev/edge/litert/web
+- Paquete LiteRT.js en CDN: https://cdn.jsdelivr.net/npm/@litertjs/core@2.6.0/+esm
+- Referencia arXiv citada en los tags: arxiv:2611.26603 (no verificada en la información disponible)

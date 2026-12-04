@@ -2,87 +2,91 @@
 
 ## Resumen
 
-Amoeba-2B es un modelo de lenguaje de pequeno tamano (2.516.756.480 parametros, aproximadamente 2,5 mil millones) desarrollado originalmente por el usuario leexamp y distribuido en formato GGUF por mradermacher. El modelo base se publica bajo licencia Apache 2.0 y esta etiquetado con los descriptores "speculative-decoding" y "small-language-model", lo que sugiere que su proposito principal es servir como modelo borrador (draft model) en esquemas de decodificacion especulativa, o bien como modelo ligero para tareas de generacion de texto en ingles.
+Amoeba-2B-GGUF es la distribucion en formato GGUF del modelo Amoeba-2B, un modelo de lenguaje de tipo base desarrollado originalmente por el usuario leexamp y cuantizado por mradermacher. Con 2.516.756.480 parametros (aproximadamente 2,5 mil millones), se posiciona en la categoria de modelos pequenos orientados a tareas de decodificacion especulativa, segun las etiquetas declaradas por el autor. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-Este repositorio concreto no contiene los pesos originales en safetensors, sino una coleccion de cuantizaciones estaticas en formato GGUF generadas por mradermacher a partir del modelo base leexamp/Amoeba-2B. Las cuantizaciones abarcan desde Q2_K (1,1 GB) hasta f16 (5,1 GB), pasando por variantes Q3, Q4, Q5, Q6, Q8 e IQ4_XS, lo que permite desplegar el modelo en hardware muy modesto, incluidas GPU de consumo e incluso CPU.
+El modelo esta disenado exclusivamente para ingles y se distribuye en una amplia gama de cuantizaciones GGUF (desde Q2_K hasta f16), lo que facilita su despliegue en hardware de consumo. Su tamano compacto lo hace adecuado como modelo auxiliar en pipelines de decodificacion especulativa, donde un modelo pequeno propone tokens que un modelo mayor verifica, acelerando la generacion sin perdida de calidad.
 
-La relevancia de esta ficha radica en que el modelo esta disenado para el idioma ingles, tiene un tamano reducido y su licencia permisiva facilita su integracion en pipelines de inferencia local. No obstante, la informacion publicada sobre arquitectura interna, contexto, datos de entrenamiento y benchmarks es practicamente inexistente en la model card, por lo que muchos apartados de esta ficha se marcan como "no disponible".
+La relevancia de esta ficha radica en que el repositorio original (leexamp/Amoeba-2B) no proporciona informacion detallada sobre arquitectura, datos de entrenamiento ni benchmarks; la model card de mradermacher se limita a documentar el proceso de cuantizacion. Por tanto, muchos parametros tecnicos deben marcarse como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como transformer en la libreria, sin detalle del autor) |
-| Parametros totales | 2.516.756.480 (aproximadamente 2,5 mil millones) |
+| Arquitectura | no disponible (transformers; probablemente transformer decoder-only, sin confirmar) |
+| Parametros totales | 2.516.756.480 (~2,5 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base se distribuye en safetensors |
+| Formato de pesos | GGUF (cuantizaciones); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. La model card del repositorio GGUF no incluye descripcion de la arquitectura, el numero de capas, la dimension oculta, el mecanismo de atencion ni si emplea tecnicas como atencion lineal o arquitecturas hibridas. La unica referencia estructural es la etiqueta `transformers` en los metadatos de Hugging Face y la mencion a "speculative-decoding" en los tags, que apunta a un uso previsto como modelo borrador dentro de un esquema de decodificacion especulativa junto a un modelo mayor.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base leexamp/Amoeba-2B en la documentacion proporcionada. La libreria declarada es transformers y el tag "speculative-decoding" sugiere que el modelo esta pensado para actuar como draft model en esquemas de decodificacion especulativa, aunque no se confirma si su arquitectura incorpora mecanismos especificos para ello. Tampoco se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
 
-Tampoco se documentan los datos de entrenamiento: no se indica el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. La model card unicamente lista los tipos de cuantizacion generados y enlaces de descarga, sin entrar en detalles tecnicos del proceso de entrenamiento original. Cualquier afirmacion sobre innovaciones tecnicas (decodificacion especulativa nativa, atencion eficiente, etc.) seria especulativa y no se incluye aqui.
+El repositorio cuantizado documenta exclusivamente el proceso de conversion a GGUF mediante herramientas de mradermacher (quantize_version 2, output_tensor_quantised 1, convert_type hf). Se ofrecen tanto cuantizaciones estaticas (este repositorio) como cuantizaciones ponderadas con imatrix en el repositorio hermano mradermacher/Amoeba-2B-i1-GGUF. No se documentan innovaciones tecnicas adicionales como atencion lineal o decodificacion especulativa nativa en la model card.
 
 ## Capacidades
 
-- Generacion de texto en ingles: el modelo esta etiquetado exclusivamente para el idioma ingles (`language: en`), por lo que su uso en castellano u otros idiomas no esta garantizado ni documentado.
-- Modelo borrador para decodificacion especulativa: el tag `speculative-decoding` sugiere que puede emplearse como draft model para acelerar la inferencia de un modelo mayor mediante verificacion especulativa de tokens.
-- Modelo de lenguaje de pequeno tamano: el tag `small-language-model` indica que esta pensado para entornos con recursos limitados.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento (thinking mode).
-- No se documentan capacidades multilingues mas alla del ingles.
+- Generacion de texto en ingles: el modelo es de tipo base, por lo que genera continuaciones de texto sin un ajuste instructivo documentado.
+- Decodificacion especulativa: segun el tag del autor, esta pensado para proponer tokens candidatos en pipelines de speculative decoding junto a un modelo mayor.
+- Modelo pequeno: con 2,5 B de parametros, cabe en GPUs de consumo y puede ejecutarse en CPU con llama.cpp.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma declarada.
+- Tool calling / function calling: no disponible (no documentado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Modo thinking, vision o audio: no disponible (no documentado).
 
 ## Casos de uso
 
-- Decodificacion especulativa en produccion: el modelo puede actuar como draft model que propone varios tokens candidatos que un modelo mayor verifica en paralelo, reduciendo la latencia de generacion en pipelines de inferencia con vLLM o llama.cpp cuando se combina con un modelo objetivo compatible.
-- Inferencia local en equipos modestos: con cuantizaciones Q4_K_S (1,6 GB) o Q4_K_M (1,7 GB), el modelo cabe en GPU de consumo con 4-8 GB de VRAM o incluso en CPU, lo que permite desplegar generacion de texto en portatiles y estaciones de trabajo sin GPU dedicada.
-- Prototipado rapido de aplicaciones de texto en ingles: al ser un modelo pequeno con licencia Apache 2.0, sirve para validar pipelines de generacion, plantillas de prompt y flujos de post-procesado antes de escalar a modelos mayores.
-- Filtrado y clasificacion de texto ligera: para tareas de etiquetado, resumen corto o moderacion de contenido en ingles donde la latencia y el coste importan mas que la precision maxima.
-- Educacion e investigacion: util como caso de estudio de cuantizacion GGUF y de tecnicas de decodificacion especulativa en entornos academicos con presupuesto de computo reducido.
-- Despliegue en el borde (edge computing): su tamano reducido y sus cuantizaciones de 1-2 GB permiten ejecutarlo en dispositivos con memoria limitada, como mini-PC o sistemas embebidos con suficiente RAM.
-- Generacion de texto asistida en herramientas de desarrollo: integrado via llama.cpp u Ollama para autocompletado o generacion de fragmentos cortos en ingles dentro de editores y scripts.
+- Decodificacion especulativa en produccion: usar Amoeba-2B como draft model que propone secuencias de tokens rapidamente, verificadas por un modelo mayor, reduciendo la latencia de generacion en entornos de inferencia con vLLM o llama.cpp.
+- Prototipado rapido en local: gracias a sus cuantizaciones Q4_K_S (1,6 GB) y Q4_K_M (1,7 GB), permite experimentar con generacion de texto en portatiles sin GPU dedicada mediante llama.cpp u Ollama.
+- Filtrado y clasificacion de texto a gran escala: su bajo coste computacional permite procesar grandes volumenes de documentos en ingles para tareas de preprocesamiento o etiquetado preliminar.
+- Generacion de texto auxiliar en pipelines de datos: completar o expandir plantillas de texto en ingles dentro de procesos batch donde el throughput prima sobre la calidad maxima.
+- Educacion e investigacion: servir como modelo de referencia para estudiar tecnicas de cuantizacion GGUF y comparar la degradacion de calidad entre tipos Q2_K, Q4_K_M y Q8_0.
+- Pruebas de integracion con transformers: validar pipelines de carga de modelos GGUF y compatibilidad con endpoints en entornos de desarrollo antes de escalar a modelos mayores.
+- Baseline en evaluaciones comparativas: emplear el modelo como linea base de 2,5 B en experimentos de investigacion sobre eficiencia de inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio cuantizado no incluye metricas de MMLU, HumanEval, GSM8K ni similares, y el repositorio base no aporta datos verificables en la documentacion consultada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: aproximadamente 1,1 GB para Q2_K, 1,6-1,7 GB para Q4_K_S/Q4_K_M, 2,2 GB para Q6_K, 2,8 GB para Q8_0 y 5,1 GB para f16 (los tamanos de archivo son orientativos; la VRAM real depende de la longitud de contexto y del backend).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM puede ejecutar las cuantizaciones Q4; una RTX 3060, RTX 4060, RTX 4090 o A100/H100 pueden alojar el modelo completo en f16 sin problema.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU de consumo moderna (GTX 1650 en adelante para Q4, RTX 3060 o superior para Q8/f16).
-- Opciones de despliegue: llama.cpp, Ollama, y en general cualquier runtime compatible con GGUF. Para el modelo base en safetensors, transformers con aceleracion CUDA.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,1 GB (Q2_K), 1,6-1,7 GB (Q4_K_S / Q4_K_M), 2,2 GB (Q6_K), 2,8 GB (Q8_0) y 5,1 GB (f16), incluyendo overhead minimo.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4; RTX 3060, RTX 4060, RTX 4090, A100 o H100 para despliegues de mayor throughput.
+- Cabe en GPU de consumo: si, practicamente cualquier GPU consumer moderna (GTX 1650 4 GB en adelante) puede ejecutar las cuantizaciones Q4_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, vLLM (con soporte GGUF), TGI (segun compatibilidad), y transformers con el modelo base en safetensors.
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Amoeba-2B (este) | 2,5 mil millones | no disponible | Apache 2.0 | GGUF, safetensors | Etiquetado para decodificacion especulativa; solo ingles |
-| Modelos de ~2-3B de la familia Llama/Qwen/Gemma | ~2-3 mil millones | no disponible | varian (Llama community, Apache 2.0, Gemma terms) | safetensors, GGUF | Alternativas genericas de pequeno tamano; no se dispone de datos comparativos de rendimiento con Amoeba-2B |
-| Draft models especificos para decodificacion especulativa (p. ej. variantes de ~1-2B) | ~1-2 mil millones | no disponible | varian | safetensors, GGUF | Misma funcion prevista; sin benchmarks publicados de Amoeba-2B no es posible comparar rendimiento |
+| Amoeba-2B-GGUF | ~2,5 B | no disponible | Apache 2.0 | GGUF | Orientado a speculative decoding; solo ingles |
+| Qwen2.5-1.5B | 1,5 B | 32 K | Apache 2.0 | safetensors, GGUF | Multilingue, benchmarks publicados |
+| Gemma-2-2B | 2,6 B | 8 K | Gemma license | safetensors, GGUF | Multilingue, benchmarks publicados |
+| SmolLM2-1.7B | 1,7 B | 8 K | Apache 2.0 | safetensors, GGUF | Ingles, benchmarks publicados |
 
-No se dispone de datos de benchmarks que permitan una comparacion cuantitativa fiable con alternativas concretas.
+La comparativa se basa en caracteristicas publicas de modelos de tamano similar; no se dispone de datos de rendimiento de Amoeba-2B para establecer comparaciones cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al ser un modelo entrenado presumiblemente con datos web en ingles, es probable que herede sesgos de ese corpus, pero no hay evidencia publicada.
-- Riesgo de alucinacion: no cuantificado; los modelos de ~2,5B parametros suelen presentar tasas de alucinacion elevadas en tareas de conocimiento factual, aunque no hay datos especificos para este modelo.
-- Limitaciones de contexto e idioma: solo se declara soporte de ingles; no se especifica la longitud de contexto, lo que impide garantizar conversaciones multi-turno largas o documentos extensos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion, pero conviene verificar la licencia del modelo base leexamp/Amoeba-2B y de los datos de entrenamiento originales, no detallados.
-- Caveats para produccion: la ausencia de benchmarks, de documentacion de arquitectura y de datos de entrenamiento hace arriesgado desplegar este modelo en produccion sin una evaluacion propia previa. Las cuantizaciones Q2_K y Q3_K_M estan marcadas por el autor como de menor calidad.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion practicamente nula y ausencia de validacion por parte de la comunidad.
+- Ausencia de benchmarks: no hay metricas publicadas que permitan evaluar su calidad frente a alternativas; se recomienda validacion propia antes de produccion.
+- Modelo base sin ajuste instructivo documentado: no se garantiza un comportamiento alineado ni seguimiento de instrucciones.
+- Solo ingles: el soporte multilingue no esta documentado y la etiqueta de idioma declara unicamente en.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano, especialmente en tareas factuales.
+- Sesgos conocidos: no documentados por el autor; deben asumirse los sesgos tipicos de los corpus de entrenamiento en ingles.
+- Contexto desconocido: al no especificarse la longitud de contexto, no se recomienda su uso en tareas que requieran ventanas largas sin verificacion previa.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar la procedencia de los datos de entrenamiento del modelo base, no documentada.
+- Cuantizaciones de baja calidad: Q2_K y Q3_K_M pueden degradar notablemente la coherencia; se recomienda Q4_K_M o superior para uso real.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Amoeba-2B-GGUF
 - Modelo base: https://huggingface.co/leexamp/Amoeba-2B
-- Pagina de descargas del autor: https://hf.tst.eu/model#Amoeba-2B-GGUF
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/Amoeba-2B-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Amoeba-2B-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Empresa del autor de las cuantizaciones: https://www.nethype.de/
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

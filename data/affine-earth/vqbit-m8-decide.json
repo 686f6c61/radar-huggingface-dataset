@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "Affine-Earth/vqbit-m8-decide",
+  "slug": "affine-earth-vqbit-m8-decide",
+  "author": "Affine-Earth",
+  "url": "https://huggingface.co/Affine-Earth/vqbit-m8-decide",
+  "created_at": "2026-12-04T16:52:24.000Z",
+  "updated_at": "2026-12-04T16:58:16.000Z",
+  "license": "affine-earth-sovereign-v1",
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "affine-earth",
+    "vqbit",
+    "uum-8d",
+    "zero-float",
+    "openrouter",
+    "decisions",
+    "system-one",
+    "openai-compatible",
+    "zdr",
+    "formal-verification",
+    "gpqa",
+    "bfcl",
+    "math-500",
+    "mmlu-pro",
+    "medqa",
+    "text-classification",
+    "en",
+    "dataset:Affine-Earth/Affine.Earth-Benchmarks",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Graduate STEM Decision (GPQA-Diamond)",
+      "dataset": "GPQA-Diamond",
+      "metric": "Exact Choice Closure (190/198, wrong == 0, 0/594 S4 flips, micro-Brier 0.030303)",
+      "value": 95.96
+    },
+    {
+      "task": "Function-Call Irrelevance Guard (BFCL V4)",
+      "dataset": "BFCL V4 Irrelevance",
+      "metric": "Exact Noul Closure (1,124/1,124, wrong == 0, micro-Brier 0.000000)",
+      "value": 100
+    },
+    {
+      "task": "MATH-500 Proof Verifier (500 Valid + 500 Mutated Distractors)",
+      "dataset": "MATH-500 Verifier (2x)",
+      "metric": "Verifier Precision (977/1,000 closed, 500/500 distractors rejected, 0 false accepts, micro-Brier 0.023000)",
+      "value": 100
+    }
+  ],
+  "sources": []
+}

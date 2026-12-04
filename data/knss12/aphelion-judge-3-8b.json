@@ -61,21 +61,27 @@
   "benchmarks": [
     {
       "task": "RAG Groundedness & Hallucination Verification",
-      "dataset": "Aphelion OOD RAG Benchmark (test_ood_pure, n=468)",
-      "metric": "OOD F1 (Micro-CoT Solo)",
-      "value": 0.741
+      "dataset": "Aphelion Frozen OOD RAG Benchmark (test_ood_pure, n=468)",
+      "metric": "OOD F1 (FAIL) - FP16 Safetensors",
+      "value": 0.7669
     },
     {
       "task": "RAG Groundedness & Hallucination Verification",
-      "dataset": "Aphelion OOD RAG Benchmark (test_ood_pure, n=468)",
-      "metric": "OOD F1 (Cascade Fast -> Micro-CoT)",
-      "value": 0.744
+      "dataset": "Aphelion Frozen OOD RAG Benchmark (test_ood_pure, n=468)",
+      "metric": "OOD F1 (FAIL) - GGUF Q4_K_M",
+      "value": 0.7686
     },
     {
       "task": "RAG Groundedness & Hallucination Verification",
-      "dataset": "Aphelion OOD RAG Benchmark (test_ood_pure, n=468)",
-      "metric": "Strict JSON Compliance",
-      "value": 0.9979
+      "dataset": "Aphelion Frozen OOD RAG Benchmark (test_ood_pure, n=468)",
+      "metric": "OOD Accuracy - FP16 Safetensors",
+      "value": 0.7415
+    },
+    {
+      "task": "RAG Groundedness & Hallucination Verification",
+      "dataset": "Aphelion Frozen OOD RAG Benchmark (test_ood_pure, n=468)",
+      "metric": "Strict JSON Compliance - FP16 Safetensors",
+      "value": 1
     }
   ],
   "sources": []

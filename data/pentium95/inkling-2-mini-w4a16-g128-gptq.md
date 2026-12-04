@@ -2,128 +2,130 @@
 
 ## Resumen
 
-Inkling-2-Mini-W4A16-g128-gptq es una recuantización del modelo multimodal thinkingmachines/Inkling-2-Mini (Thinking Machines Lab, licencia Apache-2.0) publicada por el usuario Pentium95. El objetivo es empaquetar los 26.770.847.232 parámetros del modelo original en un formato INT4 GPTQ con grupo de 128 y calibración asimétrica, de modo que el checkpoint completo quepa en una única GPU Ampere de 24 GB (RTX 3090 o 3090 Ti). El repositorio ocupa 17,2 GB en disco, frente a los aproximadamente 20 GB de la versión original.
+Inkling-2-Mini-W4A16-g128-gptq es una recuantización de tipo GPTQ del modelo multimodal thinkingmachines/Inkling-2-Mini, publicada por el usuario Pentium95 (Pento95) bajo licencia Apache-2.0. El objetivo no es otro que hacer viable la inferencia del modelo original en una única GPU Ampere de 24 GB, en concreto una RTX 3090 o 3090 Ti, algo imposible con los pesos de referencia, que ocupan unos 20 GB y emplean formatos de expertos (NVFP4 y MXFP8) que el vLLM estándar no sabe cargar sin parches.
 
-La recuantización actúa sobre los expertos enrutados (capas 0-19 en NVFP4 y 20-23 en MXFP8 en el release), que pasan a INT4 GPTQ con empaquetado AWQ para los kernels Marlin. El resto de componentes (atención, LM head, embeddings, torre de visión, projector, routers, normas y controladores de bucle) se mantienen en bf16 tal cual, aunque el servidor de referencia HyperInkling los convierte a INT8 g128 en tiempo de carga. Incluye además el drafter DSpark (mtp.safetensors) sin modificar, que permite decodificación especulativa.
+El checkpoint conserva la arquitectura del modelo base, un transformer con mezcla de expertos (MoE) de 26.770 millones de parámetros totales, y reemplaza los expertos enrutados de las 24 capas por versiones INT4 con grupo de 128 y calibración GPTQ. El resto de componentes (atención, LM head, embeddings, torre de visión, proyector y drafter DSpark) se mantienen en bf16 tal y como se publicaron, aunque la herramienta de despliegue HyperInkling los convierte a INT8 en tiempo de carga. El repositorio ocupa 17,2 GB en disco.
 
-La relevancia del checkpoint es práctica: permite servir un modelo multimodal con tool calling y razonamiento en hardware de consumo, con una pérdida de calidad medida muy contenida (KL mediana de 0,0030 frente al original y 92,5 % de acuerdo top-1). No obstante, requiere un fork parcheado de vLLM (HyperInkling); el vLLM estándar no reconoce el formato de expertos.
+La relevancia de esta ficha es doble: por un lado demuestra que un MoE multimodal de casi 27.000 millones de parámetros puede servirse en hardware de consumo con pérdidas de calidad medibles y pequeñas; por otro, documenta con detalle el proceso de calibración, las métricas de divergencia KL frente al original y el rendimiento real de prefill y decodificación en una RTX 3090 Ti. Es, en la práctica, una guía de referencia para quien quiera replicar el despliegue o evaluar el coste de cuantizar expertos MoE a 4 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) y torre de visión; incluye drafter DSpark para decodificación especulativa |
-| Parametros totales | 26.770.847.232 (26,77 mil millones) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), multimodal image-text-to-text, con drafter de decodificación especulativa DSpark |
+| Parametros totales | 26.770.847.232 |
 | Parametros activos | no disponible |
-| Longitud de contexto | Hasta 268k tokens en una RTX 3090 Ti con KV cache FP8, DSpark activo y torre de visión en GPU (8 peticiones simultáneas); hasta 432k en configuración text-only sin DSpark, async off y chunk de prefill 1024 |
-| Tipos de cuantizacion | Expertos enrutados INT4 GPTQ, grupo 128, asimétrico, empaquetado AWQ/Marlin; atención, LM head y embeddings en bf16 (INT8 g128 en carga con HyperInkling); torre de visión y projector en bf16; KV cache FP8 E4M3 |
-| Idiomas soportados | no disponible (el conjunto de calibración incluye italiano, entre otros) |
+| Longitud de contexto | hasta 349k tokens en una RTX 3090 Ti con HyperInkling y caché KV FP8 (8 peticiones simultáneas, torre de visión en GPU); hasta 500k sin especulación, sin visión, async off y chunk 1024 |
+| Tipos de cuantizacion | Expertos enrutados INT4 GPTQ, grupo 128, asimétrico, empaquetado AWQ para Marlin; atención, LM head y embeddings en bf16 (INT8 g128 en carga con HyperInkling); torre de visión y proyector en bf16; drafter DSpark en bf16 (INT4 en carga con HyperInkling); routers, norms y controladores de bucle sin cambios |
+| Idiomas soportados | no disponible (la calibración incluyó italiano y la model card menciona transcripciones en italiano, pero no se publica una lista oficial) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (GPTQ INT4 + bf16), más mtp.safetensors para el drafter |
+| Formato de pesos | safetensors (GPTQ INT4 para expertos), repo de 17,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con capas de mezcla de expertos enrutados y una torre de visión con projector, orientado a tareas image-text-to-text, conversación, tool calling y razonamiento. El checkpoint original distribuye los expertos enrutados en dos formatos de precisión reducida (NVFP4 en las capas 0-19 y MXFP8 en las 20-23), mientras que atención, LM head, embeddings, visión y projector permanecen en bf16. El drafter DSpark se entrega como artefacto separado (mtp.safetensors) y se usa para decodificación especulativa.
+El modelo base es un transformer con mezcla de expertos y capacidades multimodales (pipeline image-text-to-text), que incluye una torre de visión con su proyector, un drafter de decodificación especulativa denominado DSpark y controladores de bucle (loop controllers) para el razonamiento. Esta recuantización no reentrena el modelo: parte de los pesos del checkpoint original ya desquantizados (NVFP4 en las capas 0-19 y MXFP8 en las 20-23) y aplica GPTQ por experto. No existe un maestro bf16 de los expertos, por lo que la referencia de calidad es el propio release original.
 
-La recuantización se realizó con GPTQ sobre los pesos NVFP4/MXFP8 ya dequantizados, sin maestro bf16 de los expertos: la referencia de calibración es el propio release. Se emplearon 166.000 tokens de datasets públicos (NousResearch/hermes-function-calling-v1, pixparse/docvqa-single-page-questions, ise-uiuc/Magicoder-Evol-Instruct-110K, wikimedia/wikipedia 20231101.it y HuggingFaceH4/ultrachat_200k), con respuestas generadas por el checkpoint original y captura de entradas de MoE y routing, aplicando GPTQ experto a experto. Una segunda ronda de otros 166.000 tokens no produjo cambios medibles. El pipeline está disponible en el directorio `prepare/` de HyperInkling.
+La calibración empleó 166.000 tokens extraídos de cinco conjuntos públicos: NousResearch/hermes-function-calling-v1, pixparse/docvqa-single-page-questions, ise-uiuc/Magicoder-Evol-Instruct-110K, wikimedia/wikipedia 20231101.it y HuggingFaceH4/ultrachat_200k. Las respuestas se generaron con el checkpoint original y se capturaron las entradas y el enrutamiento del MoE para calibrar cada experto por separado. Una segunda ronda de otros 166.000 tokens no produjo cambios medibles, lo que sugiere que la calibración converge. El pipeline completo está disponible en el directorio `prepare/` de HyperInkling. La innovación técnica destacable es el empaquetado AWQ para kernels Marlin, que permite ejecutar expertos INT4 en GPUs Ampere, junto con la conversión en carga de atención, embeddings y drafter a INT8 y el uso de caché KV en FP8 E4M3.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto largo.
-- Razonamiento y resolución de problemas matemáticos (GSM8K evaluado en 0,970).
-- Tool calling / function calling con parser dedicado (`--tool-call-parser inkling`).
-- Razonamiento explícito con parser dedicado (`--reasoning-parser inkling`).
-- Comprensión de imágenes (image-text-to-text) mediante torre de visión y projector.
-- Respuesta en formato estructurado, incluida salida JSON estricta (DocVQA evaluado como JSON estricto).
-- Generación de código (el conjunto de calibración incluye Magicoder-Evol-Instruct).
-- Capacidades multilingües parciales (calibración con Wikipedia en italiano).
-- Decodificación especulativa mediante el drafter DSpark, que multiplica el throughput de decode.
-- Servido mediante API compatible con OpenAI (`/v1`, modelo `inkling-2-mini`).
+- Generación de texto conversacional multi-turno, con soporte de contexto muy largo (hasta cientos de miles de tokens en el despliegue recomendado).
+- Razonamiento con modo de pensamiento: el servidor OpenAI-compatible de HyperInkling expone `--reasoning-parser inkling`; la model card advierte de bucles de razonamiento largos en el modelo base.
+- Capacidades multimodales de imagen a texto: la torre de visión y el proyector se conservan en bf16, por lo que el modelo procesa imágenes y documentos escaneados.
+- Tool calling y function calling: parser dedicado `--tool-call-parser inkling` en el servidor; la batería de calidad mide llamadas a herramientas con coincidencia exacta de nombres.
+- Generación de código: la calibración incluye Magicoder-Evol-Instruct y las pruebas cubren transcripciones de código.
+- Razonamiento matemático: GSM8K evaluado con precisión del 0,970, idéntica al checkpoint original.
+- Comprensión de documentos: DocVQA evaluado como JSON estricto con ANLS de 0,935.
+- Decodificación especulativa integrada mediante los drafters DSpark (propio del checkpoint) y DFlash2 (externo, por defecto en HyperInkling).
+- Capacidades multilingües parciales: la calibración incluye italiano, pero no se publica una lista oficial de idiomas.
 
 ## Casos de uso
 
-- Asistente conversacional de contexto largo: con hasta 268k tokens de ventana en una RTX 3090 Ti, permite mantener sesiones extensas con historial completo, documentos adjuntos y varias conversaciones simultáneas (8 peticiones servidas a la vez en las pruebas del autor).
-- Automatización de atención al cliente con tool calling: el parser `inkling` y la tasa de tool calls exactos de 0,615 (0,710 en nombres) permiten encadenar consultas a APIs internas, consulta de pedidos y escalado a humano dentro de un mismo turno.
-- Extracción de datos de documentos e imágenes: la puntuación ANLS de 0,935 en DocVQA con salida JSON válida en el 99,5 % de los casos lo hace apto para digitalización de facturas, formularios y tickets con salida estructurada.
-- Agente de código en pipelines de CI/CD: la calibración con Magicoder y el soporte de tool calling permiten integrarlo en flujos de revisión, generación de parches y ejecución de comandos vía herramientas, con razonamiento multi-paso.
-- Asistente de razonamiento matemático: GSM8K en 0,970 sin degradación respecto al original lo habilita para tutoría, verificación de cálculos y resolución de problemas paso a paso.
-- Despliegue on-premise con una sola GPU de consumo: al caber en 24 GB, permite servir el modelo en estaciones de trabajo o servidores pequeños sin infraestructura de datacenter, con API compatible con OpenAI para integrarse en aplicaciones existentes.
-- Prototipado de agentes multimodales: la combinación de visión, tool calling y contexto largo permite construir agentes que inspeccionan capturas de pantalla, documentos escaneados o gráficos y actúan sobre ellos.
+- Asistente conversacional de contexto largo en una sola GPU: con hasta 349k tokens de contexto efectivo en una RTX 3090 Ti, el modelo puede mantener conversaciones multi-turno con documentos extensos adjuntos sin truncar, algo inusual en hardware de consumo.
+- Análisis de documentos escaneados y formularios: la torre de visión en bf16 y el rendimiento en DocVQA (ANLS 0,935 con JSON válido en el 99,5% de los casos) lo hacen adecuado para extracción estructurada de datos de facturas, informes o páginas web renderizadas.
+- Agente con tool calling en producción: el servidor OpenAI-compatible con parser de herramientas permite integrarlo en pipelines de agentes que invocan APIs, consultan bases de datos o ejecutan acciones, con la advertencia de limitar el número de turnos por los bucles de razonamiento del modelo base.
+- Generación y revisión de código en local: útil para desarrolladores que necesitan un asistente de código sin enviar datos a la nube, con la ventaja de que todo el stack (vLLM parcheado, launcher y wizard) se despliega con Docker Compose.
+- Razonamiento matemático y resolución de problemas: con GSM8K al 0,970, puede emplearse en tutoría automatizada o verificación de cálculos paso a paso, siempre acotando `max_tokens`.
+- Procesamiento por lotes de documentos en italiano o multilingüe: la calibración incluyó Wikipedia en italiano, lo que lo hace razonable para tareas de resumen o extracción en ese idioma, aunque sin garantías oficiales de cobertura.
+- Servicio de inferencia de bajo coste para equipos pequeños: 702 tok/s agregados en decodificación con 6 peticiones simultáneas y especulación DSpark en una 3090 Ti permiten atender cargas moderadas sin infraestructura de centro de datos.
+- Prototipado e investigación de cuantización MoE: el repositorio documenta el pipeline de calibración y las métricas de divergencia, sirviendo como base reproducible para estudiar el impacto de INT4 en expertos enrutados.
 
 ## Benchmarks y rendimiento
 
-Calidad frente al checkpoint original (KL forzado por profesor sobre 22 transcripciones reservadas; mediana y media):
+Divergencia frente al checkpoint original (KL forzado por profesor sobre 22 transcripciones reservadas, una petición a la vez):
 
-| Configuracion | KL mediana | KL media | Acuerdo top-1 |
+| Configuracion | KL mediana | KL media | Coincidencia top-1 |
 |---|---|---|---|
-| Original contra sí mismo | 0 | 0 | 100 % |
-| Expertos INT4 round-to-nearest (build anterior) | 0,0039 | 0,133 | 91,2 % |
-| Expertos INT4 GPTQ (este checkpoint) | 0,0030 | 0,117 | 92,5 % |
-| + atención INT8, head, embeddings, KV FP8 (defaults de HyperInkling) | 0,0031 | 0,123 | 92,1 % |
+| Original contra sí mismo | 0 | 0 | 100% |
+| Expertos INT4 round-to-nearest (build anterior) | 0,0039 | 0,133 | 91,2% |
+| Expertos INT4 GPTQ (este checkpoint) | 0,0030 | 0,117 | 92,5% |
+| + atención INT8, head, embeddings, KV FP8 (por defecto en HyperInkling) | 0,0031 | 0,123 | 92,1% |
 
-Precisión por tarea (greedy, 200 ítems, ruido aproximado de ±1 a ±3 puntos):
+Precisión por tarea (greedy, 200 ítems, ruido de ±1 a ±3 puntos):
 
-| Tarea | Checkpoint original | Este checkpoint (HyperInkling) |
+| Tarea | Checkpoint original | Este checkpoint con HyperInkling |
 |---|---|---|
 | GSM8K | 0,970 | 0,970 |
 | Tool calls, exacto (solo nombres) | 0,645 (0,735) | 0,615 (0,710) |
-| DocVQA como JSON estricto, ANLS (JSON válido) | 0,938 (99,5 %) | 0,935 (99,5 %) |
+| DocVQA como JSON estricto, ANLS (JSON válido) | 0,938 (99,5%) | 0,935 (99,5%) |
 
-Rendimiento en RTX 3090 Ti con undervolt a 350 W, KV cache FP8 E4M3, chunk de prefill 2048 y scheduling asíncrono; 512 tokens de salida:
+Rendimiento en RTX 3090 Ti con undervolt a 350 W y gpu-unlock (tok/s):
 
-| Metrica | 1 peticion, sin DSpark | 1 peticion, con DSpark | 6 peticiones, sin DSpark | 6 peticiones, con DSpark |
-|---|---|---|---|---|
-| Prefill por petición, 8k | 6.283 tok/s | 6.191 tok/s | 2.292 tok/s | 2.417 tok/s |
-| Prefill agregado, 8k | 6.283 tok/s | 6.191 tok/s | 6.243 tok/s | 6.191 tok/s |
-| Decode por petición, 8k | 131 tok/s | 267 tok/s | 68 tok/s | 114 tok/s |
-| Decode agregado, 8k | 131 tok/s | 267 tok/s | 407 tok/s | 686 tok/s |
-| Prefill por petición, 32k | 5.255 tok/s | 5.209 tok/s | 2.123 tok/s | 2.114 tok/s |
-| Prefill agregado, 32k | 5.255 tok/s | 5.209 tok/s | 5.267 tok/s | 5.223 tok/s |
-| Decode por petición, 32k | 124 tok/s | 188 tok/s | 58 tok/s | 108 tok/s |
-| Decode agregado, 32k | 124 tok/s | 188 tok/s | 350 tok/s | 646 tok/s |
+| Metrica | 1 peticion sin especulacion | 1 peticion DSpark | 1 peticion DFlash2 | 6 peticiones sin especulacion | 6 peticiones DSpark | 6 peticiones DFlash2 |
+|---|---|---|---|---|---|---|
+| Prefill por peticion, 8k | 6.148 | 6.307 | 6.267 | 1.831 | 1.857 | 1.825 |
+| Prefill agregado, 8k | 6.148 | 6.307 | 6.267 | 6.337 | 6.334 | 6.304 |
+| Decode por peticion, 8k | 131 | 290 | 219 | 69 | 117 | 106 |
+| Decode agregado, 8k | 131 | 290 | 219 | 414 | 702 | 636 |
+| Prefill por peticion, 32k | 5.550 | 5.555 | 5.533 | 1.677 | 1.650 | 1.677 |
+| Prefill agregado, 32k | 5.550 | 5.555 | 5.533 | 5.556 | 5.518 | 5.525 |
+| Decode por peticion, 32k | 123 | 261 | 204 | 57 | 111 | 93 |
+| Decode agregado, 32k | 123 | 261 | 204 | 345 | 664 | 561 |
+
+DFlash2 es superior en prompts de hasta ~1k tokens, código, JSON e imágenes; DSpark lo es en respuestas que leen un prompt largo completo.
 
 ## Requisitos de hardware
 
-- VRAM: aproximadamente 17 GB de pesos en disco más overhead de activaciones y KV cache; encaja en 24 GB con KV cache FP8 y torre de visión en GPU.
-- GPU soportadas: exclusivamente RTX 3090 y RTX 3090 Ti (Ampere, sm86). El autor indica explícitamente que no hay soporte para otras generaciones ni para multi-GPU.
-- Cabe en GPU de consumo: sí, en RTX 3090 y 3090 Ti. No está previsto para otras consumer (por ejemplo, Ada o Blackwell) según las advertencias del autor.
-- Contexto máximo según configuración en RTX 3090 Ti (8 peticiones simultáneas, KV FP8): 268k con DSpark y visión en GPU; 345k sin DSpark; 303k con visión en RAM del host y DSpark; 385k sin DSpark y visión en RAM; 305k text-only con DSpark; 394k text-only sin DSpark; 432k text-only, sin DSpark, async off y chunk 1024.
-- Despliegue: vLLM parcheado mediante el proyecto HyperInkling (fork con un parche, launcher y asistente de configuración, con docker compose). El vLLM estándar no carga el formato de expertos de este checkpoint.
-- Throughput: ver tabla de benchmarks; con DSpark, decode agregado de 686 tok/s a 8k de contexto con 6 peticiones y 646 tok/s a 32k.
-- Latencia: no se publican cifras de latencia por petición; el autor mide decode sobre aciertos de prefix cache sin prefill incluido.
+- VRAM estimada: 24 GB para una RTX 3090 o 3090 Ti, con pesos de 17,2 GB en disco y caché KV en FP8 E4M3 ajustada por el servidor al arrancar.
+- GPU soportadas: exclusivamente RTX 3090 y 3090 Ti (Ampere). La model card indica explícitamente que no hay soporte para otras generaciones ni para multi-GPU.
+- Consumer GPU: sí, en las dos tarjetas mencionadas; no se documenta compatibilidad con 4090, 4080 u otras.
+- Opciones de despliegue: vLLM parcheado mediante HyperInkling (un parche sobre vLLM de referencia, launcher y wizard de configuración). El vLLM estándar no carga el formato de expertos sin ese parche. El servidor es compatible con la API de OpenAI (`/v1`, modelo `inkling-2-mini`).
+- Contexto máximo por configuración (8 peticiones simultáneas, KV FP8): 349k con DFlash2 y visión en GPU, 340k con DSpark, 431k sin especulación; con la torre de visión en RAM del host, 390k/375k/471k; solo texto, 388k/377k/473k. Desactivar async scheduling añade ~18k; chunk de prefill de 1024 añade ~13k; el máximo documentado es 500k.
+- Throughput: hasta 702 tok/s agregados en decodificación con 6 peticiones y DSpark a 8k; prefill agregado en torno a 6.300 tok/s a 8k.
+- Latencia: 131 tok/s por petición sin especulación a 8k; 290 tok/s con DSpark a 8k.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini (original, Thinking Machines Lab) | 26,77 mil millones | no disponible en la información | GSM8K 0,970; tool calls exactos 0,645; DocVQA ANLS 0,938 | Apache-2.0 | Hugging Face (thinkingmachines/Inkling-2-Mini) |
-| Inkling-2-Mini-W4A16-g128-gptq (este checkpoint) | 26,77 mil millones | hasta 268k en RTX 3090 Ti con DSpark y visión en GPU | GSM8K 0,970; tool calls exactos 0,615; DocVQA ANLS 0,935 | Apache-2.0 | Hugging Face (Pentium95) |
-| Expertos INT4 round-to-nearest (build anterior del mismo autor) | 26,77 mil millones | no disponible | KL mediana 0,0039; acuerdo top-1 91,2 % | Apache-2.0 | no disponible |
+| Inkling-2-Mini (original, thinkingmachines) | 26.770 M | no disponible | Apache-2.0 | Hugging Face | Pesos NVFP4/MXFP8, ~20 GB, requiere vLLM parcheado; calidad de referencia |
+| Inkling-2-Mini-W4A16-g128-gptq (este) | 26.770 M | hasta 349k en 3090 Ti | Apache-2.0 | Hugging Face | INT4 GPTQ, 17,2 GB, cabe en 24 GB; KL mediana 0,0030 frente al original |
+| DFlash2 drafter (incoai/Inkling-2-Mini-DFlash2) | no disponible | no disponible | no disponible | Hugging Face | No es un modelo completo, sino un drafter de especulación que se combina con el base; mejor en prompts cortos y código |
 
-No se dispone en la información proporcionada de datos de otros modelos comparables de la misma categoría (multimodales MoE de ~27 mil millones con tool calling).
+No se dispone de datos de benchmarks de modelos de otros fabricantes en la información proporcionada, por lo que la comparativa se limita a las variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Requiere un fork parcheado de vLLM (HyperInkling); el vLLM estándar no reconoce el formato de expertos y no carga el checkpoint.
-- Soporte limitado a una única RTX 3090 o 3090 Ti. Sin soporte para otras generaciones de GPU, sin multi-GPU y sin promesa de soporte por parte del autor (proyecto personal).
-- Ligera degradación en tool calling: 0,615 frente a 0,645 del original en exactitud de llamadas (0,710 frente a 0,735 en nombres), dentro del ruido declarado de ±1 a ±3 puntos pero consistente en la dirección negativa.
-- El modelo base presenta bucles de razonamiento largos según su model card; se recomienda limitar `max_tokens` y el número de turnos del agente.
-- Temperatura por defecto de 1.0, igual que el modelo base; valores bajos pueden degradar la calidad.
-- No hay maestro bf16 de los expertos: la referencia de calidad es el propio release en NVFP4/MXFP8, no un modelo en bf16.
-- Idiomas soportados no documentados; la calibración incluye italiano pero no se especifica cobertura multilingüe completa.
-- No se publican datos de sesgos ni de tasas de alucinación.
-- Licencia Apache-2.0 permite uso comercial, pero la obligación de usar un fork de vLLM añade coste de mantenimiento en producción.
-- El contexto máximo depende de la configuración de servidor (DSpark, ubicación de la torre de visión, scheduling asíncrono, tamaño del chunk de prefill); las cifras de 268k-432k son específicas de RTX 3090 Ti con KV FP8.
+- La model card advierte de bucles de razonamiento largos en el modelo base: es imprescindible acotar `max_tokens` y el número de turnos del agente.
+- Requiere el parche de HyperInkling sobre vLLM; el vLLM estándar no reconoce el formato de expertos. Sin ese stack, el checkpoint no es utilizable.
+- Soporte limitado a una única RTX 3090 o 3090 Ti: no hay soporte multi-GPU ni para otras generaciones, y el autor no ofrece garantía de soporte ("personal project").
+- Pérdida de calidad medible aunque pequeña: KL mediana de 0,0030 y coincidencia top-1 del 92,5% frente al original; las llamadas a herramientas bajan de 0,645 a 0,615 en coincidencia exacta.
+- No se publica lista oficial de idiomas soportados; la cobertura multilingüe es incierta más allá de lo que sugiera la calibración (incluye italiano).
+- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones específicas de sesgo ni de seguridad.
+- El rendimiento medido corresponde a una 3090 Ti con undervolt y gpu-unlock; en una 3090 estándar las cifras de prefill y decodificación serán inferiores.
+- La temperatura por defecto es 1,0, igual que en el modelo base; ajustarla puede ser necesario para tareas deterministas.
+- Licencia Apache-2.0 permite uso comercial, pero el despliegue depende de componentes de terceros (vLLM parcheado, drafters) cuyas licencias conviene verificar por separado.
 
 ## Enlaces
 
-- Checkpoint en Hugging Face: https://huggingface.co/Pentium95/Inkling-2-Mini-W4A16-g128-gptq
+- Modelo en Hugging Face: https://huggingface.co/Pentium95/Inkling-2-Mini-W4A16-g128-gptq
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Repositorio HyperInkling: https://github.com/Pento95/HyperInkling
-- Pull request de soporte en vLLM: https://github.com/vllm-project/vllm/pull/69028
-- Pull request de soporte en Ampere: https://github.com/vllm-project/vllm/pull/69165
-- Pull request con ideas para siguientes pasos: https://github.com/vllm-project/vllm/pull/69141
-- Kernels sm86 para Inkling 2: https://github.com/agent2x0r/inkling2-sm86-kernels
-- Enfoque de porting HyperQwen: https://github.com/syv-ai/HyperQwen
-- Utilidad gpu-unlock: https://github.com/zagitta/gpu-unlock
+- Drafter DFlash2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
+- gpu-unlock: https://github.com/zagitta/gpu-unlock
+- Enfoque de portado HyperQwen: https://github.com/syv-ai/HyperQwen
+- PR de soporte en vLLM: https://github.com/vllm-project/vllm/pull/69028
+- PR de soporte Ampere: https://github.com/vllm-project/vllm/pull/69165
+- PR de KV FP8: https://github.com/vllm-project/vllm/pull/70581
+- PR de ideas siguientes pasos: https://github.com/vllm-project/vllm/pull/69141
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

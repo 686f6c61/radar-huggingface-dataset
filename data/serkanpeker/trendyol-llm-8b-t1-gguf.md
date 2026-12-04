@@ -2,99 +2,106 @@
 
 ## Resumen
 
-Trendyol-LLM-8B-T1-GGUF es la versión cuantizada en formato GGUF del modelo Trendyol/Trendyol-LLM-8B-T1, un modelo de lenguaje de aproximadamente 8.190 millones de parámetros desarrollado originalmente por Trendyol y convertido a GGUF por el usuario serkanpeker para su uso con llama.cpp. La particularidad de esta conversión es el uso de una importance matrix (imatrix) calculada específicamente sobre texto de Wikipedia en turco, lo que optimiza la cuantización para preservar la fidelidad del modelo en turco frente al modelo base en BF16.
+Trendyol-LLM-8B-T1-GGUF es la versión cuantizada en formato GGUF del modelo Trendyol/Trendyol-LLM-8B-T1, un modelo de lenguaje de 8.190.735.360 parámetros desarrollado por Trendyol (la plataforma de comercio electrónico turca) y convertido a GGUF por el usuario serkanpeker. El objetivo de esta publicación no es tanto ofrecer un modelo nuevo sino proporcionar artefactos listos para llama.cpp con una matriz de importancia (imatrix) calibrada específicamente sobre texto en turco, lo que reduce la degradación de la cuantización en ese idioma frente a una imatrix calculada en inglés.
 
-El modelo resuelve el problema de desplegar un LLM de 8B parámetros en hardware de consumo o entornos sin GPU de gran capacidad, ofreciendo múltiples niveles de cuantización (desde Q8_0 de 8,71 GB hasta IQ3_M de 3,90 GB) con métricas de divergencia KL medidas sobre el corpus paralelo FLORES+ en turco e inglés. Está orientado a generación de texto conversacional y soporta turco (tr/tur) e inglés (en).
+La relevancia de esta ficha reside en su enfoque metodológico: el autor documenta con detalle la divergencia KL de cada cuantización respecto al modelo BF16 sobre 562 documentos paralelos de FLORES+, evaluados de forma completa en turco y en inglés. Ese nivel de trazabilidad es poco habitual en repositorios GGUF y permite decidir con criterio qué cuantización usar en producción según el idioma dominante de la carga de trabajo.
 
-Es relevante ahora porque permite ejecutar localmente un modelo afinado para turco con pérdidas de calidad medidas y documentadas, algo poco habitual en cuantizaciones GGUF, donde rara vez se publican métricas de divergencia KL por idioma. La licencia Apache-2.0 facilita su uso comercial.
+El modelo base es un transformer de 8B con licencia Apache-2.0, orientado a generación de texto conversacional y con soporte declarado para turco e inglés. La versión GGUF mantiene esa licencia y se distribuye en siete variantes de cuantización, desde Q8_0 (8,71 GB) hasta IQ3_M (3,90 GB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Trendyol/Trendyol-LLM-8B-T1; transformer, inferido del pipeline text-generation) |
+| Arquitectura | Transformer (detalles internos del modelo base no disponibles en la informacion proporcionada) |
 | Parametros totales | 8.190.735.360 |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, IQ3_M (todas con imatrix turca salvo Q8_0) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, IQ3_M (las cinco ultimas con imatrix en turco) |
 | Idiomas soportados | turco (tr, tur), ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); el modelo base se distribuye en safetensors |
+| Vocabulario | 151.669 tokens del tokenizer; tabla de embeddings de 151.936 filas |
+| Tamano del repo | 34,8 GB |
+| Version de llama.cpp usada | b12116 (commit 5851a8e) |
+| Revision del modelo base | 1aeda72 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base Trendyol/Trendyol-LLM-8B-T1 (no se especifica si es un transformer denso, MoE o hibrido, ni el numero de tokens de entrenamiento, composicion del dataset o si hubo RLHF/DPO). Lo que si se documenta es el proceso de cuantizacion: los archivos GGUF se generaron con llama.cpp build b12116 (commit 5851a8e) a partir de la revision `1aeda72` del modelo base.
+La informacion disponible no detalla la arquitectura interna del modelo base Trendyol-LLM-8B-T1 (número de capas, dimensiones ocultas, mecanismo de atención, composición del corpus de preentrenamiento o si hubo fases de RLHF/DPO). Lo que sí se documenta con precisión es el proceso de cuantización: los archivos se generaron con llama.cpp b12116 y, salvo Q8_0, todos emplean una matriz de importancia calculada sobre 200 fragmentos de 512 tokens extraídos de Wikipedia en turco (wikimedia/wikipedia, versión 20231101.tr). La imatrix contiene únicamente estadísticas de activación, sin texto.
 
-La innovacion tecnica destacable es el uso de una importance matrix calculada sobre 200 fragmentos de 512 tokens de Wikipedia en turco (dataset `wikimedia/wikipedia`, version 20231101.tr). Esta matriz de estadisticas de activacion, que no contiene texto, se emplea para guiar la cuantizacion y reducir la perdida de calidad en turco. El autor documenta que, en Q4_K_M, la matriz turca produjo una mediana de divergencia KL entre un 9% y un 11% inferior a la matriz inglesa en las cuatro muestras de calibracion medidas, aunque la media fue practicamente identica (0,0217 frente a 0,0218). Tambien advierte que en IQ3_M la matriz turca incremento un 43% la divergencia KL en ingles sobre FLORES+ (0,0864 frente a 0,0606). El vocabulario del tokenizer tiene 151.669 tokens (151.643 entradas BPE mas 26 tokens especiales anadidos), y la tabla de embeddings tiene 151.936 filas, con 267 filas extra rellenadas por llama.cpp con tokens `[PADn]`.
+El autor realizó un estudio de calibración con cuatro semillas (42, usada para los archivos publicados, y 1, 2 y 3). En Q4_K_M, la imatrix turca redujo la divergencia KL media en turco un 8,45 % respecto a una imatrix inglesa (0,01998 frente a 0,02182), con la mejora presente en las cuatro muestras (entre 8,1 % y 9,0 %). En inglés, en cambio, la divergencia aumentó un 3,0 % de forma consistente. En IQ3_M el efecto se invierte parcialmente: la imatrix turca incrementó la KL en inglés un 38 % (0,1226 frente a 0,0889) y un 5,5 % en turco. En IQ4_XS la imatrix turca bajó la KL turca un 11 % y subió la inglesa un 3,3 %. Estos resultados indican que la elección de imatrix óptima depende tanto del nivel de cuantización como del idioma de destino.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Modelo afinado especificamente para turco, con soporte secundario de ingles.
-- Ejecutable localmente mediante llama.cpp y compatible con endpoints (tag `endpoints_compatible`).
-- Capacidades de razonamiento, codigo, matematicas, vision, tool calling o agentes: no disponibles en la informacion proporcionada.
-- Modo thinking, vision o audio: no disponibles en la informacion proporcionada.
+- Generación de texto conversacional en turco e inglés, con pipeline declarado text-generation y etiqueta conversational.
+- Razonamiento y respuesta multi-turno: el modelo base está orientado a diálogo, aunque no se documentan modos de pensamiento explícitos.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no documentadas en la informacion proporcionada.
+- Capacidades multilingües limitadas a turco e inglés según los metadatos de idioma.
+- Capacidades de visión o audio: no disponibles.
+- Ejecución local eficiente mediante llama.cpp, incluido llama-server, con compatibilidad con endpoints.
 
 ## Casos de uso
 
-- Despliegue local de un chatbot en turco: el modelo puede ejecutarse con llama-server o llama.cpp en hardware de consumo usando Q4_K_M (5,03 GB), adecuado para asistentes conversacionales en turco sin depender de APIs externas.
-- Generacion de texto en aplicaciones de escritorio o moviles: con IQ3_M (3,90 GB) o IQ4_XS (4,56 GB) se puede integrar en entornos con VRAM limitada, aceptando una mayor divergencia KL (0,0965 y 0,0261 en turco respectivamente).
-- Procesamiento de documentos y corpus en turco: al estar calibrado con Wikipedia turca, es adecuado para tareas de resumen, reescritura o extraccion sobre texto turco, donde la cuantizacion preserva mejor la distribucion del modelo base.
-- Investigacion sobre cuantizacion: los archivos y la imatrix publicada (`imatrix_tr.gguf`) permiten reproducir y comparar el efecto de distintas matrices de calibracion sobre la calidad, con metricas KL documentadas.
-- Prototipado rapido en entornos sin GPU dedicada: las versiones Q4_K_M e IQ4_XS caben en GPUs de consumo de 6-8 GB o incluso en CPU con llama.cpp, lo que facilita pruebas de concepto.
-- Evaluacion comparativa de modelos turcos: sirve como referencia cuantizada para comparar con alternativas como Turkish-Gemma-9b-T1, mencionada en la model card en el contexto de experimentos de imatrix.
+- Asistencia conversacional en turco en producción: desplegando Q4_K_M-tr o Q5_K_M-tr con llama-server se obtiene un chatbot de 8B con una divergencia KL de 0,0201 o 0,0070 respecto a BF16, adecuado para atención al cliente en turco donde el coste de hardware es restrictivo.
+- Generación de contenido editorial en turco: redacción de descripciones de producto, resúmenes y textos de marketing, aprovechando que la imatrix turca preserva mejor la distribución de salida en ese idioma en cuantizaciones de 4-5 bits.
+- Traducción y postedición turco-inglés: el modelo cubre ambos idiomas y el autor evalúa explícitamente la KL en las dos direcciones sobre FLORES+, lo que permite estimar la fidelidad esperada en cada variante.
+- Despliegue en hardware de consumo: IQ4_XS-tr (4,56 GB) o IQ3_M-tr (3,90 GB) caben en GPU de 8 GB de VRAM y permiten ejecutar el modelo en estaciones de trabajo sin GPU de datacenter.
+- Prototipado e investigación sobre cuantización: el repositorio incluye la imatrix y los scripts de medición, lo que lo convierte en un caso de estudio reproducible para evaluar el impacto de imatrix por idioma.
+- Procesamiento por lotes de documentos turcos: con Q8_0 (8,71 GB) se obtiene una KL de 0,0012 en turco, prácticamente indistinguible del BF16, útil para tareas de extracción o clasificación donde la fidelidad es prioritaria.
+- Integración en pipelines existentes de llama.cpp: al ser GGUF estándar, se puede enchufar en Ollama, llama-server o cualquier frontend compatible sin conversión adicional.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). Lo que si se publica son metricas de divergencia KL frente al GGUF en BF16, medidas sobre 2.009 frases paralelas de FLORES+ (dev y devtest) con ventanas de 512 tokens:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor publica únicamente métricas de divergencia KL frente al modelo BF16 sobre 562 documentos paralelos de FLORES+:
 
-| Archivo | Tamano (GB) | KLD vs BF16, turco | KLD vs BF16, ingles | Mismo token top, turco |
+| Archivo | Tamano (GB) | KLD turco | KLD ingles | Mismo token top, turco |
 |---|---|---|---|---|
-| Q8_0.gguf | 8,71 | 0,0011 | 0,0007 | 98,2% |
-| Q6_K-tr.gguf | 6,73 | 0,0036 | 0,0024 | 96,7% |
-| Q5_K_M-tr.gguf | 5,85 | 0,0063 | 0,0043 | 95,6% |
-| Q4_K_M-tr.gguf | 5,03 | 0,0185 | 0,0120 | 92,7% |
-| IQ4_XS-tr.gguf | 4,56 | 0,0261 | 0,0163 | 91,8% |
-| IQ3_M-tr.gguf | 3,90 | 0,0965 | 0,0864 | 84,1% |
-| Q4_K_M sin imatrix (referencia, no subido) | 5,03 | 0,0333 | 0,0211 | 90,3% |
+| Q8_0.gguf | 8,71 | 0,0012 | 0,0009 | 98,0 % |
+| Q6_K-tr.gguf | 6,73 | 0,0039 | 0,0030 | 96,5 % |
+| Q5_K_M-tr.gguf | 5,85 | 0,0070 | 0,0055 | 95,5 % |
+| Q4_K_M-tr.gguf | 5,03 | 0,0201 | 0,0154 | 92,5 % |
+| IQ4_XS-tr.gguf | 4,56 | 0,0273 | 0,0203 | 91,5 % |
+| IQ3_M-tr.gguf | 3,90 | 0,1203 | 0,1189 | 83,3 % |
+| Q4_K_M sin imatrix (referencia, no publicado) | 5,03 | 0,0358 | 0,0257 | 90,1 % |
 
-Como referencia, el Q4_K_M con imatrix turca reduce la KLD en turco de 0,0333 (sin imatrix) a 0,0185, es decir, aproximadamente un 44% menos de divergencia.
+La comparación entre Q4_K_M con y sin imatrix muestra una reducción de la KL turca de 0,0358 a 0,0201, es decir, aproximadamente un 44 % menos de divergencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente el tamano del archivo mas overhead. Q8_0 requiere ~9-10 GB; Q6_K ~7-8 GB; Q5_K_M ~6-7 GB; Q4_K_M ~5,5-6 GB; IQ4_XS ~5-5,5 GB; IQ3_M ~4,5-5 GB.
-- GPU recomendadas: A100 o H100 para Q8_0 y despliegues de alta concurrencia; RTX 4090 (24 GB) permite Q8_0 con contexto amplio; RTX 3090/4080 (16-24 GB) cubren Q6_K y Q5_K_M con holgura.
-- Cabe en GPU de consumo: si. Q4_K_M e IQ4_XS caben en GPUs de 6-8 GB (RTX 3060, RTX 4060, RTX 2070); IQ3_M puede caber en 4-6 GB. Tambien es viable en CPU mediante llama.cpp.
-- Opciones de despliegue: llama.cpp (llama-server, llama-cli), y cualquier runtime compatible con GGUF (Ollama, LM Studio, etc., segun el tag `endpoints_compatible`).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (pesos mas overhead de contexto y KV cache): IQ3_M alrededor de 4-5 GB; IQ4_XS alrededor de 5-6 GB; Q4_K_M alrededor de 5,5-6,5 GB; Q5_K_M alrededor de 6,5-7,5 GB; Q6_K alrededor de 7,5-8,5 GB; Q8_0 alrededor de 9,5-10,5 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 Ti, RTX 4090 y, en datacenter, A100 o H100 para servir varias instancias o contextos largos.
+- Cabe en GPU de consumo: sí, desde IQ3_M en tarjetas de 8 GB (con contexto moderado) hasta Q8_0 en tarjetas de 12-16 GB.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama y cualquier runtime compatible con GGUF; los metadatos indican endpoints_compatible.
+- Latencia y throughput: no disponibles en la informacion proporcionada; dependerán del hardware y del tamaño de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| serkanpeker/Trendyol-LLM-8B-T1-GGUF | 8,19B | no disponible | GGUF (imatrix turca) | Apache-2.0 | Metricas KL por idioma publicadas |
-| mradermacher/Trendyol-LLM-8B-T1-GGUF | 8,19B | no disponible | GGUF | Apache-2.0 (heredada) | Cuantizaciones alternativas del mismo base |
-| mradermacher/Trendyol-LLM-8B-T1-i1-GGUF | 8,19B | no disponible | GGUF (imatrix) | Apache-2.0 (heredada) | Variante con imatrix del mismo base |
-| Trendyol/Trendyol-LLM-8B-T1 (base) | 8,19B | no disponible | safetensors/BF16 | Apache-2.0 | Modelo original sin cuantizar |
+| Trendyol-LLM-8B-T1-GGUF (esta ficha) | 8,19 B | no disponible | tr, en | Apache-2.0 | GGUF |
+| Trendyol-LLM-8B-T1 (base) | 8,19 B | no disponible | tr, en | Apache-2.0 | safetensors |
+| Turkish-Gemma-9b-T1 (mencionado por el autor) | ~9 B | no disponible | tr, en | no disponible en la informacion proporcionada | no disponible |
+| Otras alternativas de 8B en turco | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento en tareas para comparar con modelos de otros desarrolladores; la comparativa se limita a variantes del mismo modelo base.
+La comparación directa con modelos de la misma categoría (por ejemplo, Llama 3.1 8B o Qwen 2.5 7B) no está cubierta en la informacion proporcionada, por lo que no se ofrecen cifras comparativas de rendimiento.
 
 ## Limitaciones y advertencias
 
-- La divergencia KL mide la distancia respecto al modelo BF16 en texto no usado para calibracion, no la precision en tareas; no es un sustituto de benchmarks.
-- FLORES+ podria formar parte de los datos de entrenamiento del modelo base, lo que puede inflar la aparente fidelidad de las metricas.
-- En IQ3_M, la imatrix turca incremento un 43% la divergencia KL en ingles respecto a la imatrix inglesa (0,0864 frente a 0,0606), por lo que las cuantizaciones bajas penalizan mas el ingles.
-- La calibracion se hizo unicamente con Wikipedia turca; el rendimiento en dominios especializados (legal, medico, tecnico) o en registros coloquiales puede diferir.
-- Solo se declaran soportados turco e ingles; otros idiomas no estan garantizados.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada, pero inherentes a los LLM.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Trendyol/Trendyol-LLM-8B-T1.
-- El repositorio tiene 34,8 GB y 0 descargas/0 likes en el momento de la consulta, lo que indica poca validacion comunitaria.
+- La divergencia KL mide la distancia respecto al modelo BF16 en texto no usado para calibración, no la precisión en tareas concretas; un valor bajo de KL no garantiza buen rendimiento en un benchmark específico.
+- FLORES+ podría formar parte de los datos de entrenamiento del modelo base, lo que sesgaría las métricas de divergencia presentadas.
+- La imatrix está calibrada sobre Wikipedia en turco, un registro enciclopédico que puede no representar el lenguaje coloquial, técnico o de dominio específico de una aplicación real.
+- En IQ3_M la imatrix turca empeora notablemente la divergencia en inglés (un 38 % más de KL), por lo que esa variante no es recomendable para cargas predominantemente inglesas.
+- Los idiomas soportados se limitan a turco e inglés; no hay evidencia de capacidades en castellano ni en otros idiomas.
+- No se documentan sesgos conocidos, tasas de alucinación ni evaluaciones de seguridad en la informacion proporcionada.
+- El repositorio es una conversión de terceros (serkanpeker), no una publicación oficial de Trendyol; la responsabilidad sobre el modelo base recae en su autor original.
+- Aunque la licencia Apache-2.0 permite uso comercial, conviene verificar las condiciones del modelo base y de los datos de calibración antes de un despliegue en producción.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/serkanpeker/Trendyol-LLM-8B-T1-GGUF
+- Repositorio GGUF: https://huggingface.co/serkanpeker/Trendyol-LLM-8B-T1-GGUF
 - Modelo base: https://huggingface.co/Trendyol/Trendyol-LLM-8B-T1
 - Dataset de mediciones: https://huggingface.co/datasets/serkanpeker/turkish-tax
-- Repositorio con scripts y logs: https://github.com/speker/turkish-tax
-- Cuantizacion alternativa (mradermacher): https://huggingface.co/mradermacher/Trendyol-LLM-8B-T1-GGUF
-- Cuantizacion alternativa con imatrix (mradermacher): https://huggingface.co/mradermacher/Trendyol-LLM-8B-T1-i1-GGUF
+- Repositorio de scripts y logs: https://github.com/speker/turkish-tax
+- Dataset de calibración (Wikipedia turco): https://huggingface.co/datasets/wikimedia/wikipedia
+- Dataset de evaluación (FLORES+): https://huggingface.co/datasets/openlanguagedata/flores_plus

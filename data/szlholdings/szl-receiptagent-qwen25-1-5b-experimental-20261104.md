@@ -2,96 +2,97 @@
 
 ## Resumen
 
-szl-receiptagent-qwen25-1.5b-experimental-20261104 es un adaptador PEFT (QLoRA) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. Se trata de un artefacto marcado explícitamente como experimental y "no canónico" por su propio autor: no sustituye a ninguna versión anterior del linaje receiptagent (`SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v2`) ni a ninguna etiqueta de servicio en producción. El repositorio ocupa 0,1 GB y contiene únicamente los pesos del adaptador en safetensors, no el modelo completo.
+Chimpu qwen25-1.5b-experimental-20261104 (cuyo identificador de repositorio es `SZLHOLDINGS/szl-receiptagent-qwen25-1.5b-experimental-20261104`) es un adaptador PEFT de tipo LoRA entrenado sobre el modelo base `unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit`. Lo desarrolla SZLHOLDINGS y está orientado, segun su nombre y la descripcion de la model card, a tareas de "ReceiptAgent", es decir, procesamiento y gestion de recibos o justificantes con un enfoque de "recibos firmados" (signed receipts) que la organizacion usa como mecanismo de trazabilidad de sus resultados.
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-1.5B-Instruct, con aproximadamente 1.540 millones de parámetros y una ventana de contexto nativa de 32.768 tokens (según las especificaciones públicas de la familia Qwen2.5, no reproducidas en la model card del adaptador). El ajuste se ha orientado a tareas de tipo "receipt agent": procesamiento y validación de recibos, conformidad de borradores y rechazo adversarial, según los dos conjuntos de evaluación citados en la tarjeta.
+El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-1.5B-Instruct, con aproximadamente 1.540 millones de parametros en el modelo base, y anade un conjunto de pesos LoRA de pequeno tamano (el repositorio completo ocupa unos 0,1 GB). Se distribuye bajo licencia Apache 2.0 y la model card lo etiqueta explicitamente como experimental, con estado interno "STRICT-DONE" y publicacion marcada como "UNKNOWN".
 
-Su relevancia es limitada y acotada: se publica como artefacto de trazabilidad interna con recibos firmados de entrenamiento y evaluación, sin datos de benchmarks estándar ni adopción comunitaria (0 descargas, 0 likes en el momento de la consulta). Resulta útil como referencia de reproducibilidad para el equipo que lo generó, no como modelo candidato para despliegue general.
+Es relevante ahora como ejemplo de adaptador especializado de bajo coste sobre un modelo pequeno cuantizado a 4 bits, pensado para despliegues ligeros en entornos con recursos limitados. No obstante, la informacion publica es escasa: la model card esta dominada por elementos de presentacion (banners, badges, graficos "holo") y no detalla el dataset de entrenamiento, la composicion de los datos ni resultados de evaluacion completos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada del base Qwen2.5-1.5B-Instruct); el repositorio contiene un adaptador PEFT/QLoRA |
-| Parámetros totales | ~1.540 millones en el modelo base; el adaptador añade un número no especificado de parámetros entrenables (no disponible) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el base Qwen2.5-1.5B-Instruct soporta 32.768 tokens según especificaciones públicas de Qwen |
-| Tipos de cuantización | no disponible (el adaptador se entrenó con QLoRA, lo que implica cuantización del base durante el entrenamiento, pero no se detalla el esquema) |
-| Idiomas soportados | en (inglés), según la model card |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador PEFT/LoRA |
+| Parametros totales | ~1.540 millones (modelo base Qwen2.5-1.5B-Instruct); adaptador LoRA de tamano no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens, dato no confirmado para este adaptador) |
+| Tipos de cuantizacion | modelo base en 4 bits (bnb-4bit, segun el identificador del base model); cuantizaciones adicionales del adaptador no disponibles |
+| Idiomas soportados | en (ingles, segun la etiqueta de idiomas del repositorio) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); requiere cargar el base Qwen/Qwen2.5-1.5B-Instruct por separado |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre Qwen2.5-1.5B-Instruct, un transformer decoder-only con atención causal estándar, normalización RMSNorm, activación SwiGLU y RoPE para codificación posicional. El ajuste utiliza QLoRA, técnica que congela los pesos del base en precisión reducida y entrena matrices de bajo rango inyectadas en las capas de atención y MLP. No se especifican en la model card el rango, el alpha, las capas objetivo ni la composición del dataset de entrenamiento.
+El adaptador se construye sobre Qwen2.5-1.5B-Instruct, un transformer decoder-only con atencion causal estandar, normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE). El modelo base se distribuye cuantizado a 4 bits mediante bitsandbytes (bnb-4bit), lo que reduce el espacio necesario para el entrenamiento y la inferencia. Sobre esa base, SZLHOLDINGS entrena un adaptador LoRA (PEFT) cuyo objetivo declarado es actuar como "ReceiptAgent" para el procesamiento de recibos, con un sistema de "recibos firmados" criptograficamente (los archivos `eval_receipt.signed.json`, `training_receipt.signed.json` y `owner_pubkey.json` del repositorio).
 
-Los únicos datos cuantitativos publicados son la pérdida de entrenamiento (0,0984, respaldada por un recibo firmado) y dos evaluaciones internas: conformidad de borrador con 5/5 aciertos y rechazo adversarial con 4/6. El autor menciona un marco de gobernanza ("Rosa+Pliny+Aegis") requerido para promover el artefacto a canónico o servible, lo que sugiere un pipeline interno de validación por etapas. No se documentan fases de RLHF o DPO específicas para este adaptador, ni innovaciones arquitectónicas propias.
+La informacion sobre el entrenamiento es muy limitada. La model card menciona un curriculum denominado `SZLHOLDINGS/szl-1-doctrine-sft` y una bateria de evaluacion ("mass-battery") sobre la variante `receiptagent-1.5b-v2-trained`, pero no se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. El repositorio incluye artefactos de trazabilidad (receipts auditables con hashes sha256) que sugieren un enfasis en la reproducibilidad y la verificabilidad de los resultados, aunque los valores concretos de las metricas no estan reflejados en la informacion disponible. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto en inglés, heredada del modelo base Qwen2.5-1.5B-Instruct.
-- Procesamiento de recibos y documentos estructurados, según el propósito declarado del linaje "receiptagent".
-- Conformidad de borradores: el modelo ha sido evaluado en una tarea interna de verificación de borradores (5/5 en el conjunto de evaluación citado).
-- Rechazo adversarial: capacidad evaluada de declinar solicitudes fuera de política (4/6 en el conjunto citado, es decir, dos fallos).
-- Soporte de tool calling y function calling: no disponible de forma específica para este adaptador; el base Qwen2.5-1.5B-Instruct soporta function calling según la documentación de Qwen, pero no hay evidencia de que el ajuste lo preserve.
-- Razonamiento multi-paso y uso como agente: no evaluado en la información disponible.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Modo thinking, visión o audio: no disponible.
+- Generacion de texto en ingles, heredada del modelo base Qwen2.5-1.5B-Instruct.
+- Procesamiento y gestion de recibos o justificantes (ReceiptAgent), segun el rol declarado por el autor.
+- Generacion de "recibos firmados" como mecanismo de trazabilidad de resultados.
+- Razonamiento basico y respuesta a instrucciones (capacidad del modelo Instruct subyacente).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idiomas del repositorio.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Validación interna de recibos en pipelines de contabilidad: el adaptador puede emplearse para comprobar la conformidad de borradores de recibos antes de su registro, aprovechando la tarea de "draft-conformance" sobre la que fue evaluado.
-- Filtrado de solicitudes fuera de política: dado su entrenamiento en rechazo adversarial, puede usarse como capa de moderación en flujos internos donde se requiera declinar peticiones no permitidas, aceptando la tasa de fallo observada (2 de 6).
-- Reproducción de experimentos de QLoRA: sirve como artefacto de referencia para replicar el pipeline de ajuste con recibos firmados de entrenamiento y evaluación.
-- Pruebas de regresión de gobernanza: útil para validar el marco "Rosa+Pliny+Aegis" antes de promover adaptadores a etiquetas canónicas.
-- Prototipado rápido en local: al ser un adaptador de 0,1 GB sobre un base de 1,5B, cabe en GPU de consumo y permite iterar sin infraestructura dedicada.
-- Evaluación comparativa de linajes receiptagent: permite contrastar el comportamiento frente a `szl-receiptagent-qwen35-0.8b-v2` en las mismas tareas internas.
+- Extraccion de datos de recibos y justificantes: el adaptador puede emplearse para identificar campos clave (importe, fecha, comercio, conceptos) en documentos de gasto, aprovechando su especializacion declarada como ReceiptAgent.
+- Automatizacion de la contabilidad de gastos: integrado en un pipeline que reciba imagenes o texto de recibos y genere registros estructurados listos para su contabilizacion.
+- Verificacion de integridad documental: el esquema de "recibos firmados" del autor permite asociar cada procesamiento a un artefacto verificable, util en auditorias internas.
+- Prototipado rapido en entornos con recursos limitados: al ser un adaptador sobre un modelo de 1.5B cuantizado a 4 bits, puede ejecutarse en una unica GPU de consumo, lo que facilita pruebas de concepto de asistentes documentales.
+- Clasificacion y enrutado de documentos financieros: el modelo puede etiquetar tipos de recibo o detectar anomalias en lotes de documentos antes de derivarlos a un sistema mayor.
+- Educacion y demostraciones tecnicas: sirve como ejemplo de adaptacion LoRA sobre Qwen2.5 para quienes quieran replicar el flujo de entrenamiento con PEFT y trazabilidad por receipts.
 
 ## Benchmarks y rendimiento
 
-| Evaluación | Resultado | Fuente |
-|---|---|---|
-| Pérdida de entrenamiento | 0,0984 | Recibo de entrenamiento firmado |
-| Draft-conformance | 5/5 | Recibo de evaluación firmado (2026-11-04) |
-| Adversarial-refusal | 4/6 | Recibo de evaluación firmado (2026-11-04) |
+La model card incluye una tabla de "Measured Results" con una unica entrada evaluada: la bateria `mass-battery-receiptagent_1_5b_v2_trained.json` sobre el modelo `SZLHOLDINGS/receiptagent-1.5b-v2-trained`, con una puntuacion de 4/6 y estado "MEASURED". No se especifica que mide esa bateria ni como se desglosan los 6 items. No hay resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar en la informacion disponible.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Benchmark | Resultado | Modelo evaluado | Notas |
+|---|---|---|---|
+| mass-battery (receiptagent) | 4/6 | SZLHOLDINGS/receiptagent-1.5b-v2-trained | Metrica no detallada; estado MEASURED |
+| MMLU, HumanEval, GSM8K y otros | no disponible | - | No publicados en la informacion proporcionada |
 
 ## Requisitos de hardware
 
-- VRAM estimada para el adaptador: despreciable (~0,1 GB en safetensors); el coste real lo determina el modelo base.
-- Modelo base en FP16: aproximadamente 3 GB de VRAM para los pesos, más KV cache y overhead.
-- Modelo base en 4 bits (QLoRA/bitsandbytes): aproximadamente 1 GB de VRAM para pesos, más overhead.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para FP16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes. Cabe en GPU de consumo.
-- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar el base con transformers + peft; para servicio se puede fusionar el adaptador y exportar a vLLM, TGI o llama.cpp (previa conversión a GGUF).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base cuantizado a 4 bits ocupa aproximadamente 1 GB de pesos; con el adaptador LoRA y overhead de activaciones, se estima un consumo de entre 1,5 y 3 GB de VRAM, aunque no hay mediciones oficiales en la informacion disponible.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM puede ejecutar el modelo base en 4 bits; para mayor comodidad, una RTX 3060 (12 GB), RTX 4060 Ti (16 GB) o RTX 4090 (24 GB) ofrecen margen sobrado.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna con 6 GB o mas.
+- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar el modelo base con la libreria `peft` y `transformers`; tambien puede fusionarse con el modelo base y exportarse a GGUF para usarse con llama.cpp u Ollama, aunque este ultimo paso no esta documentado por el autor.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| szl-receiptagent-qwen25-1.5b-experimental-20261104 | ~1,5B (base) + adaptador | no disponible (base: 32.768) | apache-2.0 | Hugging Face, 0 descargas | Experimental, no canónico, solo inglés |
-| Qwen/Qwen2.5-1.5B-Instruct | ~1,5B | 32.768 | apache-2.0 | Hugging Face, ampliamente adoptado | Base sin ajuste específico de recibos |
-| SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v2 | ~0,8B (base) | no disponible | no disponible | Hugging Face | Versión previa del linaje, referenciada como canónica por el autor |
+| Chimpu qwen25-1.5b-experimental-20261104 | ~1,5B (base) + LoRA | no disponible | Apache 2.0 | Hugging Face | Adaptador experimental para recibos; evaluacion limitada |
+| Qwen2.5-1.5B-Instruct | ~1,5B | 32.768 tokens | Apache 2.0 | Hugging Face | Modelo base generalista; referencia de partida |
+| SmolLM2-1.7B-Instruct | ~1,7B | 8.192 tokens (ampliable) | Apache 2.0 | Hugging Face | Alternativa generalista de tamano similar |
+| Llama 3.2 1B Instruct | ~1,2B | 128.000 tokens | Llama 3.2 Community License | Hugging Face | Alternativa generalista con contexto muy largo |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
+La comparativa es orientativa: no hay datos publicos de rendimiento del adaptador frente a estas alternativas, por lo que la eleccion deberia basarse en pruebas propias sobre la tarea de recibos.
 
 ## Limitaciones y advertencias
 
-- Artefacto marcado explícitamente como experimental y "not-canonical": no debe sustituir a versiones canónicas ni desplegarse en servicio sin pasar el marco de gobernanza del autor.
-- Evaluación muy reducida: 5 y 6 ejemplos en los conjuntos citados; insuficiente para inferir robustez en producción.
-- Tasa de fallo en rechazo adversarial del 33 % (2 de 6), relevante si se usa como capa de moderación.
-- Solo inglés declarado; no se garantiza comportamiento en castellano ni otros idiomas.
-- Riesgo de alucinación inherente a un modelo de 1,5B, especialmente en extracción de campos de recibos.
-- Sin datos publicados sobre sesgos, composición del dataset de entrenamiento ni evaluación de seguridad más allá del conjunto adversarial citado.
-- Licencia apache-2.0 permite uso comercial, pero la falta de documentación sobre el dataset de ajuste impide verificar el cumplimiento de derechos de terceros.
-- Requiere cargar el modelo base por separado; el repositorio no es autónomo para inferencia.
-- Sin tracción comunitaria (0 descargas, 0 likes): no hay validación externa del comportamiento.
+- Modelo marcado explicitamente como experimental por el autor; no se recomienda su uso directo en produccion sin validacion adicional.
+- Idiomas soportados limitados al ingles segun la etiqueta del repositorio; el rendimiento en castellano no esta documentado.
+- La model card no detalla el dataset de entrenamiento, por lo que se desconocen los sesgos potenciales introducidos por los datos de ajuste.
+- Riesgo de alucinacion inherente a los modelos de 1,5B de parametros, especialmente en tareas de extraccion de datos financieros donde la precision es critica.
+- No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) que permitan comparar su calidad con alternativas.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-1.5B-Instruct tambien es Apache 2.0, por lo que no hay restricciones adicionales conocidas; conviene verificar los terminos del modelo base de Unsloth.
+- El repositorio contiene artefactos de presentacion (banners, graficos "holo", badges) que no aportan informacion tecnica verificable; la evaluacion real se reduce a una unica bateria de 6 items.
+- La fecha de creacion del repositorio (2026-11-04) y las referencias internas a fechas futuras sugieren un contexto de publicacion poco convencional; conviene tratar los metadatos con cautela.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen25-1.5b-experimental-20261104
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Versión previa del linaje: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v2
-- Recibos de entrenamiento y evaluación: carpeta `receipts/` del repositorio (no se proporciona URL directa)
-- Paper o blog del adaptador: no disponible
+- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen25-1.5b-experimental-20261104
+- Organizacion en Hugging Face: https://huggingface.co/SZLHOLDINGS
+- Repositorio GitHub de la organizacion: https://github.com/szl-holdings
+- Modelo base: https://huggingface.co/unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit
+- Dataset de la bateria de evaluacion: https://huggingface.co/datasets/SZLHOLDINGS/frontier-54-runs/blob/main/benchmark/mass-battery-receiptagent_1_5b_v2_trained.json
+- Receipt de evaluacion: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen25-1.5b-experimental-20261104/blob/main/receipts/eval_receipt.signed.json
+- Receipt de entrenamiento: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen25-1.5b-experimental-20261104/blob/main/receipts/training_receipt.signed.json
+- Clave publica del propietario: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen25-1.5b-experimental-20261104/blob/main/receipts/owner_pubkey.json

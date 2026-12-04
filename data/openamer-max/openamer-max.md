@@ -2,57 +2,61 @@
 
 ## Resumen
 
-OpenAmer-Max v1.3 es un ajuste fino (fine-tuning) del modelo Qwen2.5-7B-Instruct de Alibaba Qwen, desarrollado por Amer Sacirovic (Suiza) bajo el paraguas del proyecto personal OpenAmer. El modelo se presenta como un asistente personal de IA que funciona de forma local y sin conexión, orientado a usuarios germanoparlantes y de la región de los Balcanes (bosnio, croata, serbio). No es un modelo entrenado desde cero: parte de los pesos base de Qwen2.5-7B-Instruct (licencia Apache 2.0) y añade un adaptador LoRA de rango 16 entrenado sobre 2.681 ejemplos propios.
+OpenAmer-Max v1.3 es un ajuste fino (fine-tuning) del modelo Qwen2.5-7B-Instruct de Alibaba, desarrollado por Amer Sacirovic (Suiza) bajo el identificador openamer-max. El objetivo declarado es construir un asistente personal que funcione de forma local y completamente offline, sin dependencia de la nube ni de claves de API, empaquetado junto a una aplicacion de escritorio para Windows que integra 126 herramientas.
 
-La arquitectura subyacente es la de Qwen2.5, un transformer decoder-only denso de 7.615.616.512 parámetros totales. El autor no documenta la longitud de contexto en la model card, por lo que se desconoce si se ha modificado respecto al modelo base. La distribución disponible es únicamente un archivo GGUF cuantizado en Q4_K_M (4,4 GB), pensado para ejecutarse en GPUs de consumo con 8 GB de VRAM mediante Ollama.
+El modelo se distribuye unicamente en formato GGUF con cuantizacion Q4_K_M (4,4 GB), pensado para ejecutarse con Ollama en tarjetas graficas de 8 GB de VRAM. El ajuste se realizo mediante LoRA con rango 16 sobre 2.681 ejemplos propios, entrenando solo el 0,53 % de los parametros (40,4 millones de 7.656 millones) durante 4 epocas en una unica GPU T4.
 
-Su relevancia radica en tres factores: es un ejemplo de ajuste fino de bajo coste (2 h 49 min en una T4 gratuita de Kaggle, con un 0,53 % de parámetros entrenables), publica una evaluación propia con conjuntos de prueba congelados y declara abiertamente sus debilidades, y cubre un nicho lingüístico poco atendido (bosnio/croata/serbio) sobre una base comercialmente permisiva. No obstante, el alcance es limitado: no soporta tool calling ni ejecución de código, y su evaluación no emplea benchmarks estándar de la industria.
+Es relevante por su enfoque pragmatico: un desarrollador individual publica un modelo especializado en aleman y lenguas del espacio bosnio-croata-serbio (BCS), con un conjunto de evaluacion propio de 61 casos congelados y una declaracion explicita de debilidades. La licencia Apache 2.0 del modelo base facilita su reutilizacion comercial, aunque el autor reclama la titularidad del adaptador, los datos y el nombre.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Qwen2.5) |
-| Parametros totales | 7.615.616.512 (7,6B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (unico formato publicado) |
+| Arquitectura | Transformer decoder-only (Qwen2), ajuste fino con LoRA r=16 |
+| Parametros totales | 7.615.616.512 (7,6 B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Parametros entrenables | 40.370.176 (0,53 %) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen2.5-7B-Instruct) |
+| Tipos de cuantizacion | Q4_K_M (unica fassung publicada; se retiraron fp16 safetensors y f16 GGUF) |
 | Idiomas soportados | Aleman (de), bosnio (bs), croata (hr), serbio (sr), ingles (en) |
-| Licencia | Apache 2.0 (base); nombre, adaptador y datos de entrenamiento son obra propia del autor |
-| Formato de pesos | GGUF (unica distribucion; se retiraron fp16 safetensors y f16 GGUF) |
+| Licencia | Apache 2.0 (base); adaptador, datos y nombre reclamados por el autor |
+| Formato de pesos | GGUF (`openamer-max.q4.gguf`, 4,4 GB) |
+| Tamano del repositorio | 56,6 GB |
+| Descargas | 831 |
+| Fecha de creacion | 2026-11-09 |
+| Ultima actualizacion | 2026-11-28 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen2.5-7B-Instruct: un transformer decoder-only denso con atención completa, sin mezcla de expertos ni mecanismos híbridos SSM. Sobre esa base se aplicó un ajuste fino con LoRA de rango 16, entrenando 40.370.176 parámetros de un total de 7.655.986.688 (0,53 %). El entrenamiento se realizó durante 4 épocas y 312 pasos sobre 2.681 ejemplos propios, con una duración de 2 h 49 min en una GPU T4 (Kaggle) y un pico de VRAM de 10,24 GB. Las pérdidas registradas fueron de 0,516 (train) y 0,325 (eval).
+El modelo base es Qwen2.5-7B-Instruct, un transformer decoder-only denso de 7,6 mil millones de parametros con atencion por rotacion posicional (RoPE) y las innovaciones estandar de la familia Qwen2 (RMSNorm, SwiGLU, atencion con KV cache). Sobre el se aplico un ajuste fino supervisado con LoRA de rango 16, entrenando unicamente 40,4 millones de parametros (0,53 % del total) mediante 312 pasos y 4 epocas sobre 2.681 ejemplos propios.
 
-No se documenta la composición exacta del dataset de entrenamiento, ni si se aplicaron técnicas de RLHF o DPO adicionales, ni el número de tokens de entrenamiento. La model card indica que el modelo resultante se mezcló y cuantizó a Q4_K_M. No se mencionan innovaciones técnicas como decodificación especulativa o atención lineal; el valor del proyecto está en el ajuste lingüístico y en la metodología de evaluación, no en la arquitectura.
+El entrenamiento se ejecuto en una GPU NVIDIA T4 (entorno gratuito de Kaggle) durante 2 horas y 49 minutos, con un pico de VRAM de 10,24 GB. La perdida final fue de 0,516 en entrenamiento y 0,325 en evaluacion. No se documenta el uso de RLHF, DPO ni decodificacion especulativa; el autor indica que el ajuste es "gemischt und quantisiert" (mezclado y cuantizado) y que los pesos publicados son unicamente la version Q4_K_M. No se especifica la composicion exacta del dataset ni la longitud de contexto efectiva tras el ajuste.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en alemán, bosnio, croata, serbio e inglés.
-- Respuesta a preguntas factuales: el autor reporta 23/23 en su prueba P1 de hechos.
-- Capacidad declarada de no inventar información (4/4 en la prueba "erfinden") y de admitir honestamente sus límites (3/3 en "ehrlich").
-- Cumplimiento de formato en las respuestas (4/4 en la prueba "format").
-- Manejo de instrucciones de longitud y de peticiones excesivas (4/4 en "uebermass").
-- Razonamiento aritmético básico a partir de problemas de texto (1/2 en la prueba "rechnen").
-- Capacidades multilingües limitadas al conjunto de idiomas entrenado; el bosnio funciona mejor en preguntas factuales que en formulación libre.
-- No soporta tool calling ni function calling.
-- No ejecuta código; la model card aclara explícitamente que esa función corresponde al agente y no al modelo.
-- No se documentan capacidades de visión, audio ni modo "thinking".
+- Generacion de texto conversacional en aleman, bosnio, croata, serbio e ingles.
+- Respuesta a preguntas factuales (el autor reporta 23/23 en su prueba de hechos P1).
+- Generacion de texto largo (3/3 en la categoria `langtext` de su evaluacion).
+- Capacidad de reconocer limites y no inventar (4/4 en la categoria `erfinden`, 3/3 en `ehrlich`).
+- Formato de salida controlado (4/4 en `format`).
+- Razonamiento multi-turno basico (2/2 en `mehrzug`).
+- No soporta tool calling ni ejecucion de codigo de forma nativa; el autor delega estas funciones a la aplicacion agente, no al modelo.
+- No dispone de vision, audio ni modo de razonamiento explicito (thinking mode) documentado.
+- Capacidad multilingue limitada a los cinco idiomas declarados; el rendimiento en bosnio es solido en hechos pero debil en formulacion libre.
 
 ## Casos de uso
 
-- Asistente personal local sin conexión: el modelo está diseñado para ejecutarse con Ollama en un equipo con 8 GB de VRAM, lo que permite conversaciones privadas sin enviar datos a la nube, adecuado para usuarios que priorizan la confidencialidad.
-- Atención al cliente en alemán y lenguas de los Balcanes: puede gestionar conversaciones multi-turno en estos idiomas, con buen rendimiento en preguntas factuales, aunque la ventana de contexto no está documentada y conviene validarla antes de desplegarlo.
-- Soporte a comunidades de la diáspora bosnia, croata y serbia: responde en su idioma de forma local, útil para aplicaciones de asistencia lingüística o educativa en estos idiomas, con la advertencia de que las respuestas libres en bosnio pueden derivar al alemán.
-- Generación de respuestas con formato controlado: dado su rendimiento en la prueba de formato (4/4), puede emplearse para producir respuestas estructuradas (listas, plantillas, resúmenes con formato fijo) en un pipeline de procesamiento de texto.
-- Prototipado e investigación de ajustes finos de bajo coste: sirve como referencia metodológica para estudiar cómo un LoRA de rango 16 sobre 2.681 ejemplos y 0,53 % de parámetros modificables desplaza el comportamiento de un modelo base de 7B.
-- Asistente de escritura y resumen en alemán: para tareas de redacción breve y reformulación en alemán, donde el modelo muestra un rendimiento sólido en las pruebas de "langtext" (3/3) y "mehrzug" (2/2).
-- Evaluación comparativa de cuantizaciones: al publicarse solo en Q4_K_M, es útil para medir el impacto de esta cuantización en tareas factuales y conversacionales frente al modelo base, siempre que se disponga de los pesos originales de Qwen2.5-7B-Instruct.
+- Asistente personal offline en escritorio: el modelo se integra con la aplicacion OpenAmer (126 herramientas, control de navegador, entrada de voz) y funciona sin conexion ni API key, lo que lo hace adecuado para entornos con requisitos de privacidad o redes aisladas.
+- Atencion al cliente en aleman o BCS: puede gestionar conversaciones multi-turno en estos idiomas sobre una GPU de 8 GB, con la salvedad de que las respuestas libres en bosnio requieren supervision.
+- Generacion de documentacion y textos administrativos en aleman: el modelo obtiene 3/3 en la prueba de texto largo y 4/4 en formato, lo que lo hace util para redactar borradores estructurados.
+- Clasificacion y extraccion de informacion factual: su buen resultado en la prueba de hechos (23/23) y su tendencia a no inventar (4/4) lo hacen apto para tareas de respuesta extractiva sobre documentos.
+- Prototipado de asistentes conversacionales en hardware de consumo: al ocupar 4,4 GB en Q4_K_M, cabe en tarjetas de 8 GB y permite iterar rapidamente sin infraestructura cloud.
+- Educacion y tutoria en idiomas BCS: puede responder preguntas factuales y mantener conversaciones multi-turno, aunque la calidad en formulacion libre en bosnio esta reconocida como debil por el autor.
+- Despliegue en estaciones de trabajo con Ollama: el flujo documentado (`ollama create openamer-max -f Modelfile`) permite levantar el modelo en minutos sin Python ni registro.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluación propia sobre tres conjuntos de prueba congelados, con 61 casos en total, comparando la versión 1.3 (7B) con la 1.2 (3B). No son benchmarks estándar de la industria (MMLU, HumanEval, GSM8K), sino pruebas internas del proyecto.
+El autor publica un conjunto de evaluacion propio de 61 casos congelados (nunca usados en entrenamiento), comparando v1.2 (3B) con v1.3 (7B):
 
 | Prueba | v1.2 (3B) | v1.3 (7B) |
 |---|---|---|
@@ -61,49 +65,48 @@ El autor publica una evaluación propia sobre tres conjuntos de prueba congelado
 | P3 Vida cotidiana (23) | 19 | 22 |
 | Total (61) | 54 (88,5 %) | 56 (91,8 %) |
 
-Desglose de la versión 1.3 frente a la 1.2 en subcategorías: bosnio 1/3 → 3/3; texto largo 2/3 → 3/3; peticiones excesivas 3/4 → 4/4; hechos 7/7; no inventar 4/4; formato 4/4; multi-turno 2/2; honestidad 3/3. Debilidades declaradas: idioma (preguntas bosnias respondidas parcialmente en alemán) 2/2 → 0/2; cálculo 2/2 → 1/2 (un problema de 90 km/h × 2,5 h respondido como "135"); longitud ("al menos cuatro frases" produjo tres) 1/1 → 0/1.
+Desglose por categoria en v1.3: `bosnisch` 3/3, `langtext` 3/3, `uebermass` 4/4, `fakt` 7/7, `erfinden` 4/4, `format` 4/4, `mehrzug` 2/2, `ehrlich` 3/3. Debilidades declaradas: `sprache` 0/2 (preguntas en bosnio respondidas parcialmente en aleman), `rechnen` 1/2 (error en un problema de texto: 90 km/h x 2,5 h respondido como "135") y `lang` 0/1 (se pidieron al menos cuatro frases y genero tres).
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 4,7 GB en Q4_K_M según la model card; el archivo GGUF ocupa 4,4 GB.
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM; el autor confirma que funciona en una tarjeta de 8 GB.
-- Cabe en GPU de consumo: sí, en modelos de 8 GB (por ejemplo, gama RTX 3060/4060 y superiores). No cabe en un teléfono, según el propio autor.
-- Entrenamiento: se realizó en una T4 con un pico de 10,24 GB de VRAM.
-- Opciones de despliegue: Ollama (el autor documenta `ollama create openamer-max -f Modelfile`); al ser GGUF, también es compatible con llama.cpp y otros runners que acepten este formato. No se documenta soporte para vLLM o TGI, que requerirían pesos en safetensors no publicados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 4,7 GB en Q4_K_M; el autor indica que 8 GB de VRAM son suficientes.
+- GPU recomendadas: cualquier GPU con 8 GB o mas (RTX 3060 Ti, RTX 4060 Ti, RTX 3070, RTX 4070, RTX 4090, A100, H100). El entrenamiento se realizo en una T4 con 10,24 GB de pico.
+- Cabe en GPU de consumo: si, en modelos con 8 GB o mas. No cabe en un telefono segun el autor.
+- Opciones de despliegue: Ollama (flujo documentado con Modelfile), llama.cpp (formato GGUF), y cualquier runtime compatible con GGUF. vLLM y TGI no estan documentados para esta fassung cuantizada.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| OpenAmer-Max v1.3 | 7,6B | No disponible | de, bs, hr, sr, en | Apache 2.0 | GGUF Q4_K_M | Ajuste LoRA de Qwen2.5-7B-Instruct; evaluación propia de 61 casos |
-| Qwen2.5-7B-Instruct | 7,6B | No disponible en esta ficha | Multilingüe amplio | Apache 2.0 | Safetensors, GGUF | Modelo base; sin ajuste específico para bosnio/croata/serbio |
-| Mistral-7B-Instruct | 7,2B | No disponible en esta ficha | Principalmente inglés y europeo | Apache 2.0 | Safetensors, GGUF | Alternativa densa de 7B para despliegue local |
-| Llama 3.1 8B Instruct | 8B | No disponible en esta ficha | Multilingüe | Licencia comunitaria de Meta | Safetensors, GGUF | Requiere aceptar términos de licencia; no es Apache 2.0 |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| OpenAmer-Max v1.3 | 7,6 B (LoRA 0,53 %) | No disponible | Apache 2.0 (base) | GGUF Q4_K_M | Especializado en de/bs/hr/sr/en; evaluacion propia 56/61 |
+| Qwen2.5-7B-Instruct | 7,6 B | 32.768 tokens (segun model card original de Qwen) | Apache 2.0 | Safetensors, GGUF | Modelo base; capacidades generales y tool calling nativo |
+| Mistral-7B-Instruct | 7,2 B | 32.000 tokens | Apache 2.0 | Safetensors, GGUF | Alternativa generalista en la misma franja de tamano |
+| Llama-3.1-8B-Instruct | 8,0 B | 128.000 tokens | Llama 3.1 Community License | Safetensors, GGUF | Mayor contexto; licencia con restricciones de uso comercial |
 
-La comparación con Qwen2.5-7B-Instruct es la más directa: OpenAmer-Max es el mismo modelo con un adaptador LoRA orientado a cinco idiomas y a un estilo de asistente personal. Frente a Mistral-7B y Llama 3.1 8B, la diferencia principal es la licencia (Apache 2.0 pura en OpenAmer-Max y Qwen2.5) y la especialización lingüística en lenguas del sur de Europa. No hay datos de benchmarks estándar que permitan comparar rendimiento de forma objetiva con estas alternativas.
+La comparativa con Qwen2.5-7B-Instruct es la mas directa: OpenAmer-Max es un ajuste del mismo con capacidades reducidas (sin tool calling nativo declarado) pero especializado en aleman y BCS. Frente a Mistral-7B y Llama-3.1-8B, ofrece menor contexto documentado y una evaluacion menos estandarizada, a cambio de un enfoque offline y un empaquetado con aplicacion de escritorio.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación: aunque el autor reporta 4/4 en su prueba de "no inventar", se trata de una muestra pequeña y no de una garantía; no hay evaluación con benchmarks estándar de factualidad.
-- Sesgos conocidos: no documentados. El entrenamiento con 2.681 ejemplos propios puede introducir sesgos del autor y de la composición del dataset, que no se detalla.
-- Limitación de idioma: las preguntas en bosnio se responden parcialmente en alemán (0/2 en la prueba de idioma de la v1.3, frente a 2/2 en la v1.2). El bosnio es más fiable en hechos que en formulación libre.
-- Limitación aritmética: fallo documentado en un problema de texto (90 km/h × 2,5 h respondido como "135").
-- Incumplimiento de instrucciones de longitud: la petición de "al menos cuatro frases" produjo tres (0/1).
-- Sin tool calling ni ejecución de código: no apto para pipelines de agentes que requieran function calling.
-- Contexto no documentado: se desconoce la ventana de contexto efectiva; no debe asumirse la del modelo base sin verificación.
-- Distribución limitada: solo se publica Q4_K_M; no hay safetensors ni fp16, lo que impide re-cuantizar a otros formatos o usar vLLM/TGI sin volver a convertir desde el modelo base.
-- Licencia: la base es Apache 2.0, pero el nombre OpenAmer-Max, el adaptador y los datos de entrenamiento son obra propia del autor; conviene revisar los términos si se redistribuye el modelo con ese nombre.
-- Madurez del proyecto: es un proyecto personal ("ein Projekt, kein Konzern") con 598 descargas y 1 like en el momento de la consulta; no hay garantías de soporte ni de mantenimiento a largo plazo.
-- Evaluación no estándar: los 61 casos son pruebas internas del autor, no benchmarks de la industria, y no permiten comparación directa con otros modelos.
+- El autor reconoce que las preguntas en bosnio se responden parcialmente en aleman (0/2 en la prueba `sprache`), lo que limita su uso en produccion para ese idioma sin supervision.
+- Error aritmetico documentado en problemas de texto (90 km/h x 2,5 h respondido como "135" en lugar de 225).
+- Incumplimiento de instrucciones de longitud ("al menos cuatro frases" genero tres).
+- No soporta tool calling ni ejecucion de codigo de forma nativa; estas funciones las asume la aplicacion agente, no el modelo.
+- Solo se publica la cuantizacion Q4_K_M; no hay versiones fp16 ni safetensors, lo que impide reajustes o evaluaciones en precision completa.
+- La longitud de contexto efectiva no esta documentada en la informacion proporcionada.
+- Licencia: el modelo base es Apache 2.0, pero el autor reclama titularidad sobre el adaptador, los datos de entrenamiento y el nombre OpenAmer-Max; conviene verificar los terminos antes de un uso comercial del nombre o del adaptador.
+- El conjunto de evaluacion es propio (61 casos) y no equivale a benchmarks estandarizados; los resultados no son comparables con MMLU, HumanEval o GSM8K.
+- El repositorio ocupa 56,6 GB pese a publicar solo un archivo de 4,4 GB, lo que sugiere artefactos adicionales no documentados en la model card.
+- Proyecto de un unico desarrollador, sin proceso de revision por pares ni gobernanza; la mantenibilidad a largo plazo es incierta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/openamer-max/openamer-max
+- Modelo en Hugging Face: https://huggingface.co/openamer-max/openamer-max
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Grupo de Facebook del proyecto: https://www.facebook.com/groups/1862788325147358/
-- Apoyo vía PayPal (según la model card): https://www.paypal.com/qrcodes/p2pqrc/BVZD4HRJ9G6YG
-- Contacto para patrocinio empresarial: openamer-max@proton.me
-- Paper, blog técnico o repositorio de código: no disponibles en la información proporcionada.
+- Descarga de la aplicacion OpenAmer para Windows: https://github.com/openamer/openamer/releases/download/v261127/OpenAmer-Setup-261127-win-x64.exe
+- Repositorio del proyecto: https://github.com/openamer/openamer
+- Grupo de soporte en Facebook: https://www.facebook.com/groups/1862788325147358/
+- Donaciones via PayPal: https://www.paypal.com/qrcodes/p2pqrc/BVZD4HRJ9G6YG
+- Contacto para patrocinio: openamer-max@proton.me

@@ -2,48 +2,52 @@
 
 ## Resumen
 
-RadarMind-3B-GGUF es una colección de cuantizaciones estáticas en formato GGUF del modelo RadarMind-3B, publicada por el usuario mradermacher en Hugging Face. El repositorio no contiene un modelo original, sino una conversión de los pesos del modelo base alojado en `zhtstar/RadarMind-3B` a formatos optimizados para inferencia en CPU y GPU de gama baja mediante llama.cpp y derivados.
+RadarMind-3B es un modelo multimodal especializado en teledetección (remote sensing) e imágenes de radar de apertura sintética (SAR), desarrollado originalmente por el usuario zhtstar y distribuido en formato GGUF por mradermacher. El modelo parte de la base de Qwen2.5-VL-3B-Instruct y se ha ajustado para tareas de visión-lenguaje aplicadas a imágenes satelitales y de radar, incluyendo respuesta visual a preguntas (visual question answering) y generación de descripciones de imágenes (image captioning).
 
-El dato más relevante y a la vez problemático es la discrepancia entre el nombre comercial ("3B") y el recuento real de parámetros reportado en los safetensors del repositorio: 668.684.288 parámetros, es decir, aproximadamente 0,67 mil millones. Esto sugiere que el nombre "3B" no corresponde al tamaño real del modelo o que el archivo de pesos indexado no representa el conjunto completo. No hay información pública en la ficha que permita resolver esta contradicción.
+Con aproximadamente 3.086 millones de parámetros (3B), RadarMind-3B se posiciona como una alternativa ligera para procesamiento de imágenes de teledetección en entornos con recursos limitados. Su relevancia radica en la especialización vertical: frente a modelos de visión generalistas, incorpora conocimiento específico sobre interpretación de imágenes SAR, un dominio técnico con escasez de modelos abiertos.
 
-El repositorio tiene un tamaño de 2,2 GB, lo que es coherente con un modelo de menos de mil millones de parámetros cuantizado en varios formatos (desde Q2_K hasta F16). No se dispone de información sobre arquitectura, datos de entrenamiento, licencia ni idiomas soportados, lo que limita seriamente cualquier evaluación técnica rigurosa. La fecha de creación (26 de noviembre de 2026) es también anómala y debe tratarse con cautela.
+Esta ficha cubre la versión cuantizada GGUF publicada por mradermacher, que ofrece múltiples niveles de cuantización (desde Q2_K hasta f16) para facilitar el despliegue en hardware de consumo. El modelo base es zhtstar/RadarMind-3B y hereda la licencia qwen-research del modelo Qwen2.5-VL-3B-Instruct original.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 668.684.288 (según safetensors del repo) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (basado en Qwen2.5-VL-3B-Instruct) |
+| Parametros totales | 3.085.938.688 (aproximadamente 3,09B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas); safetensors en el modelo base |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, ademas de mmproj-f16 y mmproj-Q8_0 |
+| Idiomas soportados | en (ingles) |
+| Licencia | qwen-research (other) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base RadarMind-3B. La model card del repositorio GGUF es puramente mecánica: indica el origen (`zhtstar/RadarMind-3B`), el tipo de conversión (`convert_type: hf`, `quantize_version: 2`) y la lista de cuantizaciones generadas. No se menciona si se trata de un transformer denso, un modelo MoE, una arquitectura híbrida o un SSM.
+RadarMind-3B se construye sobre la arquitectura de Qwen2.5-VL-3B-Instruct, un transformer multimodal que combina un codificador visual con un modelo de lenguaje. El ajuste específico se orienta a dominios de teledetección e imágenes SAR, con tareas de VQA y captioning. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF, DPO o SFT. La única información técnica inferible es la lista de cuantizaciones, que incluye formatos de muy baja precisión (Q2_K, IQ4_XS), lo que sugiere que el autor priorizó la reducción de tamaño para despliegue en hardware limitado. La etiqueta `output_tensor_quantised: 1` indica que la cuantización se aplicó a los tensores de salida, un detalle relevante para quienes evalúen la degradación de calidad en capas finales.
+La versión aquí descrita es una cuantización estática en formato GGUF realizada por mradermacher, que incluye archivos separados de proyección multimodal (mmproj) necesarios para el procesamiento de imágenes. No se han publicado (por este autor) cuantizaciones ponderadas o con imatrix para este modelo.
 
 ## Capacidades
 
-- No se dispone de información verificada sobre las capacidades del modelo. La model card no describe tareas soportadas.
-- No hay evidencia de soporte de tool calling o function calling.
-- No hay evidencia de capacidades de agente o razonamiento multi-paso.
-- No se especifican idiomas soportados ni calidad multilingüe.
-- No se indica soporte de visión, audio ni modos de razonamiento extendido (thinking mode).
-- El único dato objetivo es que el modelo es ejecutable mediante llama.cpp y herramientas compatibles con GGUF, lo que habilita generación de texto autoregresiva estándar si el modelo base la soporta.
+- Generación de texto y respuestas conversacionales en inglés.
+- Respuesta visual a preguntas (visual question answering) sobre imágenes de teledetección.
+- Generación de descripciones de imágenes (image captioning) de escenas SAR y satelitales.
+- Procesamiento de imágenes de radar de apertura sintética (SAR).
+- Comprensión multimodal imagen-texto.
+- Capacidades multilingües limitadas al inglés según la model card.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking, visión adicional o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en CPU y dispositivos de borde: las cuantizaciones Q2_K y Q3_K permiten ejecutar el modelo en equipos sin GPU dedicada o con GPU integrada, usando llama.cpp u Ollama, para prototipos de generación de texto donde el coste de infraestructura sea mínimo.
-- Experimentación educativa con cuantización: el repositorio ofrece hasta doce variantes de cuantización del mismo modelo, lo que permite estudiar la degradación de calidad y el ahorro de memoria entre F16 y Q2_K en un caso real.
-- Pruebas de integración en pipelines GGUF: útil para validar compatibilidad de versiones de llama.cpp, servidores de inferencia ligeros o wrappers como llama-cpp-python antes de adoptar un modelo mayor.
-- Evaluación comparativa de formatos: investigadores que midan perplejidad o latencia entre Q4_K_M, Q5_K_M e IQ4_XS pueden usar este repositorio como banco de pruebas controlado.
-- Prototipado offline: al caber en 2,2 GB el conjunto del repositorio, es viable descargarlo y ejecutarlo en entornos aislados sin conexión, útil para demos locales de generación de texto.
-- Filtrado o clasificación de texto de baja exigencia: si el modelo base rinde aceptablemente, las variantes Q4_K_S o Q5_K_S podrían usarse para tareas simples de etiquetado o resumen en entornos con recursos muy limitados, siempre tras validación empírica.
+- Análisis de imágenes SAR en investigación: el modelo permite formular preguntas en lenguaje natural sobre imágenes de radar para identificar patrones, lo que resulta útil en estudios de teledetección donde se necesita interpretación asistida.
+- Generación automática de descripciones de escenas satelitales: útil para catalogar grandes volúmenes de imágenes de observación de la Tierra mediante captioning automatizado.
+- Análisis de cambios en superficies: combinado con pipelines de imágenes multitemporales, el modelo puede responder preguntas sobre diferencias entre capturas, apoyando tareas de monitorización ambiental.
+- Asistencia en anotación de datasets: el modelo puede preetiquetar imágenes SAR con descripciones y respuestas, acelerando la creación de datasets supervisados para otros modelos.
+- Despliegue en entornos con recursos limitados: gracias a las cuantizaciones Q4_K_M (2,0 GB) y Q5_K_M (2,3 GB), puede ejecutarse en GPUs de consumo para prototipado rápido.
+- Educación y formación en teledetección: sirve como herramienta interactiva para que estudiantes consulten imágenes SAR en lenguaje natural y comprendan sus características.
+- Integración en aplicaciones de escritorio o edge: el formato GGUF permite su uso con llama.cpp en estaciones de trabajo sin GPU dedicada de alta gama.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +55,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el recuento de 668 millones de parámetros, F16 requeriría aproximadamente 1,3-1,5 GB de pesos, Q8_0 en torno a 0,7-0,8 GB y Q4_K_M alrededor de 0,4-0,5 GB, sin contar overhead de contexto ni caché KV.
-- GPU recomendadas: no disponibles. Por tamaño, cualquier GPU consumer con 4 GB o más de VRAM podría alojar las variantes cuantizadas; una RTX 3060, RTX 4060 o superior sería suficiente, pero no hay validación publicada.
-- Cabe en GPU consumer: probablemente sí en la mayoría de tarjetas con 4 GB o más, dado el tamaño reducido de los pesos cuantizados, aunque no hay confirmación del autor.
-- Opciones de despliegue: llama.cpp, Ollama, llama-cpp-python, y servidores compatibles con GGUF como text-generation-webui. vLLM y TGI no soportan GGUF de forma nativa para este formato, por lo que no se recomiendan.
+- VRAM estimada para inferencia: aproximadamente 2-3 GB para cuantizaciones Q4_K_M/Q5_K_M, y hasta 6-7 GB para f16 (incluyendo el archivo mmproj).
+- GPU recomendadas: RTX 3060 (12 GB), RTX 4060 Ti, RTX 4090 para mayor velocidad; A100/H100 no necesarias por el tamaño reducido.
+- Cabe en GPU de consumo: sí, en la mayoría de GPUs con 6 GB o más de VRAM usando cuantizaciones Q4 o Q5.
+- Opciones de despliegue: llama.cpp, Ollama (si se adapta el formato), y otros runners compatibles con GGUF multimodal.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información sobre el modelo base ni de benchmarks que permitan compararlo con alternativas de tamaño similar (por ejemplo, Qwen2.5-0.5B, SmolLM2-360M o Llama-3.2-1B). La discrepancia entre el nombre "3B" y los 668 millones de parámetros reales impide además establecer una categoría de comparación fiable.
+| Modelo | Parametros | Contexto | Licencia | Especializacion |
+|---|---|---|---|---|
+| RadarMind-3B (este) | ~3,09B | no disponible | qwen-research | SAR / teledeteccion |
+| Qwen2.5-VL-3B-Instruct | ~3B | no disponible | qwen-research | Vision-lenguaje general |
+| Otros modelos de teledeteccion | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| RadarMind-3B-GGUF | 668.684.288 (según repo) | no disponible | no disponible | GGUF | Hugging Face |
-| Alternativas de ~0,5-1B | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información suficiente para comparar rendimiento con benchmarks frente a alternativas especializadas en teledetección.
 
 ## Limitaciones y advertencias
 
-- Discrepancia crítica entre el nombre "3B" y los 668.684.288 parámetros reportados: no se debe asumir que el modelo tiene 3 mil millones de parámetros sin verificación adicional.
-- Ausencia total de model card descriptiva: no hay información sobre arquitectura, entrenamiento, idiomas, sesgos ni evaluación.
-- Licencia no especificada: no se puede garantizar el uso comercial. Es imprescindible contactar con el autor del modelo base (`zhtstar/RadarMind-3B`) antes de cualquier despliegue en producción.
-- Riesgo elevado de alucinación y baja calidad esperable en cuantizaciones Q2_K e IQ4_XS, especialmente en tareas de razonamiento o código.
-- Fecha de creación anómala (2026) que sugiere posibles errores de metadatos o un repositorio de procedencia dudosa; conviene verificar la integridad de los archivos antes de usarlos.
-- Cero descargas y cero likes en el momento de la consulta: no hay validación comunitaria ni reportes de uso que respalden el funcionamiento del modelo.
-- Sin información sobre sesgos conocidos, limitaciones de contexto o comportamiento multilingüe; cualquier uso en producción requiere una evaluación empírica propia.
-- Al ser una conversión de terceros, no hay garantía de que las cuantizaciones preserven fielmente el comportamiento del modelo original.
+- Sesgos conocidos: no documentados en la información proporcionada; al derivar de Qwen2.5-VL, puede heredar sesgos del corpus original.
+- Riesgo de alucinación: presente como en todo modelo generativo, especialmente en interpretación de imágenes SAR donde la ambigüedad visual es alta.
+- Limitaciones de idioma: la model card indica únicamente inglés; el soporte multilingüe no está garantizado.
+- Restricciones de licencia: licencia qwen-research, que puede restringir el uso comercial; es necesario revisar los términos del enlace de licencia de Qwen2.5-VL-3B-Instruct.
+- Es una cuantización estática: no hay versiones ponderadas/imatrix disponibles por parte de este autor, lo que puede afectar la calidad en cuantizaciones bajas (Q2_K, Q3_K).
+- El tamaño del repositorio (30,1 GB) incluye todos los archivos; la descarga selectiva es necesaria.
+- No hay información sobre el contexto máximo soportado, lo que limita la planificación de despliegues con documentos largos.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/RadarMind-3B-GGUF
+- Hugging Face (este repositorio): https://huggingface.co/mradermacher/RadarMind-3B-GGUF
 - Modelo base: https://huggingface.co/zhtstar/RadarMind-3B
+- Página de descargas del autor: https://hf.tst.eu/model#RadarMind-3B-GGUF
+- Licencia Qwen2.5-VL-3B-Instruct: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct/blob/main/LICENSE
+- README de referencia para GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Análisis sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

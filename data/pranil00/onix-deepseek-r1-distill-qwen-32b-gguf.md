@@ -2,98 +2,94 @@
 
 ## Resumen
 
-ONIX-DeepSeek-R1-Distill-Qwen-32B-GGUF es una cuantización en formato GGUF del modelo deepseek-ai/DeepSeek-R1-Distill-Qwen-32B, publicada por el usuario pranil00 bajo la etiqueta de la comunidad ONIX. El artefacto aplica una cuantización de tipo IQ2_M (aproximadamente 2,7 bits por peso) que reduce el peso de 64,08 GB en FP16 a 10,81 GB, con una ratio de compresión de 5,93x. El objetivo declarado es permitir la ejecución de un modelo de 32.763.412.480 parámetros en hardware de consumo.
+ONIX-DeepSeek-R1-Distill-Qwen-32B-GGUF es una cuantizacion en formato GGUF (concretamente Q4_K_M) del modelo DeepSeek-R1-Distill-Qwen-32B, publicado por el usuario pranil00 bajo la etiqueta de la comunidad ONIX. El modelo original es un destilado de razonamiento de DeepSeek que combina la arquitectura Qwen2.5 de 32B parametros con las capacidades de cadena de pensamiento (chain-of-thought) de la familia R1. Esta version cuantizada reduce el peso de los pesos originales a aproximadamente 18,49 GB, lo que permite su ejecucion en hardware de consumo y en entornos con VRAM limitada mediante llama.cpp u Ollama.
 
-El modelo base es un destilado de razonamiento de DeepSeek (familia R1) sobre la arquitectura Qwen de 32B, lo que le confiere capacidades de razonamiento encadenado y generación de trazas de pensamiento. Esta versión cuantizada está pensada para despliegue local mediante llama.cpp, Ollama, LM Studio o la herramienta run-any-model del propio autor.
+La relevancia de esta ficha radica en que ofrece una via practica para desplegar un modelo de razonamiento de 32B en estaciones de trabajo con GPUs consumer, manteniendo la licencia Apache 2.0 del modelo base. El repositorio tiene un tamano de 19,9 GB y acumula 446 descargas, lo que indica un uso moderado pero real por parte de la comunidad. No obstante, la documentacion aportada por el autor es minima: se limita a confirmar el formato de cuantizacion y a ofrecer comandos de uso con Ollama y llama.cpp, sin detallar el proceso de cuantizacion, la composicion del dataset ni los resultados de evaluacion.
 
-La relevancia del artefacto es logística más que algorítmica: demuestra que un modelo de razonamiento de 32B puede caber en equipos con 12 GB de VRAM o en Apple Silicon con 16 GB de memoria unificada, a costa de una pérdida de fidelidad cognitiva estimada del 18% según la telemetría del autor.
+Al tratarse de una cuantizacion de un modelo existente, las capacidades tecnicas y las limitaciones heredan las del modelo base DeepSeek-R1-Distill-Qwen-32B. Esta ficha describe tanto los datos confirmados en la informacion disponible como los aspectos que no han sido publicados, indicandolos explicitamente como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia DeepSeek/Qwen, modelo base DeepSeek-R1-Distill-Qwen-32B) |
-| Parametros totales | 32.763.412.480 (32,76 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (Apple Silicon y NVIDIA GPU); 4.096 tokens (CPU) |
-| Tipos de cuantizacion | IQ2_M (2,7 bits por peso); el repo solo distribuye este esquema |
-| Idiomas soportados | no disponible (la model card no los enumera) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5, modelo base DeepSeek-R1-Distill-Qwen-32B) |
+| Parametros totales | 32.763.876.352 (32,76B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (unico publicado en este repo) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero deepseek-ai--DeepSeek-R1-Distill-Qwen-32B-IQ2_M.gguf, 10,81 GB) |
+| Formato de pesos | GGUF |
+| Tamano del repo | 19,9 GB |
+| Tamano de pesos cuantizados | 18,49 GB (Q4_K_M) |
+| Modelo base | deepseek-ai/DeepSeek-R1-Distill-Qwen-32B |
+| Libreria | gguf |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un destilado de DeepSeek-R1 sobre Qwen de 32B: un transformer denso entrenado mediante destilación de las trazas de razonamiento del modelo R1 original. Esta ficha no dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF o DPO aplicadas al modelo base; esos datos deben consultarse en la model card de deepseek-ai/DeepSeek-R1-Distill-Qwen-32B.
+La arquitectura subyacente corresponde al modelo base DeepSeek-R1-Distill-Qwen-32B, un transformer decoder-only denso de 32,76 mil millones de parametros. Este modelo se obtiene mediante destilacion del modelo de razonamiento DeepSeek-R1 sobre la arquitectura Qwen2.5-32B, incorporando el comportamiento de cadena de pensamiento del modelo profesor. La informacion proporcionada no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el destilado.
 
-La innovación de este artefacto concreto es la cuantización IQ2_M de llama.cpp, que emplea cuantización por bloques con escalas de tipo importance matrix para preservar los pesos más sensibles. El autor reporta 64/64 capas aceleradas en Metal y una retención de calidad estimada del 82% respecto al baseline FP16, con un KV cache de 1.024 MB en FP16. No se documenta ningún cambio arquitectónico respecto al modelo base.
+La innovacion de esta publicacion concreta es la cuantizacion a Q4_K_M realizada con llama.cpp sobre Apple Silicon (Metal), segun declara el autor. El proceso reduce el peso de los pesos a 18,49 GB y el autor afirma haber verificado la conversion autentica de tensores mediante llama.cpp. No se especifican metodos adicionales como decodificacion especulativa, atencion lineal ni optimizaciones de inferencia mas alla de la cuantizacion estandar de llama.cpp.
 
 ## Capacidades
 
-- Generación de texto y razonamiento encadenado (hereda el modo de pensamiento del modelo R1 destilado).
-- Razonamiento matemático y resolución de problemas de varios pasos.
-- Generación de código y explicación de código.
-- Conversación multi-turno en modo chat (la model card incluye tokens de parada `<|im_end|>` y `<|endoftext|>`).
-- Soporte de tool calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles (el pipeline es text-generation).
+- Generacion de texto conversacional y de un solo turno, con soporte para plantillas de chat (etiqueta conversational).
+- Razonamiento multi-paso mediante cadenas de pensamiento heredadas del modelo base R1 (etiquetas think en la model card del modelo original).
+- Razonamiento matematico y resolucion de problemas, capacidad heredada del destilado de DeepSeek-R1.
+- Generacion y comprension de codigo, capacidad heredada de Qwen2.5-32B.
+- Soporte de tool calling y function calling: no confirmado en la informacion proporcionada para esta cuantizacion.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente en la informacion proporcionada.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo thinking: heredado del modelo base, aunque no se documenta en esta model card.
+- Vision y audio: no soportados (modelo de texto).
 
 ## Casos de uso
 
-- Razonamiento matemático local: el modelo puede resolver problemas de varios pasos en un portátil con 12 GB de VRAM, útil para prototipado educativo o investigación sin depender de la nube.
-- Asistente de código en estación de trabajo: generación y explicación de fragmentos de código con contexto de hasta 8.192 tokens en GPU consumer.
-- Experimentación con modelos de razonamiento en Apple Silicon: despliegue nativo vía Metal en equipos M1-M5 con 16 GB de memoria unificada, según la telemetría del autor.
-- Evaluación de cuantizaciones agresivas: sirve como referencia para medir la degradación de calidad de IQ2_M frente al modelo FP16 en tareas de razonamiento.
-- Chat de terminal para desarrolladores: integración con run-any-model o llama.cpp para sesiones conversacionales offline en entornos sin conectividad.
-- Docencia y demostraciones: permite mostrar el comportamiento de un modelo de razonamiento de 32B en hardware asequible, con la advertencia de la pérdida de fidelidad del 18%.
+- Razonamiento matematico asistido: el modelo puede resolver problemas de algebra, calculo y logica paso a paso gracias a su herencia del destilado R1, adecuado para herramientas educativas o de verificacion de calculos.
+- Generacion de codigo en local: con 18,49 GB en Q4_K_M, se puede desplegar en una estacion de trabajo con GPU consumer para autocompletado, refactorizacion y explicacion de codigo sin depender de la nube.
+- Analisis de documentos tecnicos: su ventana de contexto (no confirmada) y su capacidad de razonamiento permiten resumir y extraer conclusiones de informes largos en entornos con requisitos de privacidad.
+- Prototipado de asistentes conversacionales: la etiqueta conversational y el formato GGUF facilitan su integracion en Ollama para construir chatbots de prueba con contexto multi-turno.
+- Educacion y tutoria automatizada: el modelo puede explicar conceptos de programacion y matematicas con razonamiento visible, util para plataformas de aprendizaje que requieren justificar cada paso.
+- Investigacion en destilacion y cuantizacion: sirve como banco de pruebas para estudiar la degradacion de calidad de un modelo de razonamiento de 32B al cuantizarlo a Q4_K_M en comparacion con los pesos originales en safetensors.
+- Despliegue en entornos air-gapped: al ser un archivo GGUF unico y autoconenido, se puede distribuir en infraestructuras sin acceso a internet para tareas de generacion de texto y razonamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye la telemetría interna de run-any-model:
-
-| Metrica | Baseline (FP16) | Cuantizado (IQ2_M) | Cambio |
-|---|---|---|---|
-| Precision | 16,0 bits/param | 2,7 bits/param | -83,1% |
-| Tamano de pesos | 64,08 GB | 10,81 GB | -83,1% |
-| KV cache | 1.024 MB | 1.024 MB | Optimizado |
-| RAM residente total | 65,17 GB | 11,91 GB | -81,7% |
-| Calidad estimada | 100,0% | 82,0% | -18,0% |
-| Capas aceleradas | 0% | 64/64 | Optimo |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye metricas de MMLU, HumanEval, GSM8K ni comparaciones con el modelo base sin cuantizar, por lo que no es posible cuantificar la perdida de calidad introducida por la cuantizacion Q4_K_M.
 
 ## Requisitos de hardware
 
-- Apple Silicon (M1/M2/M3/M4/M5): 11,91 GB de memoria unificada, contexto óptimo de 8.192 tokens, aceleración Metal nativa.
-- NVIDIA GPU (RTX 30/40/50): 12,31 GB de VRAM dedicada, contexto de 8.192 tokens, CUDA.
-- PC Windows/Linux en CPU: 13,91 GB de RAM libre, contexto de 4.096 tokens, AVX2/AVX-512.
-- Cabe en GPUs consumer con 12 GB o más (RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090) y en equipos Apple con 16 GB unificados.
-- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (mediante Modelfile), LM Studio, Jan, Text-Generation-WebUI y la CLI run-any-model.
-- Latencia y throughput: no disponibles en la información proporcionada; la telemetría solo reporta el encaje en memoria, no tokens por segundo.
+- VRAM estimada para inferencia: aproximadamente 18,5-20 GB para los pesos Q4_K_M, mas overhead de contexto KV cache (variable segun longitud de contexto y numero de capas offloaded).
+- GPU recomendadas: NVIDIA A100 40GB, H100, RTX 4090 (24 GB) para carga completa en GPU; RTX 3090 (24 GB) tambien es viable.
+- GPU consumer: cabe en RTX 4090 y RTX 3090 con 24 GB de VRAM si se limita el contexto; en GPUs de 16 GB o menos requiere offloading parcial a CPU.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama (comando documentado por el autor), y cualquier runtime compatible con GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del hardware y de la configuracion de offloading.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ONIX-DeepSeek-R1-Distill-Qwen-32B-GGUF (este) | 32,76 B | 8.192 (GPU) / 4.096 (CPU) | IQ2_M (2,7 bpw) | Apache 2.0 | Hugging Face, 0 descargas |
-| deepseek-ai/DeepSeek-R1-Distill-Qwen-32B (base) | 32,76 B | no disponible en esta ficha | FP16/BF16 | Apache 2.0 (según modelo base) | Hugging Face oficial |
-| Otras cuantizaciones GGUF del mismo base (Q4_K_M, Q5_K_M, etc.) | 32,76 B | según runtime | 4-5 bpw típicos | Apache 2.0 | Repos de terceros en Hugging Face |
-| Modelos de ~30B en formato GGUF para hardware consumer | variable | variable | variable | variable | no disponible |
+| ONIX-DeepSeek-R1-Distill-Qwen-32B-GGUF (este) | 32,76B | No disponible | GGUF Q4_K_M | Apache 2.0 | Hugging Face, 446 descargas |
+| deepseek-ai/DeepSeek-R1-Distill-Qwen-32B (base) | 32,76B | No disponible | Safetensors | Apache 2.0 | Hugging Face oficial |
+| Otras cuantizaciones GGUF del mismo base | 32,76B | No disponible | GGUF (varios niveles) | Apache 2.0 | Multiples repos de la comunidad |
 
-La comparación con alternativas cuantizadas del mismo modelo base no puede cuantificarse en rendimiento porque no hay benchmarks publicados en la información disponible; la diferencia principal es el nivel de compresión (2,7 bpw frente a 4-5 bpw habituales) y la consecuente pérdida de calidad.
+La comparativa se limita al modelo base y a otras cuantizaciones del mismo modelo, ya que la informacion proporcionada no incluye datos de rendimiento que permitan comparar con alternativas de otros desarrolladores. No se dispone de metricas para establecer diferencias cuantitativas entre esta cuantizacion y las demas.
 
 ## Limitaciones y advertencias
 
-- La cuantización IQ2_M es agresiva: el propio autor estima una retención de calidad del 82%, con degradación reconocida en razonamiento matemático complejo.
-- Riesgo de alucinación inherente a los modelos de razonamiento destilados; la cuantización puede amplificarlo en tareas de varios pasos.
-- El contexto práctico se limita a 8.192 tokens en GPU y 4.096 en CPU, inferior al contexto nativo del modelo base.
-- No se documentan los idiomas soportados ni sesgos conocidos; no hay evaluación independiente de esta cuantización.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo día (25-11-2026), por lo que no hay validación comunitaria del artefacto.
-- La autoría corresponde a un usuario individual (pranil00) bajo la etiqueta ONIX, no al equipo oficial de DeepSeek.
-- La licencia Apache 2.0 se declara para el artefacto cuantizado; conviene verificar la licencia del modelo base antes de uso comercial.
-- La model card incluye un descargo de responsabilidad absoluta que traslada al usuario toda la responsabilidad sobre las salidas del modelo.
+- La cuantizacion Q4_K_M introduce perdida de precision respecto a los pesos originales en safetensors; no se han publicado evaluaciones que cuantifiquen esa degradacion en tareas de razonamiento.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, potencialmente acentuado por la cuantizacion en tareas de razonamiento largo.
+- No se documentan los idiomas soportados ni el comportamiento multilingue de esta cuantizacion.
+- No se especifica la longitud de contexto soportada, lo que impide planificar despliegues con ventanas largas.
+- La model card es minima y no incluye informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
+- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las condiciones del modelo base original y de cualquier componente derivado.
+- El autor declara cuantizacion en Apple Silicon; no se aportan hashes ni verificaciones independientes de los pesos mas alla de la afirmacion de conversion autentica via llama.cpp.
+- El numero de descargas (446) y de likes (0) es bajo, por lo que el soporte de la comunidad y la validacion externa son limitados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/pranil00/ONIX-DeepSeek-R1-Distill-Qwen-32B-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-32B
-- Organización ONIX: https://huggingface.co/ONIX
-- Herramienta run-any-model: https://github.com/PranilShah-08/run-any-model
+- llama.cpp (runtime compatible): https://github.com/ggerganov/llama.cpp
+- Ollama (runtime compatible): https://ollama.com

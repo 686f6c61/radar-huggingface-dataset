@@ -2,114 +2,100 @@
 
 ## Resumen
 
-ERNIE 5.5 Flash Preview es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por Baidu, publicado originalmente en formato FP8 bajo el identificador `baidu/ERNIE-5.5-Flash-Preview-FP8`. Esta ficha describe la cuantizacion GGUF realizada por el usuario Lowkey-Loki, que reduce el modelo a un conjunto de tres ficheros de 135,1 GB en total mediante una mezcla de cuantizaciones IQ3_XXS (expertos enrutados, gate y up) e IQ4_XS (expertos enrutados, down). El modelo base cuenta con 280.000 millones de parametros totales, 14.000 millones activos por token y una ventana de contexto de 1.000.000 de tokens, lo que lo situa en la categoria de modelos de contexto ultralargo con activacion dispersa.
+ERNIE-5.5-Flash-Preview es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por Baidu, publicado originalmente en formato FP8 y del que aquí se analiza una cuantización GGUF comunitaria realizada por Lowkey-Loki. El modelo cuenta con 279.591.527.903 parámetros totales (aproximadamente 280B) y 14B parámetros activos por token, lo que lo sitúa en la categoría de modelos MoE de gran escala con coste de inferencia contenido. Su ventana de contexto alcanza 1.048.576 tokens, una cifra destacable que lo habilita para tareas de contexto muy largo.
 
-La relevancia de esta publicacion radica en dos factores. Por un lado, permite ejecutar un modelo de 280B parametros MoE en hardware de consumo relativamente modesto (dos RTX 3080 de 20 GB) gracias a la cuantizacion agresiva de los expertos. Por otro, ilustra el estado del ecosistema de cuantizacion: los pesos no son compatibles con llama.cpp ni con motores estandar, sino que requieren un fork propio del autor llamado Strata, cuya apertura esta anunciada pero no confirmada. Esto limita seriamente su adopcion practica pese a la licencia Apache 2.0.
+Esta ficha se centra en la versión cuantizada IQ4_XS publicada en Hugging Face, que distribuye los pesos en dos conjuntos diferenciados por el tipo de cuantización de los expertos enrutados: un conjunto con expertos en IQ3_S y otro con expertos en IQ3_XXS, ambos con las capas down de los expertos en IQ4_XS. El resto de pesos se mantienen en BF16 a partir de la dequantización exacta de los pesos FP8 originales. El resultado es un modelo de aproximadamente 135-143 GB que puede ejecutarse en configuraciones de múltiples GPU de consumo, algo inviable con los pesos originales.
 
-El modelo esta orientado a generacion de texto en ingles y chino, con licencia Apache 2.0 heredada del release original de Baidu, copyright 2026. No se incluye la cabeza draft DSpark del release original ni el tokenizador dentro de los ficheros GGUF; este ultimo debe obtenerse del repositorio base.
+La relevancia de esta ficha radica en que documenta una de las pocas alternativas prácticas para ejecutar un modelo de 280B parámetros en hardware asequible, con métricas de calidad (divergencia KL, perplejidad) y velocidad (tokens/s) medidas empíricamente. No obstante, la cuantización está ligada a un motor específico (Strata-X, un fork de Strata) y no es compatible con llama.cpp estándar, lo que limita su adopción generalizada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer con expertos enrutados en 42 capas |
-| Parametros totales | 280.000 millones (280B) |
-| Parametros activos | 14.000 millones (14B) por token |
-| Longitud de contexto | 1.000.000 de tokens |
-| Tipos de cuantizacion | IQ3_XXS (expertos enrutados gate y up, 42 capas), IQ4_XS (expertos enrutados down, 42 capas), FP8 almacenado como BF16 y BF16/F32 sin modificar para el resto de pesos |
+| Arquitectura | Mixture of Experts (MoE), transformer; cadena de arquitectura `ernie55` |
+| Parametros totales | 279.591.527.903 (~280B) |
+| Parametros activos | 14B por token |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | IQ4_XS (expertos down), IQ3_S o IQ3_XXS (expertos gate y up), resto en BF16/F32 |
 | Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | Apache 2.0 (Copyright 2026 Baidu) |
-| Formato de pesos | GGUF (3 ficheros, 135,1 GB en total) |
-| Modelo base | baidu/ERNIE-5.5-Flash-Preview (revision `be26a1d0`, release FP8) |
-| Compatibilidad de motor | Solo fork propietario Strata del autor; llama.cpp no lo carga |
-| Tokenizador | No incluido en los ficheros GGUF; se toma del release original |
-| Cabeza draft DSpark | No incluida |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (3 archivos por conjunto, 143,5 GB el IQ3_S y 135,1 GB el IQ3_XXS) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo Mixture of Experts con 280B parametros totales y 14B activos por token, distribuidos en 42 capas con expertos enrutados. La arquitectura exacta del release original no se detalla en la informacion disponible; la model card de la cuantizacion solo confirma la presencia de expertos enrutados con tensores gate, up y down en cada una de las 42 capas, ademas de pesos FP8 para el resto de componentes. El release original incluye una cabeza draft DSpark, presumiblemente orientada a decodificacion especulativa, que no se ha trasladado a esta cuantizacion.
+El modelo base es un transformer de tipo Mixture of Experts con 280B parámetros totales y 14B activos por token, lo que implica un ratio de activación de aproximadamente el 5%. La arquitectura se distribuye en 42 capas con expertos enrutados, cada una con tensores de gate, up y down. La model card de la cuantización no detalla la composición del dataset de entrenamiento original ni si hubo fases de RLHF o DPO; esa información correspondería a la model card oficial de Baidu, no incluida en la información proporcionada.
 
-El proceso de cuantizacion parte de los pesos FP8 del release original, dequantizados de forma exacta a BF16 antes de aplicar la cuantizacion IQ3_XXS e IQ4_XS sobre los expertos. El autor verifico que cada valor FP8 multiplicado por la escala de su bloque 128x128 (potencia de dos) equivale exactamente a un valor BF16. La matriz de importancia se construyo con 16 fragmentos de 4.096 tokens de calibracion. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo fases de RLHF o DPO, ya que la model card de la cuantizacion no los detalla.
-
-La innovacion tecnica mas destacable de esta publicacion no es el modelo en si, sino el formato de pesos: utiliza una cadena de arquitectura propia (`ernie55`), claves y layout de tensores distintos de los estandares, lo que rompe la compatibilidad con llama.cpp y obliga a usar el fork Strata del autor.
+La innovación técnica de esta publicación no reside en el entrenamiento del modelo base, sino en el proceso de cuantización. Los expertos se cuantizaron a partir de los valores FP8 dequantizados exactamente, utilizando una importance matrix calculada con 80 fragmentos de 4.096 tokens de calibración (16 procesados con el modelo de referencia en fp32 y 64 con el motor Strata-X). El conversor verificó que cada peso FP8 multiplicado por su escala de bloque de 128x128 de potencia de dos corresponde exactamente a un valor BF16. El tokenizer no se incluye en los archivos GGUF y debe descargarse del repositorio original. Tampoco se incluye la cabeza draft DSpark del release original.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino, con salida exclusivamente textual (entrada y salida de texto).
-- Razonamiento y generacion de codigo, derivados de la naturaleza del modelo base ERNIE 5.5 Flash Preview, aunque no se documentan capacidades especificas en la informacion disponible.
-- Procesamiento de contexto ultralargo: hasta 1.000.000 de tokens, adecuado para documentos extensos, repositorios de codigo completos o historiales de conversacion muy largos.
-- Activacion dispersa MoE: solo 14B parametros activos por token, lo que reduce el coste computacional por token frente a un modelo denso de 280B.
-- Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponibles; el modelo es solo de texto.
-- Modo thinking o razonamiento extendido: no disponible en la informacion proporcionada.
+- Generación de texto en inglés y chino, con salida exclusivamente textual (text in, text out).
+- Razonamiento multi-paso y modo de pensamiento largo (long thinking), aunque la model card advierte de que puede entrar en ciclos repetitivos de fragmentos cortos durante pensamientos prolongados.
+- Procesamiento de contexto muy largo, hasta 1.048.576 tokens, adecuado para documentos extensos o conversaciones de muchas iteraciones.
+- Compatibilidad con endpoints estilo OpenAI y Anthropic a través del servidor de Strata-X (`/v1/chat/completions`, `/v1/messages`, `/v1/responses`).
+- No se documenta soporte explícito de tool calling, function calling, visión ni audio en la información disponible.
+- Capacidades multilingües limitadas a inglés y chino según los metadatos del repositorio.
 
 ## Casos de uso
 
-- Analisis de repositorios de codigo completos: con 1M tokens de contexto, el modelo puede ingerir un arbol de fuentes extenso y responder preguntas sobre arquitectura, dependencias o posibles bugs en una sola pasada, sin necesidad de trocear el codigo.
-- Procesamiento de expedientes legales o contractuales: la ventana de 1M tokens permite cargar contratos, anexos y correspondencia historica en una unica sesion, manteniendo coherencia entre documentos que de otro modo requeririan recuperacion fragmentada.
-- Asistencia en investigacion documental: resumen y extraccion de entidades sobre corpus de articulos cientificos o informes tecnicos de gran extension, en ingles o chino.
-- Generacion de codigo en pipelines internos: el modelo puede integrarse como servicio de generacion en un flujo de CI/CD, siempre que se despliegue sobre el fork Strata y se asuma la dependencia de un motor no estandar.
-- Despliegue en hardware de consumo para prototipado: con dos RTX 3080 de 20 GB y 125 GB de RAM, el autor reporta 32,8 tokens/s de decodificacion, lo que hace viable la experimentacion local con un modelo de 280B parametros.
-- Traduccion tecnica ingles-chino: el soporte nativo de ambos idiomas permite traducir documentacion tecnica o comentarios de codigo manteniendo terminologia especializada, aunque no se documenta calidad especifica.
-- Chat multi-turno con historial largo: la ventana de 1M tokens permite mantener conversaciones de cientos de turnos sin truncamiento, util en soporte tecnico especializado.
+- Análisis de documentos extensos: con 1M tokens de contexto, el modelo puede ingerir informes anuales completos, expedientes legales o bases de código de gran tamaño en una sola pasada, sin necesidad de fragmentación ni recuperación externa.
+- Asistentes conversacionales de largo recorrido: conversaciones multi-turno que acumulan decenas de miles de tokens mantienen coherencia gracias a la ventana extendida, como demuestra la prueba de 49.583 tokens citada en la model card.
+- Investigación académica en contextos largos: útil para experimentar con tareas de recuperación en contexto (needle-in-a-haystack) o resumen jerárquico sobre corpus masivos en inglés y chino.
+- Despliegue en laboratorios con hardware de consumo: dos RTX 3080 de 20 GB y 125 GB de RAM permiten ejecutar el modelo a 31-33 tokens/s, lo que lo hace viable para prototipado e investigación sin clústeres dedicados.
+- Traducción y generación bilingüe inglés-chino: el soporte nativo de ambos idiomas lo hace adecuado para pipelines de localización o atención al cliente en mercados chinos y angloparlantes.
+- Evaluación de técnicas de cuantización: los datos de divergencia KL y perplejidad publicados lo convierten en un banco de pruebas útil para estudiar el impacto de cuantizaciones agresivas en modelos MoE de gran escala.
+- Generación de texto en producción con requisitos de privacidad: al poder ejecutarse en local con Strata-X, permite desplegar un modelo de 280B sin enviar datos a APIs externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card unicamente reporta metricas de fidelidad de la cuantizacion y de velocidad de inferencia.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card proporciona métricas de calidad de la cuantización frente al modelo de referencia en fp32:
 
-Metricas de calidad de la cuantizacion, medidas sobre 6 fragmentos reservados de 4.096 tokens (12.282 posiciones evaluadas):
+| Metrica | Conjunto IQ3_S | Conjunto IQ3_XXS | Referencia fp32 |
+|---|---|---|---|
+| Divergencia KL media | 0.0389 ± 0.0013 | 0.0629 ± 0.0020 | 0 |
+| Mismo token top-1 | 95,07% | 93,20% | 100% |
+| Perplejidad | 3,1392 | 3,1756 | 3,0853 |
+| Divergencia KL en texto largo (posiciones 24,8K-49,6K) | 0,0276 | 0,0668 | 0 |
 
-| Metrica | Esta cuantizacion | Referencia (FP8 exacto, computo fp32) |
-|---|---|---|
-| Divergencia KL media | 0,0629 ± 0,0020 | 0 |
-| Coincidencia de token top-1 | 93,22% | 100% |
-| Perplejidad | 3,1785 | 3,0853 |
-
-Metricas de velocidad, medidas en un servidor con dos RTX 3080 de 20 GB, Xeon Gold 6148 y 125 GB de RAM, con contexto de 1M:
-
-| Metrica | Valor |
-|---|---|
-| Decodificacion (prompts cortos) | 32,8 tokens/s |
-| Lectura de prompt a 2.663 tokens | 381,8 tokens/s |
-| Lectura de prompt a 20.582 tokens | 591,0 tokens/s |
+Las mediciones se realizaron sobre 6 fragmentos de 4.096 tokens reservados de la calibración (12.282 posiciones puntuadas), con Strata-X y un mismo diseño de expertos, el 27 de noviembre de 2026.
 
 ## Requisitos de hardware
 
-- VRAM y RAM: los tres ficheros GGUF suman 135,1 GB. El autor los ejecuta con dos RTX 3080 de 20 GB (40 GB de VRAM total) y 125 GB de RAM del sistema, lo que implica que una parte considerable de los expertos se descarga a memoria principal.
-- GPU recomendadas: el autor valida el funcionamiento en dos RTX 3080 de 20 GB. Para mantener todos los pesos en VRAM harian falta aproximadamente 135 GB, lo que requiere configuraciones multi-GPU de gama profesional (varias A100 80 GB, H100 80 GB o similares), no verificadas en la informacion disponible.
-- Cabe en GPU de consumo: si, en configuraciones multi-GPU con 40 GB de VRAM combinada y abundante RAM del sistema, segun la medicion del autor. No se garantiza en una unica GPU de consumo.
-- Opciones de despliegue: exclusivamente el fork Strata del autor (no publicado aun en el momento de la model card). llama.cpp no carga estos pesos. vLLM, TGI y Ollama no son compatibles con el formato `ernie55` descrito.
-- Latencia y throughput: 32,8 tokens/s de decodificacion en prompts cortos; 381,8 tokens/s de lectura de prompt a 2.663 tokens y 591,0 tokens/s a 20.582 tokens, en el hardware indicado.
+- VRAM estimada: el conjunto IQ3_S ocupa 143,5 GB y el IQ3_XXS 135,1 GB, distribuidos en 3 archivos GGUF. Se requiere almacenamiento suficiente para el conjunto completo más el tokenizer del release original.
+- Configuración medida: dos RTX 3080 de 20 GB con límite de potencia a 180 W, un Xeon Gold 6148 y 125 GB de RAM. En esta máquina, las GPU alojaron 4.899 expertos del conjunto IQ3_XXS frente a 4.569 del IQ3_S, con 1.634 y 401 copias de respaldo en RAM respectivamente.
+- GPU recomendadas: no se documentan pruebas en A100, H100 ni RTX 4090. La única configuración validada es la de dos RTX 3080 de 20 GB.
+- Cabe en GPU de consumo: sí, en configuraciones multi-GPU con al menos 40 GB de VRAM combinada más RAM de sistema abundante (125 GB en la prueba).
+- Opciones de despliegue: exclusivamente Strata-X (fork open source de Strata), con servidor en `127.0.0.1:1234` y endpoints compatibles con OpenAI y Anthropic. No es compatible con llama.cpp estándar, vLLM, Ollama ni TGI, ya que usa una cadena de arquitectura propia (`ernie55`) y un layout de tensores no soportado por el llama.cpp del 21 de noviembre de 2026.
+- Latencia y throughput medidos: decodificación de 31,1-31,7 tokens/s con IQ3_S y 32,3-33,2 tokens/s con IQ3_XXS (512 tokens greedy tras calentamiento de 256, tres ejecuciones). Lectura de prompt con IQ3_XXS: 381,8 tokens/s a 2.663 tokens y 591,0 tokens/s a 20.582 tokens en frío.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no incluye datos de rendimiento del modelo base frente a alternativas, por lo que la comparacion se limita a caracteristicas estructurales.
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ERNIE-5.5-Flash-Preview (esta cuantizacion) | ~280B | 14B | 1.048.576 | Apache 2.0 | GGUF (Strata-X) | Hugging Face, motor propio |
+| ERNIE-5.5-Flash-Preview (original Baidu) | ~280B | 14B | 1.048.576 | Apache 2.0 | FP8 | Hugging Face |
+| Alternativas MoE de escala similar | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato y compatibilidad |
-|---|---|---|---|---|
-| ERNIE 5.5 Flash Preview (esta cuantizacion) | 280B / 14B | 1.000.000 | Apache 2.0 | GGUF custom, solo fork Strata |
-| ERNIE 5.5 Flash Preview (release original FP8) | 280B / 14B | 1.000.000 | Apache 2.0 | FP8, motor original de Baidu |
-| Alternativas MoE de gran escala | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa de rendimiento fiable.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada, por lo que no es posible establecer una comparación de rendimiento objetiva.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: los pesos usan una arquitectura propia (`ernie55`) y solo cargan en el fork Strata del autor, no publicado en el momento de la model card. Esto invalida su uso con llama.cpp, Ollama, vLLM o TGI y compromete la reproducibilidad a largo plazo.
-- Tokenizador externo: los ficheros GGUF no incluyen el tokenizador, que debe obtenerse del release original de Baidu, anadiendo una dependencia adicional al despliegue.
-- Cabeza draft ausente: la cabeza DSpark del release original no se incluye, por lo que se pierde cualquier ventaja de decodificacion especulativa que ofreciera el modelo base.
-- Perdida de fidelidad por cuantizacion: la divergencia KL media de 0,0629 y la coincidencia top-1 del 93,22% implican que aproximadamente 1 de cada 15 tokens predichos difiere del modelo de referencia, con impacto potencial en tareas de alta precision.
-- Idiomas limitados: solo ingles y chino; no se documenta soporte de castellano ni de otros idiomas.
-- Sesgos: no se documentan sesgos especificos en la informacion disponible, pero al ser un modelo entrenado mayoritariamente en ingles y chino, es previsible un sesgo cultural y linguistico hacia esos mercados.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo generativo de gran escala, es susceptible de producir contenido factualmente incorrecto, especialmente en contextos de 1M tokens donde la atencion puede diluirse.
-- Licencia: Apache 2.0 permite uso comercial, pero la dependencia del fork Strata (cuya licencia futura no se especifica) introduce incertidumbre juridica y tecnica para produccion.
-- Madurez: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- Contexto de 1M tokens: aunque soportado, el coste de atencion crece de forma cuadratica o casi cuadratica segun la implementacion; el throughput de lectura de prompt medido (591 tokens/s a 20.582 tokens) sugiere que llenar el contexto completo puede ser costoso en tiempo.
+- Compatibilidad restringida: los archivos solo han sido probados con Strata-X y no funcionan con llama.cpp estándar, vLLM, Ollama ni TGI. El soporte de la comunidad es mínimo (4 likes, 975 descargas en el momento de la consulta).
+- Riesgo de bucles en pensamiento largo: la model card advierte explícitamente de que el modelo puede entrar en un ciclo de fragmentos cortos repetidos durante razonamientos prolongados, lo que puede degradar la calidad de las respuestas en tareas de razonamiento extenso.
+- Idiomas limitados: solo inglés y chino; no hay soporte documentado de castellano ni de otros idiomas.
+- Sin benchmarks estándar: no se han publicado resultados de MMLU, HumanEval, GSM8K ni similares, lo que impide evaluar su calidad frente a alternativas.
+- Tokenizer externo: los archivos GGUF no incluyen el tokenizer; es necesario descargarlo del repositorio original de Baidu y exportarlo, lo que añade un paso manual al despliegue.
+- Cabeza draft ausente: no se incluye la cabeza DSpark del release original, por lo que no se puede aprovechar la decodificación especulativa nativa del modelo.
+- Sesgos y alucinaciones: no se documentan sesgos conocidos ni tasas de alucinación en la información disponible; al ser un modelo base de Baidu entrenado principalmente en inglés y chino, es probable que presente sesgos culturales y lingüísticos propios de esos corpus, pero no hay datos que lo confirmen.
+- Licencia Apache 2.0: permite uso comercial, pero al ser una cuantización derivada, conviene verificar los términos del modelo base original de Baidu antes de desplegarlo en producción.
+- Fecha de publicación futura: el repositorio data de noviembre de 2026, lo que sugiere que la información disponible puede ser incompleta o que el modelo es muy reciente.
 
 ## Enlaces
 
-- Repositorio de la cuantizacion: https://huggingface.co/Lowkey-Loki/Ernie-5.5-Flash-Preview-Custom-IQ4_XS-GGUF
-- Modelo base (FP8): https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview-FP8
+- Repositorio de la cuantización: https://huggingface.co/Lowkey-Loki/Ernie-5.5-Flash-Preview-Custom-IQ4_XS-GGUF
+- Modelo base FP8: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview-FP8
 - Modelo base (referencia): https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Fork Strata: no disponible (anunciado como proximo open source, sin URL publica en la informacion proporcionada)
+- Motor Strata-X: https://github.com/Lowkey-Loki-SN/Strata-X
+- Instrucciones de ejecución: https://github.com/Lowkey-Loki-SN/Strata-X#how-to-run
+- Documentación de cuantizaciones: https://github.com/Lowkey-Loki-SN/Strata-X/blob/main/moex/docs/QUANTS.md
+- Notas del port de ERNIE-5.5: https://github.com/Lowkey-Loki-SN/Strata-X/blob/main/moex/docs/ERNIE55_PLAN.md

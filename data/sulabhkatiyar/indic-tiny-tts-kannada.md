@@ -2,132 +2,139 @@
 
 ## Resumen
 
-Indic Tiny TTS: Kannada es un modelo de síntesis de voz (text-to-speech) extremadamente compacto, desarrollado por el usuario independiente sulabhkatiyar, especializado en la lectura de texto en escritura kannada. Con solo 8,9 millones de parámetros según los pesos en safetensors (22,5 millones según la model card del autor), el modelo ofrece dos voces, femenina y masculina, y está diseñado para ejecutarse en CPU sin necesidad de GPU. Forma parte de la colección INDIC TINY TTS MODELS, compuesta por doce modelos pequeños, uno por idioma, que cubren once lenguas indias y el inglés indio.
+Indic Tiny TTS: Kannada es un modelo de sintesis de voz (text-to-speech) especifico para el idioma kannada, desarrollado por el usuario independiente sulabhkatiyar como parte de la coleccion "Indic Tiny TTS Models", que agrupa doce modelos diminutos, uno por idioma, para once lenguas indias y el ingles indio. El modelo convierte texto en escritura kannada en audio de 24 kHz con dos voces disponibles (femenina y masculina), y su proposito principal es ofrecer sintesis de voz de calidad competitiva en un paquete extremadamente ligero que funcione en CPU sin necesidad de GPU.
 
-El modelo resuelve el problema de la síntesis de voz de calidad en kannada en entornos con recursos limitados, donde los modelos convencionales de TTS (VITS, Parler-TTS, F5) resultan demasiado pesados o lentos. Su propuesta de valor es la eficiencia: alcanza una tasa de error de caracteres (CER) de 1,05 % en frases de noticias de FLORES-200, superando a cinco modelos abiertos de kannada de mayor tamaño y empatando con otros dos, según los datos publicados por el autor.
+La relevancia del modelo radica en su relacion tamano-rendimiento: con tan solo 8,9 millones de parametros segun los pesos safetensors (la model card declara 22,5 millones), logra una tasa de error de caracteres (CER) de 1,05 % en frases periodisticas de FLORES-200, inferior a la de cinco modelos abiertos de kannada de mayor tamano, y equivalente a la de modelos hasta 42 veces mas grandes como ai4bharat/indic-parler-tts o ai4bharat/IndicF5. Ademas, alcanza un factor de tiempo real de 0,026 en un solo hilo de CPU Apple M1 (38 veces mas rapido que tiempo real) y 0,136 en un hilo de CPU x86 (7 veces mas rapido).
 
-Es relevante ahora porque demuestra que un modelo de menos de 25 millones de parámetros puede igualar en inteligibilidad a modelos de 350 a 937 millones de parámetros, con un factor de tiempo real de 0,026 en un solo hilo de CPU Apple M1 (38 veces más rápido que tiempo real) y 0,136 en un hilo x86. Esto lo hace adecuado para despliegue en dispositivos, aplicaciones de accesibilidad y sistemas de lectura en entornos sin aceleración por hardware.
+El modelo se distribuye en formatos safetensors y ONNX, lo que facilita su despliegue en dispositivos de borde y entornos sin aceleracion por hardware. Esta orientado a aplicaciones de lectura de texto, accesibilidad y asistentes de voz en kannada donde el coste computacional y la latencia sean criticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS; la model card no detalla la arquitectura interna) |
-| Parametros totales | 8.933.897 (safetensors); 22,5 M según la model card |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | kannada (kn) |
-| Licencia | cc-by-4.0 |
+| Arquitectura | No disponible (modelo TTS tipo VITS/end-to-end, no confirmado explicitamente en la informacion) |
+| Parametros totales | 8.933.897 (safetensors); la model card declara 22,5 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | No disponible; se distribuye en safetensors y ONNX |
+| Idiomas soportados | Kannada (kn) |
+| Licencia | CC-BY-4.0 |
 | Formato de pesos | safetensors, ONNX |
+| Frecuencia de muestreo de audio | 24 kHz |
+| Voces | Femenina y masculina |
+| Tamano del repositorio | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card no especifica la arquitectura interna del modelo (no se indica si es VITS, FastSpeech, un transformer acústico o un modelo híbrido). Lo que sí se documenta es que el modelo se distribuye en formatos safetensors y ONNX, y que puede ejecutarse tanto con PyTorch como con ONNX Runtime. El tamaño del repositorio es de 0,2 GB, coherente con un modelo de menos de 10 millones de parámetros en safetensors.
+La informacion disponible no detalla la arquitectura interna del modelo mas alla de que se trata de un sistema text-to-speech end-to-end que opera sobre texto en escritura kannada y genera audio a 24 kHz. El modelo se ofrece en dos formatos de pesos (safetensors para PyTorch y ONNX para inferencia en runtime ONNX), lo que sugiere un diseno orientado al despliegue en CPU y dispositivos de borde. No se especifica en la informacion proporcionada si emplea un esquema VITS, FastSpeech u otra arquitectura, ni si incorpora decodificacion especulativa u otras innovaciones de atencion.
 
-El entrenamiento se realizó sobre el dataset sulabhkatiyar/indic-tts-mini-24k, a 24 kHz. La voz masculina proviene de AI4Bharat Rasa, derivada del corpus completo sulabhkatiyar/indic-tts-multilingual-prepared, mientras que la voz femenina procede del corpus LIMMITS / SYSPIN. También se citan como datasets relacionados ai4bharat/Rasa y iAkashPaul/limmits-2024. No se detalla el número de tokens, la composición exacta del dataset ni si hubo etapas de RLHF o DPO, que en un modelo TTS de este tipo no serían el mecanismo habitual.
+En cuanto a los datos de entrenamiento, la model card indica que se utilizo el dataset sulabhkatiyar/indic-tts-mini-24k, que combina la voz masculina de AI4Bharat Rasa (derivada del corpus completo sulabhkatiyar/indic-tts-multilingual-prepared) y la voz femenina del corpus LIMMITS / SYSPIN, todo a 24 kHz. Tambien se mencionan los datasets ai4bharat/Rasa y iAkashPaul/limmits-2024. No se especifica el numero de horas de audio, el numero de tokens de texto ni si se aplicaron tecnicas de RLHF o DPO; al tratarse de un modelo TTS, el entrenamiento se basa en pares texto-audio supervisados.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en escritura kannada, con salida de audio a 24 kHz.
-- Dos voces seleccionables: femenina (`voice="female"`) y masculina.
-- Ejecución en CPU sin GPU, con soporte para PyTorch y ONNX Runtime.
-- Inferencia en dispositivos (on-device), gracias a su tamaño reducido.
-- Lectura de frases de noticias y texto general en kannada con baja tasa de error de caracteres.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo de pensamiento; es un modelo exclusivamente TTS.
-- Capacidad multilingüe limitada al kannada; no se indica soporte de otros idiomas.
+- Sintesis de voz a partir de texto en escritura kannada, con salida de audio a 24 kHz.
+- Dos voces seleccionables: femenina (`voice="female"`) y masculina (`voice="male"`).
+- Inferencia en CPU sin GPU, con soporte para PyTorch y ONNX Runtime.
+- Alta eficiencia computacional: factor de tiempo real de 0,026 en un hilo de CPU Apple M1 y 0,136 en un hilo de CPU x86.
+- Rendimiento en GPU: factor de tiempo real de 0,016 en una NVIDIA T4.
+- No se menciona soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio de entrada ni modo de pensamiento; es exclusivamente un modelo de sintesis de voz.
+- Capacidad multilingue limitada al kannada (kn).
 
 ## Casos de uso
 
-- Lectura de noticias y artículos en kannada: el modelo logra un CER de 1,05 % en frases de noticias de FLORES-200, por lo que es adecuado para convertir titulares y cuerpos de noticia en audio inteligible con dos voces disponibles.
-- Accesibilidad para personas con discapacidad visual: al ejecutarse en CPU a 38 veces tiempo real en un hilo de Apple M1, puede integrarse en lectores de pantalla y aplicaciones de escritorio sin depender de servicios en la nube.
-- Asistentes de voz en dispositivos de gama baja: con un factor de tiempo real de 0,136 en un hilo x86, cabe en netbooks, Raspberry Pi o móviles de gama media para respuestas habladas en kannada.
-- Audiolibros y contenido educativo: la voz femenina y masculina permiten narrar materiales didácticos o textos largos por lotes, con un coste computacional mínimo en comparación con modelos de 350 M o 937 M de parámetros.
-- Sistemas de megafonía y avisos automatizados: la baja latencia y la ejecución sin GPU facilitan la generación de anuncios pregrabados en kannada para transporte, aeropuertos o comercios.
-- Integración en pipelines de datos: al estar disponible en ONNX y safetensors, puede incorporarse a flujos de preprocesamiento o aumento de datos (data augmentation) para entrenar modelos de reconocimiento de voz en kannada.
-- Prototipado rápido de interfaces de voz: el tamaño de 0,2 GB del repositorio permite descargar y probar el modelo en minutos, sin infraestructura de GPU.
+- Lectura de noticias y articulos en kannada: el modelo puede convertir texto periodistico en audio con una CER de 1,05 % en frases de FLORES-200, adecuado para servicios de lectura automatizada o podcasts generados.
+- Accesibilidad para personas con discapacidad visual: integracion en lectores de pantalla y aplicaciones de sintesis de voz en kannada que se ejecuten en dispositivos sin GPU, gracias a su bajo coste computacional y su velocidad en CPU.
+- Asistentes de voz en dispositivos de borde: despliegue en telefonos, Raspberry Pi o navegadores mediante ONNX Runtime, donde el modelo puede sintetizar respuestas en tiempo real con un solo hilo de CPU.
+- Sistemas de anuncios publicos y transporte: generacion de locuciones en kannada para estaciones, aeropuertos o aplicaciones de movilidad, con dos voces para alternar segun el contexto.
+- Audiolibros y contenido educativo: conversion de material didactico o literario en kannada a audio, aprovechando la velocidad de sintesis (38 veces tiempo real en M1) para procesar grandes volumenes de texto.
+- Integracion en pipelines de atencion al cliente: sintesis de respuestas en kannada dentro de chatbots o sistemas IVR, donde la baja latencia y la ausencia de GPU reducen costes de infraestructura.
+- Pruebas de calidad y evaluacion de TTS: el modelo sirve como referencia ligera para comparar CER y velocidad frente a modelos mayores en experimentos de investigacion sobre sintesis de voz en lenguas indias.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card. CER = tasa de error de caracteres; menor es mejor.
+La model card presenta resultados de CER (tasa de error de caracteres, menor es mejor) en dos conjuntos de evaluacion.
 
-FLORES-200, frases de noticias (100):
+**Frases periodisticas de FLORES-200 (100 frases):**
 
 | Modelo | Tamano | CER, % | Resultado frente a este modelo |
 |---|---:|---:|---|
 | **Este modelo** | 22,5 M | **1,05** | — |
-| ai4bharat/IndicF5 | 350,6 M | 0,70 | mejor el suyo |
-| Sammy-Mohan/Kokoro-82M-Kannada | 131,4 M | 0,96 | igual |
-| AI4Bharat/Indic-TTS (kn.zip) | 65,6 M | 1,23 | igual |
-| ai4bharat/vits_rasa_13 | 31,3 M | 1,78 | mejor el nuestro |
-| SYSPIN/vits_Kannada_Female + Male | 29,1 M | 2,13 | mejor el nuestro |
-| ai4bharat/indic-parler-tts | 937,8 M | 2,30 | mejor el nuestro |
-| facebook/mms-tts-kan | 29,1 M | 3,31 | mejor el nuestro |
-| multilingual-tts/VITS-OpenBible-Kannada | 29,1 M | 5,90 | mejor el nuestro |
+| ai4bharat/IndicF5 | 350,6 M | 0,70 | Mejor el suyo |
+| Sammy-Mohan/Kokoro-82M-Kannada | 131,4 M | 0,96 | Equivalente |
+| AI4Bharat/Indic-TTS (kn.zip) | 65,6 M | 1,23 | Equivalente |
+| ai4bharat/vits_rasa_13 | 31,3 M | 1,78 | Mejor este modelo |
+| SYSPIN/vits_Kannada_Female + Male | 29,1 M | 2,13 | Mejor este modelo |
+| ai4bharat/indic-parler-tts | 937,8 M | 2,30 | Mejor este modelo |
+| facebook/mms-tts-kan | 29,1 M | 3,31 | Mejor este modelo |
+| multilingual-tts/VITS-OpenBible-Kannada | 29,1 M | 5,90 | Mejor este modelo |
 
-Frases de test reservadas (299):
+**Frases de test reservadas (299 frases):**
 
 | Modelo | Tamano | CER, % | Resultado frente a este modelo |
 |---|---:|---:|---|
 | **Este modelo** | 22,5 M | **3,66** | — |
-| AI4Bharat/Indic-TTS (kn.zip) | 65,6 M | 3,84 | igual |
-| facebook/mms-tts-kan | 29,1 M | 9,42 | mejor el nuestro |
-| Sammy-Mohan/Kokoro-82M-Kannada | 131,4 M | 3,68 | igual |
-| ai4bharat/vits_rasa_13 | 31,3 M | 4,12 | igual |
-| SYSPIN/vits_Kannada_Female + Male | 29,1 M | 6,16 | mejor el nuestro |
+| AI4Bharat/Indic-TTS (kn.zip) | 65,6 M | 3,84 | Equivalente |
+| facebook/mms-tts-kan | 29,1 M | 9,42 | Mejor este modelo |
+| Sammy-Mohan/Kokoro-82M-Kannada | 131,4 M | 3,68 | Equivalente |
+| ai4bharat/vits_rasa_13 | 31,3 M | 4,12 | Equivalente |
+| SYSPIN/vits_Kannada_Female + Male | 29,1 M | 6,16 | Mejor este modelo |
 
-Comparación con modelos grandes en las mismas frases reservadas:
+**Comparacion con modelos mayores en las mismas frases reservadas:**
 
-| Modelo | Tamano | Frases | CER, % | Este modelo, mismas frases, % | Resultado |
+| Modelo | Tamano | Frases | CER, % | CER de este modelo, % | Resultado |
 |---|---:|---:|---:|---:|---|
-| ai4bharat/IndicF5 | 350,6 M | 40 | 2,44 | 3,71 | igual |
-| ai4bharat/indic-parler-tts | 937,8 M | 40 | 3,27 | 3,71 | igual |
+| ai4bharat/IndicF5 | 350,6 M | 40 | 2,44 | 3,71 | Equivalente |
+| ai4bharat/indic-parler-tts | 937,8 M | 40 | 3,27 | 3,71 | Equivalente |
 
-Velocidad:
+**Velocidad:**
 
-| Hardware | Configuracion | Mas rapido que tiempo real | Factor de tiempo real |
+| Hardware | Configuracion | Veces mas rapido que tiempo real | Factor de tiempo real |
 |---|---|---:|---:|
 | CPU x86 (Intel Xeon @ 2,20 GHz, 4 vCPU) | PyTorch, 1 hilo | 7x | 0,136 |
 | Apple M1, CPU | PyTorch, 1 hilo | 38x | 0,026 |
-| NVIDIA T4 | PyTorch | 62x | 0,016 |
+| NVIDIA T4 GPU | PyTorch | 62x | 0,016 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del modelo (menos de 9 M de parámetros en safetensors, repositorio de 0,2 GB), la huella de memoria es mínima y cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: NVIDIA T4 es suficiente (62 veces tiempo real); no se requiere A100 ni H100. El modelo está pensado para CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna e incluso en iGPU; también funciona sin GPU.
-- Opciones de despliegue: PyTorch y ONNX Runtime, según la model card. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo TTS de este tipo.
-- Latencia y throughput: factor de tiempo real de 0,026 en un hilo de Apple M1, 0,136 en un hilo x86 y 0,016 en T4.
+- VRAM estimada para inferencia: inferior a 1 GB en GPU; el modelo pesa aproximadamente 0,2 GB en el repositorio y puede ejecutarse integramente en CPU.
+- GPU recomendadas: NVIDIA T4 es suficiente y alcanza un factor de tiempo real de 0,016; no se requiere A100 ni H100. Cualquier GPU consumer moderna (RTX 3060 o superior) puede ejecutarlo con holgura.
+- Cabe en cualquier GPU consumer e incluso en dispositivos sin GPU dedicada; el modelo esta disenado para CPU.
+- Opciones de despliegue: PyTorch (safetensors) y ONNX Runtime; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo TTS de este tipo.
+- Latencia y throughput: 38 veces mas rapido que tiempo real en un solo hilo de CPU Apple M1, 7 veces en un hilo de CPU x86 Intel Xeon y 62 veces en GPU T4, medido sobre 30 frases reservadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | CER FLORES-200, % | Licencia | Disponibilidad |
 |---|---:|---|---:|---|---|
-| **Indic Tiny TTS: Kannada** | 8,9 M (safetensors) / 22,5 M (card) | no disponible | 1,05 | cc-by-4.0 | Hugging Face |
-| ai4bharat/IndicF5 | 350,6 M | no disponible | 0,70 | no disponible | Hugging Face |
-| ai4bharat/indic-parler-tts | 937,8 M | no disponible | 2,30 | no disponible | Hugging Face |
-| facebook/mms-tts-kan | 29,1 M | no disponible | 3,31 | no disponible | Hugging Face |
-| ai4bharat/vits_rasa_13 | 31,3 M | no disponible | 1,78 | no disponible | Hugging Face |
+| **Indic Tiny TTS: Kannada** | 22,5 M (8,9 M en safetensors) | No aplica | 1,05 | CC-BY-4.0 | Hugging Face, safetensors y ONNX |
+| ai4bharat/IndicF5 | 350,6 M | No aplica | 0,70 | No disponible en la informacion | Hugging Face |
+| ai4bharat/indic-parler-tts | 937,8 M | No aplica | 2,30 | No disponible en la informacion | Hugging Face |
+| Sammy-Mohan/Kokoro-82M-Kannada | 131,4 M | No aplica | 0,96 | No disponible en la informacion | Hugging Face |
+| facebook/mms-tts-kan | 29,1 M | No aplica | 3,31 | No disponible en la informacion | Hugging Face |
 
-El modelo destaca por su relación tamaño-calidad: iguala en CER a modelos de 350 M y 937 M de parámetros en las frases reservadas, y supera a la mayoría de alternativas de tamaño similar, con la ventaja adicional de ejecutarse en CPU.
+El modelo destaca por ofrecer una CER comparable a modelos entre 6 y 42 veces mas grandes, con un coste computacional muy inferior y soporte explicito para CPU y ONNX.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la model card; al entrenarse con corpus concretos (Rasa, LIMMITS/SYSPIN), puede heredar sesgos de hablante, registro y dominio de esos datasets.
-- Riesgo de alucinación: en TTS se traduce en pronunciación incorrecta o entonación anómala en palabras fuera del dominio de entrenamiento; el CER de 3,66 % en frases reservadas indica que persisten errores en texto no visto.
-- Limitaciones de contexto o idioma: el modelo solo soporta kannada; no se documenta contexto de texto máximo ni manejo de texto mixto con otros alfabetos.
-- Restricciones de licencia: cc-by-4.0 permite uso comercial con atribución; es necesario citar al autor y la licencia.
-- Caveats para producción: la model card marca `inference: false`, lo que puede indicar que la inferencia no está habilitada en el Hub; la discrepancia entre los 8,9 M de parámetros en safetensors y los 22,5 M de la model card debe verificarse antes de dimensionar recursos. No se documentan la arquitectura interna ni los detalles de cuantización, lo que limita la reproducibilidad.
+- El modelo solo soporta kannada; no es multilingue y no puede sintetizar otros idiomas.
+- La model card declara 22,5 millones de parametros, mientras que los pesos safetensors contienen 8.933.897 parametros; esta discrepancia debe tenerse en cuenta al planificar recursos.
+- No se detalla la arquitectura interna ni el volumen de datos de entrenamiento, lo que limita la reproducibilidad y la evaluacion independiente.
+- Riesgo de errores de pronunciacion en palabras poco frecuentes, nombres propios o terminologia tecnica, reflejado en la CER de 3,66 % en frases reservadas.
+- No se han documentado sesgos especificos de genero, dialecto o registro; las dos voces disponibles pueden no representar toda la variacion dialectal del kannada.
+- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero no se especifican restricciones adicionales sobre el uso de las voces o los datos de entrenamiento subyacentes (Rasa, LIMMITS/SYSPIN), que podrian tener sus propias condiciones.
+- Al ser un modelo TTS, no soporta tool calling, agentes ni razonamiento; no debe confundirse con un modelo de lenguaje.
+- No se han publicado resultados de benchmarks en la informacion disponible mas alla de los de CER y velocidad incluidos en la model card.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sulabhkatiyar/indic-tiny-tts-kannada
-- Colección INDIC TINY TTS MODELS: https://huggingface.co/collections/sulabhkatiyar/indic-tiny-tts-models-6aeae36f954418631a68676d
-- Dataset de entrenamiento: https://huggingface.co/datasets/sulabhkatiyar/indic-tts-mini-24k
-- Dataset multilingüe preparado: https://huggingface.co/datasets/sulabhkatiyar/indic-tts-multilingual-prepared
+- Modelo en Hugging Face: https://huggingface.co/sulabhkatiyar/indic-tiny-tts-kannada
+- Coleccion Indic Tiny TTS Models: https://huggingface.co/collections/sulabhkatiyar/indic-tiny-tts-models-6aeae36f954418631a68676d
+- Dataset de entrenamiento principal: https://huggingface.co/datasets/sulabhkatiyar/indic-tts-mini-24k
+- Dataset multilingue preparado: https://huggingface.co/datasets/sulabhkatiyar/indic-tts-multilingual-prepared
 - Dataset AI4Bharat Rasa: https://huggingface.co/datasets/ai4bharat/Rasa
 - Dataset LIMMITS 2024: https://huggingface.co/datasets/iAkashPaul/limmits-2024
-- Modelo comparado ai4bharat/IndicF5: https://huggingface.co/ai4bharat/IndicF5
-- Modelo comparado ai4bharat/indic-parler-tts: https://huggingface.co/ai4bharat/indic-parler-tts
-- Modelo comparado facebook/mms-tts-kan: https://huggingface.co/facebook/mms-tts-kan
 - Repositorio AI4Bharat Indic-TTS: https://github.com/AI4Bharat/Indic-TTS
+- Modelo ai4bharat/IndicF5: https://huggingface.co/ai4bharat/IndicF5
+- Modelo ai4bharat/indic-parler-tts: https://huggingface.co/ai4bharat/indic-parler-tts
+- Modelo Sammy-Mohan/Kokoro-82M-Kannada: https://huggingface.co/Sammy-Mohan/Kokoro-82M-Kannada
+- Modelo facebook/mms-tts-kan: https://huggingface.co/facebook/mms-tts-kan

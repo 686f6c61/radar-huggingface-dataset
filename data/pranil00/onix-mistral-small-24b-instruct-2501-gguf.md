@@ -2,100 +2,84 @@
 
 ## Resumen
 
-ONIX-Mistral-Small-24B-Instruct-2501-GGUF es una cuantización en formato GGUF del modelo Mistral-Small-24B-Instruct-2501, publicado por el usuario pranil00 bajo la etiqueta de la comunidad ONIX. El artefacto contiene los pesos del modelo base de Mistral AI comprimidos con el esquema Q3_K_M (3,5 bits por peso), lo que reduce el tamano de los pesos de 47,13 GB en FP16 a 10,31 GB, una reduccion del 78,1 % y un ratio de compresion de 4,57x. El modelo base es un transformer denso de 24.096.686.080 parametros desarrollado por Mistral AI.
+ONIX-Mistral-Small-24B-Instruct-2501-GGUF es una cuantizacion en formato GGUF (Q4_K_M) del modelo Mistral-Small-24B-Instruct-2501, publicado originalmente por Mistral AI. El trabajo de conversion y cuantizacion lo firma el usuario pranil00 bajo la etiqueta "ONIX Community", y esta pensado para facilitar la ejecucion local del modelo en hardware de consumo mediante llama.cpp u Ollama. El modelo base es un transformer denso de aproximadamente 23.570 millones de parametros, orientado a generacion de texto conversacional e instrucciones.
 
-La relevancia de esta publicacion es puramente practica: permite ejecutar un modelo de 24B en hardware de consumo. Segun la model card, el artefacto requiere 11,18 GB de memoria unificada en Apple Silicon, 11,81 GB de VRAM dedicada en GPUs NVIDIA de las series RTX 30/40/50 y 13,18 GB de RAM libre en CPU. El autor declara una retencion de calidad estimada del 91,0 % respecto al modelo en FP16, aunque no se aportan metodologia ni benchmarks que respalden esa cifra.
+La relevancia de esta publicacion es practica: reduce el peso de los pesos a unos 13,35 GB en Q4_K_M, lo que permite desplegar un modelo de 24B en GPUs consumer con 16-24 GB de VRAM o incluso en equipos Apple Silicon con memoria unificada. No se trata de un modelo nuevo ni de un fine-tune, sino de una distribucion cuantizada del modelo oficial de Mistral, que conserva la licencia Apache 2.0 del original.
 
-Se trata de un artefacto derivado, no de un modelo original: no introduce cambios arquitectonicos ni de entrenamiento, y su valor depende enteramente de la calidad del modelo base de Mistral AI. La ficha del repositorio registra 0 descargas y 0 likes en el momento de la consulta, y el autor no documenta los idiomas soportados ni resultados de evaluacion.
+No se dispone de informacion sobre idiomas soportados, dataset de entrenamiento ni resultados de benchmarks especificos de esta cuantizacion en la informacion proporcionada; los datos tecnicos del modelo base deben consultarse en la model card oficial de Mistral AI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Mistral) |
-| Parametros totales | 24.096.686.080 (24,10 B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion del repositorio; la model card cita ventanas operativas de 8.192 tokens (GPU/Apple Silicon) y 4.096 tokens (CPU) como limites de despliegue, no como contexto nativo del modelo |
-| Tipos de cuantizacion | Q3_K_M (3,5 bits por peso); el repositorio solo publica este esquema |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (modelo base Mistral-Small-24B-Instruct-2501) |
+| Parametros totales | 23.572.403.200 (23,57B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada (consultar model card del base) |
+| Tipos de cuantizacion | Q4_K_M (unica publicada en este repo) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (tamano de pesos ~13,35 GB) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una conversion a GGUF del modelo mistralai/Mistral-Small-24B-Instruct-2501, un transformer denso de 24,10 mil millones de parametros. Esta publicacion no aporta informacion sobre la arquitectura interna del modelo base (numero de capas, dimension oculta, mecanismo de atencion, uso de GQA o sliding window attention) ni sobre su proceso de entrenamiento: no se documentan el volumen de tokens, la composicion del dataset, ni si hubo etapas de RLHF, DPO o ajuste por instrucciones. Tampoco se detalla el pipeline de cuantizacion mas alla de la mencion al motor run-any-model, que el autor describe como un motor de optimizacion adaptativo al dispositivo.
+Esta publicacion no introduce arquitectura ni entrenamiento propios: es una conversion a GGUF del modelo mistralai/Mistral-Small-24B-Instruct-2501. El modelo base es un transformer denso de 23,57B parametros afinado para seguir instrucciones (Instruct). La model card del autor indica que la cuantizacion se realizo con llama.cpp sobre Apple Silicon (Metal) y que se verifico la conversion autentica de tensores. No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esos datos corresponden a la model card oficial de Mistral AI y no se incluyen aqui.
 
-La unica innovacion tecnica documentada es el propio proceso de cuantizacion Q3_K_M, que segun la model card mantiene el buffer de KV cache en FP16 (800 MB) mientras reduce los pesos a 3,5 bits por parametro, y que acelera las 40 capas del modelo en el backend Metal. El informe de telemetria incluido en la model card compara FP16 frente a Q3_K_M en un host Darwin con 16 GB de memoria, pero no especifica la metodologia de medicion de la "retencion de calidad" del 91,0 %, por lo que esa cifra debe tratarse como una estimacion del autor sin validacion independiente.
+La innovacion tecnica de esta distribucion es unicamente la cuantizacion Q4_K_M, que reduce el peso a aproximadamente 13,35 GB manteniendo una calidad cercana al original en la mayoria de tareas. No hay tecnicas adicionales como decodificacion especulativa o atencion lineal documentadas en esta model card.
 
 ## Capacidades
 
-- Generacion de texto: el modelo base es un modelo de instrucciones orientado a conversacion y generacion de texto; el artefacto conserva esa funcion en formato GGUF.
-- Razonamiento e instrucciones: al derivar de un modelo "Instruct", se espera capacidad de seguir instrucciones y mantener dialogos multi-turno, aunque el repositorio no documenta evaluaciones propias.
-- Codigo y matematicas: no disponible en la informacion proporcionada; no se aportan datos especificos sobre el rendimiento del modelo base en estas tareas.
-- Tool calling / function calling: no disponible; el repositorio no documenta soporte ni plantilla de herramientas.
-- Soporte de agentes y razonamiento multi-paso: no disponible; no se documenta.
-- Capacidades multilingues: no disponible; el campo de idiomas aparece vacio en los metadatos y la model card no los detalla.
-- Capacidades especiales (thinking mode, vision, audio): no disponible; no se documenta ninguna.
-- Ejecucion multiplataforma: la model card documenta compatibilidad con Apple Silicon (Metal), GPUs NVIDIA (CUDA) y CPU x86 con AVX2/AVX-512.
+- Generacion de texto conversacional y seguimiento de instrucciones, heredadas del modelo base Instruct.
+- Razonamiento multi-turno y mantenimiento de contexto en conversaciones (longitud exacta no disponible).
+- Generacion de codigo y tareas de matematicas propias de un modelo de 24B afinado para instrucciones.
+- Soporte de tool calling / function calling: no confirmado en esta model card; depende de la plantilla de chat del modelo base.
+- Capacidades de agente y razonamiento multi-paso: no documentadas especificamente en esta publicacion.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidades especiales (thinking mode, vision, audio): no documentadas en esta model card.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU de consumo: el artefacto cabe en 11,81 GB de VRAM, por lo que puede ejecutarse en tarjetas de 12 GB o mas (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 5070) mediante llama.cpp u Ollama, sin depender de servicios en la nube.
-- Asistentes de texto en portatiles Apple Silicon: con 11,18 GB de memoria unificada y aceleracion Metal en las 40 capas, es viable en equipos M1/M2/M3/M4 con 16 GB, lo que permite un asistente de escritura y resumen completamente offline.
-- Prototipado rapido de aplicaciones conversacionales: el formato GGUF y las instrucciones de la model card para Ollama y llama.cpp permiten levantar un endpoint de chat local en minutos para validar prompts y flujos antes de migrar a infraestructura mayor.
-- Procesamiento por lotes en CPU: con 13,18 GB de RAM libre y soporte AVX2/AVX-512, se puede ejecutar en servidores sin GPU para tareas de generacion de texto no interactivas, aceptando la ventana reducida de 4.096 tokens.
-- Educacion e investigacion en entornos con recursos limitados: sirve para experimentar con un modelo de 24B en laboratorios o aulas donde no hay acceso a A100/H100, a costa de la perdida de calidad asociada a Q3_K_M.
-- Evaluacion comparativa de cuantizaciones: util como referencia para medir el impacto real de Q3_K_M frente a otros esquemas (Q4_K_M, Q5_K_M) sobre el mismo modelo base en tareas concretas del usuario.
+- Despliegue local en estaciones de trabajo con GPU consumer: el GGUF Q4_K_M de ~13,35 GB cabe en GPUs con 16 GB o mas de VRAM, permitiendo ejecutar un modelo de 24B sin infraestructura cloud.
+- Asistente conversacional offline: util para entornos con requisitos de privacidad donde no se puede enviar datos a APIs externas; se ejecuta con Ollama o llama.cpp en local.
+- Prototipado rapido de aplicaciones de texto: la integracion directa con Ollama (`ollama run pranil00/ONIX-Mistral-Small-24B-Instruct-2501-GGUF`) permite levantar un endpoint conversacional en minutos para pruebas de producto.
+- Generacion de codigo en entornos de desarrollo locales: un modelo Instruct de 24B puede asistir en autocompletado y explicacion de codigo dentro de IDE o scripts, sin conexion.
+- Procesamiento por lotes de texto en equipos Apple Silicon: la cuantizacion se realizo en Metal y el formato GGUF aprovecha la memoria unificada de los Mac para inferencia.
+- Educacion e investigacion: permite estudiar el comportamiento de un modelo de 24B cuantizado en hardware asequible, comparando calidad frente a versiones sin cuantizar.
+- Chatbots de soporte en entornos air-gapped: al ser un GGUF local con licencia Apache 2.0, se puede integrar en sistemas sin acceso a Internet.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye unicamente una matriz de telemetria interna del motor run-any-model, que no constituye una evaluacion de calidad del modelo:
-
-| Metrica | FP16 (base) | Q3_K_M (artefacto) | Variacion |
-|---|---|---|---|
-| Precision de bits | 16,0 bits/param | 3,5 bits/param | -78,1 % |
-| Tamano de pesos | 47,13 GB | 10,31 GB | -78,1 % |
-| Buffer KV cache | 800 MB (FP16) | 800 MB (FP16) | sin cambio |
-| RAM residente total | 48,00 GB | 11,18 GB | -76,7 % |
-| Calidad estimada | 100,0 % (base) | 91,0 % retenida | -9,0 % |
-| Capas aceleradas | 0 % | 40/40 | optimo |
-
-No se aportan datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion estandar, ni latencia ni throughput medidos de forma reproducible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 11,81 GB de VRAM dedicada en GPUs NVIDIA (series RTX 30/40/50), segun la model card.
-- Memoria unificada en Apple Silicon: 11,18 GB (M1/M2/M3/M4/M5), con aceleracion Metal en las 40 capas.
-- CPU: 13,18 GB de RAM libre, con soporte AVX2/AVX-512.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas de VRAM; en tarjetas de 8 GB no cabe con la ventana de contexto documentada.
-- Opciones de despliegue: llama.cpp (llama-cli con -ngl 99 -cnv), Ollama (mediante Modelfile), run-any-model CLI, LM Studio, Jan y Text-Generation-WebUI.
-- Contexto operativo: 8.192 tokens en GPU y Apple Silicon; 4.096 tokens en CPU.
-- Latencia y throughput: no disponibles; la model card no publica mediciones reproducibles de tokens por segundo.
+- VRAM estimada para inferencia: aproximadamente 13,35 GB solo para los pesos en Q4_K_M; con overhead de contexto y KV cache, se recomienda 16 GB o mas de VRAM para contexto moderado.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB, justo), A100 40/80 GB, H100; en Apple Silicon, equipos con 24 GB o mas de memoria unificada.
+- Cabe en GPU consumer: si, en RTX 4090 y en modelos con 16 GB o mas (con contexto limitado); en GPUs de 12 GB no cabe en Q4_K_M sin offloading a RAM.
+- Opciones de despliegue: llama.cpp (llama-cli), Ollama, y cualquier runtime compatible con GGUF (koboldcpp, LM Studio, etc.). vLLM y TGI no consumen GGUF de forma nativa.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ONIX-Mistral-Small-24B-Instruct-2501-GGUF (Q3_K_M) | 24,10 B | no disponible (operativo 8.192/4.096) | GGUF | Apache 2.0 | Hugging Face, 0 descargas |
-| mistralai/Mistral-Small-24B-Instruct-2501 (FP16) | 24,10 B | no disponible en esta ficha | safetensors | Apache 2.0 | Hugging Face (modelo base) |
-| Otras cuantizaciones GGUF del mismo modelo base (Q4_K_M, Q5_K_M) | 24,10 B | no disponible | GGUF | Apache 2.0 | no disponible en la informacion proporcionada |
+| ONIX-Mistral-Small-24B-Instruct-2501-GGUF (esta ficha) | 23,57B | No disponible | GGUF Q4_K_M | Apache 2.0 | Hugging Face |
+| mistralai/Mistral-Small-24B-Instruct-2501 (original) | 23,57B | No disponible | safetensors | Apache 2.0 | Hugging Face |
+| Mistral-Small-24B-Instruct-2501 en otros GGUF comunitarios | 23,57B | No disponible | GGUF (varias cuantizaciones) | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada; la unica comparacion documentada es la de tamano y memoria de la tabla de telemetria (47,13 GB FP16 frente a 10,31 GB Q3_K_M).
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Perdida de calidad por cuantizacion: Q3_K_M es un esquema agresivo (3,5 bits por peso); el autor estima una retencion del 91,0 %, sin metodologia publicada, por lo que la degradacion real en tareas de razonamiento, codigo o matematicas puede ser mayor.
-- Riesgo de alucinacion: inherente al modelo base; la cuantizacion puede amplificarlo en tareas que requieren precision numerica o factual.
-- Idiomas no documentados: el campo de idiomas esta vacio y la model card no especifica cobertura linguistica; no se puede asumir un rendimiento uniforme en castellano.
-- Contexto operativo limitado: las ventanas de 8.192 y 4.096 tokens son limites de despliegue documentados, no el contexto nativo del modelo base, que no se especifica.
-- Licencia: Apache 2.0 permite uso comercial, pero el artefacto se distribuye "AS IS" y el autor declina toda responsabilidad sobre los resultados de inferencia; el implementador debe auditar las salidas.
-- Madurez del artefacto: 0 descargas y 0 likes, creado y actualizado el mismo dia (25 de noviembre de 2026), sin validacion comunitaria ni evaluaciones independientes.
-- Dependencia de terceros: la calidad final depende del modelo base de Mistral AI y del pipeline de cuantizacion run-any-model, no verificados en esta ficha.
-- Ausencia de soporte documentado de tool calling, agentes o modo thinking: no se debe asumir su disponibilidad en produccion sin pruebas propias.
+- La cuantizacion Q4_K_M introduce perdida de precision respecto al modelo original; puede degradar tareas sensibles como matematicas complejas o generacion de codigo de alta precision.
+- Riesgo de alucinacion inherente al modelo base; no se ha documentado ninguna mitigacion adicional en esta publicacion.
+- No se especifican idiomas soportados; el rendimiento multilingue depende del modelo base y no esta verificado en esta cuantizacion.
+- Longitud de contexto no confirmada en esta model card; conviene consultar la del modelo base antes de usarla en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos del modelo base de Mistral AI.
+- Repositorio con muy pocas descargas (384) y sin likes; no hay evidencia de validacion por parte de la comunidad mas alla de la verificacion de conversion indicada por el autor.
+- El autor no es Mistral AI; se trata de una publicacion de terceros, por lo que la trazabilidad y el soporte son limitados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/pranil00/ONIX-Mistral-Small-24B-Instruct-2501-GGUF
 - Modelo base: https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501
-- Organizacion ONIX: https://huggingface.co/ONIX
-- Motor de cuantizacion run-any-model: https://github.com/PranilShah-08/run-any-model

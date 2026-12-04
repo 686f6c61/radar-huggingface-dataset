@@ -47,6 +47,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "IFBench",
+      "metric": "Prompt-level strict accuracy (0-shot, rule)",
+      "value": 71.33
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFBench",
+      "metric": "Prompt-level loose accuracy (0-shot, rule)",
+      "value": 76
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "GPQA-Diamond",
+      "metric": "Accuracy (0-shot, rule)",
+      "value": 87.88
+    },
+    {
+      "task": "Image Text to Text",
+      "dataset": "MMMU-Pro (standard, 10 options)",
+      "metric": "Accuracy (0-shot, rule)",
+      "value": 75.66
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "OpenAI MRCR (8-needle, 262K-524K)",
+      "metric": "Overall MRCR score (8-needle, 262K-524K)",
+      "value": 51.52
+    }
+  ],
   "sources": []
 }

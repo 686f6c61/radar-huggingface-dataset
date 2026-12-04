@@ -2,96 +2,92 @@
 
 ## Resumen
 
-GLiFormer-0.4B-v1.5-FP16-CoreAI es un port del modelo `knowledgator/gliformer-0.4b-v1.5` al formato Core AI de Apple, empaquetado en FP16 para su ejecución on-device en iOS 27+ y macOS 27+. El modelo original, desarrollado por Knowledgator, es un encoder DeBERTa-v3-large de aproximadamente 0,4 mil millones de parámetros con cabezas de tarea ligeras que unifican extracción de entidades, clasificación de texto, extracción de relaciones, estructuración de registros, cálculo de campos, edición de texto y generación de embeddings en un único checkpoint.
+GLiFormer 0.4B v1.5 en formato Core AI es una adaptación del modelo original de Knowledgator para su ejecución local en dispositivos Apple (iOS 27+ y macOS 27+). El modelo base es un encoder DeBERTa-v3-large de aproximadamente 400 millones de parámetros con cabezas de tarea ligeras que cubren extracción de entidades, clasificación de texto, extracción de relaciones, estructuración de registros, cálculo de campos derivados, edición de texto y generación de embeddings. Esta variante concreta, publicada por el usuario smdesai, exporta los pesos en FP16 al formato `.aimodel` de Core AI, manteniendo los pesos aprendidos sin cambios salvo el casteo a FP16.
 
-La relevancia de esta variante concreta es su orientación a inferencia local en dispositivos Apple: el autor (smdesai) ha reescrito la estructura del grafo para Core AI, troceando el encoder en segmentos de 128 tokens y separando las partes dependientes de datos (gathering de palabras, codificación de etiquetas y esquemas, selección de spans, decodificación) para que el host ejecute la lógica entre funciones de forma fija. El resultado son assets de 1,67 GB para el grafo principal, assets auxiliares sin pesos para la atención por longitud de secuencia y un BiLSTM de palabras en FP32 para CPU.
+La relevancia de esta ficha radica en que demuestra un patrón de despliegue on-device para tareas de NLP estructurado sin depender de la nube: un único modelo cubre 42 funciones que comparten un mismo conjunto de pesos, con el encoder segmentado en trozos de 128 tokens y una función de atención específica por longitud de secuencia. El resultado es un paquete de 3,4 GB que incluye el asset principal de 1,66 GB, doce assets de atención sin pesos, un BiLSTM de palabras para CPU y los ficheros de tokenización y configuración.
 
-El modelo está pensado para pipelines de extracción estructurada y procesamiento de lenguaje natural en inglés sobre dispositivo, sin depender de la nube. La licencia es Apache 2.0 y el checkpoint base también lo es, lo que facilita su uso comercial. No se han publicado resultados de benchmarks en la información disponible, y el repositorio no registra descargas ni interacciones en el momento de redactar esta ficha.
+El modelo está licenciado bajo Apache 2.0 y solo soporta inglés. Su pipeline declarado es `token-classification`, aunque en la práctica abarca varias tareas de extracción estructurada. No se trata de un modelo generativo: es un encoder discriminativo con cabezas especializadas, por lo que su uso previsto es la extracción y clasificación, no la conversación ni la generación libre de texto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | DeBERTa-v3-large (encoder transformer con atención disentangled y posiciones relativas) + cabezas de tarea ligeras + BiLSTM de palabras |
-| Parametros totales | aproximadamente 0,4 mil millones (303M en las capas del encoder segun la model card) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | hasta 4096 tokens (segmentacion en chunks de 128 tokens, padding al siguiente multiplo de 128) |
-| Tipos de cuantizacion | FP16 (variante de referencia); existe una variante H8 con cabezas de tarea en int8 (`smdesai/GLiFormer-0.4B-v1.5-H8-CoreAI`) |
-| Idiomas soportados | ingles (`en`) |
+| Arquitectura | DeBERTa-v3-large (encoder) con cabezas de tarea ligeras; exportado a Core AI con encoder segmentado en trozos de 128 tokens y atención por longitud |
+| Parámetros totales | Aproximadamente 0,4B (303M en pesos de capas del encoder según la model card) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 4096 tokens (longitudes de atención disponibles: 128, 256, 384, 512, 768, 1024, 1536, 2048, 2560, 3072, 3584 y 4096) |
+| Tipos de cuantización | FP16 (esta variante); existe una variante con cabezas de tarea en int8 (`smdesai/GLiFormer-0.4B-v1.5-H8-CoreAI`) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | assets Core AI (`.aimodel`), tokenizer SentencePiece Unigram con vocabulario de 128k, `gliner_config.json`, `functions.json`; no se distribuyen safetensors ni GGUF en este repositorio |
+| Formato de pesos | `.aimodel` (Core AI), FP16; tokenizer en JSON (SentencePiece Unigram, vocabulario de 128k más tokens de tarea); BiLSTM en FP32 para CPU |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un encoder DeBERTa-v3-large con atención disentangled y codificación de posiciones relativas, sobre el que Knowledgator añade cabezas de tarea específicas para NER (flat y anidado, con grupos de etiquetas y prompts de tarea), clasificación monoetiqueta y multietiqueta, extracción conjunta de entidades y relaciones, estructuración de registros con campos de texto, clase, enum, objetos anidados y listas, campos calculados (`$calculate`), edición de texto y embeddings. Un BiLSTM a nivel de palabra procesa la secuencia de palabras para las cabezas que operan sobre palabras en lugar de tokens.
+El modelo base es un encoder DeBERTa-v3-large con atención desenredada (disentangled self-attention) y cabezas de tarea especializadas que comparten los pesos del encoder. La exportación a Core AI reescribe únicamente la estructura del grafo: buckets de posición relativa constantes, desplazamiento relativo sin gather, SDPA fusionada, proyecciones QKV fusionadas y proyecciones de clave/query relativas plegadas y preescaladas en tablas constantes. El encoder se reagrupa en segmentos de 128 tokens (`seg_0` a `seg_24`) para que los pesos se almacenen una sola vez y sirvan a cualquier longitud de texto, mientras que la atención se ejecuta sobre la fila completa mediante funciones `mix_<L>` sin pesos, una por longitud disponible.
 
-El export a Core AI no modifica los pesos aprendidos salvo el cast a FP16; solo reescribe la estructura del grafo. Entre los cambios documentados: buckets constantes de posición relativa en la atención de DeBERTa (la ruta de log-buckets en coma flotante produce índices incorrectos en grafos convertidos), un desplazamiento relativo sin gather, SDPA fusionada, proyecciones key/query de posición relativa plegadas en tablas constantes, encoder reagrupado en segmentos de 128 tokens para almacenar los pesos una sola vez, BiLSTM de palabras desenrollado en pasos de 32 palabras con estado acarreado y sustitución de helpers que ramifican según valores de tensor por código de forma fija bajo precondiciones garantizadas por el host. El export se realizó con coreai-torch 0.4.3, coreai-core 1.0.0b3, Torch 2.9.0 y Transformers 5.12.1, a partir del checkpoint en la revisión `f76390db3cc8b7c7ee990f2f67bb97384b2f90d5` y del código upstream en el commit `e63a2c5`.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada.
+El BiLSTM de palabras se despliega en un paso de 32 palabras con estado arrastrado, ya que no existe una bajada de LSTM en el compilador. Las funciones auxiliares del modelo original que ramifican según valores de tensor se sustituyen por código de forma fija bajo precondiciones garantizadas por el host. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO; la model card proporcionada no incluye esos datos.
 
 ## Capacidades
 
-- Extracción de entidades nombradas (NER) planas y anidadas, con soporte de grupos de etiquetas y prompts de tarea.
-- Clasificación de texto monoetiqueta y multietiqueta, con varios grupos de etiquetas en una misma pasada.
-- Extracción conjunta de entidades y relaciones (relation extraction) con hasta 16 tipos de relación y hasta 256 pares de entidades por llamada.
-- Estructuración de registros: campos de texto, clase y enum, objetos anidados y listas, números, fechas y horas interpretados como valores.
-- Campos calculados mediante `$calculate` (sumas, diferencias y ratios sobre números presentes en el texto).
-- Edición de texto: corrección ortográfica, gramática y reescrituras guiadas por instrucción.
-- Generación de embeddings de texto (`embed_t<T>`).
+- Extracción de entidades nombradas, planas o anidadas, con grupos de etiquetas y prompts de tarea.
+- Clasificación de texto de una y varias etiquetas, con varios grupos de etiquetas.
+- Extracción conjunta de entidades y relaciones (hasta 256 pares de entidades × 16 tipos de relación).
+- Estructuración de registros: campos de texto, clase y enumerado, objetos anidados y listas, números, fechas y horas leídas como valores.
+- Cálculo de campos derivados mediante `$calculate` (sumas, diferencias y ratios sobre números presentes en el texto).
+- Edición de texto: ortografía, gramática y reescrituras guiadas por instrucción.
+- Generación de embeddings de texto (feature extraction).
 - Ejecución de varias tareas en una sola pasada.
-- Inferencia on-device en iOS 27+ y macOS 27+ mediante Core AI, con assets separados para GPU (FP16) y CPU (BiLSTM en FP32).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito (thinking mode).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; es un encoder discriminativo, no un modelo generativo.
+- Capacidad multilingüe: no disponible (solo inglés).
+- Capacidades especiales: despliegue on-device en Apple Core AI; sin modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Extracción de entidades en documentos escaneados o formularios en el dispositivo: el modelo puede procesar texto en inglés de hasta 4096 tokens y devolver entidades planas o anidadas con grupos de etiquetas configurables, sin enviar datos a la nube, lo que resulta adecuado para aplicaciones de privacidad en iOS y macOS.
-- Clasificación de correos o tickets en apps nativas: con clasificación monoetiqueta y multietiqueta y varios grupos de etiquetas en una pasada, se puede etiquetar contenido localmente en el dispositivo y reducir la latencia frente a una llamada de red.
-- Estructuración de registros a partir de texto libre: el modelo puede rellenar campos de texto, clase, enum, objetos anidados y listas, además de leer números, fechas y horas como valores, lo que encaja en la digitalización de facturas, partes o fichas clínicas en inglés.
-- Extracción de relaciones en bases de conocimiento locales: con hasta 16 tipos de relación y 256 pares de entidades por llamada, se pueden construir grafos de entidades y relaciones en aplicaciones de análisis documental on-device.
-- Cálculo de campos derivados: la función `$calculate` permite sumar, restar o calcular ratios sobre números presentes en el texto, útil para totales de facturas o métricas en informes sin post-procesado externo.
-- Corrección y reescritura de texto en editores: las cabezas de edición (`editops`, `editcontent`) permiten corregir ortografía y gramática o aplicar reescrituras guiadas por instrucción en un editor de texto nativo, con el modelo ejecutándose localmente.
-- Búsqueda semántica local: los embeddings de texto (`embed_t<T>`) permiten indexar y recuperar documentos en el dispositivo sin depender de servicios externos.
-- Preprocesado de pipelines NLP en el edge: al combinar NER, clasificación, relaciones y estructuración en una sola pasada, se puede reducir el número de modelos desplegados en una app.
+- Extracción de entidades en aplicaciones iOS: el asset FP16 puede integrarse en una app nativa para reconocer entidades en notas o correos del usuario sin enviar datos a la nube, gracias a su tamaño de 1,66 GB y a la atención por longitud que cubre textos de hasta 4096 tokens.
+- Clasificación de documentos en macOS: un único modelo con la función `cls` permite etiquetar correos, tickets o informes con hasta 64 etiquetas, ejecutándose localmente y sin coste de inferencia por petición.
+- Estructuración de registros a partir de texto libre: la función `records_w4096` extrae campos de esquema (hasta 32 campos) con objetos anidados y listas, útil para convertir facturas o formularios en JSON estructurado.
+- Extracción de relaciones en pipelines de conocimiento: `relspan` y `relpair` permiten construir grafos de entidades y relaciones (hasta 16 tipos) a partir de párrafos, con procesamiento local en dispositivos Apple.
+- Cálculo de campos derivados: `calcq_w4096`, `calcscore_w128` y `calcp_w<W>` permiten sumar, restar o calcular ratios sobre números del texto, por ejemplo para totales de gastos en una app de finanzas personales.
+- Corrección y edición de texto: las funciones de edición permiten corregir ortografía y gramática o aplicar reescrituras guiadas por instrucción en un editor de texto on-device.
+- Generación de embeddings para búsqueda semántica: la función de embeddings permite indexar documentos localmente en macOS para búsqueda por similitud sin conexión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el asset principal de GPU ocupa 1,67 GB en FP16, a lo que hay que sumar los assets auxiliares (mix de atención de 8 a 80 KB por longitud, BiLSTM de 25 MB en CPU) y el estado de ejecución del host.
-- GPU recomendadas: no se especifican modelos concretos; el destino es Core AI en dispositivos Apple con iOS 27+ y macOS 27+, por lo que la inferencia se realiza sobre la GPU integrada de los chips Apple compatibles.
-- Compatibilidad con GPU de consumo: no se documenta soporte para GPUs NVIDIA (A100, H100, RTX 4090) ni para otros backends; el formato `.aimodel` es específico de Core AI.
-- Opciones de despliegue: Core AI (coreai-torch 0.4.3, coreai-core 1.0.0b3) con Torch 2.9.0 y Transformers 5.12.1 para el export; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el asset principal FP16 ocupa 1,66 GB; el repositorio completo son 3,4 GB. Al ejecutarse en Core AI sobre Apple Silicon, la memoria unificada del dispositivo aloja los pesos, por lo que se recomienda al menos 4 GB de memoria disponible.
+- GPU recomendadas: hardware Apple con soporte de Core AI (iOS 27+ y macOS 27+), es decir, chips de la familia Apple Silicon (M-series y A-series compatibles).
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon; no está pensado para GPU NVIDIA.
+- Opciones de despliegue: Core AI (coreai-torch 0.4.3, coreai-core 1.0.0b3, Torch 2.9.0, Transformers 5.12.1); el BiLSTM se ejecuta en CPU (asset de 25 MB en FP32); los assets `mix_<L>` son sin pesos y ocupan entre 20 y 80 KB cada uno.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tareas | Licencia | Formato / despliegue |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| GLiFormer-0.4B-v1.5-FP16-CoreAI (este) | ~0,4B | hasta 4096 tokens | NER, clasificacion, relaciones, registros, calculo, edicion, embeddings | Apache 2.0 | Core AI (`.aimodel`), on-device Apple |
-| knowledgator/gliformer-0.4b-v1.5 | ~0,4B | no disponible en la informacion | Las mismas tareas | Apache 2.0 | Checkpoint original (Transformers) |
-| smdesai/GLiFormer-0.4B-v1.5-H8-CoreAI | ~0,4B | hasta 4096 tokens | Las mismas tareas, cabezas en int8 | Apache 2.0 | Core AI, on-device Apple |
-| GLiNER (familia, modelos comparables de extraccion de entidades) | variable | no disponible | NER zero-shot | variable segun checkpoint | Transformers, ONNX, etc. |
+| GLiFormer 0.4B v1.5 Core AI FP16 (este) | ~0,4B | Hasta 4096 | Apache 2.0 | Hugging Face, formato `.aimodel` | On-device Apple, FP16, 42 funciones |
+| GLiFormer 0.4B v1.5 H8 Core AI | ~0,4B | Hasta 4096 | Apache 2.0 | Hugging Face | Variante con cabezas int8, menor tamaño |
+| knowledgator/gliformer-0.4b-v1.5 (base) | ~0,4B | No disponible | Apache 2.0 | Hugging Face | Modelo original en formato Transformers |
 
-La comparativa se limita a variantes del mismo modelo base y a la familia GLiNER, ya que no se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la información proporcionada.
+No se dispone de datos de rendimiento comparado con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés (`en`); no se documenta cobertura multilingüe.
-- Es un encoder con cabezas de tarea, no un modelo generativo general: no se documenta soporte de tool calling, agentes ni razonamiento multi-paso.
-- Riesgo de alucinación en tareas de estructuración y cálculo: los campos calculados y las lecturas de números, fechas y horas pueden producir valores incorrectos si el texto de entrada es ambiguo.
-- La longitud de contexto está limitada a 4096 tokens y el encoder se trocea en segmentos de 128 tokens con padding al siguiente múltiplo, lo que puede introducir ineficiencias en secuencias cortas.
-- El formato `.aimodel` es específico de Core AI y requiere iOS 27+ o macOS 27+; no es portable a otros runtimes sin reconversión.
-- El export sustituye helpers que ramifican según valores de tensor por código de forma fija bajo precondiciones que garantiza el host; un uso fuera de esas precondiciones puede producir resultados incorrectos.
-- No se han publicado benchmarks ni métricas de calidad en la información disponible, por lo que la evaluación en producción debe hacerse con un conjunto propio.
-- Aunque la licencia es Apache 2.0, conviene revisar los términos del checkpoint base y del código upstream para usos comerciales concretos.
-- El repositorio no registra descargas ni interacciones, lo que limita la evidencia de uso en producción.
+- Solo soporta inglés; no hay capacidades multilingües.
+- Es un encoder discriminativo: no genera texto libre, no soporta tool calling ni razonamiento multi-paso.
+- Riesgo de alucinación en las tareas de estructuración y cálculo: los campos derivados y las lecturas de números, fechas y horas pueden producir valores incorrectos si el texto de entrada es ambiguo.
+- Los sesgos conocidos del modelo base no se detallan en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia y la atribución a Knowledgator.
+- Requiere iOS 27+ o macOS 27+ y hardware Apple compatible con Core AI; no es desplegable en otras plataformas sin reexportación.
+- El export depende de versiones concretas de coreai-torch, coreai-core, Torch y Transformers; cambios de versión pueden alterar el grafo.
+- El modelo base se encuentra en la revisión `f76390db3cc8b7c7ee990f2f67bb97384b2f90d5` y el código upstream en el commit `e63a2c5`; no se garantiza compatibilidad con revisiones posteriores.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/smdesai/GLiFormer-0.4B-v1.5-FP16-CoreAI
 - Modelo base: https://huggingface.co/knowledgator/gliformer-0.4b-v1.5
 - Variante int8: https://huggingface.co/smdesai/GLiFormer-0.4B-v1.5-H8-CoreAI
-- Repositorio upstream de GLiFormer: https://github.com/Knowledgator/GLiFormer
+- Repositorio de código upstream: https://github.com/Knowledgator/GLiFormer
 - Web de Knowledgator: https://knowledgator.com

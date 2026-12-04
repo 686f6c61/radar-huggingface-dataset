@@ -2,109 +2,102 @@
 
 ## Resumen
 
-Ministral 3 3B Instruct 2512 GGUF es una compilación en formato GGUF del modelo multimodal Ministral 3 3B Instruct 2512 desarrollado por Mistral AI, publicada por el usuario moonbox-dev para su uso con llama.cpp en dispositivos locales (Metal, CUDA, Vulkan y CPU). El modelo base es el miembro más pequeño de la familia Ministral 3, un modelo de lenguaje de aproximadamente 3.429 millones de parámetros con capacidades de visión, post-entrenado para instrucciones y orientado a despliegues en el borde (edge).
+Ministral 3 3B Instruct 2512 GGUF es una compilación en formato GGUF del modelo multimodal Ministral 3 3B Instruct 2512, desarrollado originalmente por Mistral AI y cuantizado por el usuario moonbox-dev para su uso con llama.cpp en hardware de consumo. El modelo base combina un decodificador de lenguaje de aproximadamente 3.430 millones de parámetros con el codificador visual Pixtral, lo que le permite procesar entradas de imagen y texto (pipeline image-text-to-text) y generar respuestas conversacionales.
 
-El repositorio ofrece múltiples precisiones de cuantización (F16, Q8_0, Q6_K, Q5_K_M y Q4_K_M) junto con un archivo `mmproj` que contiene el codificador de visión Pixtral y su proyector, compartido por todas las precisiones. Esto permite elegir el equilibrio entre calidad y consumo de memoria según el hardware disponible, desde GPUs de consumo hasta CPU.
+La relevancia de esta ficha radica en que ofrece una vía práctica para ejecutar un modelo multimodal de Mistral en GPU de gama media y en CPU, con precisiones que van desde F16 hasta Q4_K_M. El repositorio incluye un archivo `mmproj` separado que contiene el codificador de visión, compartido por todas las precisiones, lo que simplifica el despliegue de la capacidad de imagen.
 
-La relevancia actual de esta publicación radica en que facilita el despliegue local de un modelo multimodal compacto con licencia Apache 2.0, con métricas de fidelidad respecto al original BF16 documentadas por el autor de la cuantización (divergencia KL y coincidencia del token más probable). El modelo responde directamente, sin modo de razonamiento (thinking), lo que simplifica su integración en aplicaciones conversacionales.
+El modelo está pensado para inferencia en dispositivo (on-device) con soporte para Metal, CUDA, Vulkan y CPU, y se distribuye bajo licencia Apache 2.0. No es un modelo de razonamiento con modo thinking: responde directamente como modelo instruct.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (modelo de lenguaje Ministral 3 con codificador de visión Pixtral); detalles internos de capas y atención no disponibles |
+| Arquitectura | Transformer multimodal (decodificador de lenguaje + codificador visual Pixtral con proyector) |
 | Parametros totales | 3.429.006.336 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M (importance matrix), Q4_K_M (importance matrix, marcada experimental) |
-| Idiomas soportados | no disponibles |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | F16, BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M (esta ultima marcada como experimental) |
+| Idiomas soportados | No disponible (los prompts de evaluacion incluyen ingles y chino) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con archivo `mmproj` separado para visión) |
+| Formato de pesos | GGUF (con archivo `mmproj` separado para el codificador visual) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal de la familia Ministral 3, en su variante de 3B parámetros. La parte de lenguaje se distribuye en los archivos GGUF de cada precisión, mientras que el codificador de visión Pixtral y su proyector se alojan en el archivo `mmproj-ministral-3-3b-instruct-F16.gguf` (840,3 MB), compartido por todas las precisiones y necesario únicamente para entrada de imágenes. El modelo es la versión instruct post-entrenada, ajustada para tareas de instrucción y conversación, y responde de forma directa sin modo de razonamiento.
+El modelo base es un transformer multimodal que empareja un modelo de lenguaje Ministral 3 3B con un codificador de visión Pixtral y su proyector, lo que habilita la entrada de imágenes junto con texto. La compilación GGUF separa el decodificador de lenguaje (archivo principal) del codificador visual y su proyector (archivo `mmproj-ministral-3-3b-instruct-F16.gguf`, 840,3 MB), que es común a todas las precisiones y solo se necesita para entrada de imagen.
 
-Las cuantizaciones se generaron a partir del checkpoint BF16 en la revisión `b6d637bef2` con llama.cpp `b12621`: `convert_hf_to_gguf.py` produjo el archivo BF16 y el `mmproj`, y `llama-quantize` generó las demás precisiones con sus mezclas estándar. Q5_K_M y Q4_K_M se cuantizaron con importance matrix calculada sobre 200 x 512 tokens de WikiText-2 train con el archivo Q8_0; Q6_K se generó sin matriz porque con ella una respuesta en chino empeoraba notablemente (KL 0,21 en esa respuesta, 0,0155 global). El autor verificó que los 458 tensores del checkpoint original aparecen con los mismos valores en el archivo BF16 y en el `mmproj`, y aplicó un parche de una línea al conversor para incluir la fila de embedding del token `[IMG_BREAK]`, necesaria para llama.cpp. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las técnicas de alineación (RLHF/DPO) empleadas en el modelo base.
+La cuantizacion se realizó a partir del checkpoint BF16 en la revisión `b6d637bef2` con llama.cpp `b12621`. Las precisiones Q6_K, Q5_K_M y Q4_K_M se generaron con importance matrix calculada sobre 200 x 512 tokens de WikiText-2 train con el archivo Q8_0. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada. La model card indica que el modelo responde directamente, sin modo thinking.
 
 ## Capacidades
 
-- Generación de texto conversacional e instrucciones: el modelo es la variante instruct y responde directamente, sin modo de pensamiento.
-- Comprensión de imágenes (image-text-to-text): mediante el archivo `mmproj` con el codificador Pixtral, admite entradas de imagen junto con texto.
-- Razonamiento y matemáticas: capacidades propias de un modelo de lenguaje de 3B, sin datos de benchmarks disponibles en la información.
-- Generación de código: no se documenta explícitamente en la información disponible.
+- Generación de texto conversacional en modo instruct, sin modo thinking.
+- Comprensión de imágenes (image-text-to-text) mediante el codificador Pixtral y el archivo `mmproj`.
+- Conversaciones multi-turno a través de la API compatible con `/v1/chat/completions` de llama.cpp.
+- Entrada de imágenes mediante partes `image_url` en la petición de chat.
+- Soporte de despliegue en Metal, CUDA, Vulkan y CPU a través de llama.cpp.
+- Capacidades multilingües: no disponibles de forma explícita; los prompts de evaluación incluyen inglés y chino.
 - Tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles; el benchmark del autor incluye prompts en inglés y chino, lo que sugiere cierto soporte para ambos, pero no se detalla la cobertura de idiomas.
-- Capacidad especial: entrada multimodal de imagen y texto; sin audio ni modo thinking documentados.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede gestionar diálogos multi-turno en un equipo de escritorio o portátil mediante llama.cpp, con la precisión Q4_K_M (2,15 GB) o Q5_K_M (2,47 GB) para ajustarse a la memoria disponible.
-- Descripción y análisis de imágenes en el borde: usando el archivo `mmproj` junto con cualquier precisión, se pueden enviar imágenes a través de `image_url` en `/v1/chat/completions` para tareas como accesibilidad (descripción de fotos), moderación visual o extracción de información de capturas.
-- Prototipado rápido de aplicaciones multimodales: el servidor `llama-server` expone una API compatible con OpenAI, lo que permite integrar el modelo en aplicaciones existentes sin infraestructura en la nube.
-- Procesamiento de documentos con imágenes en local: combinación de OCR previo y comprensión visual para clasificar o resumir documentos escaneados en entornos con requisitos de privacidad.
-- Despliegue en dispositivos con recursos limitados: la precisión Q4_K_M (2,15 GB) permite ejecutar el modelo en GPUs de consumo con 4-6 GB de VRAM o incluso en CPU, adecuado para aplicaciones de escritorio o IoT con capacidad de cómputo moderada.
-- Evaluación y experimentación con cuantizaciones: el repositorio incluye métricas de fidelidad (KL y coincidencia de token) por precisión, lo que facilita comparar el impacto de la cuantización en la calidad antes de elegir un archivo para producción.
-- Chat multimodal sin conexión: al no requerir servicios externos, encaja en escenarios de campo, entornos air-gapped o aplicaciones donde la latencia de red es crítica.
+- Asistente conversacional en dispositivo: el modelo puede gestionar diálogos multi-turno en local con llama.cpp, lo que es adecuado para aplicaciones de privacidad donde los datos no deben salir del dispositivo.
+- Descripción y análisis de imágenes: usando el archivo `mmproj` y partes `image_url`, el modelo puede describir fotos o extraer información de imágenes en flujos de accesibilidad o catalogación.
+- Prototipado rápido de aplicaciones multimodales: al ser un GGUF de 2-3 GB en cuantizaciones Q5/Q6, permite iterar en portátiles con GPU de gama media sin infraestructura en la nube.
+- Despliegue en CPU o GPU integrada: las cuantizaciones Q4_K_M y Q5_K_M caben en memoria de sistemas sin GPU dedicada, lo que habilita asistentes locales en equipos modestos.
+- Evaluación de cuantizaciones en pipelines de investigación: el repositorio incluye métricas de divergencia KL y coincidencia de token top, útil para estudiar el impacto de la cuantización en modelos multimodales.
+- Chat con soporte de imagen en servidores locales: mediante `llama-server` se puede exponer un endpoint compatible con la API de OpenAI para integrarlo en aplicaciones existentes.
+- Filtrado y moderación de contenido visual en local: el modelo puede procesar imágenes y texto en una sola pasada para tareas de clasificación o descripción en entornos con requisitos de soberanía de datos.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de fidelidad de cada cuantización respecto al archivo BF16, medidas con 12 prompts cortos (8 en inglés, 4 en chino) en la plantilla de chat del modelo, con generación greedy de hasta 64 tokens (636 en total) y evaluación teacher-forced sobre CUDA (RTX 3080 Laptop). No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+La model card proporciona métricas de fidelidad de cuantización respecto al archivo BF16, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K, etc.).
 
-| Precision | Tamano | Pesos respecto a BF16 | KL divergence | Coincidencia token top-1 | Estado |
-|---|---|---|---|---|---|
-| F16 | 6,87 GB | idénticos | 0,00001 | 99,8 % | Pasa |
-| Q8_0 | 3,65 GB | 0,54 % | 0,0008 | 98,7 % | Pasa |
-| Q6_K | 2,82 GB | 1,81 % | 0,0042 | 97,6 % | Pasa |
-| Q5_K_M | 2,47 GB | 3,15 % | 0,0097 | 95,4 % | Pasa (al límite) |
-| Q4_K_M | 2,15 GB | 5,88 % | 0,0380 | 94,8 % | Experimental |
+| Precision | Tamano | Peso respecto a BF16 | KL chat | Coincidencia token top |
+|---|---|---|---|---|
+| F16 | 6,87 GB | 0 % (iguales) | 0,00001 | 99,8 % |
+| BF16 | 6,87 GB | referencia | — | — |
+| Q8_0 | 3,65 GB | 0,54 % | 0,0009 | 98,7 % |
+| Q6_K | 2,82 GB | 1,78 % | 0,0036 | 97,5 % |
+| Q5_K_M | 2,47 GB | 3,15 % | 0,0099 | 95,8 % |
+| Q4_K_M | 2,15 GB | 5,88 % | 0,0332 (experimental) | 94,8 % |
 
-El criterio de aprobación del autor es KL <= 0,01 nats y coincidencia del token top-1 >= 90 %. Q5_K_M pasa por poco margen (0,0097), mientras que Q4_K_M se marca como experimental por superar el umbral de KL (0,0380). La ruta de imagen se verificó manualmente: con el `mmproj`, Q4_K_M describe correctamente una foto de prueba.
+El criterio de aprobación del laboratorio es KL <= 0,01 nats y coincidencia de token top >= 90 %. F16, Q8_0, Q6_K y Q5_K_M lo cumplen; Q4_K_M se marca como experimental por superar el umbral de KL.
+
+No se han publicado resultados de benchmarks de tareas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,2-2,5 GB para Q4_K_M (2,15 GB de pesos más overhead), 2,5-2,8 GB para Q5_K_M, 2,9-3,2 GB para Q6_K, 3,7-4,0 GB para Q8_0 y 6,9-7,5 GB para F16. El archivo `mmproj` añade 840,3 MB cuando se usa entrada de imagen.
-- GPU recomendadas: el autor validó las cuantizaciones en una RTX 3080 Laptop (CUDA). Cualquier GPU con al menos 4 GB de VRAM puede ejecutar Q4_K_M o Q5_K_M; para F16 se recomienda una GPU con 8 GB o más (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, A100, H100).
-- Cabe en GPU de consumo: sí, en la mayoría de GPUs modernas con 4 GB o más de VRAM para las precisiones Q4_K_M y Q5_K_M; también en CPU mediante llama.cpp.
-- Opciones de despliegue: llama.cpp (versión `b12621` o superior) mediante `llama-server`, con soporte Metal, CUDA, Vulkan y CPU. El repositorio está etiquetado como compatible con endpoints (`endpoints_compatible`), lo que permite usar la API `/v1/chat/completions`. No se documentan otras opciones como vLLM, TGI u Ollama en la información disponible.
+- VRAM estimada para inferencia: aproximadamente 7 GB para F16/BF16, 4 GB para Q8_0, 3 GB para Q6_K, 2,5-3 GB para Q5_K_M y 2,2-2,5 GB para Q4_K_M, incluyendo el `mmproj` de 840 MB si se usa entrada de imagen.
+- GPU recomendadas: RTX 3080 Laptop fue usada para la evaluación; cualquier GPU con 4-8 GB de VRAM es suficiente según la cuantización.
+- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más de VRAM para cuantizaciones Q4/Q5/Q6; F16 requiere unos 8 GB.
+- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), con soporte Metal, CUDA, Vulkan y CPU. Requiere llama.cpp `b12621` o superior.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de tareas para comparar el rendimiento con alternativas. La siguiente tabla compara características estructurales con modelos de tamaño similar de la información disponible:
-
-| Modelo | Parametros | Contexto | Vision | Licencia | Formato GGUF |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato |
 |---|---|---|---|---|---|
-| Ministral 3 3B Instruct 2512 (esta ficha) | 3.429 M | no disponible | Sí (Pixtral) | Apache 2.0 | Sí (moonbox-dev) |
-| Ministral 3 (otras variantes de la familia) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativas de ~3B con visión | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Ministral 3 3B Instruct 2512 GGUF (esta ficha) | 3,43 B | No disponible | Sí (vision) | Apache 2.0 | GGUF |
+| Ministral 3 3B Instruct 2512 (BF16 original) | 3,43 B | No disponible | Sí (vision) | Apache 2.0 | safetensors |
+| Alternativas de ~3B multimodales | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de información sobre modelos comparables de otros desarrolladores en la documentación proporcionada, por lo que no se puede establecer una comparativa de rendimiento fiable.
+No se dispone de datos de benchmarks comparativos con otros modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización Q4_K_M está marcada como experimental por superar el umbral de KL (0,0380 frente a 0,01), por lo que puede degradar la calidad en tareas sensibles; se recomienda Q5_K_M o superior para producción.
-- Q5_K_M pasa el criterio por un margen muy estrecho (KL 0,0097), lo que deja poco espacio para degradaciones adicionales en dominios distintos al conjunto de evaluación del autor.
-- El benchmark de fidelidad se basa en solo 12 prompts cortos (8 en inglés, 4 en chino) y 636 tokens, por lo que su representatividad es limitada.
-- No se dispone de información sobre sesgos conocidos, riesgo de alucinación ni limitaciones idiomáticas específicas del modelo base.
-- La longitud de contexto no está documentada en la información disponible, lo que impide planificar aplicaciones que dependan de ventanas largas.
-- La licencia Apache 2.0 permite uso comercial, pero los archivos son una obra derivada del modelo original y están sujetos a su licencia; se debe consultar la model card original para condiciones adicionales.
-- El modelo responde directamente sin modo de razonamiento, lo que puede limitar su rendimiento en tareas que requieran cadenas de pensamiento explícitas.
-- La ruta de imagen solo se verificó manualmente con una foto de prueba en Q4_K_M; no hay una evaluación sistemática de la calidad multimodal.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación de la comunidad sobre su funcionamiento en distintos entornos.
+- Q4_K_M está marcada como experimental: su divergencia KL (0,0332) supera el umbral de 0,01 nats del laboratorio, por lo que puede degradar la calidad en producción.
+- El modelo no tiene modo thinking ni razonamiento extendido; responde directamente, lo que limita tareas que requieran cadena de pensamiento explícita.
+- La longitud de contexto no está documentada en la información disponible.
+- Los idiomas soportados no están documentados; la evaluación solo cubre inglés y chino.
+- Riesgo de alucinación inherente a modelos de 3B parámetros; no se han publicado evaluaciones de sesgo o robustez.
+- La licencia Apache 2.0 permite uso comercial, pero los archivos son derivados del modelo original y heredan su licencia; conviene revisar la model card original de Mistral AI.
+- El archivo `mmproj` es necesario para entrada de imagen y debe descargarse por separado; sin él, el modelo solo procesa texto.
+- Requiere llama.cpp `b12621` o superior; versiones anteriores pueden no cargar correctamente el `mmproj` por un problema en el conversor.
+- No se han publicado datos de throughput ni latencia, por lo que el rendimiento en producción debe medirse en el hardware objetivo.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/moonbox-dev/Ministral-3-3B-Instruct-2512-GGUF
 - Modelo base (BF16): https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16
-- Modelo base (referencia): https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512
 - llama.cpp: https://github.com/ggml-org/llama.cpp
 - Paper referenciado (arXiv:2601.08584): https://arxiv.org/abs/2601.08584
-- Archivos individuales:
-  - F16: https://huggingface.co/moonbox-dev/Ministral-3-3B-Instruct-2512-GGUF/blob/main/ministral-3-3b-instruct-F16.gguf
-  - mmproj: https://huggingface.co/moonbox-dev/Ministral-3-3B-Instruct-2512-GGUF/blob/main/mmproj-ministral-3-3b-instruct-F16.gguf
-  - Q8_0: https://huggingface.co/moonbox-dev/Ministral-3-3B-Instruct-2512-GGUF/blob/main/ministral-3-3b-instruct-Q8_0.gguf
-  - Q6_K: https://huggingface.co/moonbox-dev/Ministral-3-3B-Instruct-2512-GGUF/blob/main/ministral-3-3b-instruct-Q6_K.gguf
-  - Q5_K_M: https://huggingface.co/moonbox-dev/Ministral-3-3B-Instruct-2512-GGUF/blob/main/ministral-3-3b-instruct-Q5_K_M.gguf
-  - Q4_K_M: https://huggingface.co/moonbox-dev/Ministral-3-3B-Instruct-2512-GGUF/blob/main/ministral-3-3b-instruct-Q4_K_M.gguf

@@ -2,101 +2,102 @@
 
 ## Resumen
 
-LFM3-Omni 2B es un modelo multimodal "any-to-any" desarrollado por Liquid AI que combina procesamiento de texto, visión y audio en un único modelo de aproximadamente 1.730 millones de parámetros. Forma parte de la familia LFM3 de Liquid AI, caracterizada por una arquitectura híbrida que mezcla convoluciones cortas con atención con compuertas (gated attention), lo que reduce el coste computacional frente a un transformer puro. El modelo acepta entradas de imagen, audio y texto, y puede generar tanto texto como voz, lo que lo sitúa en la categoría de modelos omni de pequeño tamaño pensados para despliegue en dispositivo.
+LFM3-Omni 2B es un modelo multimodal "any-to-any" desarrollado por Liquid AI que combina un modelo de lenguaje de arquitectura híbrida (convoluciones cortas y atención con compuertas) con una torre de visión, un codificador de audio y un decodificador de voz. Esta ficha cubre la versión GGUF publicada por moonbox-dev, pensada para inferencia en dispositivo mediante llama.cpp en Metal, CUDA, Vulkan y CPU. El modelo base cuenta con aproximadamente 1.728 millones de parámetros (1,7B) y está diseñado para procesar y generar texto, imágenes y audio en una única pila.
 
-La ficha que nos ocupa corresponde a la versión cuantizada en formato GGUF publicada por el usuario `moonbox-dev`, no al modelo original. Esta build está pensada para su uso con llama.cpp en hardware variado (Metal, CUDA, Vulkan y CPU), e incluye un fichero `mmproj` separado que contiene la torre de visión, el codificador de audio y el decodificador de voz. La relevancia de esta publicación radica en que permite ejecutar un modelo omni de 2B parámetros en equipos de consumo, algo poco habitual en la categoría multimodal.
+El problema que resuelve es la necesidad de un modelo omnicanal ligero que quepa en hardware de consumo y pueda ejecutarse localmente sin depender de servicios en la nube. Al ofrecerse en formato GGUF con cuantizaciones desde F16 hasta Q4_K_M, permite desplegar capacidades de visión y audio en portátiles y estaciones de trabajo con GPU modesta, algo poco habitual en modelos multimodales de esta clase.
 
-El modelo base es `LiquidAI/LFM3-Omni-2B`, revisión `c01718a568`, y los ficheros GGUF se generan con llama.cpp `b12621` o superior. La licencia es `lfm1.0`, heredada del modelo original, y conviene revisarla con detalle antes de cualquier uso comercial, ya que no es una licencia permisiva estándar.
+La relevancia actual radica en la combinación de tres factores: un tamaño reducido (1,7B), una arquitectura híbrida eficiente y un pipeline any-to-any completo. La versión GGUF de moonbox-dev añade además una evaluación de fidelidad de cuantización con métricas de divergencia KL, lo que facilita elegir la precisión adecuada según la memoria disponible sin sacrificar calidad de forma significativa.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Híbrida de convoluciones cortas y gated attention (familia LFM3), con torre de visión, codificador de audio y decodificador de voz |
-| Parametros totales | 1.728.801.600 (aprox. 1,73 B) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Arquitectura | Transformer híbrido: convoluciones cortas y atención con compuertas (LFM3) más torre de visión, codificador de audio y decodificador de voz |
+| Parámetros totales | 1.728.801.600 (1,7B) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M (esta última marcada como experimental) |
+| Tipos de cuantización | F16, BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M (esta última marcada como experimental) |
 | Idiomas soportados | no disponible (los prompts de evaluación incluyen inglés y chino) |
 | Licencia | lfm1.0 (licencia "other" en Hugging Face) |
-| Formato de pesos | GGUF (fichero principal por precisión + `mmproj-lfm3-omni-2b-F16.gguf` compartido) |
+| Formato de pesos | GGUF (archivo de modelo por precisión más un `mmproj-*.gguf` compartido con codificadores) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura híbrida propia de la familia LFM3 de Liquid AI, que combina convoluciones cortas con capas de atención con compuertas. Según la model card de la build GGUF, el fichero principal contiene únicamente el modelo de lenguaje, mientras que el fichero `mmproj-lfm3-omni-2b-F16.gguf` (949,8 MB) aloja la torre de visión, el codificador de audio y el decodificador de voz. Esta separación es la habitual en llama.cpp para modelos multimodales y permite reutilizar el mismo codificador con todas las precisiones.
+El modelo base LFM3-Omni 2B emplea la arquitectura LFM3 de Liquid AI, que combina convoluciones cortas con atención con compuertas en lugar de un transformer de atención completa convencional. Sobre ese núcleo lingüístico se montan tres componentes adicionales empaquetados en el archivo `mmproj-lfm3-omni-2b-F16.gguf`: una torre de visión, un codificador de audio y un decodificador de voz. El archivo GGUF principal contiene únicamente el modelo de lenguaje; el `mmproj` es compartido por todas las precisiones y es necesario para las rutas de imagen y audio.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original. Sí se documenta el proceso de cuantización: los ficheros se generaron con `convert_hf_to_gguf.py` y `llama-quantize`, y las precisiones Q6_K, Q5_K_M y Q4_K_M se cuantizaron con importance matrix calculada sobre 200 secuencias de 512 tokens de WikiText-2 train mediante `llama-imatrix`. Antes de la subida se comparó tensor a tensor el checkpoint original con los ficheros GGUF: 652 de 665 tensores coinciden, con diferencias atribuibles al redondeo F16 en el patchifier de visión y a un reempaquetado de las normas del decodificador de voz.
+La información disponible no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La model card de la versión GGUF indica que el modelo responde directamente sin modo de razonamiento (sin etiquetas think). La conversión se realizó con llama.cpp `b12621` a partir de la revisión `c01718a568` del checkpoint original; 652 de 665 tensores coinciden exactamente con el original, y las diferencias restantes corresponden a la división del patchifier de visión en sus dos mitades temporales (dentro de 3e-8) y al apilado de las 12 normas por codebook del decodificador de voz. Las cuantizaciones Q6_K, Q5_K_M y Q4_K_M se generaron con importance matrix calculada sobre 200 x 512 tokens de WikiText-2 train usando el archivo Q8_0.
 
 ## Capacidades
 
-- Generación de texto conversacional con respuesta directa, sin modo de razonamiento explícito ("the model answers directly, with no thinking").
-- Comprensión de imágenes: la torre de visión permite describir fotos y responder preguntas sobre ellas.
-- Comprensión de audio: el codificador de audio procesa entradas de voz.
-- Generación de voz: el decodificador de voz permite salida hablada, aunque el autor de la build indica que no probó esta ruta y que requiere el camino de generación de audio propio de llama.cpp para LFM3.
-- Entrada multimodal combinada (imagen + audio + texto) en una misma conversación, al ser un modelo any-to-any.
-- Compatibilidad con la API de chat de llama.cpp (`/v1/chat/completions`) usando las partes `image_url` e `input_audio`.
-- Soporte multilingüe: no confirmado; los prompts de evaluación incluyen inglés y chino, pero no hay lista oficial de idiomas.
-- Tool calling y razonamiento multi-paso: no documentado en la información disponible.
+- Generación de texto conversacional multi-turno.
+- Comprensión de imágenes mediante la torre de visión (entrada `image_url` en la API compatible con OpenAI).
+- Comprensión de audio mediante el codificador de audio (entrada `input_audio`).
+- Generación de voz mediante el decodificador de voz, aunque la model card advierte que esta ruta no fue probada por el autor de la cuantización.
+- Pipeline any-to-any: acepta y produce combinaciones de texto, imagen y audio.
+- Respuesta directa sin modo de razonamiento (no usa etiquetas think).
+- Compatibilidad con endpoints estilo OpenAI a través de `llama-server` (`/v1/chat/completions`).
+- Soporte multilingüe: la evaluación incluye prompts en inglés y chino, aunque no se especifica la lista completa de idiomas.
+- No se documenta soporte explícito de tool calling ni de razonamiento agéntico multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Asistentes de voz en dispositivo: el modelo acepta audio como entrada y puede generar voz, por lo que encaja en interfaces conversacionales por voz que deben ejecutarse localmente sin enviar datos a la nube, algo crítico en aplicaciones de privacidad.
-- Descripción de imágenes en tiempo real: con la torre de visión y un tamaño de 2B parámetros, puede integrarse en aplicaciones móviles o de escritorio que necesiten alt-text automático, moderación visual o asistencia a personas con discapacidad visual.
-- Transcripción y resumen de reuniones: combinando el codificador de audio con la generación de texto, puede resumir grabaciones cortas en local, evitando subir audio confidencial a servicios externos.
-- Atención al cliente multimodal: un chatbot que reciba capturas de pantalla o notas de voz del usuario y responda en texto o audio, desplegado con llama-server y la API compatible con OpenAI.
-- Prototipado rápido de aplicaciones omni: al estar en GGUF y funcionar en CPU, GPU consumer y Metal, sirve para validar ideas de producto multimodal antes de invertir en infraestructura mayor.
-- Evaluación de cuantizaciones en pipelines de CI: los ficheros incluyen métricas de divergencia KL y coincidencia de token superior, útiles como referencia para comparar el impacto de la cuantización en tareas multimodales.
-- Educación y accesibilidad: lectura de documentos con imágenes y explicación hablada del contenido, ejecutándose en un portátil con GPU de gama media.
+- Asistente conversacional local multimodal: desplegado con `llama-server` y `--mmproj`, el modelo puede mantener conversaciones multi-turno combinando texto e imágenes en un portátil con GPU de consumo, sin enviar datos a la nube.
+- Descripción automática de imágenes en dispositivos: la torre de visión integrada permite generar descripciones o alt-text para catálogos fotográficos ejecutándose en local; la model card confirma que Q4_K_M describe correctamente una foto de prueba.
+- Transcripción y comprensión de audio en el borde: el codificador de audio permite procesar entradas de voz para tareas de resumen o respuesta hablada, adecuado para aplicaciones de accesibilidad o asistentes de voz sin conexión.
+- Prototipado de interfaces voz-a-voz: combinando el codificador y el decodificador de voz, sirve para experimentar con pipelines conversacionales hablados en hardware modesto, aunque la generación de voz requiere la ruta específica de llama.cpp para LFM3.
+- Análisis de documentos con imágenes: al aceptar entradas `image_url`, puede extraer información de capturas, diagramas o formularios escaneados en flujos de automatización locales.
+- Evaluación e investigación de cuantización: los archivos con métricas de divergencia KL publicadas permiten estudiar el impacto de la cuantización en modelos multimodales pequeños con datos reproducibles (WikiText-2, RTX 3080 Laptop).
+- Chat multimodal en el edge para privacidad: al ejecutarse íntegramente en dispositivo con llama.cpp, encaja en escenarios donde no se permite exfiltrar audio o imágenes, como entornos sanitarios o industriales.
 
 ## Benchmarks y rendimiento
 
-La model card de la build GGUF no publica resultados en benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Lo que sí documenta es una evaluación propia de fidelidad de cuantización:
+La model card de moonbox-dev publica una evaluación de fidelidad de cuantización frente al archivo BF16, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K). Los datos disponibles son:
 
-| Precisión | Tamaño | KL vs BF16 (nats) | Coincidencia token top-1 | Estado |
+| Precisión | Tamaño | Peso respecto a BF16 | KL chat | Mismo token top-1 |
 |---|---|---|---|---|
-| BF16 | 3,47 GB | referencia | referencia | referencia |
-| Q6_K | no disponible | dentro del umbral | ≥ 90 % | aprobado |
-| Q5_K_M | no disponible | dentro del umbral | ≥ 90 % | aprobado (el más pequeño válido) |
-| Q4_K_M | no disponible | 0,026 | no disponible | experimental |
+| F16 | 3,47 GB | idéntico | 0,000007 | 100 % |
+| BF16 | 3,47 GB | referencia | — | — |
+| Q8_0 | 1,85 GB | 0,55 % | 0,0008 | 99,5 % |
+| Q6_K | 1,43 GB | 1,81 % | 0,0030 | 97,7 % |
+| Q5_K_M | 1,26 GB | 3,16 % | 0,0069 | 98,2 % |
+| Q4_K_M | 1,10 GB | 5,86 % | 0,0259 | 94,3 % |
 
-El criterio de aprobación del laboratorio es KL ≤ 0,01 nats y coincidencia del token más probable ≥ 90 % sobre 12 prompts cortos (8 en inglés, 4 en chino), con 609 tokens generados en total por el fichero BF16 de referencia. La evaluación se ejecutó con `llama-server` sobre CUDA en una RTX 3080 Laptop. No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K) en la información disponible.
+El criterio de aprobación del autor es KL ≤ 0,01 nats y mismo token top-1 ≥ 90 %. Todas las precisiones lo cumplen excepto Q4_K_M (KL 0,026), marcada como experimental. Q5_K_M es el archivo más pequeño dentro del umbral. La evaluación se realizó con 12 prompts propios (8 en inglés, 4 en chino), referencia BF16 con decodificación greedy hasta 64 tokens (609 en total) y ejecución teacher-forced sobre CUDA en una RTX 3080 Laptop. No se han publicado resultados de benchmarks de tareas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero BF16 ocupa 3,47 GB y el `mmproj` 949,8 MB, por lo que se necesita al menos ~4,5 GB para BF16 y algo menos para Q5_K_M o Q4_K_M (tamaños exactos de cada cuantización no disponibles en la información proporcionada).
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para BF16; las cuantizaciones Q5_K_M y Q4_K_M deberían caber en GPUs de 4-6 GB.
-- Cabe en GPU consumer: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores; también en Apple Silicon vía Metal y en CPU vía Vulkan/CPU backend de llama.cpp.
-- Opciones de despliegue: llama.cpp `b12621` o superior, con `llama-server` para exponer la API compatible con OpenAI. No se documenta soporte para vLLM, TGI u Ollama en la información disponible.
-- Latencia y throughput: no disponibles. La evaluación se hizo en una RTX 3080 Laptop con CUDA, pero no se reportan tiempos.
+- VRAM estimada para inferencia: aproximadamente 1,1 GB (Q4_K_M) a 3,5 GB (BF16/F16) para el archivo del modelo, más unos 950 MB del `mmproj` compartido. En total, entre ~2 GB y ~4,5 GB según precisión.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para Q4_K_M o Q5_K_M; RTX 3060, RTX 4060, RTX 3080 Laptop (usada en la evaluación) o superiores para las precisiones mayores.
+- Cabe en GPU de consumo: sí, en todas las precisiones; Q4_K_M y Q5_K_M caben incluso en iGPU con memoria unificada.
+- Opciones de despliegue: llama.cpp (Metal, CUDA, Vulkan, CPU) mediante `llama-server`; requiere la versión `b12621` o superior. Compatible con endpoints estilo OpenAI.
+- Latencia y throughput: no disponibles de forma cuantitativa; la evaluación se hizo en una RTX 3080 Laptop, pero no se publican tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparables en la información proporcionada para establecer una comparativa cuantitativa fiable con otros modelos omni de tamaño similar. A continuación se indican alternativas de categoría, sin datos de rendimiento verificados:
+| Modelo | Parámetros | Contexto | Modalidades | Licencia | Formato |
+|---|---|---|---|---|---|
+| LFM3-Omni 2B (este) | 1,7B | no disponible | texto, imagen, audio (entrada y salida) | lfm1.0 | GGUF, safetensors |
+| Qwen2-Audio (7B) | 7B | no disponible | texto, audio | no disponible | safetensors |
+| Llama 3.2 1B/3B Vision | 1B / 3B | 128k | texto, imagen | Llama 3.2 Community | GGUF, safetensors |
+| Gemma 3 4B | 4B | 128k | texto, imagen | Gemma Terms | GGUF, safetensors |
 
-| Modelo | Parámetros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| LFM3-Omni 2B (esta build) | ~1,73 B | no disponible | lfm1.0 | GGUF |
-| Modelos omni de 2-3 B de otros laboratorios | no disponible | no disponible | no disponible | no disponible |
-
-No se han publicado comparativas oficiales con otros modelos omni en la información disponible.
+El principal diferencial de LFM3-Omni 2B frente a alternativas como Llama 3.2 Vision o Gemma 3 es la inclusión de audio tanto de entrada como de salida en un tamaño de 1,7B, lo que lo sitúa en una categoría any-to-any poco poblada. Frente a Qwen2-Audio (7B), ofrece un tamaño mucho menor a costa de menor capacidad. Los datos de contexto de LFM3-Omni no están disponibles en la información proporcionada, lo que impide comparar ese parámetro con precisión.
 
 ## Limitaciones y advertencias
 
-- La licencia `lfm1.0` no es una licencia permisiva estándar; es responsabilidad del usuario revisar el fichero LICENSE del repositorio antes de cualquier uso comercial.
-- Esta build es una cuantización no oficial del modelo original; el autor de la build no es Liquid AI y no hay garantía de soporte.
-- La cuantización Q4_K_M está marcada como experimental (KL 0,026, por encima del umbral de 0,01 nats); no se recomienda para producción sin validación adicional.
-- La ruta de generación de voz no fue probada por el autor de la build y depende del camino de generación de audio propio de llama.cpp para LFM3, lo que añade riesgo de incompatibilidad.
-- No hay información sobre sesgos, tasa de alucinación ni comportamiento en idiomas distintos del inglés y el chino.
-- La longitud de contexto no está documentada; planificar despliegues con ventanas largas sin confirmar el límite real es arriesgado.
-- El modelo responde directamente sin modo de razonamiento, lo que puede limitar tareas que requieran cadenas de pensamiento explícitas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en producción.
-- No se documenta soporte de tool calling ni de agentes multi-paso; no asumir estas capacidades sin verificación empírica.
+- La cuantización Q4_K_M está marcada como experimental: su divergencia KL (0,026) supera el umbral de 0,01 nats del propio autor, por lo que no se recomienda para producción sin validación.
+- La generación de voz no fue probada por el autor de la cuantización; la ruta de audio de salida depende de la implementación específica de llama.cpp para LFM3 y puede no funcionar correctamente.
+- No se documentan sesgos conocidos, pero al ser un modelo entrenado con datos web es probable que herede sesgos sociales y culturales; no hay información disponible sobre mitigaciones.
+- Riesgo de alucinación inherente a modelos de lenguaje de 1,7B; la ausencia de modo de razonamiento reduce la capacidad de autocorrección en tareas complejas.
+- La lista completa de idiomas soportados no está disponible; la evaluación solo cubre inglés y chino.
+- La licencia lfm1.0 puede imponer restricciones al uso comercial; es necesario revisar el archivo LICENSE del repositorio antes de desplegar en producción.
+- El modelo responde sin etiquetas think, por lo que no es adecuado para tareas que requieran cadenas de razonamiento explícitas.
+- No se documenta soporte de tool calling ni de flujos agénticos, lo que limita su integración en pipelines que dependan de function calling.
+- Requiere llama.cpp `b12621` o superior; versiones anteriores pueden no cargar el modelo o el `mmproj` correctamente.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/moonbox-dev/LFM3-Omni-2B-GGUF
+- Repositorio Hugging Face (GGUF): https://huggingface.co/moonbox-dev/LFM3-Omni-2B-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-Omni-2B
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Documentación de Liquid AI: https://docs.liquid.ai/lfm/getting-started/welcome
-- Consola de Liquid AI: https://console.liquid.ai/dashboard
-- Playground de Liquid AI: https://playground.liquid.ai/talk
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Panel de Liquid AI: https://console.liquid.ai/dashboard

@@ -2,89 +2,79 @@
 
 ## Resumen
 
-ThoxHeretic-27B es una redistribución comunitaria de un modelo multimodal en formato GGUF, publicada por Thox-ai (THOX.ai LLC) a partir de Qwen/Qwen3.6-27B. El repositorio contiene únicamente dos artefactos: una cuantización Q4_K_M de 18,05 GB y un proyector de visión `mmproj-f16.gguf` de 927 MB, lo que permite entrada de imagen junto con texto. El propio autor declara de forma explícita que no ha entrenado estos pesos, que no ha publicado ninguna evaluación y que no emite ninguna afirmación de calidad sobre ellos.
+ThoxHeretic-27B es una redistribución comunitaria de un modelo multimodal de la familia Qwen3.6, concretamente una variante "abliterated" (sin ajuste de seguridad) del modelo base Qwen/Qwen3.6-27B. Lo publica la empresa Thox-ai, que deja claro en la model card que no ha entrenado estos pesos, no ha publicado ninguna evaluación de calidad y no emite ninguna afirmación sobre su rendimiento. Se trata, por tanto, de un empaquetado y redistribución de pesos de terceros en formato GGUF, no de un modelo original.
 
-La relevancia del modelo no está en su rendimiento, sino en su naturaleza: se trata de una build "abliterated" (sin censura), es decir, con el comportamiento de rechazo reducido respecto al modelo base, redistribuida de forma pública y sin control de acceso (ungated). Esto lo hace útil como objeto de estudio para investigación sobre alineamiento, robustez de filtros de seguridad y evaluación de mecanismos de rechazo en modelos multimodales, y a la vez lo convierte en un artefacto problemático para cualquier despliegue en producción orientado a usuarios finales.
+El repositorio incluye una cuantización Q4_K_M de 18,05 GB junto con un proyector de visión (mmproj-f16) de 927 MB, lo que habilita la entrada de imágenes además de texto. El modelo cuenta con 26.895.998.464 parámetros (unos 27B) y está pensado para ejecución local en equipos de tipo estación de trabajo, con al menos 32 GB de RAM o 24 GB de VRAM.
 
-El modelo base declarado es Qwen3.6-27B, con 26.895.998.464 parámetros reales según los metadatos de pesos, licencia Apache-2.0 declarada y soporte únicamente de inglés según la model card. La longitud de contexto no se especifica en la información disponible.
+Su relevancia es doble: por un lado, ofrece una vía de acceso a un modelo multimodal de 27B en formato GGUF listo para llama.cpp; por otro, su naturaleza "abliterated" implica un comportamiento de rechazo reducido, lo que lo hace inadecuado para despliegues de cara al usuario final sin una capa de seguridad propia. La licencia declarada es Apache-2.0, aunque el propio autor advierte que conviene verificar la licencia intermedia antes de redistribuir.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Qwen/Qwen3.6-27B; detalles internos no disponibles |
-| Parametros totales | 26.895.998.464 (~27B) |
-| Parametros activos | no disponible (no se declara arquitectura MoE) |
+| Arquitectura | no disponible (modelo base Qwen3.6-27B; transformer multimodal presumible, no confirmado) |
+| Parámetros totales | 26.895.998.464 (≈27B) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF); proyector de visión en F16 |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache-2.0 (declarada; los pesos son redistribución de terceros) |
-| Formato de pesos | GGUF (`thoxheretic-27b-q4_k_m.gguf`, `mmproj-f16.gguf`) |
+| Tipos de cuantización | Q4_K_M (GGUF); proyector de visión en F16 |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 (declarada; verificar licencia intermedia antes de redistribuir) |
+| Formato de pesos | GGUF (thoxheretic-27b-q4_k_m.gguf, mmproj-f16.gguf) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna más allá de lo declarado en los metadatos: se trata de un modelo multimodal de tipo image-text-to-text construido sobre Qwen/Qwen3.6-27B, con un proyector de visión separado en formato F16 que se carga junto al modelo principal mediante `--mmproj` en llama.cpp. El tamaño de contexto, el número de capas, la configuración de atención y el tipo de tokenizador no están documentados en la información proporcionada.
+No se dispone de información sobre la arquitectura interna más allá de que el modelo base es Qwen/Qwen3.6-27B y de que el pipeline declarado es image-text-to-text, lo que implica un componente de visión acoplado mediante el proyector mmproj-f16.gguf. El autor no documenta la arquitectura del transformer subyacente, el número de capas, el mecanismo de atención ni si emplea mezcla de expertos.
 
-Respecto al entrenamiento, THOX declara explícitamente que no ha entrenado estos pesos: el repositorio es una redistribución de una build comunitaria "abliterated" de terceros. No se documenta el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO o cualquier otra fase de alineamiento. La única intervención atribuida a THOX es el empaquetado y la publicación del repositorio. La técnica de abliteración aplicada al modelo base no está descrita en la model card, por lo que se desconoce qué direcciones de activación se modificaron ni con qué metodología.
+Respecto al entrenamiento, la model card es explícita: THOX no ha entrenado estos pesos. Se trata de una redistribución de una build comunitaria "abliterated" (sin ajuste de seguridad) del modelo base. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO. La única intervención de THOX es el empaquetado y la publicación del GGUF junto con el proyector de visión.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés.
-- Procesamiento de entrada de imagen junto con texto (pipeline image-text-to-text), mediante el proyector `mmproj-f16.gguf`.
-- Comportamiento de rechazo reducido ("minimal-refusal"): el modelo está diseñado para responder a peticiones que un modelo alineado convencional rechazaría.
-- Compatibilidad con endpoints (tag `endpoints_compatible`) y despliegue local-first.
-- Razonamiento y código: capacidades heredadas del modelo base Qwen3.6-27B, aunque no verificadas ni evaluadas por el redistribuidor.
-- Soporte de tool calling / function calling: no confirmado en la información disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas en la información disponible.
-- Capacidades multilingües: limitadas al inglés según la model card.
+- Generación de texto conversacional multi-turno.
+- Comprensión de imágenes (image-text-to-text) mediante el proyector de visión incluido.
+- Comportamiento de rechazo reducido ("abliterated"), con respuestas menos restrictivas que el modelo base.
+- Capacidad multilingüe limitada al inglés según la metadata declarada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking, audio u otras capacidades especiales: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre alineamiento y rechazo: el modelo sirve como caso de estudio controlado para medir cómo la abliteración altera las tasas de rechazo y la utilidad general, comparando respuestas frente al modelo base Qwen3.6-27B con el mismo conjunto de prompts.
-- Evaluación de filtros de seguridad y guardrails: permite probar capas de seguridad externas (clasificadores de entrada/salida, moderación) contra un modelo que no incorpora rechazo propio, validando que la protección reside en la infraestructura y no en los pesos.
-- Análisis de robustez de sistemas multimodales: con el proyector de visión se pueden estudiar ataques de prompt injection a través de imágenes y comprobar si los filtros de salida detectan contenido no deseado en respuestas generadas a partir de entradas visuales.
-- Experimentación académica en entornos aislados: al ser de descarga libre y sin control de acceso, resulta práctico para laboratorios que necesitan reproducir configuraciones de cuantización Q4_K_M en hardware de workstation sin solicitar permisos.
-- Pruebas de cuantización y del pipeline GGUF: útil para medir el impacto de Q4_K_M frente a precisión completa en tareas de visión-lenguaje, y para validar el flujo `llama-cli --mmproj` en distintas versiones de llama.cpp.
-- Desarrollo de herramientas de auditoría de modelos: integrable en pipelines que generan informes automáticos sobre comportamiento de modelos redistribuidos, incluyendo comparación de hashes SHA-256 y verificación de procedencia de los pesos.
+- Investigación sobre comportamiento de modelos sin ajuste de seguridad: el modelo permite estudiar patrones de rechazo reducido y evaluar mecanismos de alineación en entornos controlados, comparándolo con el modelo base.
+- Evaluación interna de pesos redistribuidos: útil para equipos que quieran auditar la calidad y el comportamiento de builds comunitarias antes de adoptarlas, siempre detrás de guardarraíles propios.
+- Procesamiento local de documentos con imágenes: al aceptar entrada image-text-to-text en formato GGUF, puede usarse con llama.cpp para extraer y describir contenido de capturas, diagramas o formularios en máquinas de estación de trabajo.
+- Prototipado de asistentes conversacionales en local: su tamaño de 27B en Q4_K_M (18 GB) permite ejecutarlo en un solo equipo con 24 GB de VRAM, lo que facilita iterar sin depender de la nube.
+- Análisis de imágenes con contexto conversacional: combinando el proyector de visión con diálogo multi-turno, puede emplearse para tareas de descripción y preguntas sobre imágenes en flujos de investigación.
+- Base para experimentos de cuantización y despliegue: sirve como banco de pruebas para medir throughput y latencia de un modelo de 27B multimodal en llama.cpp sobre hardware de consumo o profesional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no existe ningún resultado GATE49 publicado para este modelo y que el redistribuidor no emite ninguna afirmación de calidad. Tampoco se proporcionan datos de latencia o throughput.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se publica ningún resultado de evaluación (GATE49) para este modelo y que no se emite ninguna afirmación de calidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el autor indica que el modelo está dimensionado para hosts de clase workstation con al menos 32 GB de RAM o 24 GB de VRAM, en la cuantización Q4_K_M incluida (18,05 GB de pesos más 927 MB del proyector).
-- GPU recomendadas: no disponibles de forma explícita; por tamaño de pesos, encajan GPU con 24 GB o más (por ejemplo, RTX 4090, RTX 3090, A100 40 GB, H100). No se confirma compatibilidad con GPU de 16 GB o menos en la información proporcionada.
-- ¿Cabe en GPU de consumo? Sí, en tarjetas de 24 GB con la cuantización Q4_K_M, según el umbral de 24 GB VRAM indicado por el autor. En tarjetas de 12-16 GB requeriría cuantizaciones más agresivas no publicadas en este repositorio.
-- Opciones de despliegue: llama.cpp (`llama-cli` con `--mmproj` para entrada de imagen), descarga vía `hf download`; el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo Hugging Face. No se documenta soporte explícito para vLLM, TGI u Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 18 GB solo para los pesos en Q4_K_M, más el proyector de visión (927 MB) y la caché KV; se recomienda un margen adicional.
+- El autor indica que está dimensionado para hosts de tipo estación de trabajo con al menos 32 GB de RAM o 24 GB de VRAM.
+- GPU recomendadas: no se especifican modelos concretos; por tamaño, encaja en GPUs con 24 GB de VRAM (por ejemplo, RTX 4090 o A10G) y en GPUs profesionales con más memoria (A100, H100) para mayor margen y throughput.
+- Cabe en GPU de consumo con 24 GB de VRAM; en GPUs con menos memoria requeriría descarga parcial a RAM o cuantizaciones más agresivas (no incluidas en el repo).
+- Opciones de despliegue: llama.cpp (llama-cli con `--mmproj` para imágenes). Otros motores (vLLM, TGI, Ollama) no se mencionan en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|---|
-| ThoxHeretic-27B | ~27B | no disponible | Sí (image-text-to-text) | Apache-2.0 declarada | Pública, sin control de acceso | Redistribución abliterated, sin evaluación publicada |
-| Qwen/Qwen3.6-27B (base) | ~27B | no disponible | no disponible | no disponible en la información | Público en Hugging Face | Modelo base declarado; presumiblemente alineado |
-| Otras builds abliterated de la misma familia | ~27B | no disponible | variable | variable | variable | No se dispone de datos verificados para comparar |
-
-No se dispone de información suficiente sobre alternativas comparables (parámetros, contexto, rendimiento y licencia verificados) para establecer una comparativa cuantitativa fiable.
+No disponible. La información proporcionada no incluye datos de rendimiento ni comparativas con modelos alternativos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El modelo no está entrenado por THOX ni sometido a tuning de seguridad; el propio autor advierte que no debe desplegarse a usuarios finales sin una capa de seguridad propia.
-- Comportamiento de rechazo reducido por diseño (abliterated): aumenta la probabilidad de generar contenido que un modelo alineado rechazaría, con implicaciones legales y de política de uso en muchas jurisdicciones.
-- Riesgo de alucinación no cuantificado: no hay evaluación publicada, por lo que no existe ninguna medida de fiabilidad factual.
-- Idiomas: solo inglés declarado; el rendimiento en castellano no está verificado y probablemente sea degradado.
-- Longitud de contexto no documentada: no se puede planificar su uso en tareas de contexto largo sin verificación empírica.
-- Licencia: Apache-2.0 declarada, pero los pesos son una redistribución de terceros; el autor recomienda verificar la licencia intermedia antes de redistribuir. El uso comercial queda sujeto a las condiciones del modelo base y a la legislación aplicable.
-- Procedencia: el modelo base registrado en los metadatos no está verificado de forma independiente por THOX; los hashes SHA-256 publicados permiten comprobar la integridad de los ficheros, no su origen.
-- Fuera de alcance declarado: decisiones médicas, legales, financieras o de seguridad crítica sin revisión humana, y control no supervisado de dispositivos físicos sin confirmación.
-- Ausencia total de benchmarks y de cualquier afirmación de calidad: cualquier decisión de uso debe basarse en evaluación propia.
+- El modelo no está ajustado en seguridad ("abliterated") y presenta comportamiento de rechazo reducido; no debe desplegarse de cara al usuario final sin una capa de seguridad propia.
+- THOX no ha entrenado los pesos ni publicado evaluación alguna; no existe afirmación de calidad por parte del redistribuidor.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones.
+- Idiomas soportados limitados al inglés según la metadata.
+- Longitud de contexto no documentada, lo que impide planificar cargas de contexto largo con garantías.
+- La licencia Apache-2.0 es la declarada, pero el autor advierte que los pesos son una redistribución de terceros y que debe verificarse la licencia intermedia antes de redistribuir.
+- Uso fuera de alcance según el autor: despliegue sin capa de seguridad, decisiones médicas, legales, financieras o de seguridad crítica sin revisión humana, y control no supervisado de dispositivos físicos sin confirmación.
+- El repositorio es público y sin control de acceso, por lo que cualquiera puede descargar los archivos.
 
 ## Enlaces
 
-- [Thox-ai/ThoxHeretic-27B en Hugging Face](https://huggingface.co/Thox-ai/ThoxHeretic-27B)
-- [Modelo base declarado: Qwen/Qwen3.6-27B](https://huggingface.co/Qwen/Qwen3.6-27B)
-- [Repositorio de llama.cpp (ejecución GGUF con `--mmproj`)](https://github.com/ggml-org/llama.cpp)
-- [Herramienta `hf` de Hugging Face Hub para descarga](https://huggingface.co/docs/huggingface_hub/guides/cli)
-- No se han encontrado papers, blogs ni demos adicionales en la búsqueda web realizada.
+- Hugging Face: https://huggingface.co/Thox-ai/ThoxHeretic-27B
+- Modelo base: https://huggingface.co/Qwen/Qwen3.6-27B

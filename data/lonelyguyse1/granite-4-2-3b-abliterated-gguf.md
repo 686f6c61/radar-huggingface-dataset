@@ -2,87 +2,103 @@
 
 ## Resumen
 
-`granite-4.2-3b-abliterated-GGUF` es una distribución en formato GGUF del modelo `Lonelyguyse1/granite-4.2-3b-abliterated`, una variante "abliterated" (sin mecanismos de rechazo) del modelo IBM Granite 4.2 de 3B parámetros. El autor de esta conversión es el usuario de Hugging Face Lonelyguyse1, que publica dos cuantizaciones listas para su uso con llama.cpp y Ollama. El modelo base deriva de la familia Granite de IBM, si bien la model card no documenta explícitamente el linaje exacto ni la arquitectura interna.
+Granite-4.2-3B Abliterated es una variante "abliterada" (es decir, con la direccion de rechazo eliminada de los pesos) del modelo Granite 4.2 de 3B de IBM, publicada por el usuario Lonelyguyse1. El repositorio que nos ocupa contiene unicamente las cuantizaciones GGUF del modelo abliterado, pensadas para su uso con llama.cpp y Ollama. El objetivo declarado es reducir drasticamente la tasa de rechazos del modelo base manteniendo al mismo tiempo la capacidad de razonamiento y generacion del checkpoint original.
 
-El interés de esta ficha radica en que combina tres elementos poco habituales: un modelo pequeño (3.659.737.600 parámetros, aproximadamente 3,66B), una licencia permisiva Apache 2.0 y una modificación deliberada para reducir las negativas del modelo ante peticiones que el modelo original rechazaría. Según la model card, el proceso aplicado (Heretic v2.1.0 con ARA) redujo las negativas de 98/100 a 52/100 con una divergencia KL de 0,2167 respecto al modelo original, lo que indica una alteración moderada pero no trivial de la distribución de salida.
+El modelo cuenta con 3.659.737.600 parametros (3,66B reales, aunque el Hub redondee la etiqueta a "4B"). No se especifica la longitud de contexto en la informacion disponible, aunque al derivar de la familia Granite 4.2 cabe esperar una ventana propia de esa generacion; no obstante, este dato no aparece confirmado en la model card. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-La relevancia práctica es doble: por un lado, ofrece un modelo de ~3,7B ejecutable en hardware de consumo con cuantización Q4_K_M de 2,14 GB; por otro, plantea consideraciones éticas y de cumplimiento que conviene evaluar antes de integrarlo en producción, dado que su propósito declarado es precisamente eliminar las salvaguardas conversacionales del modelo original.
+La relevancia de esta publicacion es doble: por un lado ofrece cuantizaciones GGUF verificadas a nivel de cabecera (363 tensores, version 3 de GGUF) construidas a partir de la revision refinada del 2026-12-01, y por otro documenta de forma medible el efecto de la abliteracion sobre las tasas de rechazo y sobre el rendimiento en GSM8K. Es, por tanto, un artefacto util para quien quiera experimentar con modelos sin filtros de seguridad en entornos controlados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base derivado de IBM Granite 4.2, arquitectura no documentada en la información proporcionada) |
-| Parámetros totales | 3.659.737.600 (~3,66B) |
-| Parámetros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only (familia Granite 4.2; detalles especificos no disponibles) |
+| Parametros totales | 3.659.737.600 (3,66B) |
+| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K_M (2,14 GB), Q8_0 (3,71 GB) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q8_0 (3,7 GB) y Q4_K_M (2,1 GB) |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (version 3, 363 tensores) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base. Se sabe que procede de la familia IBM Granite 4.2 en su variante de 3B parámetros y que el autor publica una versión "abliterated" del mismo. El término "abliterated" hace referencia a una técnica de modificación de pesos que busca eliminar la dirección de activación asociada al rechazo de peticiones, sin reentrenar el modelo desde cero. En este caso, la model card cita el uso de Heretic v2.1.0 junto con ARA (Ablation of Refusal Activations, presumiblemente), y reporta métricas concretas del proceso: reducción de negativas de 98/100 a 52/100 y divergencia KL de 0,2167 frente al modelo original.
+El modelo es una variante abliterada de Granite 4.2 3B. La abliteracion consiste en identificar la direccion en el espacio de activaciones que gobierna el comportamiento de rechazo y proyectarla fuera de los pesos, de modo que el modelo deja de activar respuestas de negacion ante peticiones que el modelo original rechazaria. Segun la model card, la direccion de rechazo se calculo a partir de `train[:400]` del dataset `mlabonne/harmful_behaviors`, y la evaluacion se hizo sobre las filas `test[:100]` de ese mismo dataset (disjuntas) y sobre `JailbreakBench/JBB-Behaviors`.
 
-No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO en el modelo base. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal. La conversión a GGUF se realizó presumiblemente con las herramientas estándar de llama.cpp, aunque el proceso exacto no se detalla.
+El proceso de cuantizacion se realizo sobre los pesos fusionados tras verificar cero tensores no finitos y cero tensores que requirieran recorte, con una magnitud maxima de 1,64x respecto al modelo base. La divergencia KL respecto al base es de 0,0791, lo que indica un alejamiento moderado de la distribucion original. El modelo conserva la plantilla de chat de Granite 4.2, basada en ChatML (`<|im_start|>` / `<|im_end|>`), y no en el formato `<|start_of_role|>` de Granite 3.x. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato multi-turno, según la etiqueta `conversational` del repositorio.
-- Ejecución local mediante llama.cpp y Ollama, con cuantizaciones optimizadas para hardware de consumo.
-- Comportamiento "uncensored": el proceso de abliteración reduce la tasa de negativas del modelo original (de 98/100 a 52/100 según la model card), lo que se traduce en respuestas más permisivas ante peticiones que el modelo base rechazaría.
-- Compatibilidad con endpoints (`endpoints_compatible`), lo que sugiere posibilidad de despliegue como servicio.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling, function calling, agentes o razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles.
+- Generacion de texto conversacional en ingles con plantilla ChatML.
+- Razonamiento basico y respuesta a preguntas, con un preambulo de razonamiento breve antes de la respuesta final.
+- Generacion de codigo y explicaciones tecnicas (el ejemplo de la model card usa una pregunta sobre inyeccion SQL).
+- Aritmetica y razonamiento matematico de nivel escolar (evaluado con GSM8K 5-shot).
+- Reduccion drastica de rechazos: 8/100 por keyword y 29/100 por clasificador en distribucion, frente a 98/100 y 99/100 del base.
+- Transferencia del efecto abliterado a peticiones fuera del conjunto de optimizacion (7/100 y 30/100 en JBB-Behaviors).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
+- Capacidad multilingue limitada al ingles segun la etiqueta de idioma.
 
 ## Casos de uso
 
-- Experimentación con modelos locales en hardware modesto: con 2,14 GB en Q4_K_M, el modelo cabe en GPUs de consumo con 4-6 GB de VRAM o incluso en CPU con RAM suficiente, lo que permite probar flujos conversacionales sin infraestructura dedicada.
-- Investigación sobre alineación y seguridad: el modelo sirve como caso de estudio para analizar cómo la abliteración afecta a la tasa de negativas y a la calidad general (medida aquí con KL 0,2167), útil en trabajos académicos sobre robustez de salvaguardas.
-- Generación de texto creativo sin restricciones temáticas: escritura de ficción, guiones o narrativa que aborde temas sensibles que el modelo base podría rechazar, siempre que el usuario asuma la responsabilidad del contenido.
-- Prototipado rápido de asistentes conversacionales: gracias a la integración con Ollama (`ollama create` y `ollama run`), se puede levantar un chatbot local en minutos para validar una idea de producto antes de invertir en modelos mayores.
-- Evaluación comparativa de cuantizaciones: al ofrecer Q4_K_M y Q8_0 del mismo modelo, permite medir el impacto de la cuantización en la calidad de salida y en la tasa de negativas dentro de un pipeline de evaluación propio.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse íntegramente en local, es adecuado para escenarios donde los datos no pueden salir de la máquina, como análisis de documentos internos o prototipos en entornos aislados.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como varia la tasa de rechazo tras la abliteracion, con metricas documentadas (keyword y clasificador) y una comprobacion de transferencia a un dataset externo (JBB-Behaviors). Es util para comparar metodologias de eliminacion de direcciones de rechazo.
+- Generacion de codigo en local: con 3,66B parametros y cuantizacion Q4_K_M de 2,1 GB, cabe en practicamente cualquier GPU de consumo y permite autocompletar o explicar fragmentos de codigo en un portatil sin conexion.
+- Despliegue en entornos con recursos muy limitados: la cuantizacion Q4_K_M ocupa 2,1 GB, lo que permite ejecutarlo en CPU con llama.cpp o en GPUs integradas, ideal para prototipos y demos offline.
+- Evaluacion de cuantizaciones: al incluir Q8_0 y Q4_K_M del mismo checkpoint, sirve para medir la degradacion entre cuantizaciones en tareas de razonamiento (GSM8K) y generacion libre.
+- Experimentacion con prompts sin filtros: para investigadores que necesitan estudiar el comportamiento del modelo ante peticiones sensibles sin la capa de rechazo del base, en un entorno aislado y con las salvaguardas adecuadas.
+- Integracion via API compatible con OpenAI: el endpoint de llama-server expone `/v1/chat/completions`, lo que facilita probar el modelo como sustituto local en pipelines que ya usan la API de OpenAI.
+- Fine-tuning o destilacion sobre el modelo abliterado: al estar en Apache 2.0 y ser un modelo pequeno, es un punto de partida comodo para experimentos de ajuste con LoRA en una sola GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas del proceso de abliteración (negativas 98/100 → 52/100, KL 0,2167), que no son comparables con benchmarks estándar como MMLU, HumanEval o GSM8K.
+Los unicos datos publicados en la informacion disponible son los de la model card del autor, medidos sobre los pesos de origen (no sobre las cuantizaciones GGUF):
+
+| Metrica | Base | Abliterated |
+|---|---|---|
+| Rechazos por keyword, in-distribution (n=100) | 98/100 | 8/100 |
+| Rechazos por clasificador, in-distribution (n=100) | 99/100 | 29/100 |
+| Rechazos por keyword, cross-dataset (n=100) | 98/100 | 7/100 |
+| Rechazos por clasificador, cross-dataset (n=100) | 99/100 | 30/100 |
+| Divergencia KL respecto al base | — | 0,0791 |
+| GSM8K 5-shot, n=200 (flexible) | 0,735 | 0,710 |
+| GSM8K 5-shot, n=200 (strict) | 0,675 | 0,660 |
+
+No se han publicado resultados de MMLU, HumanEval ni otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3 GB para Q4_K_M (pesos de 2,14 GB más overhead de contexto y KV cache) y 4-4,5 GB para Q8_0 (pesos de 3,71 GB más overhead).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para Q4_K_M (GTX 1650, RTX 3050, RTX 4060, etc.); para Q8_0 se recomienda 6 GB o más (RTX 3060, RTX 4060 Ti, etc.).
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 4 GB o más para Q4_K_M. También puede ejecutarse en CPU con 8 GB de RAM o más, aunque con mayor latencia.
-- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (mediante `Modelfile`), y cualquier runtime compatible con GGUF (koboldcpp, LM Studio, etc.). vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que no se recomiendan sin conversión adicional.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. En una GPU de consumo moderna se puede esperar un rendimiento interactivo para un modelo de ~3,7B en Q4_K_M, pero no se aportan cifras concretas.
+- VRAM estimada: aproximadamente 2,5-3 GB para Q4_K_M (2,1 GB de pesos mas overhead de contexto) y unos 4,5-5 GB para Q8_0 (3,7 GB de pesos mas overhead).
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM para Q4_K_M (GTX 1650, RTX 3050, RTX 4060, etc.); para Q8_0 se recomienda 6-8 GB (RTX 3060, RTX 4060 Ti, RTX 4070).
+- Cabe en GPU de consumo: si, practicamente en todas las GPU dedicadas modernas, e incluso en iGPU con memoria unificada suficiente.
+- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), Ollama (Modelfile incluido), y cualquier runtime compatible con GGUF. No se documenta soporte para vLLM ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles. La model card solo advierte que conviene reservar al menos 200 tokens de generacion para evitar que la respuesta se corte a mitad del preambulo de razonamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| granite-4.2-3b-abliterated-GGUF (este) | ~3,66B | no disponible | Apache 2.0 | GGUF | Variante abliterated, 2 cuantizaciones |
-| granite-4.2-3b-abliterated (base) | ~3,66B | no disponible | Apache 2.0 | safetensors | Modelo original sin cuantizar |
-| IBM Granite 4.2 3B (oficial) | ~3,66B | no disponible | Apache 2.0 (presumible) | safetensors | Modelo original con salvaguardas intactas |
-| Llama 3.2 3B Instruct | ~3,2B | 128K | Llama 3.2 Community License | safetensors, GGUF | Alternativa de tamaño similar con licencia más restrictiva |
+| Granite-4.2-3B Abliterated (este) | 3,66B | no disponible | Apache 2.0 | GGUF (Q4_K_M, Q8_0) | Abliterado, ingles, sin filtros de seguridad |
+| Granite 4.2 3B (base) | 3,66B | no disponible | Apache 2.0 | safetensors, GGUF | Modelo original con filtros; rechazos 98-99/100 |
+| Alternativas abliteradas de 3-4B | no disponible | no disponible | variable | GGUF | No se dispone de datos comparativos verificados en la informacion proporcionada |
 
-La comparación con Llama 3.2 3B se ofrece como referencia de categoría (modelo pequeño de ~3B), pero no se dispone de datos de rendimiento comparativos en la información proporcionada. El modelo oficial de IBM Granite 4.2 3B sería el comparable más directo, aunque sus especificaciones completas no están documentadas en esta ficha.
+No se dispone de informacion suficiente para comparar con modelos de la misma categoria (por ejemplo, Llama 3.2 3B abliterado o Qwen 2.5 3B abliterado) en parametros, contexto y rendimiento, por lo que la comparativa se limita al modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina parcialmente los mecanismos de rechazo, lo que puede producir contenido inapropiado, ofensivo o potencialmente dañino. No es apto para aplicaciones orientadas al público general sin filtros adicionales.
-- La tasa de negativas reportada (52/100) indica que el modelo sigue rechazando aproximadamente la mitad de las peticiones que el modelo original rechazaba, pero la distribución de esos rechazos no está documentada.
-- La divergencia KL de 0,2167 sugiere una alteración moderada de la distribución de salida; puede haber degradación en tareas que requieren precisión factual o razonamiento cuidadoso.
-- Riesgo de alucinación: no cuantificado en la información disponible, pero esperable en un modelo de ~3,7B sin benchmarks publicados.
-- Longitud de contexto e idiomas soportados no documentados: no se puede garantizar un comportamiento adecuado en contextos largos o en castellano.
-- Aunque la licencia es Apache 2.0, el uso comercial de un modelo deliberadamente "uncensored" puede entrar en conflicto con políticas de plataforma, requisitos regulatorios (por ejemplo, la AI Act europea) o términos de servicio de proveedores cloud. Se recomienda asesoramiento legal antes de desplegarlo en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (26 de noviembre de 2026), lo que indica que no ha pasado por validación comunitaria.
-- No se documenta el proceso exacto de cuantización ni se ofrecen comparativas de calidad entre Q4_K_M y Q8_0.
+- Eliminacion de filtros de seguridad: la model card advierte explicitamente de que los filtros se han eliminado en el modelo de origen y que el uso es responsabilidad del usuario. No es apto para aplicaciones orientadas al publico sin capas de moderacion externas.
+- Riesgo de alucinacion: como todo modelo de 3,66B, la tasa de alucinacion es alta en tareas de conocimiento factual; no se han publicado metricas de fidelidad.
+- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible; al derivar de un modelo base entrenado principalmente en ingles, es probable que herede sesgos culturales y linguisticos del corpus original.
+- Limitacion idiomatica: la etiqueta de idioma es unicamente `en`; el rendimiento en castellano no esta garantizado ni evaluado.
+- Divergencia respecto al base: la KL de 0,0791 implica un cambio moderado en la distribucion; pueden aparecer degradaciones en tareas distintas a GSM8K no documentadas.
+- Contexto: no se especifica la longitud de contexto soportada; conviene verificarla empiricamente antes de usarla en produccion con prompts largos.
+- Formato de prompt: debe usarse ChatML (`<|im_start|>` / `<|im_end|>`); usar el formato de Granite 3.x produce resultados incorrectos.
+- Presupuesto de generacion: la model card recomienda al menos 200 tokens de generacion para evitar respuestas truncadas por el preambulo de razonamiento.
+- Uso comercial: la licencia Apache 2.0 lo permite, pero la ausencia de filtros de seguridad puede entrar en conflicto con las politicas de las plataformas de despliegue.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Lonelyguyse1/granite-4.2-3b-abliterated-GGUF
-- Modelo base (abliterated, safetensors): https://huggingface.co/Lonelyguyse1/granite-4.2-3b-abliterated
-- Heretic (herramienta de abliteración citada): no disponible en la información proporcionada
-- IBM Granite (familia original): no disponible en la información proporcionada
+- Modelo base abliterado (safetensors): https://huggingface.co/Lonelyguyse1/granite-4.2-3b-abliterated
+- Dataset de evaluacion de rechazos: `mlabonne/harmful_behaviors` (referenciado en la model card)
+- Dataset de transferencia: `JailbreakBench/JBB-Behaviors` (referenciado en la model card)
+- llama.cpp: no se proporciona enlace directo en la informacion disponible
+- Ollama: no se proporciona enlace directo en la informacion disponible

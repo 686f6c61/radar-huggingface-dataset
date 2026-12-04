@@ -77,5 +77,11 @@
       "value": 5.4847
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "JavaScript library - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/JavaScript_library",
+      "snippet": "A JavaScript library is a library of pre-written JavaScript code that allows for easier development of JavaScript-based applications, …Read more"
+    }
+  ]
 }

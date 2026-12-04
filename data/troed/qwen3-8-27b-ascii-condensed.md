@@ -2,99 +2,103 @@
 
 ## Resumen
 
-Qwen3.8-27B-ASCII-Condensed es una derivacion del modelo Qwen3.8-27B de Qwen en la que se ha reducido drasticamente el vocabulario del tokenizer y de las matrices de embedding y de salida, pasando de 248.320 a 129.006 filas. La modificacion la firma el usuario troed y su objetivo es liberar VRAM en la GPU para destinarla a cache KV, permitiendo alcanzar contextos de hasta 160K tokens en tarjetas de 16 GB. Los pesos supervivientes son identicos bit a bit a los del GGUF original: no hay reentrenamiento, ni desquantizacion, ni requantizacion.
+Qwen3.8-27B-ASCII-Condensed es una cuantizacion GGUF modificada de Qwen/Qwen3.8-27B publicada por el usuario troed. Su particularidad no es el entrenamiento, sino la poda del vocabulario: reduce las filas de los tensores de embedding y de la cabeza de salida de 248.320 a 129.006, limitando el vocabulario a ASCII. Los pesos supervivientes son bit-identicos a los del GGUF de origen, sin desquantizar ni reentrenar, de modo que el modelo conserva el comportamiento del original dentro del subconjunto de tokens que sobrevive.
 
-El paquete incluye dos ficheros: el modelo objetivo en cuantizacion IQ4_XS a 3,84 bits por peso (11,4 GiB) y un modelo borrador DFlash2 en Q2_K_S-MIX (511 MiB) para decodificacion especulativa. Este ultimo permite acelerar la generacion combinando n-gramas simples con borradores MTP. El modelo esta pensado para usarse con el fork de llama.cpp del propio autor, que anade streaming adaptativo de cache KV y gestion de memoria compartida entre dispositivo y host.
+El objetivo de la poda es liberar VRAM ocupada por la matriz de embedding para reasignarla a cache KV. Segun el autor, esto permite sostener 200.000 tokens de contexto en una GPU de 16 GB, o los 256K completos con una arena mas grande, usando el fork troed/llama.cpp-adaptive-kv-streaming. El repositorio incluye ademas un modelo borrador DFlash2 con el mismo vocabulario condensado, pensado para decodificacion especulativa junto a ngram.
 
-La relevancia de esta ficha es doble: por un lado muestra una tecnica de optimizacion de despliegue (poda de vocabulario en espacio cuantizado) que no altera la calidad de los pesos; por otro, evidencia las limitaciones practicas de esa tecnica, ya que el vocabulario resultante es exclusivamente ASCII y penaliza cualquier texto no ingles. Aunque el nombre comercial menciona 27B, el recuento real de parametros en safetensors es de 1.863.315.712, un dato que conviene tener en cuenta al planificar el hardware.
+La relevancia practica esta en el binomio contexto largo mas hardware de consumo: en lugar de comprar mas VRAM, se recorta el coste fijo del vocabulario y se gasta ese margen en ventana de contexto. El precio es una cobertura lexica limitada a ASCII, lo que restringe idiomas no latinos y ciertos simbolos. El repo ocupa 12,8 GB y acumula 1.104 descargas y 18 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3.8-27B), con modelo borrador DFlash2 para decodificacion especulativa |
-| Parametros totales | 1.863.315.712 (segun safetensors del repo); el nombre comercial indica 27B |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | hasta 200.192 tokens configurados en llama-server; 160K alcanzables en GPU de 16 GB |
-| Tipos de cuantizacion | IQ4_XS a 3,84 bpw (modelo objetivo), Q2_K_S-MIX (borrador DFlash2) |
-| Idiomas soportados | vocabulario solo ASCII; los 256 tokens de fallback byte-level garantizan decodificacion correcta de texto no ASCII con mayor coste por caracter |
-| Licencia | Apache-2.0 (heredada del modelo base) |
+| Arquitectura | Transformer denso (Qwen3.8), con cabeza MTP embebida y soporte de borrador DFlash2 |
+| Parametros totales | 1.863.315.712 (dato de safetensors del repo); el nombre comercial indica 27B, discrepancia no aclarada en la informacion disponible |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 posiciones declaradas en el GGUF; 200.192 en la configuracion recomendada para 16 GB |
+| Tipos de cuantizacion | IQ4_XS a 3,84 bpw (modelo objetivo); Q2_K_S-MIX (borrador DFlash2); cache KV en Q5_1 |
+| Idiomas soportados | no disponible; el vocabulario ASCII limita de facto la cobertura a escritura latina basica y descarta alfabetos no ASCII |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de Qwen, del que esta version hereda integramente la arquitectura y los pesos. La intervencion de troed se limita a la capa de embedding y a la cabeza de salida: se seleccionan las filas correspondientes a un vocabulario ASCII condensado y se reescribe el tokenizer para que coincida. El proceso se realiza directamente sobre el GGUF cuantizado, de modo que las filas conservadas mantienen los valores originales sin pasar por desquantizacion ni requantizacion. El resultado son 129.006 filas frente a las 248.320 originales, lo que reduce el espacio ocupado por la matriz de embedding y libera VRAM reutilizable como cache KV.
+El modelo base es un transformer denso de la familia Qwen3.8, con atencion FlashAttention y una cabeza MTP (multi-token prediction) embebida que puede usarse como borrador especulativo. Sobre esa base, esta publicacion aplica una transformacion puramente estructural: selecciona las filas del vocabulario que corresponden a tokens ASCII y reescribe el tokenizer para que coincida. No hay desquantizacion, requantizacion ni ajuste fino; el autor afirma que cada peso superviviente es bit-identico al del GGUF byteshape/Qwen3.8-27B-GGUF del que parte, y que el borrador deriva de HermiHg/Qwen3.8-27B-DFlash2-Q2_K_S-MIX-GGUF con la misma poda aplicada a sus tensores de vocabulario.
 
-El borrador DFlash2 se obtiene del modelo original de HermiHg aplicando la misma condensacion a sus tensores de vocabulario y a su tokenizer, sin tocar los pesos mas alla del subconjunto de filas. La decodificacion especulativa combina `ngram-simple` y `draft-mtp` con hasta 5 tokens de borrador y umbral de probabilidad 0,8. El despliegue recomendado usa cache KV en q8_0 para claves y q4_0 para valores, flash attention activado y un ajuste `shared-device-memory-mib = 3904` que solo esta disponible en el fork del autor. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens vistos ni las fases de RLHF o DPO aplicadas por Qwen.
+La innovacion operativa no esta en el entrenamiento sino en la gestion de memoria. El fork de llama.cpp incorpora una arena de streaming KV configurable (`kv-stream-arena-mib`) y rollback recurrente, de modo que la cache se pagina fuera de VRAM y solo se mantiene residente la ventana activa. Combinado con la decodificacion especulativa DFlash2 mas ngram, el autor reporta entre 1,17x y 1,74x la velocidad de decodificacion del esquema MTP5 mas ngram en el rango de 40k a 160k de contexto. No se dispone de datos sobre volumen de tokens de entrenamiento, composicion del dataset ni etapas de RLHF o DPO del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de formato largo, con plantilla de chat Qwen 3.8.
-- Modo de razonamiento (`reasoning = on`) con preservacion del bloque de pensamiento (`reasoning-preserve = on`).
-- Capacidades multimodales heredadas del modelo base, siempre que se cargue un `mmproj` externo (no se incluye en el repo; se sugiere el de byteshape/Qwen3.8-27B-GGUF).
-- Contexto largo efectivo: hasta 200.192 tokens configurados, con 160K viables en 16 GB de VRAM.
-- Decodificacion especulativa mediante borrador DFlash2 y n-gramas simples.
-- Tool calling y function calling: no confirmado explicitamente en la model card; depende de la plantilla de chat y del soporte del modelo base.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Multilingue: limitado. El tokenizer solo cubre ASCII; el texto no ASCII se decodifica mediante fallback byte-level con mayor consumo de tokens.
+- Generacion de texto conversacional y de un solo turno, heredada del modelo base Qwen3.8.
+- Razonamiento en modo thinking, con etiquetas think preservadas mediante `reasoning = on` y `reasoning-preserve = on`.
+- Capacidad multimodal: la model card referencia un mmproj BF16 externo de byteshape/Qwen3.8-27B-GGUF, por lo que el modelo puede operar con vision si se carga ese proyector.
+- Contexto largo efectivo de hasta 200K tokens en 16 GB de VRAM y 256K con arena ampliada.
+- Decodificacion especulativa con borrador DFlash2 o con la cabeza MTP embebida.
+- Compatibilidad con endpoints y plantillas de chat de Qwen 3.8.
+- Cobertura lexica limitada al repertorio ASCII por construccion del vocabulario.
 
 ## Casos de uso
 
-- Procesamiento de documentos largos en una sola GPU de 16 GB: con 160K tokens de contexto se pueden ingerir contratos, informes o expedientes completos sin trocear, usando el modelo como extractor o resumidor.
-- Asistente conversacional local con historial extenso: la ventana de 200K permite mantener sesiones de atencion al cliente con memoria de toda la conversacion y documentos adjuntos, en hardware de consumo.
-- Analisis de repositorios de codigo en ingles: el vocabulario ASCII cubre integramente el codigo fuente, por lo que la penalizacion de tokens es nula en este dominio; util para revision, generacion y explicacion de codigo.
-- Despliegue en estaciones de trabajo con RTX 5060 Ti o similares: el binomio modelo objetivo mas borrador ocupa unos 12 GiB, dejando margen para cache KV y contexto largo en 16 GB.
-- Prototipado de pipelines de razonamiento con modo thinking: el flag `reasoning = on` permite obtener cadenas de razonamiento antes de la respuesta, util para evaluar modelos en tareas de matematicas o logica.
-- Servidor de inferencia monousuario con llama-server: la configuracion `parallel = 1` y el streaming de KV adaptativo estan pensados para un unico usuario con contexto muy grande, no para alta concurrencia.
-- Investigacion sobre poda de vocabulario: el repo sirve como referencia reproducible para medir el impacto de reducir el vocabulario en calidad, velocidad y consumo de tokens.
+- Analisis de repositorios completos: con 200K de contexto se puede cargar un arbol de codigo mediano y hacer preguntas transversales sin trocear, aprovechando la ventana larga que la poda de vocabulario hace viable en 16 GB.
+- Asistencia sobre documentacion extensa: ingerir manuales o normativa de cientos de paginas y responder con citas, usando el modo thinking para preguntas que requieran encadenar varios pasos.
+- Procesamiento de transcripciones y logs: resumir sesiones largas o correlacionar eventos en ficheros de registro extensos, donde el coste por token de contexto es el factor limitante.
+- Servicio local de chat con privacidad: desplegar en una unica RTX 5060 Ti para entornos donde los datos no pueden salir de la maquina, con contexto suficiente para conversaciones multi-turno prolongadas.
+- Evaluacion de modelos en hardware de consumo: banco de pruebas para medir el efecto de la poda de vocabulario y de la decodificacion especulativa sobre latencia y calidad.
+- Generacion de codigo en pipelines locales: integracion via llama-server con plantilla Qwen 3.8, adecuada para autocompletado y refactorizacion dentro de un flujo CI/CD autoalojado.
+- Analisis de documentos con vision: cargando el mmproj externo, extraer informacion de capturas, diagramas o PDF renderizados junto a texto largo en la misma ventana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta cifras de rendimiento de inferencia medidas en un equipo concreto:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor solo reporta metricas de velocidad en una RTX 5060 Ti de 16 GB con 96 GB de DDR5, medidas el 2026-11-30:
 
-| Metrica | Valor | Hardware |
-|---|---|---|
-| Procesamiento de prompt | ~500-1000 t/s | RTX 5060 Ti 16 GB + 96 GB DDR5 |
-| Generacion de tokens | ~30-50 t/s | RTX 5060 Ti 16 GB + 96 GB DDR5 |
+| Contexto | Decodificacion DFlash2 + ngram (t/s) | Decodificacion MTP5 + ngram (t/s) | Prefill (t/s) |
+|---|---:|---:|---:|
+| 40k | 36,06 | 30,81 | ~840 |
+| 80k | 38,39 | 25,99 | ~690 |
+| 120k | 28,69 | 22,04 | ~590 |
+| 160k | 27,93 | 16,06 | ~510 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 11,4 GiB para el modelo objetivo en IQ4_XS y 511 MiB para el borrador DFlash2; en total, aproximadamente 12 GiB antes de cache KV.
-- GPU recomendadas: RTX 5060 Ti 16 GB (configuracion de referencia del autor), RTX 4090, RTX 5090, A100 y H100 para contextos maximos o concurrencia.
-- Cabe en GPU de consumo: si, en tarjetas de 16 GB o mas con la configuracion indicada; en 12 GB habria que reducir contexto o el valor de `shared-device-memory-mib`.
-- Opciones de despliegue: llama.cpp (cualquier build reciente carga los GGUF), aunque las opciones `shared-device-memory-mib` y el flujo completo requieren el fork troed/llama.cpp-adaptive-kv-streaming. Compilacion con `GGML_CUDA=ON` y `GGML_CUDA_FA_QUANTS=q8_0-q4_0,q8_0-q8_0,q4_0-q4_0`.
-- Latencia y throughput: ver tabla de la seccion anterior; dependen fuertemente del ancho de banda de memoria y del uso del borrador especulativo.
-- Memoria del sistema: el autor emplea 96 GB de DDR5, relevante para el streaming de KV entre dispositivo y host.
+- VRAM: el fichero objetivo IQ4_XS ocupa 11,4 GiB; el borrador DFlash2 anade 511 MiB. La configuracion recomendada reserva una arena KV de 3.584 MiB para 200.192 tokens de contexto.
+- Contexto completo: 256K requiere ampliar la arena a 3.840 MiB en una GPU de 16 GB, segun las mediciones del autor.
+- GPU probada: RTX 5060 Ti de 16 GB con 96 GB de DDR5 como memoria de apoyo. No hay datos publicados para A100, H100 u otras GPU de datacenter.
+- Cabe en GPU de consumo de 16 GB; por debajo de esa cifra no hay configuracion validada en la informacion disponible.
+- Despliegue: requiere el fork troed/llama.cpp-adaptive-kv-streaming para las opciones de streaming (`kv-stream-arena-mib`, `recurrent-rollback`). Los GGUF cargan en llama.cpp reciente, pero sin esas opciones no se obtiene el contexto largo. El soporte de DFlash2 esta fusionado en llama.cpp upstream.
+- Compilacion: es necesario compilar los kernels de FlashAttention para el par de tipos KV en uso (`q5_1-q5_1` en la config recomendada); si falta, se cae silenciosamente a la ruta de conversion F16 y las decodificaciones largas fallan en la transicion de prefill a decode.
+- Variables de entorno utiles: `GGML_CUDA_ENABLE_UNIFIED_MEMORY=1` para tolerar pequenos excesos de VRAM y `GGML_CUDA_DISABLE_GRAPHS=1` ante OOM espurios.
+- Throughput: 27,93 a 38,39 t/s de decodificacion y 510 a 840 t/s de prefill en el rango de 40k a 160k de contexto.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| troed/Qwen3.8-27B-ASCII-Condensed | 1.863.315.712 (segun safetensors) | hasta 200.192 tokens | IQ4_XS 3,84 bpw + borrador Q2_K_S | Apache-2.0 | Vocabulario ASCII, requiere fork para streaming KV |
-| byteshape/Qwen3.8-27B-GGUF | no disponible | no disponible | IQ4_XS 3,84 bpw | Apache-2.0 (heredada) | Fuente del modelo objetivo; vocabulario completo, mas VRAM para embeddings |
-| HermiHg/Qwen3.8-27B-DFlash2-Q2_K_S-MIX-GGUF | no disponible | no disponible | Q2_K_S-MIX | no disponible | Borrador DFlash2 original; compatible con llama.cpp estandar |
-| Qwen/Qwen3.8-27B | no disponible | no disponible | safetensors (BF16 y otras) | Apache-2.0 | Modelo base sin poda de vocabulario; mayor huella de VRAM |
+| Qwen3.8-27B-ASCII-Condensed (este) | 27B nominales | 262.144 (200.192 en 16 GB) | IQ4_XS 3,84 bpw | apache-2.0 | Vocabulario ASCII podado; requiere fork para streaming KV |
+| byteshape/Qwen3.8-27B-GGUF | 27B nominales | no disponible | IQ4_XS y otras | apache-2.0 | Origen de los pesos; vocabulario completo, mayor coste de VRAM en embeddings |
+| HermiHg/Qwen3.8-27B-DFlash2-Q2_K_S-MIX-GGUF | borrador DFlash2 | no disponible | Q2_K_S-MIX | no disponible | Borrador especulativo original; vocabulario completo |
+| Qwen/Qwen3.8-27B | 27B nominales | no disponible | safetensors | apache-2.0 | Modelo base sin cuantizar |
+
+No se dispone de datos de rendimiento comparado entre estas variantes mas alla de las tablas de velocidad del propio autor.
 
 ## Limitaciones y advertencias
 
-- Vocabulario exclusivamente ASCII: cualquier texto con acentos, caracteres latinos extendidos, griego, simbolos monetarios o dibujo de cajas consume mas tokens por caracter y degrada la eficiencia. Para castellano, frances o aleman el coste es notable.
-- La decodificacion de texto no ASCII sigue siendo correcta gracias a los 256 tokens de fallback byte-level, pero no es eficiente.
-- No se ha reentrenado el modelo: la poda no anade capacidades, solo reduce la huella de memoria; la calidad en ingles se mantiene identica a la del GGUF fuente.
-- El modelo borrador DFlash2 no esta soportado por la fase arena v2 del fork de Raymond; solo funciona con la configuracion del autor o con llama.cpp estandar, lo que limita combinaciones.
-- La opcion `shared-device-memory-mib` solo existe en el fork troed/llama.cpp-adaptive-kv-streaming; con llama.cpp oficial se pierde parte del ahorro de memoria.
-- No se incluye `mmproj` en el repositorio: las capacidades de vision requieren descargar el proyector multimodal por separado.
-- Riesgo de alucinacion y sesgos: no documentados en la model card; heredados del modelo base Qwen3.8-27B, sobre los que no se aporta informacion.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los componentes de terceros (cuantizacion de ByteShape, borrador de HermiHg, herramientas de poda de bsaleh03).
-- El recuento real de parametros (1.863.315.712) no coincide con el nombre comercial 27B; planificar el hardware con el dato real y con el tamano del repo (12,8 GB).
-- El modelo esta disenado para un unico usuario (`parallel = 1`); no es adecuado para servir alta concurrencia sin ajustes adicionales.
+- La poda del vocabulario a ASCII degrada o impide la generacion en alfabetos no latinos (cirilico, arabe, CJK, devanagari) y en simbolos fuera de ASCII; no es un modelo multilingue pese a heredar el base.
+- El tokenizer fue reescrito, por lo que los IDs de token no coinciden con los del modelo Qwen3.8 original; herramientas que asuman el vocabulario estandar fallaran.
+- Discrepancia de tamano: el nombre indica 27B pero el dato de safetensors del repo declara 1.863.315.712 parametros. Conviene verificar antes de dimensionar el despliegue.
+- El contexto largo depende de un fork no oficial de llama.cpp; sin el, el modelo carga pero no ofrece la ventana completa ni el rendimiento reportado.
+- Los kernels de FlashAttention deben compilarse para el par KV exacto; un fallo silencioso a F16 provoca errores en decodificaciones largas.
+- Riesgo de alucinacion no cuantificado: no hay evaluaciones publicadas de calidad ni de tasas de error.
+- Sesgos del modelo base no documentados en la informacion disponible.
+- Licencia apache-2.0 permite uso comercial, pero la cadena de dependencias (fork de llama.cpp, mmproj externo, herramientas de poda) debe revisarse por separado.
+- El mmproj no se incluye en el repo; hay que descargarlo de byteshape/Qwen3.8-27B-GGUF para usar vision.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/troed/Qwen3.8-27B-ASCII-Condensed
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- GGUF fuente: https://huggingface.co/byteshape/Qwen3.8-27B-GGUF
-- Borrador DFlash2 original: https://huggingface.co/HermiHg/Qwen3.8-27B-DFlash2-Q2_K_S-MIX-GGUF
-- Fork de llama.cpp con KV streaming: https://github.com/troed/llama.cpp-adaptive-kv-streaming
-- Trabajo original de KV streaming de Raymond Huang: https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming
+- Fork de llama.cpp con streaming KV adaptativo: https://github.com/troed/llama.cpp-adaptive-kv-streaming
+- README del fork (configuraciones de borrador y kernels requeridos): https://github.com/troed/llama.cpp-adaptive-kv-streaming/blob/fuss/README.md
+- Fork original de KV streaming de Raymond Huang: https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming
 - Herramientas de poda ASCII-Condensed: https://github.com/bsaleh03/ASCII-Condensed-prune-tools
-- Guia de configuracion de llama-server en 16 GB de VRAM: https://blog.troed.se/projects/llama-server-16gb-vram-configs/
+- GGUF de origen: https://huggingface.co/byteshape/Qwen3.8-27B-GGUF
+- Borrador DFlash2 original: https://huggingface.co/HermiHg/Qwen3.8-27B-DFlash2-Q2_K_S-MIX-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

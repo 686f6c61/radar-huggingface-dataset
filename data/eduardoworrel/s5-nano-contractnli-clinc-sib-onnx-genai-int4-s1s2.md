@@ -2,108 +2,106 @@
 
 ## Resumen
 
-S5-nano ContractNLI + CLINC150 + SIB-200 specialist es una adaptacion multitaréa del modelo base maritaca-ai/S5-nano, publicada por el usuario eduardoworrel. Anade una cabeza de clasificacion independiente por tarea sobre el modelo base: inferencia de contrato (ContractNLI: si una hipotesis se deriva, se contradice o no se menciona en un NDA), deteccion de consultas fuera de alcance (CLINC150, formulada como clasificacion binaria) y clasificacion tematica multilingue (SIB-200 en ingles y portugues). Cada decision se resuelve en un unico forward pass con una probabilidad y un margen asociados.
+S5-nano ContractNLI + CLINC150 + SIB-200 es un especialista multitarea construido sobre el modelo base maritaca-ai/S5-nano (Maritaca AI, licencia Apache-2.0). Lo desarrolla el usuario eduardoworrel y su funcion es resolver tres tareas de clasificacion mediante cabezas dedicadas ("decision heads") sobre una misma pasada forward: inferencia de clausulas en acuerdos de confidencialidad (ContractNLI), deteccion de consultas fuera de dominio en un asistente conversacional (CLINC150) y clasificacion tematica multilingue ingles/portugues (SIB-200). Cada decision se devuelve tipada, con una probabilidad y un margen, lo que permite aplicar politicas de escalado.
 
-El modelo se distribuye como grafo ONNX int4 para onnxruntime-genai con ejecucion en navegador mediante WebGPU a traves de la libreria s1s2. El artefacto pesa 2,44 GB y esta pensado para desplegarse en cliente, sin servidor GPU, lo que resulta relevante para aplicaciones de analisis documental o filtrado de consultas con requisitos de privacidad y baja latencia.
+La propuesta tecnica es un esquema dual "System 1 / System 2": una pasada rapida y determinista produce la respuesta tipada y, solo cuando el margen cae por debajo de un umbral calibrado por el usuario, se invoca una segunda fase generativa para explicar o revisar la decision. El modelo se distribuye como grafo ONNX int4 para onnxruntime-genai y WebGPU, con un peso de descarga de 2,44 GB, y esta pensado para ejecutarse integramente en el navegador mediante la libreria s1s2.
 
-La relevancia actual reside en su enfoque de dos sistemas: una pasada rapida (System 1) resuelve la clasificacion y solo cuando el margen es bajo se escala a generacion (System 2) para explicar o refinar la decision. La licencia es CC BY-SA 4.0 por la inclusion de SIB-200 en el entrenamiento.
+Es relevante porque demuestra un patron de despliegue poco habitual: clasificadores especializados con salida estructurada y calibrada, ejecutables en cliente (Chrome con WebGPU) sin backend GPU, con registros de fidelidad frente al modelo PyTorch bf16 de referencia. El modelo base S5-nano emplea capas GatedDeltaNet, lo que condiciona los requisitos de hardware (no hay kernel CPU para el grafo WebGPU).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo base S5-nano (incluye capas GatedDeltaNet) con cabezas de clasificacion por tarea; grafo ONNX int4 para onnxruntime-genai |
+| Arquitectura | Modelo base S5-nano (Maritaca AI) con capas GatedDeltaNet; cabezas de decision por tarea sobre el modelo congelado; exportado a grafo ONNX para onnxruntime-genai |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 2.048 tokens para ContractNLI (limite declarado en la model card) |
-| Tipos de cuantizacion | int4 (unico formato publicado) |
-| Idiomas soportados | en, pt |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | ONNX (onnxruntime-genai, grafo WebGPU); adaptador PyTorch y cabezas en el repo LoRA asociado |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | ContractNLI: hasta 2.048 tokens de NDA; contexto global del modelo base: no disponible |
+| Tipos de cuantizacion | int4 (grafo onnxruntime-genai para WebGPU); adaptador PyTorch bf16 de referencia disponible en el repo LoRA |
+| Idiomas soportados | Ingles y portugues (SIB-200 en/pt); ContractNLI y CLINC150 en ingles |
+| Licencia | CC BY-SA 4.0 (por la inclusion de SIB-200, ShareAlike) |
+| Formato de pesos | ONNX (onnxruntime-genai, int4); adaptador y cabezas en PyTorch en el repo LoRA asociado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de maritaca-ai/S5-nano (Apache-2.0), cuyas capas GatedDeltaNet no tienen kernel de CPU en el grafo WebGPU publicado, por lo que la ejecucion queda restringida a WebGPU. Sobre ese backbone se anaden cabezas especificas por tarea: ContractNLI (tres clases: Entailment, Contradiction, Not mentioned), CLINC150 (binaria: Yes/No para dentro/fuera de alcance) y SIB-200 (siete clases tematicas en ingles y portugues). Las cabezas se entrenaron con palabras de opcion exactas y en cualquier orden; el prompt que lee la cabeza debe usar esas palabras literales o la prediccion no es valida.
+El modelo parte de maritaca-ai/S5-nano y anade una cabeza de decision por tarea (ContractNLI, CLINC150, SIB-200 en y pt) entrenada sobre el modelo congelado. Cada cabeza lee el prompt con un conjunto fijo de palabras de opcion (por ejemplo, "Entailment", "Contradiction", "Not mentioned" para ContractNLI; "Yes"/"No" para CLINC150; siete etiquetas tematicas para SIB-200) y emite una distribucion de probabilidad sobre esas opciones en una sola pasada forward. El diseno sigue el esquema System 1 / System 2: la decision tipada es la via rapida y la generacion se reserva para los casos de margen bajo, escalables mediante un umbral calibrado con datos etiquetados propios (`thresholdFromQuantile`).
 
-Los datos de entrenamiento son ContractNLI (Koreeda y Manning, 2021; CC BY 4.0), CLINC150 (Larson et al., 2019; CC BY 3.0) y SIB-200 (Adelani et al., 2024; CC BY-SA 4.0). No se detalla en la informacion disponible el numero de tokens de entrenamiento ni si hubo RLHF o DPO. La innovacion destacable es el esquema System 1 / System 2 con puerta por margen: la clasificacion se obtiene en una pasada y solo se invoca generacion cuando el margen cae por debajo de un umbral calibrado sobre datos etiquetados propios. Se incluye ademas una cabeza de evidencia (seleccion del span del contrato que soporta la decision) en `heads/evidence_cnli/`, aunque s1s2 0.1 aun no la utiliza.
+El entrenamiento combina tres datasets publicos: ContractNLI (Koreeda y Manning, 2021; CC BY 4.0), CLINC150 (Larson et al., 2019; CC BY 3.0) y SIB-200 (Adelani et al., 2024; CC BY-SA 4.0). No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO. La receta de entrenamiento y la cabeza pointer se atribuyen al proyecto Kev (Apache-2.0), y la idea del split System 1 / System 2 y la puerta por margen a CT0 de Alias Robotics. Se incluye ademas una cabeza de evidencia (`heads/evidence_cnli/`) que selecciona el fragmento del contrato que sustenta la decision, aunque la version 0.1 de s1s2 aun no la explota.
 
 ## Capacidades
 
-- Clasificacion de inferencia de contrato (ContractNLI): determina si una hipotesis se deriva, se contradice o no se menciona en un NDA de hasta 2.048 tokens.
-- Deteccion de consultas fuera de alcance (CLINC150) como clasificacion binaria dentro/fuera de dominio.
-- Clasificacion tematica (SIB-200) en siete categorias, en ingles y portugues.
-- Salida tipada por decision: opcion elegida, probabilidad y margen.
-- Escalado condicional a generacion (System 2) para explicar la decision en una frase cuando el margen es bajo.
-- Extraccion de evidencia en contratos mediante cabeza dedicada (disponible en el repo, no integrada en s1s2 0.1).
-- Ejecucion en navegador con WebGPU; sin soporte de CPU para las capas GatedDeltaNet.
-- No se documentan capacidades de tool calling, agentes, vision ni audio en la informacion disponible.
+- Clasificacion de inferencia en contratos (ContractNLI): determina si un NDA implica, contradice o no menciona una hipotesis dada, con salida tipada, probabilidad y margen.
+- Deteccion de consultas fuera de alcance (CLINC150): clasificacion binaria dentro/fuera de dominio para asistentes conversacionales.
+- Clasificacion tematica multilingue (SIB-200): siete categorias (ciencia/tecnologia, viaje, politica, deportes, salud, entretenimiento, geografia) en ingles y portugues.
+- Decision en una sola pasada forward con probabilidad y margen por respuesta.
+- Escalado a generacion (System 2) cuando el margen cae por debajo de un umbral calibrado; la respuesta tipada se conserva.
+- Generacion de texto explicativo breve sobre la decision tomada (`s.generate`).
+- Ejecucion en navegador con WebGPU mediante la libreria s1s2 (JavaScript/TypeScript).
+- Soporte de multiples manifiestos por tarea (`manifest.cnli.json`, `.clinc`, `.sib_en`, `.sib_pt`).
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso general.
 
 ## Casos de uso
 
-- Revision de NDA en cliente: el modelo clasifica si una clausula propuesta se deriva, contradice o no aparece en el contrato, ejecutandose en el navegador del usuario sin enviar el documento a un servidor, lo que facilita el cumplimiento de privacidad.
-- Filtrado de consultas en asistentes conversacionales: CLINC150 en modo binario permite descartar peticiones fuera de alcance antes de invocar un modelo generativo mayor, reduciendo coste y latencia.
-- Enrutado tematico de contenidos en ingles y portugues: SIB-200 asigna cada texto a una de siete categorias para alimentar pipelines de recomendacion o moderacion.
-- Triaje documental con explicacion: cuando el margen de ContractNLI es bajo, la escalada a generacion produce una justificacion de una frase que el revisor humano puede auditar.
-- Extraccion de evidencia contractual: la cabeza `evidence_cnli` localiza el span que soporta la decision, util para resaltar la clausula relevante en una interfaz de revision.
-- Despliegue en aplicaciones web sin backend GPU: el grafo ONNX int4 de 2,44 GB se carga en Chrome con WebGPU, adecuado para herramientas internas o demos que no pueden asumir coste de servidor.
-- Preclasificacion en pipelines de compliance: la salida con probabilidad y margen permite definir umbrales de autoaprobacion y derivar el resto a revision manual.
+- Revision automatizada de NDA en el navegador: un equipo legal puede cargar un contrato de hasta 2.048 tokens y comprobar si una clausula concreta se implica, se contradice o no se menciona, sin enviar el documento a un servidor, gracias al grafo ONNX int4 ejecutado en WebGPU.
+- Triaje de consultas en asistentes conversacionales: CLINC150 permite descartar en una sola pasada las preguntas fuera de alcance antes de invocar un LLM mayor, reduciendo coste y latencia en produccion.
+- Enrutado tematico de noticias o documentos: SIB-200 en ingles y portugues clasifica el contenido en siete categorias para alimentar sistemas de recomendacion o indexacion.
+- Gate de calidad con escalado selectivo: usando el margen calibrado, solo las decisiones dudosas pasan a System 2 (generacion), lo que abarata el pipeline manteniendo trazabilidad de la decision tipada.
+- Auditoria y explicabilidad: la cabeza de evidencia y la generacion de una frase justificativa permiten registrar por que se tomo cada decision, util en entornos regulados.
+- Aplicaciones de privacidad por diseno: al ejecutarse integramente en el cliente, es adecuado para procesar contratos o consultas sensibles sin salida de datos a la nube.
+- Prototipado rapido de clasificadores especializados: el patron de cabezas sobre un modelo base congelado sirve de plantilla para anadir nuevas tareas con pocas etiquetas.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos sobre el build int4 ONNX con ONNX Runtime CUDA (A40) y particiones de test oficiales; precision balanceada por cabeza.
+Resultados medidos sobre el build ONNX int4 con ONNX Runtime CUDA (A40) y splits de test oficiales, con balanced accuracy por cabeza:
 
-| Conjunto de test | Precision balanceada (%) | Azar (%) |
-|---|---|---|
-| CLINC150 fuera de alcance, n = 2.000 | 93,7 | 50 |
-| ContractNLI, n = 1.190 | 78,1 | 33,3 |
-| SIB-200 ingles, n = 204 | 90,7 | 14,3 |
-| SIB-200 portugues, n = 204 | 90,8 | 14,3 |
+| Conjunto de test | Balanced accuracy (%) |
+|---|---|
+| CLINC150 fuera de alcance, n = 2.000 (azar 50) | 93,7 |
+| ContractNLI, n = 1.190 (azar 33,3) | 78,1 |
+| SIB-200 ingles, n = 204 (azar 14,3) | 90,7 |
+| SIB-200 portugues, n = 204 (azar 14,3) | 90,8 |
 
-En navegador (Chrome, WebGPU, Apple M2 Pro) sobre la particion de desarrollo: CLINC150 93,1 y ContractNLI 77,1. No se ha ejecutado la prueba completa en navegador sobre test.
-
-Fidelidad frente al modelo PyTorch bf16 del especialista: n = 992 elementos de desarrollo (ContractNLI 442 y CLINC150 550); la decision coincide en el 97,3 % de los elementos con lectura por cabeza (intervalo del 95 %: 96,1 a 98,1) y en el 95,3 % con lectura por logits. Las cabezas SIB-200 no tienen medicion de fidelidad por falta de salidas de referencia en desarrollo.
+En navegador (Chrome, WebGPU, Apple M2 Pro) sobre el split de desarrollo: CLINC150 93,1 y ContractNLI 77,1. Los registros de fidelidad cubren n = 992 items de desarrollo (ContractNLI 442 y CLINC150 550) frente al modelo PyTorch bf16 del especialista: la decision coincide en el 97,3 % de los items con lectura por cabeza (intervalo del 95 %: 96,1 a 98,1) y en el 95,3 % con lectura de logits. Las cabezas SIB-200 no tienen fidelidad medida por falta de salidas de referencia en desarrollo.
 
 ## Requisitos de hardware
 
-- Descarga del grafo: 2,44 GB (ONNX int4 para WebGPU).
-- VRAM estimada para inferencia: no disponible de forma explicita; el tamano del artefacto sugiere un consumo en el orden de pocos GB, pero no se publica la cifra.
-- GPU recomendadas: no se documentan; las mediciones se hicieron en una A40 (servidor, ONNX Runtime CUDA) y en una Apple M2 Pro (navegador, WebGPU).
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; requiere WebGPU y no hay kernel de CPU para las capas GatedDeltaNet.
-- Opciones de despliegue: onnxruntime-genai con WebGPU en navegador mediante la libreria s1s2 (`@s1s2/web`); el adaptador PyTorch y las cabezas estan en el repo LoRA asociado.
-- Latencia y throughput: no publicados; solo se indica que cada decision se resuelve en un unico forward pass.
+- VRAM estimada: no disponible de forma explicita; la descarga del grafo int4 es de 2,44 GB.
+- GPU recomendadas: el grafo esta pensado para WebGPU; las mediciones de referencia se hicieron en una A40 (servidor) y en una Apple M2 Pro (navegador).
+- GPU de consumo: ejecutable en navegador con WebGPU (probado en Apple M2 Pro); no hay kernel CPU para las capas GatedDeltaNet, por lo que la ejecucion sin GPU no esta soportada.
+- Opciones de despliegue: onnxruntime-genai con WebGPU a traves de la libreria s1s2 (`@s1s2/web`); el adaptador PyTorch bf16 esta disponible en el repo LoRA para servir en GPU.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos alternativos en la informacion disponible. Como referencias del mismo ecosistema cabe citar el modelo base maritaca-ai/S5-nano (Apache-2.0, sin cabezas especializadas) y los precursores alias3-web y el trabajo del Browser Immune System (arXiv 2611.15302), si bien no se aportan datos de rendimiento comparables.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| S5-nano ContractNLI + CLINC150 + SIB-200 (este) | no disponible | 2.048 (ContractNLI) | CC BY-SA 4.0 | ONNX int4 | Multitarea especializada en navegador |
-| maritaca-ai/S5-nano (base) | no disponible | no disponible | Apache-2.0 | safetensors | Modelo general sin cabezas |
-| alias3-web | no disponible | no disponible | no disponible | no disponible | Precursor en navegador |
+| S5-nano ContractNLI + CLINC150 + SIB-200 (este) | no disponible | 2.048 tokens (ContractNLI) | Cabezas de decision + System 1/2, ONNX int4 WebGPU | CC BY-SA 4.0 | Hugging Face, navegador |
+| maritaca-ai/S5-nano (base) | no disponible | no disponible | Modelo generativo base sin cabezas de tarea | Apache-2.0 | Hugging Face |
+| eduardoworrel/S5-nano-ContractNLI-CLINC-SIB-LoRA | no disponible | no disponible | Adaptador LoRA y cabezas en PyTorch (sin export ONNX) | no disponible | Hugging Face |
+
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que no se puede establecer una comparacion cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Restriccion de plataforma: el grafo es exclusivamente WebGPU; no hay kernel de CPU para las capas GatedDeltaNet, lo que impide ejecutarlo en entornos sin WebGPU.
-- ContractNLI limitado a NDA de hasta 2.048 tokens; contratos mas largos requieren troceado previo.
-- CLINC150 se plantea como clasificacion binaria dentro/fuera de alcance, no como clasificacion de intenciones completa.
-- Las etiquetas SIB-200 en portugues se proyectan desde el ingles, lo que puede introducir sesgo de traduccion.
-- Las cabezas solo funcionan con las palabras de opcion exactas del entrenamiento; cualquier variacion invalida la prediccion.
-- La cabeza de evidencia no esta integrada en s1s2 0.1.
-- Riesgo de alucinacion en la fase System 2 (generacion de explicaciones), aunque la respuesta tipada se conserva.
-- Licencia CC BY-SA 4.0 con clausula ShareAlike: las obras derivadas deben distribuirse bajo la misma licencia, lo que condiciona el uso comercial propietario.
-- No se han publicado mediciones de fidelidad para las cabezas SIB-200 ni pruebas completas en navegador sobre test.
-- No se documentan sesgos especificos ni evaluaciones de robustez en la informacion disponible.
+- El grafo ONNX int4 solo funciona con WebGPU; no existe kernel CPU para las capas GatedDeltaNet, lo que impide desplegarlo en entornos sin GPU compatible.
+- ContractNLI solo admite NDA de hasta 2.048 tokens; contratos mas largos quedan fuera de alcance.
+- CLINC150 se plantea como clasificacion binaria dentro/fuera de alcance, no como clasificacion de las 150 intenciones.
+- Las etiquetas de SIB-200 en portugues se proyectan desde el ingles, lo que puede introducir sesgo de traduccion.
+- Las cabezas solo reconocen las palabras de opcion exactas con las que se entrenaron; cualquier variacion en el prompt invalida la lectura de la cabeza.
+- La cabeza de evidencia no esta integrada en s1s2 0.1; solo se incluye en `heads/evidence_cnli/`.
+- Fidelidad medida unicamente en desarrollo y para ContractNLI y CLINC150; las cabezas SIB-200 no tienen verificacion frente al modelo de referencia.
+- Licencia CC BY-SA 4.0 con clausula ShareAlike: el uso comercial es posible, pero las obras derivadas deben distribuirse bajo la misma licencia y mantener la atribucion de SIB-200, ContractNLI, CLINC150 y el modelo base.
+- Riesgo de alucinacion en la fase generativa (System 2); la decision tipada de System 1 es la fuente autoritativa.
+- No se documentan sesgos especificos ni evaluaciones de robustez mas alla de los splits oficiales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/eduardoworrel/S5-nano-ContractNLI-CLINC-SIB-ONNX-genai-int4-S1S2
-- Adaptador PyTorch y cabezas: https://huggingface.co/eduardoworrel/S5-nano-ContractNLI-CLINC-SIB-LoRA
+- Adaptador y cabezas en PyTorch: https://huggingface.co/eduardoworrel/S5-nano-ContractNLI-CLINC-SIB-LoRA
 - Modelo base: https://huggingface.co/maritaca-ai/S5-nano
 - Libreria s1s2: https://github.com/eduardoworrel/s1s2
 - Paper Browser Immune System: https://arxiv.org/abs/2611.15302
 - ContractNLI: https://stanfordnlp.github.io/contract-nli/
 - CLINC150: https://github.com/clinc/oos-eval
 - SIB-200: https://huggingface.co/datasets/Davlan/sib200
-- Precursor alias3-web: https://huggingface.co/aliasrobotics/alias3-web
 - Receta de entrenamiento (Kev): https://github.com/jaredpalmer/kev
+- Precursor alias3-web: https://huggingface.co/aliasrobotics/alias3-web

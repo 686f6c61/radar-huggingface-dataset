@@ -2,50 +2,48 @@
 
 ## Resumen
 
-BioReason-Qwen2.5-1.5B-GRPO-GGUF es la versión cuantizada en formato GGUF del modelo BioReason-Qwen2.5-1.5B-GRPO, publicado por el usuario mradermacher a partir del modelo original de GYJeong. Se trata de una conversión estática de pesos a GGUF, pensada para facilitar la inferencia local en entornos con recursos limitados mediante herramientas compatibles con este formato. El modelo base parte de Qwen2.5-1.5B, un transformer denso de aproximadamente 1.500 millones de parámetros, y ha sido ajustado con GRPO (Group Relative Policy Optimization), una técnica de aprendizaje por refuerzo empleada habitualmente para mejorar el razonamiento en dominios especializados.
+BioReason-Qwen2.5-1.5B-GRPO-GGUF es la versión cuantizada en formato GGUF del modelo BioReason-Qwen2.5-1.5B-GRPO, desarrollado originalmente por GYJeong y publicado en formato GGUF por mradermacher. Se trata de un modelo de lenguaje especializado en razonamiento biomédico, construido sobre la base de Qwen2.5-1.5B y afinado mediante GRPO (Group Relative Policy Optimization), una técnica de aprendizaje por refuerzo. El modelo incorpora etiquetas de razonamiento y se apoya en conocimiento estructurado tipo grafo de conocimiento para tareas biomédicas.
 
-La relevancia de esta publicación es fundamentalmente práctica: ofrece los pesos del modelo en múltiples niveles de cuantización (desde Q2_K hasta F16), lo que permite desplegarlo en hardware de consumo. No obstante, la información pública disponible es muy escasa: la model card del repositorio se limita a indicar que se trata de cuantizaciones estáticas del modelo original, sin detallar datos de entrenamiento, licencia, idiomas ni resultados de evaluación.
+Con 1.543.714.304 parámetros (aproximadamente 1,5 mil millones), el modelo está diseñado para ejecutarse en hardware modesto, incluyendo GPUs de consumo, gracias a las cuantizaciones GGUF que reducen el peso desde 3,2 GB en f16 hasta 0,8 GB en Q2_K. Su licencia Apache 2.0 permite uso comercial sin restricciones significativas.
 
-Por tanto, esta ficha debe interpretarse como una descripción de la conversión GGUF y de las características heredadas del modelo base Qwen2.5-1.5B, no como una validación independiente de sus capacidades. Cualquier dato no confirmado en la información proporcionada se marca explícitamente como no disponible.
+Este modelo es relevante para desarrolladores e investigadores que necesitan un asistente biomédico ligero, desplegable localmente y con capacidad de razonamiento explícito, sin depender de infraestructura en la nube. La combinación de un tamaño compacto, licencia permisiva y especialización biomédica lo hace útil para prototipado rápido y despliegue en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen2.5-1.5B); ajuste con GRPO |
-| Parametros totales | Aproximadamente 1.500 millones (modelo base Qwen2.5-1.5B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B soporta hasta 32.768 tokens, segun la documentacion publica de Qwen) |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas generadas con el pipeline de mradermacher, quantize_version 2) |
+| Arquitectura | Transformer (basado en Qwen2.5-1.5B) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen2.5-1.5B, un transformer decoder-only denso con atención causal estándar y alrededor de 1.500 millones de parámetros. Sobre esa base, el autor original (GYJeong) aplicó un ajuste con GRPO, un algoritmo de optimización de política relativa a grupos que se utiliza para reforzar capacidades de razonamiento mediante recompensas verificables. El nombre "BioReason" sugiere un enfoque hacia el razonamiento en dominios biomédicos o científicos, aunque la información proporcionada no detalla la composición del dataset de entrenamiento, el número de tokens utilizados ni si hubo fases adicionales de SFT o DPO.
+El modelo se basa en la arquitectura transformer de Qwen2.5-1.5B, un modelo denso de aproximadamente 1,5 mil millones de parámetros. Sobre esta base, GYJeong aplicó un proceso de afinado mediante GRPO (Group Relative Policy Optimization), una variante de aprendizaje por refuerzo que optimiza las respuestas del modelo comparando grupos de salidas y recompensando las de mayor calidad. Este enfoque está orientado a mejorar la capacidad de razonamiento del modelo en dominios biomédicos.
 
-La contribución de este repositorio es exclusivamente la cuantización: mradermacher ha generado versiones estáticas en GGUF a partir de los pesos en formato Hugging Face (convert_type: hf), con el pipeline de cuantización en versión 2. No se documenta ninguna innovación arquitectónica adicional, ni decodificación especulativa, ni atención lineal. Tampoco se especifica si se preservó el tokenizador original de Qwen2.5 ni si se modificó la ventana de contexto durante el ajuste con GRPO.
+La model card menciona la integración de conocimiento estructurado tipo grafo de conocimiento (knowledge graph) como parte del pipeline de entrenamiento, aunque no se detallan el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases adicionales de RLHF o DPO. Tampoco se especifican innovaciones técnicas como decodificación especulativa o atención linear. La información disponible sobre el proceso de entrenamiento es limitada.
 
 ## Capacidades
 
-- Generación de texto autoregresiva, heredada del modelo base Qwen2.5-1.5B.
-- Razonamiento especializado: el ajuste con GRPO está orientado a mejorar el razonamiento en tareas del dominio biomédico, según indica el nombre del modelo.
-- Razonamiento multi-paso: GRPO se emplea típicamente para reforzar cadenas de razonamiento; se espera cierta capacidad de razonamiento estructurado, aunque no hay evaluación publicada en la información disponible.
-- Capacidades multilingües: no confirmadas en la información proporcionada; el modelo base Qwen2.5 soporta múltiples idiomas, pero no se especifica qué se conserva tras el ajuste.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
-- Modo thinking explícito, visión o audio: no disponible en la información proporcionada.
+- Generación de texto y razonamiento en dominio biomédico, con soporte de etiquetas think para razonamiento explícito.
+- Afinado mediante GRPO para mejorar la calidad del razonamiento paso a paso.
+- Integración de conocimiento estructurado tipo grafo de conocimiento para tareas biomédicas.
+- Soporte de conversación multi-turno (pipeline conversational).
+- Capacidades multilingües limitadas al inglés según la model card.
+- No se ha documentado soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Inferencia local en equipos de consumo: gracias a las cuantizaciones Q4_K_M y Q5_K_M, el modelo puede ejecutarse en portátiles con GPU de 8 GB de VRAM mediante llama.cpp u Ollama, lo que permite prototipar aplicaciones de razonamiento biomédico sin infraestructura en la nube.
-- Experimentación académica con GRPO: investigadores que quieran reproducir o comparar el efecto del ajuste por refuerzo sobre Qwen2.5-1.5B pueden usar estas cuantizaciones para evaluaciones rápidas en entornos con recursos limitados.
-- Asistencia en preguntas biomédicas de baja latencia: en escenarios donde se requiere una primera pasada de razonamiento sobre literatura o casos clínicos simplificados, el modelo puede desplegarse en CPU o GPU modesta para generar borradores que un experto revise después.
-- Filtrado y clasificación de textos científicos: el modelo puede emplearse para etiquetar o resumir fragmentos de artículos biomédicos en pipelines por lotes, siempre que se valide la calidad de salida con métricas propias.
-- Base para fine-tuning adicional: al estar disponible en GGUF y en el repositorio original en formato Hugging Face, sirve como punto de partida para ajustes ligeros con LoRA en dominios más específicos, aunque la cuantización limita el entrenamiento directo y conviene usar los pesos originales.
-- Despliegue en entornos aislados o sin conexión: al ser un archivo GGUF autocontenido, puede integrarse en dispositivos edge o sistemas air-gapped para tareas de generación de texto controladas, sin dependencia de API externas.
-- Evaluación comparativa de cuantizaciones: permite medir la degradación de calidad entre Q2_K, Q4_K_M y F16 en tareas de razonamiento, útil para decidir el nivel de cuantización óptimo en producción.
+- Asistente de razonamiento biomédico local: el modelo puede desplegarse en una estación de trabajo con GPU de consumo para responder preguntas biomédicas con razonamiento explícito, gracias a su tamaño de 1,5B parámetros y cuantizaciones de 0,8 a 1,7 GB.
+- Prototipado de aplicaciones clínicas: útil para validar pipelines de preguntas y respuestas biomédicas antes de escalar a modelos mayores, con la ventaja de una licencia Apache 2.0 que permite uso comercial sin fricción.
+- Extracción de relaciones en textos biomédicos: el entrenamiento con grafos de conocimiento puede aprovecharse para tareas de extracción de entidades y relaciones en literatura científica, ejecutando el modelo en local.
+- Educación y formación médica: generación de explicaciones razonadas sobre conceptos biomédicos, con la posibilidad de inspeccionar el proceso de razonamiento mediante etiquetas think.
+- Despliegue en entornos con recursos limitados: al caber en GPUs de consumo (incluso en cuantización Q4_K_M de 1,1 GB), puede integrarse en portátiles o servidores pequeños para tareas de asistencia biomédica.
+- Investigación en RL para dominios especializados: sirve como punto de partida para estudiar el efecto de GRPO en modelos pequeños aplicados a dominios científicos, gracias a su licencia permisiva y disponibilidad de cuantizaciones.
 
 ## Benchmarks y rendimiento
 
@@ -53,42 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según el tamaño de los pesos):
-  - F16: en torno a 3 GB de VRAM.
-  - Q8_0: en torno a 1,6-1,8 GB.
-  - Q5_K_M: en torno a 1,1-1,2 GB.
-  - Q4_K_M: en torno a 0,9-1,0 GB.
-  - Q2_K: en torno a 0,6-0,7 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4/Q5; RTX 3060, RTX 4060, RTX 4090 o superiores permiten ejecutar F16 con holgura. También es viable en CPU con llama.cpp.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU consumer modernas, incluso en iGPU con suficiente memoria compartida para cuantizaciones bajas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no son la vía natural para GGUF, aunque existen soportes parciales.
-- Latencia y throughput: no disponibles en la información proporcionada; al tratarse de un modelo de 1,5B, se espera una latencia baja en GPU consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 1 GB en Q4_K_M, 1,7 GB en Q8_0 y 3,2 GB en f16, más el overhead del contexto y del runtime.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones bajas; RTX 3060, RTX 4060, RTX 4090, A100 o H100 para mayor velocidad y contexto.
+- Cabe en GPU de consumo: sí, en la mayoría de GPUs modernas con 4 GB o más de VRAM, e incluso en CPU mediante llama.cpp con cuantizaciones Q4 o Q5.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, vLLM o TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Especializacion |
 |---|---|---|---|---|---|
-| BioReason-Qwen2.5-1.5B-GRPO-GGUF (este) | ~1,5B | No disponible | No disponible | GGUF | Ajuste GRPO sobre Qwen2.5-1.5B; cuantizaciones estáticas |
-| Qwen2.5-1.5B (base) | ~1,5B | 32.768 tokens (según documentación pública de Qwen) | Apache 2.0 (según documentación pública de Qwen) | Safetensors, GGUF | Modelo generalista; sin ajuste GRPO |
-| Qwen2.5-1.5B-Instruct | ~1,5B | 32.768 tokens (según documentación pública de Qwen) | Apache 2.0 (según documentación pública de Qwen) | Safetensors, GGUF | Variante alineada para instrucciones; referencia habitual para comparar |
-| Modelos biomédicos pequeños (p. ej., variantes de 1-3B) | 1-3B | Variable | Variable | Variable | No se dispone de datos comparativos verificados en la información proporcionada |
+| BioReason-Qwen2.5-1.5B-GRPO-GGUF | 1,5B | no disponible | apache-2.0 | GGUF | Biomedico con GRPO |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32K (tipico en Qwen2.5) | apache-2.0 | safetensors, GGUF | Generalista |
+| BioMistral-7B | 7B | no disponible | apache-2.0 | safetensors, GGUF | Biomedico |
+| Meditron-7B | 7B | no disponible | llama2 (restrictiva) | safetensors | Biomedico |
 
-La comparación con alternativas biomédicas específicas no puede completarse con datos verificados a partir de la información disponible; se recomienda consultar la model card del repositorio original (GYJeong/BioReason-Qwen2.5-1.5B-GRPO) para obtener detalles sobre el ajuste y la licencia.
+La comparativa se basa en características generales de modelos de la misma categoría; no se dispone de datos de rendimiento comparativo para BioReason en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Información muy escasa: la model card solo indica que son cuantizaciones estáticas del modelo original; no hay datos de entrenamiento, evaluación ni licencia.
-- Licencia no disponible: antes de usar el modelo en producción o con fines comerciales, es imprescindible verificar la licencia del modelo original (GYJeong/BioReason-Qwen2.5-1.5B-GRPO) y la de Qwen2.5-1.5B.
-- Riesgo de alucinación: como todo modelo de lenguaje pequeño, especialmente en dominios especializados como el biomédico, puede generar afirmaciones plausibles pero incorrectas; no debe usarse como fuente de verdad clínica.
-- Sesgos: no documentados en la información proporcionada; se heredan los del modelo base y los del dataset de ajuste, que no se detalla.
-- Limitaciones de contexto e idioma: no confirmadas; el ajuste con GRPO podría haber alterado el comportamiento multilingüe del modelo base.
-- Degradación por cuantización: las versiones Q2_K y Q3_K pueden perder calidad de razonamiento de forma notable; para tareas sensibles se recomienda Q5_K_M o superior.
-- Sin evaluación independiente: no hay benchmarks publicados que permitan validar la mejora real del ajuste GRPO frente al modelo base.
-- Uso responsable: al tratarse de un modelo orientado a razonamiento biomédico, cualquier aplicación en salud debe contar con supervisión humana y no sustituir el juicio clínico.
+- Sesgos conocidos: no documentados en la información disponible; al entrenarse sobre datos biomédicos en inglés, puede reflejar sesgos de las fuentes utilizadas.
+- Riesgo de alucinación: presente como en cualquier modelo de lenguaje; en dominio biomédico, las alucinaciones pueden tener consecuencias graves, por lo que se recomienda validación humana.
+- Limitaciones de contexto o idioma: la model card indica únicamente inglés; no se especifica la longitud de contexto, lo que limita la planificación de aplicaciones con documentos largos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y atribución.
+- Caveats para producción: no se han publicado benchmarks ni evaluaciones de seguridad; el modelo es una cuantización estática sin imatrix (según el autor), lo que puede afectar ligeramente la calidad frente a cuantizaciones ponderadas. No debe usarse como sustituto de consejo médico profesional.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta cuantización: https://huggingface.co/mradermacher/BioReason-Qwen2.5-1.5B-GRPO-GGUF
-- Modelo original: https://huggingface.co/GYJeong/BioReason-Qwen2.5-1.5B-GRPO
-- Modelo base Qwen2.5-1.5B: https://huggingface.co/Qwen/Qwen2.5-1.5B
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- [Hugging Face: mradermacher/BioReason-Qwen2.5-1.5B-GRPO-GGUF](https://huggingface.co/mradermacher/BioReason-Qwen2.5-1.5B-GRPO-GGUF)
+- [Modelo base: GYJeong/BioReason-Qwen2.5-1.5B-GRPO](https://huggingface.co/GYJeong/BioReason-Qwen2.5-1.5B-GRPO)
+- [Pagina de descargas del autor](https://hf.tst.eu/model#BioReason-Qwen2.5-1.5B-GRPO-GGUF)
+- [Solicitudes de modelos de mradermacher](https://huggingface.co/mradermacher/model_requests)
+- [Guia de uso de GGUF (TheBloke)](https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF)
+- [Analisis de cuantizaciones de Artefact2](https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9)

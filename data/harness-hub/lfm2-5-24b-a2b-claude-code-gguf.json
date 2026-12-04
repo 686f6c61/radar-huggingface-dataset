@@ -45,11 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "DeepSeek Harness | Explore the limits of intelligence",
-      "url": "https://www.deepseek.com/en/harness/",
-      "snippet": "Use DeepSeek Harness to work with documents, analyze spreadsheets, write code, and schedule tasks. Extend its capabilities with …"
-    }
-  ]
+  "sources": []
 }

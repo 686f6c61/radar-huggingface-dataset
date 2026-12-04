@@ -2,66 +2,85 @@
 
 ## Resumen
 
-El modelo `sandepaAI/model_x_v1` es un modelo de generación de texto publicado en Hugging Face por el usuario `sandepaAI` (preston a sanders). Según los metadatos del repositorio, tiene 308.481.024 parámetros (aproximadamente 308 millones) y está catalogado con la etiqueta `llama`, lo que sugiere una arquitectura basada en el diseño de LLaMA, aunque no se ha confirmado oficialmente. El pipeline declarado es `text-generation` y utiliza la librería `transformers`.
+model_x_v1 es un modelo base de lenguaje de tipo transformer, preentrenado por el desarrollador independiente sandepaAI y publicado en Hugging Face bajo licencia LGPL-3.0. Se trata de un modelo pequeno, con 308.481.024 parametros totales segun los pesos en safetensors, entrenado segun su autor en una unica GPU RTX 3080 Ti. El modelo no ha pasado por fases de ajuste fino supervisado ni de alineacion (RLHF/DPO): es una base cruda pensada para servir de punto de partida a quien quiera construir un chatbot encima de ella.
 
-La model card asociada está prácticamente vacía: todos los campos relevantes (descripción, datos de entrenamiento, licencia, idiomas, evaluación, etc.) aparecen como `[More Information Needed]`. No se han publicado detalles sobre el proceso de entrenamiento, el conjunto de datos utilizado, las capacidades específicas ni los resultados de benchmarks. El repositorio fue creado el 1 de septiembre de 2026 y actualizado el 3 de septiembre de 2026, y cuenta con cero descargas y cero likes, lo que indica que es un modelo recién publicado y sin adopción aparente.
+La relevancia de esta ficha es acotada: no es un modelo de proposito general competitivo con los lanzamientos de laboratorios grandes, sino un ejercicio de preentrenamiento reproducible en hardware de consumo. El autor afirma que la calidad de la base es superior a la de sus intentos anteriores y anima a la comunidad a derivar modelos conversacionales a partir de ella. El repositorio ocupa 43,4 GB, un tamano desproporcionado para 308 millones de parametros, lo que sugiere la presencia de multiples checkpoints o pesos en precision completa dentro del mismo repositorio.
 
-En resumen, se trata de un modelo de tamaño medio (308M) orientado a generación de texto, pero sin documentación pública que permita evaluar su rendimiento o sus características técnicas. Cualquier uso en producción debería realizarse con cautela, previa validación empírica.
+El modelo cuenta con 743 descargas y 1 like en el momento de la consulta, y su ultima actualizacion data del 30 de noviembre de 2026. No se han publicado datos sobre composicion del dataset, numero de tokens de entrenamiento, idiomas soportados ni resultados de evaluacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sugerida por tag: LLaMA (sin confirmar oficialmente) |
-| Parametros totales | 308.481.024 (~308M) |
-| Parametros activos | no disponible (no se indica si es MoE) |
+| Arquitectura | Transformer decoder-only (familia llama, segun tags) |
+| Parametros totales | 308.481.024 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (según tag) |
-
-Nota: el tamaño del repositorio es de 43.4 GB, lo que resulta inusualmente grande para un modelo de 308M parámetros. Esto podría deberse a la presencia de múltiples archivos de pesos, versiones en diferentes precisiones o artefactos adicionales, pero no se ha verificado.
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizacion GGUF/AWQ no publicada por el autor) |
+| Idiomas soportados | no disponible |
+| Licencia | LGPL-3.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo. El tag `llama` sugiere que podría tratarse de un transformer decoder-only similar a los modelos LLaMA, pero no hay confirmación oficial. Tampoco se conocen los datos de entrenamiento (número de tokens, composición del dataset, técnicas de alineación como RLHF o DPO, etc.). La model card no incluye ninguna especificación técnica sobre el entrenamiento ni sobre el procedimiento de preprocesamiento.
+La informacion disponible solo permite afirmar que se trata de un modelo de la familia llama segun los tags del repositorio, implementado con la libreria transformers y compatible con text-generation-inference. Con 308 millones de parametros, encaja en el rango de los modelos pequenos tipo GPT-2 large o similar en escala, aunque la model card no detalla numero de capas, dimension oculta, cabezas de atencion ni vocabulario.
+
+El autor indica que el preentrenamiento se realizo en una unica RTX 3080 Ti, lo que condiciona necesariamente el volumen de datos y el tiempo de computo: una GPU de 12 GB de VRAM impone limites estrictos de batch size y obliga a estrategias de acumulacion de gradientes o checkpointing de activaciones. No se especifica el numero de tokens vistos, la composicion del corpus, el tokenizador utilizado ni si hubo fases posteriores de instruccion, RLHF o DPO. Tampoco se documentan innovaciones tecnicas como atencion lineal, decodificacion especulativa o mezcla de expertos.
 
 ## Capacidades
 
-No se han documentado capacidades específicas del modelo. No hay información sobre generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes, capacidades multilingües ni modos especiales. Dado que el pipeline es `text-generation`, se asume que es capaz de generar texto, pero no se puede afirmar nada más sin evidencia.
+- Generacion de texto autoregresiva basica, heredada del preentrenamiento.
+- No se ha verificado soporte de tool calling ni function calling.
+- No se ha verificado soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no disponibles; el autor no documenta los idiomas del corpus.
+- No se documenta modo thinking, vision, audio ni ninguna modalidad adicional.
+- Al ser un modelo base sin ajuste instructivo, no cabe esperar adherencia fiable a instrucciones ni formato conversacional estable sin trabajo adicional de fine-tuning.
 
 ## Casos de uso
 
-No se dispone de información suficiente para recomendar casos de uso concretos. Al no conocerse la arquitectura, el entrenamiento ni las capacidades reales, cualquier aplicación práctica sería especulativa. Se recomienda realizar una evaluación propia del modelo antes de considerarlo para cualquier tarea.
+- Punto de partida para fine-tuning conversacional: el caso de uso declarado por el propio autor; se partiria de los pesos base y se aplicaria SFT sobre un dataset de dialogos para obtener un chatbot.
+- Investigacion sobre preentrenamiento en hardware de consumo: util para estudiar que calidad se alcanza con 308 M de parametros entrenados en una RTX 3080 Ti y comparar con modelos de escala similar.
+- Experimentos de destilacion: usar el modelo como estudiante o como profesor auxiliar en pipelines de destilacion desde modelos mayores.
+- Generacion de texto libre no critica: completado de parrafos, generacion de borradores o continuaciones creativas en entornos donde la calidad no sea un requisito estricto.
+- Base para investigacion de tokenizadores y curricula de datos: al ser un modelo pequeno y reproducible, sirve para aislar el efecto de cambios en el corpus de entrenamiento.
+- Evaluacion de tecnicas de cuantizacion: con 308 M de parametros cabe holgadamente en GPUs de consumo, lo que permite probar esquemas de cuantizacion y medir su impacto en perplejidad.
+- Prototipado rapido de pipelines de inferencia (TGI, transformers): util para validar infraestructura antes de migrar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen datos sobre MMLU, HumanEval, GSM8K ni ninguna otra métrica estándar. Tampoco se han comparado sus resultados con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Dado que el modelo tiene 308M parámetros, se puede estimar un requisito de VRAM aproximado para inferencia en función de la precisión de los pesos, aunque se desconoce el formato real de los mismos. Las siguientes cifras son orientativas y se basan únicamente en el número de parámetros:
-
-- En FP16: aproximadamente 616 MB de VRAM (sin contar overhead de activaciones y KV cache).
-- En INT8: aproximadamente 308 MB de VRAM.
-- En INT4: aproximadamente 154 MB de VRAM.
-
-Sin embargo, el tamaño del repositorio (43.4 GB) sugiere que podría haber archivos adicionales o pesos en alta precisión, por lo que estas estimaciones podrían no ajustarse a la realidad. No se dispone de información sobre latencia ni throughput. Para el despliegue, al ser un modelo de la familia `transformers`, podría utilizarse con vLLM, TGI, llama.cpp u Ollama, pero no se ha verificado compatibilidad.
+- VRAM estimada para inferencia en fp16: aproximadamente 0,6 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica cabe en cualquier GPU con 4 GB o mas.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 0,3 GB para pesos; en 4 bits, unos 0,15 GB.
+- GPU recomendadas: cualquier GPU de consumo moderna (RTX 3060, RTX 4060, RTX 4090) es sobrada; tambien funciona en CPU.
+- Cabe en GPU de consumo: si, con margen amplio, incluidas GPUs de gama baja y portatiles.
+- Opciones de despliegue: transformers, text-generation-inference (el repositorio incluye el tag endpoints_compatible), llama.cpp y Ollama previa conversion a GGUF (no publicada por el autor), y vLLM si se genera la configuracion adecuada.
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura ni el rendimiento real del modelo, no es posible establecer una comparación fiable con otras alternativas de tamaño similar (por ejemplo, modelos de ~300M parámetros como GPT-2, Phi-2 o LLaMA-2-7B, aunque estos últimos son más grandes).
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| sandepaAI/model_x_v1 | 308 M | no disponible | LGPL-3.0 | Hugging Face, 743 descargas |
+| GPT-2 large (OpenAI) | 774 M | 1024 tokens | MIT | Hugging Face |
+| Pythia-410M (EleutherAI) | 410 M | 2048 tokens | Apache 2.0 | Hugging Face |
+| SmolLM-360M (Hugging Face) | 360 M | 2048 tokens | Apache 2.0 | Hugging Face |
+
+La comparativa se limita a escala y licencia, ya que no hay datos de rendimiento publicados para model_x_v1. Frente a Pythia o SmolLM, la diferencia principal es la documentacion: aquellos publican composicion del dataset, curvas de entrenamiento y evaluaciones estandar, mientras que model_x_v1 no ofrece ninguno de estos artefactos.
 
 ## Limitaciones y advertencias
 
-- La ausencia total de documentación impide conocer los sesgos, riesgos de alucinación o limitaciones idiomáticas del modelo.
-- No se ha verificado que el modelo funcione correctamente; el repositorio tiene cero descargas y cero interacciones.
-- El tamaño inusualmente grande del repositorio (43.4 GB) para 308M parámetros podría indicar archivos corruptos, duplicados o contenido no relacionado con los pesos del modelo.
-- La licencia no está especificada, por lo que no se puede garantizar su uso comercial ni su redistribución.
-- No se recomienda su uso en producción sin una evaluación exhaustiva previa.
+- Modelo base sin alineacion: no sigue instrucciones de forma fiable y puede producir contenido incoherente, repetitivo o inapropiado.
+- Riesgo elevado de alucinacion: sin datos de entrenamiento documentados ni evaluaciones, no hay forma de acotar la tasa de error factual.
+- Idiomas y cobertura del corpus desconocidos: no se puede garantizar un rendimiento aceptable en castellano ni en ningun otro idioma concreto.
+- Longitud de contexto no documentada: impide planificar casos de uso con ventanas largas.
+- Licencia LGPL-3.0: permite uso comercial, pero impone obligaciones de copyleft sobre el modelo y las obras derivadas; conviene revisar con asesoria legal antes de integrarlo en productos propietarios.
+- Repositorio de 43,4 GB para 308 M de parametros: probablemente contiene checkpoints intermedios o pesos duplicados; la descarga completa es innecesaria si solo se necesitan los pesos finales.
+- Sin mantenimiento documentado ni comunidad: 1 like y ausencia de issues o discusiones reducen la fiabilidad a largo plazo.
+- No apto para produccion sin validacion previa: no hay benchmarks, ni pruebas de robustez, ni garantias de seguridad.
 
 ## Enlaces
 
-- [Hugging Face - sandepaAI/model_x_v1](https://huggingface.co/sandepaAI/model_x_v1)
-- [Perfil del autor en Hugging Face](https://huggingface.co/sandepaAI)
+- Modelo en Hugging Face: https://huggingface.co/sandepaAI/model_x_v1

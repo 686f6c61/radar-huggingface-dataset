@@ -2,84 +2,86 @@
 
 ## Resumen
 
-SZL-Qwen2.5-7B-Instruct-GGUF es una redistribucion en formato GGUF del modelo Qwen2.5-7B-Instruct desarrollado por el equipo Qwen de Alibaba. El repositorio lo publica SZLHOLDINGS (Stephen Lutar) como paquete de revision para su sistema interno szl-ouroboros, y no introduce ningun entrenamiento, ajuste fino ni fusion de pesos propios: se trata de una copia del GGUF ya cuantizado por la comunidad de LM Studio, podada a un unico fichero.
+SZL-Qwen2.5-7B-Instruct-GGUF es un repositorio de pesos cuantizados publicado por SZL Holdings (Stephen Lutar) que no contiene ningún entrenamiento, ajuste fino ni fusión propios: es una republicación del archivo GGUF Q4_K_M generado por la comunidad de LM Studio a partir de los pesos oficiales de Qwen/Qwen2.5-7B-Instruct de Alibaba. El modelo subyacente es un transformer denso de 7.615.616.512 parámetros (7,6 mil millones) desarrollado por el equipo Qwen de Alibaba, con una ventana de contexto nativa de 32.768 tokens (extensible hasta 131.072 mediante RoPE scaling en la versión original, según la documentación de Qwen).
 
-El modelo subyacente es un transformer denso de 7.615.616.512 parametros (aproximadamente 7,6 mil millones), con una ventana de contexto nativa de 32.768 tokens y capacidad multilingue amplia en el modelo original. Esta publicacion concreta declara unicamente el idioma ingles en sus metadatos y esta pensada para inferencia local con llama.cpp.
+La relevancia de este repositorio concreto es limitada y de naturaleza operativa: el autor lo describe como un paquete de revisión "keyless" para su canal local-gguf dentro de un proceso llamado szl-ouroboros, fijando un único archivo con bytes y sha256 exactos (4.683.073.952 bytes, hash 3e357ab3…40c6) para garantizar reproducibilidad. No se reclama ninguna evaluación de calidad propia, y el propio autor advierte que no está pensado para despliegue en producción.
 
-Su relevancia es limitada y muy especifica: sirve como pin reproducible (hash SHA-256 y tamano exacto documentados) para pipelines de evaluacion que necesitan un GGUF alojado en un repositorio propio. Para cualquier uso general de Qwen2.5-7B-Instruct conviene acudir a las fuentes upstream.
+Para cualquier uso práctico, la referencia correcta es el modelo original Qwen2.5-7B-Instruct o las cuantizaciones de lmstudio-community, dado que este repositorio solo duplica un subconjunto de esas fuentes bajo una licencia Apache-2.0 heredada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2.5), segun modelo base |
-| Parametros totales | 7.615.616.512 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens (modelo base Qwen2.5-7B-Instruct) |
-| Tipos de cuantizacion | Q4_K_M (unico fichero incluido) |
-| Idiomas soportados | en (declarado en la model card); el modelo base soporta mas idiomas |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (`Qwen2.5-7B-Instruct-Q4_K_M.gguf`, 4.683.073.952 bytes) |
+| Arquitectura | Transformer denso (decoder-only), base Qwen2.5 |
+| Parametros totales | 7.615.616.512 (7,6 B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32.768 tokens nativos en Qwen2.5-7B-Instruct; el quickstart del repo usa `-c 8192` |
+| Tipos de cuantizacion | Q4_K_M (unico archivo incluido) |
+| Idiomas soportados | La model card declara `en`; Qwen2.5 original soporta multilingue (no verificado en este repo) |
+| Licencia | Apache-2.0 (heredada de Qwen) |
+| Formato de pesos | GGUF (llama.cpp), archivo `Qwen2.5-7B-Instruct-Q4_K_M.gguf` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde integramente a Qwen2.5-7B-Instruct: un transformer decoder-only denso con atencion por cabezas agrupadas (GQA), RoPE y normalizacion RMSNorm, entrenado por el equipo Qwen de Alibaba sobre un corpus multilingue de varios billones de tokens y posteriormente alineado mediante instrucciones y preferencias humanas. No se dispone en la informacion proporcionada del desglose exacto de tokens de entrenamiento, composicion del dataset ni detalles del proceso de RLHF/DPO del modelo original.
+El modelo base Qwen2.5-7B-Instruct es un transformer decoder-only con atención completa, entrenado por Alibaba Qwen con un corpus multilingüe de varios billones de tokens (el informe técnico de Qwen2.5 reporta 18 billones de tokens para la familia) y posteriormente alineado mediante SFT y optimización por preferencias. Este repositorio no aporta nada a ese proceso: según la propia model card, es una "server-side republish" del GGUF de lmstudio-community, podado a un único archivo, sin entrenamiento, fine-tuning, merge ni reclamación de calidad.
 
-Esta publicacion no anade entrenamiento alguno. El autor lo declara explicitamente: "No estate training, finetune, merge, or quality claim is made". El unico procesamiento aplicado es la cuantizacion Q4_K_M realizada por el publicador de la comunidad de LM Studio, seguida de una duplicacion del repositorio y poda a un unico fichero. El pin consumido por szl-ouroboros queda fijado por tamano en bytes y hash SHA-256 (`3e357ab3eda2c442f25c0080bb8998eedc05fd16ce1728eacff9ccc5c3d240c6`).
+La única innovación técnica atribuible al repositorio es la trazabilidad: fija byte count y sha256 del archivo para que un pipeline de revisión pueda verificar integridad. La cuantización Q4_K_M introduce una pérdida de precisión frente al bf16 original que el autor declara explícitamente como no medida.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada de Qwen2.5-7B-Instruct.
-- Razonamiento, matematicas y generacion de codigo propias del modelo base.
-- Soporte de tool calling y function calling segun las capacidades del modelo base.
-- Capacidad multilingue en el modelo original (la model card de esta copia solo declara ingles).
-- Generacion de salidas estructuradas (JSON) segun el modelo base.
-- Inferencia local sin conexion mediante llama.cpp.
-- Verificacion de integridad por hash para pipelines de revision reproducibles.
+- Generación de texto conversacional multi-turno, heredada de Qwen2.5-7B-Instruct.
+- Razonamiento, matemáticas y generación de código (capacidades del modelo base; no evaluadas en este repo).
+- Soporte de tool calling y function calling según la documentación de Qwen2.5-Instruct (no verificado en esta cuantización).
+- Capacidad multilingüe del modelo original; la model card de este repo solo declara inglés.
+- Inferencia local sin clave de API mediante llama.cpp u Ollama.
+- Verificación de integridad por hash sha256 del archivo GGUF.
 
 ## Casos de uso
 
-- Revision reproducible en CI: fijar el fichero por SHA-256 y tamano exacto permite que un pipeline de evaluacion cargue siempre los mismos pesos, evitando deriva entre ejecuciones.
-- Evaluacion local sin GPU dedicada: el GGUF Q4_K_M de ~4,7 GB cabe en equipos con 8 GB de RAM unificada o VRAM, lo que facilita pruebas en portatiles.
-- Prototipado de asistentes conversacionales: usar el modelo como sustituto del Qwen2.5-7B-Instruct original en fases de desarrollo antes de migrar a pesos sin cuantizar.
-- Generacion de codigo en entornos aislados: al ejecutarse con llama.cpp sin dependencias de red, encaja en estaciones de trabajo con requisitos de confidencialidad.
-- Canal de validacion de pipelines de cuantizacion: comparar las salidas del GGUF frente al modelo base para detectar degradacion introducida por Q4_K_M.
-- Base para experimentos de recuperacion (retrieval): la etiqueta `retrieval` del repositorio sugiere su uso en flujos de recuperacion aumentada, con el modelo como generador final.
-- Pruebas de integracion con endpoints compatibles: la etiqueta `endpoints_compatible` indica que puede servirse detras de APIs estilo OpenAI.
+- Revisión reproducible en pipelines de investigación: el repositorio permite fijar un artefacto exacto (bytes + sha256) para que un proceso automatizado de evaluación cargue siempre el mismo binario, eliminando la variabilidad de descarga.
+- Inferencia local sin conectividad ni credenciales: con `llama-server -m … -c 8192` se levanta un endpoint compatible con la API de OpenAI en local para pruebas de integración.
+- Prototipado rápido en estaciones de trabajo: el Q4_K_M de 4,68 GB cabe en GPUs de consumo y permite iterar sobre prompts conversacionales sin infraestructura cloud.
+- Pruebas de regresión de cuantización: sirve como referencia fija para comparar respuestas frente a otras cuantizaciones del mismo modelo base.
+- Despliegue con Ollama en entornos aislados: el Modelfile incluido en la model card permite crear una imagen local (`ollama create szl-qwen25-7b`) para laboratorios sin acceso a Internet.
+- Docencia y experimentación con llama.cpp: el tamaño y la licencia permisiva lo hacen adecuado para talleres sobre cuantización GGUF y servidores locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara explícitamente que no se aplica ningún recibo de evaluación ("no estate eval receipt applies, and none is claimed") y que la pérdida por cuantización Q4_K_M no ha sido medida.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para Q4_K_M: aproximadamente 4,7 GB de pesos mas overhead de contexto; en la practica unos 6-8 GB para contextos moderados.
-- GPU recomendadas para servicio: A100, H100 o L40S para throughput alto; RTX 4090 o RTX 3090 para uso individual.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM (RTX 3060 Ti, RTX 4060 Ti, RTX 3070 en adelante) con cuantizacion Q4_K_M.
-- Despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; tambien puede servirse via vLLM o TGI si se convierte a pesos safetensors.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: ~5-6 GB para el archivo Q4_K_M de 4,68 GB más overhead de contexto; con `-c 8192` la KV cache añade aproximadamente 1-2 GB adicionales.
+- GPU recomendadas: cualquier GPU con 8 GB o más (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4090); A100/H100 sobredimensionadas para este tamaño.
+- Cabe en GPU de consumo: sí, en modelos con 8 GB o más de VRAM; también puede ejecutarse en CPU con llama.cpp (rendimiento dependiente de RAM y ancho de banda).
+- Opciones de despliegue: llama.cpp (`llama-server`), Ollama; compatible con endpoints según el tag `endpoints_compatible`.
+- Latencia y throughput: no disponibles; no se han publicado mediciones en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| SZL-Qwen2.5-7B-Instruct-GGUF | 7,6 B | 32.768 | Apache-2.0 | GGUF Q4_K_M | Hugging Face (repo SZLHOLDINGS) |
-| Qwen/Qwen2.5-7B-Instruct | 7,6 B | 32.768 | Apache-2.0 | safetensors | Hugging Face (oficial) |
-| lmstudio-community/Qwen2.5-7B-Instruct-GGUF | 7,6 B | 32.768 | Apache-2.0 | GGUF (multiples cuantizaciones) | Hugging Face (comunidad) |
-| Mistral-7B-Instruct-v0.3 | 7,2 B | 32.768 | Apache-2.0 | safetensors, GGUF | Hugging Face (oficial) |
+| SZL-Qwen2.5-7B-Instruct-GGUF | 7,6 B | 32.768 (nativo base) | GGUF Q4_K_M | Apache-2.0 | Republicación sin evaluación propia |
+| lmstudio-community/Qwen2.5-7B-Instruct-GGUF | 7,6 B | 32.768 | GGUF (multiples quants) | Apache-2.0 | Fuente directa del archivo republicado |
+| Qwen/Qwen2.5-7B-Instruct | 7,6 B | 32.768 (hasta 131.072 con RoPE scaling) | safetensors (bf16) | Apache-2.0 | Pesos originales de referencia |
+| Mistral-7B-Instruct-v0.3 | 7,2 B | 32.768 | safetensors, GGUF | Apache-2.0 | Alternativa de tamaño similar |
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo ni ajustado: cualquier mejora o degradacion respecto a Qwen2.5-7B-Instruct se debe exclusivamente a la cuantizacion Q4_K_M.
-- La model card declara solo ingles; el multilingueismo del modelo base no esta garantizado en esta publicacion.
-- Riesgo de alucinacion inherente al modelo base, agravado potencialmente por la cuantizacion a 4 bits.
-- Sesgos heredados del corpus de entrenamiento de Qwen2.5, no evaluados en esta copia.
-- Repositorio con cero descargas y cero likes: sin validacion de la comunidad, lo que reduce la confianza en su mantenimiento.
-- Licencia Apache-2.0 heredada del modelo base, apta para uso comercial, pero conviene verificar los terminos del publicador original de la cuantizacion.
-- El autor indica explicitamente que el paquete es "proposal-only" y esta destinado a un canal de revision interno; no debe tratarse como una distribucion de referencia de Qwen2.5.
+- No es un modelo entrenado ni ajustado: es una copia de pesos de terceros; cualquier mejora o evaluación atribuida al repositorio sería engañosa.
+- El autor declara explícitamente que no está destinado a producción.
+- La pérdida de calidad por cuantización Q4_K_M frente a bf16 existe pero no ha sido medida ni documentada.
+- La model card solo declara inglés; el multilingüismo del modelo base no está verificado en esta cuantización.
+- Riesgo de alucinación inherente al modelo base Qwen2.5-7B-Instruct; sin evaluación específica en este paquete.
+- Sesgos heredados del corpus de entrenamiento original de Qwen, no auditados aquí.
+- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; para producción conviene usar los pesos originales o las cuantizaciones de lmstudio-community.
+- El repositorio tiene 0 likes y ~899 descargas, lo que sugiere escasa validación por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Qwen2.5-7B-Instruct-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Repositorio GGUF upstream: https://huggingface.co/lmstudio-community/Qwen2.5-7B-Instruct-GGUF
+- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Qwen2.5-7B-Instruct-GGUF
+- Modelo base original: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Fuente directa del GGUF: https://huggingface.co/lmstudio-community/Qwen2.5-7B-Instruct-GGUF
+- Informe técnico de Qwen2.5: no disponible en la información proporcionada
+- Repositorio llama.cpp: no disponible en la información proporcionada
+- Demo o space: no disponible en la información proporcionada

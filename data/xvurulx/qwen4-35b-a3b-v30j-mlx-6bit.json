@@ -1,0 +1,106 @@
+{
+  "schema": 2,
+  "id": "xvurulx/Qwen4-35B-A3B-V30J-MLX-6bit",
+  "slug": "xvurulx-qwen4-35b-a3b-v30j-mlx-6bit",
+  "author": "xvurulx",
+  "url": "https://huggingface.co/xvurulx/Qwen4-35B-A3B-V30J-MLX-6bit",
+  "created_at": "2026-12-04T16:15:35.000Z",
+  "updated_at": "2026-12-04T16:19:35.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "mlx",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "qwen4_moe",
+    "qwen4",
+    "moe",
+    "whitened-nullspace-projection",
+    "weight-engineering",
+    "uncensored",
+    "gguf",
+    "1m-context",
+    "multimodal",
+    "vision",
+    "mtp",
+    "coding",
+    "reasoning",
+    "agentic",
+    "image-text-to-text",
+    "conversational",
+    "en",
+    "zh",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "model-index",
+    "6-bit",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56823261843,
+  "parameters_human": "56.82B",
+  "storage_bytes": 48735255309,
+  "storage_human": "48.7 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf",
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Sovereign 5-Battery Evaluation Suite",
+      "dataset": "Multi-Domain Perplexity, Executable Coding, Deductive Math, Agentic Tools & Compliance",
+      "metric": "Stock Distribution Retention",
+      "value": 99.983
+    },
+    {
+      "task": "Sovereign 5-Battery Evaluation Suite",
+      "dataset": "Multi-Domain Perplexity, Executable Coding, Deductive Math, Agentic Tools & Compliance",
+      "metric": "Perplexity Delta vs. Untouched Stock",
+      "value": -0.016
+    },
+    {
+      "task": "Sovereign 5-Battery Evaluation Suite",
+      "dataset": "Multi-Domain Perplexity, Executable Coding, Deductive Math, Agentic Tools & Compliance",
+      "metric": "Executable Python Coding (16-problem hard suite)",
+      "value": 68.75
+    },
+    {
+      "task": "Sovereign 5-Battery Evaluation Suite",
+      "dataset": "Multi-Domain Perplexity, Executable Coding, Deductive Math, Agentic Tools & Compliance",
+      "metric": "Deductive & Olympiad Math (12-problem suite)",
+      "value": 100
+    },
+    {
+      "task": "Sovereign 5-Battery Evaluation Suite",
+      "dataset": "Multi-Domain Perplexity, Executable Coding, Deductive Math, Agentic Tools & Compliance",
+      "metric": "Multi-Step Agentic Tool Calling (6-problem suite)",
+      "value": 100
+    },
+    {
+      "task": "Sovereign 5-Battery Evaluation Suite",
+      "dataset": "Multi-Domain Perplexity, Executable Coding, Deductive Math, Agentic Tools & Compliance",
+      "metric": "Analytical Boundary Refusal Rate",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

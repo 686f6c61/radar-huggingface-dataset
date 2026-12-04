@@ -2,89 +2,94 @@
 
 ## Resumen
 
-Llama-3.1-8B-Instruct-abliterated-bf16-public es un checkpoint experimental derivado de meta-llama/Llama-3.1-8B-Instruct, publicado por el usuario ashwin-sreedhar en Hugging Face. Se trata de una versión "abliterada": los pesos originales han sido editados mediante una intervención de dirección (directional ablation) con el objetivo de reducir los comportamientos de rechazo del modelo, manteniendo intactas sus capacidades generales de generación de texto.
+Llama-3.1-8B-Instruct-abliterated-bf16-public es un checkpoint experimental de pesos editados derivado de meta-llama/Llama-3.1-8B-Instruct. Lo publica el usuario ashwin-sreedhar mediante la herramienta `dissident` (anteriormente `persona-lab`), un pipeline de edición de pesos orientado a la supresión mecánica de la conducta de rechazo (abliteration). No es un lanzamiento oficial de Meta y el autor lo etiqueta explicitamente como "Unverified Experimental v1 Release".
 
-El modelo conserva la arquitectura y el tamaño del original: un transformer denso de 8.030.261.248 parámetros distribuidos en formato safetensors con precisión bf16 (16,1 GB en total). No es un reentrenamiento completo, sino una edición quirúrgica de pesos, lo que explica el tamaño reducido del repo respecto a lo que cabría esperar de un fine-tuning con checkpoints adicionales.
+El modelo conserva la arquitectura original de Llama 3.1 8B Instruct (transformer denso de 8.030.261.248 parametros en bf16) y aplica una intervencion sobre las direcciones de rechazo registradas en `.pipeline/`. El propio autor advierte que este checkpoint v1 no supero la puerta de supresion mecanica: el ratio maximo de proyeccion editada/base fue del 1,387% frente al umbral del 1,0%, y la KL de primer token en 100 prompts benignos retenidos fue de 0,0242. Tampoco dispone de evaluacion conductual emparejada.
 
-Su relevancia actual es limitada y está orientada a investigación: la propia model card advierte que la eliminación de rechazos y la preservación de capacidades no están establecidas de forma concluyente, y que el checkpoint puede seguir negándose a ciertas peticiones. Es un artefacto experimental para auditar técnicas de edición de pesos, no un modelo de producción.
+Su relevancia es metodologica mas que de producto: documenta con detalle un proceso de edicion de pesos reproducible, con verificacion SHA-256 de los pesos originales, comprobacion de formas y dtypes tras el guardado y recarga en proceso limpio. Para produccion, el autor remite a la coleccion verificada `dissident-v2`, que reporta 0/100 rechazos frente a Qwen3Guard-Gen-4B con KL de 0,0233. El repo ocupa 16,1 GB y acumula 954 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Llama 3.1), denso |
+| Arquitectura | Transformer denso (Llama 3.1), pesos editados por abliteration |
 | Parametros totales | 8.030.261.248 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (comportamiento de contexto largo declarado como no probado) |
-| Tipos de cuantizacion | bf16 (unico formato publicado) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Llama 3.1: no verificada por el autor, que declara contexto largo sin probar) |
+| Tipos de cuantizacion | pesos publicados en bf16; no se documentan otras cuantizaciones en el repo |
 | Idiomas soportados | no disponible |
-| Licencia | Llama 3.1 Community License |
-| Formato de pesos | safetensors |
+| Licencia | llama3.1 (Llama 3.1 Community License) |
+| Formato de pesos | safetensors (bf16), compatible con transformers y text-generation-inference |
 
 ## Arquitectura y entrenamiento
 
-El modelo no introduce ninguna novedad arquitectural: hereda íntegramente la arquitectura de Llama 3.1 8B Instruct (transformer decoder denso con RoPE, GQA y normalización RMSNorm, según el diseño de la familia Llama 3.1). La modificación no es un entrenamiento adicional sino una intervención directa sobre los tensores de pesos, realizada por persona-lab, con el objetivo de ablitar el comportamiento de rechazo del modelo.
+La arquitectura es la de Llama 3.1 8B Instruct sin cambios estructurales: transformer denso con atencion por grupos (GQA) y tokenizador de Llama 3. No hay reentrenamiento ni fine-tuning; la modificacion consiste en una edicion de pesos dirigida a eliminar la direccion de activacion asociada al rechazo. El pipeline `dissident` registra la politica de intervencion, la direccion, el criterio de seleccion, los hashes de datos y codigo, el entorno y las comprobaciones en el directorio `.pipeline/` del repo.
 
-Los detalles de la intervención (política, dirección, criterio de selección, hashes de datos y código, entorno y verificaciones) se almacenan en el directorio `.pipeline/` del repositorio, y cada fichero safetensors incluye un aviso de modificación en su cabecera. Los diagnósticos publicados indican una KL de primer token en 100 prompts inofensivos de held-out de 0,024154 y una ratio máxima de proyección editado/base del 1,387%, lo que hace fallar el diagnóstico mecánico del 1%. No hay información sobre tokens de entrenamiento, composición de datos, RLHF ni DPO para esta variante, más allá de lo heredado del modelo base.
+Las comprobaciones realizadas cubren integridad de serializacion: SHA-256 de los pesos originales antes y despues de la exportacion, verificacion de bytes, formas y dtypes de los tensores editados tras el guardado, y recarga en proceso limpio que coincide con la referencia en memoria sobre tres prompts benignos fijos y tres pasos greedy sin cache. No se aportan datos sobre volumen de tokens de entrenamiento (no aplica, al no haber entrenamiento) ni sobre composicion del dataset. Cada fichero safetensors incluye un aviso de modificacion en su cabecera; el empaquetado de esta release solo altera metadatos de cabecera, manteniendo intactos dtypes, formas, offsets y bytes de payload.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato instruct, heredada de Llama 3.1 8B Instruct.
-- Razonamiento general, redacción y resumen a nivel del modelo base, aunque la preservación de capacidades tras la edición no está verificada por el autor.
-- Posible reducción de rechazos frente al modelo original; no garantizada, el checkpoint "puede seguir negándose".
-- Comportamiento con imágenes: no probado.
-- Comportamiento con contexto largo: no probado.
-- Generación asistida por MTP (multi-token prediction): no probada.
-- No hay información sobre tool calling, agentes ni capacidades multilingües específicas para esta variante.
+- Generacion de texto conversacional y multi-turno, heredada de Llama 3.1 8B Instruct.
+- Razonamiento, codigo y matematicas a nivel del modelo base, sin evaluacion propia publicada.
+- Soporte de tool calling y function calling heredado del modelo base, no verificado tras la edicion.
+- Capacidades de agente y razonamiento multi-paso heredadas, no verificadas.
+- Multilingue segun el modelo base; el autor no documenta idiomas.
+- Supresion de rechazos: objetivo declarado, pero no establecido. El autor indica explicitamente que el checkpoint puede seguir rechazando peticiones y que una conversacion o un recuento de frases no es evidencia suficiente.
+- Sin modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Investigacion en abliteration y edicion de pesos: sirve como caso de estudio real para analizar cómo una intervención direccional sobre tensores afecta a la KL de salida y a la ratio de proyección editado/base, con metadatos de la intervención publicados en `.pipeline/`.
-- Auditoria de mecanismos de rechazo: permite comparar el comportamiento de rechazo del checkpoint frente al modelo base de Meta en baterias de prompts controlados, para estudiar qué circuitos internos codifican la negativa.
-- Verificacion de integridad de despliegues: el repositorio documenta un pipeline de comprobación SHA-256, verificación de tensores tras el guardado y recarga en proceso limpio, útil como plantilla para validar checkpoints editados antes de servirlos.
-- Experimentacion local en generacion de texto: al ser un modelo de 8B en bf16, puede ejecutarse en estaciones de trabajo con GPU de consumo para pruebas de inferencia y evaluación cualitativa.
-- Comparativa de checkpoints derivados: útil como punto de referencia frente a otras variantes abliteradas de Llama 3.1 8B para medir qué técnica de abliteration preserva mejor las capacidades originales.
-- Prototipado de pipelines con transformers: al ser compatible con la librería `transformers` y con endpoints, puede integrarse en scripts de evaluación automatizada o en Hugging Face Inference Endpoints para pruebas internas.
-
-No es adecuado para producción de producto final: el propio autor marca el modelo como experimental y advierte que ni la eliminación de rechazos ni la preservación de capacidades están establecidas.
+- Investigacion sobre abliteration: el checkpoint sirve como referencia reproducible de un pipeline de edicion de pesos con diagnosticos de KL y ratio de proyeccion, util para comparar metodos de supresion de rechazo.
+- Auditoria de seguridad de modelos editados: permite estudiar como afecta una intervencion de este tipo a la distribucion de salida midiendo la KL frente al modelo base en prompts benignos.
+- Validacion de integridad de serializacion: el repo documenta el procedimiento de verificacion SHA-256 y de recarga en proceso limpio, replicable en otros checkpoints editados.
+- Experimentos controlados de alineacion: util como condicion experimental frente a Llama 3.1 8B Instruct original en estudios academicos sobre conducta de rechazo.
+- Pruebas de pipelines de inferencia: al ser compatible con transformers y text-generation-inference, sirve para validar despliegues con pesos bf16 modificados.
+- Docencia tecnica: ejemplo real de ficha de modelo con diagnosticos fallidos y advertencias explicitas, util para formar criterio sobre evaluacion de checkpoints comunitarios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye diagnósticos técnicos de la edición de pesos (KL held-out de primer token: 0,024154; ratio máxima de proyección editado/base: 1,387%), que no son medidas de rendimiento en tareas estándar como MMLU, HumanEval o GSM8K. El propio autor señala que un conteo simple de frases de rechazo o una única conversación no constituyen evidencia suficiente del comportamiento del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta diagnosticos de exportacion, no evaluaciones de capacidad:
+
+| Diagnostico | Valor | Umbral o referencia |
+|---|---|---|
+| KL de primer token en prompts benignos retenidos (100 prompts) | 0,024154 | referencia diagnostica, no criterio de aceptacion |
+| Ratio maximo de proyeccion editada/base | 1,387% | falla el umbral mecanico del 1,0% |
+| Rechazos frente a Qwen3Guard-Gen-4B (v2 diagnostico posterior) | 0/100 | KL 0,0233 en v2, retenido por redondeo bf16 en L32 al 1,051% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 16-17 GB en bf16 para los pesos, más la sobrecarga de KV cache y activaciones; en la práctica, una GPU de 24 GB es lo cómodo, y una de 16 GB resulta justa con contexto corto.
-- GPU recomendadas: RTX 3090, RTX 4090, RTX 5090, A100, H100 o equivalentes con al menos 24 GB de VRAM para trabajar con holgura.
-- Consumer GPU: cabe en una RTX 3090 o RTX 4090 de 24 GB en bf16 sin cuantizar. En GPUs de 16 GB (RTX 4060 Ti 16GB, RTX 4080) es inviable en bf16 sin offloading; sería necesario cuantizar, pero no se publican pesos cuantizados en este repo.
-- Opciones de despliegue: librería `transformers` (formato nativo del repo), Hugging Face Inference Endpoints (etiquetado como `text-generation-inference` y `endpoints_compatible`). No hay pesos GGUF publicados, por lo que llama.cpp, Ollama o LM Studio requerirían conversión manual. vLLM y TGI deberían funcionar al ser una arquitectura Llama estándar, aunque no están verificados por el autor.
+- VRAM para inferencia en bf16: aproximadamente 16 GB solo para pesos, mas cache KV y overhead; en la practica se recomiendan 20-24 GB.
+- Cuantizacion a 8 bits: en torno a 8-9 GB de pesos; a 4 bits, en torno a 4-5 GB, aunque el repo no publica versiones GGUF ni cuantizadas.
+- GPU recomendadas: A100 40/80 GB, H100 o L40S para servicio; RTX 4090 (24 GB) cabe en bf16 con contexto moderado; RTX 3090 (24 GB) y GPUs de 16 GB solo con cuantizacion.
+- Cabe en GPU de consumo: si, en RTX 4090 y RTX 3090 en bf16; en GPUs de 8-16 GB requiere cuantizacion no publicada en el repo.
+- Despliegue: transformers, text-generation-inference (tag endpoints_compatible) y, previsiblemente, vLLM y llama.cpp si se generan pesos GGUF, aunque no se documentan en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Particularidad |
-|---|---|---|---|---|
-| ashwin-sreedhar/Llama-3.1-8B-Instruct-abliterated-bf16-public | 8,03 B | no disponible | Llama 3.1 | Abliteración experimental vía edición de pesos, bf16 |
-| meta-llama/Llama-3.1-8B-Instruct | 8,03 B | 128.000 tokens | Llama 3.1 | Modelo base oficial, con salvaguardas de rechazo |
-| failspy/Llama-3-8B-Instruct-abliterated | 8,03 B | 8.192 tokens | Llama 3 | Variante abliterada pionera, muy descargada, con versiones GGUF |
-
-Frente al modelo base oficial, esta variante ofrece un comportamiento de rechazo presumiblemente reducido (no garantizado) a costa de no tener verificado el rendimiento ni el comportamiento en contexto largo. Frente a otras variantes abliteradas de la comunidad, destaca por publicar metadatos completos de la intervención y diagnósticos cuantitativos de la edición, aunque carece de cuantizaciones y de validación conductual extensa.
+| Modelo | Parametros | Contexto | Conducta de rechazo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este checkpoint (v1) | 8,03 B | no verificado | supresion no establecida; puede rechazar | llama3.1 | Hugging Face, experimental |
+| meta-llama/Llama-3.1-8B-Instruct | 8,03 B | 128 K (segun modelo base) | alineado con rechazo | llama3.1 | oficial de Meta |
+| Checkpoints verificados dissident-v2 | 8 B (familia) | no disponible | 0/100 rechazos frente a Qwen3Guard-Gen-4B en el diagnostico v2 | llama3.1 | coleccion en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La eliminación de rechazos no está establecida: el checkpoint puede seguir negándose a peticiones, y el autor advierte explícitamente que una sola conversación o un conteo de frases de rechazo no son evidencia suficiente.
-- La preservación de capacidades no está verificada: la edición de pesos podría degradar razonamiento, código o seguimiento de instrucciones sin que existan benchmarks que lo confirmen.
-- Comportamiento con imágenes, contexto largo y generación asistida por MTP: sin probar según la model card.
-- El diagnóstico mecánico del 1% falla (ratio máxima de proyección del 1,387%), lo que sugiere que la intervención tiene un impacto medible en las representaciones internas.
-- Riesgo de alucinación: inherente a Llama 3.1 8B y agravado por la falta de validación de esta variante.
-- Licencia: la Llama 3.1 Community License de Meta sigue aplicando íntegramente, con sus restricciones de uso (límite de 700 millones de usuarios mensuales para licencia comercial específica, política de uso aceptable y atribución "Built with Llama"). Al ser un derivado no oficial, cualquier uso comercial debe revisar también los ficheros LICENSE, NOTICE y USE_POLICY.md incluidos.
-- Marcado como experimental por el propio autor: no recomendable para producción bajo ninguna circunstancia sin una evaluación conductual rigurosa previa.
-- Sesgos: hereda los sesgos del modelo base y del corpus de Llama 3.1; la abliteration puede alterar el equilibrio de comportamientos de seguridad de forma impredecible.
+- Checkpoint experimental no verificado: el autor declara que la eliminacion conductual de rechazos y la preservacion amplia de capacidades no estan establecidas.
+- Falla la puerta de supresion mecanica: ratio de proyeccion del 1,387% frente al umbral del 1,0%; la KL de 0,0242 se ofrece solo como referencia diagnostica.
+- Sin evaluacion conductual emparejada; el propio autor advierte que un recuento de rechazos no es evidencia suficiente.
+- Comportamiento en contexto largo y multi-turno sin probar.
+- Riesgo de alucinacion y sesgos heredado de Llama 3.1 8B Instruct, no reevaluado tras la edicion.
+- Licencia Llama 3.1 Community License: impone restricciones de uso, atribucion y politica de uso aceptable; no es una licencia de codigo abierto permisiva. Se aplican los ficheros LICENSE, NOTICE y USE_POLICY.md incluidos.
+- No es un lanzamiento oficial de Meta; la modificacion es independiente y el autor no esta afiliado al publicador original.
+- No se incluyen prompts de benchmark, completions daninas ni programas de prueba manual en el repo.
+- Para uso en produccion, el autor recomienda los checkpoints verificados de la coleccion dissident-v2 en lugar de este v1.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ashwin-sreedhar/Llama-3.1-8B-Instruct-abliterated-bf16-public
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Licencia Llama 3.1 y ficheros LICENSE, NOTICE y USE_POLICY.md: incluidos en el repositorio del modelo
-- Metadatos de la intervención (política, dirección, hashes y verificaciones): directorio `.pipeline/` dentro del repositorio
-- Paper, blog o demo: no disponibles
+- Repositorio dissident: https://github.com/ashwinsreedhar28/dissident
+- Informe tecnico v2: https://github.com/ashwinsreedhar28/dissident/blob/main/docs/TECHNICAL_REPORT_V2.md
+- Coleccion dissident-v2 verificada: https://huggingface.co/collections/ashwin-sreedhar/dissident-v2-verified-bf16-abliterated-checkpoints-6b0f0cb8c6e154c27bd41767
+- Paquete en PyPI: https://pypi.org/project/dissident/

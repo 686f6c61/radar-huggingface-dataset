@@ -2,106 +2,106 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next Brisk-Coder (oQ4e, MTP) es una variante podada del modelo Qwen3.8-Flash-Next publicada por el usuario blazkepa en Hugging Face. Se construye a partir de su propia version Brisk (ya editada contra bucles de "Wait, let me reconsider…", con una LoRA que detiene el razonamiento cuando la respuesta ya funciona y con la cabeza MTP completa) y le aplica la mascara de expertos RCO Coder publicada por ISTA-DASLab, que selecciona 256 de los 512 expertos enrutados por capa orientados a codigo, uso agentico y vision. El resultado es un modelo MoE de aproximadamente 119.570 millones de parametros totales, cuantizado en 4 bits para MLX, con 48 capas y enrutamiento top-10 intacto.
+Qwen3.8-Flash-Next-Brisk-Coder-oQ4e-MTP es una variante derivada del modelo Qwen3.8-Flash-Next de Alibaba Qwen, publicada por el usuario blazkepa en Hugging Face. Se trata de una compilación experimental orientada a Apple Silicon que combina varias técnicas de compresión y aceleración: cuantización de 4 bits en formato MLX, poda de expertos (expert pruning) basada en la máscara RCO publicada por ISTA-DASLab, una edición de pesos contra bucles de reconsideración, un adaptador LoRA que detiene el razonamiento cuando la respuesta ya es válida, y la cabeza MTP (multi-token prediction) completa para decodificación especulativa.
 
-La propuesta de valor es clara: reducir a la mitad la memoria ocupada por los expertos enrutados (de unos 86 GB a unos 44 GB con la tabla n-gram en SSD, o 79 GB con todo residente en RAM) manteniendo la velocidad de Brisk, gracias tambien a la decodificacion especulativa mediante la cabeza MTP (acceptance rate del 91 % en contexto corto y 86 % a 19k tokens). Esta pensado para ejecutarse en Apple Silicon con oMLX, y el autor lo prueba en un MacBook Pro con M5 Max y 128 GB.
+El modelo parte de una arquitectura MoE (mixture of experts) con 48 capas, 512 expertos enrutados por capa y enrutamiento top-10. La intervención principal reduce de 512 a 256 los expertos enrutados por capa, eliminando las filas correspondientes del router y conservando los expertos restantes sin recuantizar. El resultado es un modelo de aproximadamente 119.570 millones de parámetros totales en disco (78,9 GB), pensado para ejecutarse en Macs de 128 GB mediante oMLX, con velocidades de 116 tok/s en contexto corto y 88 tok/s a 19k de contexto con MTP activo.
 
-Es, sin embargo, un modelo especializado: el propio autor advierte que fuera de codigo es claramente peor que Brisk (MMLU en ingles cae de 89 % a 77 %) y que el chat en polaco esta roto. Su interes actual reside en mostrar hasta que punto la poda de expertos guiada por dominio permite llevar un MoE de gran tamano a hardware de consumo sin re-cuantizar pesos, y en servir como banco de pruebas para tecnicas de decodificacion especulativa en MLX.
+Su relevancia es doble: por un lado, demuestra un flujo de trabajo reproducible de poda de expertos sobre pesos cuantizados ya existentes; por otro, evidencia el coste de esa poda en capacidades generales. Según el autor, el modelo es claramente peor que su base fuera del código (MMLU en inglés cae de 89 % a 77 %) y el chat en polaco está roto. Es, por tanto, una herramienta especializada en código y uso agéntico, no un modelo de propósito general.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion, Gated DeltaNet, experto compartido y cabeza MTP (familia Qwen4-Exp) |
-| Parametros totales | 119.570.546.579 |
-| Parametros activos | no disponible (enrutamiento top-10 sobre 256 expertos por capa tras la poda) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (oQ4e) para MLX; pesos no re-cuantizados respecto a Brisk |
-| Idiomas soportados | en (unicamente declarado) |
-| Licencia | qwen-community-1.0 (etiquetada como "other") |
-| Formato de pesos | safetensors (MLX), con `model-mtp.safetensors` para la cabeza MTP y `expert_mask.json` con la lista de expertos conservados |
+| Arquitectura | Transformer MoE (mixture of experts) con Gated DeltaNet, 48 capas, 512 expertos enrutados por capa (reducidos a 256), enrutamiento top-10, shared expert, torre de visión y cabeza MTP |
+| Parámetros totales | 119.570.546.579 (aproximadamente 119,6 mil millones) |
+| Parámetros activos | No disponible (el autor no publica el recuento de parámetros activos tras la poda) |
+| Longitud de contexto | No disponible (el autor cita pruebas a 19k de contexto, pero no declara la ventana máxima) |
+| Tipos de cuantización | 4 bits (oQ4e) en formato MLX; pesos de expertos en 4 bits; resto de componentes byte-idénticos a la base Brisk |
+| Idiomas soportados | Inglés (declarado); el resto de idiomas no probados y probablemente degradados |
+| Licencia | qwen-community-1.0 (etiquetada como "other" en los metadatos) |
+| Formato de pesos | safetensors (MLX), con `model-mtp.safetensors` separado para la cabeza MTP |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un MoE de 48 capas con 512 expertos enrutados por capa en su version original, de los cuales se conservan 256 tras aplicar la mascara de ISTA-DASLab. La poda elimina tambien las filas correspondientes del router, manteniendo el enrutamiento top-10 sin cambios; los expertos restantes son byte-identicos a los de Brisk y no se re-cuantizan. Atencion, Gated DeltaNet, experto compartido, tabla n-gram y torre de vision permanecen intactos respecto al modelo base. La cabeza MTP se conserva completa, con sus propios 512 expertos (1,7 GB) y `mtp_num_experts: 512` en `config.json`.
+El modelo hereda la arquitectura de Qwen3.8-Flash-Next: un transformer MoE con 48 capas, 512 expertos enrutados por capa con enrutamiento top-10, un shared expert, capas de atención con Gated DeltaNet, una torre de visión y una cabeza MTP (multi-token prediction) con sus propios 512 expertos. La modificación principal consiste en aplicar la máscara de asignación RCO publicada por ISTA-DASLab, que selecciona 256 de los 512 expertos por capa orientados a código, uso agéntico y visión. En cada capa se eliminan los expertos no incluidos y las filas correspondientes del router; los expertos conservados son byte-idénticos a los de la base, sin recuantización. La torre de visión, el shared expert, la tabla n-gram y las capas de atención también permanecen idénticos.
 
-Sobre el entrenamiento original de Qwen3.8-Flash-Next no se proporciona informacion en la documentacion disponible (numero de tokens, composicion del dataset, RLHF/DPO). Lo que si se documenta es el post-entrenamiento aplicado por el autor: una edicion de pesos contra los bucles de reconsideracion, una LoRA que corta el modo thinking cuando la respuesta ya es valida y la incorporacion de la cabeza MTP para decodificacion especulativa. La mascara de expertos proviene del trabajo de ISTA-DASLab (RCO Coder), que selecciono los expertos orientados a codigo, agentes y vision. El autor verifico que los 12.288 indices de la mascara coinciden con el fichero de asignacion de ISTA.
+Sobre esa base podada se mantienen las intervenciones de la variante Brisk: una edición de pesos diseñada para evitar bucles del tipo "Wait, let me reconsider…" y un adaptador LoRA que detiene el razonamiento una vez que la respuesta es funcional. La cabeza MTP se conserva íntegra (1,7 GB, 512 expertos propios) y `config.json` declara `mtp_num_experts: 512`. No se documentan en la información disponible los datos de entrenamiento originales (número de tokens, composición del dataset, fases de RLHF o DPO) ni detalles sobre el proceso de alineación de la base Qwen3.8-Flash-Next. El autor indica que el modelo está pensado para usarse con el modo thinking activado y que sus pruebas usaron temperatura 0,6, top_p 0,95 y top_k 20.
 
 ## Capacidades
 
-- Generacion de codigo: especialidad principal del modelo, con buen rendimiento en tareas de LiveCodeBench (pass@1 de 77 sobre un subconjunto fijo de 100 tareas).
-- Razonamiento en modo thinking: soporta modo de razonamiento extendido (`xhigh`) con presupuesto de tokens configurable.
-- Razonamiento agentico y multi-paso: la mascara RCO fue seleccionada precisamente para uso agentico, ademas de codigo y vision.
-- Vision: la torre de vision se mantiene byte-identica a Brisk, aunque no se documentan evaluaciones especificas.
-- Decodificacion especulativa: cabeza MTP completa con acceptance rate del 91 % en contexto corto y 86 % a 19k tokens.
-- Generacion de texto y conversacion: pipeline declarado como text-generation y conversacional.
-- Tool calling / function calling: no documentado explicitamente en la informacion disponible.
-- Capacidades multilingues: muy limitadas; solo se declara ingles y el chat en polaco esta roto segun el autor.
+- Generación de código: capacidad principal del modelo, evaluada sobre un subconjunto de 100 tareas de LiveCodeBench release_v6 con un pass@1 del 77 % en modo thinking.
+- Razonamiento multi-paso con modo thinking: el autor lo recomienda con thinking activado y reporta que el LoRA incluido detiene el razonamiento cuando la respuesta ya funciona.
+- Decodificación especulativa mediante cabeza MTP: aceptación de borradores del 91 % en contexto corto y del 86 % a 19k de contexto.
+- Uso agéntico: la máscara RCO de ISTA-DASLab fue seleccionada específicamente para código, uso agéntico y visión, aunque el autor no detalla herramientas concretas soportadas.
+- Capacidades de visión: la torre de visión se conserva byte-idéntica a la base, pero el autor no reporta evaluaciones de visión en esta variante.
+- Multilingüismo: limitado; solo se declara inglés y el autor advierte que el chat en polaco está roto y que otros idiomas probablemente estén afectados.
+- Tool calling / function calling: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia de programacion en local sobre Apple Silicon: el modelo cabe en un Mac de 128 GB con todo residente en oMLX (74 GiB reportados) y ofrece 116 tok/s en contexto corto, lo que permite usarlo como copiloto interactivo sin conexion a la nube.
-- Generacion y revision de codigo en pipelines de CI: con 88 tok/s a 19k tokens de contexto, puede procesar diffs y ficheros completos en tareas de revision automatizada o generacion de tests dentro de un runner macOS.
-- Razonamiento agentico sobre repositorios: la mascara de expertos esta orientada a uso agentico, de modo que el modelo puede encadenar pasos de lectura, edicion y verificacion sobre un arbol de codigo con contexto largo.
-- Evaluacion de tecnicas de poda de expertos: sirve como referencia reproducible para investigadores que quieran medir el impacto de eliminar el 50 % de expertos enrutados en un MoE de 119B, con la mascara publicada y los pesos sin re-cuantizar.
-- Investigacion en decodificacion especulativa: la cabeza MTP intacta y los datos de acceptance rate lo convierten en un banco de pruebas para estudiar el equilibrio entre velocidad y calidad en MLX.
-- Prototipado de asistentes de codigo especializados: al degradar deliberadamente capacidades fuera de dominio, es util para validar si un flujo de trabajo concreto depende solo de codigo y razonamiento tecnico.
-- Despliegue en entornos con RAM limitada: con la tabla n-gram en SSD ocupa unos 44 GB, lo que abre la puerta a Macs de 64 GB con una peticion concurrente (no verificado por el autor).
+- Asistencia de código en local sobre Apple Silicon: el modelo cabe en un Mac de 128 GB con oMLX y ofrece 116 tok/s en contexto corto, lo que permite usarlo como copiloto de programación sin conexión a servicios externos.
+- Generación de código en tareas de competición o algoritmia: el 77 % de pass@1 en LiveCodeBench release_v6 y el rendimiento en tareas difíciles (26 de 46) lo hacen adecuado para problemas de razonamiento algorítmico donde el modo thinking aporta ventaja.
+- Refactorización y corrección de lógica: la edición de pesos contra bucles de reconsideración y el LoRA que corta el razonamiento cuando la respuesta ya es válida reducen el consumo de tokens (1,31 M frente a 1,66 M de la base con la misma máscara) en tareas de depuración iterativa.
+- Pipelines agénticos de código: la máscara RCO fue diseñada para uso agéntico, y la decodificación especulativa con MTP mantiene velocidades de 88 tok/s a 19k de contexto, útil en bucles de agente con historial largo.
+- Evaluación de técnicas de poda de expertos: el modelo sirve como referencia reproducible para investigadores que quieran medir el impacto de reducir expertos en un MoE cuantizado, ya que el autor publica la máscara (`expert_mask.json`) y verifica los 12.288 índices contra la asignación de ISTA.
+- Prototipado en entornos con restricciones de memoria: con la tabla n-gram en SSD, el modelo ocupa unos 44 GB, lo que permite probarlo en equipos de 64 GB (aunque el autor no lo ha verificado ni conoce la velocidad en ese modo).
+- Investigación sobre decodificación especulativa: la cabeza MTP completa y los datos de aceptación de borradores publicados permiten estudiar el equilibrio entre velocidad y calidad en decodificación especulativa sobre MoE podados.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre un subconjunto fijo de 100 tareas de LiveCodeBench release_v6 (23 faciles / 31 medias / 46 dificiles), en modo thinking `xhigh`, temperatura 0,6 / top_p 0,95 / top_k 20, 32.768 tokens, oMLX 0.8.0, una ejecucion por modelo. El propio autor advierte que estas cifras no son comparables con las de ISTA y que solo importan las diferencias entre filas.
+Resultados publicados por el autor sobre un subconjunto fijo de 100 tareas de LiveCodeBench release_v6 (23 fáciles, 31 medias, 46 difíciles), modo thinking `xhigh`, temperatura 0,6 / top_p 0,95 / top_k 20, 32.768 tokens, oMLX 0.8.0, una ejecución por modelo. El propio autor advierte que las tareas pueden estar contaminadas y que sus cifras no son comparables con las de ISTA-DASLab por diferencias de setup.
 
-| Modelo | pass@1 | facil / medio / dificil | limite de tokens | tokens totales |
+| Modelo | pass@1 | Fácil / medio / difícil | Límite de tokens alcanzado | Tokens totales |
 |---|---|---|---|---|
-| base + mascara ISTA | 68 | 23 / 29 / 16 | 29 | 1,66 M |
-| norev + mascara ISTA | 74 | 23 / 29 / 22 | 23 | 1,46 M |
-| **este modelo** (Brisk + mascara ISTA) | **77** | 23 / 28 / 26 | **19** | **1,31 M** |
-| base, 512 expertos | 63 | 23 / 25 / 15 | 33 | 1,71 M |
+| Base + máscara ISTA | 68 | 23 / 29 / 16 | 29 | 1,66 M |
+| norev + máscara ISTA | 74 | 23 / 29 / 22 | 23 | 1,46 M |
+| Este modelo (Brisk + máscara ISTA) | 77 | 23 / 28 / 26 | 19 | 1,31 M |
+| Base, 512 expertos | 63 | 23 / 25 / 15 | 33 | 1,71 M |
 | norev, 512 expertos | 69 | 23 / 28 / 18 | 28 | 1,47 M |
-| Brisk, 512 expertos (dos ejecuciones) | 75 / 78 | 22–23 / 28–29 / 25–26 | 20 / 17 | 1,32 / 1,30 M |
+| Brisk, dos ejecuciones | 75 / 78 | 22–23 / 28–29 / 25–26 | 20 / 17 | 1,32 / 1,30 M |
 
-Comparacion pareada contra base + mascara ISTA: +10 / −1 tareas (sign test p = 0,012), con las diez mejoras en tareas dificiles y un 34 % menos de tokens en las 67 tareas que ambos resuelven. Frente a Brisk con todos los expertos: +5 / −3 y +4 / −5, sin diferencia apreciable. Sin thinking y con decodificacion greedy, medido sobre norev + mascara ISTA (no sobre este modelo): 53 de 100.
+El autor reporta además una comparación pareada frente a base + máscara ISTA: +10 / −1 tareas (sign test p = 0,012), con las diez mejoras en tareas difíciles y un 34 % menos de tokens en las 67 tareas que ambos resuelven. Frente a Brisk con todos los expertos, la diferencia es de +5 / −3 y +4 / −5, sin diferencia apreciable. El LoRA aporta 74 → 77 (+5 / −2, p = 0,45), dentro del ruido. MMLU en inglés: 89 % en Brisk frente a 77 % en esta variante.
 
-Velocidad en un MacBook Pro M5 Max de 128 GB, un solo stream, MTP activo y en caliente: 116 tok/s en contexto corto y 88 tok/s a 19k tokens (Brisk: 112 / 88); sin MTP, 70 / 62 tok/s. MMLU en ingles cae de 89 % a 77 % respecto a Brisk.
+Rendimiento de inferencia medido por el autor en un MacBook Pro M5 Max de 128 GB: 116 tok/s en contexto corto y 88 tok/s a 19k con MTP activo; 70 y 62 tok/s sin MTP; aceptación de borradores del 91 % y 86 % respectivamente.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: unos 79 GB con todo residente en RAM (oMLX reporta 74 GiB); unos 44 GB si la tabla n-gram se deja en SSD (estimacion externa a oMLX, no medida en esa herramienta).
-- Equipo probado: MacBook Pro con M5 Max de 128 GB y macOS 26, con oMLX 0.8.0.
-- Viabilidad en 64 GB: el autor indica que oMLX deberia mover la tabla n-gram a SSD y que podria caber con una peticion a la vez, pero no lo ha probado ni conoce la velocidad en ese modo.
-- GPU CUDA: no documentado; el modelo esta empaquetado para MLX y no se mencionan pesos GGUF ni compatibilidad con A100/H100/RTX 4090.
-- Opciones de despliegue: oMLX 0.8.0 (unico entorno probado). Versiones anteriores y otros cargadores pueden no reconocer `mtp_num_experts`.
-- Latencia y throughput: 116 tok/s en contexto corto y 88 tok/s a 19k tokens con MTP; 70 y 62 tok/s sin MTP; acceptance rate del borrador del 91 % y 86 % respectivamente.
+- Memoria en disco: 79 GB con todos los componentes residentes; unos 44 GB si la tabla n-gram se mantiene en SSD (estimación del autor fuera de oMLX, no medida dentro de oMLX).
+- Memoria en RAM: oMLX reporta 74 GiB con todo residente en un Mac de 128 GB.
+- Hardware probado: MacBook Pro M5 Max de 128 GB con macOS 26 y oMLX 0.8.0 (única configuración verificada).
+- Equipos de 64 GB: el autor estima que oMLX movería la tabla n-gram a SSD y que podría caber con una petición simultánea, pero no lo ha probado ni conoce la velocidad en ese modo.
+- GPU NVIDIA: no disponible; el modelo está empaquetado en formato MLX y depende de oMLX, por lo que no se documenta soporte para CUDA, vLLM, TGI ni llama.cpp.
+- Despliegue: oMLX 0.8.0 o superior en Apple Silicon; versiones anteriores y otros cargadores pueden no reconocer `mtp_num_experts`.
+- Latencia y throughput: 116 tok/s en contexto corto y 88 tok/s a 19k con MTP; 70 y 62 tok/s sin MTP, en flujo único y en caliente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Expertos | Contexto | LiveCodeBench (pass@1, harness del autor) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Expertos | Contexto | pass@1 (LiveCodeBench, harness del autor) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Este modelo (Brisk-Coder oQ4e MTP) | 119,57 B | 256 de 512 por capa | no disponible | 77 | qwen-community-1.0 | MLX, Apple Silicon |
-| Brisk (oQ4e MTP, todos los expertos) | 119,57 B (aprox.) | 512 por capa | no disponible | 75 / 78 | qwen-community-1.0 | MLX, Apple Silicon |
-| Base + mascara ISTA | no disponible | 256 de 512 por capa | no disponible | 68 | qwen-community-1.0 | MLX |
-| norev + mascara ISTA | no disponible | 256 de 512 por capa | no disponible | 74 | qwen-community-1.0 | MLX |
+| Este modelo (Brisk + máscara ISTA) | 119,6 mil millones | 256 por capa | No disponible | 77 | qwen-community-1.0 | Hugging Face, formato MLX |
+| Brisk (base sin poda) | No disponible | 512 por capa | No disponible | 75 / 78 | qwen-community-1.0 | Hugging Face, formato MLX |
+| Base + máscara ISTA | No disponible | 256 por capa | No disponible | 68 | qwen-community-1.0 | Hugging Face |
+| Base Qwen3.8-Flash-Next (512 expertos) | No disponible | 512 por capa | No disponible | 63 | qwen-community-1.0 | Hugging Face |
 
-No se dispone de datos para comparar con otros modelos de la misma categoria fuera de la familia Brisk/norev/base del propio autor.
+La comparación se limita a las variantes derivadas del mismo modelo base que el autor evalúa con su propio harness; no se dispone de datos comparables frente a modelos de otros desarrolladores. El autor señala que la poda reduce la memoria de los expertos enrutados a la mitad (aproximadamente 44 GB frente a 86 GB de Brisk con la tabla n-gram en SSD) manteniendo la misma velocidad que Brisk, a costa de una caída de 12 puntos en MMLU en inglés.
 
 ## Limitaciones y advertencias
 
-- Fuera de codigo el modelo es claramente peor que Brisk: MMLU en ingles cae de 89 % a 77 %.
-- El chat en polaco esta roto; es probable que otros idiomas esten afectados, pero el autor no los probo. Solo se declara ingles.
-- La poda de expertos puede degradar tareas no cubiertas por la mascara RCO (codigo, agentes y vision); no hay evaluaciones de vision publicadas.
-- Riesgo de alucinacion no cuantificado; el autor documenta un fallo concreto en una tarea media donde el modelo razono menos de 500 tokens y escribio logica incorrecta.
-- Las cifras de LiveCodeBench provienen de un subconjunto propio de 100 tareas con posible contaminacion (tareas anteriores al modelo) y no son comparables con las de ISTA-DASLab.
-- La ganancia de la LoRA sobre norev + mascara (+5 / −2, p = 0,45) esta dentro del ruido estadistico.
-- Solo probado en oMLX 0.8.0 sobre un Mac de 128 GB; el modo con tabla n-gram en SSD (44 GB) es una estimacion no medida.
-- La licencia qwen-community-1.0 impone condiciones adicionales al uso comercial; conviene revisar el texto completo antes de desplegar en produccion.
-- El modelo esta pensado para usarse con thinking activado; `generation_config.json` conserva los valores de Qwen (temperatura 1,0) que el autor no probo en esta variante.
+- Degradación fuera de código: MMLU en inglés cae de 89 % a 77 % respecto a Brisk; el modelo es "claramente peor" fuera de tareas de programación según el autor.
+- Multilingüismo roto: el chat en polaco está roto y el autor advierte que otros idiomas probablemente estén afectados, aunque no los probó.
+- Contaminación de benchmarks: las tareas de LiveCodeBench usadas son anteriores al modelo y el autor reconoce que pueden estar contaminadas; además, sus cifras no son comparables con las de ISTA-DASLab.
+- Evidencia estadística débil en algunos casos: la mejora de la máscara (68 frente a 63) no es concluyente (p = 0,23) y el LoRA aporta una mejora dentro del ruido (p = 0,45).
+- Versión desactualizada de la base: el modelo parte de la revisión `b12346d7` (noviembre) y no incluye la actualización de diciembre de Brisk a `down_proj` en 4 bits.
+- Dependencia de oMLX 0.8.0: otros cargadores y versiones anteriores pueden no interpretar `mtp_num_experts`; no hay soporte documentado para CUDA, vLLM, TGI o llama.cpp.
+- Licencia: qwen-community-1.0, con posibles restricciones para uso comercial que deben revisarse en el enlace de licencia de Qwen antes de desplegar en producción.
+- Riesgo de alucinación y sesgos: no documentados por el autor; al ser un derivado de Qwen3.8-Flash-Next, hereda los sesgos y riesgos de la base, no evaluados en esta ficha.
+- Uso previsto: pensado para thinking activado; el autor no probó la configuración de generación por defecto (`generation_config.json` mantiene temperatura 1,0 de Qwen).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/blazkepa/Qwen3.8-Flash-Next-Brisk-Coder-oQ4e-MTP
-- Modelo base (Brisk oQ4e MTP): https://huggingface.co/blazkepa/Qwen3.8-Flash-Next-Brisk-oQ4e-MTP
-- Mascara de expertos RCO Coder de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF
+- Modelo base Brisk: https://huggingface.co/blazkepa/Qwen3.8-Flash-Next-Brisk-oQ4e-MTP
+- Máscara RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF
+- Repositorio de oMLX: https://github.com/jundot/omlx
 - Licencia Qwen Community 1.0: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
-- oMLX (repositorio): https://github.com/jundot/omlx
-- Paper de referencia (arXiv 2605.00649): https://arxiv.org/abs/2605.00649
+- Paper referenciado: arxiv:2605.00649 (no verificado en la información disponible)

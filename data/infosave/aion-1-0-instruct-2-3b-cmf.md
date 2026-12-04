@@ -2,128 +2,127 @@
 
 ## Resumen
 
-Aion-1.0-Instruct-2.3B-cmf es una distribucion cuantizada del modelo Microsoft Aion-1.0-Instruct-2.3B, un modelo de 2.300 millones de parametros disenado por Microsoft para ejecucion en dispositivo (on-device). El modelo base esta orientado a resumenes, reescritura de texto y conversacion en ocho idiomas (ingles, aleman, espanol, portugues, italiano, frances, chino y japones) con una ventana de contexto de 32.768 tokens. Esta version, publicada por el usuario infosave, empaqueta los pesos en el formato CMF (Cortiq Model Format) y en dos cuantizaciones: 8 bits por defecto y 4 bits GPTQ.
+Aion-1.0-Instruct-2.3B-cmf es una distribucion cuantizada del modelo Aion-1.0-Instruct-2.3B de Microsoft, un modelo de 2.300 millones de parametros disenado para ejecucion en dispositivo (on-device) con tareas de resumen, reescritura y chat en ocho idiomas y una ventana de contexto de 32.768 tokens. Esta version la publica el usuario infosave en formato CMF (Cortiq Model Format), un contenedor de pesos pensado para el motor de inferencia `cortiq`, escrito en Rust y sin dependencias de Python ni de frameworks de machine learning.
 
-La relevancia de esta ficha reside en el motor de inferencia que acompana al formato: `cortiq`, un runtime escrito en Rust sin dependencias de Python ni de frameworks de machine learning, que soporta CUDA, Vulkan, DX12, Metal y CPU. Esto permite desplegar el modelo en hardware muy heterogeneo (GPUs NVIDIA, AMD, Intel, Apple Silicon y CPU pura) con un unico binario. Los datos medidos por el autor muestran que la cuantizacion de 8 bits mantiene la perplejidad practicamente identica a la referencia en bf16 (14,25 frente a 14,24 en WikiText-2) y que las respuestas greedy coinciden palabra por palabra con las de Transformers.
+La relevancia de esta ficha radica en que demuestra que un modelo de 2.3B puede servirse con perdida de calidad minima respecto al original en bf16, con ficheros de 1,41 GB (4 bits) y 2,31 GB (8 bits), y con soporte para CUDA, Vulkan/DX12 y Metal. El autor reporta perplejidad WikiText-2 de 14,25 (8 bits) y 14,61 (4 bits) frente a 14,24 del modelo en bf16, y respuestas greedy identicas palabra por palabra con Transformers para el fichero de 8 bits.
 
-El paquete incluye mediciones de rendimiento detalladas sobre NVIDIA L4 (CUDA y Vulkan), MacBook Air M4 (Metal y CPU) y CPU Xeon, lo que lo convierte en una opcion interesante para escenarios de borde con recursos limitados y para evaluar el coste real de la cuantizacion en un modelo pequeno de proposito general.
+El modelo base es propiedad de Microsoft; esta publicacion es una redistribucion cuantizada bajo licencia MIT, con el modelo original como referencia. La ficha se centra en la version CMF, pero incluye datos del modelo base cuando estan disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Microsoft Aion-1.0-Instruct-2.3B; detalles de capas y atencion no disponibles en la informacion proporcionada) |
-| Parametros totales | 2.300 millones (2,3B) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 32.768 tokens (ventana deslizante de 2.048 tokens segun las mediciones del autor) |
+| Arquitectura | Transformer (modelo base Microsoft Aion-1.0-Instruct-2.3B); distribucion en formato CMF para el motor cortiq |
+| Parametros totales | 2.300 millones (2.3B) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 32.768 tokens |
 | Tipos de cuantizacion | 8 bits (q8_2f, por defecto) y 4 bits GPTQ con embeddings en 8 bits (q4tp) |
 | Idiomas soportados | en, de, es, pt, it, fr, zh, ja |
 | Licencia | MIT |
-| Formato de pesos | CMF (Cortiq Model Format); el modelo base esta en safetensors/bf16 |
+| Formato de pesos | CMF (contenedor propio de cortiq); ficheros `Aion-1.0-Instruct-2.3B-q8_2f.cmf` (2,31 GB) y `Aion-1.0-Instruct-2.3B-q4tp.cmf` (1,41 GB) |
+| Tamano del repositorio | 3,7 GB |
+| Modelo base | microsoft/Aion-1.0-Instruct-2.3B |
+| Libreria de inferencia | cortiq (Rust), version 0.9.9 o superior |
+| Backends | CUDA, Vulkan, DX12, Metal, CPU |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Aion-1.0-Instruct-2.3B de Microsoft, un transformer de 2.300 millones de parametros orientado a tareas de resumen, reescritura y chat. La informacion proporcionada no detalla el numero de capas, la configuracion de atencion ni la composicion exacta del dataset de entrenamiento del modelo base; esos datos deben consultarse en la model card de Microsoft. Si se indica que el modelo usa una ventana de atencion deslizante de 2.048 tokens, ya que las mediciones de perplejidad se realizan "mas alla de la ventana deslizante de 2.048 tokens" con ventanas de 4.096.
+La informacion proporcionada no detalla la arquitectura interna del modelo base mas alla de su naturaleza transformer y su tamano de 2.3B parametros. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. Lo que si se documenta es el proceso de cuantizacion de esta distribucion: los pesos de 4 bits se redondearon con GPTQ sobre 4.096 tokens de WikiText-2, codigo y respuestas del propio modelo en su plantilla de chat, aplicando escalas por canal y un refinamiento especifico para codigo. El fichero de 8 bits se genera con la variante q8_2f del formato CMF.
 
-La aportacion tecnica de esta publicacion es la cuantizacion y el empaquetado. Los pesos de 4 bits se redondearon con GPTQ sobre 4.096 tokens procedentes de WikiText-2, codigo y respuestas del propio modelo en su plantilla de chat, aplicando escalas por canal y un refinamiento especifico para codigo. El archivo de 8 bits (q8_2f) es la cuantizacion por defecto y, segun el autor, reproduce palabra por palabra las salidas greedy de Transformers en bf16 sobre CUDA, Vulkan y CPU. El motor `cortiq` renderiza la plantilla de chat del modelo y parsea sus llamadas a herramientas, lo que anade una capa de utilidad practica sobre el binario cuantizado.
+La innovacion tecnica principal de esta publicacion no esta en el modelo sino en el empaquetado y el motor: CMF agrupa los pesos en un unico fichero que `cortiq` carga directamente sin conversion previa, y el motor implementa la plantilla de chat y el parseo de tool calls del modelo. El autor reporta que las respuestas greedy del fichero de 8 bits coinciden palabra por palabra con Transformers en CUDA, Vulkan y CPU. La perplejidad sobre ventanas de 4.096 tokens (mas alla de la ventana deslizante de 2.048) es de 9,47 para q8_2f, 9,46 para bf16 y 9,70 para q4tp.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ocho idiomas.
-- Resumen de documentos y textos largos, con soporte de prompts de hasta 30.000 tokens medidos.
-- Reescritura y reformulacion de texto (parafrasis, cambio de tono, simplificacion).
-- Soporte de tool calling / function calling: el motor cortiq parsea las llamadas a herramientas del modelo y renderiza su plantilla de chat.
-- Capacidades multilingues en ingles, aleman, espanol, portugues, italiano, frances, chino y japones.
-- Ejecucion en dispositivo con backend CUDA, Vulkan, DX12, Metal y CPU.
-- No se dispone de informacion sobre modo de razonamiento explicito (thinking), vision, audio ni otras capacidades especiales del modelo base en la informacion proporcionada.
+- Generacion de texto y chat multi-turno en ocho idiomas (ingles, aleman, espanol, portugues, italiano, frances, chino y japones).
+- Resumen de documentos y reescritura de texto, que son las tareas para las que Microsoft posiciona el modelo.
+- Soporte de tool calling / function calling: el motor `cortiq` renderiza la plantilla de chat y parsea las llamadas a herramientas del modelo.
+- Razonamiento de varios pasos y uso como agente, segun la orientacion "Instruct" del modelo base.
+- Matematicas y resolucion de problemas aritmeticos (GSM8K 71,57 en 5-shot con el fichero de 8 bits).
+- Seguimiento de instrucciones (IFEval 81,36 en 0-shot con el fichero de 8 bits).
+- Conocimiento general y respuesta a preguntas (MMLU 55,14 en 0-shot con el fichero de 8 bits).
+- Ejecucion en dispositivo con contexto largo de hasta 32.768 tokens, con memoria de tarjeta contenida (hasta 3,5 GB en el caso de 4 bits sobre una L4 con prompts de 30.000 tokens).
 
 ## Casos de uso
 
-- Resumen de documentos en el borde: el modelo puede resumir actas, correos o articulos de hasta decenas de miles de tokens en un portatil o en una GPU de consumo, gracias a la ventana de 32.768 tokens y a la cuantizacion de 4 bits que ocupa 1,41 GB en disco.
-- Reescritura y correccion de estilo en herramientas ofimaticas: con 59,6 tok/s en un MacBook Air M4 mediante Metal, es viable integrarlo en un plugin de edicion de texto que reformule parrafos en tiempo casi interactivo sin conexion a la nube.
-- Asistente de chat local multilingue: al soportar ocho idiomas y ejecutarse en CPU (40,2 tok/s en M4, 15,5 tok/s en Xeon), sirve para prototipos de atencion al cliente o asistentes internos que no pueden enviar datos a servicios externos.
-- Procesamiento por lotes de resumenes en servidor: sobre una NVIDIA L4 con CUDA, el archivo de 4 bits decodifica a 129 tok/s sin prompt y procesa un prompt de 30.000 tokens en 9,92 s, lo que permite resumir grandes volumenes de documentacion con una sola GPU de 24 GB.
-- Clasificacion y etiquetado de texto mediante tool calling: el soporte de function calling permite definir herramientas de extraccion de entidades o categorizacion y dejar que el modelo las invoque en un pipeline automatizado.
-- Despliegue en entornos con hardware heterogeneo: al ejecutarse sobre CUDA, Vulkan, DX12, Metal y CPU con el mismo binario, es adecuado para flotas mixtas de estaciones de trabajo con GPUs AMD, Intel o NVIDIA sin recompilar ni cambiar de runtime.
-- Prototipado rapido sin Python: la instalacion via `cargo install cortiq-cli` y la descarga de un unico archivo CMF permiten tener un chatbot funcional en minutos, util para demos y pruebas de concepto.
+- Resumen de documentos largos en local: con 32.768 tokens de contexto y un consumo de memoria de 2,2 a 3,5 GB en una GPU de 24 GB, el modelo puede resumir informes, actas o articulos completos sin enviar datos a la nube, lo que encaja en entornos con requisitos de privacidad.
+- Reescritura y edicion de texto: el modelo esta orientado a tareas de rewriting; se puede integrar en un editor o CMS para reformular parrafos, ajustar tono o simplificar lenguaje tecnico manteniendo el significado.
+- Chat de atencion al cliente en ocho idiomas: la ventana de contexto permite conversaciones multi-turno con historial extenso, y el soporte multilingue cubre los mercados habituales de Europa y Asia sin modelos separados por idioma.
+- Asistente integrado en aplicaciones de escritorio: al ejecutarse sobre Metal (MacBook Air M4 a 59,6 tok/s con 4 bits) y sobre CPU (40,2 tok/s), puede embeberse en apps nativas sin GPU dedicada, con latencia interactiva.
+- Clasificacion y extraccion de informacion en pipelines por lotes: el throughput de 129 tok/s (4 bits, CUDA, L4) y la lectura de prompts de 2.048 tokens en 0,32 s permiten procesar volumenes moderados de documentos en una sola GPU de gama media.
+- Agente con tool calling en flujos de automatizacion: el parseo de llamadas a herramientas en `cortiq` permite conectar el modelo a APIs internas para consultar bases de datos, crear tickets o lanzar tareas, con razonamiento de varios pasos.
+- Despliegue en hardware heterogeneo: los backends CUDA, Vulkan/DX12 y Metal permiten reutilizar el mismo fichero en estaciones con GPU NVIDIA, AMD o Intel y en equipos Apple, lo que simplifica la distribucion en flotas mixtas.
+- Prototipado y evaluacion de modelos pequenos: al ser un modelo de 2.3B con licencia MIT y ficheros de 1,41 GB, es util para experimentar con tecnicas de cuantizacion y motores de inferencia en una sola maquina.
 
 ## Benchmarks y rendimiento
 
-Calidad (perplejidad en WikiText-2, ventanas de 512 tokens):
+Resultados publicados por el autor, medidos con lm-evaluation-harness 0.4.13, plantilla de chat del modelo con fecha fija y decodificacion greedy, sobre NVIDIA L4 (24 GB) en Google Colab. La columna bf16 es Transformers 5.22.1 como referencia.
 
-| Archivo | Cuantizacion | Tamano | PPL WikiText-2 | PPL Rust | PPL Python |
+| Benchmark | Setting | Tarjeta de Microsoft | Transformers bf16 | q8_2f | q4tp |
+|---|---|---:|---:|---:|---:|
+| MMLU | 0-shot | 55,15 | 54,87 | 55,14 | 54,55 |
+| MMLU-Pro | 5-shot | 33,35 | 32,27 | 32,46 | 31,24 |
+| GSM8K | 5-shot, hasta 1024 tokens, flexible match | 74,91 | 71,95 | 71,57 | 68,99 |
+| IFEval | 0-shot, chat | 83,90 | 81,73 | 81,36 | 79,50 |
+
+Perplejidad WikiText-2:
+
+| Fichero | Cuantizacion | Tamano | WikiText-2 ppl | Rust ppl | Python ppl |
 |---|---|---:|---:|---:|---:|
 | q8_2f | 8 bits | 2,31 GB | 14,25 | 7,66 | 7,26 |
-| q4tp | 4 bits GPTQ | 1,41 GB | 14,61 | 7,83 | 7,43 |
-| Referencia bf16 | — | 4,58 GB | 14,24 | 7,66 | 7,26 |
+| q4tp | 4 bits GPTQ, embeddings 8 bits | 1,41 GB | 14,61 | 7,83 | 7,43 |
+| Transformers bf16 | — | 4,58 GB | 14,24 | 7,66 | 7,26 |
 
-Perplejidad con ventanas de 4.096 tokens (mas alla de la ventana deslizante de 2.048): q8_2f 9,47; bf16 9,46; q4tp 9,70.
+Rendimiento en NVIDIA L4 (24 GB), `cortiq bench --core`, una sola secuencia, 64 tokens de decodificacion:
 
-Rendimiento en NVIDIA L4 (24 GB), backend CUDA:
+| Backend | Prompt (tokens) | Primer token q4tp (s) | Primer token q8_2f (s) | Decode q4tp (tok/s) | Decode q8_2f (tok/s) | Memoria pico q4tp (GB) | Memoria pico q8_2f (GB) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| CUDA | 2.048 | 0,32 | 0,34 | 116,9 | 80,4 | 2,2 | 3,3 |
+| CUDA | 8.192 | 1,72 | 1,79 | 106,3 | 75,2 | 2,5 | 3,6 |
+| CUDA | 16.384 | 4,15 | 4,31 | 95,7 | 69,8 | 2,9 | 4,0 |
+| CUDA | 30.000 | 9,92 | 10,1 | 79,7 | 61,0 | 3,5 | 4,7 |
+| Vulkan | 2.048 | 0,62 | 1,21 | 82,8 | 64,0 | 3,1 | 3,7 |
+| Vulkan | 8.192 | 3,83 | 6,20 | 73,7 | 57,8 | 3,4 | 4,2 |
+| Vulkan | 16.384 | 10,3 | 15,0 (truncado en la fuente) | no disponible | no disponible | no disponible | no disponible |
 
-| Prompt (tokens) | Primer token, s (q4tp) | Primer token, s (q8_2f) | Decodificacion, tok/s (q4tp) | Decodificacion, tok/s (q8_2f) | Memoria pico, GB (q4tp) | Memoria pico, GB (q8_2f) |
-|---:|---:|---:|---:|---:|---:|---:|
-| 2.048 | 0,32 | 0,34 | 116,9 | 80,4 | 2,2 | 3,3 |
-| 8.192 | 1,72 | 1,79 | 106,3 | 75,2 | 2,5 | 3,6 |
-| 16.384 | 4,15 | 4,31 | 95,7 | 69,8 | 2,9 | 4,0 |
-| 30.000 | 9,92 | 10,1 | 79,7 | 61,0 | 3,5 | 4,7 |
-
-Rendimiento en NVIDIA L4, backend Vulkan:
-
-| Prompt (tokens) | Primer token, s (q4tp) | Primer token, s (q8_2f) | Decodificacion, tok/s (q4tp) | Decodificacion, tok/s (q8_2f) | Memoria pico, GB (q4tp) | Memoria pico, GB (q8_2f) |
-|---:|---:|---:|---:|---:|---:|---:|
-| 2.048 | 0,62 | 1,21 | 82,8 | 64,0 | 3,1 | 3,7 |
-| 8.192 | 3,83 | 6,20 | 73,7 | 57,8 | 3,4 | 4,2 |
-| 16.384 | 10,3 | 15,0 | 63,5 | 52,0 | 3,9 | 4,6 |
-| 30.000 | 27,3 | 35,8 | 52,6 | 44,5 | 4,6 | 5,3 |
-
-Rendimiento en MacBook Air M4 (24 GB), backend Metal:
-
-| Prompt (tokens) | Primer token, s (q4tp) | Primer token, s (q8_2f) | Decodificacion, tok/s (q4tp) | Decodificacion, tok/s (q8_2f) |
-|---:|---:|---:|---:|---:|
-| 2.048 | 3,48 | 4,17 | 53,4 | 33,8 |
-| 8.192 | 18,4 | 22,7 | 47,4 | 33,0 |
-| 16.384 | 44,0 | — | 42,2 | — |
-
-Rendimiento en CPU: MacBook Air M4 (10 nucleos), q4tp 40,2 tok/s y q8_2f 28,2 tok/s sin prompt; con prompt de 2.048 tokens, 26,6 y 20,3 tok/s respectivamente. Xeon 2,2 GHz (6 nucleos / 12 hilos), q8_2f 15,5 tok/s y q4tp 15,1 tok/s sin prompt; con prompt de 2.048 tokens, 14,0 y 11,1 tok/s.
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; las mediciones se limitan a perplejidad y velocidad.
+Sin prompt, la decodificacion es de 129,1 tok/s (q4tp) y 86,3 tok/s (q8_2f) en CUDA, y de 110,0 y 78,6 tok/s en Vulkan. En MacBook Air M4 (24 GB): 59,6 tok/s (q4tp) y 38,6 tok/s (q8_2f) por Metal; 40,2 y 28,2 tok/s en CPU sola.
 
 ## Requisitos de hardware
 
 - VRAM estimada: 2,2 GB (q4tp) y 3,3 GB (q8_2f) con prompts de 2.048 tokens en CUDA; hasta 3,5 GB y 4,7 GB respectivamente con prompts de 30.000 tokens.
-- GPU recomendadas: NVIDIA L4 (medida por el autor); cualquier GPU NVIDIA con al menos 4-5 GB libres para CUDA o Vulkan; GPUs AMD e Intel a traves de Vulkan/DX12 segun el soporte de cortiq.
-- GPU de consumo: cabe holgadamente en tarjetas con 8 GB o mas (RTX 3060, RTX 4060, RTX 4070, RTX 4090) con ambas cuantizaciones; no se han publicado mediciones especificas en estas tarjetas.
-- Apple Silicon: medido en MacBook Air M4 con 24 GB; el archivo de 8 bits requiere unos 2,3 GB de memoria y el de 4 bits 1,41 GB, mas el estado de atencion (1,6 GB de claves y valores con 16.384 tokens en el archivo de 4 bits).
-- CPU: funciona en CPU pura; en un Xeon de 6 nucleos se obtienen 15,5 tok/s (q8_2f) y 15,1 tok/s (q4tp) sin prompt.
-- Opciones de despliegue: motor `cortiq` (Rust, sin Python), instalable con `cargo install cortiq-cli` o mediante binarios precompilados para Linux, macOS y Windows; backend CUDA con `--features cuda` y variable `CMF_GPU=cuda`. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI en la informacion proporcionada.
-- Latencia y throughput: primer token en 0,32 s (q4tp, prompt de 2.048 tokens, CUDA) y 9,92 s (prompt de 30.000 tokens); decodificacion maxima medida de 129,1 tok/s (q4tp, CUDA, sin prompt).
+- GPU recomendadas: NVIDIA L4 (24 GB) es el banco de pruebas publicado; cualquier GPU NVIDIA con al menos 4-5 GB libres es suficiente. La MMLU-Pro de q4tp se midio tambien en una RTX 3060.
+- GPU consumer: si, cabe en tarjetas de 6-8 GB o mas (RTX 3060, RTX 4060, RTX 4090) y en Apple silicon con Metal. En MacBook Air M4 (24 GB) alcanza 59,6 tok/s con el fichero de 4 bits.
+- Backends de despliegue: `cortiq` (motor Rust, CLI `cortiq run` y servidor `cortiq serve`) con CUDA, Vulkan, DX12, Metal y CPU. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible; el formato CMF es especifico de cortiq.
+- Instalacion: `cargo install cortiq-cli` (anadir `--features cuda` para CUDA; variable `CMF_GPU=cuda`), version 0.9.9 o superior. Binarios precompilados para Linux, macOS y Windows en la pagina de releases del proyecto.
+- Latencia y throughput: primer token en 0,32 s (2.048 tokens, q4tp, CUDA) y 9,92 s (30.000 tokens); decodificacion entre 61 y 129 tok/s segun fichero y backend. En Vulkan el primer token es aproximadamente el doble de lento que en CUDA para prompts largos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Notas |
-|---|---|---|---|---|---|
-| Aion-1.0-Instruct-2.3B-cmf (este) | 2,3B | 32.768 | MIT | CMF / cortiq (CUDA, Vulkan, DX12, Metal, CPU) | Cuantizado a 8 y 4 bits; PPL WikiText-2 14,25 (8 bits) |
-| Aion-1.0-Instruct-2.3B Turbo-cmf | 2,3B | 32.768 | MIT | CMF / cortiq | Variante del mismo autor orientada a prompts largos con memoria de la tarjeta fija |
-| Aion-1.0-Instruct-2.3B (base, Microsoft) | 2,3B | 32.768 | no disponible en la informacion proporcionada | safetensors / bf16 (Transformers) | Referencia sin cuantizar; 4,58 GB y PPL 14,24 |
+| Modelo | Parametros | Contexto | Licencia | Formato / motor | Notas |
+|---|---|---:|---|---|---|
+| Aion-1.0-Instruct-2.3B-cmf (q8_2f) | 2,3B | 32.768 | MIT | CMF / cortiq | MMLU 55,14; GSM8K 71,57; IFEval 81,36; 2,31 GB |
+| Aion-1.0-Instruct-2.3B-cmf (q4tp) | 2,3B | 32.768 | MIT | CMF / cortiq | MMLU 54,55; GSM8K 68,99; IFEval 79,50; 1,41 GB |
+| Aion-1.0-Instruct-2.3B (bf16, Microsoft) | 2,3B | 32.768 | MIT | safetensors / Transformers | Referencia sin cuantizar; 4,58 GB; MMLU 54,87 |
+| Aion-1.0-Instruct-2.3B Turbo-cmf | 2,3B | 32.768 | MIT | CMF / cortiq | Variante del mismo autor orientada a prompts largos con memoria de tarjeta contenida |
 
-No se dispone de datos de benchmarks de tareas para comparar el rendimiento cualitativo con alternativas de la misma categoria (por ejemplo, modelos de 2-3B de otros fabricantes); la comparacion se limita a parametros, contexto, licencia y formato de despliegue.
+No se dispone en la informacion proporcionada de datos de otros modelos de la misma categoria (por ejemplo, alternativas de 2-3B de otros fabricantes) para una comparacion cuantitativa. Los unicos puntos de referencia publicados son el modelo base en bf16 y la variante Turbo del mismo autor.
 
 ## Limitaciones y advertencias
 
-- El modelo base es de 2,3B parametros, por lo que su capacidad de razonamiento complejo, matematicas y codigo es limitada en comparacion con modelos de mayor tamano; no se han publicado benchmarks de tareas que lo cuantifiquen.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay datos especificos sobre la tasa de alucinacion en la informacion proporcionada.
-- La cuantizacion de 4 bits degrada ligeramente la perplejidad (14,61 frente a 14,24 en bf16 con ventanas de 512 tokens; 9,70 frente a 9,46 con ventanas de 4.096), lo que puede afectar a tareas sensibles a la precision.
-- La ventana de atencion deslizante de 2.048 tokens implica que el modelo no atiende directamente a todo el contexto de 32.768 tokens; el rendimiento en prompts largos depende del mecanismo de atencion del modelo base.
-- El soporte de idiomas se limita a los ocho declarados (en, de, es, pt, it, fr, zh, ja); no se garantiza calidad en otros idiomas.
-- La licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo base de Microsoft, que no se detalla en la informacion proporcionada.
-- El formato CMF y el motor cortiq son especificos de este ecosistema; no hay soporte declarado para vLLM, llama.cpp, Ollama o TGI, lo que limita la integracion con infraestructura existente.
-- Las mediciones de rendimiento proceden de un unico autor y de un conjunto limitado de hardware (NVIDIA L4, MacBook Air M4, Xeon); no se han verificado de forma independiente.
+- El modelo tiene 2,3B parametros: su conocimiento factual y su capacidad de razonamiento son limitados en comparacion con modelos de decenas de miles de millones de parametros. MMLU de 55,14 y MMLU-Pro de 32,46 reflejan ese techo.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; en tareas de resumen y reescritura conviene verificar los hechos contra la fuente.
+- La cuantizacion de 4 bits introduce una degradacion medible: hasta 3 puntos en los benchmarks de Microsoft respecto a bf16, con GSM8K cayendo de 71,57 a 68,99. Para produccion con requisitos de exactitud, el fichero de 8 bits es la opcion recomendada por el propio autor.
+- La ventana de contexto es de 32.768 tokens, pero el autor documenta una ventana deslizante de 2.048 tokens en el modelo base; el rendimiento en perplejidad empeora ligeramente mas alla de ese limite (9,47 frente a 9,46 en bf16 sobre ventanas de 4.096).
+- El soporte de idiomas se limita a los ocho declarados (en, de, es, pt, it, fr, zh, ja); no hay datos publicados sobre calidad por idioma.
+- El formato CMF solo es compatible con el motor `cortiq`; no se puede cargar directamente en vLLM, llama.cpp, Ollama, TGI ni Transformers sin conversion, y no se documenta una herramienta de conversion en la informacion disponible.
+- Licencia MIT: permite uso comercial y modificacion, pero el modelo base es de Microsoft y el autor de esta distribucion es un tercero (infosave); conviene revisar los terminos del modelo original antes de un despliegue comercial.
+- El repositorio tiene 737 descargas y 1 like en el momento de la consulta, lo que indica una adopcion muy baja y poca validacion independiente de los resultados reportados.
+- La tabla de rendimiento en Vulkan para prompts de 16.384 tokens aparece truncada en la fuente; no se dispone de los valores completos de ese escenario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/infosave/Aion-1.0-Instruct-2.3B-cmf
-- Modelo base: https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B
-- Variante Turbo: https://huggingface.co/infosave/Aion-1.0-Instruct-2.3B-Turbo-cmf
-- Repositorio del formato CMF y motor cortiq: https://github.com/infosave2007/cmf
+- Modelo base en Hugging Face: https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B
+- Repositorio del formato CMF y del motor cortiq: https://github.com/infosave2007/cmf
 - Binarios precompilados de cortiq: https://github.com/infosave2007/cmf/releases
+- Scripts de evaluacion: https://github.com/infosave2007/cmf/pull/220
+- Variante Turbo para prompts largos: https://huggingface.co/infosave/Aion-1.0-Instruct-2.3B-Turbo-cmf

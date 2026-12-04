@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Cyrah2.5-Nano-v3 es un modelo de generacion de texto publicado en Hugging Face por el usuario Hihgfhxgd bajo licencia Apache 2.0. Se trata de un modelo de muy reducido tamano, con aproximadamente 2,88 millones de parametros segun los pesos en formato safetensors, lo que lo situa en la categoria de modelos "nano" o "pico" (de ahi la etiqueta `pico` en el repositorio). El modelo se distribuye con la libreria `transformers` y requiere `custom_code`, es decir, incluye codigo propio que debe cargarse con `trust_remote_code=True`.
+Cyrah2.5-Nano-v3 es un modelo de generacion de texto desarrollado por el usuario Hihgfhxgd, publicado en Hugging Face bajo licencia Apache 2.0. Se presenta como un modelo entrenado desde cero ("from-scratch") de tipo "tiny" o "small", construido sobre una base declarada como Qwen3 y orientado a generacion conversacional en ingles y castellano. Con aproximadamente 2,88 millones de parametros, se situa en la categoria de modelos miniatura, muy por debajo de los modelos de proposito general actuales.
 
-La model card publicada es practicamente inexistente: solo contiene los metadatos de licencia y libreria, sin descripcion, sin datos de entrenamiento, sin benchmarks ni indicaciones de uso. El repositorio registra cero descargas y cero "me gusta" en el momento de la consulta, y el tamano del repo es de 0.0 GB, lo que sugiere que los pesos pueden no estar completamente subidos o que el modelo es tan pequeno que no se refleja en el redondeo.
+El modelo se distribuye en formato safetensors con soporte para transformers y text-generation-inference, e incluye codigo personalizado (`custom_code`), lo que implica que su carga requiere confiar en implementaciones propias del autor y no solo en la libreria estandar. El repositorio esta marcado como acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de poder descargarlo.
 
-Por su escala, Cyrah2.5-Nano-v3 no compite con modelos de proposito general, sino que encaja en escenarios de experimentacion, prototipado rapido, pruebas de pipelines de inferencia o fine-tuning educativo. Su relevancia actual es limitada y debe evaluarse con cautela dada la ausencia total de documentacion tecnica y de resultados verificables.
+Por su tamano y su naturaleza experimental, su relevancia practica es limitada para produccion real; resulta mas interesante como objeto de estudio de entrenamiento desde cero, fine-tuning de bajo coste o pruebas de concepto en entornos con recursos minimos. No hay informacion publica sobre benchmarks, composicion del dataset ni detalles de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `pico`; requiere `custom_code`) |
-| Parametros totales | 2.885.248 |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | transformer (base declarada Qwen3, con codigo personalizado) |
+| Parametros totales | 2.885.248 (aprox. 2,88 M) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion a GGUF no confirmada) |
+| Idiomas soportados | es, en (segun tags; sin evaluacion publica) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El repositorio incluye la etiqueta `custom_code`, lo que implica que el modelo define clases o modulos propios que no forman parte del nucleo de `transformers` y que deben cargarse con `trust_remote_code=True`. La etiqueta `pico` sugiere un diseno extremadamente compacto, pero no se especifica si se trata de un transformer estandar, una variante destilada, un modelo recurrente o una arquitectura experimental.
+La model card y los metadatos indican que se trata de un modelo transformer de tipo "tiny/small" entrenado desde cero, con una base declarada Qwen3 y etiquetas que apuntan a un enfoque conversacional. El repositorio incluye `custom_code`, lo que sugiere modificaciones sobre la implementacion estandar de transformers (posiblemente capas, tokenizador o cabezas de generacion propias). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas como atencion lineal o decodificacion especulativa.
 
-Tampoco hay datos sobre el corpus de entrenamiento: no se indica el numero de tokens, la composicion del dataset, si hubo fases de instruccion, RLHF, DPO u otras tecnicas de alineamiento. No se documentan innovaciones tecnicas como atencion lineal, decodificacion especulativa o mezcla de expertos. Toda esta seccion debe considerarse no disponible a partir de la informacion publica del repositorio.
+Con 2,88 millones de parametros, la capacidad de almacenar conocimiento factual es muy reducida; el modelo debe entenderse como un experimento de arquitectura y pipeline de entrenamiento mas que como un asistente generalista. Cualquier afirmacion sobre calidad de entrenamiento carece de respaldo publico verificable en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto: el pipeline declarado es `text-generation`, por lo que el modelo esta destinado a producir continuaciones de texto.
-- Capacidades especificas (razonamiento, codigo, matematicas, vision, audio): no disponibles.
-- Soporte de tool calling o function calling: no disponible.
+- Generacion de texto autoregresiva basica en ingles y castellano (segun tags del repositorio).
+- Orientacion conversacional (tag `conversational`), pensada para dialogos simples de turnos cortos.
+- Integracion con el ecosistema transformers y text-generation-inference (tags `endpoints_compatible`).
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el campo de idiomas no esta cumplimentado.
-- Modo "thinking" o razonamiento extendido: no disponible.
-
-Dado el tamano del modelo (2,88 M de parametros), es razonable esperar capacidades muy limitadas en tareas cognitivas complejas, pero no se han publicado evaluaciones que lo confirmen.
+- Capacidades multilingues: limitadas a es/en segun etiquetas, sin evaluacion publica.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Pruebas de integracion de `transformers`: sirve para validar pipelines de carga con `trust_remote_code=True` y verificar que el entorno de inferencia funciona antes de pasar a modelos mayores.
-- Prototipado de APIs de generacion de texto: util para montar un endpoint de prueba (FastAPI, Gradio, etc.) sin consumir recursos de GPU.
-- Educacion y experimentacion: adecuado para estudiar el ciclo completo de publicacion de un modelo en Hugging Face, desde la carga de pesos hasta la inferencia.
-- Fine-tuning de bajo coste: con menos de 3 M de parametros, se puede reentrenar en CPU o en una GPU consumer para tareas muy acotadas, como completar plantillas o generar etiquetas cortas.
-- Pruebas de cuantizacion y exportacion: sirve como banco de pruebas para flujos de conversion a GGUF u otros formatos antes de aplicarlos a modelos grandes.
-- Generacion de texto de relleno en entornos de test: util para simular respuestas en pruebas automatizadas de sistemas que consumen un LLM, sin coste de inferencia relevante.
+- Pruebas de concepto de pipelines de generacion de texto: util para validar integraciones con transformers o TGI en entornos de desarrollo sin consumo relevante de GPU, dado su tamano minimo.
+- Educacion y experimentacion con entrenamiento desde cero: sirve como ejemplo reproducible de un modelo tiny con codigo personalizado para estudiar tokenizacion, bucle de entrenamiento y publicacion en Hugging Face.
+- Fine-tuning de bajo coste: al tener menos de 3 M de parametros, se puede ajustar en CPU o en una GPU consumer modesta para tareas muy acotadas (clasificacion de texto, generacion de plantillas).
+- Generacion de texto en dispositivos embebidos o edge: su huella de memoria es compatible con entornos con restricciones severas, siempre que la calidad requerida sea minima.
+- Benchmarking interno de infraestructura: sirve como carga ligera para medir latencia y throughput de servidores de inferencia antes de desplegar modelos mayores.
+- Demostraciones docentes de dialogo conversacional: permite ilustrar el comportamiento de un modelo conversacional sin depender de APIs externas ni de hardware especializado.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (2,88 M de parametros equivalen a unos 11,5 MB de pesos en fp32), por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no se requiere GPU dedicada; cualquier GPU integrada o CPU moderna es suficiente. Una RTX 4090 o una A100 estarian enormemente sobredimensionadas para este modelo.
-- Cabe en GPU consumer: si, en cualquier modelo, incluida una GTX 1050 o una iGPU.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la via documentada. No se confirma soporte para vLLM, llama.cpp, Ollama o TGI, y el uso de `custom_code` puede complicar la conversion a GGUF.
-- Latencia y throughput estimados: no disponibles; por el tamano, la latencia deberia ser de milisegundos en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (2,88 M de parametros en fp32 ocupan aproximadamente 12 MB de pesos; el resto del consumo depende del runtime y del contexto).
+- GPU recomendadas: cualquier GPU moderna es suficiente; tambien es viable en CPU.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, e incluso iGPU) y en CPU.
+- Opciones de despliegue: transformers (requiere `trust_remote_code` por el codigo personalizado) y text-generation-inference segun tags; llama.cpp/Ollama no confirmados por ausencia de pesos GGUF publicados.
+- Latencia y throughput estimados: no disponibles; por tamano, la latencia deberia ser muy baja, pero no hay mediciones publicas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Cyrah2.5-Nano-v3 | 2,88 M | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| SmolLM-135M (HuggingFaceTB) | 135 M | 2.048 tokens | Apache 2.0 | Hugging Face, ampliamente usado |
-| TinyLlama-1.1B | 1,1 B | 2.048 tokens | Apache 2.0 | Hugging Face, ampliamente usado |
-| Qwen2.5-0.5B | 0,49 B | 32.768 tokens | Apache 2.0 | Hugging Face, ampliamente usado |
+| Cyrah2.5-Nano-v3 | 2,88 M | no disponible | Apache 2.0 | Gated en Hugging Face |
+| Qwen2.5-0.5B | 0,5 B | 32 K (tipico en la familia) | Apache 2.0 | Publico |
+| SmolLM2-135M | 135 M | 8 K (tipico) | Apache 2.0 | Publico |
+| TinyLlama-1.1B | 1,1 B | 2 K (tipico) | Apache 2.0 | Publico |
 
-La comparativa es orientativa: los tres modelos de referencia tienen documentacion, benchmarks y comunidad, mientras que Cyrah2.5-Nano-v3 carece de todos ellos. En parametros, Cyrah2.5-Nano-v3 es entre 47 y 380 veces menor que las alternativas citadas, lo que limita drasticamente su utilidad practica frente a ellas.
+La comparativa es orientativa: los modelos alternativos son ordenes de magnitud mayores en parametros y cuentan con evaluaciones publicas, mientras que Cyrah2.5-Nano-v3 no ofrece datos de rendimiento verificables.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre entrenamiento, datos, sesgos o uso previsto, lo que impide evaluar su idoneidad para produccion.
-- Riesgo elevado de alucinacion y de generar texto incoherente dado su tamano (2,88 M de parametros).
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no se pueden identificar sesgos de genero, raza, idioma o dominio.
-- Idiomas no declarados: no se puede garantizar soporte de castellano ni de ningun otro idioma.
-- `custom_code`: requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor del repositorio; conviene auditar el codigo antes de usarlo en entornos sensibles.
-- Licencia Apache 2.0: permite uso comercial, pero la falta de documentacion traslada al usuario toda la responsabilidad sobre el comportamiento del modelo.
-- Repositorio sin traccion: cero descargas y cero interacciones, sin evidencia de validacion por parte de la comunidad.
-- Tamano del repo de 0.0 GB: conviene verificar que los pesos estan efectivamente subidos antes de intentar cargarlos.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que anade friccion a cualquier uso automatizado o en CI.
+- Codigo personalizado: la carga exige `trust_remote_code`, con el riesgo de seguridad que implica ejecutar codigo del autor.
+- Capacidad muy limitada: con 2,88 M de parametros no es adecuado para tareas de razonamiento, codigo o conocimiento factual; el riesgo de alucinacion es alto.
+- Sin benchmarks ni evaluacion publica: no hay evidencia de calidad en ningun idioma.
+- Idiomas: solo se declaran es/en en las etiquetas; no hay garantia de competencia real en castellano.
+- Licencia Apache 2.0: permite uso comercial, pero al ser un modelo gated conviene revisar las condiciones adicionales del repositorio.
+- Contexto desconocido: no se especifica la ventana de contexto, lo que impide planificar conversaciones multi-turno largas.
+- Madurez: repositorio con pocas descargas (329) y sin likes, lo que sugiere escasa validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Hihgfhxgd/Cyrah2.5-Nano-v3
+- Paper: no disponible
+- Blog: no disponible
+- Repositorio de codigo: no disponible
+- Demo: no disponible

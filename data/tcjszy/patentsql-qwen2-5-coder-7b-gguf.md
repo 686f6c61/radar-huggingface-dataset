@@ -2,88 +2,99 @@
 
 ## Resumen
 
-PatentSQL-Qwen2.5-Coder-7B es un ajuste fino (fine-tuning) del modelo Qwen2.5-Coder-7B-Instruct de Alibaba, especializado en la generación de consultas para dos motores de datos distintos: MySQL 8.0 (text-to-SQL) y Elasticsearch 8.x (Query DSL). Lo desarrolla el usuario tcjszy y está orientado a la recuperación y explotación estadística de datos de patentes chinas en entornos empresariales con despliegue privado. El modelo parte de una arquitectura transformer densa de 7.615.616.512 parámetros y conserva la ventana de contexto del modelo base de Qwen2.5-Coder, si bien la model card no explicita el valor exacto.
+PatentSQL-Qwen2.5-Coder-7B es un modelo especializado en text-to-SQL y generación de Query DSL para Elasticsearch, orientado al dominio de datos de patentes chinas. Lo desarrolla el usuario de Hugging Face tcjszy y parte del modelo base Qwen/Qwen2.5-Coder-7B-Instruct, sobre el que se aplica un ajuste fino supervisado con Unsloth, QLoRA de 4 bits y enmascaramiento de pérdida solo en la respuesta. Su propósito es resolver la traducción de preguntas de negocio en chino a consultas ejecutables sobre dos motores: MySQL 8.0 (con JOINs, funciones de ventana y cálculos de tasas) y Elasticsearch 8.x (con `multi_match`, `bool`, `terms` y `date_histogram`).
 
-La propuesta de valor es doble: por un lado, cubre consultas SQL complejas sobre esquemas de patentes (JOINs multi-tabla, funciones de ventana, cálculo de tasas de concesión y de vigencia, decodificación de jerga y enumeraciones); por otro, genera DSL de Elasticsearch para búsquedas de texto completo con pesos, exclusiones booleanas y agregaciones por facetas (`terms`, `date_histogram`). El modelo se entrenó con Unsloth, QLoRA y enmascaramiento de pérdida solo en la respuesta, e incorpora una cadena de razonamiento explícita en etiquetas `<think>` antes del bloque de código ejecutable.
+El modelo tiene 7.615.616.512 parámetros y se distribuye tanto en formato original (safetensors) como en GGUF cuantizado Q4_K_M de 4,68 GB, lo que permite ejecución en CPU sin GPU. Está pensado para despliegue privado en entornos empresariales con datos sensibles de patentes, y declara soporte para chino e inglés.
 
-Es relevante ahora porque los modelos especializados pequeños (7B) permiten despliegues en una sola GPU de consumo, algo crítico en dominios con datos sensibles como el de patentes, donde no siempre es viable enviar esquemas y datos a APIs externas. Además, la inclusión de muestras de auto-corrección de errores de MySQL lo hace apto para pipelines de agente con reintento automático.
+Su relevancia actual radica en que demuestra que un ajuste fino pequeño y dirigido sobre un modelo de 7B puede elevar drásticamente la tasa de ejecución correcta en tareas de text-to-SQL de dominio específico, según los datos de evaluación del propio autor, y en que ofrece una alternativa ligera y desplegable en local frente a soluciones propietarias de generación de consultas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen2.5-Coder-7B-Instruct) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-Coder-7B-Instruct) |
 | Parametros totales | 7.615.616.512 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF (se menciona Q4_K_M en el ejemplo de Ollama); otras variantes no disponibles |
+| Tipos de cuantizacion | GGUF Q4_K_M (4,68 GB); pesos originales en safetensors (bfloat16) |
 | Idiomas soportados | chino (zh) e ingles (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (modelo base) y GGUF (este repositorio) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del transformer denso Qwen2.5-Coder-7B-Instruct. El entrenamiento se realizó con Unsloth y QLoRA (cuantización de bajo rango), aplicando enmascaramiento de pérdida únicamente sobre la respuesta (Response-Only Loss Masking), de modo que el modelo aprende a producir la salida y no a reproducir el prompt. El conjunto de datos es el publicado por el autor, `tcjszy/cn-patent-text2sql-es-dataset`, que combina ejemplos de MySQL 8.0 y de Query DSL de Elasticsearch 8.x sobre esquemas de patentes chinas. La model card indica que se inyectaron específicamente muestras de reparación de errores de MySQL para habilitar la auto-corrección, y que se mezclaron bases de datos empresariales chinas genéricas (no de patentes) para preservar la capacidad de generalización a esquemas DDL no vistos.
+El modelo se basa en la arquitectura transformer decoder-only de Qwen2.5-Coder-7B-Instruct, sin modificaciones estructurales. El ajuste se realizó mediante SFT con Unsloth, QLoRA de 4 bits y Response-Only Loss Masking, de modo que la pérdida se calcula únicamente sobre la respuesta generada y no sobre el prompt. El entrenamiento se apoya en el dataset publicado por el mismo autor, `tcjszy/cn-patent-text2sql-es-dataset`, construido a partir de 100.000 registros de patentes chinas públicas y desidentificadas.
 
-La innovación técnica destacable es el formato de salida en dos fases: primero una cadena de razonamiento en chino dentro de `<think>` que descompone el criterio de negocio y localiza los campos relevantes, y después un bloque de código ejecutable (SQL o JSON). No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO; la model card solo menciona SFT con QLoRA.
+La innovación principal no es arquitectónica sino de formato de salida: el modelo produce primero una cadena de razonamiento en chino (etiquetas think) donde descompone el criterio de negocio y localiza los campos, y después emite un bloque de código SQL o JSON ejecutable. Además, se documenta su integración con componentes de agente externos: enrutado de intención entre MySQL y Elasticsearch, barreras de seguridad antiinyección (prohibición de escrituras, bloqueo de inyección multi-sentencia, `LIMIT` automático y lista blanca de 42 campos en ES) y un pipeline de autorreparación de errores con try-catch.
 
 ## Capacidades
 
-- Generación de SQL para MySQL 8.0: JOINs multi-tabla, funciones de ventana, decodificación de enumeraciones y jerga, cálculo de tasas de concesión y de vigencia de patentes.
-- Generación de Query DSL para Elasticsearch 8.x: `multi_match` con pesos, cláusulas `bool` con exclusiones, agregaciones `terms` y `date_histogram` para facetado.
-- Razonamiento explícito previo a la respuesta mediante etiquetas `<think>` con la descomposición del criterio de negocio y la localización de campos.
-- Auto-corrección de errores: entrenado con muestras de reparación de errores de MySQL, apto para bucles `try-catch` con reintento automático.
-- Generalización entre bases de datos: capacidad declarada de operar sobre DDL nuevos no vistos gracias a la mezcla de bases de datos empresariales genéricas.
-- Soporte conversacional multi-turno mediante plantilla de chat (formato Qwen).
+- Generación de SQL para MySQL 8.0: consultas multi-tabla con JOIN, decodificación de enums y jerga de negocio, cálculo de tasas de concesión y validez, y funciones de ventana.
+- Generación de Query DSL para Elasticsearch 8.x: búsquedas `multi_match` con pesos, exclusiones booleanas con `bool`, agregaciones de facetado con `terms` y `date_histogram`.
+- Razonamiento explícito previo a la respuesta mediante etiquetas think, con descomposición del criterio de negocio en chino.
+- Soporte de tool calling y function calling heredado del modelo base Qwen2.5-Coder-Instruct.
+- Capacidad de operar como componente de un agente multi-paso, con enrutado de intención y reparación de errores.
 - Capacidades multilingües limitadas a chino e inglés.
-- No se declaran capacidades de visión, audio ni tool calling nativo más allá del uso como generador de consultas dentro de un agente.
+- Generación de texto y código general, además de la especialización en consultas.
 
 ## Casos de uso
 
-- Consultas analíticas sobre bases de datos de patentes: un analista formula en lenguaje natural una pregunta como el número de invenciones vigentes en una provincia, y el modelo genera el SQL con los JOINs y filtros de estado y fecha necesarios, apoyándose en la ventana de contexto del modelo base para incluir el DDL del esquema.
-- Búsqueda de texto completo en Elasticsearch: el modelo traduce una consulta de negocio a DSL con `multi_match` ponderado por campos (título, resumen, reivindicaciones) y exclusiones booleanas, útil para portales de búsqueda de patentes.
-- Cuadros de mando y estadísticas agregadas: genera agregaciones `terms` y `date_histogram` para construir paneles de evolución temporal de solicitudes y concesiones por sector o por solicitante.
-- Agente de auto-reparación de consultas: integrado en un pipeline que ejecuta la SQL, captura el error de MySQL y reinyecta el mensaje para que el modelo emita una versión corregida, gracias a las muestras de reparación incluidas en el entrenamiento.
-- Asistente interno para examinadores o abogados de propiedad industrial: permite consultar el estado legal de familias de patentes sin conocer el esquema subyacente, manteniendo los datos dentro de la infraestructura privada.
-- Despliegue en puesto de trabajo o servidor de gama media: con la versión GGUF Q4_K_M puede ejecutarse vía Ollama en una sola GPU de consumo, lo que facilita prototipos y demostraciones sin infraestructura dedicada.
-- Migración entre motores: usar el mismo modelo para producir tanto la consulta SQL relacional como su equivalente en DSL, facilitando la validación cruzada de resultados entre MySQL y Elasticsearch.
+- Asistencia a analistas de patentes: el modelo traduce preguntas en lenguaje natural ("cuántas invenciones válidas hay en Guangdong") a SQL ejecutable sobre el repositorio interno de patentes, reduciendo la dependencia de conocimiento SQL.
+- Búsqueda semántica sobre Elasticsearch: genera el DSL necesario para búsquedas ponderadas por título, resumen y campos de clasificación IPC, con agregaciones por fecha y por categoría para paneles de análisis.
+- Agente conversacional de datos internos: integrado con enrutado MySQL/ES y barreras de seguridad, permite a usuarios no técnicos consultar datos de patentes en producción sin riesgo de escrituras accidentales.
+- Enriquecimiento de pipelines ETL: el modelo puede generar consultas de extracción y agregación reutilizables para procesos batch de informes periódicos de propiedad industrial.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local (incluso en CPU con GGUF Q4_K_M), permite procesar datos de patentes sensibles sin enviarlos a servicios externos.
+- Generación de informes automatizados: combinado con un orquestador, produce consultas y resultados para informes de vigilancia tecnológica o estudios de libertad de operación.
+- Formación y prototipado: sirve como base para equipos que quieran construir su propio text-to-SQL de dominio con un modelo pequeño y ajustable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la tabla comparativa (Base vs SFT vs SFT + Agent Self-Correction) se añadirá tras completar la evaluación automatizada completa, por lo que no existen cifras verificables de MMLU, HumanEval, GSM8K ni de precisión de ejecución SQL en el momento de redactar esta ficha.
+Datos publicados por el autor sobre un conjunto de evaluación independiente (120 preguntas de SQL sobre patentes y 40 de DSL de Elasticsearch, ejecutadas contra una base real de 20.000 patentes chinas públicas):
+
+| Evaluacion | Base Qwen2.5-Coder-7B | PatentSQL-7B (SFT) | PatentSQL-7B + Agent |
+|---|---|---|---|
+| Tasa de SQL valido | 70,83% | 96,67% | 96,67% |
+| Exactitud de ejecucion SQL (EX) | 17,5% | 87,5% | 87,5% |
+| Cumplimiento de lista blanca ES | 67,5% | 100,0% | 100,0% |
+| Consistencia de ejecucion ES | 2,5% | 77,5% | 77,5% |
+| Latencia media (ms) | 2269,2 | 2041,7 | 2197,4 |
+
+El autor atribuye la mayor parte de los errores restantes a comparación estricta de columnas (más del 50% de los fallos SQL), diferencias en alias de agregaciones ES y ambigüedad en límites temporales en chino. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; para un modelo denso de 7.6B en bf16 se requiere aproximadamente 15-16 GB solo para pesos, y en GGUF Q4_K_M alrededor de 4,5-5 GB.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, una GPU con 16 GB o más (RTX 4080/4090, A10, L4) permite bf16; una GPU de 8 GB basta para cuantizaciones GGUF de 4 bits.
-- Cabe en GPU de consumo: sí, según la model card, mediante la versión GGUF y Ollama en una sola tarjeta o incluso en un ordenador personal.
-- Opciones de despliegue: Ollama (`ollama run hf.co/tcjszy/PatentSQL-Qwen2.5-Coder-7B-GGUF:Q4_K_M`), Transformers con `device_map="auto"`, llama.cpp para GGUF. No se confirma compatibilidad con vLLM ni TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- Inferencia en bfloat16: aproximadamente 15-16 GB de VRAM para los 7.615 millones de parámetros.
+- Cuantización Q4_K_M (GGUF): alrededor de 4,7 GB de memoria, ejecutable en CPU sin GPU.
+- GPU recomendadas: A100, H100 o RTX 4090 para la versión sin cuantizar; RTX 3090/4090 o incluso GPUs de 8-12 GB con cuantizaciones más agresivas.
+- Cabe en GPU de consumo: sí, especialmente en formato GGUF Q4_K_M.
+- Opciones de despliegue: Ollama (comando documentado `ollama run hf.co/tcjszy/PatentSQL-Qwen2.5-Coder-7B-GGUF:Q4_K_M`), llama.cpp, Transformers, vLLM y TGI (estos dos últimos no documentados explícitamente por el autor pero compatibles con el formato).
+- Latencia: el autor reporta una media de 2041,7 ms para la versión SFT y 2197,4 ms con agente en su entorno de evaluación; no se especifica el hardware utilizado ni el throughput.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PatentSQL-Qwen2.5-Coder-7B | 7,6B | no disponible | Text-to-SQL MySQL + DSL Elasticsearch sobre patentes chinas | apache-2.0 | Hugging Face (safetensors y GGUF) |
-| Qwen2.5-Coder-7B-Instruct (base) | 7,6B | no disponible en esta ficha | Generacion de codigo general | apache-2.0 | Hugging Face |
-| SQLCoder-7B-2 | 7B aprox. | no disponible | Text-to-SQL generico en ingles | no disponible en esta ficha | Hugging Face |
+| PatentSQL-Qwen2.5-Coder-7B | 7,6B | no disponible | Text-to-SQL MySQL + ES DSL (patentes) | Apache 2.0 | Hugging Face (safetensors + GGUF) |
+| Qwen2.5-Coder-7B-Instruct | 7,6B | 32.768 tokens (modelo base estándar) | Código general | Apache 2.0 | Hugging Face |
+| SQLCoder-7B / variantes | ~7B | variable | Text-to-SQL genérico | variable | Hugging Face |
+| CodeLlama-7B-Instruct | 7B | 16.384 tokens | Código general | Llama 2 | Hugging Face |
 
-La comparación con SQLCoder-7B-2 se incluye por categoría (text-to-SQL de 7B), pero no se dispone de datos de rendimiento comparables ni de especificaciones verificadas en la información proporcionada para establecer una comparación cuantitativa.
+La comparación directa con alternativas especializadas en text-to-SQL de dominio patent es limitada porque no se dispone de datos públicos de modelos equivalentes en la información proporcionada. El modelo base Qwen2.5-Coder-7B-Instruct sirve como referencia directa: el ajuste fino eleva la exactitud de ejecución SQL del 17,5% al 87,5% según el autor.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo se declaran chino e inglés; el rendimiento en castellano no está validado y probablemente sea deficiente.
-- Dominio estrecho: el ajuste está orientado a esquemas de patentes chinas y a MySQL/Elasticsearch; otros motores (PostgreSQL, BigQuery) o dominios distintos pueden degradar la calidad.
-- Riesgo de alucinación: como todo modelo generativo de SQL, puede inventar columnas, tablas o funciones inexistentes; es imprescindible validar las consultas contra el esquema real antes de ejecutarlas en producción.
-- Sesgos: no se documentan sesgos específicos, pero al entrenarse sobre datos de patentes chinas puede heredar sesgos de cobertura y terminología de ese corpus.
-- Auto-corrección no garantizada: aunque se entrenó con muestras de reparación, no hay métricas publicadas que cuantifiquen la tasa de corrección exitosa.
-- Licencia apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen2.5-Coder y del dataset de entrenamiento por si imponen restricciones adicionales.
-- Evaluación pendiente: el autor no ha publicado benchmarks; el rendimiento real frente al modelo base es desconocido.
-- Contexto: al no documentarse la longitud de contexto, no se puede garantizar que esquemas DDL extensos quepan en la ventana.
+- Sesgos: el modelo está entrenado sobre patentes chinas públicas, por lo que puede reproducir sesgos de ese corpus y generalizar mal a otros dominios o jurisdicciones.
+- Alucinación: puede generar columnas, tablas o campos ES inexistentes; se recomienda validación contra el esquema real y uso de barreras de seguridad.
+- Contexto e idioma: solo chino e inglés; el rendimiento en otros idiomas no está evaluado.
+- Ambigüedad temporal: el autor documenta errores en interpretación de rangos de fechas en chino (por ejemplo, "después de 2019").
+- Errores de comparación estricta: parte de los fallos en evaluación se deben a diferencias de columnas auxiliares o alias de agregaciones, no a lógica incorrecta.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-Coder tiene sus propios términos que conviene revisar.
+- Producción: no se han publicado datos de robustez frente a inyección SQL más allá de las barreras descritas por el autor; se recomienda ejecutar siempre en modo solo lectura y con límites de filas.
+- Madurez: el repositorio tiene pocas descargas (397) y un solo like en el momento de la consulta, lo que indica adopción limitada y poca validación externa.
 
 ## Enlaces
 
-- Modelo GGUF: https://huggingface.co/tcjszy/PatentSQL-Qwen2.5-Coder-7B-GGUF
-- Modelo base (safetensors): https://huggingface.co/tcjszy/PatentSQL-Qwen2.5-Coder-7B
-- Dataset de entrenamiento: https://huggingface.co/datasets/tcjszy/cn-patent-text2sql-es-dataset
-- Modelo base original: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
+- Modelo en Hugging Face: https://huggingface.co/tcjszy/PatentSQL-Qwen2.5-Coder-7B-GGUF
+- Dataset de entrenamiento y evaluación: https://huggingface.co/datasets/tcjszy/cn-patent-text2sql-es-dataset
+- Demo interactiva en Spaces: https://huggingface.co/spaces/tcjszy/patent-data-agent
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct

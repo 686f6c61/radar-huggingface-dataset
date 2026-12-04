@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Spectre-37B-v1 es un modelo de lenguaje publicado por TheDrummer en Hugging Face, distribuido bajo el tag `gemma4` y descrito por su autor como un "Gemma 31B upscale" con la etiqueta de configuración `config-v1b`. Se trata, por tanto, de un modelo derivado de la familia Gemma de Google, escalado desde aproximadamente 31.000 millones de parámetros hasta 37.130.699.640 parámetros totales, segun los pesos en safetensors del repositorio. El modelo se publicó en noviembre de 2026 y acumula 399 descargas y 11 likes en el momento de redactar esta ficha.
+Spectre-37B-v1 es un modelo de lenguaje de gran tamano publicado por TheDrummer en Hugging Face, derivado de la familia Gemma (etiquetado como `gemma4` en los metadatos del repositorio). Con 37.130.699.640 parametros totales, se presenta como un "upscale" de un modelo Gemma de 31B, es decir, una expansion de parametros sobre una base preentrenada de menor tamano. El repositorio ocupa 74,3 GB en formato safetensors y acumula 1150 descargas y 23 likes desde su creacion en noviembre de 2026.
 
-La relevancia del modelo reside en su condición de upscale de una arquitectura Gemma, lo que lo sitúa en la franja de modelos densos de gran tamano con un contexto presumiblemente amplio, aunque la model card publicada es extremadamente escueta y no detalla ni la longitud de contexto, ni los datos de entrenamiento, ni los idiomas soportados. El repositorio ocupa 74,3 GB en formato safetensors, lo que es coherente con pesos en bf16/fp16 para 37.000 millones de parámetros.
+La model card es extremadamente escueta: unicamente indica "Gemma 31B upscale", recomienda el uso de un modelo MTP (multi-token prediction) del mismo autor para acelerar la inferencia y menciona una configuracion `config-v1b`. No se documentan datos de entrenamiento, licencia, idiomas soportados ni resultados de benchmarks, lo que limita seriamente la evaluacion formal del modelo.
 
-Existe además una cuantización GGUF publicada por bartowski, que incluye ficheros de proyector multimodal (`mmproj`), lo que sugiere que el modelo base incorpora capacidades de entrada de imagen y audio heredadas de la familia Gemma. No obstante, esta información proviene de un tercero y no está confirmada en la model card oficial del autor.
+Por su tamano y origen, Spectre-37B-v1 se posiciona en el segmento de modelos densos de gama alta para inferencia en una o varias GPU profesionales. Su relevancia actual radica en el interes de la comunidad por derivados de Gemma con ajustes finos o expansiones de parametros, aunque la ausencia de documentacion tecnica obliga al evaluador a realizar sus propias pruebas antes de considerarlo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Gemma (tag `gemma4`); detalles no disponibles |
+| Arquitectura | Transformer decoder-only (derivado de Gemma, segun tag `gemma4`); detalles no disponibles |
 | Parametros totales | 37.130.699.640 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF disponible via bartowski (quantizaciones estandar de llama.cpp); safetensors en el repo oficial |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; se asume compatibilidad con cuantizacion estandar via herramientas externas) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (repo oficial); GGUF (repo de bartowski) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica únicamente que se trata de un "Gemma 31B upscale" con configuración `config-v1b`, es decir, un modelo derivado de la arquitectura Gemma de Google escalado en numero de parámetros desde aproximadamente 31.000 millones hasta 37.130 millones. El tag `gemma4` sugiere que se apoya en la cuarta generación de la familia Gemma, aunque no se especifica la variante exacta ni si se han modificado componentes como la atención, las capas o el vocabulario.
+La informacion disponible no detalla la arquitectura interna mas alla del tag `gemma4` y la descripcion "Gemma 31B upscale". Esto sugiere una base de la familia Gemma con un proceso de expansion de parametros (upscale) hasta los 37,1B totales, pero no se especifica si se trata de un aumento de dimensiones ocultas, de capas, o de un ajuste fino con parametros adicionales. Tampoco se documenta si emplea atencion lineal, decodificacion especulativa u otras innovaciones.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composición del dataset, si hubo fases de RLHF, DPO o fine-tuning supervisado, ni sobre innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.). La model card no incluye ninguna de estas secciones. Tampoco se documenta el proceso de upscale utilizado (por ejemplo, expansión de capas, destilación o mezcla de expertos).
+No hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO o ajuste supervisado. La unica referencia tecnica adicional es la recomendacion de usar el modelo MTP Artemis-31B-v1.2-MTP para "speed boost", lo que indica que el autor distribuye por separado un cabezal de prediccion multi-token compatible, con la advertencia de que puede afectar a las respuestas. La mencion a `config-v1b` sugiere una configuracion de generacion concreta que no se detalla.
 
 ## Capacidades
 
-- Generacion de texto: capacidad base esperada de un modelo de 37.000 millones de parámetros derivado de Gemma, aunque no se documenta explícitamente.
-- Razonamiento y matematicas: no documentado en la model card.
-- Generacion de codigo: no documentado en la model card.
-- Vision: la cuantización de bartowski incluye ficheros `mmproj` (proyector multimodal) para entrada de imagen, lo que sugiere soporte de vision heredado de Gemma; no confirmado por el autor.
-- Audio: la misma fuente de terceros menciona soporte de entrada de audio; no confirmado por el autor.
-- Tool calling / function calling: no disponible.
-- Agentes y razonamiento multi-paso: no disponible.
+- Generacion de texto autoregresiva, heredada de la base Gemma; sin documentacion especifica de capacidades.
+- Razonamiento y conocimiento general: presumiblemente presente por el preentrenamiento de la base, pero no verificado en la informacion disponible.
+- Generacion de codigo y matematicas: no disponible.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
 - Capacidades multilingues: no disponible.
-- Modo thinking o razonamiento extendido: no disponible.
+- Modo thinking, vision o audio: no disponible.
+- Aceleracion mediante MTP (multi-token prediction) opcional a traves de un modelo auxiliar del mismo autor.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales de dominio general: el tamano de 37.000 millones de parámetros permite mantener conversaciones multi-turno con buena coherencia, aunque la longitud de contexto no está documentada y debe validarse empíricamente antes de desplegar.
-- Experimentacion en investigación sobre upscaling de modelos: al ser un derivado escalado de Gemma 31B, resulta útil para estudiar cómo se comporta el escalado de parámetros en tareas de razonamiento y generación.
-- Despliegue local con cuantización GGUF: la disponibilidad de cuantizaciones de bartowski permite ejecutar el modelo en estaciones de trabajo con GPU de consumo alta (por ejemplo, RTX 4090 con 24 GB) usando llama.cpp u Ollama, a costa de perder precisión.
-- Evaluacion comparativa frente a Gemma base: permite medir si el upscale aporta mejoras reales en benchmarks propios antes de adoptarlo en producción.
-- Generacion de texto creativo y redaccion asistida: el modelo puede emplearse para tareas de escritura y reescritura, siempre que se validen sesgos y alucinaciones con evaluaciones propias.
-- Pruebas de concepto multimodales: si se confirma el soporte de imagen y audio a través de los ficheros `mmproj`, podría usarse para experimentos de descripción de imágenes o transcripción, aunque esta capacidad no está validada por el autor.
+- Experimentacion e investigacion sobre expansiones de parametros: el modelo permite estudiar como se comporta un "upscale" de una base Gemma de 31B frente al original, comparando perplejidad y calidad en tareas controladas.
+- Generacion de texto creativo y narrativo: por su tamano, puede emplearse en la redaccion de ficcion o guiones largos, siempre que se valide la calidad con pruebas propias dado que no hay benchmarks publicados.
+- Evaluacion comparativa de derivados de Gemma: util como punto de comparacion en estudios que analicen el efecto del upscale frente a modelos Gemma oficiales de tamano similar.
+- Prototipado de asistentes conversacionales: con la ventana de contexto sin documentar, solo es adecuado tras medir empiricamente el contexto efectivo y la coherencia multi-turno.
+- Aceleracion de inferencia con MTP: en escenarios donde la latencia sea critica, el uso del cabezal Artemis-31B-v1.2-MTP permite explorar decodificacion multi-token, aceptando el posible impacto en la calidad de las respuestas.
+- Fine-tuning especifico de dominio: al publicarse en safetensors, puede servir de base para ajuste fino con LoRA o QLoRA en dominios concretos, aunque la licencia no disponible obliga a aclarar los terminos de uso comercial antes de invertir en ello.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 74 GB solo para pesos, más overhead de KV cache; requiere múltiples GPU o una GPU con 80 GB o más.
-- VRAM estimada en cuantización GGUF Q4_K_M: en torno a 22-24 GB, lo que permite ejecución en una RTX 4090 (24 GB) con contexto limitado.
-- VRAM estimada en cuantización GGUF Q8_0: en torno a 40 GB, requiere A100 40 GB o dos GPU de 24 GB.
-- GPU recomendadas: A100 80 GB, H100 80 GB para precisión completa; RTX 4090, RTX 5090 o A6000 para cuantizaciones Q4/Q5.
-- Cabe en GPU de consumo: sí, en RTX 4090/5090 con cuantizaciones Q4 o inferiores y contexto reducido.
-- Opciones de despliegue: llama.cpp y Ollama para GGUF; vLLM o TGI para safetensors si la arquitectura es compatible (no confirmado); transformers con aceleración por hardware.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 74 GB solo para pesos, mas overhead de KV cache; se recomienda al menos 80 GB.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 37-40 GB; en 4 bits, en torno a 19-22 GB, aunque no se confirma soporte oficial de estas cuantizaciones.
+- GPU recomendadas: A100 80GB, H100 80GB o configuraciones multi-GPU (2x RTX 4090 24GB o 2x A6000 48GB) para precision completa.
+- GPU de consumo: no cabe en una unica RTX 4090 en BF16; en cuantizacion de 4 bits podria caber en una RTX 4090 o RTX 3090, sujeto a validacion.
+- Opciones de despliegue: vLLM, TGI o llama.cpp para versiones cuantizadas; no se documenta compatibilidad oficial con Ollama.
+- Latencia y throughput: no disponibles; el uso de MTP puede reducir la latencia de decodificacion, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Spectre-37B-v1 | 37,13 B | no disponible | no disponible | safetensors + GGUF (bartowski) |
-| Gemma 31B (base de referencia) | ~31 B | no disponible en esta ficha | licencia Gemma de Google | safetensors oficial |
-| Modelos densos de ~30-40 B de la misma franja | variable | variable | variable | variable |
+| Spectre-37B-v1 | 37,1B | no disponible | no disponible | Hugging Face (TheDrummer) |
+| Gemma 2 27B | 27B | 8K (ampliable) | Gemma Terms of Use | Hugging Face, Vertex AI |
+| Gemma 3 27B | 27B | 128K | Gemma Terms of Use | Hugging Face, Vertex AI |
+| Qwen2.5 32B | 32,5B | 128K | Apache 2.0 (mayoria de variantes) | Hugging Face, Ollama |
 
-No se dispone de datos de rendimiento comparativo entre Spectre-37B-v1 y sus alternativas, por lo que la comparativa se limita a parametros y disponibilidad.
+La comparativa se limita a parametros y disponibilidad porque no hay datos de rendimiento ni de contexto para Spectre-37B-v1. La licencia no disponible es una desventaja clara frente a alternativas con terminos publicados.
 
 ## Limitaciones y advertencias
 
-- La model card es extremadamente escueta: no documenta datos de entrenamiento, licencia, idiomas, contexto ni evaluación, lo que dificulta su adopción en producción.
-- La licencia no está indicada en la informacion disponible; antes de cualquier uso comercial debe verificarse en el repositorio oficial y, en su caso, en la licencia de Gemma subyacente.
-- Al ser un upscale de Gemma, puede heredar sesgos presentes en los datos originales de entrenamiento de la familia Gemma.
-- Riesgo de alucinación no evaluado: no hay benchmarks publicados que permitan estimar la tasa de errores factuales.
-- El soporte multimodal (imagen y audio) solo está sugerido por la cuantización de terceros (bartowski), no confirmado por el autor; debe validarse antes de usarlo.
-- La longitud de contexto es desconocida; planificar despliegues con margen y medir el comportamiento en contextos largos.
-- El proceso de upscale puede introducir degradaciones en tareas específicas respecto al modelo base; se recomienda evaluación propia antes de sustituir Gemma 31B en producción.
-- El repositorio ocupa 74,3 GB, lo que implica requisitos de almacenamiento y ancho de banda considerables para su descarga y despliegue.
+- Ausencia total de model card detallada: no se documentan datos de entrenamiento, licencia, idiomas ni contexto, lo que impide una evaluacion formal.
+- Licencia no disponible: no se puede confirmar el uso comercial; es imprescindible contactar con el autor antes de desplegarlo en produccion.
+- Riesgo de alucinacion: inherente a los modelos generativos, agravado por la falta de benchmarks que permitan calibrar su fiabilidad.
+- Sesgos conocidos: no documentados; al derivar de Gemma, podria heredar sesgos de la base, pero no hay analisis publicado.
+- Limitaciones de contexto e idioma: desconocidas; no se debe asumir soporte multilingue ni una ventana concreta sin medirla.
+- El uso del MTP auxiliar puede alterar las respuestas, segun advierte el propio autor.
+- La denominacion "Gemma 31B upscale" sugiere un proceso no estandar; conviene verificar la coherencia de los pesos y la tokenizer antes de integrarlo en pipelines.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/TheDrummer/Spectre-37B-v1
-- Cuantizaciones GGUF de bartowski: https://huggingface.co/bartowski/TheDrummer_Spectre-37B-v1-GGUF
+- Modelo MTP recomendado: https://huggingface.co/TheDrummer/Artemis-31B-v1.2-MTP

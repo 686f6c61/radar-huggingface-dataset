@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "VandelayVisuals/z-image-turbo-xsp-zimage-wider",
+  "slug": "vandelayvisuals-z-image-turbo-xsp-zimage-wider",
+  "author": "VandelayVisuals",
+  "url": "https://huggingface.co/VandelayVisuals/z-image-turbo-xsp-zimage-wider",
+  "created_at": "2026-12-04T18:28:48.000Z",
+  "updated_at": "2026-12-04T18:29:16.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "diffusers",
+  "languages": [],
+  "tags": [
+    "diffusers",
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4163646528,
+  "parameters_human": "4.16B",
+  "storage_bytes": 8327353000,
+  "storage_human": "8.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

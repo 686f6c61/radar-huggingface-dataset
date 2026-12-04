@@ -2,110 +2,120 @@
 
 ## Resumen
 
-Hy4-Flash-WV-NVFP4-Hybrid-SM120 es una cuantización híbrida de precisión mixta del modelo multimodal tencent/Hy4-flash, publicada por el usuario Grawnch. El modelo base es un transformer de mezcla de expertos (MoE) con 220,25B de parámetros activos, una torre de visión SigLIP2 en BF16 exacto y un drafter especulativo DFly2 de 0,85B. La aportación del autor es un esquema de cuantización propio (WV-v6.7) que combina NVFP4 rotado de dos niveles para los expertos enrutados con un cuantizador vectorial 4D VQ-4096 para las proyecciones de salida, manteniendo capas densas críticas en SWZ8_G32 de 8,50 bpw.
+Hy4-Flash-WV-NVFP4-Hybrid-SM120 es una cuantizacion hibrida del modelo multimodal `tencent/Hy4-flash`, publicada por el usuario Grawnch. Combina NVFP4 rotado en dos niveles para los expertos enrutados del MoE con un esquema propio de cuantizacion vectorial (WV-v6.7) y mantiene en BF16 exacto la torre de vision SigLIP2. El objetivo es reducir el peso del modelo hasta que quepa holgadamente en una GPU Blackwell de 96 GB (RTX PRO 6000) sin degradar de forma apreciable la calidad respecto a la referencia BF16.
 
-La relevancia del checkpoint es de ingeniería: reduce el peso del backbone en GPU a 83,15 GB (77,44 GiB) y el total en disco a 147,83 GB, lo que permite que un modelo de más de 220B de parámetros activos quepa en una única RTX PRO 6000 de 96 GB con margen para caché KV y drafter. Está compilado específicamente para la arquitectura Blackwell SM120a mediante kernels QMMA nativos y decodificación especulativa cerrada.
+El modelo base es un MoE de aproximadamente 220.250 millones de parametros con un drafter especulativo DFly2 de 850 millones de parametros recalculado en bucle cerrado, empaquetado con servidores compatibles con OpenAI y Open-WebUI para Linux x86_64 y Windows amd64. La relevancia actual reside en que demuestra que una cuantizacion de 3,9650 bpw en los expertos enrutados puede superar en error de salida a un NVFP4 estandar de 4,5000 bpw, con un error relativo MSE de 0,0329 % frente a 0,9023 % del esquema data-free.
 
-La licencia es la tencent-hy-license (marcada como "other"), heredada del modelo base, y el repositorio usa una librería propietaria de servicio (qfn_sm120_unified v22.7.0) con soporte para Linux x86_64 y Windows amd64. No se dispone de información sobre los idiomas soportados ni sobre la longitud de contexto en la documentación proporcionada.
+El repositorio ocupa 147,8 GB e incluye el runtime universal `wv_universal_runtime v1.5.2`, que cubre arquitecturas desde `sm_80` hasta `sm_120a`. La licencia es `tencent-hy-license`, no estándar y heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (texto + visión), con drafter especulativo DFly2 y torre SigLIP2 ViT |
-| Parametros totales | no disponible (220,25B activos según model card) |
-| Parametros activos | 220,25B (backbone) + 0,85B (drafter DFly2) |
-| Longitud de contexto | no disponible (evaluado hasta 8K en benchmarks) |
-| Tipos de cuantizacion | NVFP4 rotado de dos niveles (4,5000 bpw), VQ-4096 4D (3,3125 bpw), SWZ8_G32 (8,50 bpw), BF16 exacto (ViT), fp8_exact (Engram); media del backbone 3,9650 bpw |
+| Arquitectura | MoE transformer multimodal (image-text-to-text) con drafter especulativo DFly2 y torre de vision SigLIP2 |
+| Parametros totales | 220,25B en el modelo activo + 0,85B en el drafter DFly2 (no se detalla el total del MoE completo) |
+| Parametros activos | no disponible |
+| Longitud de contexto | hasta 32.768 tokens verificados en prefill; 8.192 tokens en el ejemplo de servicio |
+| Tipos de cuantizacion | NVFP4 rotado dos niveles (4,5000 bpw) + 4D VQ-4096 (3,3125 bpw) + SWZ8_G32 (8,50 bpw) en capas densas; BF16 exacto en ViT; fp8_exact en Engram |
 | Idiomas soportados | no disponible |
 | Licencia | tencent-hy-license (other) |
-| Formato de pesos | safetensors (repo de 147,8 GB) + wheel propietario qfn_sm120_unified |
+| Formato de pesos | runtime propietario `wv_universal_runtime` (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Hy4-flash es un transformer de mezcla de expertos con atención multi-cabeza latente (MLA), expertos compartidos y un total de 220,25B de parámetros activos. Incluye una torre de visión SigLIP2 en BF16 exacto y un componente denominado Engram en fp8_exact mapeado en memoria del host. Sobre esta base, el autor aplica un esquema de cuantización post-entrenamiento denominado WV-v6.7 que combina varias técnicas: NVFP4 rotado de dos niveles con escalas de bloque UE4M3/16 y transformada FWHT-128 en el dominio Snake P_pi para los expertos "calientes" y proyecciones de alto jacobiano, un cuantizador vectorial 4D VQ-4096 de 16 KB de SMEM para las proyecciones de salida en modo MODE3, parches SVD de rango 8 sobre down_proj (Top-32) y SWZ8_G32 para capas densas, expertos compartidos, embed_tokens y lm_head.
+El modelo base es un transformer MoE con atencion MLA, expertos compartidos y una torre de vision SigLIP2. La cuantizacion aplica esquemas distintos por tipo de capa: los expertos enrutados de alto Jacobiano usan NVFP4 rotado en dos niveles con escalas de bloque UE4M3/16 y escala de experto FP32 exacta en dominio FWHT-128, mientras que otras proyecciones emplean VQ-4096 de 3,3125 bpw con Hessians secuenciales Gate/Up -> Down y parches SVD de rango 8 en `down_proj`. Las capas densas MLA, expertos compartidos, `embed_tokens` y `lm_head` se mantienen en SWZ8_G32 a 8,50 bpw para evitar degradacion de activaciones en 4 bits.
 
-El proceso de cuantización usa hessianos secuenciales en cascada Gate/Up → Down y un drafter especulativo DFly2 recalibrado en bucle cerrado. El resultado declarado es una media de 3,9650 bpw en el backbone, con un error de salida MoE (Rel-MSE) de 0,0329 % frente a la referencia BF16, que el autor cifra en 27,4 veces menos que un NVFP4 estándar sin datos. Los kernels están compilados para SM120a (Blackwell) usando instrucciones QMMA.16832.F32.E4M3.E2M1 en prefill y lotes grandes, y __dp4a en registros sin SMEM para decodificación con M < 16. No se especifican en la información disponible el número de tokens de entrenamiento original ni la composición del dataset del modelo base.
+El drafter DFly2 de 0,85B se ha recalculado en bucle cerrado para mantener paridad greedy con la referencia. El runtime usa TensorCore `QMMA.16832.F32.E4M3.E2M1` nativo de `sm_120a` en prefill y lotes especulativos, y `__dp4a` con LUT de nibbles en registro sin SMEM para decodificacion con M < 16. No se dispone de informacion sobre el numero de tokens de entrenamiento ni la composicion del dataset del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento matemático y de código con modo "thinking" extendido (evaluado con 150K tokens de pensamiento en AIME-2025).
-- Generación y comprensión de código en lenguajes de programación (evaluado en LiveCodeBench v6).
-- Comprensión de imágenes y respuesta visual a preguntas (VQA) mediante la torre SigLIP2 ViT.
-- Entrada multimodal image-text-to-text.
-- Soporte de tool calling y function calling, con salida JSON Schema validada por FSM en GPU (verificado con `<tool_calls:opensource>`).
-- Decodificación especulativa cerrada con drafter DFly2 y verificación híbrida por árbol (SAM), con paridad greedy 96/96 frente a M=1.
-- Recuperación exacta multi-needle en contextos largos (verificado a 21.606 tokens con 3/3 aciertos).
-- Capacidades multilingües: no disponible.
+- Generacion de texto y conversacion multi-turno con contexto de hasta 32.768 tokens verificados.
+- Procesamiento de imagen y texto de entrada (pipeline image-text-to-text) mediante torre SigLIP2 en BF16.
+- Razonamiento matematico y generacion de codigo, con paridad medida frente a la referencia BF16 en dominios de math y code.
+- Decodificacion especulativa con DFly2 y verificacion SAM, con paridad greedy 96/96 y 64/64 en CUDA Graph.
+- Soporte de servidores compatibles con OpenAI API y Open-WebUI incluidos en el paquete.
+- Recuperacion exacta multi-needle en contextos largos (3/3 en prueba de 21.606 tokens).
+- No se documenta soporte explicito de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Asistencia conversacional de largo contexto: el modelo mantiene recuperación exacta multi-needle a 21.606 tokens y decodifica a 49,3 tok/s en esa ventana, lo que permite usarlo en atención al cliente o asistentes con historiales extensos.
-- Generación de código en producción: con 86,29 % en LiveCodeBench v6 y soporte de tool calling con JSON Schema validado por FSM, puede integrarse en pipelines de CI/CD para revisión, generación de parches y ejecución de herramientas.
-- Razonamiento matemático avanzado: el modo de pensamiento extendido (150K tokens) y el 100 % en AIME-2025 lo hacen adecuado para resolución de problemas competitivos y verificación formal de soluciones.
-- Análisis de documentos con imágenes: la torre SigLIP2 en BF16 exacto permite responder preguntas sobre capturas, gráficos o diagramas combinados con texto largo.
-- Despliegue en una sola GPU de 96 GB: al caber en una RTX PRO 6000 con unos 16 GiB de margen para caché KV, sirve para prototipado e inferencia de un modelo de 220B activos sin clúster multi-GPU.
-- Servicio de inferencia por lotes con throughput alto: alcanza 196,51 tok/s con lote 32 en secuencias de 512 tokens, útil para generación masiva offline o pipelines de datos sintéticos.
-- Agentes multi-paso con herramientas: la combinación de tool calling, razonamiento extendido y verificación especulativa permite construir agentes que encadenan llamadas a APIs con latencia controlada (TTFT de 458 ms con caché de prefijo).
+- Despliegue en una unica RTX PRO 6000 de 96 GB: el modelo cabe con unos 16 GiB de margen para KV cache y drafter, lo que permite servir un MoE de 220B en una sola GPU profesional.
+- Generacion de codigo en produccion: el modo especulativo alcanza 55,26 tok/s en code y 63,79 tok/s en JSON, adecuado para asistentes de IDE o pipelines de CI/CD que requieran latencia baja.
+- Razonamiento matematico interactivo: 65,44 tok/s en modo especulativo math y Top-1 del 95,09 % en Blind-Val 2K, util para tutoria o verificacion de calculos.
+- Procesamiento de documentos con imagen y texto: la torre SigLIP2 en BF16 exacto permite extraer informacion de capturas, formularios o graficos junto con texto largo.
+- Analisis de contexto largo: la recuperacion multi-needle 3/3 sobre 21.606 tokens habilita resumen y QA sobre contratos, informes o bases de codigo extensas.
+- Servicio conversacional multi-turno: el servidor OpenAI-compatible y Open-WebUI permiten montar un chatbot interno con 8K de contexto por defecto y ampliable a 32K.
+- Evaluacion de cuantizaciones: sirve como referencia practica para comparar NVFP4 hibrido frente a NVFP4 estandar en terminos de Rel-MSE y Top-1.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor frente a la referencia BF16 fp8_exact en Blind-Val:
+Rendimiento medido en RTX PRO 6000 (`sm_120a`) con runtime v1.5.2:
 
-| Split | Tokens | PPL BF16 | PPL WV-v6.7 (delta) | KLD | Top-1 | Top-5 |
+| Metrica | Contexto / lote | Resultado |
+|---|---|---|
+| Paridad greedy (DFly2 + SAM) | B=1 | 96/96 (100 %) + 64/64 CUDA Graph exacto |
+| Decodificacion plana M=1 | B=1 | 47,93 tok/s |
+| Decodificacion especulativa (code) | B=1 | 55,26 tok/s |
+| Decodificacion especulativa (math) | B=1 | 65,44 tok/s |
+| Decodificacion especulativa (json) | B=1 | 63,79 tok/s |
+| Decodificacion especulativa (prose) | B=1 | 55,16 tok/s |
+| Decodificacion por lotes | B=4 / B=8 / B=16 (2K) | 111,0 / 165,4 / 233,8 tok/s |
+| Prefill S=512 | 512 tokens | 1.983,1 tok/s (258,18 ms) |
+| Prefill S=2048 | 2.048 tokens | 1.915,4 tok/s (1.069,23 ms) |
+| Prefill S=8192 | 8.192 tokens | 1.700,9 tok/s (4.816,28 ms) |
+| Prefill S=32768 | 32.768 tokens | 1.327,5 tok/s (24.684,10 ms) |
+
+Calidad frente a referencia BF16 `fp8_exact`:
+
+| Split Blind-Val | Tokens | PPL BF16 | PPL WV-v6.7 | KLD | Top-1 | Top-5 |
 |---|---|---|---|---|---|---|
-| 2K Overall (B=1) | 16376 | 13,4214 | 11,9456 (-1,4758) | 0,22712 | 90,413 % | 97,869 % |
-| 2K WikiText-2 | 4094 | 29,2581 | 24,7954 (-4,4627) | 0,25598 | 87,396 % | 97,875 % |
-| 2K Code held-out | 4094 | 40,1816 | 34,3671 (-5,8146) | 0,53013 | 83,317 % | 94,797 % |
-| 2K Self-Gen Math/Code | 8188 | 5,1584 | 4,8883 (-0,2701) | 0,07413 | 95,09 % | 99,402 % |
-| 8K Overall | 16382 | 34,8908 | 30,8164 (-4,0744) | 0,34514 | 84,538 % | 97,168 % |
+| 2K global | 16.376 | 13,4214 | 11,9456 | 0,22712 | 90,413 % | 97,869 % |
+| 2K WikiText-2 | 4.094 | 29,2581 | 24,7954 | 0,25598 | 87,396 % | 97,875 % |
+| 2K codigo | 4.094 | 40,1816 | 34,3671 | 0,53013 | 83,317 % | 94,797 % |
+| 2K math/code autogenerado | 8.188 | 5,1584 | 4,8883 | 0,07413 | 95,09 % | 99,402 % |
+| 8K global | 16.382 | 34,8908 | 30,8164 | 0,34514 | 84,538 % | 97,168 % |
 
-Benchmarks de capacidad y sistema:
+Comparativa de cuantizaciones publicada por el autor:
 
-| Prueba | Resultado |
-|---|---|
-| AIME-2025 (30/30, temp=0,9, 150K think) | 100,0 % (30/30, 0 bucles) |
-| LiveCodeBench v6 (175 problemas) | 86,29 % (Easy 100 % / Med 92,31 % / Hard 75,0 %) |
-| Multi-needle 21.606 tokens | 3/3 (100 %), prefill 37,64 s, decode 49,3 tok/s |
-| Paridad greedy DFly2 + SAM vs M=1 | 96/96 (100 %) |
-| JSON Schema FSM + VQA SigLIP2 | 4/4 (100 %) |
-| Throughput 512 tokens (B=1/4/8/16/32) | 22,03 / 95,05 / 133,41 / 173,25 / 196,51 tok/s |
-| Throughput 8K (B=1/2/4/8/16) | 22,85 / 41,17 / 51,39 / 65,56 / 91,21 tok/s |
-| TTFT SSE en frío (128/512/2048/4096/8192 tok) | 458,43 / 736,84 / 2689,07 / 5526,79 / 9203,75 ms |
+| Checkpoint | BPW MoE | Peso GPU | Disco total | Rel-MSE | Top-1 2K math/code |
+|---|---|---|---|---|---|
+| NVFP4 estandar (AngelSlim/Avifenesh/atakans) | 4,5000 | ~95-100 GB | 159,6-164,7 GB | 0,9023 % | < 94 % |
+| Hy4-Flash-WV-NVFP4-Hybrid-SM120 | 3,9650 | 83,15 GB | 147,83 GB | 0,0329 % | 95,09 % |
 
 ## Requisitos de hardware
 
-- GPU: exclusivamente Blackwell SM120a (RTX PRO 6000 de 96 GB verificada). No hay soporte declarado para arquitecturas anteriores.
-- VRAM estimada: 83,15 GB (77,44 GiB) para el backbone en GPU, más caché KV y drafter; el autor indica unos 16+ GiB de margen en la RTX PRO 6000 de 96 GB.
-- Disco: 147,83 GB totales incluyendo Engram.
-- No cabe en GPUs de consumo tipo RTX 4090 (24 GB) ni en A100/H100 (arquitectura no SM120a).
-- Despliegue: servidor propio qfn_sm120_unified v22.7.0 (wheels para Linux x86_64 cp313 y Windows amd64 cp311), compatible con API OpenAI y Open-WebUI. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput medidos: TTFT en frío de 458 ms a 128 tokens y 9,2 s a 8192 tokens; 196,51 tok/s en lote 32 con secuencias de 512 tokens; 22,03 tok/s en decodificación especulativa B=1.
+- VRAM estimada: 83,15 GB (77,44 GiB) para backbone GPU incluyendo DFly2 y ViT; el repositorio completo en disco ocupa 147,83 GB.
+- GPU recomendada: NVIDIA RTX PRO 6000 (96 GB, `sm_120a`), donde cabe con unos 16 GiB de margen para KV cache. La familia `sm_120a` es requisito para el kernel SASS-only.
+- El runtime universal cubre `sm_80` a `sm_120a`, pero el paquete esta empaquetado como SASS-only para `sm_120a`; en arquitecturas anteriores el rendimiento y la paridad no estan garantizados.
+- No cabe en GPUs de consumo tipo RTX 4090 (24 GB) ni en A100/H100 de 80 GB sin recortes severos de contexto o sin el flag `--offload-cold`.
+- Opciones de despliegue: `wv_universal_runtime` con `python -m wv_runtime.serve`, servidores OpenAI y Open-WebUI incluidos, soporte Linux x86_64 y Windows amd64. No hay soporte de vLLM, llama.cpp, Ollama ni TGI.
+- El ejemplo de servicio usa `--max-seq 8192 --offload-cold --vram-budget-gb 12.0`, lo que sugiere que con offload se puede operar con presupuestos de VRAM muy inferiores al peso del backbone.
+- Throughput medido: 47,93 tok/s en decodificacion plana, hasta 233,8 tok/s en lote B=16 y 1.327-1.983 tok/s en prefill segun longitud.
 
 ## Comparativa con modelos similares
 
-| Modelo | BPW / precisión | Peso en GPU | Disco total | Fit en 96 GB | Rel-MSE MoE | Top-1 Math/Code |
-|---|---|---|---|---|---|---|
-| Hy4-Flash-WV-NVFP4-Hybrid-SM120 (este) | 3,9650 bpw | 83,15 GB | 147,83 GB | Sí (16+ GiB libres) | 0,0329 % | 95,09 % |
-| NVFP4 AngelSlim / Avifenesh / atakans | 4,5000 bpw | ~95–100 GB | 159,6–164,7 GB | Ajustado / OOM con KV y drafter | 0,9023 % | < 94 % |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hy4-Flash-WV-NVFP4-Hybrid-SM120 | 220,25B + 0,85B drafter | 32K verificado | NVFP4 + VQ + SWZ8 hibrido, 3,9650 bpw | tencent-hy-license | Hugging Face, runtime propio |
+| NVFP4 estandar de Hy4-flash (AngelSlim/Avifenesh/atakans) | 220,25B | no disponible | NVFP4, 4,5000 bpw | tencent-hy-license | Hugging Face |
+| tencent/Hy4-flash (BF16 original) | 220,25B | no disponible | BF16 | tencent-hy-license | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoría (MoE multimodal de más de 200B activos) en la información proporcionada.
+No se dispone de datos de benchmarks de modelos alternativos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acoplamiento total a hardware Blackwell SM120a: los kernels son SASS-only para sm_120a, por lo que el modelo no se ejecuta en A100, H100, RTX 4090 ni arquitecturas AMD.
-- Dependencia de una librería propietaria (qfn_sm120_unified) con wheels solo para Linux x86_64 y Windows amd64; no hay integración con ecosistemas estándar como vLLM, llama.cpp, Ollama o TGI.
-- Licencia tencent-hy-license (other): es necesario revisar los términos del modelo base antes de cualquier uso comercial.
-- Idiomas soportados no documentados; el rendimiento multilingüe es desconocido.
-- Longitud de contexto no declarada; las evaluaciones llegan a 8K y a 21.606 tokens en la prueba multi-needle, sin garantía más allá.
-- Riesgo de alucinación inherente al modelo base; no se han publicado evaluaciones de sesgo ni de robustez frente a contenido adversario.
-- Los benchmarks los ha medido el propio autor contra su referencia BF16; no hay validación independiente.
-- El esquema de cuantización es agresivo (3,9650 bpw de media) y puede degradar tareas no cubiertas por las splits de validación (prosa, código, matemáticas).
-- El tamaño del repositorio (147,8 GB) y la necesidad de una GPU de 96 GB limitan su uso a entornos con hardware muy específico.
+- Requiere GPU Blackwell `sm_120a` para el kernel SASS-only; en otras arquitecturas el comportamiento no esta verificado.
+- El formato de pesos es propietario (`wv_universal_runtime`), no compatible con vLLM, llama.cpp, Ollama, TGI ni transformers estandar.
+- La licencia `tencent-hy-license` es no estandar; es imprescindible revisar el archivo LICENSE antes de cualquier uso comercial.
+- El autor reporta mejoras de PPL y KLD frente a la referencia BF16, lo que puede indicar un sesgo de calibracion en los datos de evaluacion; los resultados son del propio autor y no han sido replicados de forma independiente.
+- No se documentan sesgos conocidos, idiomas soportados ni riesgos de alucinacion especificos de esta cuantizacion; deben evaluarse sobre el modelo base.
+- El rendimiento en contextos de 32K cae a 1.327,5 tok/s en prefill y el tiempo hasta el primer token supera los 24 segundos, poco adecuado para interacciones de baja latencia con contextos muy largos.
+- El repositorio tiene 361 descargas y 0 likes en el momento de la consulta, lo que limita la validacion por parte de la comunidad.
+- El modelo base es de noviembre de 2026 segun la fecha de creacion del repositorio; verificar la vigencia del runtime y de los enlaces antes de desplegar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Grawnch/Hy4-Flash-WV-NVFP4-Hybrid-SM120
+- Modelo en Hugging Face: https://huggingface.co/Grawnch/Hy4-Flash-WV-NVFP4-Hybrid-SM120
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
 - Logits de referencia BF16: https://huggingface.co/Grawnch/Hy4-Flash-BF16-Reference-Logits
+- Binarios del runtime universal: https://huggingface.co/Grawnch/wv-runtime-binaries

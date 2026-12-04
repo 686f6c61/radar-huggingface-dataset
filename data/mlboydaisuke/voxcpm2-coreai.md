@@ -2,113 +2,105 @@
 
 ## Resumen
 
-VoxCPM2-CoreAI es la conversión a Apple Core AI del modelo de síntesis de voz OpenBMB VoxCPM2 (2B), publicada por el usuario mlboydaisuke. Se distribuye como un conjunto de bundles `.aimodel` listos para ejecutarse íntegramente en dispositivo (iPhone y Mac) sin conexión de red, sobre el runtime Core AI de iOS 27 / macOS 27, sucesor de Core ML. El modelo base es un TTS de difusión sin tokenizador que combina un LM texto-semántico MiniCPM4 de 28 capas, un LM acústico residual de 8 capas y una cabeza de difusión flow-matching LocDiT de 12 capas, decodificada por un AudioVAE a 48 kHz.
+VoxCPM2-CoreAI es la conversión a Apple Core AI del modelo de síntesis de voz OpenBMB VoxCPM2 (2B), publicada por el desarrollador independiente mlboydaisuke. Se trata de un TTS de difusión sin tokenizador que combina un LM texto-semántico MiniCPM4 de 28 capas, un LM acústico residual de 8 capas y una cabeza de difusión flow-matching LocDiT de 12 capas, todo decodificado por un AudioVAE a 48 kHz. El resultado es un modelo que corre íntegramente en dispositivo (iPhone y Mac), sin conexión de red, empaquetado en cinco bundles `.aimodel` más proyecciones auxiliares en el host.
 
-La relevancia de esta ficha es doble: por un lado, ofrece TTS neuronal de 2B parámetros con salida a 48 kHz en hardware de consumo Apple; por otro, documenta de forma explícita los problemas de compatibilidad encontrados en iPhone 18 Pro con iOS 27.2 beta, donde los grafos JIT de `ios/` provocaron abortos durante la compilación en dispositivo. El repositorio pesa 18,7 GB e incluye variantes JIT para macOS e iOS, bundles AOT para `h18p` (iPhone 17 Pro) y el glue de host con proyecciones, tabla de embeddings, FSQ-512 y stop-head.
+La relevancia actual del modelo reside en su formato: Core AI es el runtime ML en dispositivo de Apple en iOS 27 y macOS 27, sucesor de Core ML, que exporta modelos PyTorch a bundles `.aimodel` ejecutables sobre GPU o Neural Engine. Esta conversión demuestra que un TTS de 2B con difusión puede ejecutarse en hardware móvil de Apple con un factor de tiempo real (RTF) de 1,19 en un iPhone 17 Pro, lo que lo sitúa justo por encima del tiempo real.
 
-El modelo soporta inglés y chino, se publica bajo licencia Apache 2.0 y se integra mediante el paquete Swift CoreAIKit 0.7.3, que expone una API `KitSpeaker(catalog:)` con síntesis por lotes y en streaming en trozos de aproximadamente 0,5 s.
+El modelo está pensado para desarrolladores de aplicaciones iOS y macOS que necesiten síntesis de voz local con privacidad total, baja latencia de primera emisión (0,65 s) y calidad de 48 kHz. La licencia Apache 2.0 y el soporte de inglés y chino lo hacen apto para integración comercial, aunque su despliegue está atado al ecosistema Apple y a la versión 0.8.0 de CoreAIKit.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | TTS de difusion sin tokenizador: LM texto-semantico MiniCPM4 (28 capas) + LM acustico residual (8 capas) + cabeza de difusion flow-matching LocDiT (12 capas) + AudioVAE 48 kHz |
-| Parametros totales | 2B (denominacion del modelo base VoxCPM2) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Híbrida: LM texto-semántico MiniCPM4 (28 capas) + LM acústico residual (8 capas) + cabeza de difusión flow-matching LocDiT (12 capas) + AudioVAE 48 kHz |
+| Parámetros totales | 2B |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 weight-only en los LM de backbone (base/res decode y prefill); fp16 en feat_decoder, feat_encoder y vocoder |
-| Idiomas soportados | en, zh |
+| Tipos de cuantización | Backbone LM en int8 weight-only; difusión y VAE en fp16 |
+| Idiomas soportados | inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | bundles `.aimodel` (JIT) y `.aimodelc` (AOT), mas `.bin` de glue de host y tokenizador Llama fast |
-| Runtime | Apple Core AI (iOS 27 / macOS 27) |
-| Tamano del repositorio | 18,7 GB |
-| Frecuencia de muestreo de salida | 48 kHz mono PCM en [-1, 1] |
-| Descargas / likes | 23 / 4 |
-| Fecha de creacion / actualizacion | 2026-06-28 / 2026-11-13 |
+| Formato de pesos | Bundles `.aimodel` (JIT) y `.aimodelc` (AOT), más ficheros `.bin` de glue en el host; tokenizer Llama fast |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un pipeline de tres etapas. Un LM texto-semántico basado en MiniCPM4 de 28 capas procesa el texto de entrada; un LM acústico residual de 8 capas refina la representación intermedia; y una cabeza de difusión LocDiT de 12 capas con flow-matching genera las características acústicas continuas, que un AudioVAE decodifica a 48 kHz. El diseño es explícitamente sin tokenizador en el lado acústico, lo que evita la cuantización discreta típica de los codecs neuronales y trabaja directamente sobre representaciones continuas.
+La arquitectura es un TTS de difusión sin tokenizador. Un LM texto-semántico basado en MiniCPM4 de 28 capas procesa el texto de entrada; un LM acústico residual de 8 capas aporta la información prosódica y acústica de bajo nivel; y una cabeza de difusión flow-matching LocDiT de 12 capas genera las representaciones latentes continuas. Finalmente, un AudioVAE a 48 kHz decodifica esas representaciones a forma de onda PCM mono. El pipeline se reparte en cinco bundles `.aimodel` (base/res decode, prefill, feat_decoder, feat_encoder y vocoder), más proyecciones en el host: tabla de embeddings, proyecciones, FSQ-512, stop-head y fusión.
 
-La conversión a Core AI separa la cuantización por sensibilidad: los LM de backbone se exportan en int8 weight-only (principal responsable del tamaño), mientras que la ruta de difusión y VAE permanece en fp16 porque la realimentación continua es sensible a la cuantización. El autor indica que este reparto coincide con el que emplea mlx-community. El repositorio contiene cinco bundles Core AI más proyecciones de host: tabla de embeddings, FSQ-512, stop-head y fusión. No se proporcionan en la información disponible datos sobre volumen de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo base.
+La cuantización sigue una estrategia mixta: los LMs del backbone se cuantizan a int8 weight-only (principal responsable de la reducción de tamaño), mientras que la ruta de difusión y el VAE se mantienen en fp16 porque la retroalimentación continua es sensible a la cuantización; el autor indica que es la misma separación que emplea mlx-community. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada. La innovación técnica destacable es el propio empaquetado Core AI: los bundles de `ios/` son JIT y cada generación de iPhone los especializa en la primera carga, mientras que `ios-h18p/` contiene bundles AOT (`.aimodelc`) para GPU de iPhone 17 Pro, con soporte de decodificación en streaming por chunks de aproximadamente 0,5 s.
 
 ## Capacidades
 
-- Síntesis de voz texto-a-habla en inglés y chino con salida a 48 kHz.
-- Síntesis por lotes: devuelve la forma de onda completa como PCM mono en [-1, 1].
-- Síntesis en streaming mediante `synthesizeStreaming(_:onChunk:)`, con fragmentos de aproximadamente 0,5 s que permiten iniciar la reproducción antes de completar el clip.
-- Ejecución íntegra en dispositivo, sin llamadas de red una vez descargado el modelo.
-- Integración en apps iOS y macOS mediante el paquete Swift CoreAIKit 0.7.3 (producto `CoreAIKit`).
-- API de una línea vía `CoreAI.speak(text, options: .model("voxcpm2-2b"))` usando el módulo `CoreAIOps`.
-- CLI headless (`speak-cli`) para automatización y uso en agentes en macOS.
-- Aceleración por GPU o Neural Engine a través del runtime Core AI.
-- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada.
+- Síntesis de voz a partir de texto (text-to-speech) con salida PCM mono a 48 kHz en el rango [-1, 1].
+- Generación por streaming: `synthesizeStreaming(_:onChunk:)` entrega fragmentos de audio de aproximadamente 0,5 s conforme se decodifican, de modo que el audio empieza antes de completar el clip.
+- Ejecución totalmente en dispositivo, sin red, sobre GPU o Neural Engine mediante el runtime Core AI.
+- Soporte multilingüe limitado a inglés y chino.
+- Integración mediante API de Swift: `CoreAI.speak(text, options: .model("voxcpm2-2b"))` o `KitSpeaker(catalog: "voxcpm2-2b")` con `synthesize(text)`.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso ni agentes; es un modelo exclusivamente de síntesis de voz.
+- No se documentan capacidades de visión ni de audio de entrada (no es un modelo multimodal de entrada).
 
 ## Casos de uso
 
-- Lectura por voz de contenido en apps iOS: el modelo sintetiza texto a 48 kHz en el propio dispositivo, sin enviar datos del usuario a servidores, lo que simplifica el cumplimiento de privacidad en aplicaciones de lectura, noticias o accesibilidad.
-- Asistentes conversacionales offline: con RTF 1,19 en iPhone 17 Pro y primer audio a 0,65 s, es viable para respuestas habladas en asistentes que deben funcionar sin conectividad.
-- Accesibilidad y lectores de pantalla: la salida a 48 kHz y el streaming por fragmentos permiten reproducir frases largas con baja latencia inicial en apps de lectura para personas con discapacidad visual.
-- Generación de audiolibros y pódcasts en macOS: el CLI `speak-cli` permite procesar lotes de texto y volcar WAV en pipelines de producción sin depender de servicios en la nube.
-- Prototipado de interfaces de voz: CoreAIKit expone `KitSpeaker(catalog:)` con código copiable, lo que reduce el tiempo de integración de un TTS en una app Swift a unas pocas líneas.
-- Localización de contenido en inglés y chino: el soporte bilingüe cubre aplicaciones dirigidas a ambos mercados sin cambiar de modelo.
-- Demos y pruebas de concepto en Mac con Apple Silicon: los bundles JIT de `macos/` permiten validar el comportamiento del TTS antes de trasladarlo a dispositivo móvil.
+- Lectura de contenido en aplicaciones iOS: integración de `KitSpeaker` para narrar artículos, libros o noticias sin conexión, aprovechando la privacidad del procesamiento local y la calidad de 48 kHz.
+- Asistentes de voz conversacionales en dispositivo: el streaming con primera emisión a 0,65 s permite respuestas habladas ágiles en asistentes que no pueden depender de la nube por latencia o privacidad.
+- Accesibilidad: síntesis de voz para usuarios con discapacidad visual o dificultades de lectura en iPhone y Mac, con funcionamiento offline garantizado.
+- Aprendizaje de idiomas: generación de pronunciación en inglés y chino para aplicaciones educativas, con audio de alta fidelidad generado localmente.
+- Automatización headless en macOS: el CLI `speak-cli --model voxcpm2-2b --text ... --output hello.wav` permite generar locuciones en pipelines de build o scripts de producción de contenido sin intervención manual.
+- Audiolibros y pódcast generados: la salida WAV de 48 kHz y el streaming permiten producir clips largos por fragmentos, escribiendo el contenedor WAV en la propia aplicación.
+- Prototipado de interfaces de voz: el runner Speak (GUI y CLI) y QuickStart.swift permiten evaluar la calidad del TTS antes de integrarlo en un producto, con un catálogo que unifica varios modelos TTS.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Entorno |
-|---|---|---|
-| RTF (real-time factor) | 1,19 | iPhone 17 Pro, bundles AOT h18p, int8 + prefill + streaming |
-| Primer audio | 0,65 s | iPhone 17 Pro, mismas condiciones |
-| Memoria residente | ~4,9 GB | iPhone 17 Pro, con entitlement de memoria incrementada |
-| Frecuencia de salida | 48 kHz | Todas las variantes |
-| Descarga inicial | ~4.721 MB (Mac) / ~4.727 MB (iPhone) | CoreAIKit 0.7.3 |
+Los únicos datos de rendimiento publicados en la información disponible son medidas en dispositivo, no benchmarks académicos:
 
-No se han publicado resultados de benchmarks de calidad (MOS, WER, similitud de hablante) en la información disponible. El autor señala que el modelo de 2B es aproximadamente 4 veces el 0.5B, por lo que el RTF queda justo por encima del tiempo real.
+| Métrica | Valor | Condiciones |
+|---|---|---|
+| RTF (factor de tiempo real) | 1,19 | iPhone 17 Pro, bundles AOT h18p, int8 + prefill + streaming |
+| Latencia de primer audio | 0,65 s | iPhone 17 Pro, mismas condiciones |
+| Frecuencia de muestreo | 48 kHz | Salida mono PCM |
+| Memoria residente | ~4,9 GB | iPhone 17 Pro con entitlement de memoria incrementada |
+| Tamaño de descarga | ~4.721 MB (Mac) / ~4.727 MB (iPhone) | Primera ejecución, posteriormente caché local |
+
+No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K u otros no aplican a un modelo TTS y no se aportan métricas de calidad de voz como MOS).
 
 ## Requisitos de hardware
 
-- VRAM/residencia estimada: ~4,9 GB en iPhone 17 Pro con los bundles AOT `h18p`; el paquete descargado ocupa ~4,7 GB.
-- GPU recomendadas: Apple Silicon (M-series) en Mac mediante los bundles JIT de `macos/`; iPhone 17 Pro con bundles AOT `h18p` para el mejor rendimiento medido.
-- Compatibilidad móvil: requiere iOS 27 y el entitlement de memoria incrementada en iPhone 17 Pro. En iPhone 18 Pro con iOS 27.2 beta (24B5099f) los grafos JIT de `ios/` provocaron dos abortos durante la carga, por lo que el modelo no ha producido audio en ese dispositivo según la información disponible.
-- No cabe en GPUs de consumo tipo RTX 4090: el runtime es Core AI y los bundles están compilados para GPU/Neural Engine de Apple, no para CUDA.
-- Opciones de despliegue: CoreAIKit 0.7.3 vía Swift Package Manager (producto `CoreAIKit`), app de ejemplo Speak (GUI y CLI) y `CoreAIOps` para uso en una línea. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: RTF 1,19 y primer audio de 0,65 s en iPhone 17 Pro; el autor advierte que medir en Debug es aproximadamente 3 veces más lento en el trabajo de host por token.
-- Xcode: build 27A266a según el `.xcode-pin` de la release.
+- VRAM/memoria estimada: aproximadamente 4,9 GB residentes en iPhone 17 Pro con entitlement de memoria incrementada; el tamaño de descarga del modelo es de unos 4,7 GB.
+- GPU recomendadas: GPU de Apple en iPhone 17 Pro (bundles AOT h18p) y Mac con Core AI sobre GPU o Neural Engine; el autor cita como referencia un Qwen3-8B 4-bit a 94 tok/s en GPU M4 Max, pero no aporta cifras de VoxCPM2 en Mac.
+- Compatibilidad con hardware de consumo: sí, en iPhone 17 Pro; en iPhone 18 Pro con iOS 27.2 beta los bundles JIT de `ios/` provocaron dos cierres inesperados durante la carga (abort de `MTLReportFailure` en `MPSGraphExecutable serializeToMPSGraphPackageAtURL:descriptor:`), por lo que no se ha producido audio en ese dispositivo.
+- Opciones de despliegue: runtime Core AI de Apple mediante CoreAIKit 0.8.0 (SPM, producto `CoreAIKit`), con runner Speak (GUI y CLI) y `speak-cli` para macOS headless; requiere Xcode 27 (build 27A266a según el pin de la release). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: RTF 1,19 y primer audio a 0,65 s en iPhone 17 Pro; el autor advierte que medir en Release es obligatorio porque Debug es aproximadamente 3 veces más lento en el trabajo de host por token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Salida | Contexto | Licencia | Runtime / disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VoxCPM2-CoreAI (este) | 2B | 48 kHz | no disponible | Apache 2.0 | Core AI, on-device Apple |
-| VoxCPM-0.5B-CoreAI | 0,5B | no disponible | no disponible | no disponible en la informacion | Core AI, on-device Apple |
-| VoxCPM2 (openbmb) | 2B | 48 kHz | no disponible | no disponible en la informacion | Modelo base original |
-| VibeVoice | no disponible | no disponible | no disponible | no disponible | Mencionado como cargado en las pruebas del iPhone 18 Pro |
+| VoxCPM2-CoreAI (este) | 2B | no disponible | RTF 1,19; primer audio 0,65 s en iPhone 17 Pro | Apache 2.0 | Hugging Face, formato Core AI |
+| VoxCPM-0.5B-CoreAI | 0,5B | no disponible | no disponible; el autor indica que el 2B es ~4× el 0,5B | no disponible en la información | Hugging Face, formato Core AI |
+| openbmb/VoxCPM2 (base) | 2B | no disponible | no disponible | no disponible en la información | Hugging Face, pesos originales |
+| VibeVoice | no disponible | no disponible | no disponible | no disponible | citado en la model card como modelo cargado en las pruebas |
 
-La información disponible no incluye métricas comparativas de calidad entre estos modelos, por lo que la comparación se limita a parámetros, formato de salida y runtime.
+La comparativa cuantitativa con alternativas de la misma categoría no está disponible en la información proporcionada; solo se confirma que el 2B cuadruplica el tamaño del VoxCPM-0.5B-CoreAI previo del mismo autor.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés y chino; no se documentan otros idiomas.
-- El modelo de 2B es aproximadamente 4 veces el 0.5B y su RTF de 1,19 queda por encima del tiempo real en iPhone 17 Pro, lo que puede provocar acumulación de latencia en reproducciones largas.
-- Inestabilidad documentada: en iPhone 18 Pro con iOS 27.2 beta, dos ejecuciones terminaron en aborto durante la compilación en dispositivo de los grafos JIT, con `MTLReportFailure` en `serializeToMPSGraphPackageAtURL:descriptor:` y sin mensaje de aserción. El modelo no ha generado audio en ese dispositivo según el autor.
-- Requiere iOS 27 / macOS 27 y Xcode 27A266a; versiones anteriores del sistema no son compatibles con Core AI.
-- La primera ejecución descarga ~4,7 GB, lo que exige espacio en disco y una conexión inicial.
-- El rendimiento medido en Debug es aproximadamente 3 veces más lento; es obligatorio medir en Release.
-- No se publican evaluaciones de sesgos, robustez ante texto adversario ni tasas de alucinación acústica (pronunciación incorrecta, omisión de palabras).
-- El modelo base VoxCPM2 no incluye en la información disponible detalles sobre datos de entrenamiento, lo que impide evaluar sesgos de dominio o de hablante.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base openbmb/VoxCPM2 y de los componentes derivados.
-- El contenedor WAV no lo proporciona el modelo: la app debe escribir el fichero (el ejemplo incluye un escritor de 20 líneas).
+- Cobertura lingüística reducida: solo inglés y chino; no se documenta soporte de castellano ni de otros idiomas.
+- Estabilidad en hardware reciente: en iPhone 18 Pro con iOS 27.2 beta (build 24B5099f), dos ejecuciones de una app de prueba terminaron de forma abrupta al cargar los grafos JIT de `ios/`, con un abort de `MTLReportFailure` durante la compilación en dispositivo; el modelo no generó audio en ese teléfono.
+- Dependencia de ecosistema: requiere iOS 27 / macOS 27, Xcode 27 y CoreAIKit 0.8.0 exacto; no es desplegable fuera del runtime Core AI de Apple.
+- RTF ligeramente superior a 1 en iPhone 17 Pro (1,19), lo que implica que la síntesis no es más rápida que el tiempo real en ese dispositivo; el streaming mitiga la espera inicial pero no acelera la generación completa.
+- Consumo de memoria elevado para móvil: ~4,9 GB residentes, con necesidad del entitlement de memoria incrementada.
+- Riesgo de alucinación y sesgos: no se documentan en la información disponible; al ser un modelo TTS, el riesgo se traslada a pronunciación incorrecta, prosodia anómala o artefactos acústicos, no evaluados con métricas de calidad en la model card.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base openbmb/VoxCPM2, no detallada en la información disponible.
+- La cuantización int8 del backbone puede degradar la calidad respecto a los pesos originales en fp16; el autor mantiene difusión y VAE en fp16 precisamente por su sensibilidad a la cuantización.
+- No hay fila en el leaderboard DeviceMark para este modelo, según la propia model card.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mlboydaisuke/VoxCPM2-CoreAI
-- Modelo base: https://huggingface.co/openbmb/VoxCPM2
-- Modelo predecesor: https://huggingface.co/mlboydaisuke/VoxCPM-0.5B-CoreAI
-- CoreAIKit 0.7.3: https://github.com/john-rocky/coreai-kit
-- Cookbook: https://github.com/john-rocky/coreai-kit/blob/0.7.3/docs/COOKBOOK.md
-- Ejemplo Speak: https://github.com/john-rocky/coreai-kit/tree/0.7.3/Examples/Speak
-- QuickStart.swift: https://github.com/john-rocky/coreai-kit/blob/0.7.3/Examples/Speak/Sources/QuickStart.swift
-- Ejemplo ChatDemo: https://github.com/john-rocky/coreai-kit/tree/0.7.3/Examples/ChatDemo
-- Benchmark Apple Silicon LLM: https://github.com/john-rocky/apple-silicon-llm-bench
-- DeviceMark: https://devicemark.github.io/
+- [mlboydaisuke/VoxCPM2-CoreAI en Hugging Face](https://huggingface.co/mlboydaisuke/VoxCPM2-CoreAI)
+- [openbmb/VoxCPM2 (modelo base)](https://huggingface.co/openbmb/VoxCPM2)
+- [mlboydaisuke/VoxCPM-0.5B-CoreAI (predecesor)](https://huggingface.co/mlboydaisuke/VoxCPM-0.5B-CoreAI)
+- [CoreAIKit 0.8.0 (repositorio)](https://github.com/john-rocky/coreai-kit#readme)
+- [CoreAIKit Cookbook](https://github.com/john-rocky/coreai-kit/blob/0.8.0/docs/COOKBOOK.md)
+- [Ejemplo ChatDemo](https://github.com/john-rocky/coreai-kit/tree/0.8.0/Examples/ChatDemo)
+- [Runner Speak (GUI + CLI)](https://github.com/john-rocky/coreai-kit/tree/0.8.0/Examples/Speak)
+- [QuickStart.swift](https://github.com/john-rocky/coreai-kit/blob/0.8.0/Examples/Speak/Sources/QuickStart.swift)
+- [apple-silicon-llm-bench](https://github.com/john-rocky/apple-silicon-llm-bench)
+- [DeviceMark (leaderboard on-device)](https://devicemark.github.io/)

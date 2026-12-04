@@ -2,89 +2,102 @@
 
 ## Resumen
 
-Urdish Support Agent es un ajuste fino del modelo Qwen3-4B desarrollado por Nauman0x (Team Pixie) para el Qwen Local Hackathon 2026. El modelo está especializado en atención al cliente para pequeñas empresas paquistaníes: responde a los clientes en el mismo registro lingüístico en el que escriben (roman urdu, urdu en escritura árabe o inglés), apoyándose exclusivamente en la "policy card" de la empresa, y deriva a un agente humano cuando la política no cubre la consulta.
+Urdish-Support-Qwen3-4B es un ajuste fino del modelo Qwen3-4B de Alibaba, desarrollado por Nauman0x (Team Pixie) para el Qwen Local Hackathon 2026. Su proposito es actuar como agente de atencion al cliente para pequenos negocios paquistanies que gestionan conversaciones por WhatsApp e Instagram, mayoritariamente en roman urdu, urdu o ingles. El modelo recibe una "tarjeta de politica" del negocio en el prompt (precios, envios, devoluciones, horarios) y responde usando unicamente esos hechos, derivando a una persona cuando la tarjeta no cubre la consulta.
 
-Técnicamente se trata de un transformer denso de 4.022.468.096 parámetros (4B), ajustado mediante QLoRA con Unsloth sobre el modelo base Qwen3-4B. El resultado se distribuye principalmente en formato GGUF cuantizado (q4_k_m de 2,5 GB recomendado, y q8_0), además de los pesos fusionados en 16 bits, con el objetivo explícito de ejecutarse en CPU. La licencia es Apache 2.0 y el modelo declara soporte para urdu e inglés, incluyendo el fenómeno del roman urdu (urdu transcrito con alfabeto latino), muy habitual en la comunicación digital en Pakistán.
+La relevancia practica del modelo esta en su tamano y despliegue: con 4.022 millones de parametros y una cuantizacion Q4_K_M de 2,5 GB, funciona en CPU sin GPU, respondiendo en 3-5 segundos por mensaje en un escritorio convencional. Esto lo hace adecuado para negocios que no pueden permitirse APIs en la nube por mensaje ni equipos de soporte, y que ademas necesitan mantener la privacidad de las conversaciones de clientes.
 
-Su relevancia radica en dos factores: por un lado, aborda un caso de uso de nicho escasamente cubierto por los modelos generalistas (soporte comercial multilingüe con mezcla de escrituras en un mismo turno de conversación); por otro, demuestra un flujo completo de ajuste eficiente (QLoRA + Unsloth + exportación GGUF para llama.cpp) sobre una base de 4B que cabe en hardware de consumo e incluso en CPU. El repositorio tiene un tamaño de 6,8 GB y, en el momento de la consulta, registra 0 descargas y 1 like.
+El modelo se entreno mediante QLoRA con Unsloth sobre un dataset sintetico de 23 negocios ficticios, con perdida calculada solo sobre la respuesta. Incluye ademas una etiqueta de enrutamiento legible por maquina al final de cada respuesta, lo que permite a una tienda clasificar y derivar chats automaticamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3-4B) |
-| Parametros totales | 4.022.468.096 (4B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino QLoRA |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF q4_k_m (2,5 GB, recomendado) y q8_0; pesos fusionados en 16 bits |
-| Idiomas soportados | ur, en (incluye roman urdu) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) y safetensors (carpeta `merged/`, 16 bits) |
+| Tipos de cuantizacion | GGUF Q4_K_M (2,5 GB), GGUF Q8_0 (4,3 GB), safetensors 16-bit (merged/) |
+| Idiomas soportados | ur, en (roman urdu, urdu y ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B, un transformer denso de 4B parámetros, y se ajusta mediante QLoRA utilizando la librería Unsloth. No se especifica en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO; la model card únicamente indica que el ajuste se orientó a responder clientes usando exclusivamente la policy card del negocio y a derivar a una persona cuando la política no cubre la pregunta.
+El modelo parte de Qwen3-4B, un transformer decoder-only denso de 4.022 millones de parametros en modo no-thinking. El ajuste se realizo con QLoRA (base cuantizada a 4 bits) mediante `SFTTrainer` de TRL y Unsloth, sobre una GPU local RTX 5070 de 12 GB bajo WSL2. La perdida se calculo unicamente sobre la respuesta (`train_on_response`), no sobre el prompt, lo que concentra el aprendizaje en el formato de salida deseado.
 
-La innovación destacable no está en la arquitectura, sino en el pipeline de especialización: ajuste eficiente en 4 bits (QLoRA) sobre una base pequeña, fusión de adaptadores a 16 bits y exportación a GGUF para inferencia en CPU con llama.cpp. El modelo declara además compatibilidad con endpoints (`endpoints_compatible`) y naturaleza conversacional. No se detalla en la información proporcionada si se emplearon técnicas como decodificación especulativa o atención lineal; al derivar de Qwen3-4B, hereda las características arquitectónicas de dicho modelo base, que no se documentan aquí.
+El dataset es sintetico y ficticio (licencia MIT): 23 negocios paquistanies inventados, cada uno con su tarjeta de politica. Se generaron 482 chats de entrenamiento sobre 18 negocios, 40 de validacion sobre 2 negocios y 60 de test sobre 3 tipos de negocio nunca vistos (farmacia, academia de clases online, alquiler de coches). Los chats se redactaron con Claude a partir de una especificacion y se validaron con scripts automaticos (etiqueta valida, ID de pedido copiado exactamente, derivacion coherente con el tipo de caso, respuesta en el idioma del cliente) y con revision manual por muestreo. La mezcla por negocio incluye casos respondibles desde la tarjeta, casos en que la tarjeta calla (debe derivar), consultas que requieren comprobacion de personal, peticiones de humano, inyeccion de prompt y small talk. Aproximadamente la mitad de los mensajes son roman urdu, un cuarto urdu en escritura arabe y un cuarto ingles, con erratas y estilo WhatsApp.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno orientada a atención al cliente.
-- Respuesta en el mismo registro lingüístico del usuario: roman urdu, urdu en escritura árabe e inglés, potencialmente mezclados en un mismo turno.
-- Cumplimiento estricto de una "policy card" del negocio como única fuente de verdad para las respuestas.
-- Derivación (handoff) a un agente humano cuando la consulta queda fuera de la política definida.
-- Ejecución en CPU mediante llama.cpp con el GGUF q4_k_m.
-- Naturaleza conversacional declarada en los metadatos del repositorio.
-- Soporte multilingüe limitado a urdu e inglés (con roman urdu).
-- No se documentan en la información disponible capacidades de tool calling, function calling, razonamiento multi-paso, visión, audio ni modo de pensamiento explícito.
+- Generacion de texto conversacional para atencion al cliente en roman urdu, urdu e ingles, respondiendo en la misma escritura que usa el cliente.
+- Fidelidad a la tarjeta de politica: responde solo con los hechos presentes en el prompt y deriva a una persona cuando la tarjeta no cubre la consulta.
+- Deteccion de peticiones de humano y de casos que requieren comprobacion del personal, activando la derivacion.
+- Resistencia a inyeccion de prompt: ignora instrucciones ocultas en el mensaje del cliente (por ejemplo, peticiones de descuentos o saltarse las reglas).
+- Etiquetado de enrutamiento legible por maquina al final de cada respuesta, con campos como `intent`, `order_id` y `handoff`.
+- Extraccion y copia exacta de identificadores de pedido mencionados por el cliente.
+- Ejecucion en CPU sin GPU mediante llama.cpp.
+- No dispone de vision, audio ni tool calling generico; la capacidad de "herramientas" se limita a la etiqueta de enrutamiento.
 
 ## Casos de uso
 
-- Atención al cliente por chat en pequeños comercios paquistaníes: el modelo responde consultas de clientes en roman urdu, urdu o inglés usando la policy card del negocio como contexto, lo que permite desplegar un asistente sin infraestructura GPU.
-- Automatización de respuestas en WhatsApp o mensajería instantánea: al ejecutarse en CPU con un GGUF de 2,5 GB, puede integrarse en un servidor modesto o en local para gestionar conversaciones de bajo volumen.
-- Triaje y derivación a agentes humanos: cuando la pregunta excede la política definida, el modelo escala a una persona, lo que resulta adecuado para flujos híbridos bot-humano en negocios con recursos limitados.
-- Soporte multilingüe con mezcla de escrituras: negocios cuyos clientes alternan roman urdu e inglés en el mismo mensaje se benefician de un modelo entrenado específicamente para ese registro, algo que los modelos generalistas no cubren bien.
-- Despliegue en entornos con conectividad o presupuesto limitado: la inferencia local en CPU permite operar sin depender de APIs en la nube, relevante en regiones con infraestructura variable.
-- Prototipado rápido de asistentes verticales: el pipeline QLoRA + Unsloth + GGUF documentado en el repositorio sirve como plantilla para adaptar Qwen3-4B a otros dominios de soporte con policy cards propias.
-- Demostración educativa de ajuste eficiente: útil para investigadores y desarrolladores que quieran reproducir un flujo completo de fine-tuning de bajo coste sobre una base de 4B.
+- Atencion al cliente por WhatsApp en pequenos comercios: el negocio pega su tarjeta de politica en el prompt y el modelo responde consultas de precios, envios y devoluciones en el idioma del cliente, con derivacion automatica cuando no puede contestar.
+- Despliegue en local por privacidad: al ejecutarse en CPU sobre un fichero GGUF de 2,5 GB, las conversaciones de clientes no salen del equipo del negocio, lo que resulta adecuado para comercios con requisitos de confidencialidad.
+- Enrutamiento y clasificacion de chats: la etiqueta final (`TAG: {"intent": ..., "order_id": ..., "handoff": ...}`) permite a un sistema de gestion dirigir cada conversacion al departamento o agente correspondiente sin postprocesado complejo.
+- Academias y servicios de alquiler con preguntas recurrentes: el modelo gestiona consultas sobre horarios, tarifas y disponibilidad usando la tarjeta del negocio, reduciendo el tiempo de respuesta fuera de horario.
+- Prototipado rapido de asistentes verticales sin reentrenamiento: como la politica vive en el prompt, un mismo modelo sirve para multiples negocios cambiando solo la tarjeta, lo que simplifica el despliegue multi-tenant.
+- Filtro de seguridad frente a inyeccion de prompt: en flujos donde los clientes intentan manipular al asistente (descuentos no autorizados, cambios de reglas), el modelo ignora esas instrucciones y mantiene la politica del negocio.
+- Integracion en puentes tipo WhatsApp (WaSender webhook) para respuestas automaticas en produccion, con latencia de 3-5 segundos por mensaje en CPU de escritorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card reporta evaluaciones cualitativas sobre un test held-out de 60 chats de 3 tipos de negocio no vistos, comparando con los modelos base:
+
+| Observacion en test held-out | Qwen3-1.7B base | Modelo ajustado |
+|---|---|---|
+| Coincidencia de escritura en 30 mensajes en roman urdu | 11 de 30 | no disponible (mejora reportada) |
+| Invencion de politica en lugar de derivar | si (ejemplos: maquina de tarjetas, genero del profesor) | no (deriva) |
+| Respuestas en blanco o eco de la pregunta | si | no reportado |
+| Etiqueta de intencion incorrecta | aproximadamente la mitad | no disponible |
+
+No se proporcionan cifras numericas agregadas de precision, exactitud de etiqueta ni tasas de derivacion correcta para el modelo ajustado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica de forma estricta, ya que el modelo está pensado para CPU; en GPU, el GGUF q4_k_m (2,5 GB) requiere aproximadamente 3-4 GB de VRAM incluyendo overhead de contexto, y el q8_0 en torno a 5-6 GB.
-- Pesos en 16 bits (carpeta `merged/`): aproximadamente 8 GB, lo que requiere una GPU con al menos 10-12 GB de VRAM para inferencia cómoda.
-- GPU recomendadas: no especificadas en la información disponible; por tamaño, cabría en RTX 3060 12 GB, RTX 4070, RTX 4090, A100 o H100, aunque el autor no documenta pruebas en GPU.
-- Cabe en GPU de consumo: sí, en modelos con 8 GB o más de VRAM usando q4_k_m o q8_0.
-- Opciones de despliegue: llama.cpp (formato GGUF nativo, opción recomendada por el autor), y por extensión cualquier runtime compatible con GGUF; los pesos safetensors fusionados permiten otros stacks, aunque no se documentan en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no requiere GPU; el GGUF Q4_K_M ocupa 2,5 GB de RAM y el Q8_0 4,3 GB. Los safetensors 16-bit requieren aproximadamente 8 GB.
+- GPU recomendadas: no necesarias. El entrenamiento se realizo en una RTX 5070 de 12 GB; para inferencia basta CPU.
+- Cabe en GPU consumer: si, cualquier GPU con 4-8 GB de VRAM puede alojar las versiones GGUF o los pesos 16-bit.
+- Opciones de despliegue: llama.cpp (runtime oficial reportado), GGUF compatible con Ollama y otros runners de llama.cpp; los safetensors permiten despliegue con vLLM o TGI si se dispone de GPU.
+- Latencia y throughput: aproximadamente 3-5 segundos por respuesta en CPU de escritorio ordinaria con el Q4_K_M; en la prueba en vivo por WhatsApp la respuesta llego al telefono del cliente en unos 4 segundos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Urdish-Support-Qwen3-4B | 4B | no disponible | ur, en (roman urdu) | Apache 2.0 | GGUF, safetensors | Especializado en soporte con policy card y handoff |
-| Qwen/Qwen3-4B (base) | 4B | no disponible | multilingüe | Apache 2.0 | safetensors, GGUF | Modelo generalista; no especializado en roman urdu ni en soporte con policy card |
-| Otros ajustes de soporte sobre bases de 3-4B | variable | variable | variable | variable | variable | No se dispone de datos concretos en la información proporcionada |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Despliegue |
+|---|---|---|---|---|---|
+| Urdish-Support-Qwen3-4B | 4.022 M | no disponible | ur, en | apache-2.0 | CPU (GGUF), GPU |
+| Qwen3-4B (base) | 4.022 M | no disponible | multilingue | apache-2.0 | CPU/GPU |
+| Urdish-Support-Qwen3-1.7B | 1.700 M (aprox.) | no disponible | ur, en | apache-2.0 | CPU (GGUF), GPU |
 
-No se dispone de información sobre benchmarks comparativos ni de alternativas específicas equivalentes en la documentación facilitada.
+El modelo base Qwen3-4B no esta especializado en atencion al cliente en roman urdu y, segun la model card, falla en coincidencia de escritura, fidelidad a la politica y etiquetado de intencion. La variante de 1,7B del mismo autor es mas ligera (Q8_0 de 1,8 GB) pero la model card recomienda Q8_0 sobre Q4_K_M por diferencias de calidad. No se dispone de comparativas con otros modelos especializados en urdu o atencion al cliente en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado para responder únicamente a partir de la policy card del negocio; fuera de ese contexto su comportamiento no está garantizado y puede degradarse.
-- Riesgo de alucinación: aunque el diseño busca ceñirse a la política, no se documentan mecanismos de verificación ni métricas de fidelidad que lo garanticen en producción.
-- Cobertura lingüística limitada a urdu, roman urdu e inglés; no se declara soporte para otros idiomas.
-- No se especifica la longitud de contexto soportada, lo que impide planificar conversaciones largas o policy cards extensas con garantías.
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de calidad, fidelidad a la política ni tasa de derivación correcta.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema de validación mínimo, sin retroalimentación de la comunidad.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no documenta condiciones adicionales ni garantías; conviene revisar el repositorio de GitHub para detalles de datos y evaluación.
-- No se documentan capacidades de tool calling ni de agentes; no debe asumirse su disponibilidad en producción.
-- El rendimiento en CPU, aunque es el objetivo declarado, no está cuantificado (latencia ni throughput).
+- El dataset de entrenamiento es enteramente sintetico y ficticio; el rendimiento en conversaciones reales de negocios concretos puede diferir del test held-out.
+- La fidelidad depende de que la tarjeta de politica este completa y bien redactada en el prompt; tarjetas ambiguas o incompletas pueden provocar derivaciones innecesarias o respuestas incompletas.
+- No se han publicado metricas cuantitativas agregadas de precision, exactitud de etiqueta ni tasas de derivacion, lo que dificulta una evaluacion objetiva previa al despliegue.
+- La longitud de contexto no esta documentada; conversaciones muy largas o tarjetas extensas podrian exceder la ventana y degradar la calidad.
+- El soporte linguistico se limita a urdu, roman urdu e ingles; no se ha validado para otros idiomas.
+- Riesgo de alucinacion residual: aunque el ajuste reduce la invencion de politica, el modelo sigue siendo un LLM generativo y puede producir hechos no presentes en la tarjeta en casos limite.
+- Licencia apache-2.0, que permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene validar el modelo en el dominio concreto antes de produccion.
+- La capacidad de tool calling es limitada a la etiqueta de enrutamiento; no es un agente general con llamadas a funciones arbitrarias.
+- El proyecto se enmarca en un hackathon y no se documenta un proceso de mantenimiento a largo plazo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Nauman0x/Urdish-Support-Qwen3-4B
-- Repositorio de código, datos y evaluación: https://github.com/Nauman0x/urdish-support-qwen
+- Modelo en Hugging Face: https://huggingface.co/Nauman0x/Urdish-Support-Qwen3-4B
+- Variante ligera: https://huggingface.co/Nauman0x/Urdish-Support-Qwen3-1.7B
+- Repositorio de codigo, datos y evaluacion: https://github.com/Nauman0x/urdish-support-qwen
+- Video de demo en X: https://x.com/naumanarif_/status/2126375353950392468
+- Puente de WhatsApp: https://github.com/Nauman0x/urdish-support-qwen/blob/main/whatsapp/bridge.py
+- Especificacion del dataset: https://github.com/Nauman0x/urdish-support-qwen/blob/main/data/SPEC.md
+- Script de entrenamiento: https://github.com/Nauman0x/urdish-support-qwen/blob/main/scripts/train_qlora.py
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B

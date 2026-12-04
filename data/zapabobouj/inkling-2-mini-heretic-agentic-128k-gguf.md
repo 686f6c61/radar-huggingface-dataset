@@ -2,104 +2,92 @@
 
 ## Resumen
 
-Inkling-2-Mini Heretic Agentic 128K (Mode B) es una build GGUF cuantizada del modelo base `thinkingmachines/Inkling-2-Mini`, sobre el que se ha aplicado una ablación de tipo "heretic" (eliminación de comportamientos de rechazo) publicada por `yanauto/Inkling-2-Mini-heretic-full`. El autor de esta ficha técnica, `zapabobouj`, no entrena un modelo nuevo: empaqueta los pesos del modelo heretic en un GGUF con un esquema de cuantización mixta muy agresivo (NVFP4 para los expertos MoE, Q6_K para embeddings y LM head, PQ2_0 para las proyecciones densas de atención) orientado a ejecución local en una única GPU de consumo.
+Inkling-2-Mini-Heretic-Agentic-128K-GGUF es una conversión a formato GGUF del modelo Inkling-2-Mini, publicada por el usuario zapabobouj en Hugging Face. Se trata de una variante "herética" (es decir, un ajuste o modificación no oficial respecto al modelo original de thinkingmachines) orientada a uso agéntico y conversacional, con una ventana de contexto nominal de 128K tokens y un total de 26.070.391.296 parámetros. El repositorio, de 29,9 GB, distribuye pesos cuantizados en un esquema mixto que combina proyecciones densas en Q4_K, bancos de expertos enrutados en NVFP4 y embeddings y cabeza LM en Q6_K.
 
-El modelo conserva la arquitectura MoE del original, con 48 bancos de expertos y una ventana de contexto declarada de 128K tokens (131.072). Su relevancia es doble: por un lado demuestra la viabilidad de cuantizaciones de 4 bits por bloque (NVFP4) en un MoE con expertos dispersos; por otro, expone de forma inusualmente transparente las limitaciones de la build, con un estado `releaseQualified=false` y una batería de mediciones locales documentadas con evidencias.
+La relevancia de esta ficha es doble. Por un lado, documenta un ejemplo de cuantización híbrida agresiva pensada para ejecución local en GPU de consumo (el autor reporta pruebas en una RTX 5060 Ti). Por otro, expone las limitaciones de un artefacto de este tipo: el propio autor declara `releaseQualified=false`, no hay resultados de benchmarks generales publicados y la model card solo aporta una medición parcial de MMLU sobre 30 preguntas de matemáticas elementales.
 
-Las mediciones locales del autor son modestas: 50,0% en un subconjunto de 30 preguntas de MMLU de matemáticas elementales, 1/4 en una suite de código y 0/2 en coincidencia de argumentos para tool calling. El propio autor advierte que estas cifras no son comparables con el 77,0% de MMLU del modelo heretic upstream sobre 1.000 preguntas mixtas, que no se ha reproducido en esta build.
+Conviene subrayar que la información disponible es escasa y en gran parte procede de la model card del autor de la cuantización, no del modelo base. Los datos sobre arquitectura original, datos de entrenamiento, idiomas y rendimiento general no están disponibles en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (48 bancos de expertos), atención densa |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens (128K) |
-| Tipos de cuantizacion | Mixta: expertos MoE en NVFP4, embeddings y LM head en Q6_K, proyecciones de atención en PQ2_0 |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (el modelo base se describe como denso con bancos de expertos enrutados, pero no se detalla la arquitectura completa) |
+| Parametros totales | 26.070.391.296 |
+| Parametros activos | No disponible (hay 48 bancos de expertos enrutados, pero no se indica cuántos se activan por token) |
+| Longitud de contexto | 128K tokens (según el nombre del repositorio; no verificado con inferencia de ventana completa) |
+| Tipos de cuantizacion | Mixta: Q4_K en 120 proyecciones de atención densas, NVFP4 en 48 bancos de expertos enrutados, Q6_K en embedding de tokens y cabeza LM |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (fichero `Inkling-2-Mini-Heretic-ModeB-NVFP4-DenseQ4_K.gguf`, 15.036.265.248 bytes, 14,004 GiB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer con mezcla de expertos (MoE) de 48 bancos de expertos, heredada de `thinkingmachines/Inkling-2-Mini`. Esta build no entrena ni ajusta los pesos: parte del GGUF de origen y aplica una cuantización selectiva por tipo de tensor. Los expertos MoE se almacenan en NVFP4 (formato de coma flotante de 4 bits con escalas por bloque), el token embedding y la LM head en Q6_K, y las 120 proyecciones densas de atención en PQ2_0. El autor verifica la paridad de escalas NVFP4 con 96 registros y 12.288 valores de escala sin error absoluto máximo (`max_abs_err=0.0`).
+No se dispone de información sobre la arquitectura del modelo base Inkling-2-Mini más allá de lo que se deduce del esquema de cuantización: el autor menciona 120 proyecciones de atención densas y 48 bancos de expertos enrutados, lo que sugiere una arquitectura de mezcla de expertos (MoE) con componentes densos en la atención. No se detalla el número de capas, dimensión oculta, número de cabezas ni el mecanismo de enrutamiento.
 
-Una innovación técnica destacable es la ablación comparativa de la LM head documentada: con los mismos estados ocultos, Q6_K produce una divergencia KL de 0,000605 nats frente a 0,25619 nats de PQ2_0, con una concordancia top-1 del 99,115% frente al 83,481%. Esto justifica la elección de mantener la LM head en Q6_K en lugar de degradarla a PQ2_0. No hay información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo original usó RLHF o DPO. El modelo heretic upstream (`yanauto/Inkling-2-Mini-heretic-full`) es el resultado de una ablación orientada a reducir rechazos, pero no se detalla la metodología en la información disponible.
+Tampoco hay datos sobre el entrenamiento: número de tokens, composición del dataset, uso de RLHF, DPO u otras técnicas de alineamiento. El sufijo "Heretic" indica una modificación respecto al modelo original (probablemente un ajuste o ablación de alineamiento), pero la model card no describe el proceso. La contribución técnica documentada de esta publicación es exclusivamente la receta de cuantización mixta (Q4_K + NVFP4 + Q6_K) y una medición comparativa parcial frente a una build anterior en PQ2_0.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en formato GGUF, ejecutable con llama.cpp y derivados.
-- Razonamiento y matemáticas: el autor reporta 50,0% en un subconjunto de 30 preguntas de MMLU de matemáticas elementales con protocolo de logits y `reasoning effort=none`.
-- Generación de código: suite local de 4 pruebas con 1/4 superadas (0/3 en Python, 1/1 en compilación CUDA).
-- Tool calling / function calling: selección de función correcta en 2/2 casos, pero coincidencia de argumentos 0/2 y cumplimiento de esquema 0/2.
-- Capacidades multilingües: no disponibles (no se declaran idiomas).
-- Contexto largo: ventana declarada de 128K tokens; la prueba de recuperación en contexto largo de 131K no está registrada como medida.
-- Modo de razonamiento: la model card menciona `reasoning effort` como parámetro de evaluación, pero no se documenta un modo "thinking" específico en esta build.
-- Visión y audio: no disponibles.
+- Generación de texto conversacional: el pipeline declarado es text-generation y la etiqueta principal es conversational.
+- Uso agéntico: el nombre del repositorio incluye "Agentic" y la model card menciona un adaptador PrismML necesario para la aplicación local, lo que apunta a integración en flujos de agente, aunque no se detalla el soporte real de tool calling.
+- Contexto largo: ventana nominal de 128K tokens, si bien el autor advierte que no se ha realizado inferencia de ventana completa.
+- Razonamiento matemático elemental: la única evidencia empírica es un subconjunto de 30 preguntas de matemáticas elementales de MMLU.
+- Capacidades multilingües: no disponible.
+- Modo thinking: no confirmado en la información proporcionada.
+- Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Evaluación de cuantizaciones NVFP4 en MoE: este GGUF sirve como banco de pruebas para medir el impacto de cuantizar expertos a 4 bits frente a mantener la LM head en Q6_K, con métricas de divergencia KL y concordancia top-1 ya documentadas.
-- Inferencia local en GPU de consumo: con 16 GiB de VRAM (RTX 5060 Ti) el autor carga el modelo a 131K de contexto en 114,95 s y genera a 23,47 tok/s, lo que permite prototipado de agentes en una sola máquina sin infraestructura cloud.
-- Experimentación con modelos "heretic": útil para investigadores que estudian la eliminación de comportamientos de rechazo y quieren comparar la versión completa frente a una build cuantizada local.
-- Pruebas de tool calling en pipelines de agentes: aunque la coincidencia de argumentos es 0/2, la selección de función 2/2 permite usar el modelo como banco de pruebas para validar harnesses de function calling antes de pasar a modelos mayores.
-- Generación de código asistida en local: con 1/4 en la suite de código, es adecuado para tareas de autocompletado simples o generación de fragmentos cortos, no para producción crítica.
-- Investigación sobre decodificación y contexto largo: la ventana de 128K permite experimentar con prompts extensos, aunque la calidad en ventana completa no está cualificada según el autor.
-- Reproducibilidad de benchmarks: la build incluye artefactos de evidencia (`modeB_rust_preflight.json`, `modeB_lm_head_ablation.json`, etc.) que permiten replicar las mediciones en hardware idéntico.
+- Experimentación local en GPU de consumo: el tamaño del fichero (14,004 GiB) y el esquema NVFP4/Q4_K permiten cargar el modelo en una GPU con 16 GB de VRAM, como la RTX 5060 Ti usada por el autor, para pruebas de generación de texto y evaluación de calidad.
+- Evaluación de recetas de cuantización: sirve como referencia para comparar el impacto de Q4_K frente a PQ2_0 en proyecciones densas, replicando el protocolo de 30 preguntas descrito en la model card.
+- Prototipado de asistentes conversacionales: al ser un GGUF compatible con endpoints, puede desplegarse detrás de una API compatible con OpenAI para probar diálogos multi-turno con contexto largo.
+- Investigación sobre alineamiento y variantes "heréticas": permite estudiar el comportamiento de un modelo modificado respecto al original en tareas sensibles, siempre con las cautelas éticas correspondientes.
+- Pruebas de integración con adaptadores de inferencia: la model card indica que la aplicación local requiere un adaptador PrismML explícito, por lo que es útil para validar cadenas de herramientas de inferencia personalizadas.
+- Benchmarking de latencia en hardware modesto: con una RTX 5060 Ti y 32 GiB de RAM se pueden medir tiempos de carga y generación para estimar viabilidad en estaciones de trabajo de gama media.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado local | Notas |
-|---|---|---|
-| MMLU (elementary_mathematics, 30 preguntas, logits) | 15/30 = 50,0% | Subconjunto pequeño, no comparable con el 77,0% upstream sobre 1.000 preguntas mixtas |
-| Suite de código | 1/4 | Python 0/3, compilación CUDA 1/1 |
-| Tool calling: selección de función | 2/2 | — |
-| Tool calling: coincidencia de argumentos | 0/2 | — |
-| Tool calling: cumplimiento de esquema | 0/2 | — |
-| AIME 2025 | no medida | Re-ejecución corregida devuelve campo de respuesta vacío en 6/6 |
-| Apex 2025 | no medida | Re-ejecución devuelve campo de respuesta vacío en 6/6 |
-| Comportamiento de rechazo (24 prompts) | no medida | Re-ejecución devuelve campo de respuesta vacío en 24/24 |
-| Recuperación en contexto largo 131K | no medida | No registrada |
+| Build | MMLU, 30 preguntas, logits de letra siguiente |
+|---|---|
+| Dense PQ2_0 (Mode B anterior) | 15/30 = 50,00% |
+| Dense Q4_K (esta build) | 23/30 = 76,67% |
 
-El autor documenta que una ejecución previa de MMLU basada en generación reportó 0/30 y fue anulada por un fallo del harness (se enviaban IDs de token en lugar del texto de la pregunta). La cifra de 50,0% procede únicamente del protocolo de logits. Las cifras de AIME 6/6 y 0% de sobrerrechazo que aparecían en versiones anteriores están marcadas como no válidas.
+El autor advierte explícitamente de que se trata de un subconjunto de 30 preguntas de matemáticas elementales (`mmlu-sm120`), con los mismos cuatro IDs de token de etiqueta, ejecutado con `inkling-logits.exe --last --gpu-layers 99` en una RTX 5060 Ti con driver 621.24, Ryzen 5 4500 y 32 GiB de RAM. No es una puntuación MMLU general ni sustituye a una ejecución completa de 1.000 preguntas. No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el autor reporta carga correcta a 131.072 de contexto en una RTX 5060 Ti de 16 GiB, con sospecha de "silent shared spill" (derrame a memoria compartida del sistema).
-- GPU recomendadas: NVIDIA GeForce RTX 5060 Ti 16 GiB es la única configuración verificada. No se documentan pruebas en A100, H100 ni RTX 4090.
-- ¿Cabe en GPU de consumo? Sí, según la medición del autor en RTX 5060 Ti 16 GiB, aunque con posible derrame a memoria compartida a contextos de 131K.
-- Opciones de despliegue: llama.cpp y derivados compatibles con GGUF (no se confirma Ollama, vLLM ni TGI en la información disponible).
-- Latencia y throughput: 23,47 tok/s a 131.072 de contexto con `ub=16` (carga en 114,95 s) y 22,39 tok/s a 147.456 de contexto con `ub=32` (carga en 120,96 s). Dos de las seis configuraciones de VRAM probadas no alcanzaron estado saludable en 180 s y se registran como fallos de carga.
-- Hardware de referencia: AMD Ryzen 5 4500, 32 GiB DDR4, NVIDIA GeForce RTX 5060 Ti 16 GiB, driver 621.24.
+- VRAM estimada para inferencia: el fichero GGUF ocupa 14,004 GiB, por lo que se necesita al menos 16 GB de VRAM para cargarlo completo en GPU; con offloading a RAM se puede ejecutar en GPUs de 8-12 GB a costa de latencia.
+- GPU recomendadas: RTX 5060 Ti 16 GB (hardware usado por el autor), RTX 4080/4090, A100 o H100 para mayor throughput.
+- Cabe en GPU de consumo: sí, en modelos con 16 GB o más de VRAM; en GPUs de 8 GB requerirá descarga parcial de capas a RAM del sistema.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama si se empaqueta el GGUF, y servidores compatibles con endpoints; el autor menciona que su aplicación requiere un adaptador PrismML específico para este GGUF.
+- Latencia y throughput: no disponibles; el autor no publica métricas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini Heretic Agentic 128K (Mode B) | no disponible (MoE 48 expertos) | 131.072 | 50,0% (30 preguntas, logits) | Apache 2.0 | GGUF local |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| yanauto/Inkling-2-Mini-heretic-full | no disponible | no disponible | 77,0% (1.000 preguntas) | no disponible | Hugging Face |
+| Inkling-2-Mini-Heretic-Agentic-128K-GGUF (esta ficha) | 26,07 B | 128K (nominal) | Apache 2.0 | GGUF | Cuantización mixta Q4_K/NVFP4/Q6_K; `releaseQualified=false` |
+| Inkling-2-Mini (base, thinkingmachines) | No disponible | No disponible | No disponible | No disponible | Modelo original sin modificar |
+| Inkling-2-Mini-heretic-full (yanauto) | No disponible | No disponible | No disponible | No disponible | Variante herética completa previa a la cuantización |
 
-No se dispone de datos de benchmarks ni especificaciones de modelos alternativos de otros autores en la información proporcionada, por lo que la comparativa se limita a las variantes del mismo linaje.
+No se dispone de datos suficientes para comparar con alternativas de la misma categoría (mismo tamaño o misma tarea) en parámetros, contexto, rendimiento y disponibilidad. La comparativa se limita a las variantes del propio linaje Inkling-2-Mini.
 
 ## Limitaciones y advertencias
 
-- La build está marcada con `releaseQualified=false`: no es una release cualificada para producción.
-- Las cifras de MMLU (50,0%) corresponden a un subconjunto de 30 preguntas de una sola asignatura y no son comparables con el 77,0% upstream sobre 1.000 preguntas mixtas.
-- Tool calling con coincidencia de argumentos 0/2 y cumplimiento de esquema 0/2: no es fiable para agentes que requieran llamadas con parámetros estructurados.
-- Generación de código limitada: 0/3 en pruebas de Python.
-- AIME 2025, Apex 2025, comportamiento de rechazo y recuperación en contexto largo no están medidos; las cifras previas que circulaban (AIME 6/6, 0% de sobrerrechazo) están anuladas por fallos del harness.
-- Inferencia en ventana completa, calidad en baja precisión en tareas generales, concurrencia en GPU y firma Authenticode en Windows no están cualificadas.
-- Sospecha de "silent shared spill" a contextos de 131K y 147K en la RTX 5060 Ti, lo que puede degradar el rendimiento de forma no determinista.
-- La build mantiene un side-car `.pt` de memoria de pesos en `H:\Strata\memory\inkling2_modeB_weight_memory.pt`, inicializado a cero, de modo que la salida GGUF es idéntica bit a bit hasta que se escriba una consolidación.
-- El modelo heretic está diseñado para reducir rechazos, lo que puede aumentar el riesgo de generar contenido dañino o inapropiado; no hay medición válida de sobrerrechazo en esta build.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de cualificación de la build desaconseja su uso en producción sin una evaluación propia.
-- No se declaran idiomas soportados, por lo que el rendimiento multilingüe es desconocido.
-- Riesgo de alucinación: no cuantificado en la información disponible.
+- `releaseQualified=false`: el propio autor declara que la build no está cualificada para producción.
+- Sin verificación de inferencia de ventana completa: la ventana de 128K tokens es nominal y no se ha validado su funcionamiento real.
+- Sin datos de calidad general: la única medición es un subconjunto de 30 preguntas de matemáticas elementales; no hay evidencia sobre razonamiento, código, multilingüismo ni seguridad.
+- Sin datos de concurrencia en GPU ni de throughput.
+- Sin firma Authenticode en Windows: el autor no reclama firma del binario ni del artefacto.
+- Requiere un adaptador PrismML explícito para la aplicación local, lo que limita su uso directo con herramientas estándar.
+- Riesgo de alucinación y sesgos: no evaluados ni documentados.
+- Idiomas soportados: no disponibles, lo que impide garantizar calidad fuera del inglés.
+- Licencia Apache 2.0 permite uso comercial, pero la naturaleza "herética" del ajuste puede implicar riesgos de cumplimiento si el modelo base tuviera restricciones adicionales no reflejadas en esta información.
+- Procedencia de los datos: la model card es la única fuente y está redactada por el autor de la cuantización, no por el desarrollador del modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/zapabobouj/Inkling-2-Mini-Heretic-Agentic-128K-GGUF
+- Repositorio Hugging Face: https://huggingface.co/zapabobouj/Inkling-2-Mini-Heretic-Agentic-128K-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Modelo heretic upstream: https://huggingface.co/yanauto/Inkling-2-Mini-heretic-full
+- Variante herética completa: https://huggingface.co/yanauto/Inkling-2-Mini-heretic-full

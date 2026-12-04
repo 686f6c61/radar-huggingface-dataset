@@ -2,100 +2,102 @@
 
 ## Resumen
 
-SiliQwen 1.0 es un modelo de generacion de texto derivado de Qwen2.5-1.5B, publicado por el autor independiente ahrazzle bajo licencia Apache 2.0. No se trata de un modelo entrenado desde cero, sino de una adaptacion mediante evolucion sin retropropagacion (zero-backprop evolution strategy) sobre una version cuantizada del modelo base de Alibaba. El artefacto resultante ocupa 1,36 GB y contiene 1.092.610.852 parametros en safetensors, con un formato propietario denominado `siliquant-hf-v1`.
+SiliQwen 1.0 es un ajuste derivado de Qwen2.5-1.5B desarrollado por ahrazzle (Moissanite Labs / Foundation-0) que combina una cuantizacion en retícula con una adaptacion mediante estrategias de evolucion sin retropropagacion. Se distribuye en el formato propietario `siliquant-hf-v1`, cargable con `transformers` mediante `from_pretrained`, y su objetivo declarado es mejorar simultaneamente la perplejidad y el razonamiento respecto al ancla cuantizada de 4,5 bits por peso, manteniendo cero errores de sindrome en el codigo de Hamming extendido y cero deriva en recarga en frio.
 
-El interes tecnico del modelo reside en su pipeline de compresion: combina cuantizacion `A_16-BlockH4` en las capas lineales 1 a 26, proteccion `MXFP8` en los extremos (capas 0 y 27) y una estrategia evolutiva de busqueda de Pareto que ajusta los pesos sin calcular gradientes. El autor reporta metricas verificadas de perplejidad y de tareas de razonamiento (GSM8K, Countdown) sobre un portatil con RTX 3080 de 8 GiB, lo que lo convierte en un ejemplo de optimizacion agresiva para hardware de consumo.
+El modelo parte de los 28 capas y 1.543.714.304 parametros de Qwen2.5-1.5B, aunque el artefacto publicado contiene 1.092.610.852 parametros en safetensors tras deduplicar el `lm_head` atado. Empaqueta 182 capas lineales internas en la retícula Extended Hamming [16, 11, 4] a 5,2339 bits por peso y protege las capas de entrada y salida (L0 y L27) en MXFP8 a 8,25 bits por peso, con una densidad efectiva de 5,4494 bits por peso en las lineales cuantizadas.
 
-Es relevante ahora por dos motivos: demuestra que es posible aplicar estrategias evolutivas a modelos cuantizados de forma reproducible y verificable (checksums SHA-256, sindromes SECDED), y porque se distribuye como un drop-in de `transformers` sin kernels CUDA personalizados. No obstante, su adopcion practica es muy limitada: cero descargas, cero likes y una model card centrada en detalles de infraestructura mas que en capacidades funcionales.
+Es relevante ahora como ejemplo de pipeline de cuantizacion con correccion de errores algebraica y adaptacion por estrategias de evolucion sobre un modelo pequeno, orientado a inferencia en una sola GPU de consumo. La model card reporta evaluaciones en una RTX 3080 Laptop de 8 GiB con un pico de 4.662,1 MiB de VRAM asignada, lo que lo situa en el rango de equipos portatiles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B), con capas lineales cuantizadas en formato `siliquant-hf-v1` |
-| Parametros totales | 1.092.610.852 (safetensors); 1.543.714.304 contando embeddings y `lm_head` atado |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | `A_16-BlockH4` (5.2339 bpw en L1..26), `MXFP8` (8.25 bpw en L0/L27); media 5.4494 bpw en lineales cuantizadas, ~7.05 bpw en el fichero completo |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-1.5B), con capas lineales cuantizadas en retícula A_16 Block-H4 y proteccion MXFP8 en bordes |
+| Parametros totales | 1.543.714.304 (modelo base); 1.092.610.852 en safetensors publicados (lm_head atado deduplicado) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-1.5B, no confirmada en la model card) |
+| Tipos de cuantizacion | Retícula A_16 Extended Hamming [16, 11, 4] a 5,2339 bpw (182 capas) y MXFP8 e4m3fn con escalas ue8m0 a 8,25 bpw (14 capas L0/L27); densidad efectiva 5,4494 bpw en lineales cuantizadas |
+| Idiomas soportados | en |
 | Licencia | Apache 2.0 (heredada de Qwen2.5-1.5B) |
-| Formato de pesos | safetensors (con `trust_remote_code=True` y `siliquant-hf-v1`) |
+| Formato de pesos | safetensors con formato `siliquant-hf-v1` (recipe `hA16_QuadLPT_G1G4_MXFP8Cliff_L10_26_QO_Valves_FT_PIWL_16Step`, seed 1753) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-1.5B: un transformer decoder-only con atencion por causalidad, `RoPE` y `lm_head` atado a los embeddings. Sobre esa base, el autor aplica un esquema de cuantizacion por bloques con normas compartidas (`QuadLPT-SharedNorm`), cuatro gauges (`G1..G4`) que compensan el redondeo de sesgos y normas en BF16, y una proteccion de "borde de acantilado" `MXFP8` en las capas 0 y 27 para evitar la degradacion tipica en los extremos de la red. El checkpoint final reporta 0 sindromes SECDED y 0.0 de deriva en recarga en frio.
+La arquitectura subyacente es la de Qwen2.5-1.5B, un transformer decoder-only de 28 capas. Sobre ella, SiliQwen 1.0 aplica cuatro transformaciones descritas en la model card. Primero, una cuantizacion reticular estratificada que empaqueta 182 capas lineales interiores en la retícula Extended Hamming [16, 11, 4] con permutacion de canales QuadLPT-SharedNorm y rotacion de bloques Walsh-Hadamard de orden 4 (Block-H4), codificando cada vector de 16 elementos como 11 bits de informacion sistematica, cocientes empaquetados y tuplas CSR de desbordamiento. Segundo, un grupo de gauge algebraico (G1..G4) que aplica escalado exacto y permutaciones con signo en las fronteras de atencion y MLP. Tercero, una proteccion de borde MXFP8 que mantiene las capas L0 y L27 en 8,25 bpw para evitar el colapso por cuantizacion en los extremos. Cuarto, una adaptacion sin retropropagacion (FT_PIWL) que congela el prefijo L0..L9, cachea sus activaciones una vez por lote y cooptimiza valvulas de atencion en las capas superiores mediante estrategias de evolucion, sin grafo de activaciones de entrenamiento.
 
-El ajuste no usa retropropagacion: se aplica una estrategia evolutiva (`zero-backprop-es`) con semilla 1753 y 16 pasos, que busca puntos de Pareto entre perplejidad en WT2, precision en GSM8K y precision en Countdown. El autor reporta que la variante `V3 s1753` mejora simultaneamente Countdown, GSM8K y WT2 frente al ancla `V0` en 3 de 3 semillas. La innovacion destacable es el prefijo exacto `L0..L9` con `FT_PIWL` hoisted, que acelera el sufijo 1.5640x sin alterar la salida. No se documentan datos de entrenamiento adicionales ni composicion del dataset.
+El proceso de adaptacion se ejecuta en 16 pasos con la semilla 1753. La model card declara una aceleracion de rollout de 1,5640x en el sufijo y 1,4915x en perfilado multi-rollout con 2P=16, ademas de cero deriva en recarga en frio y cero bytes de sidecar en inferencia. No se detalla la composicion del dataset de adaptacion ni el volumen de tokens utilizado, y no se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, heredada del modelo base Qwen2.5-1.5B.
-- Razonamiento aritmetico basico y resolucion de problemas tipo GSM8K (precision reportada del 9.38% pass@1).
-- Tareas de conteo y planificacion ligera (Countdown, ~5.47% pass@1 en el artefacto publicado).
-- Generacion de codigo basica, limitada por el tamano del modelo base.
-- Conversacion multi-turno (tag `conversational` en Hugging Face).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso explicito.
-- No se documenta vision, audio ni modo de pensamiento.
-- Multilingue: solo ingles declarado.
+- Generacion de texto conversacional en ingles.
+- Razonamiento aritmetico basico, evaluado en GSM8K y Countdown con Pass@1 reportado.
+- Cuantizacion con correccion de errores: cero errores de sindrome en el 100% de los bloques empaquetados.
+- Carga directa con `transformers` mediante `from_pretrained` en una sola GPU.
+- Compatibilidad con cuantizacion de 8 bits (etiqueta `8-bit` en el repositorio).
+- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas a ingles segun la model card.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Prototipado de pipelines de cuantizacion: sirve como referencia reproducible para validar tecnicas de cuantizacion por bloques y estrategias evolutivas sobre un modelo pequeno, con checksums y verificacion de integridad incluidas.
-- Investigacion en optimizacion sin gradientes: util para experimentar con evolution strategies aplicadas a pesos cuantizados, comparando puntos de Pareto entre perplejidad y tareas de razonamiento.
-- Despliegue en hardware de consumo: con ~1,36 GB de pesos cabe en GPUs de 4-8 GiB, lo que permite ejecutar inferencia en portatiles con RTX 3050/3060 o incluso en CPU con suficiente RAM.
-- Generacion de texto en ingles de baja latencia: adecuado para tareas de completado, resumen corto o clasificacion generativa donde no se requiera alta precision.
-- Educacion y divulgacion: buen ejemplo didactico de como se documenta un checkpoint cuantizado con verificacion criptografica y metricas de integridad.
-- Evaluacion comparativa de tecnicas de compresion: permite contrastar `A_16-BlockH4` + `MXFP8` frente a otras recetas de cuantizacion sobre el mismo modelo base.
-- No se recomienda para atencion al cliente en produccion, agentes autonomos ni generacion de codigo en CI/CD, dado su tamano, su limitacion al ingles y la ausencia de soporte de tool calling.
+- Prototipado de asistentes conversacionales en ingles sobre portatiles con GPU de 8 GiB: el modelo cabe con un pico de 4.662,1 MiB de VRAM asignada, lo que permite iterar en local sin infraestructura dedicada.
+- Evaluacion de pipelines de cuantizacion con correccion de errores: util para investigadores que quieran reproducir el formato `siliquant-hf-v1` y comparar la densidad de 5,4494 bpw frente a alternativas como GPTQ o AWQ.
+- Investigacion en adaptacion sin retropropagacion: el esquema FT_PIWL con prefijo congelado y cooptimizacion de valvulas sirve como banco de pruebas para estrategias de evolucion en modelos pequenos.
+- Generacion de texto en entornos con restricciones de memoria: la reduccion del artefacto a 1,27 GiB y la ausencia de sidecar en inferencia facilitan el despliegue en dispositivos con almacenamiento limitado.
+- Tareas de razonamiento aritmetico de un solo paso: los resultados en GSM8K (9,38% Pass@1) y Countdown (5,47% Pass@1) lo hacen adecuado para experimentos controlados, no para produccion de alta exigencia.
+- Docencia y divulgacion sobre cuantizacion reticular: la model card documenta con detalle el codigo Hamming, las rotaciones Hadamard y el grupo de gauge, lo que lo convierte en material didactico para cursos de compresion de modelos.
+- Pruebas de regresion de carga en frio: la afirmacion de cero deriva en recarga permite usarlo como referencia en tests de pipelines de serializacion.
 
 ## Benchmarks y rendimiento
 
-| Configuracion | WT2 NLL | WT2 PPL | GSM8K Gold NLL | GSM8K Pass@1 | CD GT NLL | CD Pass@1 |
-|---|---:|---:|---:|---:|---:|---:|
-| `V0_Shipped_45bpw` (ancla 4.5 bpw) | 2.64225 | 14.0448 | 0.64160 | 7.81% | 0.53489 | 7.03% |
-| `V1_SuperBase_F1b` | 2.63809 | 13.9864 | 0.62831 | 9.38% | 0.54155 | 6.25% |
-| `V2_F1b_L10_23_QO_16step` | 2.63621 | 13.9602 | 0.62775 | 6.25% | 0.53497 | 7.03% |
-| **SiliQwen 1.0 (V3 s1753)** | **2.63750** | **13.9783** | **0.62318** | **9.38%** | **0.52415** | 5.47% |
-| `S182g` (44 pasos) | 2.64330 | 14.0595 | 0.62541 | 7.81% | **0.51340** | **7.03%** |
+Resultados reportados en la model card, evaluados en una NVIDIA GeForce RTX 3080 Laptop GPU (8 GiB, sm_86) con 4.662,1 MiB de pico asignado y 526,1 s de tiempo de GPU:
 
-Todas las ejecuciones se realizaron en una RTX 3080 Laptop (sm_86, 8 GiB) con estado de energia no controlado. Pico de VRAM: 4.662,1 MiB (4.988,0 MiB reservados). Tiempo de GPU: 526,1 s. Aceleracion del sufijo con prefijo hoisted: 1.5640x.
+| Configuracion | WT2 NLL | WT2 PPL | GSM8K Gold NLL | GSM8K Pass@1 | CD GT NLL | CD Pass@1 |
+|---|---|---|---|---|---|---|
+| V0_Shipped_45bpw (ancla 4,5 bpw) | 2,64225 | 14,0448 | 0,64160 | 7,81% | 0,53489 | 7,03% |
+| V1_SuperBase_F1b | 2,63809 | 13,9864 | 0,62831 | 9,38% | 0,54155 | 6,25% |
+| V2_F1b_L10_23_QO_16step (seed 1753) | 2,63621 | 13,9602 | 0,62775 | 6,25% | 0,53497 | 7,03% |
+| SiliQwen 1.0 (V3, seed 1753) | 2,63750 | 13,9783 | 0,62318 | 9,38% | 0,52415 | 5,47% |
+| Follow-up 48 pasos (best_step=44) | 2,64330 | 14,0595 | 0,62541 | 7,81% | 0,51340 | no disponible |
+
+La model card indica que, en 3 de 3 semillas independientes (1751, 1752, 1753), la configuracion de 16 pasos mejoro simultaneamente WikiText-2 (-0,00437 NLL medio), GSM8K fuera de distribucion (-0,01709 NLL medio) y Countdown (0,52614 NLL medio) respecto al ancla de 4,5 bpw. No se reportan comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~1,4-2,0 GiB para los pesos en BF16/FP32 mixto; el autor reporta 4,66 GiB de pico en carga y generacion sobre RTX 3080 Laptop.
-- GPU recomendadas: cualquier GPU con al menos 4 GiB de VRAM; RTX 3050, RTX 3060, RTX 4060, RTX 4090, A100 y H100 funcionan sin problema.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas con 4 GiB o mas.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (unica via documentada); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, dado el formato propietario `siliquant-hf-v1`.
-- Latencia y throughput: no disponible de forma agregada; el autor reporta 526,1 s de tiempo total de GPU para el conjunto de evaluacion, no por token.
+- VRAM estimada para inferencia: 4.662,1 MiB de pico asignado y 4.988,0 MiB de pico reservado en la evaluacion reportada, con el modelo cargado en una GPU de 8 GiB.
+- GPU recomendadas: NVIDIA GeForce RTX 3080 Laptop (8 GiB, sm_86) validada por el autor; previsiblemente cualquier GPU consumer con al menos 6-8 GiB de VRAM.
+- Cabe en GPU consumer: si, segun la evaluacion en RTX 3080 Laptop.
+- Opciones de despliegue: `transformers` con `from_pretrained` (requiere `custom_code`); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
+- Latencia y throughput: no disponibles; la model card solo reporta 526,1 s de tiempo total de GPU para el conjunto de evaluaciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | GSM8K pass@1 | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| SiliQwen 1.0 | 1.092 M (cuantizado) | no disponible | 9.38% | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen2.5-1.5B (base) | 1.543 M | 32.768 tokens (segun ficha oficial de Qwen) | ~no disponible en esta ficha | Apache 2.0 | Ampliamente disponible |
-| Qwen2.5-1.5B-Instruct | 1.543 M | 32.768 tokens | ~no disponible en esta ficha | Apache 2.0 | Ampliamente disponible |
-| SmolLM2-1.7B | 1.700 M | 8.192 tokens | no disponible | Apache 2.0 | Ampliamente disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| SiliQwen 1.0 | 1.092.610.852 en safetensors (base 1.543.714.304) | no disponible | Apache 2.0 | safetensors `siliquant-hf-v1` | Cuantizacion reticular 5,4494 bpw, adaptacion sin retropropagacion |
+| Qwen2.5-1.5B | 1.543.714.304 | no disponible en esta ficha | Apache 2.0 | safetensors BF16 | Modelo base sin cuantizar |
+| Ancla V0_Shipped_45bpw | no disponible | no disponible | Apache 2.0 (heredada) | safetensors `siliquant-hf-v1` | Cuantizacion A_16 a 4,5 bpw, 1.319.757.780 B |
 
-La comparativa directa con el modelo base es la mas informativa: SiliQwen 1.0 reduce el peso de 3,1 GB (BF16) a 1,36 GB, a costa de una precision en GSM8K muy baja (9.38%) y de perder el soporte multilingue declarado por Qwen. Frente a SmolLM2-1.7B, el contexto y el rendimiento no son directamente comparables por falta de datos publicos en esta ficha.
+No se dispone de datos de benchmarks de Qwen2.5-1.5B ni de otras alternativas en la informacion proporcionada para establecer una comparacion de rendimiento completa.
 
 ## Limitaciones y advertencias
 
-- Precision muy baja en tareas de razonamiento: 9.38% en GSM8K y 5.47% en Countdown, insuficiente para uso productivo en matematicas.
-- Solo soporta ingles; el modelo base Qwen2.5-1.5B soporta multiples idiomas, pero esta adaptacion declara unicamente `en`.
-- Riesgo elevado de alucinacion por el tamano reducido y la cuantizacion agresiva (5.4494 bpw en lineales).
-- Formato propietario `siliquant-hf-v1`: requiere `trust_remote_code=True` y no es compatible con ecosistemas estandar como llama.cpp, Ollama o vLLM.
-- Sin soporte documentado de tool calling, function calling ni agentes.
-- Cero descargas y cero likes en Hugging Face; sin validacion externa de la comunidad.
-- El autor indica que la subida publica estaba pendiente de verificacion externa `SOP-11` no-Claude; conviene tratar las metricas como no auditadas de forma independiente.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-1.5B impone sus propios terminos; revisar `NOTICE_UPSTREAM_LICENSE.txt`.
-- No se documenta la longitud de contexto efectiva tras la cuantizacion; asumir la del modelo base (32.768 tokens) es arriesgado sin verificacion.
+- El modelo solo declara soporte de ingles; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- Los resultados de razonamiento son bajos en terminos absolutos: 9,38% Pass@1 en GSM8K y 5,47% Pass@1 en Countdown, insuficientes para tareas de produccion que exijan precision aritmetica.
+- La model card no documenta sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad.
+- El formato `siliquant-hf-v1` requiere `custom_code` y no es compatible con herramientas estandar de cuantizacion como GPTQ, AWQ o GGUF; esto limita las opciones de despliegue a `transformers` y ecosistemas que soporten el formato.
+- La licencia Apache 2.0 se hereda de Qwen2.5-1.5B; conviene revisar los terminos originales para uso comercial.
+- El repositorio tiene 0 likes y 717 descargas en el momento de la consulta, lo que sugiere una validacion externa limitada.
+- La model card incluye afirmaciones tecnicas muy especificas (cero errores de sindrome, cero deriva en recarga) que no han sido verificadas de forma independiente en la informacion disponible.
+- No se detalla la composicion del dataset de adaptacion ni el volumen de tokens, lo que dificulta evaluar la robustez fuera de distribucion.
+- El contexto maximo no se confirma en la model card; no debe asumirse el de Qwen2.5-1.5B sin verificacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ahrazzle/SiliQwen-1.0
-- Codigo y kernels: https://github.com/Moissanite-Labs/siliqwen
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B
+- Hugging Face: https://huggingface.co/ahrazzle/SiliQwen-1.0
+- Coleccion SiliQuant Flagships: https://huggingface.co/collections/ahrazzle/siliquant-flagships-6b09fd348ec8b911eb469008
+- Repositorio GitHub: https://github.com/Moissanite-Labs/siliqwen
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B/blob/main/LICENSE
-- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B
+- Perfil del autor: https://huggingface.co/ahrazzle

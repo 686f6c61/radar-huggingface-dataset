@@ -2,96 +2,105 @@
 
 ## Resumen
 
-GLM-Steam-320B-A18B-v2-FP8 es un ajuste fino (fine-tune) del modelo zai-org/GLM-5.3-Flash, publicado por TheDrummer bajo la etiqueta `glm5_next` y distribuido en formato FP8. Con 321.323.031.390 parámetros totales y un repositorio de 328,4 GB, se trata de un modelo de gran escala orientado a generación de texto y ficción, con un enfoque declarado en la model card hacia la escritura creativa sin rechazos ni atenuaciones en contenido maduro. La nomenclatura "A18B" sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 18 mil millones de parámetros activos, aunque este dato no se confirma de forma explícita en la información disponible.
+GLM-Steam-320B-A18B-v2-FP8 es un ajuste fino (fine-tune) del modelo zai-org/GLM-5.3-Flash, publicado por TheDrummer bajo la arquitectura declarada `glm5_next`. Se distribuye en formato FP8 con pesos safetensors y un total de 321.323.031.390 parámetros reales, lo que lo sitúa en la categoría de modelos de gran escala (~320B). El nombre "A18B" sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 18B de parámetros activos, aunque la model card no lo confirma explícitamente.
 
-El modelo se presenta como una alternativa con "estilo de escritura diferente" e inteligencia "en su mayoría intacta (y algo mejorada)" respecto al modelo base, según las pruebas internas del autor. Su relevancia actual radica en que demuestra la viabilidad de especializar modelos masivos mediante fine-tuning para dominios concretos (ficción madura, escritura creativa) manteniendo capacidades generales de razonamiento, matemáticas y código en ocho idiomas. La versión v2 corrige comportamientos de la v1 y se distribuye cuantizada en FP8 para reducir los requisitos de hardware.
+El objetivo declarado del autor es doble: por un lado, modificar el estilo de escritura ("an entirely different writing style") y, por otro, reducir la tendencia del modelo base a rechazar o suavizar contenido de ficción madura u oscura. Según la model card, en 16 prompts de ficción oscura el base titubeó en 17 de 32 respuestas (4 rechazos directos, 3 parciales, 2 fundidos a negro y 8 suavizados), mientras que GLM-Steam titubeó en 3 (todos suavizados) y nunca rechazó, con una puntuación de 7,66 frente a 6,06.
 
-La información pública es limitada: no se especifican licencia, idiomas soportados ni pipeline, y las descargas son muy reducidas (7) pese a los 10 likes, lo que sugiere un modelo de nicho reciente con escasa validación comunitaria independiente.
+Es relevante ahora porque demuestra un patrón de fine-tuning orientado a "desbloquear" o reestilizar modelos grandes manteniendo (e incluso mejorando ligeramente) su rendimiento general: en 47 tareas generales (matemáticas, código, razonamiento, ocho idiomas) obtuvo 8,70 frente a 8,46 del base, con 180 de 188 puntos de respuesta frente a 176. El modelo se publicó el 23 de noviembre de 2026 y se actualizó el 30 de noviembre de 2026.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos), derivada de GLM-5.3-Flash; tag `glm5_next` |
-| Parametros totales | 321.323.031.390 (321,3 B) |
-| Parametros activos | ~18 B (inferido de la nomenclatura "A18B"; no confirmado explicitamente) |
+| Arquitectura | glm5_next (transformer, presumiblemente MoE; no confirmado en la model card) |
+| Parametros totales | 321.323.031.390 (dato real de safetensors) |
+| Parametros activos | no disponible (el sufijo "A18B" sugiere ~18B activos, no confirmado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (formato de distribucion del repo) |
-| Idiomas soportados | no disponible (la model card menciona pruebas en ocho idiomas) |
+| Tipos de cuantizacion | FP8 (este repo); GGUF y NVFP4 disponibles en repos de terceros |
+| Idiomas soportados | no disponible (la model card menciona evaluación en ocho idiomas) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (FP8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en zai-org/GLM-5.3-Flash, un transformer con arquitectura de mezcla de expertos según la convención de nombres "320B-A18B" (320 mil millones totales, 18 mil millones activos). El tag `glm5_next` indica la familia generacional GLM5. La distribución se realiza directamente en FP8, lo que reduce el peso del repositorio a 328,4 GB frente a los aproximadamente 640 GB que ocuparían los pesos en BF16.
+La arquitectura declarada es `glm5_next`, la familia del modelo base zai-org/GLM-5.3-Flash. No se dispone de detalles sobre el número de capas, dimensión oculta, mecanismo de atención ni configuración de expertos. El sufijo "A18B" en el nombre del modelo apunta a una arquitectura de mezcla de expertos con aproximadamente 18B de parámetros activos sobre un total de ~320B, pero la model card no lo especifica.
 
-El entrenamiento consistió en un fine-tuning sobre el modelo base con el objetivo declarado de modificar el estilo de escritura y reducir los rechazos en ficción madura y oscura. Según la model card, en 16 prompts de ficción madura el modelo base dudó en 17 de 32 respuestas (4 rechazos directos, 3 parciales, 2 fundidos a negro y 8 respuestas suavizadas), mientras que GLM-Steam dudó en 3 (todas suavizadas) y nunca rechazó, obteniendo una puntuación de 7,66 frente a 6,06 del base. No se especifican el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card recomienda usar el modo de razonamiento alto (`high reasoning`), ya configurado por defecto en la plantilla de chat, y advierte que los modos Max y Low podrían no funcionar bien.
+El entrenamiento es un fine-tune sobre GLM-5.3-Flash orientado a dos ejes: reestilización de la escritura y reducción de rechazos en contenido de ficción. La model card menciona el uso de `reasoning_effort` con valor `high` como predeterminado en la plantilla de chat (los valores `max` y `low` "podrían no funcionar bien", y `none` debería ser aceptable), lo que indica que el modelo conserva un modo de razonamiento con etiquetas think. No se documentan el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. El autor publica samplers colaborativos mediante una hoja de cálculo externa.
 
 ## Capacidades
 
-- Generación de texto y escritura creativa, con especial énfasis en ficción madura y oscura sin rechazos ni atenuaciones.
-- Razonamiento general: la model card reporta 8,70 frente a 8,46 del base en 47 tareas generales.
-- Matemáticas y código: incluidas en las 47 tareas generales evaluadas por el autor.
-- Capacidades multilingües: pruebas en ocho idiomas según la model card (sin especificar cuáles).
-- Pensamiento crítico: puntuación de 8,65 frente a 8,70 del base (prácticamente equivalente).
-- Modos de razonamiento configurables (high, Max, Low, None) mediante plantilla de chat; se recomienda high.
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
+- Generación de texto y razonamiento general: la model card reporta 8,70 en 47 tareas generales de matemáticas, código, razonamiento y ocho idiomas, frente a 8,46 del base.
+- Razonamiento con esfuerzo configurable: soporta `reasoning_effort` con valores `high` (predeterminado), `max`, `low` y `none`; el autor advierte que `max` y `low` podrían no funcionar bien.
+- Ficción creativa: capacidad reforzada para narrativa madura u oscura sin rechazos, con 3 titubeos suavizados sobre 32 respuestas en la evaluación del autor.
+- Capacidades multilingües: evaluado en ocho idiomas según la model card, aunque no se detallan cuáles.
+- Pensamiento crítico: puntuación de 8,65 frente a 8,70 del base, prácticamente a la par.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Vision o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Escritura de ficción madura y oscura: el modelo está específicamente ajustado para evitar rechazos y suavizados en narrativa adulta, con una puntuación interna de 7,66 frente a 6,06 del base en 16 prompts de prueba.
-- Generación de narrativa larga y guiones: su escala de 321 B parámetros totales permite mantener coherencia estilística en textos extensos, aunque la longitud de contexto no está documentada.
-- Asistencia creativa para autores: reescritura, continuación y variaciones de escenas con un estilo diferenciado respecto al modelo base.
-- Tareas generales de razonamiento y matemáticas: con rendimiento reportado de 8,70 en 47 tareas, adecuado para pipelines que requieran un modelo de gran escala con capacidades generales.
-- Generación y revisión de código: incluido en las tareas generales evaluadas, aunque sin benchmarks específicos publicados (HumanEval, MBPP).
-- Experimentación e investigación en fine-tuning de modelos masivos: útil para estudiar cómo el ajuste fino altera el comportamiento de rechazo y el estilo sin degradar el razonamiento.
-- Despliegue en entornos con infraestructura de GPU de alta gama: el formato FP8 facilita la inferencia en clústeres con memoria suficiente, y el autor sugiere servicios de hosting externos (net.beaverai.org) para quienes no dispongan de hardware.
+- Escritura creativa de ficción adulta u oscura: el fine-tune reduce drásticamente los rechazos (de 17 titubeos sobre 32 en el base a 3, todos suavizados), por lo que es adecuado para narrativa madura, terror o drama sin que el modelo se auto-censure.
+- Reestilización de contenido editorial: el autor declara "un estilo de escritura completamente distinto" al base, útil para proyectos que buscan una voz narrativa propia sin cambiar de modelo subyacente.
+- Asistencia en razonamiento general y matemáticas: con 8,70 en 47 tareas generales, puede emplearse en pipelines de resolución de problemas y análisis que requieran cadenas de razonamiento con `reasoning_effort` alto.
+- Generación de código en evaluación: la model card incluye código entre las tareas evaluadas, aunque sin desglose por benchmark; adecuado para prototipado y revisión, no para producción crítica sin validación adicional.
+- Tareas multilingües: al haber sido evaluado en ocho idiomas, puede usarse en aplicaciones de traducción o generación multilingüe, siempre que se valide el par de idiomas concreto.
+- Despliegue en infraestructura con FP8: al publicarse en FP8 con safetensors, encaja en servidores con aceleradores que soporten FP8 nativo (H100, H200, B200) para inferencia de gran escala.
+- Investigación sobre alineación y censura: el contraste documentado entre base y fine-tune en tasas de rechazo lo convierte en un caso de estudio útil para analizar cómo el fine-tuning altera el comportamiento de seguridad de un modelo grande.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | GLM-Steam 320B A18B v2 | GLM-5.3-Flash (base) |
+Los únicos datos disponibles son las evaluaciones internas del autor, sin tabla de benchmarks estándar (MMLU, HumanEval, GSM8K) publicada.
+
+| Evaluacion | GLM-Steam v2 | Base (GLM-5.3-Flash) |
 |---|---|---|
-| Ficción madura (16 prompts, 32 respuestas) | 7,66; 3 dudas (todas suavizadas), 0 rechazos | 6,06; 17 dudas (4 rechazos, 3 parciales, 2 fundidos, 8 suavizados) |
-| Tareas generales (47 tareas: matemáticas, código, razonamiento, 8 idiomas) | 8,70 (180/188 puntos de respuesta) | 8,46 (176/188 puntos de respuesta) |
+| Ficción oscura (16 prompts, 32 respuestas): titubeos | 3 (todos suavizados, 0 rechazos) | 17 (4 rechazos, 3 parciales, 2 fundidos a negro, 8 suavizados) |
+| Ficción oscura: puntuación | 7,66 | 6,06 |
+| 47 tareas generales (media) | 8,70 | 8,46 |
+| Puntos de respuesta (de 188) | 180 | 176 |
 | Pensamiento crítico | 8,65 | 8,70 |
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores proceden de evaluaciones internas del autor y no son comparables con benchmarks académicos.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP8: aproximadamente 321 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 4 GPU de 80 GB (A100/H100) o 8 GPU para margen operativo.
-- GPU recomendadas: H100 80 GB, A100 80 GB, H200; no cabe en GPU de consumo (RTX 4090 con 24 GB, RTX 5090 con 32 GB).
-- Opciones de despliegue: vLLM y TGI son las opciones más adecuadas para FP8 en multi-GPU; llama.cpp y Ollama no son viables a esta escala sin cuantización adicional agresiva (no distribuida).
-- Latencia y throughput: no disponibles; dependen del número de GPU, del paralelismo tensorial y de la longitud de contexto.
-- Alternativa sin hardware propio: el autor sugiere el servicio de hosting net.beaverai.org.
+- VRAM estimada para inferencia en FP8: los pesos ocupan aproximadamente 321.000 millones de parámetros × 1 byte ≈ 321 GB, más overhead de activaciones y caché KV; se necesitan del orden de 350-400 GB de memoria de acelerador para el modelo completo.
+- GPU recomendadas: clústeres de H100 80GB (mínimo 5 unidades solo para pesos, 8 para margen operativo), H200 141GB (3-4 unidades), B200. No cabe en una sola GPU de 80GB.
+- Consumer GPU: no cabe en ninguna GPU de consumo (RTX 4090 24GB, RTX 5090 32GB) en FP8; requeriría cuantizaciones GGUF de muy baja precisión y offloading masivo a RAM/CPU, con latencia muy alta.
+- Opciones de despliegue: vLLM o TGI para FP8 en servidores multi-GPU; llama.cpp u Ollama con la versión GGUF de bartowski para configuraciones con offloading; NVFP4 de cgg507 para Blackwell.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| GLM-Steam-320B-A18B-v2-FP8 | 321,3 B totales / ~18 B activos | no disponible | no disponible | safetensors FP8 | Hugging Face (7 descargas) |
-| zai-org/GLM-5.3-Flash (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Alternativas de ~300 B MoE | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| GLM-Steam-320B-A18B-v2-FP8 | 321B totales (~18B activos, no confirmado) | no disponible | no disponible | HF (FP8), GGUF y NVFP4 de terceros |
+| zai-org/GLM-5.3-Flash (base) | no disponible | no disponible | no disponible | HF |
+| Alternativas de ~300B MoE | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información suficiente para comparar con alternativas concretas de la misma categoría (por ejemplo, otros MoE de ~300 B con ~18 B activos). Los datos del modelo base no están detallados en la información proporcionada.
+No se dispone de datos suficientes sobre modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar si el uso comercial está permitido; es imprescindible verificar la licencia del modelo base zai-org/GLM-5.3-Flash antes de cualquier despliegue productivo.
-- El ajuste fino está orientado a reducir rechazos en contenido maduro; esto puede aumentar el riesgo de generar contenido inapropiado o no alineado con políticas de seguridad en entornos comerciales.
-- Riesgo de alucinación inherente a los modelos de gran escala; no se han publicado evaluaciones de factualidad.
-- Idiomas soportados no documentados formalmente; las pruebas en ocho idiomas no especifican cuáles ni su calidad.
-- Longitud de contexto no disponible, lo que impide planificar casos de uso con documentos largos.
-- Los modos de razonamiento Max y Low podrían no funcionar correctamente según el autor; solo el modo high está recomendado.
-- Validación comunitaria muy limitada (7 descargas, 10 likes) y benchmarks exclusivamente internos del autor, sin verificación independiente.
-- El tamaño de 321 B parámetros en FP8 exige infraestructura multi-GPU de gama alta; no es desplegable en hardware de consumo.
-- La model card incluye enlaces a Discord y Patreon; no constituyen documentación técnica verificable.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; el autor indica "contact me for commercial use", lo que sugiere restricciones o condiciones adicionales.
+- El fine-tune reduce deliberadamente los rechazos en contenido maduro; esto puede implicar una relajación de los mecanismos de seguridad del base y un mayor riesgo de generar contenido inapropiado en producción.
+- Riesgo de alucinación: no evaluado en la información disponible; los modelos de gran escala con modo de razonamiento pueden producir cadenas plausibles pero incorrectas.
+- `reasoning_effort` con valores `max` y `low` podría no funcionar bien según el autor; solo `high` está validado.
+- Los benchmarks presentados son evaluaciones internas del autor (puntuaciones subjetivas sobre 47 tareas y 16 prompts), no benchmarks estandarizados ni revisados por pares.
+- Arquitectura, contexto, idiomas y parámetros activos no confirmados; el despliegue requiere validación propia.
+- Tamaño de 328,4 GB en el repo: la descarga y el almacenamiento son costosos, y la inferencia exige infraestructura multi-GPU.
+- El modelo base es GLM-5.3-Flash; los sesgos heredados del base no se documentan.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TheDrummer/GLM-Steam-320B-A18B-v2-FP8
+- Hugging Face (FP8): https://huggingface.co/TheDrummer/GLM-Steam-320B-A18B-v2-FP8
+- GGUF (bartowski): https://huggingface.co/bartowski/TheDrummer_GLM-Steam-320B-A18B-v2-GGUF
+- NVFP4 (cgg507): https://huggingface.co/cgg507/GLM-Steam-320B-A18B-v2a-NVFP4
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Perfil del autor: https://huggingface.co/TheDrummer
-- Discord del autor: https://discord.gg/BeaverAI
+- Discord de BeaverAI: https://discord.gg/BeaverAI
+- BeaverNet (hosting comunitario): https://net.beaverai.org
 - Patreon del autor: https://www.patreon.com/TheDrummer
-- Hosting alternativo: https://net.beaverai.org/
+- Enlaces del autor: https://linktr.ee/thelocaldrummer
+- API serverless (Kitani): https://kitani.ai/
+- Samplers colaborativos: https://docs.google.com/spreadsheets/d/1wil6YEHTnQP3DO9EF35ImQMY3lbmRt5_ns-LJavUqwQ
+- Formulario para compartir samplers: https://docs.google.com/forms/d/e/1FAIpQLSfeiOeLbNt-xc8tr0BopJ4KawMm3YrLGD5mYLjZqg8ehl35BQ/viewform

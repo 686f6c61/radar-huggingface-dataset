@@ -2,88 +2,86 @@
 
 ## Resumen
 
-ThoxOpen-8B-Heretic es una versión modificada de Qwen/Qwen3-8B publicada por Thox-ai (THOX.ai) que aplica una técnica de "abliteration" mediante la herramienta Heretic para reducir los comportamientos de rechazo del modelo original. No se trata de un modelo entrenado desde cero: los pesos son los de Qwen3-8B modificados in-house, por lo que la arquitectura subyacente, el tamaño (8.190.735.360 parámetros) y las capacidades base heredan las del modelo de Alibaba. El repositorio distribuye tanto los pesos en safetensors (cuatro shards, ~16,4 GB) como conversiones GGUF en Q8_0, Q5_K_M y Q4_K_M generadas con llama.cpp.
+ThoxOpen-8B-Heretic es una versión modificada de Qwen/Qwen3-8B publicada por Thox-ai (THOX.ai), en la que se ha aplicado una técnica de "abliteration" con la herramienta Heretic sobre los pesos originales de Qwen3-8B. El objetivo declarado es reducir los rechazos del modelo (minimal-refusal) manteniendo el resto de capacidades del modelo base. No se trata de un modelo entrenado desde cero: son pesos derivados de Qwen3-8B modificados en casa por THOX, por lo que heredan la arquitectura, el tokenizador y el conocimiento del modelo original.
 
-El modelo se posiciona explícitamente como "local-first" y orientado a portátiles, con etiquetas que enfatizan despliegue en Ollama y llama.cpp. La propuesta de valor es ofrecer un modelo de 8B con rechazo mínimo para casos donde las restricciones del modelo original resultan limitadoras, manteniendo licencia Apache 2.0. Es relevante en el ecosistema de modelos "abliterated" o "uncensored" que buscan eliminar capas de rechazo sin reentrenar.
+El modelo tiene 8.190.735.360 parámetros (aproximadamente 8B) y se distribuye tanto en safetensors (4 shards, 16,38 GB en total) como en tres cuantizaciones GGUF producidas con llama.cpp (Q8_0, Q5_K_M y Q4_K_M). La licencia es Apache 2.0 y el acceso es público y sin gating. El repositorio incluye los registros de evaluación, los hashes SHA-256 de cada fichero y la configuración de Heretic utilizada, lo que permite reproducir y verificar el proceso.
 
-La información pública es limitada: la model card es extensa en filosofía corporativa y procedencia de ficheros, pero escasa en detalles técnicos sobre el proceso de abliteration, datos de entrenamiento o evaluación comparativa. El modelo declara únicamente inglés como idioma soportado.
+Es relevante para quienes necesitan un modelo de 8B ejecutable en portátil o GPU de consumo, con menor tasa de rechazos que el modelo base, y que prioriza el despliegue local (etiquetas "local-first", "laptop", "ollama", "llama-cpp"). El idioma declarado en la model card es únicamente inglés.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen3-8B; detalles específicos de capas y atención no disponibles en la información proporcionada) |
-| Parámetros totales | 8.190.735.360 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Safetensors (BF16/FP16 presumiblemente), GGUF Q8_0, Q5_K_M, Q4_K_M |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-8B) |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantizacion | safetensors (BF16/FP16 original), GGUF Q8_0, Q5_K_M, Q4_K_M |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (4 shards) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen3-8B, un transformer denso de 8.190 millones de parámetros. THOX no entrenó el modelo: aplicó la herramienta Heretic (versión fijada en la sección Provenance de la model card, no reproducida aquí) sobre los pesos stock de Qwen3-8B para producir una versión "abliterated" con rechazo mínimo. El proceso de abliteration típicamente identifica direcciones en el espacio de activaciones asociadas a comportamientos de rechazo y las proyecta fuera, modificando los pesos sin reentrenamiento supervisado ni RLHF adicional.
+La arquitectura es la de Qwen3-8B, un transformer decoder-only denso de aproximadamente 8B parámetros. THOX no ha entrenado el modelo: ha partido de los pesos originales de Qwen/Qwen3-8B y les ha aplicado la herramienta Heretic (versión fijada en el apartado de procedencia del repositorio) para realizar una abliteration in-house. Por tanto, no hay datos propios de preentrenamiento, SFT, RLHF o DPO aportados por THOX; toda la capacidad lingüística y de razonamiento proviene del modelo base de Qwen.
 
-No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset, ni si hubo fases de RLHF o DPO en el modelo base más allá de lo que publique la documentación de Qwen3-8B. La model card no detalla innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.) más allá de la modificación de pesos. Los pesos resultantes no son byte-idénticos a Qwen/Qwen3-8B.
+La innovación técnica del repositorio no está en la arquitectura sino en el proceso de modificación y en la trazabilidad del build: se publican los hashes SHA-256 de cada shard y de cada GGUF, el registro de conversión (`build/conversion/results.json`), los logs de evaluación (`eval_log.txt`, `capability_log.txt`) y la configuración exacta de Heretic (`heretic_config.toml`). Las conversiones GGUF se realizaron con llama.cpp en un commit concreto y en jobs de Hugging Face, con puertas de calidad por cuantización antes de publicar (por ejemplo, el gate del Q8_0 documentado en `run-q8-20261102/host_gate.json`).
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Razonamiento y respuesta a instrucciones heredados de Qwen3-8B.
-- Generación de código y matemáticas (capacidades del modelo base, no evaluadas específicamente en esta build).
-- Rechazo mínimo: menor probabilidad de negarse a responder consultas que el modelo base rechazaría.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Despliegue local vía llama.cpp, Ollama y GGUF.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo "thinking" en la información proporcionada.
+- Generación de texto conversacional en inglés, heredada de Qwen3-8B.
+- Razonamiento y matemáticas básicas propias de un modelo de 8B (sin datos de benchmark publicados en la información disponible).
+- Generación de código, en la medida en que lo soporte el modelo base Qwen3-8B.
+- Modo de rechazo mínimo (minimal-refusal): responde a peticiones que el modelo base rechazaría por defecto.
+- Compatible con endpoints y con el ecosistema de despliegue local (Ollama, llama.cpp, Transformers).
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Tool calling / function calling: no documentado explícitamente en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no documentadas explícitamente.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Despliegue en portátil para asistentes personales offline: con cuantización Q4_K_M (~5 GB) el modelo cabe en GPUs consumer de 8 GB VRAM y permite conversaciones locales sin conexión, adecuado para entornos con requisitos de privacidad.
-- Generación creativa sin restricciones temáticas: escritura de ficción, guiones o contenido donde el modelo base aplicaría rechazos; la abliteration reduce las negativas automáticas.
-- Investigación sobre alineación y rechazo: comparar las respuestas de esta build con Qwen3-8B stock para estudiar cómo la abliteration afecta al comportamiento en dominios sensibles.
-- Prototipado rápido con Ollama: el GGUF Q4_K_M permite `ollama run` inmediato en estaciones de trabajo sin GPU dedicada, útil para demos y pruebas de concepto.
-- Procesamiento de texto por lotes en CPU: con llama.cpp y Q4_K_M se puede ejecutar en servidores sin GPU para tareas de generación de texto no críticas.
-- Base para fine-tuning ligero: al ser Apache 2.0 y safetensors, sirve como punto de partida para ajustes con LoRA en dominios específicos donde se quiera partir de un modelo con menos rechazos.
-- Chat conversacional multi-turno: hereda la ventana de contexto de Qwen3-8B (longitud exacta no disponible), adecuado para diálogos de soporte o tutoría en inglés.
+- Asistente local en portátil: con la cuantización Q4_K_M (5,03 GB) el modelo cabe en equipos con 8 GB de RAM/VRAM unificada, lo que permite ejecutar un asistente conversacional sin conexión mediante Ollama o llama.cpp.
+- Prototipado de aplicaciones con rechazos reducidos: útil para probar flujos creativos o de escritura donde el modelo base rechazaría peticiones legítimas por sobrerrechazo, sin necesidad de reentrenar.
+- Generación de texto creativo y ficción: la reducción de rechazos permite explorar narrativas con temas sensibles dentro de los límites legales, algo que el modelo base bloquearía con frecuencia.
+- Evaluación comparativa de abliteration: investigadores pueden usar los registros de evaluación y los hashes publicados para reproducir el proceso y medir el coste de la abliteration sobre las capacidades del modelo base.
+- Despliegue en pipelines de CI/CD de bajo coste: al ser Apache 2.0 y caber en GPU de consumo, puede integrarse como generador de texto en herramientas internas sin coste de API.
+- Fine-tuning posterior sobre pesos modificados: al distribuirse en safetensors con licencia Apache 2.0, sirve como punto de partida para ajustes específicos de dominio en inglés.
+- Inferencia en CPU con llama.cpp: las versiones GGUF Q5_K_M y Q4_K_M permiten ejecución en CPU con requisitos de memoria moderados para tareas de generación por lotes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona ficheros `results.json`, `eval_log.txt` y `capability_log.txt` en el repositorio, pero no se incluyen sus valores en la información proporcionada. No se inventan cifras.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye ficheros de evaluación (`results.json`, `eval_log.txt`, `capability_log.txt`) y puertas de calidad por cuantización, pero sus valores numéricos no se han proporcionado en la información recibida.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~16,4 GB en safetensors (BF16/FP16); ~8,7 GB en GGUF Q8_0; ~5,9 GB en Q5_K_M; ~5,0 GB en Q4_K_M.
-- GPU recomendadas: A100 o H100 para safetensors en FP16; RTX 4090 (24 GB) para safetensors o Q8_0; RTX 3060/4060 (8-12 GB) para Q5_K_M o Q4_K_M.
-- Cabe en GPU consumer: sí, con cuantizaciones Q4_K_M y Q5_K_M en GPUs de 8 GB o más; Q8_0 requiere ~10-12 GB.
-- Opciones de despliegue: Transformers (safetensors), llama.cpp (GGUF), Ollama (tag `ollama`), endpoints compatibles.
+- VRAM estimada para inferencia en BF16/FP16 (safetensors): en torno a 16-17 GB solo para pesos, más overhead de contexto; requiere GPU de 24 GB o superior.
+- GGUF Q8_0 (8,71 GB): viable en GPU de 12-16 GB o en CPU con 10-12 GB de RAM.
+- GGUF Q5_K_M (5,85 GB): viable en GPU de 8-10 GB o en CPU con 8 GB de RAM.
+- GGUF Q4_K_M (5,03 GB): viable en GPU de consumo de 8 GB (RTX 3060/4060) y en portátiles con memoria unificada de 8-16 GB.
+- GPU recomendadas: RTX 4090 o A100/H100 para BF16 con contexto largo; RTX 3060/4060 o Apple Silicon para cuantizaciones GGUF.
+- Opciones de despliegue: Transformers (safetensors), llama.cpp, Ollama y cualquier runtime compatible con GGUF; la model card menciona compatibilidad con endpoints.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| ThoxOpen-8B-Heretic | 8,19B | No disponible | Apache 2.0 | Abliterated de Qwen3-8B, GGUF incluidos |
-| Qwen/Qwen3-8B | 8,19B | No disponible en esta ficha | Apache 2.0 | Modelo base original, con rechazos estándar |
-| Alternativas abliterated de 7-8B (p. ej. builds de Llama 3.1 8B o Mistral 7B) | ~7-8B | Variable | Según base | No se dispone de datos específicos de comparación en la información proporcionada |
-
-No se dispone de datos de rendimiento comparativo entre estas opciones en la información proporcionada.
+| ThoxOpen-8B-Heretic | 8,19B | no disponible | Apache 2.0 | Derivado abliterado de Qwen3-8B, solo inglés |
+| Qwen/Qwen3-8B | ~8B | no disponible en la información | Apache 2.0 | Modelo base original, con rechazos estándar |
+| Otros modelos abliterados de 8B | ~8B | variable | variable | No disponibles en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La abliteration puede degradar capacidades del modelo base (razonamiento, coherencia) al eliminar direcciones de activación; no se documenta una evaluación de regresión en la información disponible.
-- Riesgo de alucinación inherente a modelos de 8B; la reducción de rechazos puede aumentar respuestas inseguras o incorrectas en dominios sensibles.
-- Solo inglés declarado; el rendimiento en castellano no está garantizado ni evaluado.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-8B tiene sus propios términos que deben respetarse.
-- La model card incluye notas corporativas y filosofía de la empresa que no constituyen garantías técnicas.
-- No se documentan sesgos específicos; hereda los del modelo base.
-- Longitud de contexto no confirmada en la información proporcionada; verificar antes de usos con contextos largos.
-- El repositorio tiene pocas descargas (932) y un solo like, lo que sugiere adopción limitada y poca validación comunitaria.
+- La abliteration puede degradar capacidades del modelo base (razonamiento, coherencia, seguimiento de instrucciones); no hay benchmarks publicados que cuantifiquen esa pérdida.
+- El modelo está declarado únicamente en inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- La reducción de rechazos implica mayor riesgo de generar contenido inapropiado, sesgado o dañino; requiere filtros y moderación en producción.
+- Riesgo de alucinación propio de un modelo de 8B, sin datos de evaluación que lo acoten.
+- Aunque la licencia es Apache 2.0, el uso comercial debe respetar la licencia del modelo base Qwen3-8B y la legislación aplicable; la model card indica que los límites son los términos upstream o la ley.
+- Los pesos no son idénticos a Qwen3-8B; no deben tratarse como el modelo original en auditorías o comparativas sin tener en cuenta la modificación.
+- La longitud de contexto no se especifica en la información disponible; conviene verificarla en la configuración del repositorio antes de desplegar con contextos largos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Thox-ai/ThoxOpen-8B-Heretic
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Herramienta Heretic: no disponible en la información proporcionada
-- Paper o blog de THOX.ai: no disponible en la información proporcionada
-- Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp (referenciado por la conversión GGUF)

@@ -2,90 +2,95 @@
 
 ## Resumen
 
-Qwen3.8-35B-A3B es un ajuste fino (fine-tune) orientado a código del modelo Qwen3.6-35B-A3B, entrenado por el usuario EdwinS9 sobre respuestas generadas por Qwen3.8-27B. Se distribuye en formato GGUF cuantizado para su uso con llama.cpp, Ollama y LM Studio, lo que permite ejecutarlo en hardware de consumo. El modelo conserva la arquitectura MoE (Mixture of Experts) del modelo base, con 34.660.610.688 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token (según la nomenclatura A3B).
+Qwen3.8-35B-A3B es un ajuste fino (fine-tune) especializado en código del modelo Qwen3.6-35B-A3B, desarrollado por el usuario EdwinS9. El modelo se ha entrenado sobre respuestas generadas por Qwen3.8-27B, aplicando una destilación de conocimiento orientada a mejorar la capacidad de resolución de problemas de programación. Este repositorio concreto contiene los pesos en formato GGUF, convertidos desde los pesos bf16 originales mediante llama.cpp (commit cd959bae9), pensados para su despliegue en entornos de inferencia local.
 
-La relevancia de esta ficha radica en que se trata de una variante de código de una familia Qwen reciente, publicada bajo licencia Apache-2.0 y con pesos ya convertidos a GGUF, lo que reduce la fricción de despliegue local. No obstante, el autor advierte explícitamente de que los ficheros GGUF no se evaluaron por separado y que las puntuaciones de la model card principal provienen de la versión AWQ, no de estos pesos.
+La arquitectura es un transformer de tipo Mixture of Experts (MoE) con 34.660.610.688 parámetros totales, de los cuales aproximadamente 3.000 millones están activos por token (según la nomenclatura A3B). El modelo está pensado exclusivamente para texto: el proyector de visión no se incluye en esta conversión. La licencia es Apache-2.0, heredada tanto del modelo base como de Qwen3.8-27B.
 
-Esta ficha documenta exclusivamente la información disponible en la model card y los metadatos de Hugging Face. No hay datos publicados sobre composición del dataset de entrenamiento, número de tokens, idiomas soportados ni resultados de benchmarks específicos para los ficheros GGUF.
+La relevancia de esta ficha radica en dos factores: por un lado, el modelo reporta una tasa de acierto del 54,9 % en un conjunto de 317 problemas de prueba, frente al 22,1 % de Qwen3.6-35B-A3B, lo que supone una mejora sustancial en tareas de código; por otro, su velocidad de generación es 2,9 veces superior a la de Qwen3.8-27B en cuantización de 4 bits, lo que lo convierte en una opción atractiva para despliegues locales con requisitos de latencia ajustados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), transformer; familia Qwen3.5/Qwen3.6 según el renderer de Ollama |
-| Parametros totales | 34.660.610.688 (≈34,7 B) |
-| Parametros activos | ≈3 B (denominación A3B) |
-| Longitud de contexto | 32.768 tokens en la configuración recomendada (`-c 32768`); el máximo nativo del modelo base no está documentado en la información disponible |
-| Tipos de cuantizacion | Q4_K_M (21,2 GB) y Q8_0 (36,9 GB) |
+| Arquitectura | Transformer Mixture of Experts (MoE) |
+| Parámetros totales | 34.660.610.688 |
+| Parámetros activos | ~3.000 millones (nomenclatura A3B) |
+| Longitud de contexto | 32.768 tokens (configuración recomendada en llama.cpp) |
+| Tipos de cuantización | Q4_K_M (21,2 GB), Q8_0 (36,9 GB) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (convertido desde bf16 con llama.cpp, commit cd959bae9) |
+| Formato de pesos | GGUF (convertido desde bf16 con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de Qwen3.6-35B-A3B, un transformer con arquitectura de mezcla de expertos (MoE) de 34,7 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token. El ajuste se realizó sobre respuestas de Qwen3.8-27B, es decir, se trata de un proceso de destilación o imitación de las salidas de un modelo mayor hacia un modelo MoE de menor coste de inferencia. La model card no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO.
+El modelo es un transformer MoE con 34.660 millones de parámetros totales y aproximadamente 3.000 millones activos por token. Esta configuración permite un cómputo por token relativamente bajo en comparación con modelos densos del mismo tamaño, lo que se traduce en una mayor velocidad de generación. El modelo base es Qwen3.6-35B-A3B, y el ajuste fino se ha realizado sobre respuestas generadas por Qwen3.8-27B, es decir, mediante destilación de conocimiento desde un modelo mayor hacia uno con menor coste de inferencia por token.
 
-La conversión a GGUF se realizó con llama.cpp (commit cd959bae9) a partir de los pesos en bf16. Los ficheros son solo de texto: el proyector de visión del modelo base no está incluido, por lo que las capacidades multimodales no están disponibles en esta distribución. El autor indica que los ficheros GGUF no fueron evaluados de forma independiente y que las métricas de la model card principal corresponden a la versión AWQ.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card indica que los resultados, el método y las limitaciones se documentan en la model card del modelo principal (EdwinS9/Qwen3.8-35B-A3B). Los pesos GGUF se convirtieron desde bf16 con llama.cpp en el commit cd959bae9, y no se evaluaron por separado: las puntuaciones reportadas provienen de la versión AWQ.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, con soporte de plantilla de chat Jinja (`--jinja` en llama.cpp).
-- Orientación a código: el ajuste se realizó sobre respuestas de un modelo mayor, con el objetivo declarado de mejorar tareas de programación.
-- Modo "thinking" (razonamiento extendido): la configuración recomendada activa el pensamiento con temperatura 1.0, top_p 0.95, top_k 20 y min_p 0, reservando al menos 16k tokens nuevos para la respuesta.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags de Hugging Face).
-- Capacidades multimodales: no disponibles en esta distribución GGUF (el proyector de visión no está incluido).
-- Tool calling / function calling: no documentado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente, aunque el modo thinking y la ventana de 32k permiten cadenas de razonamiento largas.
-- Capacidades multilingües: no disponible.
+- Generación de texto y razonamiento general, con especial énfasis en tareas de programación.
+- Resolución de problemas de código: la model card reporta una tasa de acierto del 54,9 % en 317 problemas de prueba, frente al 22,1 % del modelo base Qwen3.6-35B-A3B.
+- Modo de razonamiento (thinking mode) activado por defecto según la configuración recomendada (thinking on).
+- Soporte de conversación multi-turno (tag conversational en el repositorio).
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Capacidades de código y matemáticas inferidas del ajuste fino, aunque no se detallan métricas específicas de matemáticas.
+- No incluye capacidades de visión: el proyector de visión no está incluido en esta conversión GGUF.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia a la programación en local: el modelo puede integrarse en editores o terminales mediante llama.cpp u Ollama para autocompletar, explicar y refactorizar código, aprovechando su especialización en código y su despliegue en hardware de consumo gracias a la cuantización Q4_K_M de 21,2 GB.
-- Revisión de código en pipelines de CI/CD: con 32k de contexto se pueden pasar ficheros completos o diffs extensos al modelo para detectar errores, malas prácticas o problemas de seguridad antes del merge.
-- Generación de documentación técnica: el modelo puede redactar docstrings, READMEs y comentarios a partir del código fuente, con el modo thinking activado para tareas que requieran razonamiento sobre la estructura del proyecto.
-- Chat de soporte técnico para desarrolladores: conversaciones multi-turno con contexto de 32k tokens permiten mantener el hilo de un problema de depuración a lo largo de varias interacciones.
-- Prototipado de agentes de código: la ventana de contexto y el modo thinking permiten encadenar pasos de razonamiento (leer fichero, proponer parche, verificar) en un bucle de agente, siempre que se implemente el orquestador externo.
-- Experimentación e investigación en destilación: al ser un fine-tune destilado de Qwen3.8-27B sobre un MoE de 3B activos, sirve como caso de estudio para comparar calidad/coste frente al modelo profesor en tareas de código.
-- Despliegue en estaciones de trabajo sin GPU de datacenter: la versión Q4_K_M cabe en GPUs de consumo de 24 GB (RTX 3090/4090) y permite inferencia local sin depender de APIs externas.
+- Asistencia a la programación en local: el modelo puede integrarse en editores o IDE mediante llama.cpp u Ollama para autocompletar y generar código, aprovechando su especialización en código y su velocidad de generación (2,9 veces superior a Qwen3.8-27B en 4 bits).
+- Revisión y corrección de código en pipelines de CI/CD: con 32.768 tokens de contexto, puede analizar fragmentos extensos de código y detectar errores o proponer correcciones antes de fusionar cambios.
+- Generación de pruebas unitarias: dado un módulo de código, el modelo puede producir casos de prueba, aprovechando su entrenamiento sobre respuestas de un modelo mayor en tareas de resolución de problemas.
+- Despliegue en estaciones de trabajo con GPU de consumo: la cuantización Q4_K_M (21,2 GB) permite ejecutar el modelo en GPUs con 24 GB de VRAM, como la RTX 4090, lo que facilita su uso en entornos de desarrollo sin infraestructura de servidor.
+- Prototipado rápido de asistentes conversacionales técnicos: su soporte multi-turno y su modo de razonamiento permiten construir chatbots especializados en soporte técnico o documentación de APIs.
+- Educación y aprendizaje de programación: el modelo puede explicar soluciones y guiar a estudiantes en la resolución de ejercicios, con la ventaja de ejecutarse localmente y sin coste por token.
+- Inferencia de bajo coste en producción: al tener solo ~3.000 millones de parámetros activos por token, el coste computacional por petición es menor que el de un modelo denso de 35B, lo que lo hace adecuado para servicios con alto volumen de consultas de código.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que los ficheros GGUF no fueron evaluados por separado y que las puntuaciones de la model card principal corresponden a la versión AWQ, no a estos pesos.
+| Benchmark | Qwen3.6-35B-A3B | Qwen3.8-35B-A3B | Qwen3.8-27B |
+|---|---|---|---|
+| Tasa de acierto en 317 problemas de prueba | 22,1 % | 54,9 % | 68,8 % |
+| Velocidad de generación (4 bits, relativa) | no disponible | 2,9x respecto a Qwen3.8-27B | 1x (referencia) |
+
+Los datos de la tabla provienen de la model card del modelo principal. La model card advierte que los archivos GGUF no se evaluaron por separado y que las puntuaciones corresponden a la versión AWQ. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_K_M requiere aproximadamente 21,2 GB de pesos más overhead de contexto KV; Q8_0 requiere aproximadamente 36,9 GB de pesos.
-- GPU recomendadas: para Q4_K_M, RTX 3090 o RTX 4090 (24 GB) con contexto moderado; para Q8_0, A100 40 GB, A100 80 GB o H100.
-- GPU de consumo: Q4_K_M cabe en RTX 3090/4090 de 24 GB; en GPUs de 16 GB o menos sería necesario reducir contexto o usar cuantizaciones menores no publicadas en este repo.
-- Opciones de despliegue: llama.cpp (`llama-server`), Ollama (con Modelfile que use el renderer/parser `qwen3.5`), LM Studio (búsqueda por `EdwinS9/Qwen3.8-35B-A3B-GGUF`).
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Configuración recomendada de inferencia: thinking on, temperature 1.0, top_p 0.95, top_k 20, min_p 0, al menos 16k tokens nuevos de margen.
+- VRAM estimada para inferencia: Q4_K_M requiere aproximadamente 21,2 GB de pesos, más overhead de contexto; Q8_0 requiere aproximadamente 36,9 GB.
+- GPU recomendadas: para Q4_K_M, una RTX 4090 (24 GB) o A100/H100 son suficientes; para Q8_0 se recomienda A100 40 GB, H100 o GPUs con al menos 40 GB de VRAM.
+- Cabe en GPU de consumo: sí, la cuantización Q4_K_M cabe en una RTX 4090 (24 GB) y en GPUs con 24 GB o más. La Q8_0 no cabe en GPUs de consumo habituales de 24 GB.
+- Opciones de despliegue: llama.cpp (llama-server), Ollama (requiere Modelfile con renderer y parser qwen3.5), LM Studio.
+- Latencia y throughput: la model card indica que la velocidad de generación en 4 bits es 2,9 veces superior a la de Qwen3.8-27B, pero no se proporcionan valores absolutos de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros totales | Parámetros activos | Contexto | Tasa de acierto (317 problemas) | Licencia | Formato |
 |---|---|---|---|---|---|---|
-| Qwen3.8-35B-A3B-GGUF (este) | 34,7 B | ≈3 B | 32k (config. recomendada) | Apache-2.0 | GGUF | Fine-tune de código destilado de Qwen3.8-27B; sin benchmarks propios |
-| Qwen3.6-35B-A3B (modelo base) | 34,7 B | ≈3 B | no disponible | Apache-2.0 (según el autor) | bf16/AWQ | Modelo original sin el ajuste de código |
-| Qwen3.8-27B (modelo profesor) | 27 B (según nombre) | no disponible (probablemente denso) | no disponible | Apache-2.0 (según el autor) | no disponible | Fuente de las respuestas de destilación |
+| Qwen3.8-35B-A3B (este) | 34,66B | ~3B | 32.768 | 54,9 % | Apache-2.0 | GGUF |
+| Qwen3.6-35B-A3B | no disponible | ~3B | no disponible | 22,1 % | Apache-2.0 | no disponible |
+| Qwen3.8-27B | 27B (denso) | 27B | no disponible | 68,8 % | Apache-2.0 | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La comparativa se limita a los modelos mencionados en la información proporcionada. Qwen3.8-27B obtiene una tasa de acierto superior (68,8 %) pero es un modelo denso con mayor coste computacional por token y menor velocidad de generación (2,9 veces más lento en 4 bits según la model card). Qwen3.6-35B-A3B es el modelo base del ajuste fino y obtiene una tasa de acierto muy inferior (22,1 %).
 
 ## Limitaciones y advertencias
 
-- Los ficheros GGUF no han sido evaluados de forma independiente; las métricas de la model card principal corresponden a la versión AWQ y no son extrapolables directamente.
-- El proyector de visión no está incluido: el modelo es solo de texto en esta distribución.
-- No hay información sobre sesgos, datos de entrenamiento ni composición del corpus, lo que dificulta evaluar riesgos de alucinación o sesgo.
-- Idiomas soportados no documentados; el comportamiento multilingüe es incierto.
-- Tool calling y capacidades de agente no están documentadas explícitamente.
-- El uso con Ollama requiere un Modelfile con renderer/parser `qwen3.5`; un `ollama run hf.co/...` directo no configura la plantilla de chat correctamente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el autor es un particular (EdwinS9), no el equipo oficial de Qwen: la procedencia y el mantenimiento a largo plazo no están garantizados.
-- Licencia Apache-2.0 permite uso comercial, pero al ser un fine-tune derivado conviene verificar las condiciones del modelo base y del modelo profesor.
+- Los archivos GGUF no se evaluaron por separado; las puntuaciones reportadas corresponden a la versión AWQ y pueden no reflejar exactamente el rendimiento de las cuantizaciones GGUF.
+- El modelo es solo texto: no incluye el proyector de visión, por lo que no puede procesar imágenes.
+- No se dispone de información sobre sesgos conocidos, riesgo de alucinación ni limitaciones idiomáticas específicas.
+- El uso de Ollama requiere un Modelfile con renderer y parser qwen3.5; un `ollama run` directo no configura la plantilla de chat correctamente.
+- La configuración recomendada exige thinking on, temperatura 1.0, top_p 0.95, top_k 20, min_p 0 y espacio para al menos 16k tokens nuevos, lo que incrementa el consumo de contexto y memoria.
+- La licencia Apache-2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base y del modelo generador (Qwen3.8-27B) en sus respectivas model cards.
+- No hay información sobre el número de tokens de entrenamiento ni la composición del dataset, lo que limita la evaluación de posibles sesgos o contaminación de benchmarks.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/EdwinS9/Qwen3.8-35B-A3B-GGUF
-- Modelo base (fine-tune): https://huggingface.co/EdwinS9/Qwen3.8-35B-A3B
-- llama.cpp (herramienta de conversión, commit cd959bae9): https://github.com/ggml-org/llama.cpp
+- Modelo principal (bf16/AWQ): https://huggingface.co/EdwinS9/Qwen3.8-35B-A3B
+- Imagen de resultados: https://huggingface.co/EdwinS9/Qwen3.8-35B-A3B/resolve/main/assets/results.png
+- llama.cpp: https://github.com/ggml-org/llama.cpp
 - Ollama: https://ollama.com
 - LM Studio: https://lmstudio.ai

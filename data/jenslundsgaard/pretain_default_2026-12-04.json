@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "JensLundsgaard/pretain_default_2026-12-04",
+  "slug": "jenslundsgaard-pretain_default_2026-12-04",
+  "author": "JensLundsgaard",
+  "url": "https://huggingface.co/JensLundsgaard/pretain_default_2026-12-04",
+  "created_at": "2026-12-04T17:24:27.000Z",
+  "updated_at": "2026-12-04T17:41:18.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "model_hub_mixin",
+    "pytorch_model_hub_mixin",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 316354,
+  "parameters_human": "316354",
+  "storage_bytes": 2543808,
+  "storage_human": "3 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Bhojpuri Slow Motion Video CapCut Template - Editing4uu",
+      "url": "https://editing4uu.com/bhojpuri-slow-motion-video-capcut-template/",
+      "snippet": "Sep 24, 2026 · Pick your preferred template, hit “Use Template,” and upload your self-recorded clips. The app automatically syncs …Read more"
+    }
+  ]
+}

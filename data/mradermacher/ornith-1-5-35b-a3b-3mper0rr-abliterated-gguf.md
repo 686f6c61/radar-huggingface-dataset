@@ -2,117 +2,99 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B-3MPER0RR-abliterated-GGUF es un repositorio de cuantizaciones en formato GGUF publicado por mradermacher (nethype GmbH) a partir del modelo 3MPER0RR/Ornith-1.5-35B-A3B-3MPER0RR-abliterated. Se trata, por tanto, de un artefacto de compresión y distribución, no de un modelo entrenado desde cero: su aportación es empaquetar los pesos originales en una escala de cuantizaciones que va de Q2_K (13,0 GB) a Q8_0 (37,0 GB), además de dos ficheros mmproj para el proyector multimodal.
+Ornith-1.5-35B-A3B-3MPER0RR-abliterated-GGUF es la distribucion en formato GGUF del modelo Ornith-1.5-35B-A3B-3MPER0RR-abliterated, publicada por el cuantizador mradermacher. El modelo original, alojado bajo el identificador 3MPER0RR/Ornith-1.5-35B-A3B-3MPER0RR-abliterated, es un modelo de lenguaje de tipo Mixture of Experts (MoE) con aproximadamente 34.660 millones de parametros totales y alrededor de 3.000 millones de parametros activos por token (de ahi el sufijo A3B). El sufijo abliterated indica que se ha aplicado una tecnica de ablacion de direcciones de rechazo para reducir los comportamientos de negativa del modelo alineado original.
 
-El modelo base cuenta con 34.660.610.688 parámetros reales según los pesos en safetensors, lo que sitúa la cifra en torno a 34,66 mil millones. El sufijo A3B del nombre sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 3 mil millones de parámetros activos por token, aunque la model card del repositorio de cuantización no documenta la arquitectura ni confirma ese extremo. La metadata declara únicamente inglés como idioma, licencia MIT y compatibilidad con endpoints conversacionales.
+La relevancia de esta publicacion es practica: mradermacher ofrece una bateria completa de cuantizaciones estaticas en GGUF (desde Q2_K hasta Q8_0, incluyendo variantes IQ4_XS y K-quants de distinto tamano), lo que permite ejecutar un modelo MoE de 35B en hardware de consumo mediante llama.cpp y derivados. Ademas, el repositorio incluye ficheros mmproj, lo que sugiere capacidad multimodal (vision) en el modelo base, aunque la model card no lo documenta en detalle.
 
-Su relevancia práctica ahora mismo es la de facilitar la inferencia local de un modelo de ~35B en hardware de consumo: las cuantizaciones Q4_K_S (20,0 GB) y Q4_K_M (21,3 GB) permiten ejecutar el modelo en GPUs de 24 GB, y las variantes Q2_K y Q3_K en GPUs de 16 GB. El repositorio no incluye resultados de evaluación, ni descargas ni valoraciones en el momento de la consulta, y no se ha publicado información técnica adicional sobre el entrenamiento del modelo base.
+La licencia es MIT, lo que facilita el uso comercial y la redistribucion. El unico idioma declarado es el ingles. No se dispone de informacion sobre la longitud de contexto, la composicion del dataset de entrenamiento ni resultados de benchmarks en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el sufijo A3B del nombre sugiere MoE con ~3B activos, sin confirmar en la informacion proporcionada) |
-| Parametros totales | 34.660.610.688 (34,66 B) segun pesos safetensors del modelo base |
-| Parametros activos | no disponible (nombre sugiere ~3B, sin confirmar) |
+| Arquitectura | Mixture of Experts (MoE) tipo transformer, segun el sufijo A3B del nombre; detalles no disponibles |
+| Parametros totales | 34.660.610.688 (34,66 mil millones) |
+| Parametros activos | Aproximadamente 3 mil millones (inferido del sufijo A3B; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; IQ4_XS aparece en los metadatos del repositorio pero sin fichero listado en la tabla de cuantizaciones |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en Q8_0 y f16 |
 | Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | GGUF; incluye ademas ficheros mmproj-Q8_0 (0,7 GB) y mmproj-f16 (1,0 GB) para el proyector multimodal |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base original en safetensors |
 | Tamano del repositorio | 238,6 GB |
-| Modelo base | 3MPER0RR/Ornith-1.5-35B-A3B-3MPER0RR-abliterated |
-| Cuantizador | mradermacher |
+| Libreria declarada | transformers |
+| Pipeline | no disponible |
+| Descargas | 731 |
 | Fecha de creacion | 2026-09-17 |
-| Ultima actualizacion | 2026-09-17 |
+| Ultima actualizacion | 2026-12-03 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no documenta la arquitectura del modelo base: ni el tipo de transformer, ni si emplea atencion lineal, decodificacion especulativa o cualquier otra innovacion, ni la composicion del dataset de entrenamiento, el numero de tokens vistos o si hubo fases de RLHF o DPO. El unico indicio estructural es el sufijo A3B del nombre, que en la convencion habitual de nombres de modelos MoE indica parametros activos, en este caso del orden de 3 mil millones frente a los 34,66 mil millones totales. Se trata de una inferencia a partir del nombre, no de un dato confirmado por la model card.
+La informacion disponible solo permite confirmar que se trata de un modelo de arquitectura Mixture of Experts con 34,66 mil millones de parametros totales y, por el sufijo A3B, aproximadamente 3 mil millones de parametros activos por token. No se dispone de detalles sobre el numero de expertos, la estrategia de enrutamiento, la dimension de las capas, el numero de cabezas de atencion ni el tipo de atencion (completa, lineal o hibrida). Tampoco se documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO u otras tecnicas de alineacion.
 
-En cuanto al repositorio de cuantizaciones, mradermacher aplica cuantizaciones estaticas (quantize_version 2, output_tensor_quantised 1, convert_type hf) sobre los pesos originales. La propia model card indica que las cuantizaciones ponderadas o con imatrix no estaban disponibles en el momento de la publicacion y que el autor no tiene previsto generarlas salvo peticion en la seccion de discusiones. La presencia de ficheros mmproj descritos como "multi-modal supplement" apunta a que el modelo base incorpora un proyector multimodal, aunque la model card no detalla que modalidades cubre ni con que datos se entreno ese componente.
-
-El termino "abliterated" en el nombre del modelo base hace referencia a la tecnica de abliteration, que elimina direcciones de rechazo en el espacio de activaciones para reducir las negativas del modelo a peticiones que su alineamiento original bloquearia. Esta modificacion no se describe en detalle en la informacion proporcionada.
+El calificativo abliterated indica que el modelo original paso por un proceso de ablacion de la direccion de rechazo en el espacio de activaciones, una tecnica que elimina quirurgicamente la direccion que media en las respuestas de negativa, reduciendo la tendencia del modelo a declinar peticiones. Esta intervencion no reentrena los pesos de forma convencional, sino que modifica los pesos en las capas afectadas. El repositorio incluye ficheros mmproj (multi-modal projection) en Q8_0 y f16, lo que sugiere que el modelo base incorpora un codificador visual; sin embargo, la model card no describe esta capacidad ni su entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles: la metadata del repositorio incluye la etiqueta conversational y la compatibilidad con endpoints.
-- Ejecucion local en cuantizaciones de 2 a 8 bits: el repositorio cubre desde Q2_K hasta Q8_0, lo que permite ajustar el equilibrio entre calidad y memoria.
-- Soporte multimodal a traves de los ficheros mmproj: el repositorio incluye un proyector multimodal en Q8_0 y f16, aunque la model card no especifica si se trata de vision, audio u otra modalidad.
-- Comportamiento con rechazos reducidos: al derivar de una variante abliterated, el modelo tiende a no declinar peticiones que un modelo alineado convencionalmente rechazaria.
-- Inferencia eficiente si se confirma la arquitectura MoE: con unos 3B de parametros activos por token, el coste de computo por token seria muy inferior al de un modelo denso de 34,66B.
-- Tool calling, function calling, agentes, modo thinking, razonamiento multi-paso y capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en ingles, segun la etiqueta conversational del repositorio.
+- Razonamiento y generacion de codigo: capacidad esperable en un modelo de esta familia, aunque no confirmada por benchmarks publicados en la informacion disponible.
+- Capacidad multimodal probable (vision) por la presencia de ficheros mmproj, no documentada en la model card.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
+- Modo thinking explicito: no documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional autoalojado en ingles: el modelo puede desplegarse con llama.cpp u Ollama en una GPU de 24 GB usando Q4_K_M (21,3 GB) para mantener conversaciones multi-turno sin enviar datos a APIs externas.
-- Generacion de texto creativo y role-play sin restricciones de rechazo: la naturaleza abliterated del modelo base lo hace adecuado para ficcion, personajes o narrativa donde los modelos alineados suelen declinar peticiones.
-- Procesamiento por lotes de texto en servidores con GPU de 16 GB: la cuantizacion Q2_K (13,0 GB) o Q3_K_S (15,3 GB) permite ejecutar el modelo en tarjetas de gama media-alta para tareas de resumen, reescritura o clasificacion a gran escala.
-- Experimentacion con tecnicas de abliteration: el repositorio sirve como material de partida para investigar como la eliminacion de direcciones de rechazo afecta a la calidad del texto en distintas cuantizaciones.
-- Base para fine-tuning o destilacion: los pesos del modelo base subyacente pueden servir como punto de partida para adaptaciones con LoRA, aunque el repositorio GGUF no es el formato adecuado para entrenar.
-- Pruebas de pipelines multimodales en local: los ficheros mmproj permiten experimentar con el proyector multimodal del modelo en entornos llama.cpp, siempre que el modelo base lo soporte.
-- Evaluacion comparativa de cuantizaciones: al ofrecer once variantes de cuantizacion del mismo modelo, resulta util para medir el impacto de la compresion en la perplejidad y la coherencia con hardware limitado.
-- Despliegue en endpoints compatibles: la etiqueta endpoints_compatible sugiere su uso en infraestructuras que consumen modelos servidos por API, aunque no hay datos sobre latencia ni throughput.
+- Asistentes conversacionales en ingles: el modelo puede mantener dialogos multi-turno con un coste de inferencia reducido gracias a sus aproximadamente 3 mil millones de parametros activos, lo que lo hace viable en entornos con presupuesto de computo limitado.
+- Generacion de codigo en pipelines de desarrollo: con cuantizaciones Q4_K_M o Q5_K_M (20-25 GB) puede desplegarse en estaciones de trabajo con GPU de 24 GB y usarse para autocompletado y generacion de tests.
+- Prototipado de agentes con tool calling: si el modelo base soporta function calling (no confirmado), las cuantizaciones Q8_0 permiten iterar rapidamente en local antes de pasar a produccion.
+- Analisis de documentos e imagenes: la presencia de ficheros mmproj sugiere que puede procesar entradas visuales junto a texto, util para extraccion de informacion de capturas o diagramas en flujos internos.
+- Experimentacion en investigacion sobre alineacion: la variante abliterated permite estudiar el comportamiento del modelo sin las capas de rechazo, comparandolo con el modelo original para analizar sesgos y mecanismos de negativa.
+- Despliegue en hardware de consumo: las cuantizaciones Q2_K (13 GB) y Q3_K_S (15,3 GB) caben en GPU de 16 GB o en configuraciones CPU+GPU, permitiendo ejecutar un MoE de 35B en equipos de gama alta domestica.
+- Generacion de contenido creativo sin restricciones de rechazo: util en entornos editoriales o de ficcion donde las negativas del modelo alineado resultan un obstaculo, siempre con revision humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Ni la model card del repositorio de cuantizaciones ni los metadatos de Hugging Face incluyen resultados de MMLU, HumanEval, GSM8K, MT-Bench ni de ningun otro conjunto de evaluacion, ni para los pesos originales ni para las distintas cuantizaciones. Tampoco hay mediciones de perplejidad por nivel de cuantizacion mas alla de la referencia generica al grafico comparativo de ikawrakow.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las siguientes estimaciones de VRAM se derivan del tamano de fichero de cada cuantizacion; hay que anadir entre 1 y 4 GB adicionales para la cache KV y el contexto, cantidad que depende de la longitud de contexto efectiva (no documentada).
-
-| Cuantizacion | Tamano del fichero | VRAM estimada en inferencia |
-|---|---|---|
-| Q2_K | 13,0 GB | ~14-16 GB |
-| Q3_K_S | 15,3 GB | ~16-18 GB |
-| Q3_K_M | 16,9 GB | ~18-20 GB |
-| Q3_K_L | 18,2 GB | ~19-21 GB |
-| Q4_K_S | 20,0 GB | ~21-23 GB |
-| Q4_K_M | 21,3 GB | ~22-24 GB |
-| Q5_K_S | 24,1 GB | ~25-28 GB |
-| Q5_K_M | 24,8 GB | ~26-28 GB |
-| Q6_K | 28,6 GB | ~30-32 GB |
-| Q8_0 | 37,0 GB | ~38-42 GB |
-| mmproj-Q8_0 | 0,7 GB | se suma al total si se usa el modo multimodal |
-| mmproj-f16 | 1,0 GB | se suma al total si se usa el modo multimodal |
-
-- GPU de gama de consumo compatibles: RTX 4090, RTX 3090 y RTX 4080 con Q4_K_M o inferior; RTX 4080 de 16 GB, RTX 4070 Ti Super o RTX 4060 Ti de 16 GB con Q2_K o Q3_K_S; tarjetas de 12 GB quedan fuera de todas las variantes salvo offloading parcial a RAM.
-- GPU profesionales: A100 40 GB, A100 80 GB, H100 80 GB y L40S 48 GB admiten Q8_0 sin offloading; una A100 40 GB cubre hasta Q6_K con holgura.
-- Si el modelo es realmente MoE con ~3B activos, el offloading de expertos a RAM del sistema con llama.cpp penalizaria mucho menos el throughput que en un modelo denso equivalente, lo que permitiria ejecutar Q4_K_M en GPUs de 12-16 GB con parte de los expertos en CPU.
-- Opciones de despliegue para GGUF: llama.cpp, Ollama, LM Studio, koboldcpp, llama-cpp-python y servidores compatibles con el formato. Para los pesos originales en safetensors habria que recurrir a vLLM, TGI o transformers, aunque esos formatos no se incluyen en este repositorio.
-- Latencia y throughput: no disponible. No hay mediciones publicadas de tokens por segundo para ninguna de las cuantizaciones ni para ningun hardware concreto.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~13 GB; Q3_K_S ~15,3 GB; Q3_K_M ~16,9 GB; Q3_K_L ~18,2 GB; IQ4_XS ~19 GB; Q4_K_S ~20 GB; Q4_K_M ~21,3 GB; Q5_K_S ~24,1 GB; Q5_K_M ~24,8 GB; Q6_K ~28,6 GB; Q8_0 ~37 GB. A estas cifras hay que sumar el espacio para el contexto KV cache, que crece con la longitud de contexto configurada.
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_S; RTX 3090 (24 GB) para las mismas cuantizaciones; A100 40 GB o H100 para Q8_0 y contextos largos; GPU de 16 GB (RTX 4080, 4060 Ti 16 GB) para Q2_K y Q3_K_S.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con Q4_K_M y en GPU de 16 GB con Q2_K/Q3_K_S. Las cuantizaciones Q6_K y Q8_0 requieren 32-40 GB de VRAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-inference (etiqueta declarada) y servidores compatibles con la API de OpenAI (endpoints_compatible). Para el modelo original en safetensors, vLLM y transformers.
+- Latencia y throughput estimados: no disponibles. Al ser un MoE con aproximadamente 3 mil millones de parametros activos, el coste por token deberia ser notablemente inferior al de un modelo denso de 35B, pero no hay mediciones publicadas en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye ningun modelo comparable con datos verificables de parametros, contexto, rendimiento o licencia que permita establecer una comparacion rigurosa. La unica referencia interna es el propio modelo base 3MPER0RR/Ornith-1.5-35B-A3B-3MPER0RR-abliterated, del que este repositorio es una reedicion cuantizada:
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| mradermacher/Ornith-1.5-35B-A3B-3MPER0RR-abliterated-GGUF | 34,66 B | no disponible | GGUF | MIT | 11 cuantizaciones estaticas, 238,6 GB de repositorio, 0 descargas |
-| 3MPER0RR/Ornith-1.5-35B-A3B-3MPER0RR-abliterated | 34,66 B | no disponible | no disponible | no disponible | Modelo base del que derivan las cuantizaciones |
+| Ornith-1.5-35B-A3B-3MPER0RR-abliterated (este) | 34,66 mil millones | ~3 mil millones (inferido) | no disponible | MIT | GGUF, safetensors |
+| Modelo denso de 32B (referencia generica) | 32 mil millones | 32 mil millones | no disponible | variable | GGUF, safetensors |
+| MoE de ~30B con ~3B activos (referencia generica) | ~30 mil millones | ~3 mil millones | no disponible | variable | GGUF, safetensors |
+
+No se dispone de datos de benchmarks ni de una comparativa verificada con modelos concretos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: la eliminacion de direcciones de rechazo reduce las barreras de seguridad del alineamiento original, por lo que puede generar contenido danino, ofensivo o ilegal ante peticiones que un modelo alineado rechazaria. No es recomendable exponerlo directamente a usuarios finales sin filtros adicionales.
-- Solo ingles: la metadata declara unicamente el idioma en, sin evidencia de capacidades multilingues. En castellano el rendimiento es probablemente pobre aunque no hay mediciones que lo confirmen.
-- Riesgo de alucinacion: no hay datos de evaluacion de fidelidad, por lo que no puede asumirse precision factual en tareas de recuperacion o resumen.
-- Ausencia total de benchmarks: no se han publicado resultados que permitan validar la calidad del modelo base ni cuantificar la degradacion introducida por cada nivel de cuantizacion.
-- Cuantizaciones pequenas: Q2_K (13,0 GB) y Q3_K_M (16,9 GB) tendran una perdida de calidad notable; la propia model card marca Q3_K_M como "lower quality". Para produccion conviene Q4_K_M o superior.
-- Contexto no documentado: se desconoce la longitud de contexto soportada, lo que impide dimensionar la cache KV y planificar casos de uso con entradas largas.
-- Arquitectura no confirmada: la hipotesis de MoE con ~3B activos procede del nombre del modelo y no de documentacion tecnica.
-- Ficheros multimodales sin documentar: el repositorio incluye mmproj, pero no se especifica que modalidad cubre ni como activarla correctamente.
-- Licencia: la metadata del repositorio de cuantizaciones declara MIT, pero la licencia del modelo base no aparece en la informacion proporcionada. Conviene verificarla antes de un uso comercial, ya que las condiciones del modelo original podrian imponer restricciones adicionales.
-- Repositorio sin traccion: 0 descargas y 0 valoraciones en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- Fechas de creacion y actualizacion de 2026, poco habituales en el catalogo de Hugging Face; conviene confirmar la vigencia de los ficheros antes de integrarlos en un pipeline.
+- La variante abliterated elimina total o parcialmente los mecanismos de rechazo del modelo alineado, lo que incrementa el riesgo de generar contenido danino, sesgado o inapropiado sin advertencia. No es recomendable su uso directo en aplicaciones orientadas al publico sin filtros adicionales.
+- Riesgo de alucinacion: no hay datos publicados sobre tasas de factualidad ni sobre evaluaciones de veracidad en la informacion disponible.
+- Idioma: solo se declara soporte de ingles. El rendimiento en castellano u otros idiomas no esta documentado y probablemente sea deficiente.
+- Longitud de contexto desconocida: no se puede planificar su uso en tareas de contexto largo sin verificar experimentalmente el limite efectivo.
+- Capacidad multimodal no documentada: los ficheros mmproj sugieren vision, pero la model card no describe su funcionamiento ni su calidad.
+- Licencia MIT: permite uso comercial y modificacion, pero el autor del modelo original no ofrece garantias. La responsabilidad legal por el contenido generado recae en el desplegador.
+- El repositorio ocupa 238,6 GB por incluir todas las cuantizaciones; conviene descargar unicamente el fichero necesario.
+- No se documenta el proceso de cuantizacion mas alla de la lista de tipos; las cuantizaciones IQ y K-quants de baja calidad (Q2_K, Q3_K_M) pueden degradar notablemente el rendimiento.
+- Ausencia de benchmarks y de model card detallada del modelo original: la evaluacion previa a produccion debe hacerse de forma empirica.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Ornith-1.5-35B-A3B-3MPER0RR-abliterated-GGUF
-- Modelo base: https://huggingface.co/3MPER0RR/Ornith-1.5-35B-A3B-3MPER0RR-abliterated
-- Pagina de resumen y descargas del cuantizador: https://hf.tst.eu/model#Ornith-1.5-35B-A3B-3MPER0RR-abliterated-GGUF
-- Peticiones de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Grafico comparativo de perplejidad por tipo de cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- README de referencia sobre uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Modelo base original: https://huggingface.co/3MPER0RR/Ornith-1.5-35B-A3B-3MPER0RR-abliterated
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Ornith-1.5-35B-A3B-3MPER0RR-abliterated-i1-GGUF
+- Pagina de resumen del cuantizador: https://hf.tst.eu/model#Ornith-1.5-35B-A3B-3MPER0RR-abliterated-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
 - Empresa del cuantizador: https://www.nethype.de/

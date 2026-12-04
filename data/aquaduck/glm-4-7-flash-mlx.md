@@ -2,104 +2,89 @@
 
 ## Resumen
 
-`aquaduck/GLM-4.7-Flash-MLX` es una redistribucion en formato MLX del modelo GLM-4.7-Flash de Z.ai, publicada por Aquaduck. No se trata de un entrenamiento ni de un afinado: el repositorio aloja una copia completa en 4 bits (MLX) del modelo base y, ademas, dos paquetes de capas intermedias pensados para carga por etapas en la aplicacion de escritorio Aquaduck (formato `mlx-package-v1`). El modelo base declara 31.200 millones de parametros, 47 capas, atencion con 20 cabezas Q y 20 cabezas KV (GQA) y una dimension oculta de 2048.
+GLM-4.7-Flash-MLX es una distribucion del modelo GLM-4.7-Flash de Z.ai, empaquetado en formato MLX con cuantizacion 4-bit por aquaduck. El modelo base es un transformer causal de aproximadamente 31.200 millones de parametros (29.943.393.920 segun los safetensors), con 47 capas, atencion GQA (20 cabezas de consulta y 20 de clave-valor) y una dimension oculta de 2048. Su contexto nativo es de 202.752 tokens, lo que lo situa en la gama de modelos con ventana extendida para tareas de documentacion larga y agentes.
 
-El interes practico de esta ficha esta en dos puntos. Primero, es una via sencilla para ejecutar un modelo de ~31B en 4 bits sobre Apple Silicon mediante `mlx-lm`, con un unico archivo de pesos de aproximadamente 16,85 GB. Segundo, introduce un esquema de particionado por capas (corte en la capa 24) que permite repartir la carga entre dos etapas o nodos, algo poco habitual en repositorios de cuantizacion.
+La relevancia de este repositorio concreto no esta en los pesos (que provienen del modelo base de Z.ai) sino en el empaquetado: ofrece el modelo completo en MLX 4-bit compatible con mlx-lm y, ademas, shards de capas por punto medio (capas 0-23 y 24-46) pensados para carga por etapas o en multiples nodos dentro de la plataforma Aquaduck Arc. Es una opcion practica para ejecucion local en hardware Apple Silicon, donde MLX aprovecha la memoria unificada y los aceleradores NEON/GPU del chip.
 
-La ventana de contexto nativa declarada es de 202.752 tokens, lo que situa al modelo en el rango de contexto largo. La licencia es MIT, heredada del modelo base, lo que facilita el uso comercial. Conviene senalar que este repositorio concreto tiene un proposito de empaquetado y alojamiento: no aporta evaluaciones propias ni mejoras de calidad sobre el original, y la cuantizacion a 4 bits puede degradar el rendimiento respecto a las versiones en mayor precision.
+La licencia es MIT, heredada del modelo base, lo que facilita su uso comercial. El repositorio acumula 393 descargas y no tiene likes, y su publicacion se orienta a la integracion con la aplicacion de escritorio de Aquaduck, aunque el fichero completo puede cargarse manualmente con mlx-lm.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GLM-4.7-Flash (transformer causal; la etiqueta del repositorio, `glm4_moe_lite`, apunta a una variante MoE del linaje GLM-4, aunque la model card no detalla el enrutado) |
-| Parametros totales | 31,2 B |
-| Parametros activos | no disponible |
-| Longitud de contexto | 202.752 tokens (nativa) |
-| Tipos de cuantizacion | 4 bits (MLX); no se ofrecen otras precisiones en este repositorio |
-| Idiomas soportados | Multilingue segun la model card (mismo conjunto que el modelo base); listado concreto de idiomas: no disponible |
+| Arquitectura | Transformer causal GLM-4.7-Flash (GQA, 20 cabezas Q / 20 KV, 47 capas, hidden dim 2048) |
+| Parametros totales | 29.943.393.920 (~31,2B segun model card) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 202.752 tokens (nativo) |
+| Tipos de cuantizacion | 4-bit (MLX) |
+| Idiomas soportados | multilingue (mismos que el modelo base; lista concreta no disponible) |
 | Licencia | MIT |
-| Formato de pesos | `safetensors` en formato MLX; un archivo completo (`model-00001-of-00004.safetensors`) y dos shards por capas (`layers-0-24/`, `layers-24-47/`) |
-| Capas | 47 |
-| Cabezas de atencion | 20 Q / 20 KV (GQA declarado) |
-| Dimension oculta | 2048 |
-| Punto de corte de shards | Capa 24 (indices de fin exclusivos, maximo 2 etapas) |
-| Tamano del repositorio | 33,9 GB |
-| Libreria | `mlx` (compatible con `mlx-lm` para el archivo completo) |
-| Pipeline | `text-generation` |
+| Formato de pesos | safetensors (MLX, mlx-package-v1); shards por capas |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde al modelo GLM-4.7-Flash de Z.ai: un transformer causal de 47 capas con dimension oculta 2048 y atencion con 20 cabezas de consulta y 20 cabezas de clave/valor. La etiqueta de tipo de modelo del repositorio (`glm4_moe_lite`) sugiere una variante de mezcla de expertos dentro del linaje GLM-4, pero la model card no especifica numero de expertos, parametros activos por token ni politica de enrutado, por lo que esos datos no estan disponibles. La model card tambien menciona un modo de pensamiento (thinking) y un modo instruct, documentados en el modelo base.
+El modelo base GLM-4.7-Flash es un transformer causal con atencion de consultas agrupadas (GQA) de 20 cabezas de consulta y 20 de clave-valor, 47 capas y dimension oculta de 2048. El repositorio no aporta detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO; esos datos corresponden a la model card del modelo base de Z.ai, no incluida en la informacion disponible. La etiqueta `glm4_moe_lite` sugiere una variante ligera de la familia GLM-4 con componentes tipo MoE, pero la model card no confirma parametros activos ni el esquema de expertos.
 
-En cuanto al entrenamiento, este repositorio no contiene ningun proceso de entrenamiento ni de re-cuantizacion: los pesos proceden de Z.ai, la cuantizacion a 4 bits en MLX proviene del repositorio base de Z.ai y Aquaduck unicamente aloja esa cuantizacion y, opcionalmente, la empaqueta en dos shards de capas contiguas. Por tanto, no hay informacion disponible sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni innovaciones de decodificacion. La innovacion diferencial de este repositorio es exclusivamente de empaquetado: el corte en la capa 24 permite una carga escalonada o repartida entre dos nodos, sin alterar los pesos mas alla de la organizacion en archivos.
+La innovacion de este repositorio es el empaquetado: cuantizacion 4-bit realizada con mlx-lm y division en dos etapas en la capa 24 (maxStages: 2), con ficheros `layers-0-24` y `layers-24-47` que usan indices de fin exclusivos. Los shards no son una nueva cuantizacion ni un fine-tune: son cortes contiguos del modelo completo 4-bit. El fichero `model-00001-of-00004.safetensors` (~16,85 GB) es el modelo completo listo para mlx-lm; los shards (~8,45 GB y ~8,58 GB) solo sirven para carga por etapas en Aquaduck/Arc.
 
 ## Capacidades
 
-- Generacion de texto conversacional, con plantilla de chat propia del modelo base (modos thinking e instruct).
-- Razonamiento multi-paso segun el modo de pensamiento documentado en el modelo base (el detalle de rendimiento no esta disponible en este repositorio).
-- Generacion de codigo: capacidad heredada del modelo base; no hay evaluaciones publicadas en este repositorio.
-- Capacidades multilingues declaradas de forma generica ("multilingual, same as base"), sin listado de idiomas.
-- Manejo de contexto largo: hasta 202.752 tokens nativos, adecuado para documentos extensos y conversaciones de muchos turnos.
-- Integracion con el ecosistema MLX (`mlx-lm`) para inferencia local en Apple Silicon.
-- Carga por etapas mediante shards de capas para despliegues repartidos (exclusivo del entorno Aquaduck/Arc; no es un modelo completo por si solo).
-- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible en la informacion proporcionada (el pipeline declarado es unicamente `text-generation`).
+- Generacion de texto conversacional en modo chat, con plantilla de chat del modelo base (incluye modos thinking e instruct).
+- Razonamiento multi-paso y modos de pensamiento segun la documentacion del modelo base.
+- Generacion de codigo y matematicas: capacidades heredadas del modelo base, sin evaluaciones propias en este repositorio.
+- Soporte multilingue (idiomas concretos no disponibles en la informacion proporcionada).
+- Contexto largo de 202.752 tokens para documentos extensos y conversaciones multi-turno.
+- Carga por etapas y en multiples nodos mediante shards de capas (solo en el ecosistema Aquaduck Arc).
+- Tool calling y function calling: no confirmado en la informacion disponible; depende de la model card del modelo base.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: cargar `model-00001-of-00004.safetensors` con `mlx-lm` para disponer de un modelo de 31,2 B en 4 bits (unos 16,85 GB) sin depender de GPUs NVIDIA ni de servicios en la nube. Es el escenario principal del repositorio.
-- Asistentes conversacionales de contexto largo: con 202.752 tokens de ventana se pueden mantener hilos de conversacion muy extensos o adjuntar documentacion tecnica completa sin trocear, usando la plantilla de chat del modelo base.
-- Analisis de documentacion extensa: resumen, extraccion de datos y respuesta a preguntas sobre contratos, informes o bases de codigo que excedan los contextos tipicos de 8K-32K tokens.
-- Procesamiento por lotes en local para prototipado: generar borradores, clasificaciones o reformulaciones sobre un equipo de sobremesa Apple, evitando costes por token de API durante fases de experimentacion.
-- Despliegue por etapas en dos nodos: usar los shards `layers-0-24` y `layers-24-47` para repartir la carga entre dos maquinas en el flujo de Aquaduck Arc, util cuando la memoria unificada de un solo equipo es insuficiente.
-- Evaluacion comparativa de cuantizaciones: emplear esta version 4 bits frente a releases en mayor precision del modelo base para medir la degradacion introducida por la cuantizacion en tareas concretas del propio flujo de trabajo.
-- Investigacion sobre empaquetado de pesos: el esquema de corte por capas con indices de fin exclusivos sirve como referencia para experimentos de carga escalonada o paralelismo por capas en MLX.
+- Asistente conversacional local en Mac: cargar `model-00001-of-00004.safetensors` con mlx-lm en un equipo Apple Silicon para un chatbot de escritorio con contexto de hasta 202.752 tokens, aprovechando la memoria unificada.
+- Analisis de documentacion extensa: resumir o extraer informacion de contratos, manuales o bases de codigo que superan los 100.000 tokens en una sola pasada, gracias a la ventana nativa del modelo.
+- Generacion de codigo en entornos locales: usar el modelo en modo instruct dentro de un editor o CLI en macOS, sin depender de servicios en la nube, con la licencia MIT para uso interno y comercial.
+- Prototipado de agentes multi-paso: emplear el modo thinking del modelo base para tareas de planificacion y razonamiento encadenado en un pipeline local.
+- Despliegue por etapas en infraestructura Aquaduck: distribuir los shards `layers-0-24` y `layers-24-47` entre dos nodos o etapas de carga para reducir el pico de memoria por dispositivo.
+- Evaluacion comparativa de cuantizaciones: usar el 4-bit MLX como referencia para medir la degradacion de calidad frente a precisiones mayores del modelo base en tareas de generacion y razonamiento.
+- Traduccion y procesamiento multilingue: tareas de traduccion o reescritura en varios idiomas, sujetas a la lista real de idiomas del modelo base (no disponible aqui).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no hay evaluaciones separadas para esta cuantizacion MLX ni para los shards, y remite a la documentacion de `zai-org/GLM-4.7-Flash`. La busqueda web realizada no devolvio resultados tecnicos relevantes sobre el modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no hay evaluaciones separadas para el MLX alojado ni para los shards, y remite a la model card de zai-org/GLM-4.7-Flash.
 
 ## Requisitos de hardware
 
-- Naturaleza del formato: MLX es un framework orientado a Apple Silicon, por lo que este repositorio esta pensado para Macs con chip de la serie M y memoria unificada, no para GPUs NVIDIA con CUDA.
-- Memoria para los pesos: el archivo completo ocupa aproximadamente 16,85 GB, por lo que se necesita al menos ese espacio libre disponible para el modelo.
-- Memoria total recomendada: no disponible de forma oficial. Como estimacion basada en el tamano del archivo, cabe esperar que un Mac con 32 GB de memoria unificada o superior sea el punto de partida razonable, quedando 24 GB y menos muy justos una vez anadida la cache KV.
-- Cache KV: con 47 capas y una ventana de 202.752 tokens, la cache KV puede ser muy voluminosa en contextos largos. No se ha publicado ninguna cifra de consumo por token; debe medirse empiricamente para cada caso.
-- GPUs NVIDIA (A100, H100, RTX 4090): no aplicables directamente con `mlx-lm`. Para estos aceleradores habria que acudir a la cuantizacion original u otras conversiones del modelo base, no a este repositorio.
-- Shards: `layers-0-24` (~8,45 GB) y `layers-24-47` (~8,58 GB) no funcionan como modelos completos en `mlx-lm` estandar; requieren el cargador por etapas de Aquaduck Arc.
-- Opciones de despliegue: `mlx-lm` para el archivo completo; aplicacion de escritorio Aquaduck para la asignacion y descarga automatica; vLLM, TGI, llama.cpp u Ollama no son compatibles con estos pesos MLX sin conversion previa.
-- Latencia y throughput: no disponible. No se han publicado mediciones de tokens por segundo para esta cuantizacion.
+- VRAM/memoria estimada: el fichero completo 4-bit ocupa ~16,85 GB; se recomienda al menos 20-24 GB de memoria unificada para margen de contexto y cache KV.
+- Los shards reducen el pico por etapa a ~8,45 GB y ~8,58 GB, pero no son modelos completos ejecutables de forma independiente con mlx-lm estandar.
+- GPU recomendadas: Apple Silicon con memoria unificada amplia (familias M-series Pro/Max/Ultra); no se documenta soporte para A100, H100 ni RTX 4090, ya que MLX esta orientado a hardware Apple.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con suficiente memoria unificada; no aplica a GPU NVIDIA de consumo en este formato.
+- Opciones de despliegue: mlx-lm para el fichero completo; aplicacion de escritorio Aquaduck para carga automatica y por etapas. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de mediciones comparativas en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas de la misma categoria. Como referencia estructural dentro del propio linaje:
-
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `aquaduck/GLM-4.7-Flash-MLX` (este repositorio) | 31,2 B | 202.752 tokens | 4 bits MLX + shards por capas | MIT | Hugging Face, 33,9 GB |
-| `zai-org/GLM-4.7-Flash` (base) | 31,2 B | 202.752 tokens | no disponible (precision original) | MIT | Hugging Face |
-| Otras alternativas de ~30 B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| GLM-4.7-Flash-MLX (este repo) | ~31,2B | 202.752 | 4-bit MLX | MIT | Hugging Face, app Aquaduck |
+| GLM-4.7-Flash (base, zai-org) | ~31,2B | 202.752 | original (mayor precision) | MIT | Hugging Face |
+| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks ni de modelos comparables concretos en la informacion proporcionada; la unica comparacion fiable es con el modelo base, del que este repositorio hereda capacidades y licencia pero introduce cuantizacion 4-bit y empaquetado por capas.
 
 ## Limitaciones y advertencias
 
-- Sesgos: la model card declara que el modelo presenta "las mismas capacidades, sesgos y riesgos" que el modelo base. No se ha publicado ningun analisis de sesgos especifico para esta version.
-- Alucinacion: no hay evaluaciones de fidelidad ni de tasas de alucinacion para esta cuantizacion. Al ser un modelo de proposito general, debe validarse en dominios criticos.
-- Degradacion por cuantizacion: el paso a 4 bits puede reducir la calidad respecto a las versiones de mayor precision del modelo base. No se han publicado mediciones del impacto.
-- Idiomas: la model card solo indica "multilingue, igual que el base", sin listado de idiomas ni evaluaciones por idioma. El soporte real del castellano no esta verificado.
-- Shards no autonomos: los directorios `layers-0-24` y `layers-24-47` no son modelos completos y no funcionan con `mlx-lm` estandar. Tratarlos como tales es un uso fuera de alcance declarado.
-- Plantilla de chat obligatoria: debe usarse la plantilla del modelo base, incluidos los modos thinking e instruct. Otras plantillas producirán resultados incorrectos.
-- Compatibilidad restringida: los pesos en MLX no son directamente utilizables en vLLM, TGI, llama.cpp, Ollama ni en GPUs CUDA sin una conversion adicional.
-- Estado del repositorio: cero descargas y cero likes en el momento de la consulta, con una fecha de creacion y actualizacion muy proximas entre si, lo que indica un artefacto recien publicado y sin validacion comunitaria.
-- Licencia: MIT, heredada del modelo base, lo que permite uso comercial; conviene revisar igualmente las condiciones y directrices del modelo original de Z.ai antes de un despliegue en produccion.
-- Fechas: el repositorio figura creado el 19 de septiembre de 2026, una fecha posterior a los modelos GLM-4 publicados hasta ahora; se recomienda verificar la vigencia y procedencia de los artefactos antes de integrarlos.
+- La cuantizacion 4-bit puede degradar la calidad respecto a las versiones de mayor precision del modelo base.
+- Los shards `layers-*-*/model.safetensors` no son modelos completos: no funcionan como drop-in en mlx-lm estandar y solo sirven para carga por etapas en Aquaduck/Arc.
+- Es obligatorio usar la plantilla de chat del modelo base (incluidos los modos thinking e instruct); otros formatos no funcionaran correctamente.
+- Sesgos y riesgos de alucinacion: los mismos que el modelo base de Z.ai, no documentados en este repositorio.
+- Idiomas concretos no disponibles; el soporte multilingue se hereda del modelo base sin lista verificada.
+- Licencia MIT permite uso comercial, pero se recomienda revisar la model card del modelo base por si incluye orientaciones adicionales de uso.
+- No hay evaluaciones propias del MLX ni de los shards; el rendimiento real en tareas concretas debe validarse por el usuario.
+- El repositorio esta pensado para la aplicacion de escritorio Aquaduck; la carga manual requiere conocer mlx-lm y el formato de pesos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/aquaduck/GLM-4.7-Flash-MLX
-- Modelo base y fuente de la cuantizacion: https://huggingface.co/zai-org/GLM-4.7-Flash
-- Cuantizacion MLX de origen: https://huggingface.co/zai-org/GLM-4.7-Flash
-- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm
-- Perfil del responsable del alojamiento: https://huggingface.co/aquaduck
-- Contacto: Aquaduck AI, https://huggingface.co/aquaduck
-- La busqueda web realizada no devolvio articulos, papers ni demos relevantes sobre este modelo; los unicos resultados obtenidos no guardaban relacion con el tema.
+- Repositorio Hugging Face: https://huggingface.co/aquaduck/GLM-4.7-Flash-MLX
+- Modelo base: https://huggingface.co/zai-org/GLM-4.7-Flash
+- Fuente de cuantizacion MLX: https://huggingface.co/zai-org/GLM-4.7-Flash
+- mlx-lm: https://github.com/ml-explore/mlx-lm
+- Perfil del autor: https://huggingface.co/aquaduck

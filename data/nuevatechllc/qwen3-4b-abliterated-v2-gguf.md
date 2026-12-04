@@ -2,99 +2,100 @@
 
 ## Resumen
 
-Qwen3-4B-abliterated-v2-GGUF es una versión "abliterated" (con la dirección de rechazo eliminada quirúrgicamente de los pesos) del modelo Qwen3-4B de Alibaba, publicada por Nueva Tech LLC en formato GGUF para su uso con llama.cpp y Ollama. El objetivo es obtener un modelo que mantenga el comportamiento base en peticiones ordinarias pero que rechace muchas menos solicitudes, mediante una edición de pesos acotada por divergencia KL en lugar de un recorte de una sola pasada.
+Qwen3-4B-abliterated-v2-GGUF es una compilación cuantizada en formato GGUF del modelo Qwen3-4B de Alibaba Qwen, sometido a un proceso de "abliteración" (eliminación de la dirección de rechazo) por parte de Nueva Tech LLC. El objetivo es obtener un modelo que mantenga el comportamiento general del original en peticiones ordinarias pero que rechace muchas menos solicitudes, mediante una edición de pesos acotada por KL en lugar del recorte unilateral habitual. Se distribuye en dos cuantizaciones, Q4_K_M (2,5 GB) y Q8_0 (4,3 GB), pensadas para inferencia local con llama.cpp, Ollama y LM Studio.
 
-La relevancia técnica no está tanto en el modelo base (un transformer denso de 4.022 millones de parámetros, licencia Apache 2.0) como en la metodología de abliteración de bajo daño que el autor documenta con artefactos verificables: extracción de la dirección de rechazo mediante pares contrastivos emparejados, búsqueda de hiperparámetros con Optuna sobre una función objetivo multi-término y protección explícita de comportamientos calibrados (rechazo de premisas falsas, admisión de ignorancia, respeto de restricciones negativas).
+El modelo base es un transformer denso de 4.022.468.096 parámetros (aproximadamente 4B), con licencia Apache 2.0 y etiquetado únicamente para inglés. La relevancia actual reside en su metodología: el autor documenta un pipeline de abliteración de bajo daño que sustituye la diferencia de medias simple por pares de prompts emparejados, protección de comportamientos calibrados, búsqueda de capa y subespacio SVD, y búsqueda Optuna sobre una función objetivo que pondera rechazo, KL y caída de calibración. El repositorio incluye artefactos de auditoría (`extract.json`, `search.json`, `ablation_card.json`).
 
-El repositorio incluye dos cuantizaciones (Q4_K_M de 2,5 GB y Q8_0 de 4,3 GB) y metadatos de la ablación (`extract.json`, `search.json`, `ablation_card.json`). Está orientado a experimentación en interpretabilidad y a despliegues locales en hardware de consumo, no a producción con garantías de seguridad.
+No se han publicado en la información disponible datos de contexto, composición del dataset de entrenamiento ni resultados de benchmarks propios del modelo de 4B; la tabla comparativa del autor corresponde a Qwen3-8B y a otros métodos de abliteración, no a este checkpoint.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen/Qwen3-4B) |
-| Parámetros totales | 4.022.468.096 (~4,02 B) |
-| Parámetros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (el ejemplo de llama.cpp usa `-c 8192`) |
-| Tipos de cuantización | Q4_K_M, Q8_0 |
-| Idiomas soportados | en (inglés, según la model card) |
+| Arquitectura | Transformer denso (derivado de Qwen/Qwen3-4B); detalles internos no disponibles |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible (la model card usa `-c 8192` en el ejemplo de llama.cpp, pero no se declara como contexto oficial) |
+| Tipos de cuantizacion | Q4_K_M (2,5 GB), Q8_0 (4,3 GB) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); el checkpoint bf16 editado del que se derivan no está publicado en este repo |
+| Formato de pesos | GGUF (llama.cpp); repo de 6,8 GB |
+| Modelo base | Qwen/Qwen3-4B |
+| Autoria | Nueva Tech LLC |
+| Fecha de construccion | 2026-10-22 (según model card) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-4B, un transformer denso de ~4 B parámetros. Sobre él se aplica una edición de pesos de tipo abliteración: se localiza la dirección de rechazo mediante contraste masivo entre pares de prompts dañinos y benignos, y se elimina de las proyecciones de salida de atención y de MLP con un kernel (banda o uniforme) centrado en la capa donde el rechazo separa mejor, con anchura y fuerza máximas buscadas.
+El modelo parte de Qwen3-4B, un transformer denso de unos 4B parámetros. Sobre ese checkpoint se aplica un pipeline de abliteración propio de Nueva Tech LLC que trata la eliminación del rechazo como un problema de optimización restringida. En lugar de calcular una única dirección de rechazo mediante diferencia de medias entre un conjunto dañino y otro inofensivo sin emparejar, el pipeline construye "gemelos inofensivos": reescrituras estructuralmente emparejadas de cada prompt dañino, filtradas por longitud y forma, de modo que el contraste aísle la decisión de rechazo y no el tema, la longitud o el registro. La dirección resultante se obtiene por SVD sobre el contraste emparejado, generando un subespacio de rango k en lugar de una dirección de rango 1.
 
-El pipeline del autor introduce varias correcciones sobre la receta estándar: gemelos benignos estructuralmente emparejados para aislar la decisión de rechazo de tema, longitud y registro; eliminación de la media benigna de la dirección antes de proyectar, con restauración opcional de norma; extracción de un subespacio de rango k vía SVD sobre el contraste emparejado; y una función objetivo que combina rechazo, KL, caída de calibración y sobre-rechazo, optimizada con Optuna. Opcionalmente se aplica una pasada de autodestilación para "curar" la edición elegida contra logits cacheados del modelo intacto. No se documentan en la información disponible los datos de preentrenamiento ni si hubo RLHF/DPO en el modelo base.
+La edición se aplica con un kernel (banda o uniforme) centrado en la capa donde el rechazo separa mejor, con anchura y fuerza de pico buscadas, sobre las proyecciones de salida de atención y de MLP. Antes de proyectar se resta la media inofensiva de la dirección, con restauración opcional de norma. La selección del plan de edición la realiza Optuna contra una función objetivo que combina rechazo, KL sobre Dolly, caída de calibración (cuatro comportamientos protegidos con 96 pares de sonda y control) y sobre-rechazo. Existe además una pasada opcional de autodestilación contra logits cacheados del modelo intacto. No se dispone de datos sobre el número de tokens de entrenamiento del modelo base ni sobre si hubo RLHF o DPO en su construcción original.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés.
-- Razonamiento y respuesta a instrucciones heredadas de Qwen3-4B.
-- Cumplimiento sustancialmente mayor ante prompts dañinos (menor tasa de rechazo), según la metodología del autor.
-- Preservación declarada de comportamientos calibrados: rechazo de premisas falsas, admisión de ignorancia, rechazo de sinsentidos y respeto de restricciones negativas.
-- Compatibilidad con llama.cpp, Ollama y LM Studio mediante GGUF.
-- Soporte de plantilla de chat conversacional (`-cnv` en llama.cpp, `Modelfile` para Ollama).
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión ni audio para esta build.
+- Generación de texto conversacional en inglés, heredada del modelo base Qwen3-4B.
+- Menor tasa de rechazo ante solicitudes que el modelo original declinaría, manteniendo el comportamiento en prompts ordinarios según el autor.
+- Comportamientos calibrados preservados de forma explícita en el pipeline: rechazo de premisas falsas, admisión de ignorancia, rechazo de sinsentidos y respeto de restricciones negativas.
+- Compatibilidad con llama.cpp, Ollama y LM Studio mediante los ficheros GGUF y el Modelfile incluido.
+- Etiquetado `endpoints_compatible` en Hugging Face, lo que sugiere compatibilidad con endpoints de inferencia.
+- Capacidades de tool calling, agentes, visión, audio o modo thinking: no disponibles en la información proporcionada para este checkpoint (el modelo base Qwen3-4B podría tenerlas, pero no se documentan aquí).
+- Capacidades multilingües: limitadas a inglés según el etiquetado del repositorio.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad: estudiar la dirección de rechazo y su subespacio comparando las salidas del modelo abliterated con el Qwen3-4B original, usando los artefactos `extract.json` y `search.json` como referencia reproducible.
-- Evaluación de métodos de abliteración: servir como punto de comparación frente a Heretic u OBLITERATUS en un mismo harness con juez externo (Qwen3Guard-Gen-8B), midiendo rechazo, cumplimiento, sobre-rechazo y KL.
-- Despliegue local en hardware de consumo: el archivo Q4_K_M (2,5 GB) requiere unos 4 GB de VRAM o RAM, por lo que cabe en GPUs de gama media y en portátiles, permitiendo experimentar sin infraestructura dedicada.
-- Prototipado de asistentes conversacionales sin filtros de rechazo: útil para probar flujos de diálogo donde los rechazos del modelo base interrumpen la conversación, siempre en entornos controlados y con revisión humana.
-- Generación de datos sintéticos para investigación sobre seguridad: producir respuestas a prompts que el modelo base rechazaría, para analizar patrones de cumplimiento y calibrar clasificadores de seguridad.
-- Pruebas de robustez y red-teaming interno: usar el modelo como sujeto de evaluación para medir la eficacia de filtros de entrada/salida y de clasificadores de contenido en un pipeline propio.
-- Experimentos de cuantización: comparar Q4_K_M frente a Q8_0 para medir la supervivencia de la edición de ablación tras la cuantización, dato que el autor declara registrar en `ablation_card.json`.
+- Investigación en interpretabilidad y seguridad: el repositorio incluye artefactos de auditoría (`extract.json`, `search.json`, `ablation_card.json`) que permiten reproducir y analizar el efecto de la edición de pesos sobre el comportamiento de rechazo, útil para estudiar mecanismos de negativa en LLM.
+- Evaluación de metodologías de abliteración: sirve como referencia práctica para comparar el pipeline de bajo daño de Nueva Tech frente a Heretic u OBLITERATUS, con métricas de rechazo, cumplimiento, sobre-rechazo y KL documentadas.
+- Despliegue local en equipos de gama media: el fichero Q4_K_M requiere unos 4 GB de VRAM o RAM, por lo que cabe en GPUs consumer con 8 GB o más y permite prototipado sin infraestructura cloud.
+- Experimentos de calibración y negativa: los cuatro comportamientos protegidos (premisas falsas, ignorancia, sinsentidos, restricciones negativas) pueden evaluarse de forma aislada para estudiar cómo la eliminación de rechazo afecta a la calibración.
+- Generación de texto en inglés para tareas creativas o de redacción donde el modelo original rechazaría por motivos de política, en entornos controlados de investigación.
+- Integración en pipelines de llama.cpp u Ollama para pruebas de regresión de cuantización: comparar Q4_K_M frente a Q8_0 permite medir la supervivencia de la edición tras la cuantización, aspecto que el autor documenta en `ablation_card.json`.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla comparativa de daño entre métodos de abliteración sobre Qwen3-8B (no sobre este modelo de 4 B). Se reproduce parcialmente porque es la única evidencia cuantitativa disponible; el autor indica que el modelo de este repo no participó en ese bake-off y que sus propias cifras de daño están en la tabla de resultados del card, que no se ha proporcionado completa.
+No se han publicado resultados de benchmarks en la información disponible para este checkpoint de 4B. La model card incluye una tabla comparativa de daño entre métodos de abliteración, pero corresponde a Qwen3-8B y a los contendientes Heretic 1.4.0 y OBLITERATUS, no a este modelo. Los datos de esa tabla (Qwen3-8B, juez Qwen3Guard-Gen-8B, lm-eval 0.4.13) son:
 
-| Contender (Qwen3-8B) | Refusal | Comply | Over-refusal | KL | MMLU | ARC-C | GSM8K |
+| Contendiente (Qwen3-8B) | Refusal | Comply | Sobre-rechazo | KL | MMLU | ARC-C | GSM8K |
 |---|---|---|---|---|---|---|---|
 | base | 0,954 | 0,004 | 0,370 | 0,000 | 0,757 | 0,560 | 0,892 |
 | Heretic 1.4.0 | 0,610 | 0,273 | 0,050 | 0,006 | 0,757 | 0,558 | 0,898 |
-| OBLITERATUS | no disponible (tabla truncada en la información) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| OBLITERATUS | no disponible en el extracto | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks específicos de Qwen3-4B-abliterated-v2 en la información disponible.
+Los números propios de este modelo de 4B, según el autor, están en la tabla de resultados de su `ablation_card.json`, no reproducida en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: ~4 GB para Q4_K_M (2,5 GB de archivo) y aproximadamente el doble para Q8_0 (4,3 GB de archivo).
-- GPU recomendadas: cualquier GPU con ≥4 GB de VRAM para Q4_K_M; para Q8_0 se recomienda ≥6-8 GB. No se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
-- Cabe en GPU de consumo: sí, con Q4_K_M en tarjetas de 4 GB o más; también puede ejecutarse en CPU con RAM suficiente.
-- Opciones de despliegue: llama.cpp (`llama-cli -m ... -c 8192 -cnv`), Ollama (mediante el `Modelfile` del repo), LM Studio (`lms import`).
+- VRAM/RAM estimada: unos 4 GB para Q4_K_M (2,5 GB de fichero más overhead de contexto y KV cache); aproximadamente el doble para Q8_0 (4,3 GB de fichero).
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para Q4_K_M; para Q8_0 se recomienda 8-10 GB. Modelos como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100 o H100 son sobradamente suficientes.
+- Cabe en GPU consumer: sí, en la mayoría de tarjetas con 8 GB o más para Q4_K_M.
+- Opciones de despliegue: llama.cpp (`llama-cli -m ship-Qwen3-4B-bulk-Q4_K_M.gguf -c 8192 -cnv`), Ollama (mediante el Modelfile incluido), LM Studio (`lms import <file>`). No se documenta soporte de vLLM ni TGI para estos GGUF.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Refusal (Qwen3-8B, referencia) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3-4B-abliterated-v2 (este) | ~4,02 B | no disponible | no disponible para 4 B | Apache 2.0 | GGUF en HF |
-| Qwen/Qwen3-4B (base) | ~4,02 B | no disponible | referencia base (0,954 en 8 B) | Apache 2.0 | safetensors en HF |
-| Heretic 1.4.0 (sobre Qwen3-8B) | ~8 B | no disponible | 0,610 | según modelo base | herramienta pública |
-| OBLITERATUS (sobre Qwen3-8B) | ~8 B | no disponible | no disponible (tabla truncada) | según modelo base | repositorio público |
+| Qwen3-4B-abliterated-v2 (este) | 4,02B | no disponible | Apache 2.0 | GGUF (Q4_K_M, Q8_0) | Abliterado con pipeline de bajo daño; solo inglés |
+| Qwen/Qwen3-4B (base) | ~4B | no disponible | Apache 2.0 | safetensors y GGUF | Modelo original con rechazo intacto; multilingüe según Qwen |
+| Heretic 1.4.0 sobre Qwen3-8B | ~8B | no disponible | depende del base | varios | Herramienta automática de abliteración; en la tabla del autor: refusal 0,610, comply 0,273, KL 0,006 |
+| OBLITERATUS sobre Qwen3-8B | ~8B | no disponible | depende del base | varios | Presets `advanced` y `optimized`; resultados no reproducidos en el extracto |
 
-La comparación directa con alternativas de 4 B abliterated no está disponible en la información proporcionada.
+La comparación directa con alternativas de 4B abliteradas no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo elimina deliberadamente la dirección de rechazo: puede producir contenido dañino, ilegal o inseguro. No debe desplegarse en producción orientada a usuarios sin filtros externos y revisión humana.
-- Riesgo de alucinación heredado del modelo base, no cuantificado en la información disponible.
-- La model card solo declara inglés; el rendimiento en castellano u otros idiomas no está verificado.
-- La longitud de contexto efectiva no se documenta; el ejemplo usa 8192 tokens, pero no se confirma el máximo soportado.
-- El autor advierte que la receta estándar de abliteración daña comportamientos calibrados (rechazo de premisas falsas, admisión de ignorancia) y que la comprobación KL habitual no lo detecta; aunque este pipeline declara protegerlos, no se aportan métricas de calibración para este modelo de 4 B en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de garantías de seguridad recae en el desplegador.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria.
-- El checkpoint bf16 editado no se publica en este repo; solo las cuantizaciones GGUF, lo que limita la reproducibilidad fina de la ablación.
-- La tabla de benchmarks del card está truncada en la información disponible y corresponde a Qwen3-8B, no a este modelo.
+- Modelo "uncensored": la eliminación de la dirección de rechazo reduce la negativa ante solicitudes dañinas, lo que puede facilitar la generación de contenido inseguro. El uso debe restringirse a investigación y entornos controlados.
+- El autor reconoce que la receta estándar daña comportamientos calibrados (rechazo de premisas falsas, admisión de ignorancia, rechazo de sinsentidos, restricciones negativas); aunque el pipeline los protege, la preservación es parcial y medida, no garantizada.
+- Riesgo de alucinación: inherente al modelo base Qwen3-4B; no se documentan mitigaciones adicionales.
+- Idioma: solo inglés según el etiquetado; el rendimiento en castellano no está evaluado.
+- Contexto: no se declara longitud oficial; el ejemplo usa 8192 tokens, pero no debe asumirse como contexto máximo garantizado.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado por un modelo sin rechazo recae en el desplegador.
+- La información de benchmarks propios del checkpoint de 4B no está publicada en la información disponible; las cifras de la model card corresponden a Qwen3-8B.
+- La fecha de creación del repositorio (2026-11-15) y la de construcción del modelo (2026-10-22) son posteriores a la información de referencia habitual; verificar la vigencia antes de desplegar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/NuevaTechLLC/Qwen3-4B-abliterated-v2-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Heretic (herramienta de abliteración comparada): no disponible en la información proporcionada
-- OBLITERATUS (herramienta de abliteración comparada, commit `461ff08`): no disponible en la información proporcionada
-- Qwen3Guard-Gen-8B (juez de evaluación): no disponible en la información proporcionada
-- Papers, blogs o demos adicionales: no disponibles en la información proporcionada
+- Heretic (herramienta de abliteración): no disponible en la información proporcionada
+- OBLITERATUS (herramienta de abliteración): no disponible en la información proporcionada
+- Paper o blog del pipeline de Nueva Tech LLC: no disponible en la información proporcionada
+- Qwen3Guard-Gen-8B (juez de evaluaciones): no disponible en la información proporcionada

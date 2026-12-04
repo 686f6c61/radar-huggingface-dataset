@@ -2,108 +2,103 @@
 
 ## Resumen
 
-Este repositorio no es un modelo de lenguaje convencional, sino un checkpoint de investigación que empaqueta en un único archivo GGUF los pesos del modelo Qwen3.5-4B (cuantizados en UD-IQ2_M por Unsloth) junto con un circuito RISC-V RV32 con extensiones vectoriales denominado QwenPU. Lo publica millrace-ai como artefacto de reproducibilidad para un preimpreso sobre ejecución de circuitos dentro del bloque MTP de un modelo de lenguaje. El objetivo es demostrar que un circuito huésped (el modelo de juguete stories260K de Karpathy) puede ejecutarse dentro de la arquitectura del modelo anfitrión, retransmitiendo sus acciones y peticiones de caché a través de las APIs MTP del runtime.
+Este repositorio contiene un checkpoint de investigación publicado por millrace-ai que combina, en un único archivo GGUF, los pesos cuantizados del modelo de lenguaje Qwen3.5-4B (en cuantización UD-IQ2_M) con el circuito de un procesador QwenPU (RV32 más extensión vectorial). No se trata de un modelo de lenguaje nuevo, sino de un experimento de empaquetado que permite ejecutar código real sobre un procesador simulado dentro del propio archivo del modelo, apoyándose en las APIs MTP de una build concreta de llama.cpp (Prism b12128) sobre Windows.
 
-El checkpoint declara una arquitectura `qwen35`, con anchura oculta de 2.560, 32 bloques de lenguaje más un bloque MTP que aloja el circuito, y una longitud de contexto declarada de 262.144 tokens en la cabecera del GGUF. El archivo final ocupa 5.121.315.968 bytes (unos 5,1 GB) y contiene 444 tensores con 11.840.714.242 elementos contados por el Hub, cifra que incluye relleno de ceros y el circuito compilado; los elementos reales del GGUF base son 4.205.751.296.
+El interés técnico reside en que el checkpoint original completo de QwenPU requería una GPU de 40 GB, mientras que esta versión reducida ejecuta el circuito y el modelo anfitrión en una GTX 1080 de 8 GB. El autor documenta verificaciones bit a bit de logits, estado KV y estado recurrente frente al GGUF base de Unsloth, así como la coincidencia de retiradas arquitectónicas y escrituras ordenadas del invitado (37.080 retiradas y 55.375 escrituras en la prueba de tres tokens).
 
-Su relevancia es acotada pero específica: sirve como evidencia reproducible de una técnica de co-diseño hardware/software (ejecución de un intérprete RISC-V dentro de un transformer) y como banco de pruebas para las APIs MTP de Prism b12128. No está pensado como modelo de propósito general para producción, y su validación está atada a una build concreta del runtime en Windows con CUDA 12.4.
+Conviene subrayar que el recuento de parámetros que muestra Hugging Face (11.840.714.242) corresponde a la suma de todos los tensores del GGUF, incluido el relleno de ceros y el circuito compilado, no al tamaño real del modelo de lenguaje, que ronda los 4.205.751.296 elementos tensoriales. La licencia declarada es Apache 2.0 y el pipeline es text-generation, aunque su uso práctico está ligado a la reproducción del experimento más que a la inferencia convencional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer `qwen35` (32 bloques de lenguaje + 1 bloque MTP con circuito QwenPU RV32/vectorial) |
-| Parametros totales | 11.840.714.242 elementos de tensor GGUF (incluye relleno y circuito); 4.205.751.296 elementos en el GGUF base de lenguaje |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer `qwen35` (modelo anfitrión) con bloque MTP adicional que aloja el circuito QwenPU (RV32 + vectorial) |
+| Parametros totales | 11.840.714.242 elementos tensoriales en el GGUF combinado (444 tensores); el anfitrión de lenguaje declara 4.205.751.296 elementos |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | 262.144 tokens declarados en la cabecera del GGUF |
-| Tipos de cuantizacion | UD-IQ2_M (Unsloth Dynamic IQ2_M) para los pesos de lenguaje; PQ2_0 para el embedding de acciones del circuito; tipos propios preservados en los tensores del circuito |
+| Tipos de cuantizacion | UD-IQ2_M para los pesos de lenguaje; tipos propios del circuito, incluida la incrustación PQ2_0 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo `Qwen3.5-4B-UD-IQ2_M-QwenPU-Stock-Prism.gguf`, 5.121.315.968 bytes, SHA-256 `d2f72c076264d28ec5e4a2d4d31a2834b8f32e09053a681b904b489c227ba519`) |
-
-Otros datos técnicos: anchura oculta 2.560, 36.352 filas de FFN por bloque, 444 tensores totales, 18 tensores de circuito añadidos, 426 extensiones de tensor originales preservadas byte a byte. El exportador rellena con ceros las FFN de lenguaje de 9.216 a 36.352 filas para igualar la anchura compartida de FFN.
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (archivo `Qwen3.5-4B-UD-IQ2_M-QwenPU-Stock-Prism.gguf`, 5.121.315.968 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.5-4B de Alibaba Cloud, un transformer denso de aproximadamente 4B parámetros, cuantizado por Unsloth a UD-IQ2_M (una cuantización dinámica de 2 bits con mezcla de precisión por capa). Sobre esa base, millrace-ai añade un bloque MTP que contiene el circuito QwenPU: una máquina RISC-V RV32 con unidad vectorial, con su propio embedding de acciones en formato PQ2_0 y 18 tensores adicionales. El circuito no se entrena; se compila y se empaqueta junto a los pesos, y el bloque MTP del modelo ejecuta sus operaciones.
+El checkpoint no entrena un modelo nuevo: parte del GGUF `Qwen3.5-4B-UD-IQ2_M` de Unsloth (arquitectura `qwen35`, anchura oculta 2.560, 36.352 filas de FFN por bloque, 32 bloques de lenguaje) y le añade un bloque MTP que contiene el circuito QwenPU. El exportador preserva byte a byte los 426 extents de tensores originales, rellena con ceros las FFN de lenguaje de 9.216 a 36.352 filas para igualar la anchura compartida de FFN y añade 18 tensores de circuito con los mismos tipos validados en el checkpoint Bonsai 4B. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni fases de RLHF o DPO, porque el proceso es de empaquetado y no de preentrenamiento.
 
-No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF/DPO en la información proporcionada. La innovación técnica destacable es la integración: el launcher carga el huésped y retransmite las acciones seleccionadas y peticiones de caché del circuito a través de las APIs MTP existentes en Prism b12128, de modo que el bloque MTP del modelo ejecuta el circuito. El checkpoint requiere soporte para tipos de tensor mixtos (incluido PQ2_0) y para las APIs de feedback y caché MTP para poder portarse.
+La innovación técnica es la cohabitación de pesos de lenguaje y un procesador ejecutable dentro del mismo archivo, con el bloque MTP del modelo ejecutando el circuito y un launcher que carga el invitado y retransmite las acciones seleccionadas y las peticiones de caché a través de las APIs MTP existentes en Prism b12128. El autor valida la fidelidad numérica con controles de solo relleno (coincidencia bit a bit de logits, KV y estado recurrente hasta 64 tokens), fixtures escalares y vectoriales (316 retiradas y 307 escrituras ordenadas), y la ejecución del prefijo stories260K (2.578 retiradas y 2.760 escrituras). La ventana de historia acotada alcanzó 55.720 celdas vivas en un contexto invitado F16 de 65.536 celdas.
 
 ## Capacidades
 
-- Generación de texto conversacional heredada de Qwen3.5-4B (pipeline `text-generation`, tag `conversational`).
-- Ejecución de un huésped RISC-V RV32 con extensiones vectoriales dentro del bloque MTP (circuito QwenPU).
-- Retransmisión de acciones y peticiones de caché del circuito mediante las APIs MTP del runtime.
-- Handoff de estado de texto entre el circuito huésped y el checkpoint Qwen original (verificado en las pruebas).
-- Caché firmada F16 para el contexto del huésped (hasta 65.536 celdas en la ventana acotada probada).
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo thinking en la información disponible.
+- Generación de texto conversacional heredada del anfitrión Qwen3.5-4B en cuantización UD-IQ2_M.
+- Ejecución de código de invitado sobre el procesador QwenPU embebido (RV32 con extensión vectorial), incluyendo operaciones VMAT verificadas (726 en la traza completa).
+- Interfaz con las APIs MTP de Prism b12128 para retroalimentación y caché.
+- Captura y reproducción de trazas de ejecución con evidencia física de caché firmada.
+- Verificación cruzada con referencia CPU independiente.
+- Soporte de contextos largos declarados (262.144 tokens en cabecera).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling, agentes y modo thinking: no documentados para este checkpoint.
 
 ## Casos de uso
 
-- Reproducción de investigación: ejecutar el preimpreso de millrace.ai y sus artefactos fijados para validar la ejecución de un circuito RISC-V dentro de un transformer, usando el GGUF y el runtime Prism b12128 exactos.
-- Verificación de correctitud de runtime: comparar retirements arquitectónicos y escrituras ordenadas del huésped contra una referencia de CPU (se documentan 37.080 retirements y 55.375 escrituras en la verificación completa).
-- Banco de pruebas de APIs MTP: validar implementaciones de feedback y caché MTP en runtimes derivados de llama.cpp, comprobando el handoff de estado entre circuito y modelo de lenguaje.
-- Desarrollo de técnicas de co-diseño hardware/software: usar el checkpoint como donante de circuito para construir otros checkpoints combinados (el propio autor lo usa como donante en Bonsai 4B).
-- Docencia y demostración: mostrar de forma tangible cómo un modelo de lenguaje puede alojar un intérprete de instrucciones y ejecutar un programa guest (stories260K) que imprime "Once upon a".
-- Pruebas de cuantización extrema: evaluar el comportamiento de UD-IQ2_M con relleno de FFN y tipos de tensor mixtos en un pipeline real de inferencia en GPU.
-- Validación de memoria en GPUs antiguas: medir consumo de VRAM y RAM con un presupuesto conocido (5,73 GiB de VRAM dedicada y 5,72 GiB de RAM en las capturas documentadas) en una GTX 1080.
+- Reproducción de investigación en emulación de procesadores: permite replicar el experimento QwenPU con evidencia pinneada y hashes verificables, usando una GPU de 8 GB en lugar de 40 GB.
+- Validación de fidelidad de cuantización: los controles de solo relleno permiten comprobar que la cuantización UD-IQ2_M preserva logits, KV y estado recurrente frente al original, útil para auditar pipelines de cuantización.
+- Docencia y divulgación sobre arquitecturas híbridas: sirve para mostrar cómo un bloque MTP puede alojar lógica de ejecución junto a pesos de lenguaje en un único contenedor.
+- Pruebas de portabilidad de runtimes: el checkpoint exige soporte de tipos de tensor mixtos y de las APIs MTP de Prism b12128, por lo que es un banco de pruebas para validar forks de llama.cpp.
+- Investigación en co-diseño hardware-software: el circuito RV32 vectorial embebido permite estudiar interacciones entre decodificación del modelo y ejecución de instrucciones.
+- Generación de texto de bajo coste en hardware antiguo: el anfitrión cuantizado a IQ2_M ocupa unos 5 GB y puede ejecutarse en GPUs consumer con 8 GB, aunque con la penalización de calidad propia de una cuantización de 2 bits.
+- Auditoría de integridad de artefactos: el SHA-256 y las evidencias de traza facilitan la verificación de cadena de custodia en publicaciones científicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos de rendimiento publicados son de validación del circuito y tiempos de ejecución:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los datos de rendimiento documentados son de ejecución del experimento:
 
-| Prueba | Resultado |
+| Métrica | Resultado |
 |---|---|
-| Control solo de relleno | Coincidencia bit a bit con los logits, KV y estado recurrente originales de UD-IQ2_M en historiales seriales y por lotes hasta 64 tokens |
-| Fixtures escalares y vectoriales | 316 retirements y 307 escrituras ordenadas coincidentes con la referencia de CPU |
-| Prefijo original stories260K | 2.578 retirements y 2.760 escrituras ordenadas exactas |
-| Ventana de historia acotada | 82.090 decodificaciones en 518,78 s (158,2 decodificaciones/s) |
-| Verificación completa de tres tokens | 37.080 retirements arquitectónicos y 55.375 escrituras del huésped coincidentes; 8 h 13 min 40 s de captura incluyendo setup; 170,7 decodificaciones/s en el bucle posterior a la siembra |
-| Operaciones VMAT verificadas | 726 |
-| Pico de memoria (ventana de historia) | 5,73 GiB VRAM dedicada de proceso, 84 MiB VRAM compartida, 7,29 GiB VRAM de dispositivo, 5,72 GiB RAM de proceso |
-| Pico de memoria (verificación completa) | 5,73 GiB VRAM dedicada, 84 MiB compartida, 6,72 GiB VRAM de dispositivo, 5,72 GiB RAM |
-| Celdas vivas en ventana acotada | 55.720 en un contexto huésped F16 de 65.536 celdas |
+| Decodificaciones en ventana de historia acotada | 82.090 en 518,78 s (158,2 decodes/s) |
+| Media del bucle tras el seed (prueba de tres tokens) | 170,7 model decodes/s |
+| VRAM dedicada al proceso (pico) | 5,73 GiB |
+| Memoria GPU compartida del proceso | 84 MiB |
+| VRAM total del dispositivo (pico) | 6,72–7,29 GiB |
+| RAM del proceso (working set) | 5,72 GiB |
+| Retiradas arquitectónicas verificadas (tres tokens) | 37.080 |
+| Escrituras ordenadas del invitado | 55.375 |
+| Tiempo de captura completa | 8 h 13 min 40 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 5,7-7,3 GiB de VRAM de dispositivo según las capturas documentadas con UD-IQ2_M y el circuito cargado.
-- RAM de proceso: aproximadamente 5,72 GiB de working set.
-- GPU validadas: GTX 1080 (Pascal, la única documentada explícitamente en las pruebas). No se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, al menos en GTX 1080 con 8 GB. El tamaño del archivo (5,1 GB) y el pico de VRAM medido lo permiten en GPUs de 8 GB o más.
-- Opciones de despliegue: exclusivamente el runtime Prism b12128 para Windows con CUDA 12.4 (build `d7b28968306207fd176e7ff10796ccb6be607865`), con los dos archivos ZIP oficiales (aplicación y runtime CUDA) extraídos en el mismo directorio. No se documenta compatibilidad con vLLM, llama.cpp estándar, Ollama ni TGI; el propio autor indica que portarlo requiere soporte para tipos de tensor mixtos (PQ2_0) y las APIs MTP.
-- Latencia y throughput: 158,2 decodificaciones/s en la ventana de historia acotada y 170,7 decodificaciones/s en el bucle posterior a la siembra, medidos en GTX 1080.
+- VRAM estimada para inferencia del anfitrión: en torno a 5 GiB para los pesos IQ2_M más overhead de contexto; el experimento completo midió 5,73 GiB de VRAM dedicada al proceso y hasta 7,29 GiB a nivel de dispositivo.
+- GPU validadas: GTX 1080 (8 GB) con Windows y CUDA 12.4. El checkpoint original de QwenPU requería 40 GB; la demo solo del procesador cabía en 24 GB.
+- Cabe en GPU consumer de 8 GB; no se documentan pruebas en otras tarjetas.
+- Despliegue: exclusivamente con la build stock Windows Prism b12128 de llama.cpp (commit `d7b28968306207fd176e7ff10796ccb6be607865`) y sus DLLs CUDA 12.4 en el directorio raíz del runtime. No se garantiza compatibilidad con vLLM, Ollama, TGI ni con otras builds de llama.cpp.
+- Latencia y throughput: 158,2–170,7 decodes/s en GTX 1080 según la fase medida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Propósito |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| millrace-ai/qwenpu-qwen35-4b-iq2-m-stock-prism | 4,2B elementos base (11,8B contando relleno y circuito) | 262.144 tokens | GGUF UD-IQ2_M + circuito | Apache 2.0 | Checkpoint de investigación con circuito RISC-V embebido |
-| unsloth/Qwen3.5-4B-GGUF | ~4B | no disponible en la información | GGUF (incluye UD-IQ2_M) | Apache 2.0 (heredada) | Modelo de lenguaje cuantizado de propósito general |
-| millrace-ai/qwenpu-bonsai-4b-stock-prism | no disponible | no disponible | GGUF + circuito | no disponible en la información | Checkpoint hermano, donante del circuito QwenPU |
+| millrace-ai/qwenpu-qwen35-4b-iq2-m-stock-prism | 4,2 B (anfitrión) + circuito en GGUF de 11,8 B elementos | 262.144 | Qwen3.5-4B IQ2_M con procesador QwenPU embebido | apache-2.0 | Hugging Face, requiere Prism b12128 |
+| millrace-ai/qwenpu-bonsai-4b-stock-prism | no disponible en la información | no disponible | Checkpoint Bonsai 4B con el mismo circuito (donante) | no disponible | Hugging Face |
+| unsloth/Qwen3.5-4B-GGUF | 4 B | no disponible | Modelo base cuantizado sin circuito | no disponible | Hugging Face |
 
-La comparación con modelos de propósito general no es directa: este checkpoint añade un intérprete RISC-V y relleno de FFN que inflan el recuento de elementos, y su validación está atada a un runtime concreto. Frente al Qwen3.5-4B-GGUF de Unsloth, la diferencia principal es la presencia del circuito y del bloque MTP, no una mejora en capacidades de lenguaje.
+No se dispone de datos de rendimiento comparables entre estos artefactos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo para producción: es un checkpoint de investigación cuya validación es específica de Prism b12128 en Windows con CUDA 12.4.
-- El recuento de 11,8B elementos del Hub incluye relleno de ceros y el circuito compilado; no debe interpretarse como tamaño efectivo del modelo de lenguaje.
-- El relleno de FFN de 9.216 a 36.352 filas altera la geometría original de los tensores, aunque las 426 extensiones originales se preservan byte a byte.
-- Requiere soporte de tipos de tensor mixtos (PQ2_0) y de las APIs de feedback y caché MTP; los runtimes estándar de llama.cpp no lo cargarán.
-- No hay información sobre sesgos, riesgo de alucinación ni comportamiento multilingüe del modelo de lenguaje en la información proporcionada.
-- Los idiomas soportados no están documentados.
-- La licencia Apache 2.0 permite uso comercial del artefacto, pero el autor no ofrece garantías de correctitud fuera del entorno validado; el uso en producción sin validación propia es desaconsejable.
-- El launcher comprueba hashes del GGUF, ELF, probe y DLLs del runtime, y se detiene en el retirement 2.578; no es un servidor de inferencia general.
-- El contexto declarado de 262.144 tokens es una cabecera del GGUF; las pruebas documentadas solo cubren ventanas de 64 tokens y 65.536 celdas del huésped.
+- El recuento de parámetros de Hugging Face incluye relleno de ceros y el circuito compilado; no debe interpretarse como tamaño efectivo del modelo de lenguaje.
+- La validación en tiempo de ejecución está atada a Prism b12128 en Windows; portar el checkpoint exige soporte de tipos de tensor mixtos, de la incrustación PQ2_0 y de las APIs de retroalimentación y caché MTP.
+- La cuantización UD-IQ2_M (aproximadamente 2 bits) degrada la calidad de generación frente a pesos de mayor precisión; no se han publicado evaluaciones de calidad.
+- No hay información sobre sesgos, riesgo de alucinación ni cobertura idiomática del anfitrión en este empaquetado.
+- El uso previsto es de investigación y reproducción; no se documenta soporte para tool calling, agentes ni despliegue en producción.
+- Aunque la licencia declarada es Apache 2.0, conviene verificar las condiciones del modelo base Qwen3.5 y del runtime Prism antes de un uso comercial.
+- El proceso de captura completa tarda más de 8 horas, lo que limita su uso interactivo en ese modo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/millrace-ai/qwenpu-qwen35-4b-iq2-m-stock-prism
-- Preimpreso v1 y artefactos de reproducción: https://research.millrace.ai/bonsai-qwenpu/
-- GGUF base fijado (Unsloth Qwen3.5-4B UD-IQ2_M): https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/blob/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-UD-IQ2_M.gguf
-- Checkpoint donante del circuito (Bonsai 4B): https://huggingface.co/millrace-ai/qwenpu-bonsai-4b-stock-prism
-- Evidencia de traza, handoff y recursos: https://github.com/tim-osterhus/qwenpu-bonsai/blob/d1bdc3f10e405494ee59f0f05262d2f476ac1204/results/forward/standard-layer/evidence-snapshot.json
-- Repositorio qwenpu-bonsai: https://github.com/tim-osterhus/qwenpu-bonsai
-- Runtime Prism b12128 (aplicación Windows CUDA 12.4): https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12128-d7b2896/llama-prism-b12128-d7b2896-bin-win-cuda-12.4-x64.zip
-- Runtime CUDA de Prism b12128: https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12128-d7b2896/cudart-llama-bin-win-cuda-12.4-x64.zip
-- Repositorio de Prism ML (llama.cpp): https://github.com/PrismML-Eng/llama.cpp
+- [Modelo en Hugging Face](https://huggingface.co/millrace-ai/qwenpu-qwen35-4b-iq2-m-stock-prism)
+- [Preprint v1 y artefactos de reproducción](https://research.millrace.ai/bonsai-qwenpu/)
+- [Repositorio QwenPU original](https://github.com/divagr18/QwenPU/blob/6e2767aaa59b69ea03300c0a5199d7b36debbe50/README.md)
+- [Evidencias de traza y recursos (qwenpu-bonsai)](https://github.com/tim-osterhus/qwenpu-bonsai/blob/d1bdc3f10e405494ee59f0f05262d2f476ac1204/results/forward/standard-layer/evidence-snapshot.json)
+- [Checkpoint donante qwenpu-bonsai-4b-stock-prism](https://huggingface.co/millrace-ai/qwenpu-bonsai-4b-stock-prism)
+- [GGUF base UD-IQ2_M de Unsloth](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/blob/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-UD-IQ2_M.gguf)
+- [Aplicación Prism b12128 (Windows CUDA 12.4)](https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12128-d7b2896/llama-prism-b12128-d7b2896-bin-win-cuda-12.4-x64.zip)
+- [Runtime CUDA de Prism b12128](https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12128-d7b2896/cudart-llama-bin-win-cuda-12.4-x64.zip)

@@ -2,98 +2,103 @@
 
 ## Resumen
 
-KazeGemPT E2B IT v2 (GGUF) es la versión cuantizada en formato GGUF del modelo kouzen-neo/KazeGemPT-E2B-it-v2, un fine-tune de texto derivado de google/gemma-4-E2B-it orientado específicamente a la traducción de OCR de manga. El autor, kouzen-neo, lo ha ajustado para el pipeline KZRS, una herramienta de traducción de páginas de manga que requiere salidas JSON estrictas y etiquetado SKIP para segmentos no traducibles. El modelo cubre tres idiomas: japonés, inglés e indonesio.
+KazeGemPT-E2B-it-v2-GGUF es la distribucion en formato GGUF del modelo KazeGemPT-E2B-it-v2, un ajuste fino (fine-tune) de texto de `google/gemma-4-E2B-it` desarrollado por el usuario kouzen-neo. Esta especializado en la traduccion de texto de manga, principalmente desde japones e indonesio hacia ingles, dentro del ecosistema de la herramienta de OCR y traduccion Kazeru (KZRS). El modelo base es una fusion bf16 de un fine-tune sobre la arquitectura Gemma 4 E2B, con 4.628.569.635 parametros totales.
 
-El modelo cuenta con 4.628.569.635 parámetros totales (aproximadamente 4,6 mil millones), lo que lo sitúa en la gama de modelos pequeños-medianos aptos para inferencia local. La versión GGUF incluye siete niveles de cuantización, desde BF16 (9,27 GB) hasta Q2_K (2,98 GB), lo que permite desplegarlo en hardware de consumo con VRAM limitada. El repositorio ocupa 31,3 GB e incluye todos los archivos de cuantización.
+El modelo resuelve un problema muy concreto: la traduccion automatizada de dialogos de manga con salida estructurada en JSON estricto, pensada para integrarse en pipelines de OCR. El repositorio GGUF ofrece cuantizaciones desde BF16 hasta Q2_K, lo que permite ejecutarlo en hardware de consumo. La model card reporta un 100% de JSON estricto valido en los 98 fragmentos de prueba, lo que lo hace fiable para integraciones automatizadas.
 
-La relevancia de esta ficha radica en que se trata de un modelo especializado en una tarea muy concreta (traducción de manga con formato estructurado) y disponible bajo licencia Apache-2.0, lo que facilita su integración en herramientas de producción. No obstante, la información pública es escasa: no se han publicado resultados de benchmarks estándar ni detalles sobre el dataset de entrenamiento, y el modelo tiene cero descargas y cero likes en el momento de la consulta.
+Es relevante ahora porque demuestra el patron de fine-tunes de dominio muy especificos sobre modelos pequenos (E2B) que se distribuyen en GGUF para inferencia local via llama.cpp. La licencia Apache-2.0 y el soporte multilingue (ja, en, id) lo hacen accesible para proyectos de traduccion de comics y manga.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tune de google/gemma-4-E2B-it, según model card) |
+| Arquitectura | Transformer (derivado de google/gemma-4-E2B-it) |
 | Parametros totales | 4.628.569.635 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible (el ejemplo de uso emplea `-c 8192`) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 8192 tokens (configurado en el ejemplo de llama-server con `-c 8192`) |
 | Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, Q2_K |
-| Idiomas soportados | ja, en, id |
+| Idiomas soportados | japones (ja), ingles (en), indonesio (id) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que se trata de un fine-tune de texto con fusión de pesos (merged fine-tune) en bf16 sobre google/gemma-4-E2B-it. No se proporcionan detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El dataset de entrenamiento no está publicado, aunque el autor afirma que no se utilizaron páginas de manga ni escaneos con derechos de autor. Las frases de origen incluyen datos de Tatoeba bajo licencia CC-BY 2.0 FR.
+El modelo es un fine-tune de texto de `google/gemma-4-E2B-it`, fusionado en bf16. Segun la model card, es una variante "text-only" del modelo base Gemma 4 E2B, orientada especificamente a la traduccion de manga dentro del ecosistema Kazeru (KZRS). No se detalla en la informacion disponible la composicion exacta del dataset de entrenamiento, el numero de tokens utilizados, ni si se emplearon tecnicas de RLHF o DPO. La model card indica explicitamente que el dataset de entrenamiento no esta publicado y que no se usaron paginas ni escaneos de manga con derechos de autor.
 
-La innovación técnica destacable no reside en la arquitectura (hereda la de Gemma 4 E2B), sino en el ajuste para producir salidas JSON estrictas y etiquetas SKIP en el contexto del pipeline KZRS. La model card menciona que se alcanza un 100% de JSON estricto en los 98 fragmentos de prueba, lo que sugiere un entrenamiento orientado al cumplimiento de formato. No se documentan técnicas como decodificación especulativa o atención lineal.
+Como innovacion tecnica destacable, el modelo esta disenado para producir JSON estricto de forma consistente (100% en los 98 fragmentos de prueba), lo que facilita su integracion en pipelines automatizados de OCR y traduccion. La model card recomienda desactivar el modo de razonamiento (`--reasoning off`) durante la inferencia, lo que sugiere que el modelo base incorpora etiquetas think que deben omitirse para este caso de uso.
 
 ## Capacidades
 
-- Traducción de texto entre japonés, inglés e indonesio, con especialización en diálogo de manga.
-- Generación de salidas JSON estrictas, verificada en 98 fragmentos de prueba (100% de cumplimiento según la model card).
-- Etiquetado SKIP para segmentos que no deben traducirse (precisión del 80,0% en el estilo de cómic inglés Pepper&Carrot, según la model card).
-- Modo conversacional (tag `conversational` en Hugging Face).
-- Compatible con endpoints (tag `endpoints_compatible`).
-- Soporte de razonamiento desactivable mediante `--reasoning off` en llama.cpp (la model card recomienda desactivarlo siempre).
-- No se documentan capacidades de tool calling, function calling, agentes, visión ni audio.
+- Traduccion de texto de manga desde japones e indonesio hacia ingles.
+- Generacion de salida estructurada en JSON estricto, apta para consumo programatico.
+- Conversacion multi-turno (tag `conversational`).
+- Manejo de un formato de prompt especifico del ecosistema KZRS.
+- Soporte de contexto de hasta 8192 tokens en la configuracion recomendada.
+- Capacidad de razonamiento del modelo base (desactivable mediante `--reasoning off`).
+- Compatibilidad con endpoints OpenAI (`endpoints_compatible`).
+- Capacidades multilingues limitadas a ja, en e id.
 
 ## Casos de uso
 
-- Traducción automatizada de manga japonés-inglés: el modelo se integra en el pipeline KZRS para procesar lotes de páginas OCR y generar traducciones con formato JSON, lo que facilita el post-procesado y la validación automática.
-- Traducción japonés-indonesio para scanlation: el soporte nativo de indonesio permite cubrir un mercado de traducción de manga menos atendido por modelos generalistas, con salidas estructuradas listas para insertar en plantillas de diálogo.
-- Integración en herramientas de OCR con validación estricta: gracias al 100% de JSON estricto en las pruebas, el modelo puede conectarse a pipelines que rechacen salidas no parseables, reduciendo la necesidad de reintentos.
-- Despliegue local en estaciones de trabajo de scanlation: con la cuantización Q4_K_M (3,42 GB), el modelo cabe en GPUs de consumo y permite traducir sin enviar páginas a servicios en la nube.
-- Filtrado de segmentos no traducibles: la etiqueta SKIP permite identificar onomatopeyas, ruido OCR o texto no diálogo, lo que simplifica la limpieza previa a la traducción.
-- Servicio de traducción por API local: el ejemplo de la model card con `llama-server` y el endpoint compatible con OpenAI (`/v1`) permite montar un microservicio de traducción para herramientas internas.
-- Evaluación de calidad de traducción en dominios especializados: al ser un fine-tune pequeño y especializado, sirve como baseline para comparar con modelos generalistas en tareas de traducción de cómic.
+- Traduccion automatizada de dialogos de manga: el modelo recibe texto extraido por OCR y devuelve JSON estricto con la traduccion, integrandose en el pipeline KZRS mediante `kzrs translate` contra un servidor llama.cpp local.
+- Localizacion de comics japoneses al ingles: con contexto de 8192 tokens puede procesar paginas o fragmentos con varias viñetas y mantener coherencia entre dialogos.
+- Traduccion de comics indonesios al ingles: la model card verifica explicitamente un prompt de OCR indonesio con salida JSON valida, lo que lo hace adecuado para este par de idiomas.
+- Integracion en herramientas de edicion de manga: al devolver JSON estricto, la salida puede parsearse directamente para reinsertar el texto traducido en las viñetas.
+- Procesamiento por lotes en local: con cuantizaciones Q4_K_M (3.18 GiB) puede ejecutarse en estaciones de trabajo sin GPU dedicada de gama alta para traducir volumenes completos.
+- Prototipado de pipelines de traduccion: su licencia Apache-2.0 y su despliegue via llama.cpp permiten experimentar sin coste de API en entornos de investigacion.
+- Servicio de traduccion autoalojado: mediante `llama-server` con endpoint compatible con OpenAI, puede exponerse como API interna para aplicaciones de lectura de manga.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo reporta métricas específicas del pipeline KZRS:
+La model card del repositorio GGUF remite a la model card del modelo base para los resultados completos de evaluacion. Los unicos datos reportados en la informacion disponible son:
 
-| Metrica | Resultado | Contexto |
-|---|---|---|
-| SKIP accuracy (estilo Pepper&Carrot) | 80,0% | Cómic inglés |
-| JSON estricto | 100% | 98 fragmentos de prueba |
-| chrF diálogo vs. teacher | Ligeramente inferior a v1 en Synthetic y Pepper&Carrot; mejorado en páginas reales de manga japonés y Synthetic vs. GT humano | Según model card |
+| Metrica | Resultado |
+|---|---|
+| Precision SKIP (estilo comic Pepper&Carrot en ingles) | 80,0% |
+| JSON estricto valido | 100% en 98 fragmentos de prueba |
+| chrF dialogo vs teacher (Synthetic) | ligeramente por debajo de v1 |
+| chrF dialogo vs teacher (Pepper&Carrot) | ligeramente por debajo de v1 |
+| chrF dialogo vs teacher (manga japones real) | mejorado respecto a v1 |
+| chrF dialogo vs human GT (Synthetic) | mejorado respecto a v1 |
+
+No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,4 GB con Q4_K_M (3,42 GB de archivo), 4,95 GB con Q8_0 y 9,27 GB con BF16, más overhead de contexto.
-- GPU recomendadas: no disponibles de forma explícita; por tamaño, cualquier GPU con al menos 4-6 GB de VRAM puede ejecutar Q4_K_M.
-- Cabe en GPU de consumo: sí, con Q4_K_M o inferiores en tarjetas de 6-8 GB (por ejemplo, RTX 3060, RTX 4060); Q2_K (2,98 GB) para entornos con menos de 4 GB.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), según la model card; también es compatible con Ollama y otros runners GGUF, aunque no se documentan explícitamente.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada segun cuantizacion: BF16 8,64 GiB; Q8_0 4,61 GiB; Q6_K 3,57 GiB; Q5_K_M 3,37 GiB; Q4_K_M 3,18 GiB; Q3_K_M 2,97 GiB; Q2_K 2,78 GiB.
+- La cuantizacion Q4_K_M (3,18 GiB) es la recomendada por el autor y cabe en GPUs de consumo con 6-8 GB de VRAM, como RTX 3060, RTX 4060 o superiores.
+- Las cuantizaciones Q2_K y Q3_K_M permiten ejecucion en GPUs con 4 GB de VRAM o incluso en CPU, con perdida de calidad en el caso de Q2_K.
+- Despliegue mediante llama.cpp: `llama-server` con los flags `--jinja --reasoning off` y contexto `-c 8192`.
+- Compatible con endpoints OpenAI, lo que permite integrarlo en herramientas que consuman la API de OpenAI.
+- No se dispone de datos de latencia o throughput en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos en la información proporcionada. A continuación se comparan características estructurales con alternativas plausibles de la misma categoría, marcando los datos no disponibles:
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| KazeGemPT-E2B-it-v2-GGUF | 4.628.569.635 | 8192 | Apache-2.0 | Traduccion manga ja/id/en |
+| google/gemma-4-E2B-it (base) | no disponible | no disponible | Apache-2.0 | Modelo generalista |
+| KazeGemPT-E2B-it-v2 (v1) | no disponible | no disponible | Apache-2.0 | Version previa del fine-tune |
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| KazeGemPT E2B IT v2 (GGUF) | 4,63 B | no disponible | ja, en, id | Apache-2.0 | GGUF |
-| google/gemma-4-E2B-it (base) | no disponible | no disponible | no disponible | Apache-2.0 (según model card) | safetensors |
-| Modelos de traducción especializados de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparación cuantitativa con alternativas no es posible con los datos disponibles; se recomienda evaluar el modelo en el pipeline KZRS frente a la versión base y a modelos generalistas multilingües.
+No se dispone en la informacion proporcionada de datos de rendimiento de modelos comparables de traduccion de manga para establecer una comparativa cuantitativa. La comparativa con la version v1 se limita a las notas cualitativas de la model card (mejora en manga japones real y en Synthetic vs human GT, ligero descenso en Synthetic y Pepper&Carrot).
 
 ## Limitaciones y advertencias
 
-- El dataset de entrenamiento no está publicado, lo que impide auditar la composición y los posibles sesgos.
-- La precisión SKIP en estilo de cómic inglés (Pepper&Carrot) es del 80,0%, por lo que aproximadamente uno de cada cinco segmentos podría clasificarse incorrectamente.
-- La métrica chrF de diálogo es ligeramente inferior a la versión v1 en algunos conjuntos (Synthetic y Pepper&Carrot), aunque mejora en páginas reales de manga japonés.
-- El modelo está especializado en traducción de manga y OCR; su rendimiento en otros dominios no está documentado.
-- Solo cubre japonés, inglés e indonesio; no se documentan otros idiomas.
-- La model card recomienda desactivar siempre el razonamiento (`--reasoning off`); su uso con razonamiento activado no está validado.
-- Riesgo de alucinación: no cuantificado en la información disponible, pero relevante en traducción automática de diálogo.
-- Licencia Apache-2.0 permite uso comercial, pero la atribución a Tatoeba (CC-BY 2.0 FR) debe mantenerse según la model card.
-- El modelo tiene cero descargas y cero likes, lo que indica ausencia de validación por parte de la comunidad.
-- No se documentan limitaciones de contexto más allá del ejemplo con `-c 8192`.
+- La precision SKIP sobre el estilo de comic Pepper&Carrot en ingles es del 80,0%, lo que implica un 20% de errores en esa tarea concreta.
+- El rendimiento de traduccion (chrF vs teacher) es ligeramente inferior a la version v1 en los conjuntos Synthetic y Pepper&Carrot.
+- El dataset de entrenamiento no esta publicado, lo que limita la reproducibilidad y la evaluacion independiente.
+- El modelo esta especializado en traduccion de manga; su uso como modelo generalista de conversacion o razonamiento no esta validado.
+- Solo cubre los idiomas ja, en e id; no se garantiza un rendimiento adecuado en otros idiomas.
+- Requiere desactivar el modo de razonamiento (`--reasoning off`); dejar las etiquetas think activas puede degradar la salida.
+- La salida esta pensada para JSON estricto; usos que requieran texto libre pueden no ajustarse al formato esperado.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente en traduccion de modismos o contexto cultural japones.
+- Aunque la licencia es Apache-2.0, las oraciones fuente incluyen datos de Tatoeba bajo CC-BY 2.0 FR, por lo que debe mantenerse la atribucion correspondiente.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/kouzen-neo/KazeGemPT-E2B-it-v2-GGUF
-- Modelo base: https://huggingface.co/kouzen-neo/KazeGemPT-E2B-it-v2
-- Modelo original de Google: https://huggingface.co/google/gemma-4-E2B-it
-- Tatoeba: https://tatoeba.org
+- Repositorio GGUF: https://huggingface.co/kouzen-neo/KazeGemPT-E2B-it-v2-GGUF
+- Modelo base del fine-tune: https://huggingface.co/kouzen-neo/KazeGemPT-E2B-it-v2
+- Modelo original de Google: google/gemma-4-E2B-it
+- Herramienta Kazeru (KZRS): https://kazeru.kouzen.my.id
+- Tatoeba (fuente de datos, CC-BY 2.0 FR): https://tatoeba.org
 - Licencia CC-BY 2.0 FR: https://creativecommons.org/licenses/by/2.0/fr/

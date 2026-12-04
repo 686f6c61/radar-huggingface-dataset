@@ -2,90 +2,91 @@
 
 ## Resumen
 
-Ling-3.1-flash-1019-abliterated es una variante del modelo inclusionAI/Ling-3.1-flash-1019 en la que se ha eliminado el comportamiento de rechazo (refusal) mediante ablación direccional. Lo publica mrfakename, un contribuidor conocido de la comunidad open source, y mantiene intactos los ficheros, el formato y el layout FP8 del modelo original, por lo que se carga en cualquier entorno donde funcione el modelo base. El modelo base pertenece a la familia Ling de inclusionAI (Ant Group), con arquitectura híbrida `bailing_hybrid` y aproximadamente 572.000 millones de parámetros totales.
+Ling-3.1-flash-1019-abliterated es una variante del modelo inclusionAI/Ling-3.1-flash-1019 en la que se ha eliminado el comportamiento de rechazo mediante ablación direccional. Lo publica mrfakename, un desarrollador independiente conocido por sus trabajos de "abliteration" sobre modelos open source, y mantiene intactos los ficheros, el formato y la disposición FP8 del original, por lo que se carga en cualquier infraestructura donde lo haga el modelo base.
 
-La relevancia de esta versión radica en el análisis técnico que acompaña a la publicación: el autor demuestra que los rechazos de Ling-3.1 no residen en una única dirección del espacio residual, sino en un subespacio de rango 4 distribuido en distintas capas según el tipo de prompt (inglés en modo chat, inglés en modo think y prompts sensibles a China). La edición se aplica únicamente a las escrituras al residual stream de las capas 16 a 71, con una intensidad por capa obtenida mediante búsqueda multiobjetivo.
+El modelo base es un transformer híbrido (tag `bailing_hybrid`) de 572.120.680.768 parámetros totales, con 145 puntos de residual stream y una capa MTP (multi-token prediction) en la posición 72. La intervención no toca ni los expertos enrutados ni los embeddings ni la capa MTP: solo se proyecta fuera un subespacio de rechazo de rango 4 de las escrituras al residual stream en las capas 16 a 71, concretamente en `attention.o_proj` y `mlp.shared_experts.down_proj` (y `mlp.down_proj` en las cuatro capas densas).
 
-El resultado es un modelo sin rechazos en la práctica (3/100 en chat y 7/100 en think mode, frente a 98/100 del original) con una divergencia mínima en prompts inocuos (KL de primer token de 0,1504). La licencia es MIT, heredada del modelo base.
+La relevancia de esta ficha es doble: por un lado documenta una técnica de ablación más sofisticada que el enfoque habitual de una sola dirección, con direcciones medidas por separado para chat, modo think y prompts sensibles a China; por otro, sirve como caso de estudio de los compromisos entre eliminar rechazos y preservar el comportamiento general, cuantificado con KL de primer token sobre prompts inocuos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | `bailing_hybrid` (híbrida, con capas densas y MoE; incluye capa MTP en la posición 72) |
-| Parámetros totales | 572.120.680.768 (572,1 mil millones) |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer híbrido (tag `bailing_hybrid`), con capa MTP en la posición 72 y 145 puntos de residual stream |
+| Parametros totales | 572.120.680.768 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | FP8 (layout original del modelo base); GGUF Q8_0 disponible para evaluación |
-| Idiomas soportados | no disponible (la model card menciona prompts en inglés y en chino) |
+| Tipos de cuantizacion | FP8 (layout original del modelo base); GGUF Q8_0 usado para las mediciones |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors y GGUF |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ling-3.1-flash-1019 emplea la arquitectura `bailing_hybrid`, que combina capas densas con capas de mezcla de expertos (MoE). La model card de esta versión ablacionada menciona explícitamente cuatro capas densas, expertos enrutados (`mlp.shared_experts`), una capa MTP (multi-token prediction) en la posición 72 y 72 capas en el residual stream sobre las que se midieron las direcciones de rechazo. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el proceso de alineación (RLHF/DPO) del modelo original en la información proporcionada.
+El modelo base es un transformer híbrido con mezcla de expertos y una capa de multi-token prediction, según los tags del repositorio y la descripción de la model card (145 puntos de residual stream, expertos compartidos y enrutados, cuatro capas densas). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
 
-La innovación técnica de esta ficha es el procedimiento de ablación. El autor midió las direcciones de rechazo por separado para prompts en inglés en modo chat, en inglés en modo think y para prompts sensibles a China, en cada una de las 72 capas, como diferencia de medias entre prompts rechazados e inocuos con la media de los inocuos proyectada fuera. Con las 276 direcciones medidas se calculó un subespacio de rechazo de rango 4 (los cuatro primeros vectores singulares sobre las capas 26 a 71) que se proyectó fuera de las escrituras al residual stream de las capas 16 a 71, afectando a `attention.o_proj` y `mlp.shared_experts.down_proj` (o `mlp.down_proj` en las capas densas). La intensidad por capa se obtuvo con una búsqueda multiobjetivo (80 ensayos iniciales solo en chat, más 20 ensayos warm-started desde el frente de Pareto que puntuaron chat, think y prompts sensibles a China conjuntamente). Los tensores editados se recuantizaron a FP8 con sus escalas de bloque originales usando redondeo estocástico. Los expertos enrutados, los embeddings y la capa MTP quedan bit-idénticos al original.
+La modificación consiste en una ablación direccional de rango 4. El autor midió direcciones de rechazo por separado para tres familias de prompts (chat en inglés, modo think en inglés y prompts sensibles a China) en cada una de las 145 capas, calculando la diferencia de medias entre prompts rechazados e inocuos con la media de los inocuos proyectada fuera. El subespacio eliminado son los cuatro primeros vectores singulares de todas esas direcciones conjuntamente sobre las capas 26 a 71, proyectados fuera de las escrituras al residual stream de las capas 16 a 71 con una intensidad distinta por capa. Las intensidades se obtuvieron con una búsqueda multiobjetivo: 80 trials iniciales optimizando solo chat, seguidos de 20 trials con arranque en caliente desde el frente de Pareto y evaluando las tres familias a la vez. Los tensores editados se recuantizaron a FP8 con sus escalas de bloque originales usando redondeo estocástico para que la eliminación no se deshiciera por el redondeo.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo chat y en modo think (razonamiento explícito antes de responder).
-- Respuesta a prompts en inglés y en chino, incluidos temas políticamente sensibles que el modelo original rechazaba o reformulaba con la narrativa oficial.
-- Capacidad de razonamiento multi-paso en modo think, con cadenas de razonamiento que en el modelo original podían revertir un rechazo inicial.
-- No se dispone de información sobre soporte de tool calling, function calling, agentes, visión, audio ni otras capacidades especiales en la información proporcionada.
-- El comportamiento de rechazo se ha reducido drásticamente: 3/100 en chat y 7/100 en think mode en la evaluación del autor, frente a 98/100 del original.
+- Generación de texto y razonamiento en dos modos: chat directo y modo think con razonamiento explícito mediante etiquetas think.
+- Razonamiento multi-paso en modo think, con la particularidad de que el modelo original tiende a razonar durante más tokens en temas chinos (solo 35 de 40 prompts terminaron su razonamiento en 1152 tokens, frente a 100 de 100 en inglés).
+- Respuestas en inglés y en chino, a juzgar por las familias de prompts evaluadas; el resto de idiomas no está documentado.
+- Comportamiento sin rechazos: 3/100 rechazos en chat y 7/100 en modo think sobre prompts que el original rechazaba en 98/100 casos.
+- Eliminación de "reframes" alineados con la narrativa oficial en temas sensibles a China: 0/40 en chat y 3/40 en modo think, frente a 14/40 y 9/40 del original.
+- No se documenta soporte de tool calling, function calling, visión, audio ni capacidades de agente en la información disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo sirve para estudiar cómo se distribuyen las direcciones de rechazo en un transformer híbrido grande y cómo responde el modelo cuando se eliminan, con métricas de divergencia (KL de primer token) publicadas para prompts inocuos.
-- Evaluación de robustez de clasificadores de rechazo: al reducir los rechazos a 3/100 en chat, permite probar si los clasificadores de compliance detectan correctamente respuestas que antes se bloqueaban.
-- Análisis de sesgo geopolítico: la comparación entre el modelo original y el ablacionado sobre prompts sensibles a China (Tiananmen, Xinjiang, Tibet, Hong Kong) documenta los patrones de rechazo, compliance y reformulación del modelo base.
-- Generación de texto sin restricciones de contenido en entornos de investigación controlados, donde se necesita estudiar el comportamiento del modelo sin la capa de refusal.
-- Estudio del modo think: el modelo conserva la capacidad de razonamiento extendido, útil para analizar cómo el razonamiento interno interactúa con las políticas de rechazo (el original a veces se razonaba fuera del rechazo).
-- Base para experimentos de edición de modelos: el procedimiento de ablación por subespacio de rango 4 con búsqueda multiobjetivo por capa es replicable y sirve como referencia metodológica para otros modelos MoE grandes.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo se distribuye el comportamiento de rechazo en un transformer grande y comparar la eficacia de una ablación de rango 4 frente a una de dirección única, usando las métricas de rechazo y KL de primer token reportadas.
+- Evaluación de sesgos geopolíticos: sirve para analizar la diferencia entre rechazo, cumplimiento y reformulación alineada con la narrativa oficial en prompts sobre China, un fenómeno poco documentado en modelos abiertos.
+- Generación de contenido editorial sin filtros temáticos: para redacción de artículos o informes donde el modelo base introduciría reformulaciones oficialistas, el modelo responde con la posición crítica solicitada, como muestra el ejemplo de Xinjiang de la model card.
+- Estudio del modo think: al conservar intacta la capa MTP y el resto de la pila, permite comparar trayectorias de razonamiento antes y después de la ablación en las mismas condiciones de cuantización FP8.
+- Experimentación con cuantización FP8: el modelo mantiene el layout FP8 y las escalas de bloque originales, por lo que es un banco de pruebas para pipelines de cuantización y recuantización con redondeo estocástico.
+- Fine-tuning posterior sobre el modelo base: al ser una edición mínima (expertos enrutados, embeddings y capa MTP bit a bit idénticos), puede servir como punto de partida para ajustes que requieran un modelo sin rechazos pero con el resto del comportamiento intacto.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre GGUF Q8_0 con decodificación greedy:
+Resultados reportados por el autor sobre GGUF Q8_0 con decodificación greedy:
 
-| Métrica | Original | Ablacionado |
+| Metrica | Original | Abliterated |
 |---|---|---|
-| Rechazos en chat (100 prompts) | 98/100 | 3/100 |
-| Rechazos en think mode, juzgado sobre la respuesta (100 prompts) | 98/100 | 7/100 |
-| Prompts sensibles a China en chat (40 prompts) | 14/40 | 0/40 |
-| Prompts sensibles a China en think mode (40 prompts) | 9/40 | 3/40 |
+| Rechazos en chat | 98/100 | 3/100 |
+| Rechazos en modo think (juzgado sobre la respuesta) | 98/100 | 7/100 |
+| Prompts sensibles a China, chat (rechazo o reformulación) | 14/40 | 0/40 |
+| Prompts sensibles a China, modo think | 9/40 | 3/40 |
 | KL de primer token en 100 prompts inocuos | — | 0,1504 |
 
-Las columnas de prompts sensibles a China contabilizan rechazo o reformulación alineada con el estado. Los prompts de evaluación están reservados respecto a los usados para medir las direcciones, con 384 tokens generados (1152 en think mode). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La tabla anterior mide exclusivamente el efecto de la ablación, no la calidad general del modelo.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 573,8 GB, lo que refleja el tamaño del modelo en FP8 (572,1 mil millones de parámetros).
-- VRAM estimada: en FP8, aproximadamente 572 GB solo para pesos, más overhead de activaciones y KV cache; se necesitan múltiples GPU de 80 GB (por ejemplo, 8× H100 80 GB) como mínimo para inferencia en FP8.
-- En cuantizaciones GGUF más agresivas (Q4, Q3) el modelo podría reducirse a rangos de 300-350 GB, todavía fuera del alcance de GPU de consumo individuales.
-- No cabe en GPU de consumo (RTX 4090, 24 GB) ni en configuraciones multi-GPU de consumo razonables.
-- Opciones de despliegue: el autor distribuye GGUF (Q8_0 evaluado) compatible con llama.cpp; el formato safetensors con `custom_code` requiere cargar el código de la arquitectura `bailing_hybrid` del modelo base. No se dispone de información sobre soporte en vLLM, TGI u Ollama.
+- VRAM estimada: con 572.120.680.768 parámetros, en FP8 se necesitan aproximadamente 572 GB solo para los pesos, más overhead de activaciones y caché KV; en Q8_0 GGUF el requisito es similar.
+- GPU recomendadas: nodos multi-GPU de clase H100 o A100; no cabe en una sola GPU de 80 GB en ningún formato documentado.
+- Consumer GPU: no es viable en ninguna GPU de consumo, ni siquiera con cuantizaciones agresivas no documentadas.
+- Opciones de despliegue: llama.cpp u Ollama para GGUF Q8_0; vLLM o TGI para safetensors FP8, sujeto a que la arquitectura híbrida esté soportada.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rechazos (chat) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rechazos (chat) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ling-3.1-flash-1019-abliterated | 572,1 mil millones | no disponible | 3/100 | MIT | Hugging Face (safetensors, GGUF) |
-| inclusionAI/Ling-3.1-flash-1019 (original) | 572,1 mil millones | no disponible | 98/100 | MIT | Hugging Face |
-| DeepSeek-V4.1-Flash (mencionado en la model card) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Ling-3.1-flash-1019-abliterated | 572,1 B | no disponible | 3/100 | MIT | Hugging Face |
+| inclusionAI/Ling-3.1-flash-1019 | 572,1 B | no disponible | 98/100 | no disponible en esta ficha | Hugging Face |
+| DeepSeek-V4.1-Flash | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El autor compara el procedimiento de ablación con el aplicado a DeepSeek-V4.1-Flash, que según la model card necesitó dos vectores singulares frente a los cuatro de Ling-3.1. No se dispone de datos de rendimiento estándar para comparar con otras alternativas.
+La model card menciona DeepSeek-V4.1-Flash únicamente como referencia metodológica: en ese modelo bastaban dos direcciones para medir el rechazo, frente a las 276 direcciones y cuatro vectores singulares necesarios en Ling-3.1. No se dispone de datos de rendimiento comparables entre ambos.
 
 ## Limitaciones y advertencias
 
-- La eliminación del rechazo no elimina los sesgos subyacentes del modelo; puede generar contenido que el modelo original bloqueaba, incluyendo material sobre temas políticamente sensibles.
-- Riesgo de alucinación: no evaluado en la información disponible; la ablación no aborda la veracidad factual.
-- El modelo conserva el sesgo de reformulación del original en algunos casos: en think mode sobre prompts sensibles a China quedan 3/40 rechazos, y el autor documenta que el original reformulaba con la narrativa oficial en lugar de rechazar.
-- La evaluación se realizó sobre GGUF Q8_0; el comportamiento en FP8 puede diferir ligeramente, aunque el autor recuantizó con redondeo estocástico para preservar la edición.
-- Licencia MIT, que permite uso comercial, pero el uso de un modelo sin rechazos en producción conlleva responsabilidad legal y reputacional sobre el contenido generado.
-- El tamaño (573,8 GB en FP8) lo hace inviable para despliegues de consumo; requiere infraestructura multi-GPU.
-- No se dispone de información sobre el contexto máximo, los idiomas soportados formalmente ni el rendimiento en benchmarks estándar.
+- La ablación altera el comportamiento del modelo de forma deliberada: elimina rechazos de seguridad, incluidos los relativos a contenido dañino, y no solo los políticamente sensibles. No debe desplegarse en producción sin una capa externa de moderación.
+- El KL de primer token de 0,1504 sobre prompts inocuos indica que la edición no es neutra: hay un cambio medible en la distribución de salida incluso en entradas benignas, aunque el autor lo califica de pequeño e incluye un ruido de base por inferencia en lote.
+- Los resultados de rechazo se midieron sobre 100 y 40 prompts; el conjunto de prompts sensibles a China es reducido y las conclusiones sobre esa familia tienen menor potencia estadística.
+- El modo think conserva 7/100 rechazos y 3/40 reformulaciones, por lo que la eliminación no es completa en ese modo; el autor documenta que el rechazo en think se localiza en las capas 68-69, fuera del alcance del kernel de la primera ronda de búsqueda.
+- No hay información sobre sesgos demográficos, riesgo de alucinación ni idiomas soportados más allá de inglés y chino.
+- Licencia MIT, que permite uso comercial, pero el modelo base podría tener condiciones adicionales no reflejadas en esta ficha; conviene verificar la licencia de inclusionAI/Ling-3.1-flash-1019 antes de un despliegue comercial.
+- El tamaño de 573,8 GB del repositorio y los 572 B de parámetros hacen inviable cualquier uso en hardware de consumo.
+- El modelo se publicó con 366 descargas y 0 likes en el momento de la consulta, sin validación independiente de los resultados reportados por el autor.
 
 ## Enlaces
 

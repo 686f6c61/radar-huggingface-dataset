@@ -2,93 +2,89 @@
 
 ## Resumen
 
-`jaydeepb/llama-3.2-1b-pg19-run2` es un artefacto de investigación liberado como parte del trabajo *Predicting Memorization Before Fine-Tuning Language Models*. Se trata de `meta-llama/Llama-3.2-1B` ajustado durante una única época sobre una muestra de 1 millón de secuencias del corpus PG-19, en la variante "Run 2" que el paper emplea como conjunto de evaluación. No es un modelo de propósito general ni una variante alineada para instrucciones: es el objeto de estudio sobre el que los clasificadores del paper predicen qué secuencias acabarán memorizadas de forma literal.
+llama-3.2-1b-pg19-run2 es un ajuste fino (fine-tuning) del modelo meta-llama/Llama-3.2-1B, desarrollado por Jaydeep Borkar en el marco de un trabajo de investigacion academica sobre memorizacion en modelos de lenguaje. El modelo no esta pensado como un asistente de proposito general, sino como un artefacto experimental: se ha entrenado durante una epoca sobre una muestra de 1 millon de secuencias de 128 tokens del corpus PG-19 (libros de dominio publico del Proyecto Gutenberg), con el objetivo de estudiar que secuencias memoriza el modelo tras el ajuste.
 
-Su relevancia es metodológica más que de producto. El modelo permite reproducir el experimento completo: dado un modelo base concreto y un corpus de ajuste definido, comprobar qué fragmentos se reproducen verbatim tras el fine-tuning y validar hasta qué punto esas predicciones se podían hacer *antes* de entrenar. Es, por tanto, una pieza de infraestructura de investigación sobre privacidad, copyright y dinámica del sobreajuste en modelos pequeños.
+Este es el modelo "Run 2" del articulo *Predicting Memorization Before Fine-Tuning Language Models* (Borkar, Mireshghallah y Smith, EACL 2027). Se entrena sobre una muestra distinta de la del modelo Run 1 y sirve para validar si un clasificador entrenado con el Run 1 predice correctamente que secuencias memoriza este segundo modelo. Es, por tanto, una pieza de un experimento controlado sobre prediccion de memorizacion, no un modelo para produccion.
 
-Arquitectura y tamaño son los del modelo base: transformer decoder-only de 1.235.814.400 parámetros, publicado en safetensors (2,5 GB de repositorio) y con la licencia Llama 3.2. La model card advierte explícitamente de que el modelo puede reproducir porciones de sus datos de ajuste de forma textual.
+Con 1.235.814.400 parametros y un repositorio de 2,5 GB en safetensors, hereda la arquitectura transformer decoder-only de Llama 3.2 1B. Su relevancia es metodologica: permite a investigadores reproducir y auditar tecnicas de prediccion de memorizacion antes de ejecutar el ajuste fino, un problema central en privacidad y cumplimiento normativo de modelos entrenados con datos sensibles o con copyright.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama 3.2; pesos derivados de `meta-llama/Llama-3.2-1B`) |
-| Parametros totales | 1.235.814.400 (dato real de safetensors) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No especificada en la model card; heredada del modelo base Llama 3.2 1B, que declara 131.072 tokens |
-| Tipos de cuantizacion | No disponible: el autor no publica versiones cuantizadas; al estar en safetensors es convertible a FP16/BF16, INT8, GPTQ/AWQ y GGUF con herramientas estándar |
-| Idiomas soportados | No disponible en la model card; el modelo base cubre oficialmente 8 idiomas (inglés, alemán, francés, italiano, portugués, hindi, español y tailandés), sin evaluación específica tras el fine-tuning |
-| Licencia | Llama 3.2 Community License (`license: llama3.2`) |
-| Formato de pesos | safetensors (compatible con `transformers` y `text-generation-inference`) |
+| Arquitectura | Transformer decoder-only (Llama 3.2 1B) |
+| Parametros totales | 1.235.814.400 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada (entrenado con secuencias de 128 tokens) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de llama.cpp/vLLM, no verificada) |
+| Idiomas soportados | no disponibles (PG-19 es predominantemente ingles) |
+| Licencia | Llama 3.2 Community License |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del checkpoint `meta-llama/Llama-3.2-1B` sin modificaciones estructurales: transformer decoder-only con atención causal, RMSNorm, activaciones SwiGLU, RoPE y atención agrupada por consultas (GQA). El ajuste consiste en entrenamiento de lenguaje autorregresivo estándar (predicción del siguiente token) durante **una sola época** sobre una muestra de **1 millón de secuencias** de PG-19, el corpus de libros de Project Gutenberg utilizado habitualmente como benchmark de modelado de lenguaje de contexto largo.
+El modelo parte de meta-llama/Llama-3.2-1B, un transformer decoder-only denso con atencion causal estandar (no MoE, no SSM). El ajuste fino se realizo durante 1 epoca sobre una muestra de 1 millon de secuencias de 128 tokens extraidas de PG-19 (emozilla/pg19), con tasa de aprendizaje 5e-5 y schedule coseno. No se documentan tecnicas de RLHF, DPO ni decodificacion especulativa; el objetivo del entrenamiento es inducir memorizacion de secuencias concretas para su estudio, no mejorar capacidades generales.
 
-No se documenta en la model card el número total de tokens vistos, la composición exacta de la muestra, la mezcla de datos ni la existencia de fases de alineación (RLHF, DPO o similares); por el propósito del artefacto, se trata de un fine-tuning supervisado puro orientado a inducir memorización. La innovación técnica no está en el modelo sino en su papel experimental: los clasificadores del paper predicen, a partir de características del **modelo base antes del ajuste**, qué secuencias concretas serán memorizadas verbatim tras el fine-tuning. Este checkpoint es la referencia empírica contra la que se valida esa predicción (la "Run 2" del protocolo de evaluación).
+La innovacion del trabajo no reside en el modelo sino en el metodo: el articulo propone un clasificador que predice, antes del ajuste fino, que secuencias seran memorizadas. El Run 2 se entrena sobre una muestra distinta a la del Run 1 precisamente para probar la generalizacion de ese clasificador. La secuencia de entrenamiento de 128 tokens es corta y condiciona el comportamiento: el modelo esta optimizado para continuar o reproducir fragmentos de esa longitud, no para dialogos largos.
 
 ## Capacidades
 
-- Generación de texto autorregresiva y continuación de documentos largos, con el estilo y el vocabulario del corpus PG-19 (literatura en inglés anterior a 1919).
-- Reproducción verbatim de fragmentos de sus datos de ajuste: es la capacidad central que el modelo materializa y la que el paper estudia.
-- Modelado de lenguaje de dominio literario, útil como baseline de perplejidad sobre textos de Project Gutenberg.
-- Capacidad potencial de contexto largo heredada del modelo base (hasta 131.072 tokens según la documentación de Llama 3.2 1B), sin verificación publicada para este checkpoint.
-- No dispone de ajuste por instrucciones ni de alineación conversacional: no es un modelo de chat.
-- No se documenta soporte de tool calling, function calling, razonamiento multi-paso, uso como agente, visión, audio ni modo "thinking".
-- Capacidades multilingües no evaluadas tras el fine-tuning; el corpus de ajuste es mayoritariamente en inglés.
+- Generacion de texto autoregresiva basica, heredada de Llama 3.2 1B.
+- Memorizacion inducida de secuencias de PG-19 vistas durante el ajuste (capacidad central del experimento).
+- Continuacion de texto en estilo literario/ingles de dominio publico.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no documentadas; el corpus de ajuste es en ingles.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Reproducción del paper: cargar el checkpoint y ejecutar el mismo protocolo de evaluación (Run 2) para verificar las tasas de memorización reportadas y la precisión de los clasificadores predictivos.
-- Banco de pruebas para ataques de extracción de datos: lanzar prompts de prefijo y medir cuántos sufijos de PG-19 se recuperan literalmente, como referencia controlada en la evaluación de técnicas de extracción sobre modelos mayores.
-- Calibración de detectores de memorización verbatim: usar las salidas del modelo para ajustar umbrales de detectores basados en coincidencia de n-gramas o en perplejidad diferencial.
-- Estudio comparativo de dinámica de sobreajuste: enfrentar este fine-tuning (1 época, 1M secuencias, 1,2B parámetros) contra ajustes equivalentes en modelos de otro tamaño o arquitectura para aislar qué factores determinan la memorización.
-- Investigación sobre privacidad en fine-tuning: simular el escenario de ajustar un modelo con un corpus de dominio y cuantificar la fuga de información por secuencia, extrapolable a datos sensibles en producción.
-- Docencia y divulgación técnica: demostrar de forma reproducible qué es la memorización literal y en qué se diferencia de la generalización, con un modelo que cabe en una GPU de consumo.
-- Baseline de generación de texto de dominio literario: estudiar la distribución aprendida sobre libros de dominio público, siempre con la advertencia de que la salida puede ser texto literal del corpus.
+- Investigacion sobre memorizacion: reproducir el experimento del articulo para medir que secuencias de PG-19 memoriza el modelo y contrastarlas con las predicciones del clasificador.
+- Auditoria de privacidad: usar el modelo como banco de pruebas para estudiar extraccion de datos de entrenamiento (membership inference, extraction attacks) en un entorno controlado.
+- Validacion de clasificadores de memorizacion: evaluar si un clasificador entrenado con el Run 1 generaliza al Run 2, tal como plantea el paper.
+- Estudio de copyright en LLMs: analizar la reproduccion literal de fragmentos de obras de dominio publico y su relacion con la longitud de secuencia.
+- Docencia e investigacion en NLP: ejemplo reproducible de ajuste fino de bajo coste (1B parametros, 1 epoca) para cursos sobre entrenamiento y evaluacion de modelos.
+- Baseline experimental: punto de comparacion para tecnicas de mitigacion de memorizacion (deduplicacion, regularizacion, filtrado de datos).
+- Analisis de olvido catastrofico: estudiar como un ajuste fino corto sobre un dominio estrecho afecta a las capacidades generales del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de perplejidad, y los resultados de búsqueda web obtenidos no contienen información relacionada con el modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos en BF16/FP16: aproximadamente 2,5 GB en disco y en VRAM (1.235.814.400 parámetros × 2 bytes).
-- Cuantización INT8: en torno a 1,3 GB; cuantización de 4 bits: en torno a 0,7 GB (estimaciones por tamaño de parámetros, no publicadas por el autor).
-- Cabe holgadamente en cualquier GPU de consumo con 8 GB o más: RTX 3060 Ti, RTX 4060, RTX 3070, RTX 4070, RTX 4080, RTX 4090. En 4 bits puede ejecutarse en GPUs de 4-6 GB e incluso en CPU.
-- Caché KV estimada a partir de la configuración publicada del modelo base (16 capas, 8 cabezas KV, dimensión de cabeza 64): unos 32 KiB por token en FP16, es decir, aproximadamente 4 GB para una secuencia de 131.072 tokens. ConContextos largos, la caché KV domina el consumo de VRAM frente a los pesos.
-- Despliegue: `transformers` (librería declarada), Text Generation Inference (el repo incluye la etiqueta `text-generation-inference` y `endpoints_compatible`), vLLM, llama.cpp/Ollama previa conversión a GGUF.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en fp16: aproximadamente 2,5 GB de pesos mas overhead de activaciones, en torno a 3-4 GB.
+- En cuantizacion de 8 bits: alrededor de 1,3 GB; en 4 bits: alrededor de 0,7-0,9 GB (estimaciones segun el numero de parametros, no verificadas para este checkpoint).
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (RTX 3050, RTX 4060, RTX 4090) es suficiente; en datacenter, A100/H100 sobran para este tamano.
+- Cabe holgadamente en GPU consumer.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag endpoints_compatible), ademas de vLLM, llama.cpp u Ollama previa conversion a GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Notas |
-|---|---|---|---|---|---|
-| `jaydeepb/llama-3.2-1b-pg19-run2` | 1,24B | No especificado (base: 131.072) | Llama 3.2 | Fine-tuning de investigación sobre PG-19 | Memorización verbatim como objeto de estudio; sin alineación |
-| `meta-llama/Llama-3.2-1B` | 1,24B | 131.072 | Llama 3.2 | Modelo base preentrenado | Punto de partida del ajuste; existe variante Instruct |
-| `Qwen/Qwen2.5-1.5B` | 1,54B | 32.768 | Apache 2.0 | Modelo base e Instruct | Licencia permisiva, sin cláusulas de escala |
-| `HuggingFaceTB/SmolLM2-1.7B` | 1,7B | 8.192 | Apache 2.0 | Modelo pequeño open source | Alternativa con licencia totalmente permisiva |
-| `google/gemma-2-2b` | 2,61B | 8.192 | Gemma Terms of Use | Modelo base e Instruct | Mayor tamaño, licencia con restricciones de uso |
+| Modelo | Parametros | Contexto | Proposito | Licencia |
+|---|---|---|---|---|
+| llama-3.2-1b-pg19-run2 | 1,23 B | no disponible (entrenado a 128 tokens) | Experimentos de memorizacion | Llama 3.2 Community |
+| meta-llama/Llama-3.2-1B | 1,23 B | 128 K (modelo base original) | Asistente general | Llama 3.2 Community |
+| llama-3.2-1b-pg19-run1 (mismo autor) | 1,23 B | no disponible | Experimentos de memorizacion (muestra distinta) | Llama 3.2 Community |
 
-No se dispone de métricas de rendimiento comparables para este checkpoint, por lo que la comparación se limita a parámetros, contexto, licencia y propósito.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Memorización deliberada: el modelo reproduce porciones de PG-19 de forma literal. No debe usarse para generar contenido que se pretenda original sin verificar coincidencias con el corpus.
-- Artefacto de investigación, no de producción: sin ajuste por instrucciones, sin alineación, sin filtros de seguridad y sin evaluación de calidad de salida.
-- Riesgo de alucinación y de degradación fuera de dominio: al haber sido ajustado una época sobre un corpus literario histórico, la distribución de salida está fuertemente sesgada hacia ese registro; fuera de él el comportamiento no está caracterizado.
-- Sesgos heredados: los derivados del preentrenamiento de Llama 3.2 1B y, de forma añadida, los del canon literario occidental de Project Gutenberg anterior a 1919 (sesgos de época, género y cultura).
-- Idiomas: el corpus de ajuste es en inglés; no hay evaluación multilingüe y es esperable un deterioro notable en otros idiomas respecto al modelo base.
-- Licencia Llama 3.2 Community License: permite uso comercial con condiciones (atribución "Built with Llama", mención del nombre del modelo, obligaciones sobre el material generado y cláusula de revocación si se superan los 700 millones de usuarios activos mensuales). Debe revisarse antes de cualquier despliegue.
-- Posible solapamiento de copyright: aunque PG-19 contiene obras de dominio público, la licencia del modelo no exime de comprobar los derechos de los textos subyacentes en el contexto de uso.
-- Sin resultados de benchmarks ni de perplejidad publicados: no es posible estimar su calidad como modelo de lenguaje a partir de la información disponible.
-- Ventana de contexto: aunque el modelo base soporta 131.072 tokens, la model card no confirma que el fine-tuning haya preservado ese rango; conviene validarlo empíricamente antes de usarlo con entradas largas.
+- No es un modelo de proposito general: el ajuste fino estrecho sobre PG-19 degrada previsiblemente las capacidades conversacionales e instructivas del modelo base.
+- Riesgo elevado de reproduccion literal de texto de entrenamiento (memorizacion), que es precisamente el fenomeno estudiado; no debe usarse para generar contenido que pueda infringir derechos.
+- Ventana de entrenamiento de solo 128 tokens: el comportamiento en contextos largos no esta validado.
+- Sesgos: no documentados, pero hereda los del modelo base y los del corpus PG-19 (literatura historica en ingles, con sesgos de epoca y de genero).
+- Riesgo de alucinacion no evaluado en la informacion disponible.
+- Uso comercial sujeto a la Llama 3.2 Community License y a la Acceptable Use Policy de Meta; es un derivado de Llama y debe cumplir esas condiciones.
+- No apto para produccion sin una evaluacion exhaustiva previa; su finalidad es experimental y academica.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jaydeepb/llama-3.2-1b-pg19-run2
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B
-- Licencia Llama 3.2: https://www.llama.com/llama3_2/license/
-- Dataset PG-19 (DeepMind): https://github.com/deepmind/pg19
-- Paper *Predicting Memorization Before Fine-Tuning Language Models*: referencia citada en la model card, sin URL disponible en la información proporcionada
-- Resultados de búsqueda web: no se ha encontrado ningún enlace relevante al modelo; los resultados obtenidos tratan sobre kits de pintura de diamantes y no guardan relación con el contenido de esta ficha.
+- Dataset PG-19: https://huggingface.co/datasets/emozilla/pg19
+- Paper: https://arxiv.org/abs/2611.38437
+- Licencia Llama 3.2: https://huggingface.co/jaydeepb/llama-3.2-1b-pg19-run2/blob/main/LICENSE.txt
+- Politica de uso aceptable: https://huggingface.co/jaydeepb/llama-3.2-1b-pg19-run2/blob/main/USE_POLICY.md

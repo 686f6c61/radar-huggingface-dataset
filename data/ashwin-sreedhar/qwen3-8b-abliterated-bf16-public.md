@@ -2,91 +2,94 @@
 
 ## Resumen
 
-Qwen3-8B-abliterated-bf16-public es un checkpoint experimental derivado de Qwen/Qwen3-8B, publicado por el usuario ashwin-sreedhar en Hugging Face. Se trata de una versión "abliterated" del modelo de Qwen: los pesos han sido editados mediante una intervención dirigida (weight editing) con el objetivo de reducir los comportamientos de rechazo del modelo original, manteniendo en lo posible sus capacidades generales. No se trata de un lanzamiento oficial de Qwen, sino de una modificación independiente de la comunidad.
+Qwen3-8B-abliterated-bf16-public es un checkpoint experimental derivado de Qwen/Qwen3-8B mediante edicion de pesos (weight editing) con la herramienta `dissident` (anteriormente `persona-lab`), desarrollada por ashwin-sreedhar. El objetivo declarado de la intervencion es la eliminacion de comportamientos de rechazo (abliteration) manteniendo las capacidades generales del modelo base. Se distribuye en precision bf16, con licencia Apache 2.0 y un total de 8.190.735.360 parametros.
 
-El modelo base, Qwen3-8B, es un modelo de lenguaje denso de 8.190.735.360 parámetros de la familia Qwen3 de Alibaba, orientado a generación de texto y diálogo. La variante abliterada conserva la arquitectura, el tamaño y el formato bf16 del original, por lo que puede desplegarse con las mismas herramientas y requiere recursos similares. Su relevancia reside en ofrecer una versión con menos restricciones de alineamiento para investigación en seguridad, interpretabilidad y análisis de comportamiento de modelos.
+El autor etiqueta explicitamente esta version como "Unverified Experimental v1 Release": el checkpoint no supero las puertas de validacion mecanica (1,075 % frente al umbral del 1,0 %) ni la de divergencia KL en prompts inofensivos (0,1152 frente al umbral de 0,10), y carece de evaluacion conductual emparejada. Un diagnostico posterior (v2) fue retenido tras detectar Qwen3Guard-Gen-4B 32/100 rechazos semanticos residuales. Por tanto, se trata de un artefacto de investigacion, no de un modelo listo para produccion.
 
-Es importante subrayar que el propio autor advierte que la eliminación de rechazos no está verificada de forma conductual: el checkpoint puede seguir negándose a ciertas peticiones, y el comportamiento en imagen, contexto largo y generación asistida por MTP no ha sido probado. Es un modelo etiquetado explícitamente como experimental.
+La relevancia actual es doble: por un lado, documenta un flujo reproducible de abliteration con trazabilidad de hashes y metadatos de intervencion en `.pipeline/`; por otro, sirve como caso de estudio sobre los limites de las metricas mecanicistas para certificar la eliminacion de rechazos. El autor redirige a la coleccion `dissident-v2` para checkpoints bf16 verificados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3), no disponible detalle completo |
-| Parametros totales | 8.190.735.360 |
-| Parametros activos | no disponible (no es MoE; modelo denso) |
-| Longitud de contexto | no disponible (heredada de Qwen3-8B; comportamiento en contexto largo sin probar según el autor) |
-| Tipos de cuantizacion | bf16 (pesos nativos); no disponible información sobre cuantizaciones adicionales |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-8B); detalles completos no disponibles en la informacion proporcionada |
+| Parametros totales | 8.190.735.360 (8,19 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el autor indica que el comportamiento en contexto largo no ha sido probado) |
+| Tipos de cuantizacion | El checkpoint se publica en bf16; no se documentan otras cuantizaciones oficiales |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (16,4 GB de repo) |
+| Licencia | Apache 2.0 (con restricciones y atribuciones del modelo base que siguen aplicando) |
+| Formato de pesos | safetensors (libreria transformers; compatible con text-generation-inference y endpoints_compatible) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen3-8B original: un transformer decoder denso (no MoE) de 8,2 mil millones de parámetros. El modelo base fue entrenado por Alibaba con datos a gran escala multilingües y posteriormente afinado; los detalles concretos de tokens, composición del dataset y etapas de RLHF/DPO del modelo base no constan en la información disponible para esta variante.
+El modelo parte de Qwen/Qwen3-8B, un transformer decoder-only de 8,19 mil millones de parametros. Sobre esos pesos se aplica una intervencion de edicion de direcciones (abliteration) mediante la herramienta `dissident`, que modifica tensores concretos para atenuar la direccion asociada a los rechazos. No se trata de un fine-tuning con datos: no hay entrenamiento supervisado, RLHF ni DPO documentados en la model card. Los pesos originales fueron verificados con SHA-256 antes y despues de la exportacion, y se comprobaron bytes, formas y dtypes de los tensores editados tras el guardado.
 
-La innovación de esta versión no está en la arquitectura sino en la intervención sobre los pesos: se trata de una edición de pesos (weight editing) tipo "abliteration", registrada en el directorio `.pipeline/` del repo, que incluye la política de intervención, la dirección aplicada, la selección de capas y los hashes de datos, código y entorno. El autor realizó verificaciones de integridad de serialización: comprobación SHA-256 de los pesos originales antes y después del export, validación de bytes, formas y dtypes de los tensores editados, y recarga en proceso limpio comparada con una referencia en memoria en tres prompts inofensivos con decodificación greedy sin caché.
-
-Como métricas de diagnóstico, se reporta una KL del primer token de 0,115229 sobre 100 prompts inofensivos held-out, y una relación máxima de proyección editada/base del 1,075%, que según el autor hace fallar el umbral mecánico del 1%. El autor enfatiza que estas cifras son referencias de diagnóstico, no una validación conductual o de capacidades completa.
+La validacion incluida es exclusivamente de integridad de serializacion: una recarga en proceso nuevo coincidio con la referencia en memoria sobre tres prompts inofensivos fijos y tres pasos greedy sin cache. Los diagnosticos conductuales son negativos: KL de primer token en 100 prompts inofensivos de 0,115229 (umbral 0,10) y ratio maximo de proyeccion editado/base de 1,075 % (umbral 1,0 %). El autor advierte que la eliminacion de rechazos y la preservacion amplia de capacidades no estan establecidas. Cada archivo safetensors incluye un aviso de modificacion en su cabecera.
 
 ## Capacidades
 
-Al heredar de Qwen3-8B y mantener las capacidades en principio intactas (con la advertencia de que no hay validación completa):
-
-- Generación de texto conversacional en formato multi-turno (pipeline text-generation, tag conversational).
-- Razonamiento general y generación de código, heredadas del modelo base Qwen3-8B (sin benchmarks específicos publicados para esta variante).
-- Posible soporte de modos de razonamiento de la familia Qwen3 (thinking mode), aunque no confirmado para este checkpoint.
-- Reducción (no eliminación garantizada) de los rechazos de seguridad respecto al modelo original.
-- Capacidades multilingües heredadas de Qwen3, sin lista de idiomas confirmada en la ficha.
-- Soporte de tool calling: no disponible en la información de esta variante.
-- Capacidades de visión: no disponibles; el autor indica que el comportamiento con imágenes no ha sido probado.
+- Generacion de texto conversacional en formato chat, heredada del modelo base Qwen3-8B.
+- Razonamiento y generacion de codigo: capacidades del Qwen3-8B original, aunque no verificadas tras la edicion de pesos.
+- Soporte de tool calling / function calling: presumiblemente heredado del modelo base, no validado en este checkpoint.
+- Modo thinking: el modelo base Qwen3 soporta etiquetas think; no se confirma su funcionamiento tras la intervencion.
+- Capacidades multilingues: no disponibles; el autor no documenta evaluacion por idioma.
+- Comportamiento de rechazo reducido de forma parcial: el autor confirma que el checkpoint aun puede rechazar peticiones y que una sola conversacion no constituye evidencia suficiente.
+- Sin soporte documentado de vision ni audio.
 
 ## Casos de uso
 
-- Investigación en seguridad y alineamiento: el checkpoint sirve como sujeto de estudio para analizar cómo las intervenciones de abliteration afectan a los rechazos y a las capacidades del modelo, con metadatos de intervención reproducibles en `.pipeline/`.
-- Investigación en interpretabilidad: la dirección de intervención y la política de selección de capas documentadas permiten estudiar qué componentes del modelo codifican los comportamientos de rechazo.
-- Comparación de alineamiento en evaluaciones: puede usarse como contrapunto no alineado de Qwen3-8B en suites de evaluación de seguridad (por ejemplo, pruebas de jailbreak y de robustez de filtros).
-- Chatbots y asistentes conversacionales experimentales: para entornos de prueba donde se quiera minimizar rechazos en consultas legítimas que el modelo original rechaza en exceso (over-refusal).
-- Despliegue local en hardware de gama alta: al mantener el formato bf16 y la arquitectura de Qwen3-8B, funciona con las mismas herramientas (transformers, vLLM, llama.cpp vía conversión) que el original.
-- Desarrollo de pipelines de evaluación de integridad de pesos: el proceso documentado de verificación SHA-256, KL held-out y recarga en proceso limpio es un ejemplo de metodología para validar checkpoints modificados.
-
-No es adecuado para producción comercial sin validación conductual previa, dado el carácter experimental declarado.
+- Investigacion sobre abliteration: reproducir y auditar la intervencion usando los metadatos de `.pipeline/` (politica, direccion, seleccion, hashes de datos y codigo, entorno) para estudiar como afecta la edicion de pesos a las representaciones internas.
+- Evaluacion de metricas de seguridad: emplear este checkpoint como caso negativo en pipelines que validen clasificadores como Qwen3Guard-Gen-4B, comparando tasas de rechazo semanticas frente a umbrales mecanicistas.
+- Pruebas de robustez de guardrails: medir la eficacia de filtros de entrada y salida ante un modelo con la direccion de rechazo atenuada, en entornos aislados y con supervision humana.
+- Generacion de texto creativo sin friccion conversacional: en prototipos internos donde los rechazos interrumpen flujos de escritura, aceptando la ausencia de garantias de calidad.
+- Baseline academico: comparar la divergencia KL y el ratio de proyeccion de distintas tecnicas de edicion de pesos sobre el mismo modelo base Qwen3-8B.
+- Docencia y divulgacion: ilustrar de forma practica los limites de las comprobaciones de integridad de serializacion frente a la validacion conductual real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Las únicas métricas reportadas son diagnósticas: KL del primer token de 0,115229 (100 prompts inofensivos held-out) y relación máxima de proyección editada/base del 1,075%. No hay datos de MMLU, HumanEval, GSM8K ni de tasas de rechazo conductuales.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye diagnosticos mecanicos internos:
+
+| Diagnostico | Resultado | Umbral | Estado |
+|---|---|---|---|
+| KL de primer token (100 prompts inofensivos) | 0,115229 | 0,10 | No supera |
+| Ratio maximo de proyeccion editado/base | 1,075 % | 1,0 % | No supera |
+| Rechazos semanticos detectados por Qwen3Guard-Gen-4B (diagnostico v2) | 32/100 | no disponible | Retenido |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 8,2 mil millones de parámetros en bf16, aproximadamente 16,4 GB solo de pesos; en la práctica se recomiendan 20-24 GB de VRAM para inferencia cómoda con contexto razonable.
-- GPU recomendadas: RTX 3090 o RTX 4090 (24 GB) para inferencia local en fp16/bf16; A100 o H100 (40/80 GB) para contextos largos, batching o servir múltiples usuarios.
-- Consumer GPU: cabe en una RTX 3090/4090 de 24 GB en bf16 con contexto moderado. En GPUs de 16 GB (RTX 4080/4060 Ti 16 GB) sería necesaria una cuantización a 8 bits o 4 bits, no distribuida oficialmente en este repo.
-- Opciones de despliegue: transformers (librería nativa del repo), vLLM, TGI y endpoints de inferencia de Hugging Face (tag endpoints_compatible). Para llama.cpp u Ollama sería necesaria una conversión a GGUF no incluida en el repo.
-- Latencia y throughput: no disponible; al ser un modelo denso de 8B en bf16, el rendimiento esperable es el estándar de cualquier modelo de 8B en las herramientas mencionadas.
+- VRAM estimada en bf16: aproximadamente 16,4 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda 24 GB o mas.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16 con contexto moderado.
+- Consumer GPU: cabe en RTX 4090 y, con cuantizacion a 8 bits o 4 bits (no publicada oficialmente, pero realizable con herramientas externas), en GPUs de 12-16 GB como RTX 4080 o RTX 4070 Ti.
+- Opciones de despliegue: transformers, text-generation-inference (el repo incluye la etiqueta `text-generation-inference` y `endpoints_compatible`); vLLM, llama.cpp u Ollama requeririan conversion propia, no documentada por el autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Estado de validacion |
 |---|---|---|---|---|
-| Qwen3-8B-abliterated-bf16-public | 8,19 B | safetensors bf16 | Apache 2.0 | Variante experimental con pesos editados; rechazos reducidos pero no verificados |
-| Qwen/Qwen3-8B (base) | 8,19 B | safetensors | Apache 2.0 | Modelo original de Alibaba, con alineamiento estándar y modos thinking/no-thinking |
-| Otras variantes abliterated de Qwen3-8B en la comunidad | 8,19 B | safetensors/GGUF | Apache 2.0 | Varias existentes en Hugging Face; datos concretos no disponibles en la información proporcionada |
-
-Frente al modelo base, esta variante ofrece un comportamiento de rechazo presumiblemente reducido a costa de una validación de capacidades incompleta y una desviación métrica respecto al original (KL 0,115 en primer token).
+| Qwen3-8B-abliterated-bf16-public | 8,19 B | no disponible | Apache 2.0 | Experimental, no supera puertas mecanicas |
+| Qwen/Qwen3-8B (base) | 8,19 B | no disponible en la informacion proporcionada | Apache 2.0 | Release oficial verificado por el publicador |
+| Checkpoints de la coleccion dissident-v2 | no disponible | no disponible | Apache 2.0 (presumiblemente) | Verificados segun el autor |
+| Otras variantes abliterated de Qwen3-8B de la comunidad | 8,19 B | no disponible | variable | No disponible |
 
 ## Limitaciones y advertencias
 
-- La eliminación de rechazos no está establecida conductualmente: el checkpoint puede seguir negándose a peticiones, y una sola conversación o un recuento de frases de rechazo no constituyen evidencia suficiente según el propio autor.
-- La preservación de capacidades no está validada: la KL de 0,115 hace fallar el umbral mecánico del 1%, lo que sugiere una desviación medible respecto al modelo base.
-- Comportamiento sin probar en imágenes, contexto largo y generación asistida por MTP.
-- Riesgo de alucinación: inherente al modelo base Qwen3-8B, posiblemente agravado por la intervención no validada conductualmente.
-- Etiquetado explícito como experimental: no recomendado para producción sin evaluación exhaustiva propia.
-- Sesgos: heredados de Qwen3-8B; la abliteration puede alterar el perfil de seguridad sin eliminar los sesgos del entrenamiento.
-- Licencia: Apache 2.0 permite uso comercial, pero el aviso del repo indica que las licencias upstream, la atribución y las restricciones de uso del modelo base siguen aplicando. Cada fichero safetensors incluye una nota de modificación en su cabecera.
-- Uso responsable: un modelo con rechazos reducidos puede generar contenido perjudicial; su uso debe limitarse a investigación y evaluación en entornos controlados.
+- Checkpoint no verificado: el propio autor lo etiqueta como experimental v1 y confirma que no supera las puertas de KL ni de ratio de proyeccion.
+- Eliminacion de rechazos no demostrada: el modelo puede seguir rechazando peticiones; el diagnostico v2 detecto 32/100 rechazos semanticos.
+- Preservacion de capacidades no evaluada: no hay benchmarks de MMLU, HumanEval, GSM8K ni evaluaciones conductuales emparejadas.
+- Comportamiento en contexto largo y multi-turno sin probar.
+- Riesgo elevado de alucinacion y de degradacion silenciosa de calidad al haberse editado tensores sin validacion posterior.
+- Idiomas soportados no documentados; no se puede garantizar el rendimiento multilingue del modelo base.
+- Licencia Apache 2.0, pero con atribuciones y restricciones del modelo base que siguen aplicando; revisar los archivos de licencia, aviso y politica incluidos.
+- No apto para produccion sin evaluacion propia y supervision humana; el uso previsto es investigacion y experimentacion controlada.
+- La edicion de pesos altera la cabecera de cada safetensors con un aviso de modificacion; verificar hashes antes de desplegar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ashwin-sreedhar/Qwen3-8B-abliterated-bf16-public
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Metadatos de intervención y verificaciones: directorio `.pipeline/` dentro del repositorio del modelo
+- Repositorio dissident: https://github.com/ashwinsreedhar28/dissident
+- Informe tecnico v2: https://github.com/ashwinsreedhar28/dissident/blob/main/docs/TECHNICAL_REPORT_V2.md
+- Coleccion dissident-v2 (checkpoints verificados): https://huggingface.co/collections/ashwin-sreedhar/dissident-v2-verified-bf16-abliterated-checkpoints-6b0f0cb8c6e154c27bd41767
+- Paquete en PyPI: https://pypi.org/project/dissident/

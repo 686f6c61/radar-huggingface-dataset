@@ -2,99 +2,106 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-UD-Q4_K_XL-MTP es un paquete listo para ejecutar publicado por 1bit-MONSTER que combina la cuantización dinámica UD-Q4_K_XL de Unsloth con su cabeza de predicción multi-token (MTP) correspondiente para Qwen3.8 Flash-Next, la variante MoE de aproximadamente 175 000 millones de parámetros con 512 expertos y top-10 del modelo Qwen3.8. El repositorio no introduce pesos nuevos: empaqueta en un solo bundle los ficheros que Unsloth ya publica por separado en `unsloth/Qwen3.8-Flash-Next-GGUF` (cuatro shards del modelo base en GGUF más un draft head MTP en Q8_0) y documenta la combinación de flags que el autor midió como el punto óptimo de velocidad en hardware de consumo AMD (iGPU Strix Halo).
+Qwen3.8-Flash-Next-UD-Q4_K_XL-MTP es un paquete listo para ejecutar publicado por el usuario 1bit-MONSTER que combina dos artefactos ya existentes: la cuantizacion dinamica UD-Q4_K_XL del modelo Qwen3.8 Flash-Next (generada por Unsloth) y su cabeza de borrador MTP (multi-token prediction) correspondiente en Q8_0. No introduce pesos nuevos: su valor esta en documentar y empaquetar la combinacion concreta de cuantizacion y decodificacion especulativa que el autor midio como el punto optimo de velocidad en hardware de consumo AMD (iGPU Strix Halo).
 
-El problema que resuelve es de ingeniería de despliegue: un MoE de este tamaño en cuantización Q4 requiere del orden de 110 GB residentes para los pesos, y la decodificación autoregresiva convencional resulta lenta en iGPU. El autor reporta 26 tok/s en decodificación residente con UD-Q4_K_XL y 40–49 tok/s al emparejarlo con la cabeza MTP mediante decodificación especulativa (`--spec-type draft-mtp`, `--spec-draft-n-max 3`), la mayor aceleración medida dentro de la familia Qwen3.8.
+El modelo base, Qwen3.8 Flash-Next, es un transformer MoE de aproximadamente 175B parametros totales con 512 expertos y enrutamiento top-10, desarrollado por el equipo Qwen. El repositorio ocupa 115,5 GB e incluye cuatro shards GGUF del modelo cuantizado mas un fichero MTP de 4,14 GB. El interes practico es que demuestra decodificacion especulativa funcional sobre una arquitectura MoE de gran tamano en un equipo de ~150 GB de RAM, pasando de ~26 tok/s a 40-49 tok/s.
 
-Es relevante ahora porque demuestra una ruta práctica para servir un modelo MoE de escala ~175B en hardware consumer con memoria unificada, a costa de asumir limitaciones claras: dependencia de una rama no fusionada de llama.cpp (`qwen4exp/mtp`) para reproducir las cifras, licencia Qwen Community 1.0 con carve-outs comerciales y ausencia total de datos de benchmarks de calidad en la información disponible.
+La relevancia es doble: por un lado, valida el uso de cabezas MTP para acelerar inferencia de modelos MoE grandes en hardware no datacenter; por otro, expone con transparencia un problema de procedencia (los bytes no coinciden con ninguna revision publicada de Unsloth), lo que convierte al repositorio en un caso de estudio sobre trazabilidad en el ecosistema de cuantizaciones comunitarias.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), 512 expertos, top-10; Qwen3.8 Flash-Next |
-| Parámetros totales | 176 943 899 520 (~176,9 B) |
-| Parámetros activos | no disponible (la model card indica 512 expertos top-10, sin cifra de activos) |
+| Arquitectura | Transformer MoE (arquitectura GGUF declarada: `qwen4exp`) |
+| Parametros totales | 176.943.899.520 (~176,9B) |
+| Parametros activos | no disponible (modelo base descrito como 512 expertos, top-10) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | UD-Q4_K_XL (Dynamic 2.0, modelo base); Q8_0 (cabeza MTP) |
+| Tipos de cuantizacion | UD-Q4_K_XL (Dynamic 2.0, 4 shards) para el modelo; Q8_0 para la cabeza MTP |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 (`qwen-community-1.0`) |
-| Formato de pesos | GGUF (4 shards para el modelo base + 1 fichero MTP) |
+| Licencia | Qwen Community License 1.0 (no Apache 2.0) |
+| Formato de pesos | GGUF (4 shards + 1 GGUF MTP) |
+| Tamano del repositorio | 115,5 GB |
+| Decodificacion especulativa | Si, via cabeza MTP (`--spec-type draft-mtp`) |
+| Imatrix | Si (tag del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de la familia Qwen3.8: 512 expertos con enrutamiento top-10, lo que sitúa el total en ~176,9 B de parámetros según los safetensors del modelo original. El repositorio no aporta información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO); esos datos corresponden a la model card original de Qwen3.8 Flash-Next, no incluida en la información disponible.
+El modelo base es un transformer de mezcla de expertos (MoE) con 512 expertos y enrutamiento top-10, segun la model card. La arquitectura declarada en los metadatos GGUF del shard 1 es `qwen4exp`, y el campo `general.name` es "Qwen3.8 Flash Next". El repositorio no aporta informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF/DPO) del modelo original; esos datos corresponderian a la model card de Qwen/Qwen3.8-Flash-Next, no incluida aqui.
 
-La innovación técnica del bundle es la decodificación especulativa mediante una cabeza de predicción multi-token (MTP) entrenada por Unsloth y cuantizada en Q8_0. En lugar de un modelo draft independiente, se usa la cabeza MTP nativa del modelo, lo que permite generar varios tokens candidatos por paso y verificarlos en paralelo. El autor reporta que `--spec-draft-n-max 3` supera a `5`, y que la carga del draft head requiere `-ngld 99` (todas las capas del draft en GPU). Como caveat documentado, la versión upstream de llama.cpp en el momento de la medición (2026-09-24) no cargaba la cabeza MTP standalone (`check_tensor_dims: output_hc_norm.weight not found`); fue necesario compilar desde la rama `qwen4exp/mtp` de `danielhanchen/llama.cpp`. El motor propio del autor integró el fix upstream (`ggml-org#28243`) en su PR #110, pero esas cifras no se han re-verificado contra ese build.
+La innovacion tecnica del paquete es la cabeza MTP: un modulo de prediccion multi-token que actua como borrador en decodificacion especulativa. El autor midio que con `--spec-type draft-mtp -md MTP/... -ngld 99 --spec-draft-n-max 3` se obtiene la mayor aceleracion de la familia Qwen3.8, y que `--spec-draft-n-max 5` es mas lento que 3. La cuantizacion es Unsloth Dynamic 2.0 Q4_K_XL, que asigna precision variable por capa segun sensibilidad. El autor advierte que upstream llama.cpp no cargaba la cabeza MTP `qwen4exp` standalone en el momento de la medicion (`check_tensor_dims: output_hc_norm.weight not found`), requiriendo la rama `qwen4exp/mtp` de `danielhanchen/llama.cpp`; el fix upstream (`ggml-org#28243`) se integro en el motor propio del autor pero no se ha re-verificado con benchmark.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat (tag `conversational`), con soporte de plantilla Jinja (`--jinja`).
-- Razonamiento y generación de código heredados del modelo base Qwen3.8 Flash-Next; no se detallan capacidades específicas en la información disponible.
-- Decodificación especulativa con cabeza MTP para acelerar la inferencia (hasta ~1,9x según las mediciones del autor: 26 tok/s → 40–49 tok/s).
-- Compatibilidad con endpoints (`endpoints_compatible`), lo que sugiere exposición vía API compatible con OpenAI en el motor 1bit.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking, visión o audio: no disponible en la información proporcionada.
+- Generacion de texto conversacional: el tag `conversational` y el uso de `--jinja` indican soporte de plantillas de chat.
+- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Qwen3.8 Flash-Next; el repositorio no las detalla.
+- Decodificacion especulativa con cabeza MTP: capacidad operativa del paquete, no del modelo base.
+- Compatibilidad con endpoints: tag `endpoints_compatible`, orientado a servir via API compatible con OpenAI.
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Vision o audio: no disponible; no se mencionan.
 
 ## Casos de uso
 
-- Servicio de chat conversacional en hardware consumer con memoria unificada: el bundle está medido en iGPU Strix Halo con ~110 GB residentes, lo que permite desplegar un MoE de ~176,9 B en una máquina de escritorio de gama alta en lugar de un servidor con múltiples A100/H100.
-- Aceleración de inferencia en producción mediante decodificación especulativa: usar la cabeza MTP con `--spec-draft-n-max 3` eleva el throughput de 26 a 40–49 tok/s, lo que hace viable la atención interactiva con latencia percibida aceptable en un modelo de esta escala.
-- Evaluación y benchmarking de cuantizaciones dinámicas: el paquete sirve como referencia reproducible para comparar UD-Q4_K_XL frente a otras cuantizaciones de Unsloth sobre el mismo modelo base, con flags documentados.
-- Ajuste de presupuesto de memoria en despliegues con RAM limitada: el autor documenta `-ot per_layer_token_embd=CPU` para liberar ~27 GB (a costa de bajar a 17–23 tok/s) y `--cpu-moe` para reducir aún más memoria (10–17 tok/s), lo que permite adaptar el despliegue a máquinas con menos de 110 GB.
-- Prototipado de pipelines con API compatible con endpoints: al ser `endpoints_compatible`, puede integrarse en aplicaciones que ya consumen APIs estilo OpenAI sin reescribir el cliente.
-- Investigación sobre decodificación especulativa con cabezas MTP nativas: el bundle y sus flags documentados permiten reproducir y extender experimentos sobre draft heads integrados en modelos MoE grandes.
+- Inferencia local de un MoE de ~176B en estacion de trabajo: el paquete esta pensado para ejecutarse con ~110 GB de pesos residentes en un equipo de ~150 GB de RAM (Strix Halo), permitiendo servir un modelo de gran escala sin GPU de datacenter.
+- Aceleracion de decodificacion en produccion de bajo volumen: usar la cabeza MTP para pasar de ~26 a 40-49 tok/s en generacion interactiva, reduciendo la latencia percibida en asistentes conversacionales.
+- Servicio de API compatible con OpenAI: con `llama-server` y `--jinja` se puede exponer el modelo como endpoint para integrarlo en aplicaciones existentes sin reescribir clientes.
+- Experimentacion con decodificacion especulativa: el repositorio documenta flags, tasas de aceptacion implicitas en la velocidad y una comparativa de configuraciones (`-ngld 99`, `--spec-draft-n-max`), util para investigar tecnicas de aceleracion en MoE.
+- Despliegue con offload parcial cuando falta RAM: `-ot per_layer_token_embd=CPU` libera ~27 GB a costa de bajar a 17-23 tok/s, adecuado para equipos con menos memoria que priorizan caber sobre velocidad.
+- Evaluacion de trazabilidad de cuantizaciones: el analisis de procedencia (sha256 por fichero, comparacion con las 42 revisiones de Unsloth) sirve como plantilla para auditar artefactos comunitarios antes de usarlos en produccion.
+- Prototipado de agentes con contexto largo: si el modelo base soporta ventanas amplias (no confirmado aqui), el paquete permite probar flujos multi-paso en local con hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento son de velocidad de inferencia, medidos por el autor en iGPU Strix Halo:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor indica explicitamente que la calidad (KLD / same top-1) esta "unmeasured" porque una referencia BF16 requiere ~207 GB y no cabe en el equipo de 150 GB. Los unicos datos publicados son de velocidad de decodificacion:
 
-| Configuración | Throughput (tok/s) | Memoria residente |
+| Prueba | Resultado | Estado MTP |
 |---|---|---|
-| UD-Q4_K_XL residente, sin MTP | ~26 | ~110 GB |
-| UD-Q4_K_XL + MTP (`--spec-draft-n-max 3`) | 40–49 | ~110 GB |
-| UD-Q4_K_XL + `-ot per_layer_token_embd=CPU` | 17–23 | ~83 GB (libera ~27 GB) |
-| UD-Q4_K_XL + `--cpu-moe` | 10–17 | no disponible |
-
-Nota: `--spec-draft-n-max 5` resultó más lento que 3 según el autor. Las cifras con MTP se obtuvieron con la rama `qwen4exp/mtp` de llama.cpp; no se han re-verificado con el motor 1bit nativo tras el fix upstream.
+| Decodificacion, UD-Q4_K_XL residente | ~26 tok/s | off (sin drafter) |
+| Decodificacion con cabeza MTP | 40-49 tok/s | on (`--spec-type draft-mtp`, draft n-max 3) |
+| Decodificacion con `-ot per_layer_token_embd=CPU` (libera ~27 GB) | 17-23 tok/s | off |
+| Decodificacion con `--cpu-moe` | 10-17 tok/s | off |
+| Prefill | no medido | no medido |
+| Calidad (KLD / same top-1) | no medido | no medido |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: ~110 GB residentes para los pesos en UD-Q4_K_XL (memoria unificada en el caso medido); el repo completo ocupa 115,5 GB. Con `-ot per_layer_token_embd=CPU` se liberan ~27 GB.
-- GPU recomendadas: el autor midió en iGPU AMD Strix Halo. Para GPUs discretas no hay datos publicados; un MoE de ~176,9 B en Q4_K_XL no cabe en una sola GPU de 80 GB (A100/H100) sin offload parcial de expertos.
-- Consumer GPU: no cabe en RTX 4090 (24 GB) ni en GPUs de 48 GB; requiere memoria unificada de ~128 GB o configuraciones multi-GPU con offload.
-- Opciones de despliegue: llama.cpp (rama `qwen4exp/mtp` de `danielhanchen/llama.cpp` para MTP; upstream tras el fix `ggml-org#28243`) y el motor 1bit (`1bit serve --mtp`). vLLM, TGI y Ollama no están documentados en la información disponible.
-- Latencia y throughput: 26 tok/s sin MTP, 40–49 tok/s con MTP (`--spec-draft-n-max 3`), 17–23 tok/s con embeddings en CPU, 10–17 tok/s con `--cpu-moe`, todos medidos en Strix Halo.
+- VRAM/RAM estimada: ~110 GB residentes solo para pesos en UD-Q4_K_XL; el autor trabaja en una maquina de ~150 GB. El repositorio completo pesa 115,5 GB.
+- GPU recomendadas: el autor midio en iGPU AMD Strix Halo (plataforma HRX). No hay datos para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: no en VRAM dedicada de 24 GB (RTX 4090) con esta cuantizacion; requiere offload a RAM del sistema o `--cpu-moe`.
+- Opciones de despliegue: `llama.cpp` compilado desde la rama `qwen4exp/mtp` de `danielhanchen/llama.cpp` (conocida como funcional) o el motor propio `1bit serve --device hrx --mtp` (fix integrado pero no re-benchmarkeado). Compatible con `llama-server` y endpoints tipo OpenAI.
+- Latencia y throughput: 40-49 tok/s con MTP activo; 26 tok/s sin MTP; 17-23 tok/s con embeddings en CPU; 10-17 tok/s con `--cpu-moe`. Prefill no medido.
+- Memoria adicional: la cabeza MTP Q8_0 ocupa 4,14 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-UD-Q4_K_XL-MTP (este) | ~176,9 B (MoE, 512 expertos top-10) | no disponible | UD-Q4_K_XL + MTP Q8_0 | Qwen Community 1.0 | GGUF, 4 shards + MTP |
-| unsloth/Qwen3.8-Flash-Next-GGUF | ~176,9 B (mismo base) | no disponible | Dynamic 2.0 (varias) | Qwen Community 1.0 | GGUF, pesos separados |
-| Qwen3.8 Flash-Next (original) | ~176,9 B (MoE) | no disponible | safetensors (BF16/FP8 no confirmado) | Qwen Community 1.0 | Pesos originales |
+| Qwen3.8-Flash-Next-UD-Q4_K_XL-MTP (este) | ~176,9B | no disponible | Qwen Community 1.0 | GGUF Q4_K_XL + MTP Q8_0 | Paquete comunitario con procedencia no registrada |
+| unsloth/Qwen3.8-Flash-Next-GGUF | ~176,9B (base) | no disponible | Qwen Community 1.0 | GGUF (varias cuantizaciones) | Fuente original de la cuantizacion; incluye MTP separado |
+| Qwen/Qwen3.8-Flash-Next | ~176,9B | no disponible | Qwen Community 1.0 | safetensors (BF16) | Modelo base oficial; requiere ~207 GB para referencia BF16 |
 
-La comparativa se limita al mismo modelo base en distintos empaquetados, porque la información disponible no incluye datos de rendimiento de alternativas de otros fabricantes. No disponible comparación con modelos de otros proveedores.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia Qwen Community 1.0, no Apache 2.0: permisiva para la mayoría de usos, incluido comercial, pero exige atribución prominente del nombre del modelo al superar 100 M de MAU o 20 M USD de ingresos mensuales, y requiere licencia separada para negocios de "Model as a Service" o "AI Work Assistant". Leer el texto completo antes de uso comercial.
-- Dependencia de una rama no fusionada de llama.cpp (`qwen4exp/mtp`) para reproducir las cifras con MTP; el camino nativo del motor 1bit está documentado como "should work, not yet re-verified".
-- Riesgo de OOM: el autor menciona haber sufrido OOM en una máquina compartida durante la medición; se necesitan ~110 GB residentes y margen adicional.
-- Sin datos de benchmarks de calidad, sesgos, alucinación o rendimiento multilingüe en la información disponible; no se puede evaluar la fiabilidad del modelo base a partir de este repositorio.
-- El repositorio no introduce pesos nuevos ni mejoras de calidad: es un bundle de conveniencia. Cualquier mejora o regresión del modelo base afecta directamente al paquete.
-- Longitud de contexto no documentada, lo que impide planificar casos de uso que dependan de ventanas largas.
-- Solo 408 descargas y 1 like en el momento de la consulta: validación comunitaria muy limitada.
+- Procedencia no registrada: el autor no puede indicar comando de cuantizacion ni sha256 de origen de los cinco ficheros. Los bytes no coinciden con ninguna de las 42 revisiones de `unsloth/Qwen3.8-Flash-Next-GGUF` (el shard 1 difiere en 6 bytes y los shards 2-4 tienen tamanos distintos). Los unicos anclajes son los sha256 por fichero publicados en el README.
+- Calidad no verificada: no hay medicion de KLD ni de same top-1 contra una referencia BF16, por lo que no se puede cuantificar la perdida de calidad de la cuantizacion.
+- Prefill no medido: el rendimiento en prompts largos es desconocido.
+- Dependencia de una rama no oficial de llama.cpp: los numeros publicados requieren la rama `qwen4exp/mtp` de `danielhanchen/llama.cpp`; la ruta nativa del motor 1bit esta marcada como "deberia funcionar, no re-verificada".
+- Licencia restrictiva: Qwen Community License 1.0, no Apache 2.0; revisar condiciones para uso comercial antes de desplegar.
+- Requisitos de memoria elevados: ~110 GB residentes; el offload parcial degrada el throughput a 10-23 tok/s.
+- Idiomas, contexto y capacidades exactas del modelo base no documentadas en este repositorio; hay que consultar la model card de Qwen/Qwen3.8-Flash-Next.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; aplican los del modelo base.
+- Repositorio con muy baja adopcion (488 descargas, 1 like) y actualizado por ultima vez en diciembre de 2026; no hay garantia de mantenimiento.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen3.8-Flash-Next-UD-Q4_K_XL-MTP
-- Modelo base (GGUF de Unsloth): https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Cuantizaciones Unsloth: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
+- Coleccion de variantes Qwen3.8 de 1bit-MONSTER: https://huggingface.co/collections/1bit-MONSTER/qwen38-variants-1bit-monster-6b0efbb746440fc0c454e3f1
 - Motor 1bit: https://github.com/1bit-MONSTER/engine
-- Familia 1bit-MONSTER: https://huggingface.co/1bit-MONSTER#families
-- Punto de entrada 1bit-MONSTER: https://huggingface.co/1bit-MONSTER#start-here
-- Rama llama.cpp con soporte MTP: `danielhanchen/llama.cpp`, rama `qwen4exp/mtp` (no se dispone de URL directa en la información proporcionada)
-- Fix upstream de carga del draft head: `ggml-org#28243` (no se dispone de URL directa en la información proporcionada)
-- Licencia Qwen Community 1.0: fichero `LICENSE` del repositorio
+- Issue sobre imposibilidad de referencia BF16: https://github.com/1bit-MONSTER/engine/issues/3723
+- Fix upstream de carga MTP en llama.cpp: `ggml-org#28243` (referenciado en la model card, sin URL directa)
+- Rama de llama.cpp con soporte MTP: `danielhanchen/llama.cpp`, rama `qwen4exp/mtp` (referenciada, sin URL directa)

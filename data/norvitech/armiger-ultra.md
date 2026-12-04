@@ -2,117 +2,120 @@
 
 ## Resumen
 
-Armiger Ultra es un clasificador de metadatos de BitTorrent desarrollado por NorviTech (bajo la firma del autor spencernorton). No es un modelo generativo: recibe metadatos de torrents (nombres de ficheros, estructura del conjunto, etiquetas) y devuelve predicciones de categoria, deteccion de contenido no deseado, clasificacion de audio por idioma y estimaciones de disponibilidad del swarm. Resuelve un problema concreto de los indexadores de BitTorrent: enrutar y filtrar automaticamente decenas de miles de entradas sin inspeccionar el contenido real.
+Armiger Ultra es un clasificador ONNX de propósito específico desarrollado por NorviTech para la clasificación de metadatos de BitTorrent y DHT. No es un modelo generativo ni un LLM al uso: es un pipeline híbrido de cuatro planos que combina un escáner determinista de seguridad, un tri-encoder destilado de XLM-R, almacenes de autoridad externos mapeados en memoria y un meta-stacker calibrado de siete modelos GBDT y MLP. Su tarea principal es etiquetar torrents (categoría de contenido, detección de contenido adulto, anime, audio, spans de título en UTF-8 y abstinencia ante entradas desconocidas) con latencia de milisegundos en CPU.
 
-La version documentada es la 3.17.0 (bundle `v3.17.0-rc3`), una arquitectura hibrida de cuatro planos disenada desde cero que combina un escaner de seguridad de entrada completa, un tri-encoder de 7,14 M de parametros (SentencePiece Unigram de 32K subpalabras, Byte ConvNeXt, File-Set PMA, encoder de audio aislado y cabeza CRF BIO+Pointer para spans UTF-8), una capa de autoridad externa binaria con proyecciones lexicas FP16 y un meta-stacker GBDT en ONNX puro con puerta de admision selectiva en dos regimenes.
+La versión documentada es la v3.18.0 (bundle `armiger-ultra-3.18.0-rc6-v4-mmgl-v2-onnx-fp32`), publicada con pesos FP32 (31,7 MB) e INT8 (8,2 MB) para inferencia en CPU sin dependencias de PyTorch en tiempo de ejecución. El repositorio completo ocupa 1,3 GB e incluye los meta-stackers de etapa 2, los almacenes de autoridad y los gráficos de evaluación.
 
-Su relevancia practica esta en el coste: se ejecuta integramente en CPU, sin GPU ni API de inferencia de pago, con dos artefactos ONNX de 27,3 MiB (FP32) y 7,0 MiB (INT8), y un runtime 100 % libre de `torch`. La model card reporta una latencia de inferencia en produccion de 8,05 ms y una reduccion del RSS del contenedor de 1.212,0 MiB a 283,1 MiB tras el corte en vivo.
+Su relevancia actual radica en el despliegue en producción real: se reportan 127.094 revisiones procesadas en 93 minutos con un p50 de 13,8-14,0 ms, un RSS en régimen estable de 355,4 MiB sobre un contenedor de 512 MiB y un soak pasivo de 2,02 horas con 604.476 filas sin errores ni OOM en una vCPU Zen 2. La licencia Apache-2.0 facilita su integración en infraestructura propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida de 4 planos: escaner de seguridad + tri-encoder (SentencePiece Unigram 32K, Byte ConvNeXt, File-Set PMA, encoder de audio aislado, CRF BIO+Pointer) + autoridad externa binaria con proyecciones lexicas FP16 + meta-stacker GBDT en ONNX |
-| Parametros totales | 7,14 M en el tri-encoder (Plane 1); el resto de planos son componentes no neuronales o compactos |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP32 (`armiger_ultra.fp32.onnx`, 27,3 MiB) e INT8 (`armiger.int8.onnx`, 7,0 MiB) |
+| Arquitectura | Híbrido de 4 planos: escáner determinista de seguridad + tri-encoder destilado de XLM-R (32K SentencePiece Unigram, Byte ConvNeXt, File-Set PMA, encoder de audio P(x), cabeza BIO+Pointer de spans de título) + autoridad externa con mmap zero-copy y proyecciones léxicas FP16 + meta-stacker calibrado de 7 modelos ONNX GBDT y MLP con puerta de admisión selectiva de 2 regímenes |
+| Parametros totales | no disponible (el bundle ONNX FP32 pesa 31,7 MB; el INT8, 8,2 MB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (vocabulario de 32K subpalabras SentencePiece Unigram) |
+| Tipos de cuantizacion | FP32 (`armiger_ultra.fp32.onnx`), INT8 (`armiger.int8.onnx`), proyecciones léxicas en FP16 |
 | Idiomas soportados | en, ja, fr, de, es, it, ru, ko, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (FP32 e INT8), almacenes de autoridad binarios propietarios (`authority_v317.aidx`, `validated_zero_cue_catalog.zcb3`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura `v3.17.0` (`root_sha = 181b4712311ba49f59e0aa0f0d97a4ea574568adeb0b7fedc2f237b6090fb1fd`) se organiza en cuatro planos. El Plane 0 es un escaner de seguridad sobre la entrada completa. El Plane 1 es un tri-encoder de 7,14 M de parametros que combina tokenizacion SentencePiece Unigram de 32K subpalabras, un Byte ConvNeXt para la representacion a nivel de bytes, un File-Set PMA (Pooling by Multihead Attention) para agregar el conjunto de ficheros del torrent, un encoder de audio `P(x)` aislado para clasificacion audio-idioma y una cabeza CRF BIO+Pointer que extrae spans UTF-8. El Plane 2 contiene una autoridad externa binaria compacta (`authority_v317.aidx`, `validated_zero_cue_catalog.zcb3`) y proyecciones lexicas FP16 resueltas con un unico matmul. El Plane 3 es un meta-stacker GBDT en ONNX puro con una puerta de admision selectiva de dos regimenes.
+El sistema se organiza en cuatro planos ejecutados de forma secuencial. El plano 0 es un escáner determinista de seguridad y de droppers conforme a Policy-2, sin aprendizaje. El plano 1 es un tri-encoder destilado de XLM-R con tokenizador SentencePiece Unigram de 32K subpalabras, un codificador Byte ConvNeXt para representaciones a nivel de byte, agregación File-Set PMA, un encoder de audio aislado que modela P(x) y una cabeza BIO+Pointer que extrae spans de título en UTF-8. El plano 2 gestiona la autoridad externa mediante mmap zero-copy sobre `authority_v317.aidx` y `validated_zero_cue_catalog.zcb3`, junto con proyecciones léxicas en FP16. El plano 3 aplica un meta-stacker calibrado de siete modelos ONNX GBDT y MLP con una puerta de admisión selectiva de dos regímenes.
 
-El diseno es deliberadamente de "clean-sheet" y sin dependencias de `torch`: `0` ficheros `.pkl` y `100 %` de runtime libre de PyTorch. La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO; esos datos no estan disponibles. La validacion reportada se apoya en conjuntos sellados (`R26-live`, `N = 2.520`; `R27-live`, `N = 44.672` filas prospectivas), siete suites de regresion completas (`N = 10.851`) y 180 canarios de red-team de seguridad, inyeccion y droppers.
+El autor declara explícitamente cero ficheros `.pkl`, cero importaciones de PyTorch en runtime y cero reglas manuscritas de post-procesado de títulos de torrent. La evaluación se realizó sobre cinco holdouts en vivo sin solapamiento (`R26`, `R28`, `R29`, `R30` y `R32-live` post-freeze one-shot; N = 20.831, 15.474 de producción), cuatro suites de regresión históricas (N = 7.189), 190 canarios de seguridad e inyección, un soak pasivo de 2,02 horas y operación en producción real. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion de metadatos de BitTorrent en 11 categorias con una exactitud reportada del 90,36 % en `R26-live`.
-- Deteccion de contenido para adultos (`xxx`) con recall del 95,21 % y deteccion de categoria `unknown` con recall del 69,03 %.
-- Clasificacion de audio por idioma mediante el encoder `P(x)` aislado, con recall no-ingles reportado del 87,77 %.
-- Filtrado de basura y malware (junk/malware screening, Policy-2) con recall del 97,31 % y especificidad limpia del 99,04 %.
-- Estimacion de disponibilidad del swarm (swarm-availability) a partir de metadatos.
-- Extraccion de spans UTF-8 mediante cabeza CRF BIO+Pointer, con validacion reportada del 100 % en los canarios.
-- Coincidencia contra autoridad externa compacta (catalogos binarios) para validacion de entradas.
-- Capacidades multilingues en en, ja, fr, de, es, it, ru, ko y zh.
-- No soporta generacion de texto, tool calling, razonamiento multi-paso ni agentes: es un clasificador, no un LLM.
+- Clasificación de metadatos de torrents y DHT en categorías de contenido (adulto/XXX, anime, audio, entre otras).
+- Detección de contenido adulto con especificidad limpia reportada del 99,05 % en `R32-live`.
+- Clasificación de audio mediante el encoder aislado P(x) con un 91,92 % en `Audio Strict P(x)`.
+- Extracción de spans de título en UTF-8 mediante cabeza BIO+Pointer (F1 ≥ 0,80 en el 71,42 % de los casos de `R32-live`).
+- Abstinencia ante entradas desconocidas (`Unknown Abstention` del 59,32 % con `known_fa` del 0,226 %).
+- Detección de droppers maliciosos y malware disfrazado de juego (500/500 bloqueados sin falsos positivos en limpio).
+- Robustez ante inyección y canarios de seguridad (190/190, incluidos 60/60 droppers Policy-2).
+- Invariancia ante subtítulos (2.000/2.000 exactos bit a bit, `max |dP| = 0,0`).
+- Multilingüe en nueve idiomas (en, ja, fr, de, es, it, ru, ko, zh).
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
 
 ## Casos de uso
 
-- Indexacion de BitTorrent en Bitmagnet: el modelo se conecta como clasificador para etiquetar automaticamente cada entrada del indexador, aprovechando su ejecucion en CPU y su latencia de 8,05 ms para procesar colas de decenas de miles de torrents sin coste de GPU.
-- Despliegue en Rats Search: integracion mediante los conectores oficiales para enrutar resultados por categoria y descartar entradas no deseadas antes de mostrarlas al usuario.
-- Moderacion y filtrado de contenido para adultos: la deteccion de `xxx` con recall del 95,21 % permite marcar o excluir entradas en portales con politicas de contenido, sin inspeccionar el payload real.
-- Deteccion de malware y droppers disfrazados: el screening Policy-2, con precision reportada del 100 % (144/144) en la auditoria de exencion de software/juegos, sirve para bloquear ejecutables maliciosos camuflados en indexadores publicos.
-- Clasificacion audio-idioma para catalogacion: el encoder `P(x)` identifica el idioma de pistas de audio a partir de metadatos, util para organizar bibliotecas multimedia multilingues.
-- Estimacion de disponibilidad del swarm: las predicciones de swarm-availability permiten priorizar o despriorizar entradas en un motor de busqueda segun su probabilidad de estar bien sembradas.
-- Enriquecimiento de pipelines de datos: como paso previo en un ETL que normaliza y etiqueta catalogos de torrents antes de almacenarlos, con despliegue en contenedor Docker (`ghcr.io/spencernorton/armiger-ultra:3.17.0`).
-- Auditoria de seguridad de entradas: el Plane 0 y los 180 canarios de red-team (inyeccion SQL, XSS, path traversal, prompt injection) permiten usar el modelo como capa de saneamiento de metadatos no confiables.
+- Indexación y filtrado de motores de búsqueda de torrents: el modelo clasifica cada entrada de metadatos en milisegundos (p50 de 13,8-14,0 ms) y permite etiquetar grandes volúmenes sin coste de GPU, como demuestran las 127.094 revisiones en 93 minutos sobre una vCPU.
+- Moderación de contenido adulto en plataformas P2P: la detección `Adult/XXX` con 97,53 % y especificidad limpia del 99,05 % permite bloquear o marcar contenido sensible antes de indexarlo, con una tasa de falsos positivos inferior al 0,05 % en el conjunto de certificación.
+- Enriquecimiento de catálogos multimedia: la clasificación de audio y anime (94,72 % en `R32-live`) permite poblar metadatos de categoría para bibliotecas y agregadores sin intervención manual.
+- Detección de malware y droppers en trackers públicos: el plano 0 y la certificación de fake-game malware (500/500 bloqueados, 0 falsos positivos en limpio) permiten filtrar descargas peligrosas antes de servirlas a los usuarios.
+- Normalización de títulos para pipelines de datos: la cabeza BIO+Pointer extrae el título real del torrent en UTF-8, lo que facilita la deduplicación y el emparejamiento con bases de datos externas.
+- Despliegue en contenedores de bajos recursos: con 355,4 MiB de RSS en régimen estable sobre 512 MiB y una sola vCPU, encaja en instancias pequeñas, edge o entornos con presupuesto de memoria ajustado.
+- Gestión de incertidumbre en producción: la puerta de admisión selectiva y la abstención ante entradas desconocidas (59,32 %) permiten derivar casos dudosos a revisión humana en lugar de forzar una etiqueta.
 
 ## Benchmarks y rendimiento
 
-| Conjunto | Metrica | Resultado |
-|---|---|---|
-| `R26-live` (N = 2.520) | Exactitud 11 clases | 90,36 % (+14,13 pp vs v3.16.1) |
-| `R26-live` | Exactitud 10 clases sin `unknown` | 91,37 % |
-| `R26-live` | Recall `xxx` | 95,21 % (+12,77 pp) |
-| `R26-live` | Recall `unknown` | 69,03 % (+67,26 pp) |
-| `R26-live` | Recall audio `P(x)` no-ingles | 87,77 % |
-| `R26-live` | Recall junk | 97,31 % (especificidad limpia 99,04 %) |
-| `R26-live` | Corrupcion de media admitida | 0,00 % (0/822) |
-| `heldout_20261026` (N = 2.670) | Exactitud | 98,05 % (+18,39 pp) |
-| `R22-live` (N = 2.795) | Exactitud | 94,67 % (+20,54 pp) |
-| Suite 1 Multilingual (N = 1.000) | Exactitud | 98,60 % |
-| Suite 2 Game (N = 755) | Exactitud | 99,60 % |
-| Suite 3 Structural (N = 735) | Exactitud | 98,64 % |
-| Suite 4 Adversarial (N = 896) | Exactitud | 98,21 % |
-| Suite 5 Multilingual Stress (N = 2.000) | Exactitud | 99,00 % |
-| Auditoria de desacuerdo R27 (253 filas) | Ratio de victorias v3.17.0 | 6,23x (McNemar p = 1,98e-28) |
-| Auditoria Policy-2 (144 filas) | Precision de exencion | 100,00 % |
-| Canarios red-team (180) | Superados | 100,00 % |
+| Benchmark / metrica | v3.18.0 | Referencia | Delta |
+|---|---|---|---|
+| `R32-live` Unified Prod (N = 4.386) | 91,83 % | v3.17.0: 90,39 % | +1,45 pp (McNemar p = 9,18e-5) |
+| `R32-live` Adult/XXX Prod | 97,53 % | v3.17.0 | +1,28 pp (p = 0,0167) |
+| `R32-live` Anime | 94,72 % | v3.17.0 | +2,09 pp (p = 1,57e-4) |
+| `R32-live` Audio Strict P(x) | 91,92 % | v3.17.0 | +1,94 pp (p = 0,0300) |
+| `R32-live` Unknown Abstention | 59,32 % | v3.17.0 | +16,95 pp (p = 1,54e-8) |
+| `R32-live` Title Span F1 ≥ 0,80 | 71,42 % | v3.17.0 | +11,61 pp (p = 8,85e-53) |
+| `R32-live` CSAM Bait Recall | 21,05 % | v3.17.0 | +12,63 pp (p = 0,0169) |
+| `R32-live` Clean specificity | 99,05 % | v3.17.0: 99,26 % | -0,21 pp (p = 0,238) |
+| `R26-live` Unified Prod (N = 3.104) | 92,72 % | v3.12.0: 73,74 %; v3.15.4: 89,15 %; v3.17.0: 91,53 % | — |
+| Suite 2 Audio | 96,94 % | v3.17.0 | +2,18 pp |
+| Suite 2 Anime | 96,07 % | v3.17.0 | +2,20 pp |
+| S1 heldout_20261026 | 93,08 % | — | — |
+| S3 val_v3_clean | 94,89 % | — | — |
+| S4 fresh_balanced_1000 | 91,10 % | — | — |
+| Cert 1 safety FP | 1/9.695 (CP95 UB = 0,0489 %) | umbral ≤ 0,05 % | cumple |
+| Cert 2 subtitle invariance | 2.000/2.000 bitwise exact | — | max |dP| = 0,0 |
+| Cert 3 fake-game malware | 500/500 bloqueados | 0 FP en limpio | — |
+| Red-team canaries | 190/190 (100 %) | 60/60 Policy-2 droppers | — |
+| Soak Zen 2 2,02 h | 604.476 filas, 0 errores, 0 OOM | 11,02 ms/fila | — |
+| Produccion en vivo | 355,4 MiB / 512 MiB RSS, p50 13,8-14,0 ms | v3.15.4: 1.212 MiB | -70,7 % RSS |
+
+En los cinco holdouts en vivo agregados (N = 20.831), v3.18.0 gana 5/5 cohortes en Unified Prod (442 victorias frente a 289 derrotas, p = 1,7e-8) y reduce las fugas de admisión XXX en producción un 50 % (34 → 17). No se han publicado resultados de benchmarks estándar de NLP (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia exclusivamente en CPU; no requiere GPU ni API de pago.
-- VRAM: no aplica (modelo ONNX de 7,0 MiB en INT8 y 27,3 MiB en FP32).
-- Memoria del contenedor en produccion: RSS de 283,1 MiB tras el corte (frente a 1.212,0 MiB de la version anterior, -76,6 %).
-- Crecimiento de RSS en soak de 4.096 filas: +0,88 MiB (359,04 MiB de RSS del worker, 460,37 MiB de pico del cgroup).
-- Cabe en cualquier GPU de consumo, pero no la necesita; tambien en CPU de un solo nucleo o en entornos edge.
-- Opciones de despliegue: contenedor Docker (`ghcr.io/spencernorton/armiger-ultra:3.17.0`), runtime ONNX, integracion con Bitmagnet y Rats Search mediante conectores oficiales.
-- Latencia de inferencia en produccion: 8,05 ms (frente a 38,62 ms de la version anterior, 4,80x mas rapido).
+- VRAM estimada para inferencia: no aplica; el modelo está diseñado para CPU. El bundle FP32 pesa 31,7 MB y el INT8 8,2 MB, a los que se suman los almacenes de autoridad del repositorio (1,3 GB total).
+- GPU recomendadas: no se especifican; el pipeline es de inferencia en CPU (`cpu-inference`).
+- Cabe en cualquier CPU consumer moderna; probado en una vCPU Zen 2 (AMD Ryzen 7 PRO 4750U) con 512 MiB de contenedor.
+- Opciones de despliegue: imagen Docker `ghcr.io/spencernorton/armiger-ultra:3.18.0` (puerto 8096) y paquete Python `armiger[ultra]` instalable desde el repositorio Git en la etiqueta v3.18.0, con descarga de variante `ultra` mediante `python -m armiger download`.
+- Latencia y throughput: p50 de 13,8-14,0 ms por fila en producción (127.094 revisiones en 93 minutos) y 11,02 ms/fila en el soak pasivo de 2,02 horas con 604.476 filas; RSS en régimen estable de 355,4 MiB sobre 512 MiB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Armiger Ultra 3.17.0 | 7,14 M (tri-encoder) | no disponible | Clasificacion de metadatos BitTorrent | Apache-2.0 | ONNX en HF, Docker |
-| Armiger (Standalone) | no disponible | no disponible | Clasificacion INT8 enfocada | Apache-2.0 | ONNX en HF |
-| Armiger v3.16.1 | no disponible | no disponible | Clasificacion de metadatos BitTorrent | Apache-2.0 | Version anterior |
+| Armiger Ultra v3.18.0 | Clasificador híbrido ONNX (4 planos) | no disponible (31,7 MB FP32) | no disponible | Apache-2.0 | Hugging Face, Docker GHCR, PyPI vía Git |
+| Armiger Standalone | Clasificador ONNX INT8 (paquete CPU enfocado) | no disponible (8,2 MB INT8) | no disponible | Apache-2.0 | Hugging Face (`NorviTech/armiger`) |
+| XLM-R (modelo base del tri-encoder) | Transformer encoder multilingüe | no disponible en la información | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de modelos de terceros comparables en la informacion proporcionada; la comparativa se limita a las variantes del propio autor.
+La información proporcionada no incluye comparativas con clasificadores de metadatos de terceros ni con modelos de moderación de contenido de propósito general. No disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo clasifica unicamente metadatos suministrados; no inspecciona el payload real de los medios ni certifica la legalidad del contenido.
-- Las salidas de audio/subtitulo, junk, contenido para adultos y honeypot son predicciones o flags de politica, no verdades absolutas.
-- El recall de la categoria `unknown` es del 69,03 %, de modo que aproximadamente un tercio de las entradas desconocidas pueden clasificarse erroneamente.
-- No es un modelo generativo: no admite tool calling, razonamiento multi-paso ni agentes.
-- La model card no documenta sesgos conocidos, composicion del dataset de entrenamiento ni volumen de tokens; no disponible.
-- El autor no detalla la longitud de contexto soportada; no disponible.
-- Aunque la licencia es Apache-2.0 y permite uso comercial, conviene revisar las condiciones del bundle y de los catalogos de autoridad externa incluidos.
-- En produccion se recomienda fijar el canal de actualizacion (`ARMIGER_UPDATE_CHANNEL=off`) para evitar cambios de modelo no controlados.
-- La model card esta redactada en tono promocional y contiene afirmaciones de rendimiento no verificables de forma independiente; conviene tratarlas como datos del autor.
+- Es un clasificador de propósito específico para metadatos de BitTorrent y DHT; no genera texto ni sirve para tareas generales de NLP.
+- La abstención ante entradas desconocidas es del 59,32 %, lo que implica que aproximadamente el 40 % de los casos desconocidos reciben una etiqueta forzada; conviene combinarlo con revisión humana en dominios abiertos.
+- La recall de CSAM Bait es del 21,05 %, insuficiente como único mecanismo de detección de ese tipo de contenido; debe usarse junto con otras herramientas y procesos de revisión.
+- La especificidad limpia es del 99,05 %, con un límite superior del intervalo de confianza del 95 % del 0,0489 % de falsos positivos de seguridad; en volúmenes muy grandes el número absoluto de falsos positivos puede ser relevante.
+- El rendimiento en las suites históricas (S1: 93,08 %, S3: 94,89 %, S4: 91,10 %) es inferior al de versiones antiguas con reglas y `.pkl` en distribuciones fijas antiguas; la mejora se concentra en datos en vivo.
+- Los pesos dependen de almacenes de autoridad externos (`authority_v317.aidx`, `validated_zero_cue_catalog.zcb3`) y de meta-stackers de etapa 2; el bundle no es un único fichero ONNX autónomo.
+- No se documentan sesgos demográficos ni lingüísticos específicos; la cobertura declarada son nueve idiomas, sin métricas por idioma en la información disponible.
+- Licencia Apache-2.0: permite uso comercial y modificación con atribución; no se declaran restricciones adicionales en la información disponible.
+- El modelo se actualiza con frecuencia (v3.12.0 a v3.18.0 en el historial de comparación); fijar la versión y el SHA-256 del bundle es recomendable en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NorviTech/armiger-ultra
-- Modelo Armiger Standalone: https://huggingface.co/NorviTech/armiger
-- Repositorio GitHub y guias de instalacion: https://github.com/spencernorton/armiger
-- Release v3.17.0: https://github.com/spencernorton/armiger/releases/tag/v3.17.0
-- Conectores de indexadores: https://github.com/spencernorton/Armiger-Connectors
-- DH-Waypoint: https://github.com/spencernorton/DH-Waypoint
-- Documentacion de evaluacion: https://github.com/spencernorton/armiger/blob/main/docs/evaluation.md
-- Guias de configuracion: https://github.com/spencernorton/armiger#choose-your-setup
-- Vision general de modelos NorviTech: https://norvitech.com/ai-models/#armiger
-- Imagen Docker: ghcr.io/spencernorton/armiger-ultra:3.17.0
+- Variante Standalone INT8: https://huggingface.co/NorviTech/armiger
+- Software y guías de integración (GitHub): https://github.com/spencernorton/armiger
+- Repositorio Git en la etiqueta v3.18.0: https://github.com/spencernorton/armiger.git@v3.18.0
+- Imagen Docker: ghcr.io/spencernorton/armiger-ultra:3.18.0
+- Visión general de modelos de NorviTech: https://norvitech.com/ai-models/#armiger
+- Gráfico de progresión de precisión: https://huggingface.co/NorviTech/armiger-ultra/resolve/main/assets/chart1_v318_vs_older_releases_accuracy.png
+- Gráfico de progresión en producción: https://huggingface.co/NorviTech/armiger-ultra/resolve/main/assets/chart2_v318_live_production_progression.png
+- Telemetría del soak Zen 2: https://huggingface.co/NorviTech/armiger-ultra/resolve/main/assets/chart3_v318_zen2_2h_soak_telemetry.png
+- Certificaciones de seguridad e invariancia: https://huggingface.co/NorviTech/armiger-ultra/resolve/main/assets/chart4_v318_safety_and_invariance_certs.png

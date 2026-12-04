@@ -2,90 +2,114 @@
 
 ## Resumen
 
-El modelo `haruaki-lab/qwen3.5-0.8b-rag-answerer` es un ajuste fino de `Qwen/Qwen3.5-0.8B` desarrollado por haruaki-lab como proyecto final de un curso de LLM (etiqueta `llm-course-final-2026`). Su propósito es responder preguntas en japonés, tanto de un solo salto como de múltiples saltos (multi-hop), a partir de entre 5 y 8 fragmentos de Wikipedia recuperados, y devolver la respuesta en JSON estricto con el formato `{"answer": "...", "chunk_id": <int|null>}`. Está diseñado específicamente para integrarse como componente generador en un pipeline RAG.
+Qwen3.5-0.8B RAG Answerer es un modelo de lenguaje especializado desarrollado por haruaki-lab que actúa como componente final de un sistema RAG (Retrieval-Augmented Generation) de dos pasadas para pregunta-respuesta multihop en japones. Partiendo del modelo base Qwen/Qwen3.5-0.8B, ha sido afinado para recibir entre cinco y siete fragmentos de contexto y devolver un JSON estricto con la respuesta corta y el identificador del fragmento que constituye la evidencia primaria. El modelo resuelve el problema de la atribucion de fuentes en sistemas RAG: no solo responde, sino que senala exactamente que documento sustenta la respuesta.
 
-El modelo parte de una base de aproximadamente 752 millones de parámetros (0,8B nominales) y conserva la configuración nativa `Qwen3_5ForConditionalGeneration` del modelo original, lo que facilita su despliegue directo con vLLM. El ajuste se realizó mediante LoRA con rango 16 sobre todos los módulos lineales, fusionado posteriormente en los pesos base. La ventana de contexto, el número de tokens de entrenamiento y la composición detallada del corpus no se especifican en la información disponible.
+El modelo tiene 752 millones de parametros totales, se distribuye bajo licencia Apache-2.0 y esta disenado exclusivamente para japones. Su relevancia radica en que demuestra que un modelo de menos de mil millones de parametros, con un entrenamiento cuidadoso basado en SFT y GRPO, puede alcanzar un rendimiento competitivo en tareas de QA multihop sobre Wikipedia japonesa (aproximadamente 49.000 articulos y un millon de fragmentos), superando en mas de 53 puntos porcentuales al modelo base sin entrenar en la misma configuracion de evaluacion.
 
-Su relevancia radica en que aborda un problema concreto y poco cubierto: la respuesta extractiva y atribuida sobre contexto recuperado en japonés, con distractores de alta dificultad (hard negatives) y ejemplos sin respuesta (6% del corpus). La licencia Apache 2.0 y el tamaño reducido lo hacen atractivo para despliegues con recursos limitados, aunque el modelo es muy reciente (noviembre de 2026) y no cuenta aún con descargas ni validación externa.
+La arquitectura subyacente es la del modelo Qwen3.5, que mantiene la estructura `Qwen3_5ForConditionalGeneration`, por lo que conserva componentes multimodales aunque el uso previsto sea exclusivamente textual. El contexto de entrada practico esta limitado a los cinco a siete fragmentos seleccionados por el pipeline de recuperacion, no a una ventana de contexto extendida declarada de forma explicita.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5), configuración `Qwen3_5ForConditionalGeneration` |
+| Arquitectura | Transformer basado en Qwen3.5 (`Qwen3_5ForConditionalGeneration`) |
 | Parametros totales | 752.393.024 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; se puede cuantizar a GGUF/AWQ con herramientas externas, pero no se documenta) |
-| Idiomas soportados | Japonés (`ja`) |
-| Licencia | Apache 2.0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (uso practico limitado a 5-7 fragmentos de entrada) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, bfloat16 en el ejemplo de uso) |
+| Idiomas soportados | japones (ja) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del Qwen3.5-0.8B, un transformer decoder-only de la familia Qwen3.5. Se conserva la clase `Qwen3_5ForConditionalGeneration` del modelo base, lo que indica que el modelo original soporta entrada multimodal (imagen-texto según el pipeline declarado), aunque el ajuste se orienta exclusivamente a texto y RAG. El ajuste se realizó con LoRA de rango 16, `lora_alpha=32` y `target_modules="all-linear"`, durante 1 época, con máscara de pérdida solo sobre los tokens objetivo (target-only loss masking). Los adaptadores se fusionaron en los pesos base en el checkpoint de mejor pérdida de validación (`val_target_loss=0.05041` en el paso 800).
+El modelo parte de Qwen/Qwen3.5-0.8B y conserva la estructura `Qwen3_5ForConditionalGeneration`, lo que implica que mantiene modulos multimodales heredados del modelo base aunque el entrenamiento y el uso previsto sean puramente textuales. El entrenamiento se articula en dos fases. Primero, un ajuste supervisado (SFT) sobre 50.098 ejemplos en formato de contexto completo con prompt tipo "query-sandwich", donde la pregunta se repite antes y despues del bloque de documentos para evitar que el modelo olvide la consulta al final de contextos largos. Durante el SFT se aplico una ponderacion de perdida centrada en el sufijo del identificador de fragmento (`cid_suffix=4.5x`) para priorizar la precision en los ultimos digitos del `chunk_id`, que es donde se concentran los errores de atribucion.
 
-El conjunto de entrenamiento consta de 12.880 ejemplos de entrenamiento y 1.120 de validación, construidos sin solapamiento de artículos ni fragmentos entre splits. Cada ejemplo contiene entre 5 y 8 fragmentos de Wikipedia japonesa en posiciones aleatorias, mezclados con distractores BM25 y hard negatives generados con el modelo Ruri, además de un 6% de ejemplos sin respuesta. Los datos provienen de fragmentos distribuidos de Wikipedia japonesa (licencia CC BY-SA 4.0) y de JaQuAD (CC BY-SA 3.0), utilizado para entrenar los modelos sintéticos de generación de preguntas y filtrado de la fase 0. No se documenta el uso de RLHF o DPO, ni el número total de tokens vistos durante el entrenamiento.
+Sobre esa base se aplico GRPO (Group Relative Policy Optimization) en linea sobre un entorno real de recuperacion con datos de validacion reservados, con `kl_beta=0.04` y una recompensa escalonada: +1,00 por respuesta exacta con identificador de evidencia primaria correcto, +0,55 por seleccion de fragmento intermedio y -0,45 por abstencion incorrecta. El modelo final es una media lineal en FP32 (model soup) de dos trayectorias de entrenamiento: un 70% de un modelo entrenado con contexto completo y un 30% de un modelo entrenado con contexto comprimido (extractos de las oraciones relevantes mas un 15,2% de repeticion de contexto completo). Esta combinacion busca conservar la capacidad de extraccion precisa de spans del modelo comprimido y la robustez en la decision de limites del modelo de contexto completo.
 
 ## Capacidades
 
-- Generación de respuestas extractivas en japonés sobre contexto recuperado, con salida JSON estricta (`answer` y `chunk_id`).
-- Preguntas de un solo salto y de múltiples saltos (multi-hop) que requieren combinar información de varios fragmentos.
-- Manejo de distractores: entrenado con hard negatives y con posiciones de contexto aleatorizadas, lo que le permite ignorar fragmentos irrelevantes.
-- Detección de preguntas sin respuesta: devuelve `chunk_id: null` cuando el contexto no contiene la información (6% de ejemplos de entrenamiento sin respuesta).
-- Atribución de la respuesta a un fragmento concreto mediante el identificador `chunk_id`.
-- Capacidad multimodal heredada del modelo base (pipeline `image-text-to-text`), aunque no se documenta entrenamiento específico para visión en este ajuste.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso agéntico más allá del multi-hop sobre contexto.
+- Generacion de respuestas cortas y factuales en japones a partir de fragmentos de contexto recuperados.
+- Identificacion de evidencia primaria: devuelve el `chunk_id` del fragmento que contiene directamente la respuesta, en formato JSON estricto `{"answer": "...", "chunk_id": <int|null>}`.
+- Razonamiento multihop: capaz de combinar informacion de varios fragmentos para responder preguntas que requieren dos saltos de inferencia.
+- Deteccion de preguntas sin respuesta en el contexto: devuelve la cadena "資料からは特定できません" y `chunk_id: null` cuando la evidencia no permite responder.
+- Manejo de preguntas comparativas: selecciona el fragmento correspondiente al lado de la comparacion que constituye la respuesta.
+- Generacion determinista: funciona correctamente con `temperature=0.0` y `do_sample=False`, lo que facilita su uso en produccion.
+- Cumplimiento estricto de formato JSON: tasa de validez sintactica del 100,0% en el benchmark local de 1.650 preguntas.
+- No soporta tool calling ni function calling de forma nativa segun la informacion disponible.
+- No soporta agentes ni razonamiento multi-paso autonomo mas alla del multihop dentro del contexto proporcionado.
+- Capacidad multilingue limitada al japones.
 
 ## Casos de uso
 
-- Atención al cliente sobre base documental en japonés: el modelo recibe los fragmentos recuperados por un buscador (BM25 o denso) y devuelve una respuesta concisa junto con el identificador del fragmento fuente, lo que permite mostrar citas al usuario y auditar la respuesta.
-- Sistemas de preguntas y respuestas sobre Wikipedia o corpus internos en japonés: su entrenamiento con 5–8 fragmentos y distractores lo hace adecuado para pipelines RAG estándar donde el recuperador devuelve varios candidatos y el modelo debe seleccionar la evidencia correcta.
-- Preguntas multi-hop en documentación técnica: por ejemplo, combinar un dato de un fragmento con una condición de otro para responder consultas que ningún fragmento aislado resuelve.
-- Filtrado y verificación de respuestas: al devolver `chunk_id: null` ante preguntas sin respuesta, puede usarse como verificador de que el contexto recuperado es suficiente antes de mostrar una respuesta al usuario.
-- Extracción de datos estructurados desde texto: el formato JSON estricto permite integrar la salida directamente en bases de datos o APIs sin post-procesado complejo.
-- Despliegue en entornos con recursos limitados: con 752 millones de parámetros, cabe en GPU de consumo y puede servir como generador de bajo coste en un pipeline RAG de alto volumen, siempre que el idioma sea japonés.
-- Evaluación de recuperadores: al estar entrenado con hard negatives, puede emplearse para medir si un recuperador propone fragmentos suficientemente discriminativos.
+- Atencion al cliente sobre base de conocimiento japonesa: el modelo recibe los fragmentos recuperados por el sistema de busqueda y devuelve una respuesta concisa junto con la referencia exacta del articulo de ayuda que la sustenta, lo que permite auditar cada respuesta y mostrar enlaces de fuente al usuario.
+- Busqueda empresarial con trazabilidad documental: en un corpus interno de manuales o politicas en japones, el modelo responde preguntas y devuelve el identificador del documento fuente, facilitando el cumplimiento normativo y la revision humana.
+- Preguntas multihop sobre Wikipedia u obras de referencia: el modelo puede responder preguntas que requieren combinar dos hechos de articulos distintos, seleccionando el fragmento donde se encuentra la respuesta final, lo que lo hace adecuado para asistentes de investigacion.
+- Verificacion de hechos (fact-checking): dado un conjunto de fuentes candidatas, el modelo devuelve la respuesta y la evidencia primaria, lo que permite a un periodista o editor comprobar rapidamente la procedencia de una afirmacion.
+- Generacion de FAQ automaticas con cita de fuente: a partir de documentos corporativos, el pipeline puede generar pares pregunta-respuesta donde cada respuesta incluye el identificador del fragmento de origen, reduciendo el riesgo de alucinacion en contenido publicado.
+- Sistemas de soporte tecnico en japones: el modelo responde consultas sobre documentacion tecnica y senala el apartado exacto del manual, lo que acelera la resolucion de incidencias y permite al tecnico consultar la fuente original.
+- Moderacion y respuesta en foros o comunidades: integrado en un pipeline RAG, puede responder preguntas frecuentes citando la politica o el hilo de referencia, con abstenerse explicita cuando la evidencia no es suficiente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta la pérdida de validación sobre tokens objetivo (`val_target_loss=0.05041` en el paso 800), que no es comparable con métricas estándar como MMLU, HumanEval o GSM8K.
+Resultados en el leaderboard publico de la competicion (301 preguntas, metrica `0.5·EM + 0.5·Primary CID`):
+
+| Etapa del pipeline | Descripcion | Public LB | Ganancia vs inicial |
+|---|---|---|---|
+| Baseline 2-Pass inicial | Answerer SFT inicial + retrieval/LTR inicial | 0,70930 | — |
+| Baseline RL intermedio | GRPO inicial (Answerer, Q2, reranker Ruri) | 0,73256 | +2,33 pt |
+| SFT query-sandwich | SFT contexto completo + retrieval mejorado (v4) | 0,80897 | +9,97 pt |
+| Soup intermedio 50:50 | SFT (50%) + GRPO contexto comprimido (50%) | 0,82558 | +11,63 pt |
+| Modelo final (soup 70:30) | GRPO contexto completo (70%) + GRPO contexto comprimido (30%) | 0,84385 | +13,46 pt |
+
+Benchmark local controlado (1.650 preguntas: 450 de QA natural + 1.200 sinteticas multihop/1-hop):
+
+| Modelo | Dual-Axis Macro Score | QA natural 450 (EM / Primary CID) | Sintetico 1.200 (EM / Primary CID) |
+|---|---|---|---|
+| Qwen3.5-0.8B zero-shot (1-Pass RRF) | no disponible | no disponible | 0,2692 / no disponible |
+| Modelo final (soup 70:30) | 0,8166 | 0,8200 / 0,8889 | 0,8000 / 0,7575 |
+
+Datos adicionales: tasa de validez sintactica JSON del 100,0% en las 1.650 preguntas; tasa de abstencion incorrecta del 0,0% en QA natural; tiempo de inferencia medido de 102,67 minutos en una Tesla T4 para las 301 preguntas del leaderboard publico.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 1,5 GB de pesos, más overhead de activaciones y caché KV; en la práctica, entre 2 y 4 GB según longitud de contexto.
-- VRAM estimada en cuantización de 8 bits: alrededor de 0,8–1 GB de pesos; en 4 bits, alrededor de 0,4–0,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente; para producción con concurrencia, A10G, L4 o A100.
-- Cabe en GPU de consumo: sí, en modelos como RTX 3060, RTX 4060, RTX 4070 y superiores.
-- Opciones de despliegue: vLLM (la model card indica compatibilidad directa por conservar la configuración nativa), transformers con `AutoModelForCausalLM`/`Qwen3_5ForConditionalGeneration`, TGI. Para llama.cpp u Ollama sería necesario convertir los pesos a GGUF, conversión no documentada por el autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1,5 GB en bfloat16 (752 millones de parametros); alrededor de 0,8 GB en cuantizacion de 8 bits y 0,4-0,5 GB en 4 bits, aunque no se publican ficheros GGUF oficiales.
+- GPU recomendadas: el modelo se ha validado en Tesla T4; cabe holgadamente en cualquier GPU consumer con 4 GB o mas de VRAM (RTX 3050, RTX 4060, RTX 3060, etc.).
+- Cabe en GPU consumer: si, en practicamente cualquier GPU dedicada moderna e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: transformers (validado), vLLM con `limit_mm_per_prompt={"image": 0, "video": 0}` y `enable_thinking=False`. No se mencionan despliegues con llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 102,67 minutos para 301 preguntas en Tesla T4, lo que equivale a aproximadamente 20,5 segundos por pregunta incluyendo el pipeline completo de recuperacion y generacion.
+- Parametros de generacion recomendados: `presence_penalty=0.0`, `temperature=0.0`, `do_sample=False`, `max_new_tokens=128`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| haruaki-lab/qwen3.5-0.8b-rag-answerer | 752 M | No disponible | ja | Apache 2.0 | Ajuste específico para RAG multi-hop en japonés con salida JSON |
-| Qwen/Qwen3.5-0.8B (base) | ~0,8 B | No disponible | Multilingüe | Apache 2.0 | Modelo generalista; no especializado en RAG ni en salida JSON estricta |
-| Modelos RAG japoneses de tamaño similar | No disponible | No disponible | ja | No disponible | No se dispone de información sobre alternativas comparables en la búsqueda realizada |
+| haruaki-lab/qwen3.5-0.8b-rag-answerer | 752 M | no disponible (5-7 fragmentos) | Public LB 0,84385; EM sintetico 0,8000 | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3.5-0.8B (base, zero-shot) | no disponible | no disponible | EM sintetico 0,2692 en la misma configuracion | Apache-2.0 | Hugging Face |
+| haruaki-lab/qwen3.5-0.8b-rag-q2-generator | no disponible | no disponible | componente complementario del mismo pipeline | no disponible | Hugging Face |
+| haruaki-lab/ruri-v3-reranker-310m-for-multihop | 310 M | no disponible | reranker del mismo pipeline | no disponible | Hugging Face |
 
-La comparación cuantitativa con alternativas no es posible con los datos disponibles, ya que no se han publicado benchmarks del modelo ni se han identificado modelos directamente comparables en la información proporcionada.
+No se dispone de datos de benchmarks de modelos comparables de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo está entrenado y evaluado en japonés; su rendimiento en otros idiomas, incluido el castellano, no está documentado y previsiblemente será deficiente.
-- Riesgo de alucinación: aunque se entrena con ejemplos sin respuesta y devuelve `chunk_id: null`, no se han publicado métricas de fidelidad ni de tasa de alucinación sobre datos externos.
-- La longitud de contexto no está documentada; el entrenamiento usa 5–8 fragmentos, por lo que contextos mucho más largos pueden degradar el rendimiento.
-- El formato de salida JSON es estricto; desviaciones del prompt esperado pueden producir JSON inválido o respuestas fuera de formato.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue publicado en noviembre de 2026; no hay validación independiente de su calidad.
-- Los datos de entrenamiento derivan de Wikipedia japonesa (CC BY-SA 4.0) y JaQuAD (CC BY-SA 3.0), con obligaciones de atribución y compartir igual para esas porciones; la licencia del modelo es Apache 2.0, pero el uso comercial debe revisar las condiciones de los datasets de origen.
-- Es un modelo de 0,8B: su capacidad de razonamiento general y de conocimiento factual es limitada en comparación con modelos de mayor tamaño, y está pensado para responder exclusivamente a partir del contexto proporcionado.
-- No se documenta soporte de tool calling ni comportamiento agéntico, por lo que no debe asumirse en producción.
+- El modelo esta entrenado exclusivamente en japones; su rendimiento en castellano u otros idiomas no esta evaluado y previsiblemente sera deficiente.
+- Esta disenado como componente de un pipeline RAG concreto: espera entre cinco y siete fragmentos con formato `[chunk_id=N] titulo texto [/chunk_id=N]` y un prompt de tipo query-sandwich. Su uso fuera de ese formato puede degradar gravemente los resultados.
+- Riesgo de alucinacion: aunque el entrenamiento con GRPO penaliza la abstencion incorrecta y el benchmark reporta 0,0% de falsas abstenciones en QA natural, el modelo puede generar respuestas plausibles no sustentadas si los fragmentos de contexto son ambiguos o contradictorios.
+- La seleccion del `chunk_id` de evidencia primaria puede fallar en preguntas multihop donde la respuesta se construye a partir de varios fragmentos (Primary CID de 0,7575 en el conjunto sintetico frente a 0,8889 en QA natural).
+- Requiere `enable_thinking=False` y la desactivacion de entradas multimodales (`limit_mm_per_prompt={"image": 0, "video": 0}`) en vLLM; ignorar esta configuracion puede provocar comportamientos inesperados.
+- El uso de `presence_penalty` distinto de 0,0 puede degradar la copia exacta de nombres propios y cifras.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-0.8B tambien es Apache-2.0, por lo que no se identifican restricciones adicionales de licencia.
+- El modelo se publico en noviembre de 2026 y cuenta con 556 descargas y 0 likes en el momento de la consulta, lo que indica una validacion externa limitada.
+- No se han publicado datos sobre sesgos especificos del modelo mas alla de los heredados del corpus de entrenamiento (Wikipedia japonesa, JaQuAD y JGLUE).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/haruaki-lab/qwen3.5-0.8b-rag-answerer
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Dataset de competición (fragmentos de Wikipedia japonesa): https://huggingface.co/datasets/bumbuboon/llm-course-final-2026
-- JaQuAD: https://github.com/SkelterLabsInc/JaQuAD
-- Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
-- Licencia CC BY-SA 3.0: https://creativecommons.org/licenses/by-sa/3.0/
+- Generador de consultas complementario: https://huggingface.co/haruaki-lab/qwen3.5-0.8b-rag-q2-generator
+- Reranker Ruri del pipeline: https://huggingface.co/haruaki-lab/ruri-v3-reranker-310m-for-multihop
+- Reranker BGE del pipeline: https://huggingface.co/haruaki-lab/bge-reranker-v2-m3-for-multihop
+- Dataset de curso: https://huggingface.co/datasets/bumbuboon/llm-course-final-2026
+- Dataset JaQuAD: https://huggingface.co/datasets/SkelterLabsInc/JaQuAD
+- Dataset JGLUE: https://huggingface.co/datasets/yahoojapan/JGLUE

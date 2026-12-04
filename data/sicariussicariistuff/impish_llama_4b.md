@@ -2,49 +2,51 @@
 
 ## Resumen
 
-Impish_LLAMA_4B es un ajuste fino (fine-tune) de tipo roleplay y escritura creativa desarrollado por SicariusSicariiStuff sobre el modelo base nvidia/Llama-3.1-Minitron-4B-Width-Base. Se trata de un modelo denso de aproximadamente 4.500 millones de parametros (4.512.746.496 segun los pesos en safetensors) que hereda la arquitectura Llama 3.1 en su variante Minitron "Width" de NVIDIA, una version podada en anchura del Llama 3.1 8B. El modelo esta disenado para mantener coherencia narrativa en conversaciones multi-turno y aventuras de rol, un nicho donde los modelos pequenos suelen degradarse con rapidez.
+Impish_LLAMA_4B es un ajuste fino (fine-tune) de tipo roleplay y escritura creativa desarrollado por SicariusSicariiStuff sobre el modelo base nvidia/Llama-3.1-Minitron-4B-Width-Base. Se trata de la continuacion de la saga Impish, iniciada con Impish_LLAMA_3B, y supone un salto de tamano y calidad respecto a sus predecesores. El modelo esta disenado principalmente para conversaciones de rol, narrativa interactiva y aventuras de texto, aunque incorpora datos de asistente general para no degradar en exceso sus capacidades cognitivas generales.
 
-El autor lo presenta como la evolucion de sus anteriores Impish_LLAMA_3B y Fiendish_LLAMA_3B, y como un salto cualitativo respecto a ambos. Se entreno sobre unos 400 millones de tokens combinando datos de rol y escritura creativa (dataset UBW_Tapestries) con datos de asistente general, precisamente para mitigar la perdida de capacidades generales que sufre este tipo de ajustes. En julio de 2025 se reentreno anadiendo 200 millones de tokens adicionales y migrando el formato de chat a ChatML, corrigiendo problemas de generacion infinita en algunas interfaces.
+La arquitectura subyacente es un transformer tipo Llama 3.1 con 4.512.746.496 parametros totales, derivado del recorte por anchura (width pruning) que Nvidia aplico al modelo Llama-3.1-8B para producir la familia Minitron. Segun el autor, este linaje hace que el modelo no se comporte como un 8B convencional, lo que le permite mantener una coherencia notable para su tamano. El entrenamiento se realizo sobre aproximadamente 400 millones de tokens, con enfasis en roleplay y aventura, pero incluyendo tambien datos de asistente general.
 
-Su relevancia actual radica en que demuestra que un modelo de 4B puede ofrecer narrativa coherente y capacidad de asistente basico en hardware de consumo, aunque con las limitaciones propias de su tamano. La licencia es la NVIDIA Open Model License, heredada del modelo base.
+El modelo se entreno originalmente en julio de 2025 y fue reentrenado el 16 de julio del mismo ano con 200 millones de tokens adicionales y formato ChatML, corrigiendo problemas de generacion infinita reportados en varias interfaces. Es relevante ahora como una opcion compacta (4B) para despliegue en hardware limitado, movil o entornos con pocos recursos, donde modelos mayores no son viables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Llama 3.1, variante Minitron 4B Width de NVIDIA) |
+| Arquitectura | Transformer decoder-only (Llama 3.1, variante Minitron con width pruning) |
 | Parametros totales | 4.512.746.496 |
-| Parametros activos | no disponible (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3.1 soporta 128K, pero no se confirma para este fine-tune) |
-| Tipos de cuantizacion | no disponible en la model card; el autor enlaza a una seccion de cuantizaciones |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el autor menciona cuantizaciones en la model card, pero no se detallan los tipos) |
 | Idiomas soportados | en (ingles) |
-| Licencia | nvidia-open-model-license |
+| Licencia | nvidia-open-model-license (other) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso derivado del Llama-3.1-Minitron-4B-Width-Base de NVIDIA, un modelo obtenido mediante poda en anchura (reduccion de dimensiones de las capas) y destilacion a partir del Llama 3.1 8B. Esta base hace que el modelo no se comporte exactamente como un 8B podado de forma convencional, segun indica el propio autor, y le permite retener capacidad de razonamiento con la mitad de parametros. El fine-tune es un ajuste supervisado (SFT) sobre el dataset SicariusSicariiStuff/UBW_Tapestries, con aproximadamente 400 millones de tokens totales, de los cuales una parte significativa corresponde a datos de asistente general para preservar inteligencia general.
+El modelo es un transformer decoder-only basado en la arquitectura Llama 3.1, concretamente en la variante Minitron-4B-Width de Nvidia, obtenida mediante poda por anchura del Llama-3.1-8B. Esta tecnica reduce las dimensiones internas del modelo (numero de cabezas, dimension del hidden state, etc.) en lugar de eliminar capas, lo que segun el autor produce un comportamiento distinto al de un 8B podado por profundidad y ayuda a conservar capacidad cognitiva con menos parametros.
 
-No se documenta en la informacion disponible el uso de RLHF, DPO u otras tecnicas de alineacion posteriores al SFT. El reentrenamiento de julio de 2025 anadio 200 millones de tokens y cambio el formato de chat a ChatML, resolviendo problemas de generacion infinita reportados en varias interfaces. No se detallan innovaciones tecnicas como decodificacion especulativa o atencion lineal; el modelo se apoya en la arquitectura estandar de Llama 3.1.
+El ajuste fino se realizo sobre aproximadamente 400 millones de tokens en total, con una mezcla que prioriza datos de roleplay y escritura creativa (dataset SicariusSicariiStuff/UBW_Tapestries) pero que incluye una proporcion significativa de datos de asistente general para mitigar la perdida de inteligencia general que suele acompanar a los ajustes de roleplay. El reentrenamiento de julio de 2025 anadio 200 millones de tokens y migro el formato de prompt a ChatML, resolviendo problemas de generacion infinita en varios front-ends. No se especifica si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto narrativo y de ficcion con coherencia multi-turno, orientada a rol y escritura creativa.
-- Mantenimiento de personajes, contexto y continuidad en aventuras largas, gracias al entrenamiento especifico en datos de rol.
-- Capacidades basicas de asistente general, incorporadas deliberadamente para evitar la degradacion tipica de los modelos de roleplay.
-- Conversacion en ingles; no se declara soporte multilingue.
-- Formato de chat ChatML, compatible con front-ends habituales de inferencia.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito (thinking mode).
+- Generacion de texto narrativo y creativo: roleplay multi-turno, ficcion interactiva y aventuras de texto con coherencia sostenida.
+- Conversacion de asistente general: el autor indica que incorpora capacidades adicionales de asistente, aunque con menor prioridad que el roleplay.
+- Conciencia de contexto mejorada respecto a los modelos Impish de 3B, segun la model card.
+- Formato de prompt ChatML, compatible con la mayoria de front-ends de inferencia.
+- Capacidades multilingues: limitadas al ingles (idioma declarado: en).
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita.
+- Vision, audio o thinking mode: no disponible.
 
 ## Casos de uso
 
-- Roleplay conversacional en aplicaciones de chat: el modelo mantiene personajes y contexto a lo largo de sesiones multi-turno, lo que lo hace adecuado para plataformas de rol y compania virtual.
-- Escritura creativa asistida: generacion de ficcion, dialogos y tramas con continuidad, util para autores que necesitan borradores rapidos en local.
-- Motores de narrativa interactiva y videojuegos de texto: su coherencia en aventuras permite integrarlo como motor de historia en juegos o experiencias interactivas.
-- Despliegue en movil y hardware de consumo: con 4B de parametros y cuantizacion, cabe en GPUs de gama media y en dispositivos con recursos limitados, lo que facilita prototipos de bajo coste.
-- Asistente general ligero en local: para tareas de redaccion, resumen y conversacion basica en ingles, sin depender de la nube.
-- Experimentacion e investigacion en ajuste fino: sirve como base para estudiar como el entrenamiento en rol afecta a las capacidades generales en modelos pequenos.
-- Chatbots de personaje para demos y prototipos: su formato ChatML y su naturaleza de fine-tune facilitan la integracion en front-ends existentes.
+- Roleplay conversacional en produccion: el modelo esta afinado especificamente para mantener personajes coherentes en conversaciones multi-turno, lo que lo hace adecuado para plataformas de chat con personajes o asistentes de ficcion interactiva.
+- Escritura creativa asistida: generacion de narrativa, dialogos y descripciones para autores que necesitan un modelo ligero que quepa en hardware de consumo y responda con rapidez.
+- Aventuras de texto interactivas: el autor destaca su capacidad para "pull off very coherent adventures", lo que lo hace util para motores de ficcion interactiva tipo juego de rol por texto.
+- Despliegue en movil o dispositivos de borde: con 4,5B parametros y cuantizacion agresiva, es viable en telefonos de gama alta o mini-PCs, un nicho donde los modelos de 7B o superiores no caben.
+- Prototipado rapido de aplicaciones conversacionales: su tamano reducido permite iterar en local con llama.cpp u Ollama sin necesidad de GPU dedicada de gran capacidad.
+- Generacion de contenido para comunidades de rol: integracion en bots de Discord o Telegram para partidas de rol por texto, donde la latencia baja y el coste por token son criticos.
+- Educacion y experimentacion: como modelo pequeno y abierto, sirve para estudiar el efecto del ajuste fino en roleplay sobre la inteligencia general de modelos compactos.
 
 ## Benchmarks y rendimiento
 
@@ -52,41 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo denso de 4,5B, en fp16 requeriria unos 9 GB de VRAM, en 8 bits unos 4,5-5 GB y en 4 bits unos 2,5-3 GB; estas cifras son estimaciones genericas y no datos publicados por el autor.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: por tamano, es probable que quepa en GPUs consumer con suficiente VRAM (por ejemplo, RTX 3060 12 GB o superiores), aunque no se confirma oficialmente.
-- Opciones de despliegue: no se detallan en la model card; al ser safetensors de arquitectura Llama, es compatible con frameworks estandar como transformers, vLLM, llama.cpp y Ollama tras conversion, si bien no se documenta explicitamente.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en FP16: aproximadamente 9 GB (4,5B parametros x 2 bytes), mas overhead de contexto.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 4,5-5 GB.
+- VRAM estimada en cuantizacion de 4 bits: aproximadamente 2,5-3 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para despliegues de mayor throughput.
+- Cabe en GPU de consumo: si, en GPUs con 6 GB o mas en cuantizacion de 4 bits; en FP16 requiere al menos 10-12 GB.
+- Opciones de despliegue: llama.cpp, Ollama, vLLM, TGI, text-generation-webui y cualquier runtime compatible con safetensors y arquitectura Llama.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| Impish_LLAMA_4B | 4,51B | no disponible | nvidia-open-model-license | Fine-tune de rol sobre Minitron 4B Width |
-| Impish_LLAMA_3B | ~3B | no disponible | no disponible | Modelo anterior del mismo autor, rol |
-| Fiendish_LLAMA_3B | ~3B | no disponible | no disponible | Variante alternativa del mismo autor, dataset distinto |
-| Llama-3.1-Minitron-4B-Width-Base | ~4B | no disponible | nvidia-open-model-license | Modelo base sin ajuste de rol |
+| Impish_LLAMA_4B | 4,5B | no disponible | nvidia-open-model-license | Roleplay y escritura creativa |
+| Impish_LLAMA_3B | ~3B | no disponible | no disponible | Roleplay (predecesor) |
+| Fiendish_LLAMA_3B | ~3B | no disponible | no disponible | Roleplay (variante alternativa) |
+| Llama-3.1-Minitron-4B-Width-Base | 4B | no disponible | nvidia-open-model-license | Modelo base generalista |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+La comparacion con alternativas de otros autores no esta disponible en la informacion proporcionada. Los modelos Impish y Fiendish de 3B son los predecesores directos del mismo autor y sirven como referencia de la evolucion de la saga.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado unicamente en ingles; no se garantiza calidad en castellano ni en otros idiomas.
-- Al ser un fine-tune de rol, puede perder capacidad de razonamiento general respecto al modelo base, aunque el autor intento mitigarlo con datos de asistente.
-- Riesgo de alucinacion y de deriva narrativa en conversaciones muy largas, especialmente fuera del dominio de rol.
-- Tamano de 4B: el propio autor advierte que, pese a su competencia relativa, sigue siendo un modelo pequeno y hay que gestionar expectativas.
-- La licencia NVIDIA Open Model License impone condiciones para uso comercial; es necesario revisar el acuerdo antes de desplegarlo en produccion.
-- No se documentan sesgos especificos, pero al entrenarse en datos de rol y ficcion puede reproducir estereotipos presentes en esos corpus.
-- No se confirma la longitud de contexto efectiva del fine-tune; conviene validarla antes de usarlo con ventanas largas.
-- El reentrenamiento de julio de 2025 corrigio problemas de generacion infinita, pero versiones antiguas pueden presentar ese fallo.
+- Sesgos conocidos: no se documentan sesgos especificos, pero al ser un modelo entrenado principalmente con datos de roleplay y en ingles, puede reflejar sesgos de ese dominio y corpus.
+- Riesgo de alucinacion: presente como en cualquier modelo de 4B; el autor advierte explicitamente que, aunque es competente para su tamano, sigue siendo un 4B y hay que "manage expectations".
+- Limitaciones de contexto: la longitud de contexto no esta documentada en la informacion disponible; no se debe asumir la ventana de 128K de Llama 3.1 sin verificacion.
+- Limitaciones de idioma: solo ingles declarado; el rendimiento en castellano no esta garantizado.
+- Restricciones de licencia: la licencia nvidia-open-model-license impone condiciones para uso comercial; es necesario revisar el acuerdo antes de desplegar en produccion.
+- Caveat de produccion: el ajuste fino de roleplay puede degradar la inteligencia general y la fiabilidad en tareas de asistente; el autor lo reconoce y por eso incluyo datos de asistente general, pero no elimina el riesgo.
+- El modelo fue reentrenado para corregir generacion infinita en varios front-ends; versiones anteriores del repositorio pueden presentar ese problema.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SicariusSicariiStuff/Impish_LLAMA_4B
 - Modelo base: https://huggingface.co/nvidia/Llama-3.1-Minitron-4B-Width-Base
+- Predecesor Impish_LLAMA_3B: https://huggingface.co/SicariusSicariiStuff/Impish_LLAMA_3B
+- Variante Fiendish_LLAMA_3B: https://huggingface.co/SicariusSicariiStuff/Fiendish_LLAMA_3B
 - Dataset de entrenamiento: https://huggingface.co/datasets/SicariusSicariiStuff/UBW_Tapestries
-- Modelo anterior Impish_LLAMA_3B: https://huggingface.co/SicariusSicariiStuff/Impish_LLAMA_3B
-- Modelo anterior Fiendish_LLAMA_3B: https://huggingface.co/SicariusSicariiStuff/Fiendish_LLAMA_3B
-- Modelo Nano_Imp_1B: https://huggingface.co/SicariusSicariiStuff/Nano_Imp_1B
-- Licencia NVIDIA Open Model License: https://developer.download.nvidia.com/licenses/nvidia-open-model-license-agreement-june-2024.pdf
+- Licencia Nvidia Open Model License: https://developer.download.nvidia.com/licenses/nvidia-open-model-license-agreement-june-2024.pdf
 - Apoyo al autor (Ko-fi): https://ko-fi.com/sicarius

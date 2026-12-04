@@ -2,102 +2,97 @@
 
 ## Resumen
 
-Hy-MT3-7B-FP8-GGUF es la conversión a formato GGUF del checkpoint oficial de traducción multilingüe Hy-MT3-7B en FP8, desarrollado por Tencent Hunyuan. Se trata de la tercera generación de la familia de modelos de traducción Hy-MT, que amplía la cobertura lingüística de 38 a 102 idiomas y mejora la fidelidad respecto a las restricciones del usuario. El modelo resuelve el problema de traducción automática de alta calidad con instrucciones, superando a modelos comerciales en tareas de traducción reales.
+Hy-MT3-7B-FP8-GGUF es la conversión a formato GGUF del checkpoint oficial de traducción multilingüe Hy-MT3-7B-FP8, desarrollado por Tencent Hunyuan como tercera generación de su familia de modelos de traducción Hy. Esta variante concreta, publicada por el usuario independiente maternion, preserva los pesos originales en FP8 (F8_E4M3) sin dequantizar ni recuantizar, empaquetándolos para su uso con llama.cpp. El modelo base es un transformer denso de 7.504.568.768 parámetros (aproximadamente 7,5B) especializado en traducción entre 102 idiomas, una ampliación notable frente a los 38 idiomas de Hy-MT2.
 
-Esta ficha concreta no es el modelo original, sino un reempaquetado no oficial realizado por el usuario `maternion` que preserva los pesos FP8 originales sin dequantizar, manteniendo las 224 proyecciones lineales en `F8_E4M3` con sus escalas por tensor. El objetivo es ofrecer una referencia de 8 bits por peso (8 bpw) ejecutable en llama.cpp, sin la pérdida adicional de una recuantización a Q4_K_M o Q8_0.
+La relevancia de esta ficha radica en que se trata de un empaquetado técnico con requisitos muy específicos: necesita llama.cpp build b12818 o superior (commit a38695013, PR #28898) para interpretar correctamente los tensores de escala externos que acompañan a los pesos FP8. No es una cuantización convencional tipo Q4_K_M o Q8_0, sino una preservación del formato FP8 original con sus escalas por tensor, lo que lo convierte en una referencia de 8 bits por peso (8 bpw) útil para evaluar el comportamiento del modelo sin la pérdida adicional de una recuantización.
 
-El modelo tiene 7.504.568.768 parámetros totales, licencia Apache 2.0 y está pensado para despliegue en local mediante llama.cpp. Requiere una build reciente (b12818 o superior) que soporte escalas de cuantización para FP8.
+El modelo resuelve el problema de la traducción automática de alta calidad en local, con un enfoque explícito en fidelidad a las restricciones del usuario y en escenarios industriales como la localización de videojuegos. Su licencia Apache 2.0 facilita el uso comercial, aunque la conversión es no oficial y no está respaldada por Tencent.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (no se detalla en la informacion disponible) |
-| Parametros totales | 7.504.568.768 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el ejemplo de ejecucion usa `-c 4096`) |
-| Tipos de cuantizacion | FP8 (`F8_E4M3`) con escalas por tensor; no recuantizable con `llama-quantize` |
-| Idiomas soportados | 102 idiomas (segun la model card del modelo base) |
+| Arquitectura | Transformer denso (familia Hy-MT3, generación 3) |
+| Parametros totales | 7.504.568.768 (~7,5B) |
+| Parametros activos | No aplica (modelo denso; la variante MoE es Hy-MT3-30B-A3B) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP8 F8_E4M3 con escalas por tensor (8 bpw); no recuantizable con llama-quantize |
+| Idiomas soportados | 102 idiomas (según model card del modelo base) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (802 tensores: 224 F8_E4M3, 577 F32, 1 BF16) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles sobre la arquitectura interna del transformer ni sobre la composición del dataset de entrenamiento en la información proporcionada. La model card del modelo base indica que Hy-MT3 es la tercera generación de la familia de traducción de Tencent, con tres tamaños (1.8B, 7B y 30B-A3B MoE) y cobertura de 102 idiomas. Respecto a Hy-MT2, se reporta una reducción del 43% en muestras con errores de traducción, del 74% en omisiones o adiciones y del 40% en errores de seguimiento de instrucciones sobre datos de escenarios reales.
+El modelo base es un transformer denso de aproximadamente 7,5B parámetros perteneciente a la familia Hy-MT3 de Tencent, que incluye tres tamaños: 1.8B, 7B y 30B-A3B (MoE). La model card del modelo base indica que Hy-MT3 se entrenó con datos de escenarios reales y datos de dominio específico de videojuegos (colaboración con el equipo de Honor of Kings), con un sistema de evaluación profesional. Respecto a Hy-MT2, se reporta una reducción del 43% en muestras con errores de traducción, del 74% en omisiones o adiciones y del 40% en errores de seguimiento de instrucciones. No se detalla en la información disponible el número exacto de tokens de entrenamiento ni la composición completa del dataset, ni si se aplicaron fases de RLHF o DPO.
 
-La innovación técnica de este repositorio concreto es el reempaquetado a GGUF preservando los pesos FP8 originales del checkpoint `compressed-tensors` (formato `naive-quantized`, estrategia `tensor`). Las 224 proyecciones lineales conservan sus escalas de peso y de activación por tensor, aplicadas en inferencia mediante `ggml_mul_mat_ext`. No hay recuantización, ni imatrix, ni pérdida adicional. El conversor requirió un parche de una línea en `conversion/base.py` para aceptar `naive-quantized` como formato FP8 válido.
+La innovación técnica de esta ficha concreta no está en el modelo sino en el empaquetado: los 224 tensores de proyecciones lineales se mantienen en F8_E4M3 con una escala F32 de pesos y una escala F32 de activación por tensor, aplicadas en inferencia mediante `ggml_mul_mat_ext`. Esto exige un build de llama.cpp con soporte de escalas para FP8 y NVFP4 (b12818 o superior). Los backends CPU, CUDA/HIP (ROCm) y Metal aplican dichas escalas. El token embedding se conserva en BF16 y las 129 normas en F32.
 
 ## Capacidades
 
-- Traducción multilingüe entre 102 idiomas, con foco en fidelidad a restricciones del usuario.
-- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Seguimiento de instrucciones de traducción (tono, terminología, formato).
-- Reducción de errores de omisión, adición y mistranslación respecto a la generación anterior.
-- Compatibilidad con endpoints (`endpoints_compatible`).
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo thinking en la información disponible.
+- Traducción multilingüe entre 102 idiomas, con foco en precisión, completitud y fidelidad a las restricciones del usuario.
+- Generación de texto conversacional (pipeline text-generation, tag conversational).
+- Seguimiento de instrucciones de traducción (restricciones de terminología, formato, estilo).
+- Localización de videojuegos: datos y evaluación específicos del dominio.
+- Capacidad multilingüe amplia (102 idiomas según el modelo base).
+- No se documenta en la información disponible soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito (thinking mode) para esta variante.
 
 ## Casos de uso
 
-- Traducción de documentación técnica: el modelo puede traducir manuales y referencias de API manteniendo terminología consistente gracias a su soporte de instrucciones de estilo y glosario.
-- Localización de productos multilingües: con 102 idiomas, permite generar versiones localizadas de textos de marketing y UI desde un único modelo, reduciendo la infraestructura de traducción.
-- Traducción jurídica o administrativa asistida: la reducción del 74% en omisiones y adiciones respecto a Hy-MT2 lo hace adecuado para textos donde la fidelidad literal es crítica, siempre con revisión humana.
-- Procesamiento por lotes en local: al ejecutarse con llama.cpp en CPU, CUDA/HIP o Metal, permite traducir grandes volúmenes de texto sin depender de APIs externas ni enviar datos a terceros.
-- Integración en pipelines de CI/CD de documentación: el formato GGUF y la licencia Apache 2.0 permiten incorporar la traducción automática al flujo de publicación de docs sin costes de licencia.
-- Traducción de conversaciones en atención al cliente: el tag `conversational` y el pipeline de generación de texto permiten gestionar turnos de diálogo multilingüe en sistemas de soporte.
-- Referencia de evaluación FP8: al preservar los pesos originales sin recuantizar, sirve como baseline de 8 bpw para comparar el impacto de cuantizaciones más agresivas (Q4_K_M, Q8_0).
+- Traducción de documentación técnica: el modelo puede traducir manuales y guías entre los 102 idiomas soportados manteniendo terminología consistente, aprovechando su entrenamiento en seguimiento de restricciones de traducción.
+- Localización de videojuegos: es el escenario para el que el modelo base fue optimizado explícitamente, con datos de dominio y un sistema de evaluación profesional del equipo de Honor of Kings; adecuado para traducir diálogos, interfaces y textos de ambientación.
+- Traducción de atención al cliente multilingüe: integrado en un pipeline de soporte, puede traducir tickets y conversaciones entre idiomas con fidelidad a restricciones de tono y formato.
+- Despliegue local en estaciones de trabajo: al ser un GGUF de 7,49 GiB con soporte CPU, CUDA/HIP y Metal, permite traducción offline sin depender de APIs externas, útil en entornos con requisitos de privacidad.
+- Evaluación de referencia FP8: al preservar los pesos originales sin recuantizar, sirve como baseline de 8 bpw para comparar el impacto de cuantizaciones posteriores (Q4_K_M, Q8_0) sobre la calidad de traducción.
+- Traducción por lotes en servidores con GPU de gama media: con 7,49 GiB de pesos FP8, cabe en GPUs consumer de 12-16 GB de VRAM y permite procesar lotes de documentos con llama.cpp.
+- Investigación en traducción automática: útil para reproducir resultados del informe Hy-MT3 en un entorno controlado y con pesos de referencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del modelo base menciona que Hy-MT3-30B-A3B supera a Qwen3.8-Max, Kimi-K3.1-Pro y DeepSeek-V4.1-Flash en modo no-thinking, pero no se aportan cifras numéricas para el modelo de 7B.
+No se han publicado resultados de benchmarks en la información disponible para esta variante GGUF concreta. La model card del modelo base menciona comparaciones cualitativas (Hy-MT3-30B-A3B supera a Qwen3.8-Max, Kimi-K3.1-Pro y DeepSeek-V4.1-Flash en modo no-thinking, y Hy-MT3-1.8B supera a APIs comerciales como iFlytek Translator, Microsoft Translator y Qwen-MT-Flash), pero no se proporcionan cifras numéricas de benchmarks en la información facilitada.
 
-Rendimiento medido en el repositorio (AMD Radeon RX 9060 XT, ROCm, `-ngl 99 -c 2048`):
-
-| Metrica | Valor |
-|---|---|
-| Throughput de prompt | 7,0 t/s |
-| Throughput de generacion | 17,1 t/s |
+El único dato de rendimiento medido disponible corresponde a la conversión: en ROCm con una AMD Radeon RX 9060 XT, usando `-dev ROCm0 -ngl 99 -c 2048`, se obtuvieron 7,0 t/s de procesamiento de prompt y 17,1 t/s de generación.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 7,5 GiB para los pesos (tamano del archivo GGUF: 7,49 GiB), mas overhead de contexto y KV cache.
-- GPU recomendadas: no se especifican modelos concretos; el autor reporta pruebas en AMD Radeon RX 9060 XT con ROCm.
-- Cabe en GPU de consumo: si, con al menos 8 GB de VRAM para contexto corto; el ejemplo usa `-c 4096`.
-- Backends soportados: CPU, CUDA, HIP (ROCm) y Metal. Vulkan no esta soportado (las matmuls con escala caen a CPU).
-- Opciones de despliegue: llama.cpp (build b12818 o superior, commit `a38695013`). No se documenta soporte para vLLM, TGI u Ollama.
-- Latencia y throughput: 7,0 t/s de prompt y 17,1 t/s de generación en RX 9060 XT con ROCm.
+- VRAM estimada para inferencia: aproximadamente 7,5-8 GB para los pesos FP8, más overhead de contexto y caché KV (no cuantificado en esta conversión).
+- GPU recomendadas: cualquier GPU con 12 GB o más de VRAM para contexto moderado; A100, H100 o RTX 4090 para mayor throughput y contextos largos.
+- Cabe en GPU consumer: sí, en tarjetas de 12-16 GB (por ejemplo, RTX 3060 12 GB, RTX 4060 Ti 16 GB, RX 9060 XT 16 GB) con contextos moderados.
+- Opciones de despliegue: llama.cpp build b12818 o superior (obligatorio); backends CPU, CUDA, HIP/ROCm y Metal. No se documenta compatibilidad con vLLM, TGI u Ollama en la información disponible.
+- Latencia y throughput: 7,0 t/s de prompt y 17,1 t/s de generación medidos en AMD Radeon RX 9060 XT con ROCm y contexto 2048.
+- Nota: los binarios precompilados hasta b12816 fallan al cargar este GGUF; verificar con `llama-cli --version`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / disponibilidad |
 |---|---|---|---|---|---|
-| Hy-MT3-7B-FP8-GGUF (este) | 7,5B | no disponible | 102 | Apache 2.0 | GGUF FP8 |
-| tencent/Hy-MT3-7B-GGUF | 7,5B | no disponible | 102 | Apache 2.0 | GGUF Q4_K_M / Q8_0 |
-| tencent/Hy-MT3-7B-FP8 | 7,5B | no disponible | 102 | Apache 2.0 | safetensors FP8 |
-| Hy-MT3-1.8B | 1,8B | no disponible | 102 | Apache 2.0 | no disponible |
+| Hy-MT3-7B-FP8-GGUF (esta ficha) | ~7,5B | No disponible | 102 | Apache 2.0 | GGUF FP8, requiere llama.cpp b12818+ |
+| tencent/Hy-MT3-7B-GGUF | ~7,5B | No disponible | 102 | Apache 2.0 | GGUF Q4_K_M y Q8_0 (recuantizado) |
+| Hy-MT3-30B-A3B | 30B totales / 3B activos | No disponible | 102 | No disponible en la información | Modelo base MoE de la familia |
+| Hy-MT3-1.8B | 1,8B | No disponible | 102 | No disponible en la información | Modelo ligero de la familia |
 
-La diferencia clave frente a `tencent/Hy-MT3-7B-GGUF` es que este repositorio conserva los pesos FP8 originales en lugar de recuantizar, actuando como referencia de 8 bpw. Frente al checkpoint safetensors, ofrece el mismo contenido en un formato ejecutable con llama.cpp.
+La diferencia clave frente a `tencent/Hy-MT3-7B-GGUF` es que esta conversión conserva los pesos FP8 originales con sus escalas, mientras que la de Tencent recuantiza a Q4_K_M y Q8_0. No se dispone de datos de benchmarks para comparar la calidad de traducción entre ambas variantes.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: no está afiliada ni respaldada por Tencent.
-- Requiere llama.cpp build b12818 o superior; las builds hasta b12816 fallan o cargan sin escalas.
-- Vulkan no está soportado: las matmuls con escala de peso caen a CPU y la inferencia se ralentiza drásticamente.
-- `llama-quantize` no puede recuantizar este archivo, ya que los tensores FP8 son tipos de almacenamiento con escalas externas.
-- Riesgo de alucinación y errores de traducción inherentes al modelo base, especialmente en idiomas de bajos recursos dentro de los 102 soportados.
-- No se documentan sesgos específicos en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el reempaquetado.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del artefacto.
+- Conversión no oficial: realizada por un tercero (maternion), no afiliada ni respaldada por Tencent; posibles incidencias no cubiertas por el autor original.
+- Requisito estricto de versión: necesita llama.cpp b12818 o superior; versiones anteriores rechazan los tipos o cargan sin aplicar las escalas, produciendo resultados incorrectos.
+- No recuantizable: `llama-quantize` no puede procesar este archivo porque los tensores FP8 son tipos de almacenamiento con escalas externas; debe tratarse como referencia de 8 bpw.
+- Riesgo de alucinación y errores de traducción: aunque el modelo base reduce errores respecto a Hy-MT2, no se han publicado métricas específicas para esta variante.
+- Sesgos: no documentados en la información disponible; al ser un modelo de traducción entrenado con datos de dominio (incluido videojuegos), puede presentar sesgos de dominio y de idioma.
+- Cobertura de idiomas: se declaran 102 idiomas, pero no se detalla la calidad por idioma ni el soporte real de cada par.
+- Contexto: no se especifica la longitud de contexto soportada, lo que limita la planificación de despliegues con documentos largos.
+- Licencia Apache 2.0: permite uso comercial, pero al ser una conversión no oficial conviene verificar la licencia del checkpoint base antes de producción.
+- Sin datos de benchmarks ni de tool calling/agentes para esta variante.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/maternion/Hy-MT3-7B-FP8-GGUF
+- Repositorio Hugging Face de esta conversión: https://huggingface.co/maternion/Hy-MT3-7B-FP8-GGUF
 - Modelo base: https://huggingface.co/tencent/Hy-MT3-7B-FP8
-- GGUF oficial de Tencent: https://huggingface.co/tencent/Hy-MT3-7B-GGUF
+- GGUF oficial de Tencent (Q4_K_M y Q8_0): https://huggingface.co/tencent/Hy-MT3-7B-GGUF
 - Colección Hy-MT3 en Hugging Face: https://huggingface.co/collections/tencent/hy-mt3
-- Colección Hy-MT3 en ModelScope: https://modelscope.cn/collections/Tencent-Hunyuan/Hy-MT3
-- Informe técnico Hy-MT3: https://arxiv.org/pdf/2611.27673
-- GitHub del proyecto: https://github.com/Tencent-Hunyuan/Hy-MT3
+- Colección en ModelScope: https://modelscope.cn/collections/Tencent-Hunyuan/Hy-MT3
+- Informe Hy-MT3 (arXiv): https://arxiv.org/pdf/2611.27673
+- Repositorio GitHub: https://github.com/Tencent-Hunyuan/Hy-MT3
 - Sitio oficial: https://aistudio.tencent.ai/chat/HunyuanDefault?from=modelSquare&modelId=hunyuan-translation-pro-chat-g
 - Commit de llama.cpp requerido: https://github.com/ggml-org/llama.cpp/commit/a38695013
-- PR de soporte FP8 en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/28898
-- PR de soporte FP8 en Vulkan (abierto): https://github.com/ggml-org/llama.cpp/pull/29791
+- PR de soporte FP8/NVFP4 en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/28898

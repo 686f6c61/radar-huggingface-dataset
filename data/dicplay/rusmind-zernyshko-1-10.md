@@ -2,56 +2,57 @@
 
 ## Resumen
 
-RusMind Zernyshko 1.10 es un modelo de lenguaje de generacion de texto desarrollado por DICPlay dentro de la familia RusMind, entrenado completamente desde cero (from-scratch) y especializado en ruso. Se trata de un modelo diminuto de 83 millones de parametros (10 capas con dimension oculta de 768) con un tokenizador propio y un contexto maximo de 1024 tokens. Su formato de dialogo es ChatML y su tamano en disco ronda los 167 MB, lo que permite ejecutarlo completamente offline en un portatil o incluso en un telefono.
+RusMind Zernyshko 1.10 es un modelo de lenguaje de generacion de texto en ruso desarrollado por DICPlay dentro de su familia RusMind. Se trata de un modelo entrenado completamente desde cero ("from-scratch"), con tokenizador propio y una arquitectura personalizada de tipo transformer denso de 10 capas y dimension oculta 768, que suma 83 millones de parametros (aproximadamente 167 MB en precision de origen). Su ventana de contexto es de 1024 tokens y utiliza el formato de dialogo ChatML.
 
-La relevancia del modelo reside en su rendimiento relativo: segun la model card, obtiene una puntuacion global de 0,052 en el benchmark ruso MERA 2.0, superando ligeramente a SmolLM-3B (0,049), un modelo 36 veces mas grande. El autor reporta ventajas en tareas de logica, refranes y sabiduria popular, humor, enantiosemia, personajes y conocimiento de regiones rusas. La version 1.10 se presenta como la de mejor resultado MERA de la linea y la de mejor ortografia, con mejoras medibles en puntuacion (SAGE) y correccion ortografica respecto a las versiones 1.6 y 1.9.
+El modelo se posiciona como la variante "mas pequena" de la linea RusMind y su propuesta de valor es la eficiencia extrema: segun la model card, obtiene un resultado global de 0,052 en el benchmark ruso MERA 2.0, ligeramente por encima del 0,049 de SmolLM-3B (unas 36 veces mas grande). Destaca especialmente en tareas de logica (NewReasoning), refranes y sabiduria popular (RUBIN), humor, enantiosemia y gramatica (ortografia y puntuacion segun SAGE).
 
-El modelo no esta pensado como un asistente conversacional generalista: la propia model card recomienda la version 1.9 para conversacion y preguntas sobre Rusia, y posiciona a 1.10 como la variante mas precisa en tareas linguisticas y de conocimiento cultural ruso. Su licencia es propia (RusMind License), gratuita para uso personal, no comercial, investigacion y evaluacion, pero restrictiva para uso comercial o redistribucion.
+Es relevante ahora porque demuestra que un modelo de menos de 100 millones de parametros, ejecutable en un portatil o incluso un telefono sin conexion, puede superar en ciertas tareas linguisticas rusas a modelos decenas de veces mayores. Su licencia restrictiva (RusMind License) limita el uso comercial sin contrato, lo que condiciona su adopcion en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only de arquitectura propia RusMind AI (custom_code, requiere trust_remote_code) |
-| Parametros totales | 83.083.008 (10 capas x 768) |
+| Arquitectura | Transformer denso propio de RusMind AI (custom_code), 10 capas x 768 de dimension oculta |
+| Parametros totales | 83.083.008 (83 M) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (existe version GGUF en repositorio aparte) |
-| Idiomas soportados | ruso (ru) |
-| Licencia | RusMind License (DICPlay); uso personal, no comercial, investigacion y evaluacion gratuitos; uso comercial solo por contrato escrito |
-| Formato de pesos | safetensors (transformers); GGUF disponible en repositorio separado |
+| Tipos de cuantizacion | GGUF disponible en repositorio aparte (variantes concretas no especificadas) |
+| Idiomas soportados | Ruso (ru) |
+| Licencia | RusMind License (DICPlay): gratuita para uso personal, no comercial, investigacion y evaluacion; uso comercial solo con contrato escrito |
+| Formato de pesos | safetensors (transformers); GGUF en DICPlay/RusMind-Zernyshko-1.10-GGUF |
+| Formato de dialogo | ChatML |
+| Tamano del repositorio | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only entrenado completamente desde cero, con un tokenizador propio disenado por el autor. La configuracion indicada es de 10 capas con dimension oculta de 768, lo que da lugar a los 83 millones de parametros. La arquitectura es propia de RusMind AI y requiere cargar el modelo con `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del repositorio. El contexto maximo es de 1024 tokens y el formato de conversacion es ChatML.
+El modelo es un transformer denso de 10 capas con dimension oculta de 768, entrenado integramente desde cero por DICPlay con un tokenizador propio disenado para ruso. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones; la model card solo indica que el entrenamiento es "from-scratch" y que la version 1.10 mejora la gramatica (puntuacion y ortografia) respecto a las versiones 1.6 y 1.9.
 
-No se dispone de informacion detallada sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion. La model card unicamente indica que el entrenamiento es from-scratch y que el modelo esta orientado a ruso, con enfasis en gramatica, ortografia y conocimiento cultural ruso (refranes, personajes, regiones). Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+La innovacion tecnica principal es la propia arquitectura RusMind AI, que requiere `trust_remote_code=True` para cargarse en transformers, ya que no usa una clase estandar del framework. No se documentan innovaciones como decodificacion especulativa, atencion lineal o arquitecturas hibridas SSM. El diseno prioriza un footprint minimo (167 MB) compatible con inferencia totalmente offline en dispositivos de consumo.
 
 ## Capacidades
 
-- Generacion de texto en ruso con formato de dialogo ChatML.
-- Razonamiento logico basico en ruso (tarea NewReasoning de MERA 2.0).
-- Conocimiento de refranes y sabiduria popular rusa (tarea RUBIN).
-- Comprension de humor y enantiosemia (doble sentido) en ruso.
-- Conocimiento de personajes y regiones de Rusia.
-- Correccion ortografica y puntuacion (tareas SAGE).
-- Ejecucion offline en hardware de bajos recursos (portatil, telefono).
+- Generacion de texto conversacional en ruso con formato ChatML.
+- Razonamiento logico basico: lidera la tarea NewReasoning de MERA 2.0 con 0,146.
+- Conocimiento de refranes, sabiduria popular y cultura rusa (RUBIN: 0,263).
+- Comprension de humor y enantiosemia (palabras con significados opuestos) en ruso.
+- Reconocimiento de personajes y regiones de Rusia (Characters: 0,177; RussianRegions: 0,031).
+- Correccion ortografica y puntuacion: 0,149 en correccion de ortografia y 0,409 en colocacion de comas (SAGE).
+- Capacidad limitada de respuesta a preguntas sobre Rusia (la model card recomienda la version 1.9 para conversacion general y preguntas sobre el pais).
 - No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
-- Capacidad multilingue limitada al ruso; no se declaran otros idiomas.
 
 ## Casos de uso
 
-- Correccion ortografica y de puntuacion en textos rusos: el modelo reporta 0,409 en colocacion de comas y 0,149 en correccion ortografica (SAGE), por lo que puede usarse como pasada ligera de postprocesado en pipelines editoriales en ruso.
-- Filtrado y clasificacion de contenido cultural ruso: su rendimiento en RUBIN (0,263) y en personajes (0,177) permite usarlo para etiquetar refranes, personajes o referencias culturales en corpus rusos.
-- Prototipado y educacion: al ocupar ~167 MB y ejecutarse offline, es adecuado para ensenar fundamentos de LLM, experimentar con tokenizadores propios y desplegar demos en entornos sin conectividad.
-- Aplicaciones embebidas y moviles: su tamano permite integrarlo en apps de escritorio o moviles para tareas de generacion corta en ruso sin depender de la nube.
-- Generacion de texto creativo breve en ruso: cuentos cortos, descripciones o respuestas de una sola interaccion dentro del limite de 1024 tokens.
-- Evaluacion comparativa de modelos pequenos: sirve como referencia en investigacion sobre eficiencia de modelos diminutos frente a modelos multibillon de parametros en benchmarks rusos como MERA 2.0.
-- Preprocesado linguistico en pipelines NLP rusos: normalizacion de texto, deteccion de errores ortograficos o generacion de variantes antes de pasos posteriores con modelos mayores.
+- Correccion ortografica y de puntuacion en ruso: el modelo obtiene sus mejores resultados SAGE en colocacion de comas (0,409) y correccion ortografica (0,149), por lo que puede integrarse como corrector ligero en editores de texto o pipelines de preprocesado sin depender de la nube.
+- Filtrado y clasificacion de textos rusos por tematica cultural: su rendimiento en RUBIN, Characters y RussianRegions permite usarlo para etiquetar refranes, personajes o referencias regionales en corpus rusos.
+- Deteccion de humor y juegos de palabras en ruso: util para moderacion o analisis de sentimiento en foros y redes, donde la enantiosemia y el humor son frecuentes.
+- Inferencia offline en dispositivos moviles o portatiles: con 167 MB y contexto de 1024 tokens, puede desplegarse en aplicaciones de escritorio o Android mediante GGUF y llama.cpp/Ollama para tareas de generacion corta sin conexion.
+- Prototipado e investigacion linguistica: al ser entrenado desde cero con tokenizador propio, sirve como base para estudiar el comportamiento de modelos pequenos en ruso y comparar con modelos multilingues mayores.
+- Educacion y demostraciones: su tamano permite ejecutarlo en aulas o entornos con hardware modesto para ilustrar conceptos de modelado del lenguaje y evaluacion con MERA.
+- Generacion de respuestas cortas en asistentes de dominio acotado: con prompts bien estructurados en ChatML y contexto de 1024 tokens, puede gestionar intercambios breves de preguntas y respuestas sobre cultura rusa.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (metodologia MERA 2.0; las cifras de otros modelos provienen del leaderboard MERA):
+Resultados publicados en la model card segun la metodologia MERA 2.0 (las cifras de modelos comparables provienen del leaderboard MERA):
 
 | Tarea MERA 2.0 | Zernyshko 1.10 (0,08B) | SmolLM-3B (3B) |
 |---|---|---|
@@ -64,60 +65,70 @@ Datos reportados por el autor en la model card (metodologia MERA 2.0; las cifras
 | Characters (personajes) | 0,177 | 0,129 |
 | RussianRegions (regiones) | 0,031 | 0,024 |
 
-Comparaciones adicionales citadas por el autor:
+Comparaciones adicionales citadas en la model card:
 
-| Modelo comparado | Tamano relativo | Resultado destacado |
-|---|---|---|
-| GFusion-10B-A1.8B | 130x mayor | NewReasoning 0,146 vs 0,057; humor 0,041 vs 0,035 |
-| A-vibe 8B | 96x mayor | RUBIN 0,263 vs 0,251 |
-| Qwen3.5-4B | 48x mayor | SAGE 0,257 vs 0,038; RUBIN 0,263 vs 0,259; regiones 0,031 vs 0,018 |
-| Qwen3.5-9B | 108x mayor | SAGE 0,257 vs 0,121 |
-| gemma-4-E4B-it | mayor | SAGE 0,257 vs 0,124; Characters 0,177 vs 0,075 |
+| Modelo | Parametros | Tarea | Zernyshko 1.10 | Competidor |
+|---|---|---|---|---|
+| GFusion-10B-A1.8B | ~10B (1,8B activos) | NewReasoning | 0,146 | 0,057 |
+| GFusion-10B-A1.8B | ~10B (1,8B activos) | Humor | 0,041 | 0,035 |
+| A-vibe 8B | 8B | RUBIN | 0,263 | 0,251 |
+| Qwen3.5-4B | 4B | SAGE (gramatica) | 0,257 | 0,038 |
+| Qwen3.5-4B | 4B | RUBIN | 0,263 | 0,259 |
+| Qwen3.5-9B | 9B | SAGE (gramatica) | 0,257 | 0,121 |
+| gemma-4-E4B-it | ~4B | SAGE (gramatica) | 0,257 | 0,124 |
+| gemma-4-E4B-it | ~4B | Characters | 0,177 | 0,075 |
 
-Evolucion entre versiones (segun el autor):
+Evolucion interna de la linea Zernyshko:
 
 | Metrica | 1.6 | 1.9 | 1.10 |
 |---|---|---|---|
 | MERA 2.0 | 0,049 | 0,048 | 0,052 |
-| Puntuacion SAGE | 0,267 | 0,335 | 0,409 |
-| Correccion ortografica SAGE | 0,062 | 0,102 | 0,149 |
+| Puntuacion (SAGE) | 0,267 | 0,335 | 0,409 |
+| Ortografia (SAGE) | 0,062 | 0,102 | 0,149 |
 
 No se han publicado resultados de benchmarks estandar internacionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa (83 M de parametros, ~167 MB en disco); en cuantizacion de 8 bits o 4 bits el consumo es aun menor.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requiere A100 ni H100. Funciona en CPU sin problemas.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, GTX 1650, integradas) y en telefonos, segun el autor.
-- Opciones de despliegue: transformers con `trust_remote_code=True`; llama.cpp, Ollama y LM Studio mediante el repositorio GGUF DICPlay/RusMind-Zernyshko-1.10-GGUF. No se documenta soporte de vLLM ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en precision fp16 (83 M de parametros, ~167 MB de pesos) y del orden de 0,1-0,2 GB en cuantizacion GGUF Q4, mas el overhead del runtime y la cache KV para 1024 tokens.
+- GPU recomendadas: cualquier GPU consumer moderna es sobredimensionada; funciona en CPU sin problema. Una RTX 4090 o A100 no aportan ventaja practica frente a una GPU integrada.
+- Cabe en cualquier GPU consumer (GTX 1050, RTX 3050, integradas Intel/AMD) e incluso en telefonos moviles segun la model card.
+- Opciones de despliegue: transformers con `trust_remote_code=True`, llama.cpp, Ollama y LM Studio mediante el GGUF de DICPlay/RusMind-Zernyshko-1.10-GGUF. No se documenta soporte de vLLM ni TGI.
+- Latencia y throughput: no disponibles de forma oficial; por el tamano del modelo se espera generacion en tiempo real incluso en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | MERA 2.0 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RusMind Zernyshko 1.10 | 83 M | 1024 | 0,052 | RusMind License (restrictiva) | Hugging Face + GGUF |
-| SmolLM-3B | 3 B | no disponible | 0,049 | no disponible | Hugging Face |
-| Qwen3.5-4B | 4 B | no disponible | no disponible | no disponible | no disponible |
-| gemma-4-E4B-it | no disponible | no disponible | no disponible | no disponible | no disponible |
+| RusMind Zernyshko 1.10 | 83 M | 1024 | 0,052 | RusMind License (comercial con contrato) | Hugging Face (safetensors + GGUF) |
+| SmolLM-3B | 3B | no disponible en la informacion | 0,049 | no disponible en la informacion | Hugging Face |
+| Qwen3.5-4B | 4B | no disponible en la informacion | no disponible (SAGE 0,038) | no disponible en la informacion | Hugging Face |
+| gemma-4-E4B-it | ~4B | no disponible en la informacion | no disponible (SAGE 0,124) | no disponible en la informacion | Hugging Face |
 
-La comparativa se basa en las cifras aportadas por el autor; los datos de contexto, licencia y disponibilidad de los modelos alternativos no se detallan en la informacion proporcionada.
+La comparativa se limita a las cifras citadas en la model card; no se dispone de datos verificables de contexto, licencia o rendimiento global de los competidores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto muy limitada (1024 tokens), insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Modelo unicamente en ruso; no se declaran capacidades en castellano ni en otros idiomas.
-- Riesgo de alucinacion y de respuestas incorrectas en temas fuera de su dominio; el autor recomienda la version 1.9 para conversacion general.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; conviene auditar el repositorio antes de usarlo en produccion.
-- Licencia restrictiva: el uso comercial, la reventa, la distribucion de versiones modificadas y la integracion en productos requieren contrato escrito con DICPlay.
-- El modelo se distribuye "tal cual", sin garantias.
-- No se documentan sesgos especificos, pero al estar entrenado solo con datos rusos puede reflejar sesgos culturales y linguisticos de esa procedencia.
-- Los benchmarks reportados son los del propio autor y no han sido verificados de forma independiente en la informacion disponible.
+- Ventana de contexto muy reducida (1024 tokens), insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Solo soporta ruso; no hay capacidades multilingues documentadas.
+- Rendimiento global bajo en terminos absolutos (0,052 en MERA 2.0), adecuado solo para tareas acotadas y no para razonamiento complejo o generacion de codigo.
+- La propia model card recomienda la version 1.9 para conversacion general y preguntas sobre Rusia, lo que sugiere limitaciones de conocimiento factual en la 1.10.
+- Riesgo de alucinacion elevado por el reducido numero de parametros y la falta de documentacion sobre datos de entrenamiento y alineacion.
+- Licencia restrictiva: el uso comercial, la redistribucion de versiones modificadas y la integracion en productos requieren contrato escrito con DICPlay; la licencia no es de codigo abierto.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor del modelo; conviene auditar el repositorio antes de usarlo en produccion.
+- No se documentan sesgos especificos, pero el entrenamiento centrado en ruso puede reflejar sesgos culturales y regionales del corpus.
+- No se dispone de informacion sobre composicion del dataset, tokens de entrenamiento ni procesos de RLHF/DPO, lo que dificulta evaluar su robustez.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DICPlay/RusMind-Zernyshko-1.10
 - Version GGUF: https://huggingface.co/DICPlay/RusMind-Zernyshko-1.10-GGUF
-- Version 1.9 (recomendada por el autor para conversacion): https://huggingface.co/DICPlay/RusMind-Zernyshko-1.9
+- Version 1.9 (recomendada para conversacion): https://huggingface.co/DICPlay/RusMind-Zernyshko-1.9
+- Version 2.0.1 de la linea Zernyshko: https://huggingface.co/DICPlay/RusMind-Zernyshko-2.0.1
+- Modelo Malysh 4.7: https://huggingface.co/DICPlay/RusMind-Malysh-4.7
+- Modelo Momentum: https://huggingface.co/DICPlay/RusMind-Momentum
+- Modelo Vspyshka: https://huggingface.co/DICPlay/RusMind-Vspyshka
+- Modelo Sokol 4.7: https://huggingface.co/DICPlay/RusMind-Sokol-4.7
+- Modelo Znanie: https://huggingface.co/DICPlay/RusMind-Znanie
 - Contacto del autor (Telegram): https://t.me/DanKirillin
 - Contacto del autor (MAX): https://max.ru/u/f9LHodD0cOIENg5eShucR-RyhC02ijx-XXjPGcPbjBRy6_KKvmdKIu9tdQU

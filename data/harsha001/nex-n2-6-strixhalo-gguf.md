@@ -2,106 +2,99 @@
 
 ## Resumen
 
-Nex-N2.6-StrixHalo-GGUF es una cuantización de 2 bits del modelo multimodal Nex-N2.6, desarrollado por Nex-AGI sobre la base de GLM-5.3-Flash de Z.ai. El modelo original es un transformer de mezcla de expertos (MoE) de 321 mil millones de parámetros totales, orientado a tareas de agente: uso de ordenador (computer use), programación y flujos largos con llamadas a herramientas. Esta build concreta, publicada por el usuario Harsha001, comprime los pesos hasta 96 GiB para que quepan en una única máquina AMD Strix Halo con 128 GB de memoria unificada.
+Nex-N2.6-StrixHalo-GGUF es una cuantizacion de 2 bits del modelo multimodal Nex-N2.6, desarrollado por Nex-AGI sobre la base de GLM-5.3-Flash de Z.ai. Se trata de un modelo de mezcla de expertos (MoE) de 321 mil millones de parametros orientado a tareas de agente, uso de ordenador (computer use), codigo y tareas largas con herramientas. Esta build concreta, publicada por el usuario Harsha001, comprime los 318 GiB originales en Q8_0 hasta 96 GiB manteniendo los 288 expertos y el codificador de vision, con el objetivo de que quepa en una maquina AMD Strix Halo con 128 GB de memoria unificada.
 
-La relevancia de esta ficha reside en que permite ejecutar un modelo de escala 300B+ con capacidades de visión y razonamiento agéntico en hardware de consumo de gama alta (APU AMD con memoria unificada), algo que normalmente requiere múltiples GPU de datacenter. Para ello se conservan los 288 expertos enrutados y se incluye el codificador visual en F16, a costa de una pérdida de calidad medible (perplejidad de 4,02 frente a 2,64 del Q8_0 de referencia).
+La relevancia de esta ficha radica en que demuestra la viabilidad de ejecutar un modelo MoE de escala frontier en hardware consumer de memoria unificada, aunque a costa de una perdida de calidad medible (perplejidad de 2,64 a 4,02, KL de 0,47 respecto a Q8). Es una publicacion no oficial, pensada para el ecosistema ROCmFPX con Vulkan, y no ha sido probada aun en hardware AMD real segun el autor.
 
-El repositorio tiene 104,4 GB, emplea el formato GGUF y está pensado para ejecutarse con la build ROCmFPX de llama.cpp sobre Vulkan. La licencia es Apache-2.0, heredada del modelo base. Los idiomas declarados son inglés y chino.
+El modelo base es multimodal (image-text-to-text), soporta etiquetas think con niveles de esfuerzo de razonamiento (`low`, `high`, `max`) y esta disponible bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), nombre de arquitectura en GGUF `glm5-next`, con codificador visual |
+| Arquitectura | Transformer MoE (288 expertos enrutados, nombre de arquitectura `glm5-next`) con codificador de vision |
 | Parametros totales | 320.759.404.382 (~321B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la model card (el ejemplo de ejecución usa `-c 16384`) |
-| Tipos de cuantizacion | IQ2_XXS (gate y up de expertos), IQ3_XXS (down de expertos), Q8_0 (atención, experto compartido, capas densas, embeddings), F16 (codificador visual) |
+| Longitud de contexto | 16.384 tokens en la configuracion de ejemplo (ampliable con cuidado por limitaciones de memoria) |
+| Tipos de cuantizacion | IQ2_XXS (gate y up de expertos), IQ3_XXS (down de expertos), Q8_0 (atencion, experto compartido, capas densas, embeddings), F16 (codificador de vision) |
 | Idiomas soportados | en, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (3 partes + mmproj F16) |
-| Numero de expertos | 288 expertos enrutados, todos conservados |
-| Tamano del repo | 104,4 GB (modelo 103 GB + mmproj 1,1 GB) |
-| Modelo base | nex-agi/Nex-N2.6 (a su vez sobre zai-org/GLM-5.3-Flash) |
-| Herramienta de inferencia | ROCmFPX (llama.cpp con Vulkan), `llama-server` |
+| Formato de pesos | GGUF (3 partes, ~103 GB total) + mmproj F16 (1,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-Nex-N2.6 es un modelo de mezcla de expertos construido por Nex-AGI a partir de GLM-5.3-Flash de Z.ai. La arquitectura declarada en los ficheros GGUF es `glm5-next`, e incluye 288 expertos enrutados, un experto compartido, capas densas y un cabezal de predicción multi-token (bloque 45). Incorpora además un codificador visual que habilita la modalidad image-text-to-text. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; esa información no está disponible en la documentación proporcionada.
+El modelo base Nex-N2.6 es un transformer de mezcla de expertos con 288 expertos enrutados, construido por Nex-AGI a partir de GLM-5.3-Flash de Z.ai. Incluye un experto compartido, capas densas, embeddings y un cabezal de prediccion multi-token (bloque 45) que permite una aceleracion opcional de generacion. El codificador de vision esta integrado para tareas image-text-to-text.
 
-La cuantización es el aspecto técnico central de esta build. Se aplica una receta mixta: los tensores gate y up de los expertos enrutados van en IQ2_XXS, los tensores down en IQ3_XXS, y todo lo demás (atención, experto compartido, capas densas y embeddings) en Q8_0. La matriz de importancia (imatrix) empleada es la de Unsloth para GLM-5.3-Flash, no una generada sobre Nex-N2.6; como carece de datos para el bloque 45 (cabezal de predicción multi-token), se usaron los datos del bloque 44 como sustituto. Según el autor, la generación normal no utiliza ese cabezal, por lo que solo podría verse afectada la aceleración opcional por predicción multi-token. El codificador visual se convierte a F16 desde los pesos originales de Nex-AGI.
+Esta build GGUF aplica una receta de cuantizacion mixta: los tensores gate y up de los expertos enrutados se comprimen a IQ2_XXS, los tensores down a IQ3_XXS, y el resto de componentes (atencion, experto compartido, capas densas, embeddings) se mantienen en Q8_0. La matriz de importancia (imatrix) utilizada proviene de Unsloth sobre GLM-5.3-Flash, no de Nex-N2.6, y carece de datos para el bloque 45, por lo que se sustituyo por los del bloque 44. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni procesos de RLHF/DPO del modelo base en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Razonamiento con niveles de esfuerzo configurables mediante `reasoning_effort` (`low`, `high`, `max`; por defecto `max`) en la plantilla de chat de Nex-AGI.
-- Comprensión de imágenes (image-text-to-text) mediante el fichero `mmproj` F16: descripción de escenas y objetos.
-- Programación: el autor verificó la generación de una función de Fibonacci iterativa correcta en Python con nota sobre su complejidad.
-- Aritmética básica y conocimiento factual (17 × 23 = 391; Canberra como capital de Australia) en comprobaciones con decodificación greedy.
-- Soporte de agentes y computer use: el modelo está diseñado para uso de ordenador, tareas largas con herramientas y flujos multi-paso (según la descripción del modelo original).
-- Llamadas a herramientas (tool calling): implícito en su orientación agéntica, aunque no se detalla el formato exacto en la información disponible.
-- Cabezal de predicción multi-token para posible aceleración de decodificación (opcional).
+- Generacion de texto y razonamiento con modo thinking y niveles de esfuerzo configurables (`low`, `high`, `max`, por defecto `max`).
+- Generacion de codigo: verificado con una funcion de Fibonacci iterativa correcta en Python y nota sobre complejidad.
+- Aritmetica basica: respondio correctamente 17 x 23 = 391.
+- Vision-language: con el archivo mmproj describe correctamente imagenes (figura de zorro, casco de bicicleta).
+- Uso de ordenador (computer use) y tareas de agente multi-paso, segun las capacidades declaradas del modelo base.
+- Tool calling y function calling (soporte Jinja en llama-server mediante `--jinja`).
+- Capacidades multilingues limitadas a ingles y chino.
+- Cabezal de prediccion multi-token para aceleracion opcional de generacion.
 
 ## Casos de uso
 
-- Agentes de uso de ordenador (computer use): el modelo está diseñado específicamente para interpretar pantallas y ejecutar acciones sobre interfaces, por lo que encaja en automatización de tareas de escritorio y navegación web guiada.
-- Asistencia de programación en local: con capacidad verificada para generar código correcto y razonar sobre complejidad, puede integrarse en editores o terminales para autocompletado y explicación de código sin depender de la nube.
-- Automatización de flujos con herramientas: su orientación a tareas largas con tool calling permite orquestar pipelines multi-paso (consulta de APIs, lectura de ficheros, ejecución de comandos) en un único equipo.
-- Análisis de imágenes en local: gracias al codificador visual F16, puede describir imágenes, capturas de pantalla o fotografías en entornos con requisitos de privacidad, sin enviar datos a servicios externos.
-- Prototipado e investigación en hardware de consumo: investigadores que necesiten experimentar con un MoE de 321B sin acceso a clústeres pueden usar una máquina Strix Halo de 128 GB para pruebas de prompts y evaluación cualitativa.
-- Atención al cliente o asistentes multi-turno en inglés y chino: su ventana de contexto (configurable, con ejemplo a 16 384 tokens) permite conversaciones con historial extenso en ambos idiomas.
-- Evaluación de técnicas de cuantización extrema: útil como banco de pruebas para medir el impacto de recetas IQ2/IQ3 sobre un modelo grande, comparando perplejidad y KL frente al Q8 de referencia.
+- Agentes de computer use en escritorio: el modelo puede controlar interfaces y ejecutar tareas multi-paso; su naturaleza MoE y el soporte de tool calling lo hacen adecuado para orquestar acciones sobre aplicaciones, aunque el rendimiento agentico no se ha verificado en esta cuantizacion.
+- Asistencia de codigo en local: con 16k de contexto y tool calling, puede integrarse en editores o pipelines para autocompletado, refactorizacion y explicacion de codigo en maquinas Strix Halo sin GPU dedicada.
+- Procesamiento de documentos con imagenes: el codificador de vision permite extraer informacion de capturas, diagramas y formularios en flujos de digitalizacion, con la salvedad de que solo soporta ingles y chino.
+- Razonamiento de largo alcance con herramientas: las tareas de agente con multiples llamadas a herramientas se benefician del modo thinking `max` y de la ventana de contexto, aunque el contexto debe ajustarse segun la memoria disponible.
+- Despliegue en estaciones de trabajo con memoria unificada: para equipos AMD Strix Halo de 128 GB que necesiten un modelo de 321B sin infraestructura de centro de datos, usando ROCmFPX con Vulkan.
+- Prototipado e investigacion de cuantizacion extrema: sirve como referencia para estudiar el impacto de la compresion 2-bit en modelos MoE de gran escala, con metricas de perplejidad y KL publicadas.
+- Automatizacion de soporte tecnico bilingue (en/zh): conversaciones multi-turno con contexto de 16k tokens para consultas tecnicas en ingles y chino.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, OSWorld) para esta cuantización; el autor indica explícitamente que la calidad agéntica y de computer use "no se probó". Los únicos datos publicados son métricas de degradación por cuantización medidas con `llama-perplexity --kl-divergence` sobre 40 fragmentos de 512 tokens de wikitext-2 en una NVIDIA GB10:
+| Metrica | Q8_0 referencia (318 GiB) | Esta build 2-bit (96 GiB) |
+|---|---:|---:|
+| Perplejidad (wikitext-2) | 2,64 | 4,02 |
+| KL divergence respecto a Q8 | — | 0,47 |
+| Coincidencia de token top con Q8 | — | 77,2% |
 
-| Build | Tamano | Perplejidad | KL respecto a Q8 | Mismo token top que Q8 |
-|---|---:|---:|---:|---:|
-| Q8_0 de pesos de Nex-AGI (referencia, no publicado) | 318 GiB | 2,64 | — | — |
-| Esta build (2 bits, 288 expertos) | 96 GiB | 4,02 | 0,47 | 77,2 % |
-| Misma receta sobre GLM-5.3-Flash (comparación) | — | 4,09 | 0,51 | 76,5 % |
-
-El autor advierte que el texto de evaluación es inglés general, por lo que estos números no reflejan directamente el rendimiento en computer use, programación, llamadas a herramientas ni chino. Las comprobaciones cualitativas con decodificación greedy (Fibonacci en Python, 17 × 23 = 391, Canberra, descripción de una figurita de zorro y de un casco de bicicleta) fueron correctas.
+Medicion realizada con `llama-perplexity --kl-divergence` sobre 40 fragmentos de 512 tokens de Wikipedia en ingles (wikitext-2) en una NVIDIA GB10. La misma receta aplicada a GLM-5.3-Flash dio 4,09 de perplejidad, 0,51 de KL y 76,5% de coincidencia. No se han publicado resultados de benchmarks agenticos (OSWorld u otros) ni de codigo o tool calling en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: unos 96 GiB para los pesos del modelo más ~1,1 GB del codificador visual; el autor recomienda configurar el reparto de memoria del BIOS para que la GPU pueda acceder a unos 110 GiB.
-- Hardware objetivo: AMD Strix Halo con 128 GB de memoria unificada. El autor advierte que HIP/ROCm solo asigna desde la parte dedicada de memoria, por lo que un reparto 64/64 es insuficiente; debe usarse Vulkan.
-- GPU de datacenter: no se documentan requisitos para A100, H100 ni RTX 4090; por tamaño, no cabe en una RTX 4090 (24 GB) ni en configuraciones consumer convencionales.
-- Despliegue: `llama-server` de la build ROCmFPX (llama.cpp con Vulkan). Otras builds de llama.cpp podrían no reconocer la arquitectura `glm5-next`. No se mencionan vLLM, TGI ni Ollama.
-- Ejemplo de arranque: `llama-server -m IQ2_XXS-E288/Nex-N2.6-StrixHalo-IQ2_XXS-E288-00001-of-00003.gguf --mmproj mmproj-Nex-N2.6-F16.gguf -ngl 99 -c 16384 --jinja`. Omitir `--mmproj` para texto puro ahorra ~1 GB.
-- Contexto: el autor recomienda empezar con un contexto pequeño y subirlo con cuidado por la escasez de memoria libre; el ejemplo usa 16 384 tokens.
-- Latencia y throughput: no disponibles. Los ficheros no se han probado aún en hardware AMD según la model card.
+- VRAM/memoria estimada: ~96 GiB para los pesos del modelo (3 partes GGUF de 45,6 + 46,0 + 11,7 GB) mas ~1,1 GB del codificador de vision F16.
+- Hardware objetivo: maquina AMD Strix Halo con 128 GB de memoria unificada; se recomienda configurar el reparto de memoria del BIOS para que la GPU acceda a unos 110 GiB.
+- No cabe en GPUs consumer discretas (RTX 4090 de 24 GB, etc.); requiere memoria unificada o multiples GPU de gran capacidad.
+- Despliegue: ROCmFPX compilado con Vulkan; otras builds de llama.cpp pueden no reconocer la arquitectura `glm5-next`. Comando de ejemplo: `llama-server -m ...-00001-of-00003.gguf --mmproj mmproj-Nex-N2.6-F16.gguf -ngl 99 -c 16384 --jinja`.
+- Nota: HIP/ROCm solo asigna memoria dedicada, por lo que un reparto 64/64 es insuficiente; usar Vulkan.
+- Latencia y throughput: no disponible (no probado en hardware AMD segun el autor).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nex-N2.6-StrixHalo-GGUF (esta ficha) | ~321B (MoE, 288 expertos) | no disponible (ejemplo a 16k) | Apache-2.0 | GGUF 2 bits, 96 GiB | Optimizado para 128 GB Strix Halo |
-| nex-agi/Nex-N2.6 (original) | ~321B (MoE) | no disponible | Apache-2.0 | Pesos originales (FP8) | Referencia de calidad; requiere mucho más hardware |
-| zai-org/GLM-5.3-Flash (base) | no disponible | no disponible | no disponible | Pesos originales y GGUF (Unsloth) | Base sobre la que se construye Nex-N2.6 |
-| DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-StrixHalo-GGUF (mismo autor) | no disponible | no disponible | no disponible | GGUF para Strix Halo | Alternativa del mismo autor para 128 GB Strix Halo |
+| Nex-N2.6-StrixHalo-GGUF (esta ficha) | ~321B MoE | 16k (config. ejemplo) | 2-bit mixta | Apache-2.0 | GGUF, 96 GiB |
+| Nex-N2.6 (original, nex-agi) | ~321B MoE | no disponible | FP8 | Apache-2.0 | Pesos originales |
+| GLM-5.3-Flash (Z.ai) | no disponible | no disponible | FP8 / GGUF | no disponible | Hugging Face |
+| GLM-5.3-Flash-GGUF (Unsloth) | no disponible | no disponible | GGUF variadas | no disponible | GGUF |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada mas alla de las metricas de perplejidad y KL indicadas.
 
 ## Limitaciones y advertencias
 
-- Pérdida de calidad por cuantización extrema: la perplejidad sube de 2,64 a 4,02 y solo el 77,2 % de los tokens top coinciden con el Q8 de referencia; el autor califica la compresión como "pesada" y la pérdida como "real".
-- Evaluación incompleta: no se han probado los benchmarks de computer use ni de agentes (OSWorld y otros de la model card original); las pruebas cualitativas son escasas y con decodificación greedy.
-- Imatrix no específica: se usó la de GLM-5.3-Flash, no una generada sobre Nex-N2.6, y el bloque 45 (cabezal de predicción multi-token) se aproximó con datos del bloque 44.
-- Compatibilidad limitada: los ficheros solo se han probado con ROCmFPX; otras builds de llama.cpp podrían no reconocer la arquitectura `glm5-next`. No se han probado en hardware AMD.
-- Restricciones de memoria: requiere ajustar el reparto de memoria del BIOS (~110 GiB accesibles por la GPU) y dejar margen escaso para el contexto; el contexto debe subirse con cautela.
-- Idiomas: solo inglés y chino declarados; no se garantiza calidad en castellano.
-- Sesgos y alucinaciones: no documentados en la información disponible; como todo modelo generativo, presenta riesgo de alucinación, especialmente acentuado por la cuantización de 2 bits.
-- Licencia: Apache-2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base GLM-5.3-Flash y de la imatrix de Unsloth.
-- No es una release oficial: el autor indica que todo el crédito corresponde a Nex-AGI y Z.ai.
+- Perdida de calidad significativa: la compresion de 318 GiB a 96 GiB eleva la perplejidad de 2,64 a 4,02 y solo coincide en el 77,2% de tokens top con Q8.
+- No probado en hardware AMD real; solo se ha validado con ROCmFPX, y otras builds de llama.cpp pueden no reconocer la arquitectura `glm5-next`.
+- La imatrix proviene de GLM-5.3-Flash (Unsloth), no de Nex-N2.6, y el bloque 45 (cabezal de prediccion multi-token) uso datos del bloque 44 como sustituto, lo que podria afectar a la aceleracion multi-token.
+- Las metricas de calidad se midieron sobre texto general en ingles; no dicen nada directo sobre computer use, codigo, tool calls ni chino.
+- No se han probado benchmarks agenticos (OSWorld y otros) en esta cuantizacion.
+- Solo soporta ingles y chino; sin capacidades en castellano.
+- Riesgo de alucinacion inherente al modelo base, no cuantificado en esta build.
+- Espacio de memoria muy ajustado: el contexto debe empezar pequeno y ampliarse con cuidado; 16k es la configuracion de ejemplo.
+- Publicacion no oficial: los creditos del modelo corresponden a Nex-AGI y Z.ai; usar en produccion requiere validacion propia.
+- Licencia Apache-2.0 permite uso comercial, pero debe verificarse la licencia del modelo base y de la imatrix de terceros.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Harsha001/Nex-N2.6-StrixHalo-GGUF
 - Modelo base Nex-N2.6: https://huggingface.co/nex-agi/Nex-N2.6
-- Modelo base de Z.ai GLM-5.3-Flash: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Imatrix de Unsloth para GLM-5.3-Flash: https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF
-- Herramienta de inferencia ROCmFPX: https://github.com/HarshaVardhan3002/ROCmFPX
-- Modelo destacado del mismo autor (DeepSeek-V4.1-Flash para Strix Halo): https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-StrixHalo-GGUF
+- Modelo base GLM-5.3-Flash: https://huggingface.co/zai-org/GLM-5.3-Flash
+- Imatrix Unsloth GLM-5.3-Flash-GGUF: https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF
+- ROCmFPX (repositorio de inferencia): https://github.com/HarshaVardhan3002/ROCmFPX

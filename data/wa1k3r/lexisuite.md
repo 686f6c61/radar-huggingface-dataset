@@ -2,110 +2,92 @@
 
 ## Resumen
 
-LexiSuite no es un modelo de lenguaje, sino una suite de software de inferencia local desarrollada por el usuario Wa1k3r. El repositorio de Hugging Face etiquetado como "model" contiene en realidad un archivo comprimido (`lexisuite-RC.zip`, 3,22 GB) con el arbol de codigo fuente de cuatro componentes escritos en Rust: LexiEngine (servidor de inferencia nativo para modelos GGUF sobre Vulkan, CUDA y CPU), LexiPanel (plano de control web autenticado), LexiOS (sistema operativo appliance sobre Linux 7.3) y LexiKernel (kernel en Rust con ABI de Linux orientado a cargas de inferencia).
+LexiSuite no es un modelo de lenguaje, sino una plataforma completa de inferencia local empaquetada como imagen de arranque USB, desarrollada por el autor independiente Wa1k3r. Incluye un sistema operativo propio (LexiOS), un kernel orientado a la inferencia (LexiKernel), un motor de inferencia escrito en Rust con kernels GPU en GLSL y CUDA (LexiEngine), un panel de control web (LexiPanel) y herramientas de cuantización y entrenamiento. Todo el código es original y no envuelve llama.cpp, Ollama, vLLM ni PyTorch.
 
-El proyecto se presenta como una pila completa de inferencia local, desde el arranque de la maquina hasta el panel en el navegador, con el objetivo de mantener modelos, prompts y datos en hardware propio sin dependencia de la nube. Segun la model card, el codigo suma 1,77 millones de lineas repartidas en 324 crates y requiere Rust 1.98 o superior (edicion 2024).
+El repositorio de Hugging Face aloja la imagen de desarrollo `996260c` (fechada el 12/1/2026), junto con un `config.json` que describe la versión y sus checksums, y la licencia propietaria. El proyecto se presenta como un entorno autocontenido que arranca desde un único USB y ejecuta modelos GGUF en GPU mediante Vulkan o CUDA, con API compatible con OpenAI y soporte para contexto largo y agentes.
 
-Es relevante ahora por dos motivos: por un lado, propone una alternativa de extremo a extremo a combinaciones habituales como llama.cpp mas Ollama mas una interfaz web; por otro, su estado es de desarrollo (release candidate) y su licencia es propietaria, lo que condiciona su evaluacion para produccion. No se trata de un checkpoint de pesos ni de un endpoint alojado, por lo que las metricas habituales de un modelo (parametros, contexto, benchmarks de razonamiento) no aplican directamente.
+La relevancia radica en su enfoque: una pila completa de software de inferencia escrita desde el kernel, con cifras de rendimiento declaradas frente a llama.cpp y Strata. No obstante, la versión publicada solo ha superado verificaciones en máquina virtual y no se ha arrancado en hardware físico, por lo que debe considerarse software en desarrollo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: suite de software (motor de inferencia en Rust, panel web, OS appliance y kernel). El motor carga modelos GGUF con grafos para familias Qwen, Gemma y DeepSeek |
-| Parametros totales | No disponible (no es un modelo de pesos) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (depende del modelo GGUF cargado por LexiEngine) |
-| Tipos de cuantizacion | No disponible de forma explicita; el motor consume modelos en formato GGUF |
-| Idiomas soportados | No disponible |
-| Licencia | `lexisuite-proprietary` (gratuita para uso personal, 100 USD/anio para uso comercial, segun la model card) |
-| Formato de pesos | No aplica al repositorio (contiene un ZIP de codigo fuente); el motor soporta GGUF |
-| Tamano del repositorio | 3,22 GB (archivo `lexisuite-RC.zip`) |
-| Lenguaje de implementacion | Rust 2024, requiere Rust 1.98+ |
-| Volumen de codigo | 1,77 millones de lineas, 324 crates |
-| Aceleracion | Vulkan, CUDA y CPU |
-| Estado | Desarrollo / release candidate |
+| Arquitectura | Plataforma de inferencia (OS, kernel, motor y panel) escrita en Rust; kernels GPU en GLSL y CUDA |
+| Parametros totales | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | no disponible |
+| Longitud de contexto | soporta contexto largo (sin cifra concreta en la informacion disponible) |
+| Tipos de cuantizacion | soporta GGUF y herramientas propias de cuantizacion (niveles no especificados) |
+| Idiomas soportados | en |
+| Licencia | lexisuite-license (gratuita para uso personal, 100 USD/anio para uso comercial) |
+| Formato de pesos | GGUF (imagen de arranque en `.img.xz`; no incluye pesos de modelos) |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento de un modelo en este repositorio. La "arquitectura" hace referencia a la organizacion del software, que se compone de cuatro capas. LexiEngine es el servidor de inferencia nativo, con APIs HTTP compatibles, planificador y muestreo, y grafos de modelo para las familias Qwen, Gemma y DeepSeek, con backends para Vulkan, CUDA y CPU. LexiPanel es el plano de control en navegador (UI compilada a WebAssembly) para gestionar modelos, instancias, GPUs, almacenamiento y flotas. LexiOS es el sistema operativo appliance sobre Linux 7.3 con init, red, cortafuegos, almacenamiento, setup y actualizaciones. LexiKernel es un kernel en Rust con ABI de Linux, con drivers para NVMe, AHCI, xHCI, USB, virtio, NICs y bloques de GPU, pensado para cargas de inferencia.
+LexiSuite es una pila de software, no un modelo entrenado. Su arquitectura se compone de cuatro capas: LexiOS (sistema operativo), LexiKernel (kernel disenado en torno a la inferencia), LexiEngine (motor de inferencia con kernels GPU propios, planificador, samplers y APIs HTTP) y LexiPanel (interfaz web de control). Ademas incluye un monitor de maquinas virtuales, herramientas de entrenamiento y de cuantizacion. El codigo suma aproximadamente 2,06 millones de lineas de Rust repartidas en 351 crates, con 17.806 tests, sobre Rust 2024 (1.100.1).
 
-La innovacion tecnica destacada en la model card es la especulacion con cabezas draft (draft-head speculation) en el motor, que segun el autor permite igualar o superar a llama.cpp en las mediciones realizadas sobre una Radeon RX 7900 XTX el 11/03/2026, con hasta un 30 % mas de velocidad de generacion y hasta un 22 % mas de velocidad de procesamiento de prompts. Tambien se menciona una imagen USB de desarrollo que transporta Linux 7.3 y LexiKernel en paralelo, y que LexiKernel ha arrancado hardware real sirviendo el Panel desde el. No se detallan datos de entrenamiento, composicion de dataset ni tecnicas de alineacion (RLHF/DPO) porque no existen: no se distribuyen pesos.
+No hay datos de entrenamiento porque no se entrena ningun modelo: LexiSuite ejecuta modelos GGUF de terceros. La innovacion tecnica declarada es la integracion vertical completa (arranque desde USB con Secure Boot, inferencia en GPU via Vulkan o CUDA y API compatible con OpenAI) sin dependencia de servicios en la nube. Las cifras de rendimiento se comparan con llama.cpp y Strata, etiquetadas con version y fecha.
 
 ## Capacidades
 
-- Servidor de inferencia local para modelos GGUF con APIs HTTP compatibles, lo que facilita sustituir backends existentes en clientes que hablen dichas APIs.
-- Soporte de grafos de modelo para las familias Qwen, Gemma y DeepSeek.
-- Aceleracion por GPU mediante Vulkan y CUDA, con fallback a CPU.
-- Gestion de modelos, instancias, GPUs, almacenamiento y flotas desde un panel web autenticado.
-- Sistema operativo appliance con red, cortafuegos, almacenamiento, setup y actualizaciones gestionadas.
-- Kernel propio en Rust con ABI de Linux y drivers de almacenamiento, USB, virtualizacion y GPU.
-- Soporte de VM (crate `lexi-vm`) y de inventario de hardware (`lexi-hwinfo`).
-- Puerta de permisos para herramientas (`lexi-guard`) y diagnostico de arranque (`lexi-debugkit`).
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo thinking a nivel de modelo; dependen del modelo GGUF que se cargue en el motor.
+- Ejecucion de modelos de lenguaje locales en formato GGUF sobre GPU mediante Vulkan o CUDA.
+- API HTTP compatible con OpenAI para integrar clientes existentes.
+- Soporte de contexto largo y de flujos de agentes.
+- Panel web (LexiPanel) para operar todas las funciones desde el navegador.
+- Herramientas propias de cuantizacion y de entrenamiento.
+- Arranque desde imagen USB con Secure Boot y cualificacion en maquina virtual.
+- Ejecucion de otros motores y front ends ya existentes, segun la model card.
+- Interfaz y documentacion en ingles.
 
 ## Casos de uso
 
-- Despliegue de inferencia en hardware propio sin nube: LexiEngine sirve modelos GGUF sobre Vulkan o CUDA, de modo que los prompts y datos no salen de la maquina, adecuado para entornos con requisitos de soberania del dato.
-- Sustitucion de un servidor llama.cpp existente: al exponer APIs HTTP compatibles, se puede colocar delante de clientes ya integrados y comparar latencia y throughput en la misma GPU.
-- Gestion centralizada de varias GPUs o nodos: LexiPanel permite administrar modelos, instancias y almacenamiento desde el navegador con autenticacion, util en laboratorios con varios equipos.
-- Appliance dedicado de IA: LexiOS, con init, red y cortafuegos propios, permite construir una maquina cuyo unico proposito sea servir modelos, con actualizaciones gestionadas.
-- Investigacion sobre kernels y drivers: LexiKernel, con ABI de Linux y drivers NVMe, xHCI, virtio y GPU, sirve como base para experimentar con pilas de arranque orientadas a inferencia.
-- Entornos aislados o air-gapped: al ser una pila local con panel autenticado y sin dependencia de servicios externos, encaja en instalaciones sin conectividad saliente.
-- Pruebas de rendimiento comparativas: la especulacion con cabezas draft y los backends Vulkan/CUDA permiten medir velocidad de generacion y de procesamiento de prompts frente a otras implementaciones en la misma tarjeta.
+- Laboratorio de inferencia local reproducible: arrancar desde un USB en cualquier maquina compatible y disponer de un entorno de inferencia sin instalar dependencias ni configurar controladores, util para pruebas comparativas entre modelos GGUF.
+- Despliegue aislado sin nube: ejecutar modelos en hardware propio en entornos con requisitos de confidencialidad, ya que la plataforma no depende de servicios externos.
+- Sustitucion de backends en pipelines existentes: al exponer una API compatible con OpenAI, se puede apuntar una aplicacion ya escrita para esa interfaz a LexiSuite sin reescribir el cliente.
+- Evaluacion de rendimiento de GPU: comparar el throughput de LexiEngine frente a llama.cpp en las tarjetas para las que esta ajustado, usando las cifras fechadas de la model card como referencia.
+- Prototipado de agentes con contexto largo: aprovechar el soporte declarado de contexto largo y agentes para construir flujos multi-paso sobre modelos GGUF.
+- Cuantizacion de modelos propios: emplear las herramientas incluidas para generar variantes GGUF antes de desplegarlas en el propio entorno.
+- Formacion y demostracion: usar la imagen USB como entorno docente listo para arrancar, sin instalacion en disco.
 
 ## Benchmarks y rendimiento
 
-La model card solo aporta mediciones comparativas frente a llama.cpp en una Radeon RX 7900 XTX, fechadas el 11/03/2026, sobre modelos de 27B. No se publican cifras absolutas de tokens por segundo ni resultados de benchmarks de modelos (MMLU, HumanEval, GSM8K).
+La model card menciona comparaciones medidas frente a llama.cpp y Strata sobre la version `d484004` (27-28 de noviembre de 2026) y una lista corta medida sobre `996260c` el 1 de diciembre de 2026, pero los valores numericos no se incluyen en la informacion proporcionada.
 
-| Comparativa declarada | Resultado |
-|---|---|
-| LexiEngine frente a llama.cpp, RX 7900 XTX, filas de 27B | Igual o mejor en todas las filas medidas |
-| Velocidad de generacion | Hasta un 30 % superior |
-| Velocidad de procesamiento de prompts | Hasta un 22 % superior |
-
-No se han publicado resultados de benchmarks de modelos en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible de forma especifica; depende del modelo GGUF cargado y de su cuantizacion, no de la suite.
-- GPU recomendadas: la model card cita mediciones en Radeon RX 7900 XTX (Vulkan); se soportan tambien CUDA (GPU NVIDIA) y CPU. No se detallan modelos concretos de NVIDIA.
-- GPU de consumo: si, el motor esta disenado para tarjetas de consumo con Vulkan o CUDA; el ejemplo medido es una GPU de gama alta de consumo.
-- Almacenamiento: el ZIP de release ocupa 3,22 GB; el arbol extraido incluye 324 crates y requiere espacio adicional para compilacion y para los modelos GGUF.
-- Despliegue: compilacion desde el codigo fuente extraido (Rust 1.98+); no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que LexiEngine es un motor propio. Se menciona una imagen USB de desarrollo con Linux 7.3 y LexiKernel.
-- Latencia y throughput: solo se declaran mejoras relativas frente a llama.cpp en RX 7900 XTX (hasta 30 % en generacion y 22 % en prompt processing); no hay cifras absolutas.
+- VRAM estimada: no disponible; depende del modelo GGUF que se cargue, no de LexiSuite.
+- GPU: requiere GPU compatible con Vulkan o CUDA; la model card indica que esta ajustado para tarjetas concretas sin enumerarlas en la informacion disponible.
+- GPU de consumo: no confirmado; la plataforma no especifica modelos soportados.
+- Despliegue: arranque desde imagen USB; no se apoya en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Estado de validacion: la imagen `996260c` supero nueve comprobaciones de arranque en maquina virtual el 12/1/2026, pero ninguna maquina fisica la ha arrancado aun.
 
 ## Comparativa con modelos similares
 
-| Criterio | LexiSuite | llama.cpp | Ollama | vLLM |
+| Plataforma | Enfoque | Licencia | Estado | Dependencias |
 |---|---|---|---|---|
-| Tipo | Suite completa (motor, panel, OS, kernel) | Motor de inferencia | Motor y gestor de modelos | Servidor de inferencia |
-| Lenguaje | Rust | C/C++ | Go (sobre llama.cpp) | Python/C++ |
-| Formatos | GGUF | GGUF | GGUF | Safetensors, GPTQ, AWQ |
-| Aceleracion | Vulkan, CUDA, CPU | Vulkan, CUDA, Metal, CPU | Vulkan, CUDA, Metal, CPU | CUDA, ROCm |
-| Panel web integrado | Si (LexiPanel) | No | Interfaz basica | No |
-| Sistema operativo propio | Si (LexiOS, LexiKernel) | No | No | No |
-| Licencia | Propietaria (gratis personal, 100 USD/anio comercial) | MIT | MIT | Apache 2.0 |
-| Estado | Desarrollo / RC | Estable | Estable | Estable |
-
-No se dispone de datos para comparar rendimiento con vLLM ni con Ollama en las mismas condiciones; la unica comparacion publicada es frente a llama.cpp en RX 7900 XTX.
+| LexiSuite | OS, kernel, motor y panel propios en Rust; arranque USB | Gratis personal, 100 USD/anio comercial | Desarrollo; validada solo en VM | Ninguna nube; kernels GLSL/CUDA propios |
+| llama.cpp | Motor de inferencia GGUF multiplataforma | MIT | Produccion, amplia adopcion | Librerias del sistema |
+| Ollama | Gestor y servidor local de modelos | MIT | Produccion | Motor basado en llama.cpp |
+| vLLM | Servidor de inferencia de alto rendimiento | Apache 2.0 | Produccion | Python, PyTorch, CUDA |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no contiene pesos ni checkpoint; quien busque un modelo para inferencia debe descargarlo por separado en formato GGUF.
-- Estado de desarrollo: la propia model card lo marca como release candidate; no hay garantia de estabilidad ni de soporte a largo plazo.
-- Licencia propietaria: uso personal gratuito y 100 USD/anio para uso comercial segun la model card; es imprescindible revisar el archivo LICENSE antes de cualquier despliegue productivo.
-- El repositorio se publica como tipo "model" en Hugging Face aunque contiene un ZIP de codigo fuente, lo que puede confundir a herramientas y pipelines que esperen pesos.
-- Cobertura de familias de modelo limitada a Qwen, Gemma y DeepSeek segun la documentacion; otros modelos GGUF pueden no cargar.
-- Mediciones de rendimiento limitadas a una unica GPU (RX 7900 XTX) y a modelos de 27B; no hay datos para NVIDIA, CPU ni otros tamanos.
-- Sin datos publicados sobre sesgos, alucinacion o calidad multilingue, ya que dependen del modelo cargado y no de la suite.
-- No se documentan integraciones con ecosistemas establecidos (vLLM, TGI, Ollama); la adopcion requiere compilar desde fuente.
-- El kernel propio (LexiKernel) esta en fase experimental; usarlo como sistema principal conlleva riesgos de estabilidad y seguridad no cuantificados.
+- No es un modelo de lenguaje: no genera texto por si mismo; su calidad depende del modelo GGUF que se cargue.
+- La imagen publicada solo ha pasado verificaciones en maquina virtual; ninguna maquina fisica la ha arrancado, lo que implica riesgo de fallos de arranque en hardware real.
+- Software en estado de desarrollo segun la propia model card.
+- Licencia propietaria: el uso comercial requiere pago (100 USD/anio); revisar el archivo LICENSE antes de desplegar.
+- Idiomas documentados: solo ingles.
+- Secure Boot: las imagenes firmadas con el mismo certificado de desarrollo requieren enrolar el certificado nuevo en equipos con sticks anteriores a `45f8ce5`.
+- Sin datos publicos de benchmarks numericos en la informacion disponible; las afirmaciones de rendimiento no son verificables con lo aportado.
+- Riesgo de alucinacion y sesgos: no aplica a la plataforma, sino al modelo que ejecute.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Wa1k3r/LexiSuite
-- Descarga del archivo de release: https://huggingface.co/Wa1k3r/LexiSuite/resolve/main/lexisuite-RC.zip?download=true
-- Arbol de archivos: https://huggingface.co/Wa1k3r/LexiSuite/tree/main
-- Licencia: https://huggingface.co/Wa1k3r/LexiSuite/blob/main/LICENSE
-- Sitio web oficial: https://lexipanel.com
+- Hugging Face: https://huggingface.co/Wa1k3r/LexiSuite
+- Descarga: https://lexipanel.com/download/
+- Documentacion: https://lexipanel.com/docs/
+- Wiki: https://github.com/W61k3r/LexiSuite-Releases/wiki
+- Instalacion desde USB: https://github.com/W61k3r/LexiSuite-Releases/wiki/Install-From-USB
+- Releases: https://github.com/W61k3r/LexiSuite-Releases/releases

@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Inkling-2-Mini-EXL3-3.33bpw es una cuantización EXL3 del modelo multimodal thinkingmachines/Inkling-2-Mini, publicada por el usuario 0xzknw y empaquetada específicamente para el motor MLXL3 sobre Apple Silicon. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con capacidad de visión (pipeline image-text-to-text), y esta revisión concreta aplica códigos trellis EXL3 MCG a los expertos enrutados de las 24 capas, con 3 bits para las proyecciones gate y up y 4 bits para la proyección down, resultando en 3,33 bits por peso de media sobre las proyecciones de expertos.
+Inkling-2-Mini-EXL3-3.33bpw es una cuantizacion EXL3 del modelo multimodal thinkingmachines/Inkling-2-Mini, empaquetada especificamente para MLXL3, una aplicacion de inferencia en Rust, MLX y Metal para Apple Silicon. La desarrolla el usuario 0xzknw y no es un checkpoint ExLlamaV3 estandar: la cabeza de salida y el drafter usan el layout affine de MLX. Su objetivo es hacer viable la inferencia local de un modelo MoE con vision en equipos Mac con memoria unificada, reduciendo el peso del modelo de lenguaje a 13,10 GB.
 
-La propuesta de valor es clara: reducir un checkpoint original de varios gigabytes a un paquete de 13,10 GB de pesos del modelo de lenguaje más 0,64 GB del codificador visual y 0,49 GB del drafter DSpark/MTP, manteniendo la fidelidad de salida dentro del ruido de medición. El autor documenta exhaustivamente las decisiones de empaquetado (tabla de embeddings en 8 bits afín MLX, cabeza de salida en 8 bits, drafter en 8 bits) y mide el impacto con divergencia KL sobre filas reservadas, demostrando que la pérdida introducida no es estadísticamente significativa.
+El modelo base es un MoE con 6.389 millones de parametros totales segun los safetensors del repo, e incorpora un encoder visual (422 tensores BF16 en `model-vision.safetensors`) y un drafter DSpark/MTP para decodificacion especulativa. La cuantizacion aplica codigos trellis MCG de EXL3 a los expertos enrutados: 3 bits para las proyecciones gate y up y 4 bits para la down, con una media de 3,33 bits por peso sobre las proyecciones de expertos, no sobre el checkpoint completo.
 
-Es relevante ahora porque permite ejecutar un modelo MoE multimodal con visión y decodificación especulativa en hardware de consumo Apple (procesadores M-series), algo que el checkpoint BF16 original no permite de forma práctica. La licencia Apache 2.0 del modelo base se mantiene, lo que facilita su uso comercial. No obstante, la dependencia estricta del motor MLXL3 (versión 2.0.29 o superior para entrada de imagen) limita su portabilidad fuera del ecosistema Apple.
+Es relevante para desarrolladores que quieran ejecutar un modelo conversacional con entrada de imagen en un Mac sin depender de la nube. La licencia Apache 2.0 permite uso comercial, y el empaquetado delgado (slim) reduce el espacio en disco a 13,10 GB para el modelo de lenguaje mas 0,64 GB del encoder visual y 0,49 GB del drafter.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal con codificador visual y drafter DSpark/MTP |
-| Parametros totales | 6.388.972.752 (según safetensors del repo) |
+| Arquitectura | MoE transformer multimodal (texto e imagen), con drafter DSpark/MTP |
+| Parametros totales | 6.389 millones (6.388.972.752) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 MCG trellis (3 bits gate/up, 4 bits down en expertos); embeddings, cabeza de salida y drafter en MLX affine 8 bits (grupo 64) |
-| Idiomas soportados | no disponible (la model card menciona evaluaciones en inglés, francés y código) |
+| Tipos de cuantizacion | EXL3 MCG trellis: 3 bits (gate, up) y 4 bits (down) en expertos; media 3,33 bpw; embeddings y cabeza en MLX affine 8 bits (grupo 64); drafter en affine 8 bits |
+| Idiomas soportados | no disponible (la model card referencia evaluaciones en ingles, frances y codigo) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (no es un checkpoint ExLlamaV3 estándar; cabeza y drafter usan layout affine de MLX) |
+| Formato de pesos | safetensors (layout MLX affine para cabeza, embeddings y drafter; no compatible con ExLlamaV3 estandar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini es un transformer MoE con capacidad de procesamiento de imagen y texto, desarrollado por Thinking Machines. Esta cuantización preserva la estructura completa: 24 capas con expertos enrutados, proyecciones de atención y densas, routers, normas y tokenizador en los mismos bytes que el checkpoint fuente. El codificador visual consta de 422 tensores BF16 (636.512.256 bytes) idénticos a la revisión `0a4558409fc77d6491979505c0668e7469f7b3f7` del modelo base. Se incluye además un drafter DSpark/MTP (`mtp.safetensors`) que habilita decodificación especulativa.
+El modelo base es un transformer de mezcla de expertos (MoE) con capacidad de procesamiento de imagen y texto, orientado a conversacion y uso agentico. La cuantizacion EXL3 actua sobre los expertos enrutados de las 24 capas: 3 bits para las proyecciones gate y up y 4 bits para la down, lo que da una media de 3,33 bits por peso sobre las proyecciones de expertos. El resto de componentes (atencion, proyecciones densas, routers y normas) conserva los mismos bytes que el modelo original.
 
-La innovación técnica principal reside en el esquema de cuantización EXL3 MCG trellis aplicado selectivamente a las proyecciones de expertos, con precisión diferenciada por tipo de proyección (3 bits para gate/up, 4 bits para down). El autor documenta que el único paso con pérdida del empaquetado es la tabla de embeddings en 8 bits afín MLX, y mide su impacto mediante divergencia KL contra una referencia local exacta en un Apple M5 sobre 12 filas reservadas (6.144 posiciones): la diferencia global es de +0,0006 nats con intervalo de confianza al 95% de [-0,00381, +0,00500], sin significación estadística. La concordancia top-1 se sitúa en 94,68% (BF16) y 94,76% (8 bits). No se dispone de información sobre el dataset de entrenamiento del modelo base, número de tokens, ni si se aplicaron técnicas de RLHF/DPO.
+El empaquetado incluye tres artefactos: el modelo de lenguaje (12.608.348.568 bytes), el encoder visual (636.563.512 bytes, 422 tensores BF16) y el drafter DSpark/MTP (493.122.668 bytes), que habilita decodificacion especulativa. La cabeza de salida, la tabla de embeddings y las proyecciones del drafter se almacenan en MLX affine 8 bits; la tabla de embeddings es el unico paso con perdida del empaquetado, y su impacto se midio con divergencia KL frente a una referencia exacta, sin diferencias significativas. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion (RLHF/DPO) del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Entrada de imagen (image-text-to-text) mediante el codificador visual incluido, siempre que se use MLXL3 engine 2.0.29 o superior (Desktop 2.0.21).
-- Decodificación especulativa mediante el drafter DSpark/MTP, con soporte de generación a anchos 2 y 3.
-- Razonamiento y código: la model card referencia evaluaciones sobre prosa en inglés, francés y código.
-- Capacidades de agente: se menciona una "agentic chat transcript" en la evaluación, lo que sugiere soporte para flujos de agente.
-- Multilingüismo parcial documentado (inglés, francés), sin lista oficial de idiomas.
-- Tool calling / function calling: no disponible en la información proporcionada.
+- Generacion de texto conversacional multi-turno.
+- Entrada de imagen (image-text-to-text) a partir del motor MLXL3 2.0.29 o superior.
+- Razonamiento y generacion de codigo, con evaluaciones de referencia en prosa, codigo y transcripciones agenticas.
+- Soporte multilingue parcial: la model card reporta evaluaciones en ingles y frances.
+- Decodificacion especulativa mediante el drafter DSpark/MTP incluido.
+- Uso como servidor compatible con la API de OpenAI a traves de MLXL3.
+- Capacidades agenticas: la model card menciona un agente integrado en la aplicacion y transcripciones de chat agentico entre los conjuntos de evaluacion.
+- No se documenta soporte explicito de tool calling ni de modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue local en Apple Silicon para asistentes conversacionales: el paquete de 13,10 GB de pesos del modelo de lenguaje permite ejecutar un MoE de ~6,4 mil millones de parámetros totales en un Mac con memoria unificada suficiente, usando MLXL3 como motor.
-- Procesamiento de documentos con imagen: gracias al codificador visual restaurado (0,64 GB), se pueden enviar capturas, diagramas o páginas escaneadas junto con texto para extracción de información y resumen, siempre con engine 2.0.29+.
-- Generación de código asistida en local: la evaluación del autor incluye filas de código con KL de 0,01147 (BF16) frente a 0,01166 (8 bits), lo que indica que la cuantización preserva la distribución de salida en este dominio; adecuado para autocompletado y revisión en entornos sin conexión.
-- Prototipado de agentes multi-paso: la presencia del drafter DSpark y la referencia a transcripciones agénticas en la evaluación sugieren uso en pipelines de razonamiento encadenado con decodificación especulativa para reducir latencia.
-- Investigación en cuantización: el repositorio documenta exhaustivamente metodología, intervalos de confianza y comparaciones por revisión, lo que lo convierte en un caso de estudio reproducible para quienes investigan esquemas EXL3 y MLX affine.
-- Evaluación comparativa de fidelidad: las tablas de divergencia KL por dominio (prosa, inglés, francés, código, agente) permiten a un equipo decidir si el ahorro de memoria justifica el cambio respecto al checkpoint BF16 en su carga de trabajo concreta.
-- Uso comercial en producto: al mantener licencia Apache 2.0, puede integrarse en aplicaciones propietarias, con la advertencia de que el runtime requerido es específico de MLXL3.
+- Asistente conversacional local en Mac: el modelo gestiona dialogos multi-turno y se ejecuta integramente en Apple Silicon mediante MLXL3, sin enviar datos a servicios externos.
+- Analisis de imagenes en escritorio: con el encoder visual restaurado, permite describir, resumir o extraer informacion de capturas y fotografias desde la aplicacion de chat.
+- Servidor local compatible con OpenAI: MLXL3 expone una API compatible que permite conectar herramientas existentes (clientes, scripts, frameworks de agentes) sin cambiar el codigo de integracion.
+- Desarrollo asistido en local: la evaluacion incluye generacion de codigo, por lo que es adecuado para autocompletado y explicacion de fragmentos en entornos con requisitos de privacidad.
+- Prototipado de agentes: el drafter MTP acelera la generacion en flujos de multiples pasos, util para pruebas de pipelines agenticos antes de desplegar en infraestructura mayor.
+- Investigacion sobre cuantizacion: el repo documenta mediciones de divergencia KL y acuerdos top-1 frente a una referencia exacta, lo que lo convierte en un caso de estudio reproducible para evaluar el impacto de la cuantizacion en un MoE multimodal.
+- Uso educativo y demos offline: al ocupar 13,10 GB el modelo de lenguaje, cabe en Macs con memoria unificada amplia y permite demostraciones sin conexion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor proporciona métricas de fidelidad de cuantización (divergencia KL y concordancia top-1) contra la referencia BF16:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card incluye unicamente mediciones de fidelidad de la cuantizacion frente a una referencia exacta:
 
-| Conjunto | Posiciones | KL BF16 | KL 8 bits | Diferencia [IC 95%] |
+| Conjunto | Posiciones | KL con embeddings BF16 | KL con embeddings 8 bits | Diferencia [IC 95 %] |
 |---|---:|---:|---:|---|
-| Prosa (inglés, francés, código) | 4.608 | 0,01374 | 0,01393 | +0,00019 [-0,00023, +0,00063] |
-| Inglés | 1.536 | 0,01029 | 0,01017 | -0,00012 [-0,00050, +0,00020] |
-| Francés | 1.536 | 0,01945 | 0,01994 | +0,00049 [-0,00023, +0,00126] |
-| Código | 1.536 | 0,01147 | 0,01166 | +0,00019 [-0,00077, +0,00114] |
-| Transcripción agéntica | 1.536 | 0,0996 | 0,1014 | +0,0018 [-0,01535, +0,01866] |
+| Prosa (ingles, frances, codigo) | 4.608 | 0,01374 | 0,01393 | +0,00019 [-0,00023, +0,00063] |
+| Ingles | 1.536 | 0,01029 | 0,01017 | -0,00012 [-0,00050, +0,00020] |
+| Frances | 1.536 | 0,01945 | 0,01994 | +0,00049 [-0,00023, +0,00126] |
+| Codigo | 1.536 | 0,01147 | 0,01166 | +0,00019 [-0,00077, +0,00114] |
+| Transcripcion de chat agentico | 1.536 | 0,0996 | 0,1014 | +0,0018 [-0,01535, +0,01866] |
 | Total | 6.144 | 0,0352 | 0,0358 | +0,0006 [-0,00381, +0,00500] |
 
-Concordancia top-1: 94,68% (BF16) y 94,76% (8 bits) global; 95,07% y 95,31% en prosa. Ninguna diferencia es significativa según el criterio predefinido.
+La coincidencia top-1 fue del 94,68 % y 94,76 % en el total, y del 95,07 % y 95,31 % en prosa. Ninguna diferencia resulto significativa y se cumplio el criterio de aceptacion fijado antes de la medicion (diferencia en prosa de como maximo +0,0007 nats y cota superior de como maximo +0,0014).
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: ~14,3 GB en total (13,10 GB pesos LM + 0,64 GB codificador visual + 0,49 GB drafter), más overhead del motor y caché KV.
-- Hardware objetivo: Apple Silicon (el autor mide en un Apple M5). No se documenta soporte para GPU NVIDIA en esta revisión.
-- GPU consumer: no aplicable directamente; el formato affine MLX y el motor MLXL3 están orientados a Apple Silicon. No se confirma funcionamiento en RTX 4090 ni similares.
-- Opciones de despliegue: exclusivamente MLXL3 (engine 2.0.29+ para imagen, 2.0.23+ para solo texto; Desktop 2.0.21 o superior). No es compatible con vLLM, llama.cpp, Ollama ni TGI en su formato actual.
-- Latencia y throughput: no disponibles. Se menciona decodificación especulativa con DSpark a anchos 2 y 3, que en principio reduce latencia, pero sin cifras publicadas.
+- VRAM o memoria unificada estimada: unos 13,74 GB para el modelo de lenguaje y el encoder visual, mas 0,49 GB del drafter; en la practica se recomienda al menos 16 GB de memoria unificada.
+- Plataforma objetivo: Apple Silicon con Metal; la model card cita mediciones en un Apple M5.
+- No esta pensado para GPU NVIDIA: no es un checkpoint ExLlamaV3 estandar y no se documenta soporte en CUDA.
+- Opciones de despliegue: MLXL3 (motor 2.0.23 o superior; 2.0.29 o superior para entrada de imagen), con aplicacion de escritorio y servidor compatible con OpenAI.
+- Descarga: `hf download 0xzknw/Inkling-2-Mini-EXL3-3.33bpw --local-dir ./Inkling-2-Mini-EXL3-3.33bpw`; el tamano total del repo es de 36,0 GB, aunque el empaquetado slim ocupa menos.
+- Latencia y throughput: no disponibles; la decodificacion especulativa con el drafter DSpark/MTP deberia reducir la latencia, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Runtime |
+| Modelo | Parametros | Contexto | Licencia | Plataforma | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-EXL3-3.33bpw (esta ficha) | 6,39 B totales (MoE) | no disponible | Apache 2.0 | safetensors EXL3/MLX affine | MLXL3 en Apple Silicon |
-| thinkingmachines/Inkling-2-Mini (base BF16) | 6,39 B totales (MoE) | no disponible | Apache 2.0 | safetensors BF16 | Genérico (mayor huella de memoria) |
-| Revisión `a5763a01...` (misma cuantización, embeddings BF16) | 6,39 B totales (MoE) | no disponible | Apache 2.0 | safetensors EXL3 | MLXL3 2.0.22+ |
-| Revisión `d1248f8a...` (cuantización R2 anterior) | 6,39 B totales (MoE) | no disponible | Apache 2.0 | safetensors EXL3 | MLXL3 2.0.20+ |
+| Inkling-2-Mini-EXL3-3.33bpw | 6.389 M (MoE) | no disponible | Apache 2.0 | Apple Silicon (MLXL3) | Cuantizacion 3,33 bpw con vision y drafter MTP |
+| thinkingmachines/Inkling-2-Mini | 6.389 M (MoE) | no disponible | Apache 2.0 | Generica (BF16) | Modelo base sin cuantizar |
+| Revision R3 con embeddings BF16 (a5763a01...) | 6.389 M (MoE) | no disponible | Apache 2.0 | Apple Silicon (MLXL3) | Mismo empaquetado, salidas identicas a R3 |
+| Revision sin encoder visual (dde31cd0...) | 6.389 M (MoE) | no disponible | Apache 2.0 | Apple Silicon (MLXL3) | Solo texto, sin vision |
 
-No se dispone de datos de benchmarks comparativos con modelos de otras familias (p. ej. Qwen, Llama, Mistral) en la información proporcionada.
+No se dispone de datos de rendimiento comparativo con modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta del motor MLXL3: no es un checkpoint ExLlamaV3 estándar; cabeza y drafter usan layout affine de MLX. Motores anteriores a 2.0.23 fallan al cargar ("expected floating-point weights").
-- La entrada de imagen requiere MLXL3 engine 2.0.29 o superior (Desktop 2.0.21); versiones anteriores ignoran los tensores visuales y solo procesan texto.
-- La tabla de embeddings en 8 bits es el único paso con pérdida del empaquetado; aunque el autor demuestra que la diferencia no es significativa, introduce una desviación medible frente al BF16.
-- Plataforma limitada a Apple Silicon; no hay soporte documentado para CUDA, ROCm ni CPU genérica.
-- Idiomas soportados no documentados oficialmente; la evaluación se limita a inglés, francés y código.
-- Longitud de contexto no disponible; no se puede garantizar comportamiento en conversaciones muy largas.
-- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; aplican los del modelo base, que tampoco detalla su dataset de entrenamiento.
-- Uso comercial permitido por Apache 2.0, pero la viabilidad práctica queda condicionada al runtime propietario de facto (MLXL3) y a hardware Apple.
-- El repositorio tiene solo 186 descargas y 1 like en el momento de la ficha; es una publicación de autor individual, no oficial de Thinking Machines, lo que implica menor soporte y validación comunitaria.
-- No se han publicado resultados de benchmarks estándar de capacidad (razonamiento, matemáticas, código) para esta cuantización ni para el base en la información disponible.
+- La cuantizacion a 3,33 bpw y los embeddings en 8 bits introducen una perdida pequena pero medible; la model card la cuantifica como no significativa, aunque la evaluacion se limita a 6.144 posiciones.
+- La tabla de embeddings en 8 bits es el unico paso con perdida del empaquetado; en transcripciones de chat agentico la divergencia KL es mayor (0,0996 frente a 0,0352 global), lo que sugiere mayor sensibilidad en ese dominio.
+- Requiere MLXL3 2.0.23 o superior, y 2.0.29 o superior para entrada de imagen; motores anteriores fallan al cargar.
+- No es compatible con ExLlamaV3 estandar por el layout affine de MLX en cabeza, embeddings y drafter.
+- Solo esta empaquetado para Apple Silicon; no hay soporte documentado para CUDA, ROCm ni CPU.
+- No se documentan sesgos conocidos, tasas de alucinacion ni limitaciones de contexto o idioma del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el modelo base ni sobre la fidelidad de la cuantizacion en dominios no evaluados.
+- El repo ocupa 36,0 GB, aunque la descarga efectiva del empaquetado slim es menor; conviene verificar el espacio en disco antes de descargar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/0xzknw/Inkling-2-Mini-EXL3-3.33bpw
+- Modelo en Hugging Face: https://huggingface.co/0xzknw/Inkling-2-Mini-EXL3-3.33bpw
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Motor MLXL3: https://github.com/0xZKnw/mlxl3
+- Repositorio MLXL3: https://github.com/0xZKnw/mlxl3
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Revisión con embeddings BF16: https://huggingface.co/0xzknw/Inkling-2-Mini-EXL3-3.33bpw/tree/a5763a01f6e34c84bdf1a5812c890ff3978d5d75
-- Revisión R3 con cabeza/drafter/embeddings BF16 y visión: https://huggingface.co/0xzknw/Inkling-2-Mini-EXL3-3.33bpw/tree/0a4558409fc77d6491979505c0668e7469f7b3f7
-- Revisión sin codificador visual: https://huggingface.co/0xzknw/Inkling-2-Mini-EXL3-3.33bpw/tree/dde31cd0aea4ca0f61eaa5649559ef01e5baf25a
-- Cuantización R2 anterior: https://huggingface.co/0xzknw/Inkling-2-Mini-EXL3-3.33bpw/tree/d1248f8abc322dbaf82cd571f6e7eaca9f7d6dee
+- Revision con embeddings BF16: https://huggingface.co/0xzknw/Inkling-2-Mini-EXL3-3.33bpw/tree/a5763a01f6e34c84bdf1a5812c890ff3978d5d75
+- Revision R3 con encoder visual: https://huggingface.co/0xzknw/Inkling-2-Mini-EXL3-3.33bpw/tree/0a4558409fc77d6491979505c0668e7469f7b3f7
+- Revision sin encoder visual: https://huggingface.co/0xzknw/Inkling-2-Mini-EXL3-3.33bpw/tree/dde31cd0aea4ca0f61eaa5649559ef01e5baf25a

@@ -43,11 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Austrian Symposium on AI, Robotics, and Vision (AIRoV)",
-      "url": "https://diglib.uibk.ac.at/download/pdf/13139269.pdf",
-      "snippet": "27.03.2024 ... Therefore, the AI model can differentiate the image content and the ... Please visit https://github.com/linty5/CCBIR to try our codes."
-    }
-  ]
+  "sources": []
 }

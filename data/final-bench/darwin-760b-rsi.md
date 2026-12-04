@@ -2,97 +2,93 @@
 
 ## Resumen
 
-Darwin-760B-RSI es un modelo de lenguaje multimodal de tipo Mixture-of-Experts (MoE) con 763.205.315.794 parámetros totales, desarrollado por FINAL-Bench. Se presenta como el miembro de mayor tamaño de la familia Darwin, una línea de modelos que parte de un modelo "padre" ya entrenado y sustituye únicamente un subconjunto de sus capas del decodificador por otras equivalentes, preservando el resto del checkpoint byte a byte. En este caso, el padre es DeepSeek-V4.1-Flash-1017 y el modelo resultante reemplaza 7 de las 40 capas del decodificador (capas 23, 26, 27, 28, 30, 31 y 32), seleccionadas mediante una búsqueda sobre las capas 23-36.
+Darwin-760B-RSI es un modelo de lenguaje y vision de tipo Mixture-of-Experts (MoE) con 763.205.315.794 parametros totales, desarrollado por FINAL-Bench. Se construye sobre el linaje DeepSeek-V4.1-Flash: en concreto, toma como padre el checkpoint `deepseek-ai/DeepSeek-V4.1-Flash-1017` (revision `08c8657f0229`) y sustituye 7 de sus 40 capas del decodificador (capas 23, 26, 27, 28, 30, 31 y 32) por copias de pesos de otros checkpoints de la misma arquitectura, manteniendo el resto byte a byte identico. La propuesta del autor es una "evolucion de capas" medida contra el padre: solo se publica un hijo que conserva la precision del padre en las mismas pruebas y condiciones.
 
-El modelo está orientado a razonamiento intensivo con modo de pensamiento (chain-of-thought), con especial énfasis en matemáticas, ciencia, STEM, razonamiento jurídico y razonamiento multimodal. Su propuesta diferencial es la "evolución de capas Darwin": mantener la precisión del padre reduciendo el número de tokens de salida en torno a un 26 %, lo que se traduce en menor coste de inferencia y menor latencia en tareas de razonamiento largo. Emplea una arquitectura MoE con 384 expertos, pesos de expertos enrutados en MXFP4 (4,25 bits) y capas densas en FP8.
+El modelo resuelve tareas de razonamiento de nivel avanzado (ciencia, matematicas, derecho) y razonamiento multimodal, con un modo de pensamiento explicito y etiquetas think. Su relevancia actual radica en que declara resultados de referencia en GPQA Diamond (92,93 en muestra unica), MMMU-Pro (86,71 con 4 opciones) y LEXam (71,84 por voto mayoritario), manteniendo la precision del padre con un 26 % menos de tokens de salida, lo que reduce coste de inferencia en produccion.
 
-La relevancia actual del modelo radica en su combinación de tamaño (763B), licencia MIT, soporte multimodal (image-text-to-text) y resultados declarados destacados en GPQA Diamond, MMMU-Pro y LEXam. Está pensado para despliegue en servidores con GPU de clase H200 y ofrece compatibilidad con vLLM y API compatible con OpenAI, además de soporte para inglés, coreano, chino y otros idiomas.
+La arquitectura es MoE dispersa con 384 expertos, contexto declarado de 65.536 tokens en las evaluaciones, soporte multilingue de ingles, coreano y chino, licencia MIT y pesos en safetensors con expertos enrutados en MXFP4 (4,25 bits) y capas densas en FP8.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con Mixture-of-Experts (MoE disperso, 384 expertos); linaje DeepSeek-V4.1-Flash |
-| Parametros totales | 763.205.315.794 (763B) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE dispersa), linaje DeepSeek-V4.1 (deepseek_v41), vision-language |
+| Parametros totales | 763.205.315.794 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 65.536 tokens (empleada en la evaluacion declarada) |
-| Tipos de cuantizacion | MXFP4 (4,25 bits) en expertos enrutados; FP8 en capas densas |
+| Longitud de contexto | 65.536 tokens (contexto usado en las evaluaciones declaradas) |
+| Tipos de cuantizacion | Expertos enrutados MXFP4 (4,25 bits), capas densas FP8; tag 8-bit; sin re-cuantizacion respecto al padre |
 | Idiomas soportados | Ingles (en), coreano (ko), chino (zh), multilingue |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria transformers) |
-| Tamano del repositorio | 510,3 GB |
-| Pipeline | image-text-to-text (vision-language) |
-| Fecha de publicacion | 2026-11-22 |
+| Formato de pesos | safetensors (libreria transformers; compatible con vLLM y endpoint OpenAI-compatible) |
 
 ## Arquitectura y entrenamiento
 
-Darwin-760B-RSI es un transformer decoder-only con arquitectura Mixture-of-Experts de 384 expertos, derivado del checkpoint DeepSeek-V4.1-Flash-1017. La innovacion central no es un reentrenamiento completo, sino una "evolucion de capas": se conservan 33 de las 40 capas del decodificador, el router, las tablas engram, los embeddings, el tokenizer y la plantilla de chat de forma byte-identica al padre, y se sustituyen 7 capas (23, 26, 27, 28, 30, 31 y 32) por copias de pesos de otro checkpoint MIT de la misma arquitectura, seleccionadas mediante una busqueda de seleccion de capas sobre el rango 23-36. El modelo hijo mantiene exactamente los tensores, formas y recuento de parametros del padre (763.205.315.794 parametros).
+El modelo es un transformer MoE disperso de 763B parametros con 384 expertos, derivado de DeepSeek-V4.1-Flash. No se entrena desde cero: la metodologia "Darwin" diagnostica las debilidades del padre y sustituye unicamente las capas seleccionadas por una busqueda de seleccion de capas sobre el rango 23-36. En esta version se reemplazan 7 de las 40 capas del decodificador (23, 26, 27, 28, 30, 31 y 32); el resto de componentes (las otras 33 capas, el router, las tablas engram, los embeddings, el tokenizer y la plantilla de chat) permanecen identicos al padre. El modelo hijo conserva exactamente los tensores, formas y recuento de parametros del padre, sin aritmetica de tensores ni re-cuantizacion.
 
-En cuanto al formato numerico, los expertos enrutados se almacenan en MXFP4 (4,25 bits) y las capas densas en FP8, sin aritmetica de tensores ni recuantizacion adicional. La model card declara que cada candidato se midio contra el padre sobre los mismos items y con ajustes identicos, y que solo se publico un hijo capaz de mantener la precision del padre. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; la atribucion de los pesos de las capas sustituidas se recoge en el fichero `NOTICE` del repositorio.
+Los pesos de cada capa sustituida son copias sin modificar de checkpoints con licencia MIT de la misma arquitectura, con atribucion recogida en el fichero `NOTICE`. El formato mantiene los expertos enrutados en MXFP4 (4,25 bits) y las capas densas en FP8. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esos datos figuran como no disponibles. La innovacion destacable es el propio proceso de evolucion por capas con validacion contra el padre en los mismos items y condiciones, ademas del modo de razonamiento eficiente que reduce un 26 % los tokens de salida manteniendo la precision.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de nivel graduado, con modo de pensamiento (thinking) y chain-of-thought controlable mediante el parametro `reasoning_effort`.
-- Razonamiento matematico, cientifico y STEM, con resultados declarados en GPQA Diamond.
-- Razonamiento juridico, incluyendo preguntas de opcion multiple (LEXam) y preguntas abiertas evaluadas por juez (LEXam-hard).
-- Capacidades multimodales de image-text-to-text: procesamiento conjunto de imagenes y texto para razonamiento visual, con resultados declarados en MMMU-Pro.
-- Soporte de tool calling y function calling segun los tags del modelo (`openai-compatible`, `endpoints_compatible`).
-- Capacidades de agente y razonamiento multi-paso derivadas de su modo de pensamiento y contexto de 65K tokens.
-- Multilingue: ingles, coreano y chino, con soporte adicional declarado como multilingue.
-- Razonamiento eficiente: la model card declara la precision del padre con aproximadamente un 26 % menos de tokens de salida.
+- Generacion de texto y razonamiento de nivel avanzado con modo de pensamiento explicito (etiquetas think) y cadena de razonamiento.
+- Razonamiento cientifico y de posgrado (GPQA Diamond), matematicas y STEM.
+- Razonamiento juridico: preguntas de opcion multiple (LEXam) y preguntas abiertas (LEXam-hard).
+- Vision-language: entrada image-text-to-text con razonamiento multimodal (MMMU-Pro).
+- Capacidades multilingues en ingles, coreano y chino.
+- Razonamiento eficiente: misma precision que el padre con aproximadamente un 26 % menos de tokens de salida.
+- Compatibilidad con vLLM y endpoints OpenAI-compatible, orientado a despliegue en H200.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte explicito de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Razonamiento cientifico asistido: el modelo puede resolver preguntas de nivel posgrado en fisica, quimica y biologia con cadenas de pensamiento largas, apoyandose en su contexto de 65.536 tokens y en el modo `reasoning_effort` para ajustar la profundidad del razonamiento.
-- Analisis juridico documental: con resultados declarados en LEXam y LEXam-hard, es adecuado para responder preguntas de opcion multiple sobre normativa y para redactar respuestas abiertas a cuestiones juridicas que luego revisa un profesional humano.
-- Razonamiento sobre documentos e imagenes tecnicas: al ser un modelo image-text-to-text, permite interpretar diagramas, graficos y figuras junto con texto, util en ingenieria, medicina o analisis financiero.
-- Generacion y revision de codigo en pipelines: su soporte de tool calling y su compatibilidad con API estilo OpenAI permiten integrarlo en flujos de CI/CD para revision automatizada, generacion de parches y explicacion de errores.
-- Agentes autonomos multi-paso: la combinacion de contexto largo, modo de pensamiento y function calling lo hace apto para orquestar tareas que requieren varias llamadas a herramientas y razonamiento encadenado.
-- Atencion al cliente especializada multilingue: puede gestionar conversaciones multi-turno en ingles, coreano y chino con contexto largo, manteniendo coherencia en hilos extensos.
-- Evaluacion y benchmarking interno: util como modelo de referencia para comparar tecnicas de razonamiento eficiente, dado que su propuesta se basa en reducir tokens de salida manteniendo precision.
+- Razonamiento cientifico asistido: el modelo puede resolver preguntas de nivel de posgrado en fisica, quimica y biologia (GPQA Diamond 92,93 en muestra unica con 65.536 tokens de contexto), adecuado para herramientas de apoyo a investigadores que necesitan justificar cadenas de razonamiento largas.
+- Analisis juridico y preparacion de examenes: con 71,84 en LEXam (opcion multiple) y 45,28 en LEXam-hard (preguntas abiertas), sirve para sistemas de formacion juridica y borradores de dictamenes que requieren razonamiento estructurado sobre normativa.
+- Razonamiento sobre documentos e imagenes: al ser image-text-to-text, permite responder preguntas sobre diagramas, tablas y figuras cientificas, util en revision de literatura y analisis de informes tecnicos escaneados.
+- Generacion de codigo y matematicas en pipelines: el modo de pensamiento con 26 % menos tokens de salida reduce el coste por peticion en tareas de resolucion de problemas y verificacion, integrable via endpoint OpenAI-compatible o vLLM.
+- Atencion multilingue en ingles, coreano y chino: adecuado para plataformas de soporte y documentacion en esos mercados, con conversaciones multi-turno dentro de la ventana de 65.536 tokens.
+- Evaluacion y benchmarking interno: su condicion de modelo derivado con validacion contra el padre lo hace util como referencia en laboratorios que comparan estrategias de evolucion de capas y eficiencia de razonamiento.
+- Despliegue en infraestructura de altas prestaciones: pensado para GPU H200 con vLLM, apropiado para servicios de inferencia que requieren razonamiento multimodal con latencia controlada.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente):
+Datos declarados por el autor del modelo (no verificados de forma independiente):
 
 | Benchmark | Resultado | Configuracion |
 |---|---|---|
-| GPQA Diamond | 92,93 (accuracy) | Muestra unica, temperatura 1.0, `reasoning_effort` 100, contexto de 65.536 tokens |
-| LEXam (MCQ, 4 opciones) | 71,84 (accuracy) | Voto mayoritario, 4 a 8 muestras |
+| GPQA Diamond (198) | 92,93 (accuracy) | Muestra unica, temperatura 1.0, reasoning_effort 100, contexto 65.536 |
+| MMMU-Pro (estandar, 4 opciones, 1.730) | 86,71 (accuracy) | Muestra unica, prompt oficial de cadena de razonamiento, temperatura 1.0, contexto 65.536 |
+| MMMU-Pro (estandar, 10 opciones) | 80,52 (accuracy) | Muestra unica |
+| LEXam (opcion multiple, 4 opciones) | 71,84 (accuracy) | Voto mayoritario, 4 a 8 muestras |
 | LEXam-hard (preguntas abiertas) | 45,28 (judge score) | Muestra unica, juez DeepSeek-R1-0528 |
-| MMMU-Pro (standard, 4 opciones) | 86,71 (accuracy) | Muestra unica, prompt CoT oficial, temperatura 1.0, `reasoning_effort` 100, contexto de 65.536 tokens |
-| MMMU-Pro (standard, 10 opciones) | 80,52 (accuracy) | Muestra unica |
-
-La model card afirma que el modelo ocupa el primer puesto en MMMU-Pro (86,71) y en LEXam (71,84) segun los datos del autor. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar de texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 510,3 GB en formato MXFP4/FP8; se requiere un nodo multi-GPU con al menos ese volumen de memoria agregada para cargar los pesos completos.
-- GPU recomendadas: el tag del modelo menciona H200; por el tamano, se necesitan configuraciones multi-GPU de clase H200, H100 o A100 de 80 GB.
-- No cabe en GPU de consumo (RTX 4090, 24 GB) ni en configuraciones de una sola GPU de gama alta.
-- Opciones de despliegue: vLLM (soporte declarado), endpoints compatibles con la API de OpenAI y la libreria transformers.
-- Latencia y throughput: no disponibles en la informacion proporcionada; la model card indica una reduccion de aproximadamente el 26 % en tokens de salida frente al padre, lo que reduce coste y latencia en tareas de razonamiento.
+- VRAM estimada para inferencia: con 763B parametros totales y expertos en MXFP4 (4,25 bits) mas capas densas FP8, el peso completo ronda los 400-450 GB en el formato publicado; el repo ocupa 510,3 GB. No cabe en una GPU consumer.
+- GPU recomendadas: el autor orienta el despliegue a NVIDIA H200; para servir el modelo completo se requiere un nodo multi-GPU de alta capacidad (varias H200 o A100 de 80 GB).
+- Cabe en consumer GPU: no. Ni siquiera en RTX 4090 (24 GB) con cuantizaciones agresivas, dado el tamano del modelo.
+- Opciones de despliegue: vLLM y endpoint OpenAI-compatible (segun los tags y la model card); transformers como libreria base. Soporte de llama.cpp u Ollama: no disponible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. La reduccion del 26 % en tokens de salida frente al padre implica menor coste por respuesta a igual precision.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Multimodal | Notas |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Darwin-760B-RSI | 763B (MoE) | 65.536 | MIT | Si (image-text-to-text) | Evolucion de capas sobre DeepSeek-V4.1-Flash; GPQA Diamond 92,93; MMMU-Pro 86,71 |
-| DeepSeek-V4.1-Flash-1017 (padre) | 763B (MoE) | no disponible | MIT | no disponible | Modelo base del que se heredan 33 de 40 capas |
-| Darwin-180B-RSI (hermano) | 180B (segun nombre) | no disponible | no disponible | no disponible | Miembro de la misma familia Darwin, de menor tamano |
+| Darwin-760B-RSI | 763B (MoE, 384 expertos) | 65.536 | GPQA Diamond 92,93; MMMU-Pro 86,71; LEXam 71,84 | MIT | Hugging Face |
+| DeepSeek-V4.1-Flash-1017 (padre) | 763B (MoE) | no disponible | Precision de referencia del padre; Darwin declara igualarla con 26 % menos tokens | MIT | Hugging Face |
+| Darwin-180B-RSI (hermano) | 180B (MoE) | no disponible | no disponible | MIT | Hugging Face |
 
-No se dispone en la informacion proporcionada de datos de benchmarks de los modelos comparados, por lo que la comparacion de rendimiento se limita a los resultados declarados por el autor para Darwin-760B-RSI.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparacion cuantitativa queda limitada a los resultados declarados por el autor.
 
 ## Limitaciones y advertencias
 
-- Todos los resultados de benchmarks son declarados por el autor y estan marcados como no verificados (`verified: false`); deben tomarse con cautela hasta que exista replicacion independiente.
-- No se especifican los sesgos conocidos del modelo ni la composicion del dataset de entrenamiento, lo que dificulta evaluar riesgos de sesgo.
-- Riesgo de alucinacion inherente a los modelos de razonamiento generativo; el modo de pensamiento largo no garantiza correccion factual.
-- La longitud de contexto documentada es de 65.536 tokens; no se indica soporte para ventanas mayores.
-- El soporte linguistico declarado se limita a ingles, coreano, chino y una etiqueta generica "multilingue"; el rendimiento en castellano no esta documentado.
-- La licencia MIT permite uso comercial, pero la atribucion de los pesos de las capas sustituidas se recoge en el fichero `NOTICE`, que debe revisarse antes de redistribuir.
-- El despliegue requiere infraestructura multi-GPU de clase centro de datos (mas de 500 GB de pesos), lo que limita su uso a entornos con recursos elevados.
-- No se dispone de informacion sobre latencia, throughput ni requisitos exactos de VRAM por configuracion de cuantizacion.
+- Resultados no verificados: todas las metricas son declaradas por el autor (`verified: false`) y no han sido reproducidas de forma independiente.
+- Riesgo de alucinacion: inherente a los modelos de razonamiento generativo; las respuestas largas con cadena de pensamiento pueden contener justificaciones plausibles pero incorrectas.
+- Sesgos conocidos: no documentados en la informacion proporcionada; al derivar de un modelo padre, hereda los sesgos de este.
+- Limitaciones de idioma: cobertura declarada de ingles, coreano y chino; el rendimiento en castellano no esta evaluado ni garantizado.
+- Datos de entrenamiento no disponibles: no se especifican tokens, composicion del dataset ni proceso de alineacion (RLHF/DPO), lo que dificulta auditar el comportamiento.
+- Requisitos de infraestructura elevados: 763B parametros exigen hardware de centro de datos (H200/multi-GPU); no es viable en entornos de consumo.
+- Licencia MIT: permite uso comercial, pero la atribucion de las capas sustituidas debe respetarse segun el fichero `NOTICE` del repositorio.
+- Contexto declarado de 65.536 tokens en evaluacion; no se confirma si el modelo soporta ventanas mayores en produccion.
 
 ## Enlaces
 
@@ -100,9 +96,9 @@ No se dispone en la informacion proporcionada de datos de benchmarks de los mode
 - Modelo padre (DeepSeek-V4.1-Flash-1017): https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
 - Modelo hermano (Darwin-180B-RSI): https://huggingface.co/FINAL-Bench/Darwin-180B-RSI
 - Coleccion Darwin Family: https://huggingface.co/collections/FINAL-Bench/darwin-family
-- Paper (arXiv 2605.14386): https://huggingface.co/papers/2605.14386
-- Sitio del autor (VIDRAFT): https://vidraft.net
+- Paper (arXiv 2605.14386, Darwin Family): https://huggingface.co/papers/2605.14386
 - Dataset GPQA: https://huggingface.co/datasets/Idavidrein/gpqa
 - Dataset MMMU-Pro: https://huggingface.co/datasets/MMMU/MMMU_Pro
 - Dataset LEXam: https://huggingface.co/datasets/LEXam-Benchmark/LEXam
 - Dataset LEXam-hard: https://huggingface.co/datasets/joelniklaus/LEXam-hard
+- Sitio del autor: https://vidraft.net

@@ -75,5 +75,11 @@
       "value": 58.51
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "MSN | Personalised News, Top Headlines, Live Updates and more",
+      "url": "https://www.msn.com/en-GB/",
+      "snippet": "Discover top stories, weather, sports, entertainment, lifestyle, and more, curated from leading UK and global news sources on MSN."
+    }
+  ]
 }

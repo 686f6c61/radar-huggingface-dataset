@@ -2,104 +2,105 @@
 
 ## Resumen
 
-TranNhiem-DeepCompression-Qwen3.6-35B-A3B es una version comprimida del modelo vision-lenguaje Qwen3.6-35B-A3B de Alibaba Qwen, publicada por el usuario trannhiem en Hugging Face. Aplica una tecnica propia denominada Collaborative Deep Compression (CDC), que combina poda de expertos enrutados (expert pruning) y cuantizacion de bajo numero de bits (NVFP4, 4 bits en pesos y activaciones) sobre los expertos del bloque MoE, manteniendo atencion, experto compartido, router y torre de vision en bf16. El resultado reduce el tamano en disco de 67 GB a 22 GB y el peso en VRAM de 65,5 GiB a 21,4 GiB, conservando segun el autor el 99,8 % del rendimiento medio original.
+TranNhiem-DeepCompression-Qwen3.6-35B-A3B es una versión comprimida del modelo multimodal de mezcla de expertos Qwen3.6-35B-A3B, publicada por el desarrollador independiente trannhiem. Aplica la técnica Collaborative Deep Compression (CDC) en dos etapas: poda de expertos enrutados y cuantización NVFP4 de los expertos restantes, manteniendo atención, experto compartido, router y torre de visión en bf16. El resultado reduce el tamaño en disco de 67 GB a 22 GB y el peso en memoria de GPU de 65,5 GiB a 21,4 GiB.
 
-El modelo base es un MoE multimodal (texto, imagen y video) con 40 capas de decoder, atencion hibrida (lineal y completa), enrutamiento top-8 mas un experto compartido y tamano intermedio de experto de 512. Tras la compresion, cada capa conserva 240 de sus 256 expertos enrutados. Los pesos en safetensors suman 17.993.110.896 parametros tras la poda, frente a los 35B nominales del modelo original.
+El modelo conserva el 99,8% del rendimiento del original de media (al menos el 98,9% en cada uno de los ocho benchmarks evaluados), lo que lo hace relevante para despliegues en producción donde la memoria y el throughput son críticos. La arquitectura subyacente es un MoE de 40 capas con atención híbrida (lineal y completa), enrutamiento top-8 más un experto compartido y tamaño intermedio de experto de 512.
 
-La relevancia de esta ficha es doble: por un lado, documenta una receta de compresion agresiva sin reentrenamiento que preserva capacidades multimodales; por otro, advierte de una dependencia fuerte del hardware, ya que NVFP4 requiere GPUs NVIDIA Blackwell (RTX PRO 6000 Blackwell, DGX Spark GB10, RTX 50-series) y vLLM >= 0.30.1 para aprovechar los kernels nativos. En GPUs anteriores (Hopper, Ada, Ampere) no hay tensor cores FP4 y el modelo cae a una ruta mas lenta solo de pesos.
+La compresión está pensada para GPUs Blackwell de NVIDIA, ya que NVFP4 es el formato nativo de 4 bits de esa generación. Se sirve con vLLM ≥ 0,30,1 y todas las mediciones de la model card se realizaron en GB200. Existe una versión v2 que elimina la poda de expertos y pierde menos precisión a cambio de 2 GB adicionales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE transformer multimodal (Qwen3_5MoeForConditionalGeneration), 40 capas decoder, atencion hibrida lineal + completa, top-8 routing + experto compartido |
-| Parametros totales | 17.993.110.896 (tras poda, segun safetensors); modelo base nominal 35B-A3B |
-| Parametros activos | 3B (A3B en el nombre del modelo base); no se detalla el recuento activo tras la poda |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 W4A4 en expertos enrutados; bf16 en atencion, experto compartido, router y torre de vision; fallback weight-only en vLLM antiguo |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE con 40 capas de decodificación, atención híbrida (lineal + completa), top-8 routing más experto compartido, tamaño intermedio de experto 512 |
+| Parámetros totales | 17.993.110.896 (según safetensors) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | NVFP4 W4A4 en expertos enrutados; bf16 en atención, experto compartido, router y torre de visión |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 22,8 GB) |
+| Formato de pesos | Safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.6-35B-A3B es un MoE multimodal con 40 capas de decoder que combina atencion lineal y atencion completa, enrutamiento top-8 sobre expertos enrutados mas un experto compartido, y un tamano intermedio de experto de 512. Acepta entradas de texto, imagen y video. Sobre esa arquitectura, la version comprimida aplica dos pilares del pipeline CDC: poda de expertos y cuantizacion.
+El modelo base es Qwen3.6-35B-A3B, un MoE multimodal (`Qwen3_5MoeForConditionalGeneration`) que acepta entrada de texto, imagen y vídeo. Consta de 40 capas de decodificación con atención híbrida (lineal y completa), enrutamiento top-8 sobre 256 expertos enrutados más un experto compartido, y tamaño intermedio de experto de 512. La compresión aplicada aquí no reentrena el modelo.
 
-La poda (pilar A) puntua cada experto enrutado por su contribucion cuando se usa, calculada como el peso del router multiplicado por el tamano de su salida, promediado sobre los tokens enrutados a el. Las puntuaciones se obtienen con 256 conversaciones de texto mas 256 conversaciones de imagen, multi-imagen y video. Se eliminan los 16 expertos con menor puntuacion de cada capa, sin reentrenamiento, conservando los 240 restantes que acumulan el 95 % del peso de enrutamiento. La cuantizacion (pilar C) convierte los expertos enrutados restantes a NVFP4 (4 bits en pesos y activaciones) mediante NVIDIA ModelOpt, mientras que atencion, experto compartido, router y torre de vision permanecen en bf16. El pilar B (clustering de pesos con codebook) no se aplico porque requiere un kernel de matriz con tabla de busqueda que vLLM no incluye, lo que impediria servirlo a velocidad. No se menciona en la informacion disponible el uso de RLHF, DPO ni el volumen de tokens de entrenamiento del modelo base.
+La etapa de poda (pilar A) puntúa cada experto enrutado por su contribución cuando se usa: peso del router multiplicado por el tamaño de su salida, promediado sobre los tokens enrutados a él. Las puntuaciones se obtienen de 256 conversaciones de texto más 256 conversaciones de imagen, multi-imagen y vídeo. Se eliminan los 16 expertos de menor puntuación por capa, sin reentrenamiento, y los expertos conservados acumulan el 95% del peso de enrutamiento. La etapa de cuantización (pilar C) convierte los expertos enrutados restantes a NVFP4 (4 bits en pesos y activaciones) mediante NVIDIA ModelOpt. La agrupación por clustering (pilar B) no se aplicó porque requiere un kernel de tabla de búsqueda que vLLM no incluye.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno, heredados del modelo base Qwen3.6-35B-A3B.
-- Comprension de imagen y video (pipeline image-text-to-text), incluyendo conversaciones multi-imagen.
-- Capacidades de OCR y lectura de documentos, evidenciadas por el benchmark OCRBench.
-- Razonamiento sobre graficos y diagramas (ChartQA, AI2D).
-- Comprension visual general y de conocimiento multimodal (MMBench, MMMU, MMStar).
-- Comprension de video (MVBench).
-- Conocimiento general y razonamiento textual (MMLU).
-- Servicio eficiente con vLLM mediante kernel nativo NVFP4 MoE.
-- No se detalla en la informacion disponible soporte explicito de tool calling, function calling, modo thinking ni agentes multi-paso, aunque el modelo base Qwen3.6 probablemente los herede; conviene verificar en la model card del modelo original.
+- Generación de texto y razonamiento conversacional multi-turno.
+- Comprensión de imagen y multi-imagen (pipeline image-text-to-text).
+- Comprensión de vídeo (el benchmark MVBench se incluye en la evaluación).
+- OCR y lectura de documentos (evaluado en OCRBench).
+- Razonamiento visual y matemático sobre gráficos (ChartQA, AI2D, MMMU).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un VLM multimodal en GPUs Blackwell de gama workstation: al ocupar 21,4 GiB de VRAM en lugar de 65,5 GiB, permite servir un modelo de 35B nominales en una RTX PRO 6000 Blackwell o DGX Spark GB10, algo inviable con el modelo bf16.
-- Procesamiento de documentos con OCR y graficos: el modelo mantiene el 99,7 % en OCRBench y el 99,6 % en ChartQA respecto al original, por lo que sirve para extraer texto y datos de facturas, informes o tablas escaneadas sin perder precision apreciable.
-- Analisis de video a escala: conserva el 100,4 % en MVBench, lo que lo hace adecuado para pipelines de moderacion de contenido o resumen de video donde el coste por frame es critico.
-- Asistente multimodal conversacional: soporta conversaciones multi-turno con imagenes y texto, util para atencion al cliente que adjunta capturas o documentos.
-- Inferencia por lotes de alta concurrencia: el autor reporta un +35 % de throughput en modo batched y un +49 % de capacidad de KV-cache, lo que reduce el coste por peticion en servicios con muchos usuarios simultaneos.
-- Prototipado e investigacion en entornos con VRAM limitada: al reducir el peso a un tercio, permite experimentar con un MoE multimodal de 35B en estaciones de trabajo Blackwell sin cluster multi-GPU.
-- Evaluacion comparativa de tecnicas de compresion: sirve como referencia reproducible para estudiar el impacto de la poda de expertos y NVFP4 en tareas multimodales, dado que el autor publica los deltas por benchmark.
+- Análisis de documentos con OCR: el modelo mantiene el 99,7% del rendimiento en OCRBench (90,63 frente a 90,90 del original), por lo que puede extraer texto de facturas, formularios y escaneos con una calidad prácticamente idéntica al modelo completo ocupando un tercio de la memoria.
+- Comprensión de gráficos e informes: con ChartQA al 99,6% de retención (88,17 frente a 88,52), es adecuado para pipelines que extraen tendencias y valores de gráficos de barras, líneas y sectores en dashboards automatizados.
+- Descripción y moderación de vídeo: MVBench se mantiene en el 100,4% (74,85 frente a 74,54), lo que permite clasificar y resumir clips en servicios de contenido sin degradar la calidad respecto al modelo base.
+- Asistente visual para atención al cliente: la retención del 99,7% en MMBench (91,18 frente a 91,43) respalda conversaciones donde el usuario adjunta capturas de pantalla o fotos de productos y espera respuestas contextuales.
+- Despliegue en estaciones de trabajo Blackwell: al ocupar 21,4 GiB de VRAM, cabe en una RTX PRO 6000 Blackwell o en una DGX Spark (GB10), lo que permite servir un VLM de 35B en hardware de escritorio profesional con el kernel NVFP4 nativo de vLLM.
+- Serving de alto throughput: la model card reporta un 35% más de throughput en lotes y un 49% más de capacidad de caché KV, útil para APIs internas que atienden muchas peticiones concurrentes con presupuesto de memoria limitado.
+- Evaluación de razonamiento multimodal en investigación: la retención del 98,9% en MMMU (65,96 frente a 66,67) permite usar esta versión comprimida en experimentos de benchmark sin perder fidelidad estadística respecto al modelo completo.
 
 ## Benchmarks y rendimiento
 
-Resultados de accuracy (%) medidos en el mismo stack de servicio (thinking desactivado, media de 3 semillas de calibracion de poda):
+Resultados de precisión (%) medidos en el mismo stack de serving. La fila de este modelo es la puntuación original más el cambio medio pareado sobre 3 semillas de calibración de poda.
 
-| Benchmark | Modelo original bf16 | Este modelo | Rendimiento retenido |
+| Benchmark | Original bf16 | Este modelo | Rendimiento retenido |
 |---|---|---|---|
-| MMLU | 82,15 | 81,66 | 99,4 % |
-| AI2D | 88,12 | 87,92 | 99,8 % |
-| ChartQA | 88,52 | 88,17 | 99,6 % |
-| MMBench | 91,43 | 91,18 | 99,7 % |
-| MMMU | 66,67 | 65,96 | 98,9 % |
-| MMStar | 67,40 | 67,98 | 100,9 % |
-| OCRBench | 90,90 | 90,63 | 99,7 % |
-| MVBench (video) | 74,54 | 74,85 | 100,4 % |
+| MMLU | 82,15 | 81,66 | 99,4% |
+| AI2D | 88,12 | 87,92 | 99,8% |
+| ChartQA | 88,52 | 88,17 | 99,6% |
+| MMBench | 91,43 | 91,18 | 99,7% |
+| MMMU | 66,67 | 65,96 | 98,9% |
+| MMStar | 67,40 | 67,98 | 100,9% |
+| OCRBench | 90,90 | 90,63 | 99,7% |
+| MVBench (vídeo) | 74,54 | 74,85 | 100,4% |
 
-Deltas detallados frente al original (puntos porcentuales, comparacion pareada item a item, media ± desviacion estandar sobre 3 semillas): MMLU −0,49 ± 0,19; AI2D −0,20 ± 0,18; ChartQA −0,35 ± 0,40; MMBench −0,25 ± 0,22; MMMU −0,71 ± 0,77; MMStar +0,0 (dato truncado en la informacion disponible). Los valores por encima del 100 % se interpretan como ruido de evaluacion, no como mejora real. El autor reporta ademas +35 % de throughput en modo batched y +49 % de capacidad de KV-cache frente al modelo bf16, medidos en GB200.
+Métricas de eficiencia reportadas en la model card: reducción de tamaño del 67% (67 GB a 22 GB), +35% de throughput en lotes y +49% de capacidad de caché KV. La versión v2, sin poda de expertos, pierde −0,89 / −0,65 puntos porcentuales (greedy / sampled) frente a bf16 en una evaluación de 28 benchmarks, frente a −1,35 / −1,40 de esta versión, al mismo speed y con +2 GB.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 21,4 GiB de pesos en GPU (frente a 65,5 GiB del bf16); hay que sumar la KV-cache, cuya capacidad aumenta un 49 % respecto al original.
-- GPU recomendadas: NVIDIA Blackwell exclusivamente para aprovechar W4A4: GB200 (medido por el autor), RTX PRO 6000 Blackwell, DGX Spark (GB10) y GeForce RTX 50-series. En Hopper (H100), Ada (RTX 4090) y Ampere (A100) no hay tensor cores FP4.
-- Cabe en GPU consumer: si, en RTX 50-series Blackwell, aunque el autor advierte que los kernels FP4 de workstation/consumer difieren de los de B200/GB200 y su velocidad no fue probada.
-- Opciones de despliegue: vLLM >= 0.30.1 con kernel nativo NVFP4 MoE; con versiones anteriores de vLLM los expertos caen a una ruta weight-only mas lenta. No se mencionan llama.cpp, Ollama ni TGI como soportados.
-- Latencia y throughput: +35 % de throughput batched y +49 % de KV-cache medidos en GB200; no se publican cifras absolutas de latencia ni tokens por segundo.
+- VRAM estimada para inferencia: 21,4 GiB de pesos en memoria de GPU (frente a 65,5 GiB del bf16 original).
+- GPU recomendadas: NVIDIA Blackwell con soporte nativo de NVFP4, es decir, RTX PRO 6000 Blackwell, DGX Spark (GB10) y GeForce RTX 50-series. Las mediciones se realizaron en GB200.
+- GPUs pre-Blackwell (Hopper, Ada, Ampere) no tienen tensor cores FP4, por lo que no pueden ejecutar el camino W4A4.
+- Cabe en GPU de consumo Blackwell (RTX 50-series) siempre que la VRAM total supere los 21,4 GiB de pesos más el espacio para caché KV y activaciones.
+- Opciones de despliegue: vLLM ≥ 0,30,1 con el kernel MoE NVFP4 nativo. Con versiones anteriores de vLLM los expertos caen a un camino más lento de solo pesos (medido por el autor).
+- Latencia y throughput: no se publican valores absolutos de latencia; solo los incrementos relativos del +35% en throughput por lotes y +49% en capacidad de caché KV.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TranNhiem-DeepCompression-Qwen3.6-35B-A3B | 17,99B (tras poda), 3B activos nominales | no disponible | Apache 2.0 | Hugging Face, vLLM >= 0.30.1 | NVFP4 solo en Blackwell; 22 GB en disco |
-| Qwen/Qwen3.6-35B-A3B (original) | 35B nominales, 3B activos | no disponible | Apache 2.0 | Hugging Face | bf16, 67 GB en disco, 65,5 GiB en VRAM; sin dependencia de FP4 |
-| TranNhiem-DeepCompression-Gemma4-26B-A4B-it | no disponible | no disponible | no disponible | Hugging Face | Release hermano del mismo autor, misma receta CDC sobre Gemma-4-26B |
-
-No se dispone de datos de benchmarks de terceros para una comparativa mas amplia con modelos de la misma categoria en la informacion proporcionada.
+| TranNhiem-DeepCompression-Qwen3.6-35B-A3B (este) | 17,99B (240/256 expertos) | No disponible | 99,8% del original de media | Apache 2.0 | Hugging Face, vLLM ≥ 0,30,1 |
+| Qwen3.6-35B-A3B (base) | No disponible | No disponible | Referencia bf16 | Apache 2.0 | Hugging Face |
+| TranNhiem-DeepCompression-Qwen3.6-35B-A3B-v2 | No disponible (256 expertos) | No disponible | −0,89 / −0,65 pp vs bf16 en 28 benchmarks | Apache 2.0 | Hugging Face |
+| TranNhiem-DeepCompression-Gemma4-26B-A4B-it | No disponible | No disponible | No disponible | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta de hardware: NVFP4 solo se ejecuta de forma nativa en GPUs NVIDIA Blackwell; en Hopper, Ada o Ampere el modelo funciona por una ruta weight-only mas lenta, lo que anula buena parte de la ventaja de rendimiento.
-- Requiere vLLM >= 0.30.1; versiones anteriores degradan el rendimiento de forma medible.
-- La poda elimina 16 expertos por capa sin reentrenamiento: aunque la perdida media es del 0,2 %, MMMU es el benchmark mas afectado (−0,71 puntos) y podria haber degradacion mayor en dominios poco representados en el conjunto de calibracion (256 conversaciones de texto y 256 multimodales).
-- Riesgo de alucinacion inherente al modelo base Qwen3.6-35B-A3B; la compresion no lo mitiga y podria acentuarlo en tareas de razonamiento visual complejo.
-- Idiomas soportados no documentados en la model card; no se puede garantizar cobertura multilingue mas alla de la del modelo base.
-- Longitud de contexto no especificada en la informacion disponible.
-- El paper asociado ("Collaborative Deep Compression for Foundation Models") figura como "link coming soon", por lo que no hay documentacion metodologica completa publicada.
-- Aunque la licencia es Apache 2.0 (heredada del modelo base), conviene revisar los terminos del modelo Qwen original para uso comercial.
-- El autor advierte que las cifras se midieron en GB200 y que el rendimiento en GPUs Blackwell de consumo no fue verificado.
+- Requiere GPU Blackwell para el camino NVFP4 W4A4; en Hopper, Ada o Ampere no hay tensor cores FP4 y el rendimiento se degrada.
+- Con vLLM anterior a 0,30,1 los expertos usan un camino de solo pesos más lento, lo que invalida las cifras de throughput de la model card.
+- La poda elimina 16 de 256 expertos por capa sin reentrenamiento; aunque retiene el 95% del peso de enrutamiento, puede afectar a dominios poco representados en las 512 conversaciones de calibración.
+- Los benchmarks de la model card se midieron en GB200; el autor advierte que las GPU Blackwell de estación de trabajo y consumo usan kernels FP4 distintos y su velocidad no se ha probado.
+- Riesgo de alucinación: no cuantificado en la información disponible; aplican los riesgos habituales de un VLM en tareas de OCR y razonamiento visual.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Limitaciones de contexto e idioma: no disponibles en la información proporcionada.
+- Licencia Apache 2.0, que permite uso comercial; el enlace de licencia apunta al del modelo base Qwen3.6-35B-A3B.
+- La versión v2 corrige parte de la pérdida de precisión (−0,89 / −0,65 pp frente a −1,35 / −1,40 de esta versión) con +2 GB de peso; esta v1 se mantiene solo por reproducibilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/trannhiem/TranNhiem-DeepCompression-Qwen3.6-35B-A3B
+- Versión v2: https://huggingface.co/trannhiem/TranNhiem-DeepCompression-Qwen3.6-35B-A3B-v2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/main/LICENSE
-- Release hermano (Gemma-4-26B): https://huggingface.co/trannhiem/TranNhiem-DeepCompression-Gemma4-26B-A4B-it
-- Paper "Collaborative Deep Compression for Foundation Models": pendiente de publicacion segun la model card (enlace no disponible)
+- Release hermano (Gemma4-26B-A4B-it): https://huggingface.co/trannhiem/TranNhiem-DeepCompression-Gemma4-26B-A4B-it
+- Paper "Collaborative Deep Compression for Foundation Models": enlace pendiente de publicación según la model card

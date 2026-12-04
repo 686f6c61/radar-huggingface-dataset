@@ -1,104 +1,89 @@
 # pranil00/ONIX-DeepSeek-R1-Distill-Qwen-7B-GGUF
 
 ## Resumen
-ONIX-DeepSeek-R1-Distill-Qwen-7B-GGUF es una cuantizacion en formato GGUF del modelo deepseek-ai/DeepSeek-R1-Distill-Qwen-7B, publicada por el usuario pranil00 bajo la etiqueta de la comunidad ONIX. El artefacto aplica una cuantizacion Q5_K_M (5,5 bits por peso) que reduce el tamano de los pesos de 14,89 GB en FP16 a 5,12 GB, lo que permite ejecutar un modelo de 7.615 millones de parametros en hardware de consumo como Apple Silicon con 16 GB de memoria unificada o GPUs NVIDIA de gama media.
 
-El modelo base es un destilado de DeepSeek-R1 sobre la arquitectura Qwen2.5-7B, disenado para razonamiento con cadenas de pensamiento explicitas. Esta version cuantizada mantiene la licencia Apache 2.0 del original y se distribuye junto con el runner run-any-model, una herramienta de optimizacion adaptativa al dispositivo que genera perfiles de ejecucion para Metal, CUDA y CPU.
+ONIX-DeepSeek-R1-Distill-Qwen-7B-GGUF es una cuantizacion en formato GGUF, concreta­mente en Q5_K_M, del modelo DeepSeek-R1-Distill-Qwen-7B publicado por DeepSeek. El autor de la conversion es el usuario pranil00 bajo la etiqueta "ONIX Community", que declara haber realizado la conversion de tensores con llama.cpp sobre hardware Apple Silicon (Metal). No se trata por tanto de un modelo entrenado desde cero, sino de una redistribucion empaquetada de los pesos originales en un formato optimizado para inferencia local.
 
-Su relevancia practica reside en que acerca un modelo de razonamiento de 7B a equipos sin GPU dedicada de gran capacidad, manteniendo segun el autor un 97,5% de la fidelidad cognitiva del modelo original. No obstante, se trata de un artefacto de cuantizacion de terceros sin benchmarks independientes publicados.
+El modelo base es un transformer denso de aproximadamente 7.615 millones de parametros, destilado por DeepSeek a partir de su familia Razonadora R1 y construido sobre la arquitectura Qwen-2.5 de 7B. Su proposito es ofrecer razonamiento paso a paso (cadena de pensamiento) y generacion de codigo y matematicas en un tamano que quepa en GPU de consumo, con la ventaja anadida de la cuantizacion Q5_K_M que reduce el peso de los pesos a unos 5,07 GB.
+
+La relevancia de esta ficha radica en que permite ejecutar un modelo de razonamiento de 7B en equipos modestos mediante Ollama o llama.cpp, manteniendo la licencia Apache 2.0 del modelo original. Conviene senalar que la model card es extremadamente escueta y no aporta informacion sobre datos de entrenamiento, contexto o idiomas, por lo que muchos campos de esta ficha quedan marcados como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia DeepSeek-R1-Distill sobre Qwen2.5) |
-| Parametros totales | 7.615.483.904 (7,62 B) |
+| Arquitectura | Transformer denso (derivado de Qwen-2.5 7B, destilado de DeepSeek-R1) |
+| Parametros totales | 7.615.616.512 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (perfil optimo declarado); 4.096 en CPU |
-| Tipos de cuantizacion | Q5_K_M (5,5 bits por peso); unico archivo publicado |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen-2.5 soporta 32.768 tokens nativos, ampliable, pero no confirmado en esta ficha) |
+| Tipos de cuantizacion | Q5_K_M (unico publicado en este repositorio) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
-| Tamano de pesos | 5,12 GB (5.242,8 MB) |
-| Tamano del repo | 5,5 GB |
-| Ratio de compresion | 2,91x frente a FP16 (reduccion del 65,6%) |
+| Formato de pesos | GGUF (tamano de pesos de 5,07 GB; repo de 5,4 GB) |
 
 ## Arquitectura y entrenamiento
-El modelo base DeepSeek-R1-Distill-Qwen-7B es un transformer denso decoder-only derivado de Qwen2.5-7B, ajustado mediante destilacion del modelo de razonamiento DeepSeek-R1. Emplea atencion con RoPE y esta entrenado para producir trazas de razonamiento antes de la respuesta final, siguiendo el paradigma de cadenas de pensamiento largas. No se dispone de informacion detallada sobre el numero exacto de tokens de destilacion, la composicion del dataset ni las etapas de RLHF o DPO en la informacion proporcionada.
 
-Esta publicacion concreta no entrena ningun modelo: es una conversion a GGUF con cuantizacion Q5_K_M realizada con la herramienta run-any-model. El autor declara que la aceleracion de capas alcanza 28 de 28 capas en Metal y que el buffer de KV cache se mantiene en FP16 (224 MB). No se documentan innovaciones arquitectonicas propias; la unica aportacion tecnica es el perfilado adaptativo al dispositivo del runner.
+El modelo subyacente es un transformer denso de tipo decoder-only con aproximadamente 7.615 millones de parametros, heredado de la arquitectura Qwen-2.5-7B. DeepSeek lo obtuvo mediante destilacion a partir de su modelo R1, es decir, entrenando al alumno de 7B para imitar las trayectorias de razonamiento del modelo profesor de mayor tamano. El resultado es un modelo que genera cadenas de pensamiento largas antes de emitir la respuesta final, usando etiquetas think para delimitar ese bloque de razonamiento.
+
+La model card de este repositorio no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. La unica informacion tecnica concreta que aporta el autor es el proceso de cuantizacion: conversion de tensores verificada con llama.cpp y cuantizacion realizada en Apple Silicon con Metal, dando como resultado un fichero GGUF de 5,07 GB en formato Q5_K_M. No se describen innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
-- Generacion de texto y razonamiento multi-paso con trazas de pensamiento explicitas (estilo R1).
-- Resolucion de problemas matematicos y logicos mediante cadenas de razonamiento.
+
+- Generacion de texto conversacional y de proposito general en formato chat.
+- Razonamiento paso a paso mediante cadena de pensamiento (etiquetas think), heredado de la destilacion de DeepSeek-R1.
+- Resolucion de problemas matematicos y de logica de varios pasos.
 - Generacion y explicacion de codigo en lenguajes habituales.
-- Conversacion multi-turno con contexto de hasta 8.192 tokens en GPU y Apple Silicon.
-- Ejecucion local en CPU con soporte AVX2/AVX-512.
-- Integracion con Ollama, llama.cpp, LM Studio, Jan y Text-Generation-WebUI.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponibles.
-- Idiomas soportados: no disponible.
+- Capacidad multilingue: no confirmada en la informacion disponible.
+- Soporte de tool calling / function calling: no documentado en esta ficha.
+- Soporte de agentes y razonamiento multi-paso: parcial, gracias al modo de pensamiento, aunque sin integracion de herramientas documentada.
+- Capacidades de vision o audio: no disponibles (modelo solo de texto).
 
 ## Casos de uso
-- Asistente de razonamiento local en portatiles: un desarrollador puede ejecutar el modelo en un Mac con 16 GB de memoria unificada usando el perfil Metal declarado (5,40 GB residentes) para resolver problemas de logica o matematicas sin conexion a la nube.
-- Generacion de codigo en entornos sin GPU: con 7,40 GB de RAM libre en CPU y contexto de 4.096 tokens, sirve para autocompletar funciones, explicar fragmentos y generar tests en estaciones de trabajo modestas.
-- Prototipado de agentes de razonamiento: la salida con trazas de pensamiento permite depurar el proceso de decision del modelo antes de integrarlo en un pipeline mayor.
-- Educacion y tutoria tecnica: el modelo puede desglosar problemas paso a paso, lo que encaja en escenarios de aprendizaje donde interesa ver el razonamiento y no solo la respuesta.
-- Procesamiento por lotes de documentos tecnicos: con llama.cpp y `-ngl 99` en una RTX 3060 o superior (6,62 GB de VRAM declarados), se pueden resumir y analizar informes de hasta 8.192 tokens por pasada.
-- Evaluacion comparativa de cuantizaciones: util como referencia para medir la perdida de calidad de Q5_K_M frente a FP16 en tareas de razonamiento, dado el ratio de compresion de 2,91x documentado.
-- Despliegue en entornos air-gapped: al ser un unico archivo GGUF autocontenido de 5,12 GB, se puede trasladar a maquinas aisladas y ejecutar con Ollama sin dependencias externas.
+
+- Asistente de razonamiento local en portatiles: al ocupar unos 5,07 GB en Q5_K_M, el modelo puede cargarse en equipos con 8-16 GB de RAM unificada y ejecutarse con Ollama mediante `ollama run pranil00/ONIX-DeepSeek-R1-Distill-Qwen-7B-GGUF`, ofreciendo respuestas razonadas sin conexion a la nube.
+- Tutoria de matematicas y fisica: su entrenamiento por destilacion de R1 lo hace adecuado para explicar la resolucion de problemas paso a paso, mostrando el desarrollo antes de la respuesta final.
+- Generacion de codigo en entornos de desarrollo sin GPU dedicada: integrable en editores o scripts mediante llama.cpp, con latencia aceptable en CPU para tareas de autocompletado y explicacion de fragmentos.
+- Prototipado de agentes conversacionales: sirve como motor de chat multi-turno en demos y pruebas de concepto donde no se requiere tool calling nativo.
+- Procesamiento por lotes de documentos de texto: al ser un modelo GGUF ligero, puede ejecutarse en pipelines de resumen o clasificacion de texto en servidores sin acelerador.
+- Educacion e investigacion sobre cuantizacion: util como caso de estudio para comparar la calidad de Q5_K_M frente a los pesos originales en tareas de razonamiento.
+- Despliegue en dispositivos Apple Silicon: el autor documenta la cuantizacion en Metal, por lo que es una opcion natural para Mac con chip M-series.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor unicamente aporta la matriz de telemetria de su herramienta:
 
-| Metrica | FP16 (base) | Q5_K_M (esta version) | Cambio |
-|---|---|---|---|
-| Precision en bits por parametro | 16,0 | 5,5 | -65,6% |
-| Tamano de pesos | 14,89 GB | 5,12 GB | -65,6% |
-| Buffer KV cache | 224,0 MB | 224,0 MB | Optimizado |
-| RAM residente total | 15,18 GB | 5,40 GB | -64,4% |
-| Calidad estimada | 100,0% | 97,5% | -2,5% |
-| Capas aceleradas | 0% (riesgo de fallo) | 28/28 | Optimo |
-
-La cifra de retencion de calidad del 97,5% es una estimacion del autor, no una medicion con benchmarks publicos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-| Plataforma | Memoria requerida | Contexto optimo | Estado |
-|---|---|---|---|
-| Apple Silicon (M1-M5) | 5,40 GB memoria unificada | 8.192 tokens | Metal acelerado |
-| GPU NVIDIA (RTX 30/40/50) | 6,62 GB VRAM dedicada | 8.192 tokens | CUDA acelerado |
-| PC Windows/Linux (CPU) | 7,40 GB RAM libre | 4.096 tokens | AVX2/AVX-512 |
-
-- Cabe en GPUs de consumo: RTX 3060 12 GB, RTX 4060 Ti 8 GB, RTX 4070 y superiores; en Apple Silicon desde un M1 con 16 GB.
-- Despliegue soportado: run-any-model, Ollama (mediante Modelfile), llama.cpp (`llama-cli -m ... -c 4096 -ngl 99 -cnv`), LM Studio, Jan y Text-Generation-WebUI.
-- VRAM estimada para contexto completo: aproximadamente 6,6 GB en GPU NVIDIA segun el perfil del autor; el KV cache declarado es de 224 MB en FP16.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada para inferencia: aproximadamente 5,5-6 GB para el fichero Q5_K_M de 5,07 GB mas overhead de contexto y KV cache.
+- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM (RTX 3060 Ti, RTX 4060, RTX 4070, RTX 4090, A100, H100) puede ejecutarlo con holgura; tambien funciona en CPU.
+- Cabe en GPU de consumo: si, en modelos con 8 GB o mas de VRAM, y en Mac con memoria unificada de 8 GB o superior.
+- Opciones de despliegue: Ollama (`ollama run pranil00/ONIX-DeepSeek-R1-Distill-Qwen-7B-GGUF`), llama.cpp (`llama-cli -m DeepSeek-R1-Distill-Qwen-7B-Q5_K_M.gguf`), y otros runners compatibles con GGUF como llama-cpp-python o LM Studio.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| ONIX-DeepSeek-R1-Distill-Qwen-7B-GGUF (Q5_K_M) | 7,62 B | 8.192 | GGUF 5,12 GB | Apache 2.0 | Cuantizacion de terceros, sin benchmarks publicados |
-| deepseek-ai/DeepSeek-R1-Distill-Qwen-7B (original) | 7,62 B | 32.768 (nominal en Qwen2.5) | safetensors ~15 GB | Apache 2.0 | Referencia oficial; requiere ~15 GB en FP16 |
-| Qwen2.5-7B-Instruct | 7,62 B | 32.768 | safetensors/GGUF | Apache 2.0 | Sin modo de razonamiento explicito; mas ligero en generacion |
-| DeepSeek-R1-Distill-Llama-8B | 8,03 B | 131.072 | safetensors/GGUF | MIT | Mayor contexto nominal; requiere mas memoria |
-
-El dato de contexto de 32.768 tokens para el modelo base corresponde a la arquitectura Qwen2.5 subyacente; esta ficha solo verifica los 8.192 tokens declarados en el perfil de ejecucion del autor.
+| ONIX-DeepSeek-R1-Distill-Qwen-7B-GGUF (este) | 7,6B | no disponible | GGUF Q5_K_M | Apache 2.0 | Cuantizacion comunitaria de R1-Distill-Qwen-7B |
+| deepseek-ai/DeepSeek-R1-Distill-Qwen-7B | 7,6B | no disponible en esta ficha | safetensors | Apache 2.0 | Modelo original de DeepSeek, precision completa |
+| Qwen2.5-7B-Instruct | 7,6B | 32.768 (nativo) | safetensors, GGUF | Apache 2.0 | Base arquitectonica; sin modo de razonamiento largo |
+| DeepSeek-R1-Distill-Llama-8B | 8B | no disponible | safetensors, GGUF | Licencia Llama | Variante destilada sobre Llama-3.1-8B, algo mayor |
 
 ## Limitaciones y advertencias
-- La cuantizacion Q5_K_M introduce una perdida de calidad estimada del 2,5% segun el autor; no hay evaluacion independiente que lo confirme.
-- El contexto declarado en esta publicacion (8.192 tokens) es inferior al nominal del modelo base, lo que limita tareas de contexto largo.
-- Riesgo de alucinacion inherente a los modelos de razonamiento destilados, especialmente en dominios especializados y con cadenas de pensamiento largas.
-- No hay informacion sobre sesgos; el modelo base hereda los sesgos de los datos de entrenamiento de DeepSeek-R1 y Qwen2.5.
-- Idiomas soportados no documentados; el rendimiento fuera de ingles y chino puede degradarse.
-- Artefacto publicado por un tercero (pranil00/ONIX) sin proceso de validacion visible: 0 descargas y 0 likes en el momento de la ficha.
-- La model card incluye una clausula de exencion de responsabilidad total que traslada al usuario toda la responsabilidad sobre las salidas.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base antes de uso comercial en produccion.
-- No se documenta soporte de tool calling ni de agentes multi-paso verificado.
+
+- La model card es minima: no documenta idiomas, contexto, datos de entrenamiento ni evaluaciones, lo que dificulta validar su calidad frente al modelo original.
+- Al ser una cuantizacion Q5_K_M, puede haber una ligera perdida de precision respecto a los pesos safetensors originales, especialmente en tareas de razonamiento largo.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado en un modelo destilado de 7B que tiende a generar cadenas de pensamiento extensas.
+- El modo de razonamiento con etiquetas think puede producir respuestas mas lentas y verbosas; conviene filtrar el bloque de pensamiento en produccion.
+- No hay evidencia documentada de soporte de tool calling ni de capacidades de agente con herramientas.
+- Sesgos conocidos: no documentados en esta ficha; se heredan los del modelo base y su dataset, no publicados aqui.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la licencia del modelo base DeepSeek-R1-Distill-Qwen-7B, que tambien es Apache 2.0 segun los tags.
+- Repositorio comunitario con muy pocas descargas (552) y un solo like: no hay garantia de mantenimiento ni de verificacion independiente de la conversion.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/pranil00/ONIX-DeepSeek-R1-Distill-Qwen-7B-GGUF
+
+- Repositorio Hugging Face: https://huggingface.co/pranil00/ONIX-DeepSeek-R1-Distill-Qwen-7B-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-7B
-- Repositorio del runner run-any-model: https://github.com/PranilShah-08/run-any-model
-- Organizacion ONIX en Hugging Face: https://huggingface.co/ONIX
+- Repositorio de DeepSeek-R1 (familia): https://huggingface.co/deepseek-ai/DeepSeek-R1
+- llama.cpp (motor de inferencia GGUF): https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com

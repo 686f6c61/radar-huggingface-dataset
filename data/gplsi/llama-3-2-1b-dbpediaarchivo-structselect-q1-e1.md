@@ -2,82 +2,104 @@
 
 ## Resumen
 
-El modelo `gplsi/Llama-3.2-1B-DBpediaArchivo-StructSelect-Q1-e1` es un ajuste fino (fine-tuning) del modelo base Llama 3.2 de 1B de parámetros, desarrollado por el grupo GPLSI (Grupo de Procesamiento del Lenguaje y Sistemas de Información, Universidad de Alicante). Por su nomenclatura, parece estar especializado en la tarea de selección estructurada de información a partir de archivos de DBpedia (`DBpediaArchivo-StructSelect`), probablemente orientado a identificar y extraer estructuras de datos relevantes dentro de contenido de la enciclopedia colaborativa.
+Llama-3.2-1B-DBpediaArchivo-StructSelect-Q1-e1 es un modelo de lenguaje causal especializado en la generacion de ontologias, desarrollado por el grupo GPLSI de la Universidad de Alicante. Parte del checkpoint base meta-llama/Llama-3.2-1B, al que se le aplico una epoca de preentrenamiento continuado (continual pretraining, CPT) sobre Q1, un subconjunto de DBpedia Archivo seleccionado por criterios estructurales. El modelo no es un asistente conversacional de proposito general: su tarea es continuar fragmentos RDF/OWL serializados en Turtle, generando tripletas coherentes con la ontologia de entrada.
 
-El modelo cuenta con 1.235.814.400 parámetros (aproximadamente 1,24 mil millones), lo que lo sitúa en la gama de modelos pequeños optimizados para tareas específicas. El repositorio ocupa 2,5 GB en formato safetensors y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales significativas.
+El trabajo que lo introduce, "Quality over Quantity: Ontology Dataset Selection for Efficient Triple Generation in LLMs" (Canal-Esteve et al., 2026), aborda un problema concreto: el coste de adaptar modelos de lenguaje a la generacion de tripletas ontologicas cuando el corpus disponible es enorme y de calidad heterogenea. La aportacion principal es el criterio de seleccion Q1, que prioriza ontologias con estructura rica (jerarquia de clases, relaciones no taxonomicas y densidad de propiedades) en lugar de volumen bruto de tokens.
 
-La información pública disponible es muy limitada: la model card no incluye detalles sobre arquitectura, datos de entrenamiento, benchmarks ni capacidades. Esto es habitual en modelos de investigación de nicho, pero conviene tenerlo en cuenta antes de evaluarlo para producción.
+Con 1.235.814.400 parametros y un repositorio de 2,5 GB, el modelo es deliberadamente pequeno: la hipotesis del paper es que una seleccion de datos cuidadosa permite reducir drasticamente la tasa de error en la generacion de tripletas con un coste de entrenamiento minimo (11,15 horas de GPU en A100 de 40 GB). La evaluacion reportada muestra una tasa media de error del 1,7% frente al 6,6% del modelo base original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Llama 3.2 1B; detalles no disponibles) |
+| Arquitectura | Transformer decoder-only (causal LM), heredada de Llama 3.2 1B |
 | Parametros totales | 1.235.814.400 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente BF16/FP16) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3.2 1B soporta 128K tokens) |
+| Tipos de cuantizacion | no disponible (el repositorio contiene pesos safetensors sin cuantizar) |
+| Idiomas soportados | no disponible (el dominio de uso es RDF/OWL en Turtle, independiente del idioma natural) |
+| Licencia | Llama 3.2 Community License |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 2,5 GB |
+| Modelo base | meta-llama/Llama-3.2-1B |
+| Dataset de entrenamiento | gplsi/DBpediaOntoTrain (subconjunto Q1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de Llama 3.2 1B, un transformer decoder-only de la familia Llama 3, pero la model card no aporta información sobre la arquitectura exacta, el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+La arquitectura es la del Llama 3.2 1B original: un transformer decoder-only denso con atencion causal, sin modificaciones estructurales. El ajuste consiste en una epoca de preentrenamiento continuado con objetivo de modelado de lenguaje causal sobre texto Turtle, utilizando el tokenizador propio del modelo base. No se reporta uso de RLHF, DPO ni ajuste por instrucciones; el modelo aprende la distribucion del lenguaje de ontologias, no a seguir instrucciones.
 
-Por el nombre (`DBpediaArchivo-StructSelect-Q1-e1`), se infiere que fue ajustado para una tarea concreta de selección de estructuras sobre archivos de DBpedia, probablemente en un contexto de investigación. Los sufijos `Q1-e1` podrían referirse a una configuración experimental (quizá pregunta 1, época 1, o variante de experimento), pero no hay confirmación en la información disponible.
+El corpus Q1 se extrajo del snapshot de DBpedia Archivo del 15 de julio de 2025. El criterio de seleccion suma tres medidas normalizadas min-max: media de subclases por clase, media de relaciones no taxonomicas por clase y densidad de propiedades. Las ontologias se incorporaron en orden de puntuacion hasta alcanzar el 25% del presupuesto de tokens; al incluir la ultima ontologia completa, el conjunto final quedo en 37 ontologias y aproximadamente 389 millones de tokens, cerca del 31% del corpus completo. El entrenamiento consumio 11,15 horas de GPU en NVIDIA A100 de 40 GB.
 
 ## Capacidades
 
-- Generación de texto en el marco de la tarea específica para la que fue ajustado (selección estructurada sobre DBpedia).
-- Razonamiento y comprensión lectora heredados del modelo base Llama 3.2 1B, aunque no verificados para este ajuste.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (el modelo base soporta varios idiomas, pero no se confirma para este ajuste).
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Generacion de tripletas RDF/OWL: completa fragmentos de ontologia en sintaxis Turtle a partir de un prefijo dado.
+- Aprendizaje de estructura ontologica: reproduce patrones de subclase, relaciones no taxonomicas y declaraciones de propiedades.
+- Generacion de vocabulario controlado: declara clases y propiedades nuevas coherentes con el prefijo y los namespaces existentes.
+- Continuacion de secuencias largas de tripletas manteniendo la sintaxis Turtle valida en la mayoria de casos (0,6% de errores de sintaxis reportados).
+- Reduccion de redundancia y repeticion: tasas de repeticion de tripletas del 4,4% y de texto del 2,0%, frente al 30,7% y 9,4% del modelo base.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo no esta ajustado para ello.
+- Capacidades multilingues: no documentadas; el dominio efectivo es el lenguaje formal de ontologias.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Extracción de estructuras de datos desde archivos de DBpedia: el modelo se usaría para identificar entidades, relaciones o bloques estructurados dentro de documentos de la enciclopedia, aprovechando su ajuste específico para esta tarea.
-- Investigación académica en procesamiento de lenguaje natural: útil como baseline o componente en experimentos de extracción de información estructurada sobre fuentes semánticas.
-- Preprocesamiento de corpus en pipelines de datos: podría integrarse en flujos que necesiten seleccionar o clasificar estructuras antes de un procesamiento posterior.
-- Prototipado rápido de tareas de selección estructurada: su tamaño reducido (1,24B) permite iterar en entornos con recursos limitados.
-- Evaluación comparativa de ajustes finos sobre Llama 3.2 1B: sirve como referencia para estudiar el efecto de ajustes específicos en modelos pequeños.
-- Docencia y experimentación: adecuado para entornos educativos donde se quiera ilustrar el ajuste fino de modelos pequeños para tareas concretas.
+- Edicion asistida de ontologias: dado un fragmento Turtle existente, el modelo propone continuaciones (nuevas subclases, propiedades y relaciones) que el ontologo revisa y valida antes de incorporarlas; la baja tasa de error sintactico (0,6%) reduce el trabajo de correccion manual.
+- Enriquecimiento de vocabularios controlados: a partir de una jerarquia de clases parcial, el modelo sugiere clases hermanas y relaciones taxonomicas coherentes con la estructura observada, util para completar ontologias de dominio con cobertura incompleta.
+- Generacion de datos sinteticos para entrenamiento: el modelo puede producir tripletas plausibles que sirvan como corpus aumentado para entrenar otros sistemas de extraccion de conocimiento o de razonamiento sobre grafos.
+- Investigacion en seleccion de datos: el checkpoint sirve como referencia reproducible para estudiar el efecto del filtrado estructural de corpus en la calidad de la generacion, comparando contra el modelo base sin CPT.
+- Prototipado rapido de esquemas RDF: en fases tempranas de diseno de una ontologia, el modelo genera borradores de estructura que aceleran la discusion sobre el modelo conceptual antes de la validacion formal.
+- Integracion en pipelines de publicacion de datos enlazados: como paso de sugerencia dentro de un flujo que parsea la salida Turtle, valida con un razonador OWL y descarta las tripletas inconsistentes antes de publicarlas.
+- Experimentacion academica de bajo coste: con 1,2 mil millones de parametros y un entrenamiento de 11,15 horas en A100, es viable reproducir el proceso completo en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La evaluacion del paper usa 12 prefijos Turtle de las ontologias AGRO, EDAM, MDS y SWEET, con seis continuaciones muestreadas por prefijo (72 por configuracion). Las tasas son evaluadas manualmente.
+
+| Modelo | Sintaxis | Repeticion de tripletas | Repeticion de texto | Redundancia | Ambiguedad | Contradiccion semantica | Vocabulario | Tasa media de error |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Modelo base original | 3,0% | 30,7% | 9,4% | 2,1% | 0,7% | 0,0% | 0,0% | 6,6% |
+| Q1 tras una epoca | 0,6% | 4,4% | 2,0% | 1,3% | 0,7% | 0,6% | 1,8% | 1,7% |
+
+No se han publicado resultados en benchmarks estandar de proposito general (MMLU, HumanEval, GSM8K) en la informacion disponible, y no tendrian sentido para este modelo dado su dominio de especializacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 2,5-3 GB en FP16/BF16 (1,24B parámetros); en cuantización de 8 bits, aproximadamente 1,5 GB; en 4 bits, en torno a 1 GB (estimaciones orientativas, no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 para despliegues más exigentes.
-- Cabe en GPU de consumo: sí, en modelos como RTX 3060, RTX 4060, RTX 4070 y superiores.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama, TGI, transformers (no confirmado oficialmente para este modelo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 2,5 GB de pesos mas overhead de activaciones y cache KV; en la practica, entre 3 y 4 GB.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 1,3 GB de pesos; en 4 bits, alrededor de 0,7 GB.
+- GPU recomendadas: cualquier GPU consumer moderna con 6 GB o mas (RTX 3060, RTX 4060, RTX 4090) es suficiente; para lotes grandes o evaluacion masiva, A100 40 GB o H100.
+- Cabe holgadamente en GPU consumer: si, incluidas GTX 1660 con 6 GB en cuantizacion de 8 bits.
+- Opciones de despliegue: transformers (referencia del autor), text-generation-inference (el modelo incluye la etiqueta correspondiente), vLLM, llama.cpp y Ollama mediante conversion a GGUF (no se distribuyen pesos GGUF en el repositorio).
+- Latencia y throughput: no disponibles en la informacion proporcionada. El coste de entrenamiento reportado (11,15 horas en A100 40 GB para una epoca sobre unos 389 millones de tokens) da una idea del orden de magnitud del preentrenamiento, no de la inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| gplsi/Llama-3.2-1B-DBpediaArchivo-StructSelect-Q1-e1 | 1,24B | no disponible | Apache 2.0 | Hugging Face |
-| Llama 3.2 1B (base) | 1,24B | 128K (según Meta) | Llama 3.2 Community License | Hugging Face |
-| Qwen2.5-1.5B | 1,5B | 32K | Apache 2.0 | Hugging Face |
-| Gemma 2 2B | 2,6B | 8K | Gemma License | Hugging Face |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Llama-3.2-1B-DBpediaArchivo-StructSelect-Q1-e1 | 1,24 B | no disponible | Generacion de ontologias RDF/OWL | Llama 3.2 Community | Hugging Face (gplsi) |
+| meta-llama/Llama-3.2-1B | 1,24 B | 128K | Proposito general | Llama 3.2 Community | Hugging Face (Meta) |
+| Modelos de generacion de tripletas basados en LLM de mayor tamano (p. ej. variantes de 7-8 B ajustadas sobre DBpedia) | 7-8 B | variable | Generacion de ontologias | variable | variable |
 
-Nota: los datos de los modelos comparables corresponden a sus especificaciones públicas; el modelo objeto de esta ficha no dispone de información verificable sobre contexto o rendimiento.
+La comparacion directa mas relevante es contra el modelo base sin CPT: el checkpoint Q1 reduce la tasa media de error del 6,6% al 1,7% con el mismo numero de parametros y un coste de entrenamiento de 11,15 horas de GPU. No se dispone en la informacion proporcionada de resultados de otros modelos especializados en generacion de ontologias con los que comparar cifras equivalentes.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, pero al derivar de Llama 3.2 1B puede heredar sesgos del corpus de entrenamiento original.
-- Riesgo de alucinación: inherente a los modelos generativos; no se ha evaluado específicamente para este ajuste.
-- Limitaciones de contexto e idioma: no documentadas; se desconoce si el ajuste restringe el multilingüismo del modelo base.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar que el modelo base Llama 3.2 no imponga condiciones adicionales (la licencia de Meta para Llama 3.2 tiene términos propios que podrían aplicar al modelo derivado).
-- Ausencia de benchmarks y de documentación técnica: dificulta la evaluación rigurosa para producción.
-- Especialización estrecha: su uso fuera de la tarea de selección estructurada sobre DBpedia no está validado.
+- El modelo no es un asistente conversacional: no responde a instrucciones en lenguaje natural ni mantiene dialogos; su uso previsto es la continuacion de texto Turtle.
+- Riesgo de alucinacion estructural: aunque la tasa de contradiccion semantica reportada es baja (0,6%), el modelo puede generar tripletas sintacticamente validas pero semanticamente inconsistentes con la ontologia de entrada; toda salida debe validarse con un razonador o revision humana.
+- Aumento de errores de vocabulario: la tasa de error de vocabulario sube del 0,0% en el modelo base al 1,8% tras el CPT, probablemente por la generacion de terminos nuevos no presentes en el prefijo.
+- Ambiguedad estable en el 0,7%: el CPT no mejora esta categoria respecto al modelo base.
+- Sesgos: no documentados en la informacion proporcionada; al entrenar sobre ontologias de DBpedia Archivo, puede heredar los sesgos de cobertura y modelado de esa fuente.
+- Cobertura de dominio limitada: entrenado sobre 37 ontologias de un snapshot concreto (15 de julio de 2025); su comportamiento fuera de dominios similares a AGRO, EDAM, MDS y SWEET no esta evaluado.
+- Restricciones de licencia: se distribuye bajo la Llama 3.2 Community License, que impone obligaciones de atribucion ("Built with Llama") y condiciones especificas para uso comercial y redistribucion; debe revisarse antes de integrarlo en productos.
+- Idiomas: no hay evaluacion multilingue; el modelo opera sobre el lenguaje formal de las ontologias, no sobre texto en lenguaje natural.
+- Contexto: la longitud de contexto efectiva no esta documentada en la model card; aunque el modelo base soporta 128K tokens, no hay evidencia de que el CPT preserve ese rendimiento en secuencias largas de Turtle.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gplsi/Llama-3.2-1B-DBpediaArchivo-StructSelect-Q1-e1
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/gplsi/Llama-3.2-1B-DBpediaArchivo-StructSelect-Q1-e1
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B
+- Dataset de entrenamiento (DBpediaOntoTrain): https://huggingface.co/datasets/gplsi/DBpediaOntoTrain
+- Repositorio de preparacion de datos y evaluacion (LLM4Onto): https://github.com/gplsi/LLM4Onto
+- Paper (Canal-Esteve et al., 2026, Procesamiento del Lenguaje Natural): http://journal.sepln.org/sepln/ojs/ojs/index.php/pln/article/viewFile/6890/4226
+- DBpedia Archivo: https://www.dbpedia.org/resources/archivo/
+- Licencia Llama 3.2: https://huggingface.co/meta-llama/Llama-3.2-1B/blob/main/LICENSE.txt

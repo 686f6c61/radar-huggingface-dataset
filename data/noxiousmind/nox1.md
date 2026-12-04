@@ -2,80 +2,90 @@
 
 ## Resumen
 
-Nox1 es un modelo publicado en Hugging Face por el usuario noxiousmind bajo licencia Apache 2.0. La model card asociada es practicamente vacia: unicamente declara la licencia y no incluye descripcion, arquitectura, datos de entrenamiento ni capacidades. El repositorio registra cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado en la misma fecha (26 de noviembre de 2026), lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad.
+Nox1 es un modelo de lenguaje conversacional de 2.213 millones de parámetros (aproximadamente 2,2 B) obtenido mediante fine-tuning del modelo unsloth/Qwen3.5-2B, publicado por el usuario noxiousmind en Hugging Face. Se distribuye como un ajuste "uncensored", es decir, sin los filtros de rechazo que suelen incorporar los modelos alineados comercialmente, y está entrenado sobre el dataset HuggingFaceTB/smoltalk, una colección de conversaciones sintéticas orientada a instrucciones y diálogo general.
 
-No se dispone de informacion sobre la arquitectura, el numero de parametros, la longitud de contexto ni los idiomas soportados. La ausencia de pipeline declarado en Hugging Face impide confirmar incluso la tarea principal del modelo (texto generativo, embeddings, clasificacion, etc.). Cualquier evaluacion tecnica seria requiere inspeccionar directamente los archivos del repositorio, que no se han podido consultar en la informacion proporcionada.
+El modelo se publica bajo licencia Apache 2.0, lo que permite uso comercial y modificación sin restricciones adicionales, y se ofrece en múltiples formatos: pesos en safetensors y cuantizaciones GGUF (Q4_K_M, Q5_K_M, Q8_0 y F16) listas para su uso con llama.cpp y derivados. Su tamaño reducido lo hace apto para ejecución en GPUs de consumo, lo que resulta relevante para desarrolladores que necesitan un modelo local, ligero y sin censura para prototipado o despliegues con requisitos de privacidad.
 
-Por tanto, esta ficha recoge los unicos datos verificables (identificador, autor, licencia y fechas) y marca explicitamente como "no disponible" todo aquello que la model card no documenta. Se recomienda precaucion antes de considerar el modelo para cualquier uso en produccion.
+La información pública disponible es escasa: la model card es mínima y no detalla la composición exacta del dataset de ajuste, el número de tokens de entrenamiento ni resultados de evaluación. Por tanto, esta ficha se limita a los datos verificables del repositorio y del modelo base, e indica explícitamente "no disponible" allí donde no hay información contrastada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer decoder-only (heredada del modelo base Qwen3.5-2B; detalles no disponibles) |
+| Parametros totales | 2.213.241.664 (aprox. 2,2 B) |
+| Parametros activos | no disponible (no es un modelo MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M, Q5_K_M, Q8_0, F16; safetensors en precisión completa |
+| Idiomas soportados | inglés (según la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM, hibrida u otra), ni sobre el volumen o composicion de los datos de entrenamiento. La model card no menciona procesos de ajuste fino supervisado, RLHF, DPO ni ninguna innovacion tecnica asociada.
+Nox1 hereda la arquitectura del modelo base unsloth/Qwen3.5-2B, un transformer decoder-only de aproximadamente 2,2 B de parámetros. No se dispone de información detallada sobre el número de capas, dimensiones ocultas, mecanismo de atención ni si incorpora innovaciones como atención lineal o decodificación especulativa; la model card no proporciona estos datos y se marcan como no disponibles.
 
-Tampoco se documenta el tokenizador, el vocabulario ni la estrategia de atencion empleada. Sin acceso a los archivos del repositorio (config.json, pesos, tokenizer), no es posible inferir estos datos de forma fiable.
+El entrenamiento consiste en un fine-tuning supervisado sobre el dataset HuggingFaceTB/smoltalk, una colección de diálogos sintéticos orientada a instrucciones y conversación general. No se especifica el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de alineación adicionales como RLHF o DPO. La etiqueta "uncensored" indica que el ajuste busca eliminar los comportamientos de rechazo del modelo base, pero no se documenta la metodología empleada para ello. Tampoco se detalla la configuración de hiperparámetros ni el procedimiento de cuantización.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte para flujos de agentes o razonamiento multi-paso.
-- No se especifican capacidades multilingues.
-- No se indica si dispone de modo de razonamiento (thinking), vision o audio.
+- Generación de texto conversacional en inglés, orientada a instrucciones y diálogo multi-turno.
+- Respuestas sin filtros de rechazo (comportamiento "uncensored"), lo que permite abordar temas que los modelos alineados suelen declinar.
+- Razonamiento general y respuesta a preguntas, heredado de las capacidades del modelo base Qwen3.5-2B.
+- Capacidades multilingües limitadas: la model card declara únicamente inglés.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluacion exploratoria en laboratorio: cargar el modelo en un entorno aislado para inspeccionar su tokenizador, configuracion y comportamiento basico antes de plantear cualquier uso real.
-- Pruebas de integracion en pipelines de investigacion: verificar si el formato de pesos es compatible con frameworks habituales (transformers, llama.cpp, vLLM) una vez descargado el repositorio.
-- Experimentacion academica con modelos de licencia permisiva: la licencia Apache 2.0 facilita su uso en entornos docentes o de investigacion sin restricciones comerciales adicionales.
-- Benchmarking interno comparativo: incluirlo como referencia en baterias de evaluacion propias, siempre que se documenten los resultados obtenidos.
-- Prototipado de bajo riesgo: usar el modelo en demos internas no criticas mientras se valida su calidad y estabilidad.
-- Auditoria de seguridad de modelos publicados sin model card: analizar pesos y comportamiento para detectar posibles riesgos antes de su adopcion.
-
-En todos los casos, la ausencia de documentacion obliga a validar el modelo empíricamente antes de asignarle cualquier funcion concreta.
+- Prototipado local de asistentes conversacionales: con 2,2 B de parámetros y cuantización Q4_K_M, el modelo cabe en GPUs de consumo y permite iterar rápidamente en el desarrollo de chatbots sin depender de APIs externas.
+- Investigación sobre alineación y censura: al ser un modelo "uncensored" con licencia permisiva, sirve para estudiar diferencias de comportamiento entre modelos alineados y no alineados en tareas de evaluación de seguridad.
+- Generación de texto creativo sin restricciones temáticas: escritura de ficción, guiones o narrativa que requiera abordar temas sensibles sin respuestas de rechazo, siempre con revisión humana posterior.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse de forma local mediante llama.cpp u Ollama, los datos no salen del dispositivo, lo que encaja en escenarios con datos sensibles.
+- Fine-tuning posterior como base ligera: el tamaño de 2,2 B y la licencia Apache 2.0 lo convierten en un punto de partida económico para ajustes específicos de dominio en una sola GPU.
+- Evaluación comparativa de cuantizaciones: la disponibilidad de Q4_K_M, Q5_K_M, Q8_0 y F16 permite medir el impacto de la cuantización en calidad y latencia sobre un mismo modelo.
+- Educación y demostraciones: su reducido tamaño facilita ejecutar ejemplos de inferencia en portátiles con GPU modesta para talleres o cursos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano del modelo, que no se documenta).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no confirmadas; habria que verificar el formato de pesos antes de asumir compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 1,5 GB en Q4_K_M, 1,7 GB en Q5_K_M, 2,5 GB en Q8_0 y 4,5 GB en F16 (estimaciones según el número de parámetros; no confirmadas por el autor).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones bajas; RTX 3060, RTX 4060, RTX 4090 o superiores para mayor comodidad; A100/H100 no necesarias por el tamaño del modelo.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 4 GB o más de VRAM en cuantizaciones Q4_K_M y Q5_K_M.
+- Opciones de despliegue: llama.cpp y Ollama para GGUF; vLLM o TGI para safetensors si se dispone de GPU; también es compatible con endpoints según los tags del repositorio.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen el tamano, la arquitectura y las capacidades del modelo. La siguiente tabla recoge unicamente los datos verificables frente a la ausencia de informacion de las alternativas, que no se pueden seleccionar sin conocer la categoria del modelo.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Nox1 | 2,2 B | no disponible | Apache 2.0 | Hugging Face (safetensors y GGUF) | Fine-tuning uncensored de Qwen3.5-2B |
+| Qwen3.5-2B (base) | 2,2 B | no disponible | no disponible | Hugging Face | Modelo base alineado, con filtros de rechazo |
+| Modelos de 2-3 B de la familia Llama o Gemma | 2-3 B | variable | licencias específicas | Hugging Face | Alternativas alineadas de tamaño comparable; datos concretos no disponibles en esta ficha |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| Nox1 (noxiousmind) | no disponible | no disponible | Apache 2.0 | model card vacia |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+La comparación cuantitativa con alternativas no puede realizarse porque no se han publicado benchmarks del modelo ni se dispone de datos verificados de los comparadores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay informacion sobre arquitectura, entrenamiento ni evaluacion, lo que impide auditar sesgos o calidad.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no existir documentacion sobre el ajuste del modelo.
-- Sin datos sobre idiomas soportados; no se puede garantizar un rendimiento aceptable en castellano.
-- Cero descargas y cero likes: no hay evidencia de uso ni validacion por parte de la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero la falta de documentacion traslada al integrador toda la responsabilidad sobre el comportamiento del modelo.
-- No se debe desplegar en produccion sin una evaluacion previa exhaustiva y sin verificar la procedencia y el contenido de los pesos.
+- Sesgos conocidos: no documentados por el autor; al derivar de un modelo base y ajustarse sobre smoltalk, puede heredar sesgos de ambos.
+- Riesgo de alucinación: elevado en un modelo de 2,2 B, especialmente en tareas de conocimiento factual o razonamiento complejo; requiere verificación en producción.
+- Limitaciones de contexto e idioma: la model card declara únicamente inglés y no especifica la ventana de contexto, lo que impide planificar usos con documentos largos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el carácter "uncensored" implica que el despliegue público puede generar contenido sensible; la responsabilidad legal y ética recae en el integrador.
+- Ausencia de evaluación: no hay benchmarks ni evaluación de seguridad publicados, por lo que la calidad real del ajuste no está contrastada.
+- Model card mínima: no se documentan hiperparámetros, composición del dataset ni procedimiento de cuantización, lo que dificulta la reproducibilidad.
+- Uso en producción: se recomienda moderación externa y revisión humana, dado que el modelo está diseñado explícitamente para evitar rechazos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/noxiousmind/Nox1
+- Modelo en Hugging Face: https://huggingface.co/noxiousmind/Nox1
+- Pesos safetensors: https://huggingface.co/noxiousmind/Nox1/blob/main/model.safetensors
+- GGUF Q4_K_M: https://huggingface.co/noxiousmind/Nox1/blob/main/Nox1-Q4_K_M.gguf
+- GGUF Q5_K_M: https://huggingface.co/noxiousmind/Nox1/blob/main/Nox1-Q5_K_M.gguf
+- GGUF Q8_0: https://huggingface.co/noxiousmind/Nox1/blob/main/Nox1-q8_0.gguf
+- GGUF F16: https://huggingface.co/noxiousmind/Nox1/blob/main/Nox1-f16.gguf
+- Modelo base: https://huggingface.co/unsloth/Qwen3.5-2B
+- Dataset de ajuste: https://huggingface.co/datasets/HuggingFaceTB/smoltalk

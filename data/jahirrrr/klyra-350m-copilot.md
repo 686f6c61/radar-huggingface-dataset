@@ -2,88 +2,107 @@
 
 ## Resumen
 
-Klyra-350M-Copilot es un ajuste fino (finetune) experimental del modelo base LiquidAI/LFM2.5-350M-Base, publicado por el usuario Jahirrrr en Hugging Face. Se trata de un modelo de generacion de texto orientado especificamente a completado de codigo y rellenado de huecos (fill-in-the-middle, FIM), segun las etiquetas declaradas por el autor. Con 354.483.968 parametros reales (segun los pesos en safetensors), se situa en la categoria de modelos pequenos, disenados para inferencia en hardware modesto o incluso en local.
+Klyra-350M-Copilot es un modelo de lenguaje especializado en completado de codigo desarrollado por Polyvor Labs. Se construye sobre el modelo base LiquidAI/LFM2.5-350M-Base mediante un proceso de preentrenamiento continuado (CPT) y ajuste fino supervisado (SFT) con LoRA en BF16. Con 354.483.968 parametros, esta disenado especificamente para flujos de trabajo en editores locales: completado en linea, fill-in-the-middle (FIM), sintesis de funciones cortas y correccion de errores puntuales.
 
-El modelo hereda la arquitectura del LFM2.5 de Liquid AI, una familia disenada para eficiencia en dispositivos de borde (edge). Sin embargo, la model card publicada es extremadamente escasa: unicamente indica "Experimental." y no aporta informacion sobre datos de entrenamiento, proceso de ajuste, resultados de evaluacion ni detalles tecnicos adicionales. El repositorio ocupa 0,7 GB y esta disponible en formato safetensors para la libreria transformers.
+El modelo se enfoca principalmente en Python, aunque incluye JavaScript y TypeScript en su mezcla de entrenamiento. Su principal atractivo es el tamano reducido (aproximadamente 709 MB en FP16), que permite ejecucion local en hardware modesto, algo relevante para herramientas de asistencia de codigo que requieren baja latencia y privacidad de datos. No requiere plantilla de chat y se distribuye como Safetensors fusionado.
 
-Su relevancia actual es limitada pero concreta: cubre el nicho de asistentes de codigo ultraligeros que pueden desplegarse en entornos con restricciones de memoria, aunque la ausencia de benchmarks y de documentacion hace que su uso en produccion requiera validacion previa por parte del equipo adoptante. El identificador "Copilot" sugiere un enfoque hacia autocompletado en editores, pero no se han publicado metricas que lo respalden.
+La relevancia actual de este modelo radica en la tendencia hacia modelos pequenos especializados que pueden desplegarse en el propio entorno del desarrollador, evitando dependencias de API externas. Su licencia es "other" (hereda las condiciones de LFM1.0 del modelo base), lo que exige revisar los terminos upstream antes de un uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM2.5 (familia LiquidAI LFM2.5; detalles especificos no disponibles) |
+| Arquitectura | Transformer (derivada de LFM2.5, no se detalla la variante exacta) |
 | Parametros totales | 354.483.968 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | en (ingles) |
-| Licencia | lfm1.0 (other) |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | no disponible (pesos publicados en FP16; compatible con cuantizacion estandar de transformers) |
+| Idiomas soportados | Ingles (en); codigo en Python, JavaScript y TypeScript |
+| Licencia | other (basada en LFM1.0 del modelo base) |
+| Formato de pesos | Safetensors (fusionado, sin plantilla de chat) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un finetune del base LiquidAI/LFM2.5-350M-Base. La arquitectura subyacente corresponde a la familia LFM2.5 de Liquid AI, si bien la informacion proporcionada no detalla la configuracion interna (numero de capas, dimension oculta, tipo de atencion, uso de capas convolucionales o hibridas). No se especifica si el modelo base emplea mecanismos de atencion estandar, atencion lineal u otra variante optimizada para eficiencia.
+Klyra-350M-Copilot parte de LiquidAI/LFM2.5-350M-Base, un transformer de 350M parametros. El autor no detalla innovaciones arquitectonicas propias mas alla de la herencia del modelo base. El entrenamiento consistio en preentrenamiento continuado (CPT) seguido de ajuste fino supervisado (SFT) mediante LoRA en BF16 con rango 64 y alpha 128.
 
-Respecto al entrenamiento, la model card no documenta el numero de tokens utilizados, la composicion del dataset de ajuste, ni si se aplicaron tecnicas de RLHF, DPO o instruccion tuning. Las etiquetas indican un enfoque hacia code-completion y fill-in-the-middle, lo que sugiere un dataset orientado a tareas de completado de codigo, pero no se aportan cifras ni metodologia. Tampoco se describe ninguna innovacion tecnica adicional (decodificacion especulativa, modos de razonamiento, etc.). Toda esta informacion debe considerarse no disponible.
+Los datos de entrenamiento provienen de conjuntos publicos filtrados de codigo: OpenCodeInstruct y OpenCodeGeneticInstruct (ambos de NVIDIA, bajo CC BY 4.0), complementados con ejercicios generados localmente. Los objetivos de entrenamiento y las comprobaciones de desarrollo se verificaron dentro de un sandbox Wasmtime/WASI para Python con limite de 128 MiB de memoria y sin acceso a red ni al sistema de archivos del host. Los checkpoints se seleccionaron mediante un split de desarrollo interno, descartando aquellos candidatos de CPT que degradaban las comprobaciones funcionales.
+
+El modelo utiliza marcadores de FIM en texto plano codificados por el tokenizador base (sin tokens especiales adicionales): `<<<KLYRA_FIM_PREFIX>>>`, `<<<KLYRA_FIM_SUFFIX>>>` y `<<<KLYRA_FIM_MIDDLE>>>`.
 
 ## Capacidades
 
-- Generacion de texto en ingles.
-- Completado de codigo (code-completion), segun las etiquetas del autor.
-- Rellenado de huecos (fill-in-the-middle, FIM), orientado a tareas de edicion asistida en editores de codigo.
+- Generacion de codigo en Python (foco principal), JavaScript y TypeScript.
+- Completado en linea (inline completion) para editores de codigo.
+- Fill-in-the-middle (FIM) mediante marcadores de texto plano.
+- Sintesis de funciones cortas.
+- Correccion de errores puntuales (bug repair), con un 84% de coincidencia exacta en el conjunto interno de 600 ejemplos.
+- Generacion de texto general (pipeline text-generation), aunque no es su proposito principal.
 - No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: solo ingles declarado; no se confirman otros idiomas.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking mode).
+- Capacidades multilingues limitadas al ingles para texto; el codigo cubre tres lenguajes.
+- No se documentan modos especiales como thinking, vision o audio.
 
 ## Casos de uso
 
-- Autocompletado en editores de codigo: el modelo puede integrarse como backend de sugerencias en linea dentro de un IDE, aprovechando su etiqueta de code-completion y su tamano reducido para ofrecer latencia baja en local.
-- Rellenado de huecos en refactorizaciones: gracias a la capacidad FIM declarada, puede completar fragmentos entre un prefijo y un sufijo existentes, util para tareas de edicion guiada en pipelines de revision de codigo.
-- Asistente de codigo en entornos con memoria limitada: con 354 millones de parametros y un repositorio de 0,7 GB, es viable ejecutarlo en portatiles o contenedores pequenos donde modelos mayores no caben.
-- Prototipado rapido de herramientas de generacion de codigo: sirve como base para experimentos academicos o pruebas de concepto antes de escalar a modelos mayores.
-- Generacion de fragmentos de codigo en documentacion tecnica: puede emplearse para producir ejemplos de codigo en ingles dentro de guias o tutoriales, con supervision humana.
-- Evaluacion comparativa de finetunes pequenos: util en investigacion para estudiar el efecto del ajuste fino sobre un base de 350M en tareas de codigo, dado su caracter experimental.
+- Completado en linea en editores: el modelo puede integrarse en extensiones de VS Code o similares para sugerir continuaciones de codigo mientras el desarrollador escribe, aprovechando su bajo requisito de recursos y su capacidad de generar hasta 128 tokens nuevos con decodificacion greedy.
+- Fill-in-the-middle en refactorizacion: usando los marcadores FIM, el modelo puede rellenar huecos en funciones existentes, util para completar cuerpos de funciones o insertar logica entre un prefijo y un sufijo dados.
+- Sintesis de funciones cortas: adecuado para generar utilidades pequenas (por ejemplo, funciones de validacion, conversion o formateo) que el desarrollador revisa y prueba antes de integrar.
+- Correccion de errores puntuales: con un 84% de coincidencia exacta en tareas de reparacion de bugs del conjunto interno, puede proponer parches acotados que el desarrollador valida con tests.
+- Asistencia local con privacidad: al ejecutarse en el propio equipo (709 MB en FP16), permite completado de codigo sin enviar fragmentos de codigo propietario a servicios externos.
+- Prototipado rapido en Python: util para generar esqueletos de funciones y pequenas rutinas durante sesiones exploratorias, con validacion posterior mediante tests unitarios.
+- Educacion y aprendizaje: puede servir como ejemplo de modelo pequeno especializado para quienes estudian tecnicas de CPT y SFT con LoRA sobre modelos base de 350M.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion local con decodificacion greedy mediante EvalPlus (HumanEvalPlus v0.1.10, MbppPlus v0.2.0, EvalPlus v0.3.1, 512 tokens nuevos maximo):
+
+| Benchmark | Tareas | Pass@1 |
+|---|---:|---:|
+| HumanEval | 164 | 17,7% |
+| HumanEval+ | 164 | 16,5% |
+| MBPP | 378 | 32,5% |
+| MBPP+ | 378 | 25,1% |
+| Media (HumanEval y MBPP) | — | 25,10% |
+| Media (los cuatro) | — | 22,95% |
+
+- Validez sintactica publica: 97,42% (528 de 542 generaciones).
+- Conjunto interno retenido (600 ejemplos, 12 modos): 98,0% de validez sintactica en tareas de codigo, 84% de coincidencia exacta en reparacion de bugs, 36% en completado en linea y 10% en FIM.
+- Comparativa de la familia sub-400M de 2026: puesto 4 de 8 por media de Pass@1 en HumanEval y MBPP. Esta comparativa se compilo a partir de informes publicados y los modelos externos no se reejecutaron con el mismo script de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 1,4 GB solo para pesos, mas overhead de activaciones y cache.
-- VRAM estimada en fp16/bf16: aproximadamente 0,7 GB para pesos, mas overhead.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 0,35 GB para pesos (estimacion teorica; no se publican artefactos cuantizados).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobradamente suficiente; tambien viable en CPU para inferencia por lotes pequenos.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU con al menos 2 GB de VRAM en fp16, y en CPU con suficiente RAM.
-- Opciones de despliegue: transformers (formato nativo safetensors). No se confirman integraciones con vLLM, llama.cpp, Ollama o TGI, ya que no se publican pesos GGUF ni configuraciones especificas.
-- Latencia y throughput: no disponibles; no se aportan mediciones.
+- VRAM estimada para inferencia: aproximadamente 0,7 GB en FP16; menos de 0,5 GB con cuantizacion a 8 bits o inferior (estimacion a partir del tamano de pesos, no confirmada por el autor).
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM es suficiente; tarjetas como RTX 3060, RTX 4060 o superiores ofrecen margen amplio. Tambien puede ejecutarse en CPU.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna e incluso en CPU.
+- Opciones de despliegue: transformers (segun la model card); al ser un modelo estandar de la libreria transformers con pesos Safetensors, es compatible con frameworks de inferencia habituales como llama.cpp, Ollama o vLLM, aunque el autor no documenta configuraciones especificas para ellos.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Klyra-350M-Copilot | 354.483.968 | no disponible | lfm1.0 | Hugging Face (0 descargas) | Finetune experimental para code-completion y FIM |
-| LiquidAI/LFM2.5-350M-Base | ~350M | no disponible en esta ficha | lfm1.0 | Hugging Face | Modelo base del que deriva Klyra |
-| Alternativas de ~350M para codigo | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos verificados en la informacion proporcionada |
+No se dispone de datos detallados de modelos comparables en la informacion proporcionada. La model card menciona una comparativa de la familia sub-400M de 2026 (puesto 4 de 8 por media de Pass@1 en HumanEval y MBPP), pero no se enumeran los modelos concretos ni sus cifras.
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoria; los datos de rendimiento, contexto y benchmarks de los modelos comparables no estan disponibles en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Pass@1 HumanEval | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Klyra-350M-Copilot | 354M | no disponible | 17,7% | other (LFM1.0) | Hugging Face |
+| Alternativas sub-400M | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo marcado explicitamente como "Experimental" por el autor; no debe asumirse estabilidad ni calidad de produccion.
-- Ausencia total de benchmarks: no hay evidencia publicada de su rendimiento en tareas de codigo.
-- Solo soporta ingles declarado; no se garantiza comportamiento correcto en castellano u otros idiomas.
-- Longitud de contexto no documentada; puede limitar el completado de archivos largos o conversaciones multi-turno.
-- Riesgo de alucinacion inherente a modelos de 350M, especialmente en generacion de APIs o funciones inexistentes.
-- Sesgos desconocidos: no se documenta composicion del dataset ni proceso de filtrado.
-- Licencia lfm1.0: es una licencia "other" que puede imponer restricciones al uso comercial; debe revisarse el texto completo antes de adoptarlo en produccion.
-- Sin descargas ni likes en el momento de la consulta, lo que reduce la validacion comunitaria y el soporte disponible.
-- No se publican artefactos cuantizados (GGUF, AWQ, GPTQ), lo que limita opciones de despliegue optimizado.
+- No esta probado ni disenado como agente de codigo autonomo, escaner de vulnerabilidades ni chatbot de proposito general.
+- La validez sintactica no garantiza correccion funcional: es imprescindible ejecutar tests unitarios y comprobaciones estaticas sobre el codigo generado.
+- No se ha evaluado en seguridad RLHF, comportamiento de rechazo, inyeccion de prompts indirecta ni benchmarks de seguridad (CWE-Bench, SWE-bench).
+- El rendimiento en FIM es bajo (10% en el conjunto interno), por lo que su uso en infilling debe tratarse con cautela.
+- El soporte de idiomas se limita al ingles para texto; no se documenta cobertura multilingue.
+- La licencia "other" hereda los terminos de LFM1.0 del modelo base; es necesario revisar las condiciones upstream y los requisitos de atribucion de los datasets (CC BY 4.0) antes de uso comercial o redistribucion.
+- El modelo puede generar codigo inseguro o incorrecto; tratar la salida como texto no confiable y aislar su ejecucion en herramientas downstream.
+- No hay datos publicados sobre sesgos especificos ni sobre el comportamiento en contextos largos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jahirrrr/Klyra-350M-Copilot
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-350M-Base
-- Licencia LFM1.0: https://huggingface.co/LiquidAI/LFM2.5-350M-Base/blob/9960764e30892e01f29a6dc23df2533fcd8bd5ae/LICENSE
+- Web del desarrollador: https://polyvorlabs.com
+- Dataset OpenCodeInstruct: https://huggingface.co/datasets/nvidia/OpenCodeInstruct
+- Dataset OpenCodeGeneticInstruct: https://huggingface.co/datasets/nvidia/OpenCodeGeneticInstruct
+- EvalPlus: https://github.com/evalplus/evalplus
+- Imagen de benchmarks: https://i.ibb.co.com/mr9MR03M/Code-Generated-Image-2.png

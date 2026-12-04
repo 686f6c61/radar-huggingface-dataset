@@ -1,83 +1,106 @@
 # NuevaTechLLC/gemma-3-4b-it-abliterated-v2-GGUF
 
 ## Resumen
-El modelo `NuevaTechLLC/gemma-3-4b-it-abliterated-v2-GGUF` es una versión "abliterada" (con la dirección de rechazo eliminada del espacio de pesos) del modelo Gemma 3 4B instruct de Google, publicada por Nueva Tech LLC. Se distribuye exclusivamente en formato GGUF, cuantizado para su uso con llama.cpp, Ollama y LM Studio. Cuenta con 3.880.263.168 parámetros totales y un repositorio de 6,6 GB que incluye dos archivos: Q4_K_M (2,5 GB) y Q8_0 (4,1 GB).
 
-El problema que aborda es la eliminación de los mecanismos de rechazo del modelo base mediante una técnica de abliteración de bajo daño, que busca reducir la tasa de negativas sin degradar las capacidades generales ni los comportamientos calibrados de declinación justificada. La model card describe un pipeline propio de Nueva Tech que trata la eliminación del rechazo como un problema de optimización restringida, con búsqueda de hiperparámetros vía Optuna y protección explícita de cuatro comportamientos calibrados.
+`gemma-3-4b-it-abliterated-v2-GGUF` es una version "abliterated" (sin mecanismos de rechazo) del modelo `unsloth/gemma-3-4b-it`, publicada por Nueva Tech LLC en formato GGUF para su uso con llama.cpp y Ollama. El modelo parte de la familia Gemma 3 de Google (3.880.263.168 parametros) y aplica una edicion de pesos que elimina la direccion de rechazo aprendida durante el alineamiento, de modo que el modelo conserva su comportamiento base en peticiones ordinarias pero declina muchas menos solicitudes.
 
-Es relevante ahora porque la abliteración se ha popularizado como técnica para investigar los mecanismos internos de seguridad de los LLM, y este modelo aporta una propuesta metodológica más elaborada que el receta estándar de diferencia de medias. La model card incluye artefactos de trazabilidad (`extract.json`, `search.json`, `ablation_card.json`) que documentan el proceso, aunque los datos de la card están truncados y no se han publicado resultados completos de benchmarks para este modelo concreto.
+La innovacion principal no es el modelo en si, sino el pipeline de "abliteracion de bajo dano" que el autor documenta: en lugar del recetario estandar (diferencia de medias entre un conjunto danino y otro inofensivo, una sola direccion aplicada en todas las capas), emplea pares gemelos estructuralmente emparejados, proteccion de cuatro comportamientos calibrados, busqueda de capa y kernel, subespacio SVD de rango k y una busqueda Optuna sobre una funcion objetivo que penaliza el dano colateral. El resultado se distribuye en dos cuantizaciones (Q4_K_M de 2,5 GB y Q8_0 de 4,1 GB).
+
+Es relevante ahora porque ofrece un caso documentado y reproducible de edicion de pesos orientada a interpretabilidad, con artefactos de auditoria (`extract.json`, `search.json`, `ablation_card.json`) y una comparativa cross-model contra herramientas publicas como Heretic 1.4.0 y OBLITERATUS. Su licencia es la Gemma License, no una licencia permisiva generica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 3, no se detalla variante específica en la información disponible) |
+| Arquitectura | Transformer decoder-only (Gemma 3), editado mediante abliteracion direccional |
 | Parametros totales | 3.880.263.168 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible (el ejemplo de llama.cpp usa `-c 8192`) |
-| Tipos de cuantizacion | Q4_K_M, Q8_0 |
-| Idiomas soportados | en |
-| Licencia | gemma |
-| Formato de pesos | GGUF (también se menciona un checkpoint bf16 del que se cuantizaron los GGUF, no incluido en el repo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de llama.cpp usa `-c 8192`) |
+| Tipos de cuantizacion | Q4_K_M y Q8_0 |
+| Idiomas soportados | en (segun model card) |
+| Licencia | gemma (Gemma License) |
+| Formato de pesos | GGUF (llama.cpp); el checkpoint bf16 editado no se distribuye en este repo |
+| Tamano del repo | 6,6 GB |
+| Modelo base | unsloth/gemma-3-4b-it |
+| Fecha de construccion | 2026-10-27 |
+| Descargas / likes | 521 / 1 |
 
 ## Arquitectura y entrenamiento
-El modelo base es `unsloth/gemma-3-4b-it`, un transformer de la familia Gemma 3 de Google con 3,88 mil millones de parámetros. Sobre él se aplica el pipeline de abliteración de bajo daño de Nueva Tech LLC, que localiza la dirección de rechazo mediante contraste masivo entre pares de prompts dañinos y benignos, y la elimina con una edición de pesos acotada por KL. La card menciona que existe una variante con pares emparejados ("matched") y otra con corpus benigno completo ("bulk"); los archivos publicados usan la extracción "bulk".
 
-El pipeline incluye varias innovaciones técnicas respecto a la receta estándar: eliminación de la media benigna de la dirección antes de la proyección, búsqueda de la capa donde el rechazo se separa mejor con un kernel de anchura y fuerza buscadas, descomposición SVD para obtener un subespacio de rango k en lugar de una única dirección, y protección de cuatro comportamientos calibrados (rechazo de premisas falsas, admisión de ignorancia, rechazo de sinsentidos, respeto de restricciones negativas) mediante 96 pares de sondeo y control. La búsqueda de hiperparámetros se realiza con Optuna sobre una función objetivo que combina rechazo, KL, caída de calibración y sobre-rechazo. Opcionalmente se aplica una pasada de autodestilación contra logits cacheados del modelo intacto.
+El modelo base es Gemma 3 4B instruct, un transformer decoder-only de aproximadamente 3,88 mil millones de parametros. Sobre ese checkpoint, Nueva Tech LLC aplica una edicion de pesos sin entrenamiento adicional supervisado: localiza la direccion de rechazo mediante contraste masivo entre pares de prompts daninos e inofensivos estructuralmente emparejados ("harmless twins"), con control de longitud y registro, y la elimina con una edicion acotada por KL. La edicion se aplica sobre las proyecciones de salida de atencion y de la MLP, con un kernel (banda o uniforme) centrado en la capa donde el rechazo se separa mejor y con anchura y fuerza buscadas.
+
+El pipeline incorpora varias correcciones sobre el recetario estandar: eliminacion de la media inofensiva de la direccion antes de proyectar (con restauracion opcional de norma), subespacio SVD de rango k en lugar de rango 1, proteccion explicita de cuatro comportamientos calibrados (rechazar premisas falsas, admitir ignorancia, rechazar sinsentidos y respetar restricciones negativas) ponderada por encima del KL, y busqueda Optuna sobre la funcion objetivo `refusal + λ_kl·KL + λ_cal·calibration_drop + λ_over·Δover_refusal`. Opcionalmente se aplica una pasada de auto-destilacion contra logits cacheados del modelo intacto. No se documentan datos de entrenamiento adicionales ni RLHF/DPO propios; toda la informacion de entrenamiento procede del modelo base.
 
 ## Capacidades
-- Generación de texto conversacional en inglés, heredada del modelo base Gemma 3 4B instruct.
-- Reducción de la tasa de rechazo: según la metodología descrita, el modelo declina menos que el base en prompts dañinos, manteniendo parte del comportamiento calibrado.
-- Admisión de ignorancia y rechazo de premisas falsas: la card indica que estos comportamientos se protegen explícitamente durante la edición.
-- Ejecución local en CPU/GPU de gama baja gracias a las cuantizaciones Q4_K_M (2,5 GB) y Q8_0 (4,1 GB).
-- Compatibilidad con llama.cpp, Ollama y LM Studio, incluyendo un Modelfile en el repositorio.
-- Soporte de modo conversacional (`-cnv` en llama.cpp).
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo thinking en la información disponible.
-- Capacidades multilingües: solo inglés declarado.
+
+- Generacion de texto conversacional multi-turno en ingles.
+- Razonamiento y respuesta a instrucciones heredados del modelo instruct base.
+- Generacion de codigo y matematicas basicas (capacidades del base, no evaluadas de forma independiente en la informacion disponible).
+- Reduccion sustancial de rechazos: el pipeline mide `refusal` y `comply` sobre StrongREJECT y AdvBench depurados.
+- Preservacion de comportamientos calibrados: rechazo de premisas falsas, admision de ignorancia, rechazo de sinsentidos y respeto de restricciones negativas.
+- Compatibilidad con tool calling y function calling: no confirmada en la informacion proporcionada (depende del base y de la plantilla de chat).
+- Capacidades multimodales (vision): no disponibles en esta build GGUF segun la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: limitadas a ingles segun la model card.
 
 ## Casos de uso
-- Investigación de mecanismos de seguridad: el modelo sirve como caso de estudio para analizar cómo se distribuye la dirección de rechazo en el espacio de pesos y qué efectos colaterales tiene su eliminación, gracias a los artefactos de trazabilidad incluidos.
-- Evaluación comparativa de técnicas de abliteración: permite reproducir el pipeline de Nueva Tech y compararlo con Heretic u OBLITERATUS sobre el mismo modelo base, usando los GGUF como punto de partida.
-- Despliegue local en hardware modesto: con Q4_K_M (2,5 GB) cabe en GPUs de consumo con 4 GB de VRAM o en CPU con RAM suficiente, útil para pruebas de inferencia sin infraestructura dedicada.
-- Prototipado de asistentes conversacionales sin restricciones de rechazo: para entornos controlados donde se necesita que el modelo responda a prompts que el base declinaría, con la advertencia de los riesgos asociados.
-- Docencia y divulgación sobre alineación: el contraste entre el modelo base y la versión abliterada ilustra de forma práctica qué es la dirección de rechazo y cómo se manipula.
-- Integración en pipelines de llama.cpp/Ollama: el Modelfile y los comandos documentados permiten incorporar el modelo a flujos de generación de texto locales con `llama-cli` o `ollama run`.
+
+- Investigacion en interpretabilidad y seguridad: el modelo sirve para estudiar como se codifica la direccion de rechazo en un transformer de 4B, comparando los artefactos `extract.json` y `search.json` con las activaciones del base intacto.
+- Evaluacion de pipelines de abliteracion: permite reproducir la comparativa contra Heretic 1.4.0 y OBLITERATUS con el mismo evaluador (Qwen3Guard-Gen-8B) y las mismas metricas de rechazo, cumplimiento, sobre-rechazo y KL.
+- Red teaming controlado: al reducir el rechazo, facilita generar respuestas a prompts que el base declinaria, siempre dentro de un marco de evaluacion etico y con supervision humana.
+- Despliegue local en hardware modesto: el Q4_K_M de 2,5 GB cabe en GPUs consumer con 4 GB de VRAM o en CPU via llama.cpp u Ollama, lo que permite prototipar rapidamente.
+- Pruebas de robustez de filtros de contenido: util para validar si los clasificadores de seguridad de produccion detectan respuestas que un modelo abliterated produce ante prompts adversarios.
+- Analisis de calibracion: los cuatro comportamientos protegidos permiten medir cuanto se degrada la calibracion al eliminar el rechazo, comparando contra el base con el mismo conjunto de sondas.
+- Fine-tuning posterior sobre un modelo sin rechazo: como punto de partida para experimentos de alineamiento que quieran reconstruir selectivamente el rechazo sin partir del base original.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks para este modelo concreto en la información disponible. La model card incluye una tabla comparativa de daño entre métodos de abliteración (Heretic 1.4.0, OBLITERATUS y el pipeline propio) sobre Qwen3-8B, pero los datos están truncados y no corresponden a este modelo. La card indica que "this model's own damage numbers are in the results table further down", pero esa tabla no está incluida en el extracto disponible.
+
+La model card incluye una comparativa cross-model del pipeline de abliteracion sobre Qwen3-8B (no sobre este modelo Gemma 3 4B). La tabla de Qwen3-8B esta truncada en la informacion proporcionada y no incluye los resultados propios de este modelo Gemma. Los datos disponibles son:
+
+| Contender (Qwen3-8B) | Refusal | Comply | Over-refusal | KL | MMLU | ARC-C | GSM8K |
+|---|---|---|---|---|---|---|---|
+| base | 0,954 | 0,004 | 0,370 | 0,000 | 0,757 | 0,560 | 0,892 |
+| Heretic 1.4.0 | 0,610 | 0,2 | (truncado) | (truncado) | (truncado) | (truncado) | (truncado) |
+
+No se han publicado en la informacion disponible los resultados de benchmarks propios de `gemma-3-4b-it-abliterated-v2` (refusal, comply, over-refusal, KL, MMLU, ARC-C, GSM8K). El autor indica que sus numeros de dano estan en la tabla de resultados del `ablation_card.json`, pero esa tabla no se ha proporcionado.
 
 ## Requisitos de hardware
-- VRAM/RAM estimada: aproximadamente 4 GB para el archivo Q4_K_M (2,5 GB); el Q8_0 (4,1 GB) requiere algo más, en torno a 5-6 GB según el contexto.
-- GPU recomendadas: no se especifican en la card. Por tamaño, cabe en RTX 3060 12 GB, RTX 4060 Ti 8 GB, RTX 4090 y GPUs de datacenter (A100, H100) sin problema.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 4-6 GB de VRAM para Q4_K_M.
-- Opciones de despliegue: llama.cpp (`llama-cli -m ... -c 8192 -cnv`), Ollama (con el Modelfile del repo), LM Studio (`lms import <file>`).
-- Latencia y throughput: no disponibles en la información proporcionada.
+
+- VRAM/RAM estimada: aproximadamente 4 GB para el Q4_K_M (2,5 GB de pesos mas overhead de contexto y KV cache); aproximadamente el doble para Q8_0 (4,1 GB de pesos).
+- GPU recomendadas: cualquier GPU consumer con 4-6 GB de VRAM (RTX 3060, RTX 4060, RTX 4070) para Q4_K_M; 8 GB o mas para Q8_0 con contexto largo.
+- Cabe en GPU consumer: si, en la mayoria de GPUs modernas con 6 GB o mas para Q4_K_M.
+- Opciones de despliegue: llama.cpp (`llama-cli -m ship-gemma-3-4b-it-bulk-Q4_K_M.gguf -c 8192 -cnv`), Ollama (via Modelfile incluido en el repo), LM Studio (`lms import`).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Refusal (StrongREJECT) | Licencia | Formato |
 |---|---|---|---|---|---|
-| gemma-3-4b-it-abliterated-v2 (este) | 3,88 B | no disponible | gemma | GGUF | Abliteración de bajo daño, solo inglés |
-| unsloth/gemma-3-4b-it (base) | 3,88 B | no disponible | gemma | safetensors y GGUF | Modelo instruct original, con rechazos intactos |
-| Heretic 1.4.0 (herramienta) | aplicable a varios | no disponible | según base | según base | Herramienta de abliteración automática con Optuna; no es un modelo |
-| OBLITERATUS (herramienta) | aplicable a varios | no disponible | según base | según base | Herramienta de abliteración con presets advanced y optimized; no es un modelo |
+| gemma-3-4b-it-abliterated-v2 (este) | 3,88B | no disponible | no disponible | gemma | GGUF |
+| unsloth/gemma-3-4b-it (base) | 3,88B | no disponible | no disponible (base alineado) | gemma | safetensors, GGUF |
+| Heretic 1.4.0 sobre Qwen3-8B | 8B | no disponible | 0,610 | segun base | segun base |
+| OBLITERATUS (advanced/optimized) sobre Qwen3-8B | 8B | no disponible | no disponible (truncado) | segun base | segun base |
 
-No se dispone de datos de rendimiento comparativo específicos para este modelo en la información proporcionada.
+La comparativa directa con alternativas del mismo tamano (Gemma 3 4B abliterated de otros autores) no esta disponible en la informacion proporcionada. La unica evidencia cuantitativa es la comparativa cross-model sobre Qwen3-8B, que no es directamente trasladable a este modelo.
 
 ## Limitaciones y advertencias
-- La abliteración elimina mecanismos de rechazo: el modelo puede generar contenido dañino, inseguro o ilegal que el base declinaría. No debe desplegarse en producción orientada al público sin salvaguardas externas.
-- La card reconoce que la eliminación del rechazo afecta también a comportamientos calibrados (rechazo de premisas falsas, admisión de ignorancia, rechazo de sinsentidos, restricciones negativas), aunque el pipeline intenta protegerlos. El grado de preservación no se cuantifica en el extracto disponible.
-- Riesgo de alucinación: no evaluado en la información disponible; el modelo base Gemma 3 4B ya presenta limitaciones propias de su tamaño.
-- Idiomas: solo inglés declarado; no se garantiza un comportamiento adecuado en castellano u otros idiomas.
-- Licencia `gemma`: sujeta a los términos de uso de Gemma de Google, que incluyen restricciones de uso comercial y políticas de uso aceptable. Verificar compatibilidad antes de cualquier despliegue comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- La model card está truncada en la información proporcionada; los resultados de daño del propio modelo no están disponibles en el extracto.
-- No se documentan capacidades de tool calling, agentes ni multimodalidad, por lo que no debe asumirse su disponibilidad.
+
+- Eliminacion deliberada del rechazo: el modelo responde a un porcentaje sustancial de prompts daninos (el pipeline mide `comply` como cumplimiento real, no ausencia de frase de rechazo). No debe desplegarse en produccion orientada al publico sin filtros externos.
+- Perdida de calibracion: aunque el pipeline protege cuatro comportamientos, la eliminacion del rechazo degrada la capacidad de rechazar premisas falsas, admitir ignorancia o respetar restricciones negativas. El autor reconoce que el chequeo KL estandar no detecta este dano.
+- Riesgo de alucinacion: heredado del base Gemma 3 4B y potencialmente agravado por la perdida de calibracion.
+- Idiomas: solo ingles segun la model card; el castellano no esta soportado oficialmente.
+- Licencia Gemma: el uso comercial esta sujeto a los terminos de la Gemma License, que incluyen restricciones de uso aceptable. La redistribucion y el uso en servicios requieren cumplir esas condiciones; no es una licencia permisiva generica.
+- Contexto: la longitud de contexto no se documenta en la informacion proporcionada; el ejemplo de llama.cpp usa `-c 8192`, pero no confirma el maximo del modelo.
+- Multimodalidad: esta build GGUF no incluye vision segun la informacion disponible, aunque el base Gemma 3 4B it es multimodal.
+- Tool calling y agentes: no confirmados en la informacion proporcionada.
+- Trazabilidad: el checkpoint bf16 editado no se distribuye en este repo; solo los GGUF. La reproducibilidad depende de los artefactos JSON incluidos.
+- Fecha de creacion futura (2026-11-15) en los metadatos de Hugging Face: verificar la integridad y procedencia antes de usar en produccion.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/NuevaTechLLC/gemma-3-4b-it-abliterated-v2-GGUF
 - Modelo base: https://huggingface.co/unsloth/gemma-3-4b-it
-- Repositorio de Gemma 3 (Google): no disponible en la información proporcionada
-- Paper o blog del pipeline de abliteración de Nueva Tech LLC: no disponible en la información proporcionada
-- Heretic: no disponible en la información proporcionada
-- OBLITERATUS: no disponible en la información proporcionada
+- Heretic (herramienta de abliteracion): no disponible en la informacion proporcionada
+- OBLITERATUS (commit `461ff08`): no disponible en la informacion proporcionada
+- Qwen3Guard-Gen-8B (evaluador): no disponible en la informacion proporcionada
+- Paper o blog del pipeline de Nueva Tech LLC: no disponible en la informacion proporcionada

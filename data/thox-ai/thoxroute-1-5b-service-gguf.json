@@ -55,5 +55,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Google Translate",
+      "url": "https://translate.google.com/",
+      "snippet": "Google's free service instantly translates words, phrases, and web pages between English and over 100 other languages."
+    }
+  ]
 }

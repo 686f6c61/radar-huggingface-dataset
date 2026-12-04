@@ -2,99 +2,102 @@
 
 ## Resumen
 
-ThinkingCap-Qwen3.8-Flash-Next-HGN es una conversión al formato nativo Halogen `.hgn` (política v2) del fine-tune BF16 `bottlecapai/ThinkingCap-Qwen3.8-Flash-Next`, publicado por el usuario `johnlockejrr`. El modelo subyacente es un post-entrenamiento de BottleCap AI sobre `Qwen/Qwen3.8-Flash-Next`, un transformer de tipo mixture-of-experts (MoE) con entrada de imagen desarrollado por el equipo Qwen de Alibaba. El objetivo del post-entrenamiento es reducir la verbosidad del modo de razonamiento ("thinking") manteniendo la precisión.
+ThinkingCap-Qwen3.8-Flash-Next-HGN es la conversión al formato nativo Halogen `.hgn` (política v2) del fine-tune BF16 `bottlecapai/ThinkingCap-Qwen3.8-Flash-Next`, publicado por el usuario `johnlockejrr`. El modelo subyacente es un post-entrenamiento de BottleCap AI sobre `Qwen/Qwen3.8-Flash-Next` de Alibaba, orientado a reducir el número de tokens de razonamiento manteniendo la precisión. Según la model card upstream, ThinkingCap genera aproximadamente un 38,5 % menos de tokens de pensamiento (rango del 22 al 51 % según benchmark) con una precisión media del 88,8 % frente al 89,8 % del base.
 
-La relevancia de esta publicación no está en el modelo en sí (que ya existe en BF16 en el Hub), sino en el empaquetado: pesos cuantizados en un formato propietario que solo carga el runtime `halogen-flash-server` (versión 0.19.1 o equivalente). No es un re-entrenamiento ni una re-cuantización a GGUF; es una conversión directa BF16 → HGN con la herramienta `bf16-to-hgn` 0.1.0.
+Este paquete no es un re-entrenamiento: reproduce los pesos del checkpoint ThinkingCap bajo la cuantización Halogen v2, con expertos enrutados en I4R, capas densas y LM head en HT4, mezcladores de hiperconexión en Q6G64 y embeddings en Q4C-P. El resultado ocupa unos 111 GiB en tres ficheros `.hgn` (tronco con MTP embebido, tabla n-gram y torre de visión opcional) y está pensado para desplegarse en `halogen-flash-server`, no en Transformers, vLLM ni llama.cpp.
 
-El paquete ocupa aproximadamente 111 GiB en tres ficheros `.hgn` (trunk + MTP embebido, tabla n-gram y torre de visión), lo que lo sitúa en la clase de despliegue de memoria unificada tipo Strix Halo. Al no ser compatible con Transformers, vLLM ni llama.cpp, su utilidad práctica queda restringida a infraestructuras que ya operen Halogen.
+Su relevancia práctica es doble: por un lado, demuestra el ecosistema de cuantización Halogen sobre arquitecturas MoE de Qwen; por otro, permite ejecutar un modelo de razonamiento con modo thinking abreviado en entornos de memoria unificada de clase Strix Halo. La licencia es la Qwen Community License 1.0, con las restricciones que ello implica para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts) con entrada de imagen y MTP embebido |
+| Arquitectura | Transformer MoE (Qwen3.8-Flash-Next), con MTP embebido y torre de visión |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (el modelo base es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Halogen v2: I4R (expertos enrutados), HT4 (dense HT y LM head), Q6G64 (mixers de hiper-conexión), Q4C-P (embeddings y proyecciones pequeñas), Q8G64 (MTP dense/mixer), BF16 (torre de visión), FP8G (tabla n-gram) |
+| Tipos de cuantizacion | Halogen v2: I4R (expertos enrutados), HT4 (densas y LM head), Q6G64 (hiperconexiones), Q4C-P (embeddings), Q8G64 (MTP), FP8G (n-gram), BF16 (visión) |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-license-1.0 (etiquetada como `other` en el Hub) |
+| Licencia | qwen-community-license-1.0 |
 | Formato de pesos | Halogen `.hgn` (no compatible con safetensors, GGUF ni Transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `Qwen/Qwen3.8-Flash-Next`, un transformer de mezcla de expertos con capacidad de procesamiento de imágenes, según la model card del fine-tune de BottleCap AI. Sobre esa base, ThinkingCap aplica un post-entrenamiento orientado a "shorter-thinking": el modelo sigue emitiendo cadenas de razonamiento, pero con un 38,5 % menos de tokens de pensamiento de media (rango del 22 % al 51 % según el benchmark), a costa de una pérdida de precisión media de aproximadamente un punto (88,8 % frente a 89,8 % del modelo base). No se detalla en la información disponible la composición del dataset de post-entrenamiento ni si se empleó RLHF, DPO u otra técnica.
+El modelo base es un transformer de mezcla de expertos (MoE) de la familia Qwen3.8-Flash-Next, sobre el que BottleCap AI aplicó un post-entrenamiento orientado a eficiencia de tokens de razonamiento ("shorter-thinking"). ThinkingCap reduce el consumo de tokens de pensamiento entre un 22 % y un 51 % según el benchmark, con una pérdida de precisión de aproximadamente un punto porcentual (88,8 % frente a 89,8 %). No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
 
-La conversión a `.hgn` se realizó con `bf16-to-hgn` 0.1.0 (build CUDA), perfil v2, política `bf16-hgn-v2-rtn-nf4-signed-rms-trellis-v1`, especificación HGN 1.1.0. Se trata de una cuantización RTN (round-to-nearest) con trellis y NF4 con signo, no de una importación desde GGUF. El paquete incluye MTP (multi-token prediction) dentro de `model.hgn`, una tabla n-gram obligatoria en fichero aparte y una torre de visión BF16 como sidecar opcional. La verificación de conversión reportó `provenance_attested: true` y copias exactas en BF16 para los tensores de visión.
+La conversión a Halogen v2 se realizó con la herramienta `bf16-to-hgn` 0.1.0 (build CUDA), perfil v2, política `bf16-hgn-v2-rtn-nf4-signed-rms-trellis-v1`, especificación `hgn-spec 1.1.0`. El proceso parte de los 131 shards safetensors en BF16 del checkpoint ThinkingCap y produce tres payloads: `model.hgn` (62,11 GiB, tronco con MTP embebido), `qwen38-flash-next-ngram.hgn` (47,68 GiB, obligatorio) y `qwen38-flash-next-vision.hgn` (0,84 GiB, opcional). La verificación se ejecutó con `provenance_attested: true` y los tensores de visión se copiaron en BF16 exacto. El MTP (multi-token prediction) va dentro de `model.hgn`, sin fichero separado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo "thinking" acortado respecto al modelo base.
-- Procesamiento de imágenes mediante torre de visión opcional (activable con `HALOGEN_VISION_TOWER=1`).
-- Decodificación con multi-token prediction (MTP) integrado en el trunk.
-- Uso de tabla n-gram para decodificación asistida (requerida en el despliegue).
-- Servicio mediante API compatible con OpenAI en el puerto 8731 del servidor Halogen.
-- Soporte de parámetros de muestreo (temperature, top_p, top_k) heredados del modelo BF16 original.
-- Capacidades de tool calling, agentes y multilingüismo: no disponibles en la información proporcionada.
+- Generación de texto y razonamiento en modo thinking abreviado, con reducción de tokens de pensamiento respecto al base.
+- Razonamiento multi-paso y resolución de problemas, orientado a tareas que requieren cadena de pensamiento.
+- Capacidad de visión a través de la torre opcional (`HALOGEN_VISION_TOWER=1`), con pesos BF16.
+- Predicción multi-token (MTP) embebida para decodificación especulativa interna.
+- Tabla n-gram dedicada (FP8G) que actúa como componente auxiliar de decodificación.
+- Compatibilidad con API OpenAI a través de `halogen-flash-server` en el puerto 8731.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo de agente multi-paso: no disponible explícitamente en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en infraestructura Halogen existente: organizaciones que ya operan `halogen-flash-server` pueden montar este paquete como checkpoint y servir un modelo Qwen3.8-Flash-Next con razonamiento acortado sin pasar por una conversión propia.
-- Razonamiento con presupuesto de tokens reducido: en pipelines donde el coste por token de pensamiento es determinante (por ejemplo, agentes que encadenan muchas llamadas), el 38,5 % menos de tokens de thinking reduce latencia y coste a cambio de ~1 punto de precisión.
-- Procesamiento de documentos con imagen: con la torre de visión activada, el modelo puede recibir capturas, escaneos o diagramas junto a texto, útil en extracción de información de documentos técnicos.
-- Evaluación comparativa de cuantizaciones: sirve como referencia para medir el impacto de la política HGN v2 frente al checkpoint BF16 original en tareas de razonamiento.
-- Servicio interno compatible con OpenAI: al exponer una API OpenAI-compatible en el puerto 8731, puede integrarse como backend en herramientas internas que ya hablan ese protocolo.
-- Experimentación en hardware de memoria unificada: el tamaño (~111 GiB) encaja en equipos tipo Strix Halo, lo que permite probar un MoE grande en estaciones de trabajo sin GPUs de datacenter.
-- Investigación sobre eficiencia de razonamiento: útil para estudiar la relación entre longitud de cadena de pensamiento y precisión en modelos MoE post-entrenados.
+- Razonamiento con presupuesto de tokens ajustado: el modelo está post-entrenado para generar entre un 22 % y un 51 % menos de tokens de pensamiento, lo que reduce coste y latencia en pipelines de razonamiento donde el presupuesto de salida es crítico.
+- Despliegue en hardware de memoria unificada: el pack de ~111 GiB está dimensionado para clases de despliegue tipo Strix Halo, permitiendo ejecutar un MoE de gran tamaño en una única máquina sin clúster multi-GPU.
+- Servicio de inferencia compatible con OpenAI: `halogen-flash-server` expone una API OpenAI en el puerto 8731, lo que facilita integrar el modelo en aplicaciones existentes que ya consumen ese contrato.
+- Tareas multimodales ligeras: activando `HALOGEN_VISION_TOWER=1` se habilita la torre de visión BF16 para consultas sobre imágenes junto a texto.
+- Evaluación de cuantización Halogen: el paquete sirve como referencia para comparar la política v2 (I4R/HT4/Q6G64/Q4C-P) frente al checkpoint BF16 original en términos de fidelidad y rendimiento.
+- Prototipado de asistentes técnicos: la combinación de razonamiento abreviado y API estándar permite montar asistentes de análisis o soporte técnico con menor consumo de tokens de salida.
+- Investigación sobre eficiencia de razonamiento: útil para estudiar el compromiso entre precisión y número de tokens de pensamiento en modelos post-entrenados para "shorter-thinking".
 
 ## Benchmarks y rendimiento
 
-| Metrica | ThinkingCap Qwen3.8-Flash-Next | Qwen3.8-Flash-Next (base) |
-|---|---|---|
-| Tokens de pensamiento (reduccion media) | -38,5 % (rango 22–51 % por benchmark) | referencia |
-| Precision media | 88,8 % | 89,8 % |
+La model card upstream reporta cifras agregadas de ThinkingCap frente al base Flash-Next, pero no se incluyen tablas detalladas por benchmark en la información proporcionada.
 
-No se han publicado en la información disponible resultados desglosados por benchmark (MMLU, HumanEval, GSM8K u otros), ni métricas de latencia o throughput para el paquete HGN.
+| Metrica | ThinkingCap | Base Flash-Next |
+|---|---|---|
+| Reduccion media de tokens de pensamiento | ~38,5 % (rango 22–51 %) | referencia |
+| Precision media | ~88,8 % | ~89,8 % |
+
+No se han publicado resultados desglosados (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Espacio en disco: ~111 GiB para los tres ficheros `.hgn` (62,11 GiB trunk + MTP, 47,68 GiB tabla n-gram, 0,84 GiB torre de visión).
-- Memoria: clase de despliegue de memoria unificada tipo Strix Halo; no se especifica VRAM mínima exacta.
-- GPU recomendadas: no disponible. El runtime Halogen Flash Server se documenta con dispositivos `/dev/kfd` y `/dev/dri` (AMD ROCm) en el ejemplo de Podman.
-- GPU de consumo: no confirmado; el tamaño del checkpoint descarta GPUs con menos de ~64 GiB de memoria utilizable salvo offload, que no se documenta.
-- Despliegue: exclusivamente mediante `halogen-flash-server` (imagen `ghcr.io/peonist-ai/halogen-flash-server:0.19.1`). No compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers.
+- Espacio en disco: ~111 GiB para los tres ficheros `.hgn` (62,11 + 47,68 + 0,84 GiB) más tokenizer y config.
+- Memoria: clase de despliegue tipo Strix Halo (memoria unificada); no se especifica la VRAM mínima exacta.
+- GPU recomendadas: no disponible; el runtime Halogen está orientado a aceleradores con soporte ROCm (se usan `--device /dev/kfd` y `--device /dri` en el ejemplo de Podman).
+- ¿Cabe en GPU de consumo? No disponible; el tamaño del pack (~111 GiB) excede la VRAM de GPUs de consumo habituales.
+- Despliegue: exclusivamente mediante `halogen-flash-server` (imagen `ghcr.io/peonist-ai/halogen-flash-server:0.19.1`) en contenedor Podman o Docker. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Runtime | Licencia |
+| Modelo | Parametros | Contexto | Formato | Licencia | Runtime |
 |---|---|---|---|---|---|
-| ThinkingCap-Qwen3.8-Flash-Next-HGN (este) | no disponible (MoE) | no disponible | `.hgn` | halogen-flash-server | qwen-community-license-1.0 |
-| bottlecapai/ThinkingCap-Qwen3.8-Flash-Next | no disponible (MoE) | no disponible | safetensors BF16 | Transformers y compatibles | qwen-community-license-1.0 |
-| Qwen/Qwen3.8-Flash-Next | no disponible (MoE) | no disponible | safetensors BF16 | Transformers, vLLM, etc. | qwen-community-license-1.0 |
-| johnlockejrr/Qwen3.8-Flash-Next-HGN | no disponible (MoE) | no disponible | `.hgn` | halogen-flash-server | qwen-community-license-1.0 |
+| ThinkingCap-Qwen3.8-Flash-Next-HGN | no disponible (MoE) | no disponible | `.hgn` (Halogen v2) | qwen-community-license-1.0 | halogen-flash-server |
+| bottlecapai/ThinkingCap-Qwen3.8-Flash-Next | no disponible (MoE) | no disponible | safetensors BF16 | qwen-community-license-1.0 | Transformers, vLLM y similares |
+| Qwen/Qwen3.8-Flash-Next (base) | no disponible (MoE) | no disponible | safetensors | qwen-community-license-1.0 | Transformers, vLLM y similares |
 
-La diferencia clave frente al checkpoint BF16 es el formato y el runtime: este paquete solo es utilizable en Halogen. Frente a la conversión HGN del modelo base (sin ThinkingCap), comparte tabla n-gram y torre de visión (hashes idénticos) y difiere únicamente en `model.hgn`.
+La diferencia principal frente a los dos anteriores es el formato: este pack solo se ejecuta en Halogen, mientras que los checkpoints BF16 funcionan en el ecosistema estándar. No se dispone de datos de benchmarks comparativos entre las tres variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Incompatibilidad total con el ecosistema estándar: los pesos no cargan en Transformers, vLLM ni llama.cpp; requieren el runtime Halogen.
-- Dependencia de un fichero auxiliar: la tabla n-gram (`qwen38-flash-next-ngram.hgn`, 47,68 GiB) es obligatoria y debe mantenerse junto al checkpoint.
-- Pérdida de precisión documentada: ~1 punto porcentual de media (88,8 % frente a 89,8 %) a cambio de la reducción de tokens de pensamiento.
-- Licencia `qwen-community-license-1.0`: es necesario revisar sus términos (incluidos posibles umbrales de uso comercial y obligaciones de atribución) antes de cualquier despliegue en producción.
-- Idiomas soportados no documentados en esta ficha; no se puede garantizar cobertura multilingüe sin consultar la model card del modelo base.
-- Riesgo de alucinación: no cuantificado en la información disponible; aplicable el comportamiento general de modelos generativos.
-- Sesgos: no documentados en la información proporcionada.
-- La conversión es RTN y no una re-cuantización desde GGUF; la equivalencia con el checkpoint original del publicador no está garantizada más allá de la verificación declarada.
-- Repositorio con 0 descargas y 1 like: sin validación comunitaria ni reportes de terceros sobre el comportamiento real del paquete.
+- Formato propietario: los pesos `.hgn` no cargan en Transformers, vLLM, llama.cpp, Ollama ni TGI; requieren un runtime Halogen.
+- La tabla n-gram (`qwen38-flash-next-ngram.hgn`) es obligatoria y debe mantenerse junto al checkpoint.
+- El paquete es una cuantización, no un re-entrenamiento; la fidelidad respecto al BF16 original depende de la política Halogen v2 y no equivale al checkpoint del publicador.
+- Pérdida de precisión upstream: ThinkingCap cede aproximadamente un punto porcentual de precisión media (88,8 % frente a 89,8 %) a cambio de reducir tokens de pensamiento.
+- Licencia Qwen Community License 1.0: sujeta a términos y restricciones específicas para uso comercial; revisar el fichero `LICENSE` antes de desplegar en producción.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no cuantificado en la información proporcionada.
+- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingüe.
+- Longitud de contexto: no disponible; conviene verificar el `config.json` antes de asumir ventanas largas.
+- El ejemplo de despliegue usa ROCm (KFD/DRI); en Docker hay que sustituir los grupos por `video` y `render`.
 
 ## Enlaces
 
-- Hugging Face (este paquete): https://huggingface.co/johnlockejrr/ThinkingCap-Qwen3.8-Flash-Next-HGN
-- Modelo base BF16 (ThinkingCap): https://huggingface.co/bottlecapai/ThinkingCap-Qwen3.8-Flash-Next
-- Modelo base original (Qwen): https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Conversión HGN del modelo base Qwen: https://huggingface.co/johnlockejrr/Qwen3.8-Flash-Next-HGN
+- Hugging Face: https://huggingface.co/johnlockejrr/ThinkingCap-Qwen3.8-Flash-Next-HGN
+- Modelo base (BF16): https://huggingface.co/bottlecapai/ThinkingCap-Qwen3.8-Flash-Next
+- Modelo base original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
 - Blog de BottleCap AI: https://bottlecapai.com/post/thinkingcap-qwen3-8-flash-next/
 - Web de BottleCap AI: https://www.bottlecapai.com/
-- Servidor Halogen Flash: https://github.com/peonist-ai/halogen-flash-server
+- Runtime Halogen: https://github.com/peonist-ai/halogen-flash-server
 - Herramienta de conversión `bf16-to-hgn`: https://github.com/Quat3rnion/bf16-to-hgn

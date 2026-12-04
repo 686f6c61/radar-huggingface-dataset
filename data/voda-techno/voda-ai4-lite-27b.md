@@ -2,86 +2,107 @@
 
 ## Resumen
 
-VoDa-AI4-Lite-27b es un modelo de generación de texto publicado por VoDa-Techno, presentado por su autor como el miembro de mayor tamaño de la familia "VoDa AI4 Lite", orientada a chat general en ruso e inglés. La model card lo describe como un modelo universal para conversación, redacción, explicación y traducción, y lo etiqueta con el tag `qwen`, lo que sugiere una base derivada de la familia Qwen, aunque el autor no lo confirma explícitamente.
+VoDa-AI4-Lite-27b es un modelo de generacion de texto publicado por VoDa-Techno bajo licencia Apache 2.0, orientado a conversacion instructiva en ruso e ingles. La model card lo presenta como parte de la familia VoDa-AI4-Lite, que abarca variantes de 0,3b, 0,8b, 2b, 4b, 9b y 27b; esta ficha corresponde a la variante etiquetada como 27b. El modelo se distribuye principalmente en formato GGUF y esta pensado para ejecucion local mediante Ollama.
 
-La información disponible es escasa y presenta inconsistencias notables: el nombre comercial indica "27b", pero el recuento real de parámetros en formato safetensors es de 460.730.096 (aproximadamente 0,46 mil millones), muy lejos de los 27 mil millones. El repositorio ocupa 17,7 GB, un tamaño compatible con pesos en GGUF de varias cuantizaciones más que con un modelo denso de 27B en precisión completa.
+El modelo se posiciona explicitamente en torno a tres ejes: seguimiento estricto de instrucciones (formato, longitud, tono y estructura), calidad del ruso coloquial y concision en las respuestas, evitando preambulos y razonamiento visible. La model card describe un ajuste fino con plantilla de chat propia y parametros de generacion preconfigurados (temperature 0,7, top_p 0,95, repeat_penalty 1,08).
 
-El modelo se distribuye principalmente en formato GGUF para su uso con Ollama y cuenta con cero descargas y cero "likes" en el momento de la consulta. No se han publicado resultados de benchmarks, detalles de entrenamiento ni especificaciones de contexto en la información disponible.
+Un dato relevante para la evaluacion tecnica: el campo de parametros totales reportado en safetensors indica 460.730.096 parametros, muy lejos de los 27 mil millones que sugiere el nombre comercial. Esta discrepancia debe tenerse en cuenta al planificar despliegues y al comparar el modelo con alternativas de su categoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (tag `qwen` sugiere base de la familia Qwen; no confirmado) |
-| Parametros totales | 460.730.096 (según safetensors); el nombre comercial indica "27b", dato no verificado |
+| Arquitectura | no disponible (modelo de tipo transformer para text-generation; no se detalla en la model card) |
+| Parametros totales | 460.730.096 (segun metadatos de safetensors); la nomenclatura comercial indica "27b" |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio se distribuye en GGUF; no se detallan los niveles) |
-| Idiomas soportados | ruso (ru) e inglés (en) |
-| Licencia | other (licencia propia "VoDa AI"; ver LICENSE en el repositorio) |
-| Formato de pesos | GGUF (también se referencia safetensors para el recuento de parámetros) |
+| Tipos de cuantizacion | GGUF (el repositorio se etiqueta como gguf; no se detallan los niveles concretos disponibles) |
+| Idiomas soportados | ruso (ru), ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (tamano del repositorio: 17,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo más allá del tag `qwen`, que apunta a una base derivada de la familia Qwen de Alibaba. No se especifica si se trata de un transformer denso, un MoE o una arquitectura híbrida, ni se detalla el número de capas, dimensiones ocultas o mecanismo de atención.
+La model card no especifica la arquitectura interna (tipo de transformer, atencion, numero de capas ni dimensiones ocultas). Se describe como un modelo ajustado para perfil de chat, con sistema de prompt propio, plantilla de chat dedicada y parametros de generacion calibrados. El autor indica que el ajuste busca reforzar el seguimiento literal de instrucciones, la naturalidad del ruso y la brevedad de las respuestas.
 
-Tampoco hay datos sobre el proceso de entrenamiento: número de tokens, composición del dataset, uso de RLHF, DPO u otras técnicas de alineación. La model card se limita a describir el modelo como "universal" y "totalmente rusohablante e anglohablante", sin aportar detalles técnicos verificables. La discrepancia entre el nombre "27b" y el recuento real de parámetros (0,46B) impide confirmar el tamaño real del modelo.
+No se publican datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card menciona un parametro `think:false` en sus mediciones, lo que sugiere la existencia de un modo de razonamiento opcional controlado por etiquetas think, pero no se documenta su funcionamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional: preguntas y respuestas, redacción de textos, explicaciones y traducción, según la model card.
-- Soporte nativo de ruso e inglés.
-- Uso previsto como modelo de chat generalista dentro de la familia VoDa AI4 Lite.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad de visión, audio ni modo "thinking".
-- No se documentan capacidades de código o matemáticas más allá de las genéricas de un modelo de chat.
+- Generacion de texto conversacional en ruso e ingles, con enfasis declarado en ruso coloquial y tolerancia a erratas.
+- Seguimiento estricto de instrucciones de formato: longitud exacta, estructura, tono y salida JSON valida sin texto adicional.
+- Generacion de codigo en Python y SQL, segun las tareas de evaluacion descritas por el autor.
+- Resolucion de tareas de matematicas y conocimiento general, con resultados parciales en el conjunto de pruebas propio del autor.
+- Respuestas concisas sin preambulos ni explicaciones de proceso.
+- Modo de razonamiento controlable mediante etiquetas think (mencionado en las mediciones como `think:false`).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Chat conversacional en ruso: el modelo está declarado como "totalmente rusohablante", por lo que encaja en asistentes conversacionales para usuarios rusófonos, con respuestas en registro natural.
-- Traducción ruso-inglés e inglés-ruso: al declarar soporte de ambos idiomas, puede emplearse en tareas de traducción de texto general, aunque sin garantías de calidad al no haber benchmarks publicados.
-- Redacción y reescritura de textos: generación de borradores, resúmenes y explicaciones en entornos de productividad personal.
-- Despliegue local con Ollama: la model card proporciona el comando `ollama run beebosofficial/VoDa-AI4-Lite:27b`, lo que facilita pruebas en estación de trabajo sin infraestructura adicional.
-- Prototipado de asistentes bilingües: útil para validar flujos de conversación en ruso e inglés antes de migrar a un modelo mayor con benchmarks verificados.
-- Experimentación académica con modelos de nicho: su licencia propia y su escasa documentación lo hacen adecuado para estudiar modelos de la familia VoDa AI4, no para producción crítica.
+- Asistente conversacional en ruso para atencion al usuario: el modelo esta ajustado para interpretar formulaciones coloquiales y erratas, lo que reduce la friccion en entradas reales de usuarios no tecnicos.
+- Generacion de JSON estructurado en pipelines: la model card afirma que produce JSON valido sin explicaciones adicionales, adecuado para extraccion de datos o respuestas de API.
+- Generacion de codigo en Python y SQL en entornos de desarrollo: obtiene 2/2 en las pruebas de codigo del autor y 3/5 en el conjunto "VoDa ИИ Тест", con tiempos de respuesta de 2 a 5 segundos.
+- Resumen y sintesis de textos con control de longitud: el ajuste a instrucciones literales permite pedir un numero exacto de palabras o un formato concreto.
+- Despliegue local en Ollama: se distribuye como GGUF y se ejecuta con `ollama run beebosofficial/VoDa-AI4-Lite:27b`, lo que facilita pruebas en estaciones de trabajo sin infraestructura dedicada.
+- Chat de baja latencia en produccion: el autor reporta una mejora del 30 % en tiempo de respuesta frente a las bases 4b y 9b en sus mediciones, relevante para interfaces interactivas.
+- Traduccion y redaccion bilingue ru-en en contextos donde se requiere registro natural en ruso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card incluye dos conjuntos de mediciones propias del autor. No se aportan resultados de benchmarks estandar (MMLU, HumanEval, GSM8K).
+
+Mediciones de velocidad y calidad en 6 tareas (mismo hardware, `think:false`):
+
+| Modelo | Tiempo medio | Codigo en bloque | Respuesta en ruso | JSON valido |
+|---|---|---|---|---|
+| base 4b | 2152 ms | 2/2 | 4/5 | 1/1 |
+| VoDa-AI4-Lite:4b | 1523 ms | 2/2 | 5/5 | 1/1 |
+| base 9b | 7076 ms | 2/2 | 4/5 | 1/1 |
+| VoDa-AI4-Lite:9b | 5067 ms | 2/2 | 4/5 | 1/1 |
+
+Conjunto "VoDa ИИ Тест" (17 tareas con autoverificacion, `think:false`, temperature 0,1):
+
+| Modelo | Programacion | Matematicas / ruso / cultura | Total |
+|---|---|---|---|
+| qwen3.8:27b | 4/5 | 7/12 | 11/17 |
+| VoDa-AI4-Coder:9b | 4/5 | 7/12 | 11/17 |
+| VoDa-AI4-Lite:9b | 3/5 | 5/12 | 8/17 |
+
+No se publican mediciones especificas de la variante 27b en estos conjuntos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión. El recuento de safetensors (0,46B parámetros) sugiere que una cuantización de 4 bits podría ocupar del orden de 0,3-0,5 GB, pero el tamaño del repositorio (17,7 GB) y la denominación "27b" impiden dar una cifra fiable.
-- GPU recomendadas: no disponible. Si el modelo real fuese de 27B, requeriría GPUs de 24 GB o más (RTX 4090, A100 40/80 GB, H100) para inferencia en precisión reducida; si fuese de 0,46B, cabría en cualquier GPU consumer con 4-8 GB.
-- GPU consumer: no confirmable por la discrepancia de tamaños; en el escenario de 0,46B cabría en GTX 1660, RTX 3060 y superiores.
-- Opciones de despliegue: Ollama (documentado en la model card), y presumiblemente llama.cpp y otros runners compatibles con GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma oficial. El repositorio ocupa 17,7 GB en formato GGUF, lo que sugiere que la variante cuantizada distribuida requiere del orden de esa cifra de memoria, aunque no se detalla el nivel de cuantizacion.
+- GPU recomendadas: no disponibles. Con un peso de repositorio de 17,7 GB, el despliegue en GPU de consumo exigiria tarjetas con 24 GB o mas de VRAM, o bien cuantizaciones mas agresivas no documentadas.
+- GPU de consumo: no se confirma compatibilidad con tarjetas de 8-16 GB; depende de la cuantizacion concreta, que no se especifica.
+- Opciones de despliegue: Ollama (comando indicado en la model card). No se documenta soporte explicito de vLLM, llama.cpp, TGI ni otros motores, aunque el formato GGUF es compatible con llama.cpp.
+- Latencia y throughput: el autor reporta tiempos de 2 a 5 segundos por tarea en sus pruebas, frente a 5-90 segundos de modelos comparables, sin especificar el hardware utilizado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (test del autor) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VoDa-AI4-Lite-27b | 460.730.096 (safetensors); "27b" en el nombre | no disponible | ru, en | other (propia) | Hugging Face, Ollama |
-| Qwen2.5-0.5B | 0,49B | 32K (versión base) | multilingüe | Apache 2.0 | Hugging Face, Ollama |
-| Qwen2.5-7B | 7,6B | 128K | multilingüe | Apache 2.0 (mayoría de variantes) | Hugging Face, Ollama |
-| VoDa-AI4-Lite-9b (misma familia) | no disponible | no disponible | ru, en | other (propia) | Hugging Face, Ollama |
+| VoDa-AI4-Lite-27b | 460,7 M (metadatos) | no disponible | no publicado para esta variante | Apache 2.0 | Hugging Face, Ollama |
+| VoDa-AI4-Lite:9b | no disponible | no disponible | 8/17 en "VoDa ИИ Тест" | Apache 2.0 | Hugging Face, Ollama |
+| VoDa-AI4-Coder:9b | no disponible | no disponible | 11/17 en "VoDa ИИ Тест" | no disponible | Ollama |
+| qwen3.8:27b | 27b (nominal) | no disponible | 11/17 en "VoDa ИИ Тест" | no disponible | Ollama |
 
-La comparación con Qwen2.5-0.5B es la más plausible por recuento de parámetros, aunque el autor no confirma la base. Frente a las alternativas de Alibaba, la licencia propia y la ausencia de benchmarks públicos son desventajas claras para uso en producción.
+La comparacion se limita a los modelos incluidos en las mediciones del propio autor; no hay datos independientes que permitan contrastar con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Discrepancia crítica entre el nombre comercial ("27b") y el recuento real de parámetros (0,46B): no es posible determinar el tamaño real del modelo sin inspeccionar los pesos.
-- Ausencia total de benchmarks públicos: no hay evidencia verificable de calidad en ninguna tarea.
-- Model card muy escueta: sin detalles de arquitectura, entrenamiento, contexto ni alineación.
-- Idiomas limitados a ruso e inglés; no se declara soporte de castellano.
-- Licencia "other" propia: es imprescindible revisar el archivo LICENSE antes de cualquier uso comercial, ya que puede imponer restricciones no estándar.
-- Riesgo elevado de alucinación y de respuestas inconsistentes al no documentarse el proceso de alineación.
-- Cero descargas y cero "likes": sin validación por parte de la comunidad.
-- No recomendado para producción crítica sin una evaluación independiente previa.
+- Discrepancia entre el nombre comercial ("27b") y los parametros reales reportados en safetensors (460,7 M): verificar el tamano efectivo antes de dimensionar infraestructura.
+- Ausencia de benchmarks estandar: los unicos datos de rendimiento provienen de pruebas internas del autor, con conjuntos pequenos (6 y 17 tareas) y sin publicacion de metodologia detallada.
+- Cobertura linguistica limitada a ruso e ingles; no se documenta calidad en castellano ni en otros idiomas.
+- Longitud de contexto no especificada, lo que impide evaluar su idoneidad para tareas de contexto largo.
+- Riesgo de alucinacion: la model card afirma que el modelo no inventa hechos ni referencias, pero no se aportan evaluaciones independientes que lo respalden.
+- Sin documentacion sobre sesgos, datos de entrenamiento ni procesos de alineacion.
+- No se documenta soporte de tool calling ni de flujos de agente, lo que limita su uso en pipelines automatizados complejos.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de informacion sobre la procedencia de los datos de entrenamiento impide evaluar riesgos legales derivados.
+- El repositorio tiene 670 descargas y 0 likes en el momento de la consulta, con un ecosistema de validacion externa muy reducido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/VoDa-Techno/VoDa-AI4-Lite-27b
-- Comando Ollama indicado en la model card: `ollama run beebosofficial/VoDa-AI4-Lite:27b`
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Ejecucion via Ollama: `ollama run beebosofficial/VoDa-AI4-Lite:27b` (referencia indicada en la model card)
+- No se han encontrado en la informacion disponible enlaces a papers, blogs, repositorios adicionales ni demos.

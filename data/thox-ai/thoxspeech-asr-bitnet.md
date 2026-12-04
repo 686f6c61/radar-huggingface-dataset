@@ -2,92 +2,91 @@
 
 ## Resumen
 
-ThoxSpeech-ASR-BitNet es una redistribucion literal (verbatim) del modelo de reconocimiento automatico del habla multilingue microsoft/VibeVoice-ASR-BitNet, publicada por Thox-ai como espejo para transcripcion en CPU dentro de su stack local-first. No se ha reentrenado ni recuantizado: THOX declara explicitamente que la autoria de los pesos corresponde a Microsoft y que la licencia MIT se mantiene. El repositorio contiene unicamente los artefactos GGUF necesarios para ejecutar el modelo con un runtime ggml especifico de ASR.
+ThoxSpeech-ASR-BitNet es una redistribucion literal (mirror) de un modelo de reconocimiento automatico del habla multilingue desarrollado originalmente por Microsoft, publicado bajo el identificador `microsoft/VibeVoice-ASR-BitNet`. El repositorio lo mantiene Thox-ai, que no ha reentrenado ni recuantizado los pesos: se limita a alojar los mismos ficheros GGUF para su uso en su stack de inferencia local en CPU (ThoxOS, MeshStack). El modelo combina una arquitectura de dos etapas: un tokenizador acustico (VAE encoder) cuantizado en I8_S y un decodificador de lenguaje cuantizado en I2_S con embeddings en Q6_K, lo que da un total de 1,58 GB.
 
-El modelo sigue una arquitectura de dos etapas: un tokenizador acustico (VAE encoder) cuantizado en I8_S de 0,65 GB y un decodificador tipo language model cuantizado en I2_S / Q6_K de 0,92 GB, sumando 1,58 GB en disco. El dato de safetensors del repositorio indica 1.777.088.000 parametros, aunque la model card describe el tamano en funcion de los ficheros GGUF. Esta pensado para inferencia exclusivamente en CPU, sin GPU, lo que lo hace relevante para despliegues en dispositivos con recursos limitados y para escenarios de privacidad donde el audio no debe salir del equipo.
+El modelo resuelve transcripcion de voz a texto multilingue en escenarios donde no hay GPU disponible, apostando por inferencia exclusivamente en CPU y despliegue local-first. Su tamano compacto (1.777 millones de parametros) y su cuantizacion ternaria BitNet lo hacen apto para dispositivos de memoria limitada, desde 4 GB de RAM en adelante.
 
-Su interes actual reside en la combinacion de cuantizacion ternaria (I2_S) con un encoder en I8_S para ASR multilingue en siete idiomas (ingles, chino, frances, italiano, coreano, portugues y vietnamita), con una licencia permisiva MIT y un formato pensado para runtimes ggml dedicados. No es compatible con Ollama ni LM Studio, lo que restringe su adopcion a entornos que puedan integrar el runtime VibeVoice/BitNet ggml.
+Es relevante ahora porque demuestra la viabilidad de ASR cuantizado de baja precision en hardware de consumo, con una calidad reportada de WER 2,41 en LibriSpeech-clean (medicion interna del redistribuidor) y soporte para siete idiomas. No obstante, al tratarse de un mirror, la autoria tecnica y cualquier garantia de calidad remiten al modelo upstream.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dos etapas: encoder acustico (VAE) + decodificador tipo language model, en formato ggml/GGUF |
-| Parametros totales | 1.777.088.000 (dato de safetensors del repo); la model card describe 1,58 GB en ficheros GGUF |
+| Arquitectura | Dos etapas: tokenizador acustico VAE (encoder) + decodificador de lenguaje tipo transformer, cuantizacion BitNet ternaria |
+| Parametros totales | 1.777.088.000 (1,78 B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | I8_S (encoder acustico), I2_S / Q6_K (decodificador LM) |
+| Tipos de cuantizacion | I8_S (encoder), I2_S (decoder) con embeddings Q6_K |
 | Idiomas soportados | en, zh, fr, it, ko, pt, vi |
-| Licencia | MIT (obra upstream de Microsoft; THOX no reclama autoria) |
-| Formato de pesos | GGUF (thoxspeech-lm-i2_s-embed-q6_k.gguf, thoxspeech-vae-encoder-i8_s.gguf) |
+| Licencia | MIT (© Microsoft Corporation, redistribuido por Thox-ai) |
+| Formato de pesos | GGUF (ggml): `thoxspeech-lm-i2_s-embed-q6_k.gguf`, `thoxspeech-vae-encoder-i8_s.gguf` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es de dos etapas dentro del ecosistema ggml: un encoder acustico de tipo VAE cuantizado en I8_S que transforma el audio en representaciones latentes, y un decodificador con estructura de language model cuantizado en I2_S para los pesos ternarios y Q6_K para las capas de embedding y otras partes sensibles. Esta separacion permite mantener el encoder con mayor precision (8 bits) mientras el decodificador se comprime a cuantizacion ternaria (2 bits efectivos), reduciendo el tamano total a 1,58 GB y habilitando inferencia en CPU.
+El modelo sigue una arquitectura de dos etapas. La primera es un tokenizador acustico basado en un encoder de tipo VAE cuantizado en I8_S (0,65 GB), que transforma la senal de audio en representaciones discretas. La segunda es un decodificador de lenguaje cuantizado en I2_S con la capa de embeddings en Q6_K (0,92 GB), que genera la transcripcion a partir de esas representaciones. La cuantizacion ternaria (BitNet) del decodificador es la innovacion tecnica central: reduce drasticamente el peso del modelo y permite inferencia en CPU sin GPU.
 
-No se dispone de informacion detallada sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset ni si hubo etapas de RLHF o DPO. La model card indica que THOX no realizo ningun entrenamiento adicional sobre el modelo base: se trata de una redistribucion literal de microsoft/VibeVoice-ASR-BitNet. La model card menciona de forma contradictoria un "THOX fine-tune" en la seccion de datos de entrenamiento, pero el resto del documento y el estado declarado ("VERBATIM REDISTRIBUTION") indican que no hay ajuste propio. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+No se dispone de informacion detallada sobre el corpus de entrenamiento, el numero de tokens utilizados, la composicion del dataset ni si hubo etapas de RLHF o DPO. La model card indica que este repositorio es una redistribucion literal del modelo `microsoft/VibeVoice-ASR-BitNet` y que Thox no ha realizado entrenamiento adicional mas alla de lo descrito upstream. Cualquier detalle de entrenamiento debe consultarse en la model card original de Microsoft, no incluida en la informacion disponible.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla multilingue en siete idiomas: ingles, chino, frances, italiano, coreano, portugues y vietnamita.
-- Transcripcion en CPU sin GPU, gracias a la cuantizacion ternaria del decodificador y al encoder en 8 bits.
-- Ejecucion local-first: el audio se procesa en el dispositivo, sin envio a servicios externos.
-- Inferencia mediante runtime ggml especifico de ASR (VibeVoice / BitNet ggml), no compatible con Ollama ni LM Studio.
-- Orientado a conversacion y transcripcion de voz (tag "conversational" en el repositorio).
-- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio mas alla del propio ASR.
+- Reconocimiento automatico del habla (ASR) multilingue en siete idiomas: ingles, chino, frances, italiano, coreano, portugues y vietnamita.
+- Transcripcion de voz a texto en modo conversacional, segun la etiqueta `conversational` del repositorio.
+- Inferencia exclusiva en CPU, sin necesidad de GPU, gracias a la cuantizacion ternaria BitNet.
+- Despliegue local-first en dispositivos con memoria limitada (desde 4 GB de RAM).
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio mas alla de la propia transcripcion.
+- No se documenta un modo de razonamiento explicito (thinking mode).
 
 ## Casos de uso
 
-- Transcripcion local en portatiles sin GPU: el modelo cabe en 1,58 GB y se ejecuta en CPU, por lo que puede desplegarse en equipos de desarrollo estandar para dictado o actas de reuniones sin depender de servicios en la nube.
-- Procesamiento de audio con requisitos de privacidad: al ejecutarse integramente en el dispositivo, es adecuado para entornos donde el audio no puede salir del equipo (sanidad, legal, sector publico), siempre con revision humana de las transcripciones.
-- Subtitulado multilingue de contenido: con soporte para siete idiomas, puede generar transcripciones base para subtitulos en ingles, chino, frances, italiano, coreano, portugues y vietnamita, que luego se revisan y sincronizan.
-- Integracion en pipelines de datos de voz: al ser GGUF y ejecutarse con un runtime ggml, puede incorporarse a flujos batch de transcripcion de archivos de audio en servidores sin GPU.
-- Prototipado de asistentes de voz: la etiqueta "conversational" y el soporte multilingue permiten usarlo como componente ASR en prototipos de asistentes conversacionales antes de escalar a modelos mayores.
-- Investigacion en cuantizacion extrema: el uso de I2_S en el decodificador lo convierte en una referencia practica para estudiar el impacto de la cuantizacion ternaria en la calidad de transcripcion en distintos idiomas y condiciones acusticas.
+- Transcripcion de reuniones y notas de voz en local: el modelo procesa audio en CPU y permite transcribir conversaciones sin enviar datos a la nube, lo que encaja en el enfoque local-first del stack THOX y en entornos con requisitos de privacidad.
+- Subtitulado automatico de contenido audiovisual multilingue: con soporte para siete idiomas, puede generar subtitulos en ingles, chino, frances, italiano, coreano, portugues y vietnamita en un pipeline de postproduccion ejecutado en un portatil sin GPU.
+- Asistentes de voz embebidos en dispositivos de consumo: su tamano de 1,58 GB y la inferencia en CPU lo hacen apto para integrarse en dispositivos con 4 GB de RAM (ThoxAir) para comandos de voz y transcripcion en tiempo casi real.
+- Accesibilidad y dictado: transcripcion de dictado para usuarios con movilidad reducida en equipos de sobremesa o portatiles modestos, sin depender de servicios externos.
+- Investigacion en ASR cuantizado: sirve como referencia reproducible para estudiar el impacto de la cuantizacion ternaria (I2_S) en la calidad de transcripcion frente a modelos en FP16.
+- Procesamiento por lotes de archivos de audio en servidores sin GPU: al ejecutarse en CPU, permite escalar horizontalmente con contenedores baratos para transcribir grandes volumenes de grabaciones.
+- Preprocesamiento de audio para pipelines de datos: transcripcion de corpus de audio en la fase de ingesta antes de alimentar modelos de lenguaje o sistemas de busqueda.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
+| Benchmark | Resultado | Fuente |
 |---|---|---|
-| LibriSpeech-clean (WER) | ~2,41 | Pruebas internas de THOX; empeora en campo lejano y habla solapada |
+| LibriSpeech-clean (WER) | ~2,41 | Medicion interna de THOX |
 
-No se han publicado otros resultados de benchmarks en la informacion disponible.
+La model card advierte que la precision se degrada en habla lejana (far-field) y con solapamiento de voces. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, y al tratarse de un modelo ASR esos benchmarks no serian aplicables.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo esta disenado para inferencia exclusivamente en CPU.
-- Almacenamiento: 1,58 GB para los dos ficheros GGUF (0,65 GB encoder + 0,92 GB decodificador).
-- Memoria RAM: no disponible de forma explicita; por el tamano de los pesos, se estima un requisito moderado, pero no hay cifra publicada.
-- GPU recomendadas: no aplica (no hay soporte GPU documentado).
-- Compatibilidad con GPU de consumo: no aplica.
-- Opciones de despliegue: runtime VibeVoice / BitNet ggml para ASR en CPU. Ollama y LM Studio no soportan estos ficheros por los tipos ternarios y GGUF no estandar.
-- Latencia y throughput: no disponibles.
+- VRAM: no aplica; el modelo esta disenado para inferencia en CPU. Memoria RAM necesaria: entorno a 2 GB para cargar ambos ficheros, con recomendacion de 4 GB o mas para margen de trabajo.
+- GPU recomendadas: no se requieren ni se documentan; el runtime es ggml en CPU.
+- Cabe en GPU de consumo: no aplica (no hay build GPU documentado). Cabe en dispositivos de consumo con 4 GB de RAM (ThoxAir), 12 GB (ThoxMini, ThoxClip) y 16 GB (ThoxUltra), segun la tabla de compatibilidad del autor.
+- Opciones de despliegue: runtime ggml ASR especifico de VibeVoice/BitNet. Ollama y LM Studio no soportan estos ficheros debido a los tipos GGUF ternarios y no estandar. Descarga via `hf download Thox-ai/ThoxSpeech-ASR-BitNet --local-dir ./ThoxSpeech-ASR-BitNet`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / ejecucion |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| ThoxSpeech-ASR-BitNet | 1.777.088.000 (safetensors); 1,58 GB GGUF | no disponible | 7 (en, zh, fr, it, ko, pt, vi) | MIT | GGUF, runtime ggml CPU |
-| microsoft/VibeVoice-ASR-BitNet (upstream) | no disponible | no disponible | no disponible | MIT (segun la model card de este repo) | no disponible |
-| Whisper (variantes de OpenAI) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
+| ThoxSpeech-ASR-BitNet | 1,78 B | no disponible | 7 | MIT | Mirror de Microsoft, CPU-only, GGUF ternario |
+| Whisper (OpenAI) | 39 M – 1,55 B | 30 s de audio por ventana | ~99 | MIT | Referencia ASR multilingue, disponible en GGUF via whisper.cpp |
+| VibeVoice-ASR-BitNet (upstream) | no disponible | no disponible | 7 | MIT | Modelo original de Microsoft del que este es mirror |
 
-No se dispone de datos de rendimiento de los modelos alternativos en la informacion proporcionada, por lo que no es posible una comparacion cuantitativa fiable.
+No se dispone de datos de rendimiento comparativos entre estos modelos en la informacion proporcionada; la comparacion se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Errores de transcripcion esperados en audio ruidoso, de campo lejano o con habla solapada; se recomienda verificar las transcripciones importantes.
-- El WER de ~2,41 procede de pruebas internas de THOX sobre LibriSpeech-clean y no debe extrapolarse a otros dominios o condiciones acusticas.
-- Los sesgos y comportamientos reflejan los datos de entrenamiento upstream, no documentados en detalle en la informacion disponible.
-- Riesgo de alucinacion en la salida del decodificador, especialmente con audio de baja calidad o fuera de los siete idiomas soportados.
-- Uso fuera de alcance declarado: decisiones medicas, legales, financieras o de seguridad sin revision humana, y control no supervisado de dispositivos fisicos sin paso de confirmacion.
-- Incompatibilidad con Ollama y LM Studio; requiere un runtime ggml especifico, lo que limita las opciones de despliegue.
-- La model card contiene una contradiccion entre "verbatim redistribution" y "THOX fine-tune"; conviene tratar el modelo como espejo del upstream y verificar la procedencia antes de un uso en produccion.
-- Licencia MIT permisiva para uso comercial, pero la autoria de los pesos corresponde a Microsoft y debe mantenerse el aviso de copyright.
+- Errores de transcripcion esperados en audio ruidoso, de campo lejano o con voces solapadas; se recomienda verificar transcripciones importantes.
+- Riesgo de alucinacion y sesgos heredados de los datos de entrenamiento upstream; Thox no aporta garantias de calidad mas alla de la medicion de WER indicada.
+- Al ser una redistribucion literal, no hay reentrenamiento ni ajuste por parte de Thox; cualquier problema de calidad remite a Microsoft.
+- No apto para decisiones de alto riesgo (medico, legal, financiero, seguridad) sin revision humana, ni para control desatendido de dispositivos fisicos sin paso de confirmacion.
+- Ollama y LM Studio no soportan los ficheros GGUF ternarios; se requiere el runtime ggml especifico, lo que limita la portabilidad.
+- La licencia MIT permite uso comercial, pero el aviso de copyright de Microsoft debe conservarse.
+- No se documenta longitud de contexto, latencia ni throughput, lo que dificulta planificar despliegues en produccion con requisitos estrictos de tiempo real.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Thox-ai/ThoxSpeech-ASR-BitNet
 - Modelo base upstream: https://huggingface.co/microsoft/VibeVoice-ASR-BitNet
-- Ficheros GGUF: thoxspeech-lm-i2_s-embed-q6_k.gguf, thoxspeech-vae-encoder-i8_s.gguf (dentro del repositorio)
-- Avisos de terceros: THIRD_PARTY_NOTICES.md y NOTICE (dentro del repositorio)
-- No se han encontrado en la informacion disponible papers, blogs o demos adicionales.
+- Whitepapers y datasets de THOX: https://huggingface.co/datasets/Thox-ai/thox-whitepapers
+- Catalogo de modelos THOX: https://www.thox.ai/models
+- Sitio de THOX: https://www.thox.ai

@@ -2,59 +2,61 @@
 
 ## Resumen
 
-LiliPixel-V1-190M es un modelo de difusion texto-a-imagen desarrollado por Pinkstack, disenado especificamente para generar pixel art y sprites a resoluciones nativas de 16x16, 32x32 y 64x64 pixeles. Se trata de un Diffusion Transformer (DiT) de un solo flujo entrenado desde cero, con 190.580.500 parametros totales, que emplea flow matching rectificado como objetivo de entrenamiento en lugar de la difusion DDPM clasica. El modelo se distribuye bajo licencia OpenMDW-1.1 y esta implementado como pipeline personalizado de `diffusers` (`PixelArtDiTPipeline`).
+LiliPixel-V1-190M es un modelo de difusion de pesos abiertos desarrollado por Pinkstack, entrenado desde cero para generar arte pixelado y sprites a resoluciones nativas de 16x16, 32x32 y 64x64 pixeles. Se trata de un diffusion transformer (DiT) de un solo flujo con 190,58 millones de parametros, disenado especificamente para la generacion text-to-image en el dominio del pixel art, un nicho que los modelos generativos de proposito general suelen cubrir de forma deficiente.
 
-La relevancia de este modelo radica en su especializacion: frente a modelos generativos de proposito general que producen pixel art como un estilo aproximado a resoluciones altas, LiliPixel genera directamente a la resolucion nativa del pixel art, lo que garantiza que cada pixel sea significativo y no un artefacto de reescalado. Esto lo hace especialmente util para pipelines de desarrollo de videojuegos indie, generacion de assets y prototipado rapido de sprites.
+El modelo emplea un transformer compartido de 24 capas, anchura 768 y 16 cabezas de atencion, con objetivos de entrenamiento basados en rectified flow matching y prediccion de velocidad. El texto se codifica mediante un encoder congelado (MongoDB/voyage-4-nano, ~346M parametros, descargado aparte) cuyas caracteristicas se proyectan a la anchura del modelo, con un maximo de 96 tokens de prompt. Los pesos distribuidos son los de media movil exponencial (EMA) y son compatibles con la libreria diffusers mediante un pipeline personalizado.
 
-El modelo utiliza un encoder de texto congelado (MongoDB/voyage-4-nano, ~346M parametros, no incluido en los pesos) y requiere aproximadamente 1 GB de memoria en inferencia BF16 sin perdida. Su tamano compacto permite ejecutarlo en GPU de consumo, lo que reduce la barrera de entrada para estudios pequenos y desarrolladores individuales.
+Su relevancia actual radica en que ofrece una alternativa ligera (~1 GB de memoria en inferencia BF16 sin perdida) y de licencia permisiva para tareas de generacion de sprites y assets pixelados, un caso de uso frecuente en desarrollo de videojuegos indie, prototipado rapido y herramientas de creacion de contenido. Con 1083 descargas y 71 likes en Hugging Face, el modelo se posiciona como una opcion especializada frente a modelos de imagen generalistas mucho mas grandes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) de un solo flujo, flow matching rectificado |
-| Parametros totales | 190.580.500 |
+| Arquitectura | Diffusion transformer (DiT) de un solo flujo con atencion propia completa; flow matching rectificado |
+| Parametros totales | 190.580.500 (190M entrenables) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 96 tokens de texto (prompts mas largos se truncan) |
-| Tipos de cuantizacion | BF16 (recomendado); no se documentan otras cuantizaciones oficiales |
+| Tipos de cuantizacion | No disponible (la model card solo menciona inferencia BF16 sin perdida) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | OpenMDW-1.1 |
-| Formato de pesos | safetensors (compatible con Hugging Face, pesos EMA) |
-| Capas / ancho / cabezas | 24 / 768 / 16 |
+| Licencia | openmdw-1.1 |
+| Formato de pesos | safetensors (compatible con diffusers) |
+| Capas / anchura / cabezas | 24 / 768 / 16 |
 | Tamano de parche | 1 para 16x16 y 32x32; 2 para 64x64 (transformer compartido, capas patch-in/out separadas) |
-| Canales de pixel | RGBA en 16x16 y 32x32; RGB en 64x64 |
-| Rango de valores | [-1, 1] |
-| Objetivo de entrenamiento | Rectified flow matching, timesteps logit-normal, objetivo de velocidad |
+| Pixeles | RGBA, valores en [-1, 1] |
+| Objetivo | Rectified flow matching, timesteps logit-normal, target de velocidad |
 | Sampler | Euler, 30/50 pasos, CFG 3.0 por defecto |
-| Encoder de texto | MongoDB/voyage-4-nano congelado (~346M parametros, externo) |
-| Tamano del repo | 0.8 GB |
+| Encoder de texto | MongoDB/voyage-4-nano congelado (~346M parametros, no incluido en los pesos) |
+| Tamano del repo | 0,8 GB |
 
 ## Arquitectura y entrenamiento
 
-LiliPixel-V1 es un Diffusion Transformer de un solo flujo en el que los tokens de texto y los tokens de imagen comparten una unica secuencia con atencion propia completa. La red consta de 24 capas con ancho 768 y 16 cabezas de atencion. Para las resoluciones de 16x16 y 32x32 se emplea un tamano de parche de 1 (un pixel por token), mientras que para 64x64 se usa un parche de 2, con capas de entrada y salida de parches separadas pero un transformer compartido. El modelo opera sobre pixeles RGBA con valores normalizados en [-1, 1] para las resoluciones pequenas y RGB para 64x64.
+LiliPixel-V1 es un diffusion transformer de un solo flujo en el que los tokens de caption y los tokens de imagen comparten una unica secuencia con atencion propia completa. El transformer consta de 24 capas con anchura 768 y 16 cabezas de atencion. Para las resoluciones de 16x16 y 32x32 se emplea un tamano de parche de 1, mientras que para 64x64 se usa un parche de 2, manteniendo un transformer compartido pero con capas de entrada y salida de parche separadas. La salida son pixeles RGBA con valores normalizados en [-1, 1].
 
-El entrenamiento utiliza flow matching rectificado con timesteps muestreados de una distribucion logit-normal y objetivo de velocidad, en lugar de la prediccion de ruido convencional. El encoder de texto es MongoDB/voyage-4-nano congelado, con un maximo de 96 tokens y una caption nula aprendida para classifier-free guidance. Los pesos publicados son pesos EMA. El modelo se entreno sobre una combinacion de datasets: Pinkstack/LiliPixel-710K-Flux-64pixelart, Angais/pixel-art-atlas-1.4m, azygod/pixelart-172k y Chan-Y/pixelart-308k. No se especifica en la informacion disponible el numero total de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO.
+El entrenamiento utiliza rectified flow matching con timesteps muestreados de una distribucion logit-normal y un objetivo de prediccion de velocidad. El texto se codifica con un encoder congelado (MongoDB/voyage-4-nano) cuyas caracteristicas se proyectan a la anchura del modelo, con un maximo de 96 tokens y un caption nulo aprendido para classifier-free guidance. Los pesos publicados son los de media movil exponencial (EMA). El modelo se entreno sobre los datasets Pinkstack/LiliPixel-710K-Flux-64pixelart, Angais/pixel-art-atlas-1.4m, azygod/pixelart-172k y Chan-Y/pixelart-308k. La model card no detalla el numero total de tokens de entrenamiento ni si se aplicaron fases de RLHF o DPO.
+
+Una innovacion destacable es el uso de un unico transformer compartido para tres resoluciones distintas mediante capas de parche separadas, lo que reduce el coste parametrico. Ademas, el modelo incorpora un modo de realismo a 64x64 activado al anteponer "realistic photo, " al prompt, y la generacion por lotes (4 imagenes o mas) para seleccionar la mejor, dado el caracter estocastico de la difusion.
 
 ## Capacidades
 
-- Generacion de pixel art y sprites a resoluciones nativas de 16x16, 32x32 y 64x64 pixeles.
-- Generacion con fondo transparente (canal alfa) en 16x16 y 32x32; en 64x64 la salida es RGB opaca.
-- Modo realismo en 64x64 mediante el prefijo `realistic photo,` en el prompt.
-- Generacion de escenas descriptivas en 64x64 con composicion sujeto-accion-fondo.
-- Soporte de classifier-free guidance con caption nula aprendida.
-- Generacion por lotes con semillas incrementales para seleccion de mejores resultados.
-- Integracion con ComfyUI mediante nodo personalizado.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio.
+- Generacion de sprites y arte pixelado a resoluciones nativas de 16x16, 32x32 y 64x64 pixeles.
+- Generacion con fondo transparente (RGBA) a 16x16 y 32x32, usando la frase exacta ", transparent background" al final del prompt.
+- Generacion de escenas opacas a 64x64 (solo RGB, sin transparencia) con estructura de prompt sujeto, accion y "on <color> background".
+- Modo de realismo a 64x64 anteponiendo "realistic photo, " al prompt.
+- Generacion por lotes con semillas incrementales (seed + i) para seleccionar la mejor imagen.
+- Comprension de prompts descriptivos de composicion (sujeto y disposicion) a 64x64.
+- Integracion con ComfyUI mediante un nodo personalizado que envuelve el pipeline.
+- No soporta tool calling, function calling, agentes, vision ni audio; es exclusivamente text-to-image.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Generacion de sprites para videojuegos 2D: el modelo produce sprites de 16x16 y 32x32 con fondo transparente directamente utilizables como assets en motores como Godot o Unity, eliminando el paso de recorte manual y garantizando alineacion pixel-perfect.
-- Prototipado rapido de assets en estudios indie: con ~1 GB de VRAM en BF16, un desarrollador puede generar lotes de 8-16 variantes por prompt en una GPU de consumo y seleccionar las mejores, acelerando la iteracion de direccion artistica.
-- Generacion de tilesets y elementos de escenario en 64x64: el modo escena permite crear fondos y elementos de entorno con composicion sujeto-accion-fondo, utiles para prototipos de niveles.
-- Creacion de iconos y elementos de interfaz retro: la resolucion nativa de 16x16 y 32x32 es adecuada para iconos de inventario, habilidades o menus en juegos con estetica pixel art.
-- Automatizacion de pipelines de contenido para game jams: la integracion con ComfyUI y el pipeline de diffusers permiten encadenar generacion por lotes con seleccion automatica, util en plazos cortos.
-- Generacion de assets para prototipos de realidad aumentada o avatares: los sprites transparentes de 32x32 pueden escalarse con vecino mas cercano para mantener nitidez en interfaces retro.
-- Docencia y experimentacion en modelos de difusion: su tamano compacto (190M parametros) y su arquitectura DiT de un solo flujo lo convierten en un caso de estudio accesible para entender flow matching y atencion conjunta texto-imagen.
+- Generacion de sprites para videojuegos indie: el modelo produce sprites de 16x16 y 32x32 con fondo transparente listos para integrarse en motores como Godot o Unity, gracias a su salida RGBA y a la instruccion exacta ", transparent background" que replica el formato de entrenamiento.
+- Prototipado rapido de assets visuales: equipos de diseno pueden generar lotes de 4 a 16 imagenes por prompt con semillas distintas y seleccionar la mejor, reduciendo el tiempo de iteracion en la fase conceptual.
+- Creacion de iconos y elementos de interfaz pixelados: a 32x32 el modelo genera objetos simples (flechas, animales, objetos) adecuados para iconografia de menus o inventarios en juegos retro.
+- Generacion de fondos y escenas pixeladas: a 64x64 con prompts del tipo "on <color> background" se obtienen escenas opacas para pantallas de carga, tiles de fondo o ilustraciones de tarjetas.
+- Ilustracion de contenido para redes y comunidades retro: el modo de realismo a 64x64 permite generar imagenes con estetica fotografica pixelada para publicaciones o avatares.
+- Automatizacion de pipelines de contenido en ComfyUI: el nodo personalizado permite encadenar LiliPixel con otros nodos (upscaling por vecino mas cercano, guardado de PNG transparente) para flujos de produccion repetibles.
+- Educacion y experimentacion con modelos de difusion ligeros: con ~1 GB de memoria en BF16, sirve como banco de pruebas para estudiar flow matching y DiT de un solo flujo en hardware modesto.
 
 ## Benchmarks y rendimiento
 
@@ -62,41 +64,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB en BF16 sin perdida (segun la model card), mas el encoder de texto externo (~346M parametros, descargado en el primer uso).
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; se ha validado en CUDA con `torch.bfloat16`.
-- Cabe en GPU de consumo: si, incluidas GTX 1060 6GB, RTX 2060, RTX 3060, RTX 4060 y superiores.
-- Opciones de despliegue: `diffusers` con `DiffusionPipeline` y `custom_pipeline` (requiere `transformers>=4.56` y `trust_remote_code=True`); ComfyUI mediante nodo personalizado `ComfyUI_LiliPixel.py`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a difusion).
-- Latencia y throughput: no disponibles en la informacion proporcionada. Se recomienda generar lotes de 4 imagenes como minimo y 8-16 en 64x64 para seleccion.
+- VRAM estimada: aproximadamente 1 GB de memoria con inferencia BF16 sin perdida, segun la model card.
+- GPU recomendadas: cualquier GPU con al menos ~1-2 GB de VRAM libre; el modelo es apto para GPUs de consumo modernas (serie RTX 30/40, RTX 4090, etc.) e incluso para GPUs de gama baja.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU de consumo con soporte BF16; el cuello de botella principal es el encoder de texto congelado (~346M parametros) que se descarga en el primer uso.
+- Opciones de despliegue: diffusers con pipeline personalizado (`DiffusionPipeline.from_pretrained` con `custom_pipeline` y `trust_remote_code=True`), ComfyUI mediante nodo personalizado. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion de imagen.
+- Latencia y throughput: no disponibles de forma explicita; la model card indica 30 pasos para 16/32 y 50 pasos para 64, con generacion por lotes recomendada de 4 imagenes (8-16 a 64x64).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto texto | Resolucion nativa | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LiliPixel-V1-190M | 190,6M | 96 tokens | 16/32/64 px | OpenMDW-1.1 | Hugging Face, diffusers, ComfyUI |
-| Stable Diffusion 1.5 | ~860M | 77 tokens | 512x512 | CreativeML OpenRAIL-M | Amplia (diffusers, ComfyUI, A1111) |
-| PixelArt-Diffusion (referencia generica) | no disponible | no disponible | 512x512 con post-proceso | no disponible | no disponible |
+| Modelo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LiliPixel-V1-190M | 190M | 96 tokens; 16/32/64 px | openmdw-1.1 | Hugging Face, ModelScope, ComfyUI |
+| Modelos text-to-image generalistas (p. ej. SDXL, Flux) | Miles de millones | Contexto de texto amplio; resoluciones altas | Varía segun modelo | Hugging Face, ecosistema amplio |
+| Modelos especializados en pixel art | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks comparativos en la informacion proporcionada. La comparativa se limita a parametros, contexto, resolucion y licencia; los modelos de proposito general requieren reescalado y post-proceso para obtener pixel art nativo, mientras que LiliPixel genera directamente a la resolucion objetivo.
+No se dispone de datos de benchmarks ni de comparativas cuantitativas con alternativas en la informacion proporcionada. La comparativa cualitativa se limita a senalar que LiliPixel es mucho mas pequeno y ligero que los modelos generativos generalistas, a costa de un dominio de aplicacion restringido (pixel art) y una ventana de texto de solo 96 tokens.
 
 ## Limitaciones y advertencias
 
-- Entrenado con un conjunto de imagenes limitado y con un tamano de parametros reducido; no genera escenas complejas ni objetos o lugares nicho. Se recomienda describir los conceptos de forma simple (por ejemplo, "Cute light blue colored shark plushy" en lugar de "Blahaj").
-- En modo 64x64 existe una mayor probabilidad de alucinacion de sujetos; se recomienda generar lotes de 8-16 imagenes y seleccionar la mejor.
-- Los prompts mas largos de 96 tokens se truncan; los prompts muy largos funcionan peor.
-- Solo soporta ingles; no se documenta soporte multilingue.
-- La transparencia solo esta disponible en 16x16 y 32x32; 64x64 es RGB opaco (no RGBA).
-- Requiere `trust_remote_code=True` y conexion a internet en la primera carga para descargar el encoder de texto.
-- Los sesgos conocidos no se documentan en la informacion disponible; al entrenarse sobre datasets de pixel art, puede reflejar sesgos de composicion y estilo de dichas fuentes.
-- Licencia OpenMDW-1.1: se debe revisar el texto completo de la licencia para confirmar las condiciones de uso comercial antes de desplegar en produccion.
-- El modelo es de generacion de imagenes, no de texto; no dispone de capacidades de razonamiento, codigo, tool calling ni agentes.
+- Entrenado con un conjunto de imagenes limitado y un tamano parametrico reducido (190M): no se deben esperar escenas complejas ni objetos o lugares poco comunes.
+- Los prompts muy largos no funcionan bien; cualquier texto mas alla de 96 tokens se trunca.
+- La transparencia solo se ha visto en entrenamiento a 16x16 y 32x32; las salidas a 64x64 son opacas y solo RGB, no RGBA.
+- El modelo solo entiende ingles; los prompts en otros idiomas no estan soportados oficialmente.
+- Requiere `trust_remote_code=True` y conexion a internet en la primera carga para descargar el encoder de texto, lo que implica ejecutar codigo personalizado del autor.
+- ComfyUI no puede abrirlo con los cargadores de checkpoints integrados; necesita un nodo personalizado.
+- Riesgo de alucinacion y de artefactos propios de la difusion: se recomienda generar lotes de al menos 4 imagenes y seleccionar la mejor.
+- La licencia openmdw-1.1 debe revisarse para uso comercial; la model card no detalla restricciones adicionales en la informacion proporcionada.
+- No apto para tareas de razonamiento, codigo, agentes, vision o audio; es exclusivamente text-to-image.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Pinkstack/LiliPixel-V1-190M
+- ModelScope: https://www.modelscope.cn/models/Pinkstack/LiliPixel-V1-190M
 - Encoder de texto: https://huggingface.co/MongoDB/voyage-4-nano
 - Dataset Pinkstack/LiliPixel-710K-Flux-64pixelart: https://huggingface.co/datasets/Pinkstack/LiliPixel-710K-Flux-64pixelart
 - Dataset Angais/pixel-art-atlas-1.4m: https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m
 - Dataset azygod/pixelart-172k: https://huggingface.co/datasets/azygod/pixelart-172k
 - Dataset Chan-Y/pixelart-308k: https://huggingface.co/datasets/Chan-Y/pixelart-308k
-- Nodo ComfyUI: https://huggingface.co/Pinkstack/LiliPixel-V1-190M/blob/main/comfyui-workflow/ComfyUI_LiliPixel.py
-- Workflow ComfyUI: https://huggingface.co/Pinkstack/LiliPixel-V1-190M/blob/main/comfyui-workflow/LiliPixel_V1.json
+- Nodo ComfyUI: comfyui-workflow/ComfyUI_LiliPixel.py (incluido en el repositorio)
+- Workflow ComfyUI: comfyui-workflow/LiliPixel_V1.json (incluido en el repositorio)

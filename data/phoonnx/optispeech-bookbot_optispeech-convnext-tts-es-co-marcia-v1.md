@@ -2,84 +2,87 @@
 
 ## Resumen
 
-OptiSpeech-ConvNext-TTS-es-CO-Marcia-v1 es un modelo de síntesis de voz (text-to-speech) publicado por el usuario Phoonnx en Hugging Face, empaquetado en formato ONNX y distribuido a través de la librería `phoonnx`. Se trata de una voz concreta, identificada como "Marcia", extraída del repositorio agregador `Phoonnx/phoonnx-optispeech` y correspondiente a la carpeta `bookbot__OptiSpeech-ConvNext-TTS-es-CO-Marcia-v1`. Por la nomenclatura, el identificador de idioma es `es-CO` (español de Colombia), aunque la model card no confirma explícitamente los idiomas soportados.
+OptiSpeech-ConvNext-TTS-es-CO-Marcia-v1 es un modelo de síntesis de voz (text-to-speech) de la familia OptiSpeech, desarrollado originalmente por bookbot y empaquetado por Phoonnx para su librería de inferencia ONNX homónima. El modelo convierte texto en audio con una voz concreta identificada como "Marcia", asociada a la variante dialectal del español de Colombia (es-CO). Su propósito es ofrecer una voz TTS ligera y ejecutable en local dentro del ecosistema phoonnx, que da soporte tanto a Python como a OVOS (Open Voice OS).
 
-El modelo se apoya en la arquitectura OptiSpeech con un codificador ConvNext, un diseño orientado a TTS ligero y desplegable en entornos de producción mediante ONNX Runtime. El repositorio ocupa aproximadamente 0,1 GB, lo que sugiere un modelo de tamaño reducido, adecuado para inferencia en CPU o GPU modesta. No se dispone de información sobre parámetros, contexto ni datos de entrenamiento en la documentación proporcionada.
+El modelo se distribuye como un artefacto ONNX de aproximadamente 0,1 GB, lo que lo sitúa en la categoría de TTS compactos aptos para despliegue en CPU y dispositivos de bajos recursos. La arquitectura subyacente es OptiSpeech con bloques ConvNext, una combinación orientada a síntesis neuronal eficiente. No se dispone de información pública sobre el número de parámetros, la longitud de contexto textual ni el volumen de datos de entrenamiento.
 
-Su relevancia radica en su carácter práctico: es una pieza de un ecosistema mayor de voces TTS empaquetadas para la herramienta `phoonnx`, lo que facilita su integración en pipelines de síntesis de voz sin necesidad de frameworks pesados. No obstante, la información pública es muy limitada y la model card remite al repositorio fuente para detalles técnicos.
+La relevancia actual del modelo radica en su licencia Apache 2.0, que permite uso comercial sin restricciones adicionales, y en su formato ONNX, que facilita la integración en pipelines de producción sin dependencias de frameworks pesados. No obstante, la documentación disponible es mínima y no se han publicado benchmarks objetivos de calidad de síntesis.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | OptiSpeech con codificador ConvNext (según nombre del modelo) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto textual) |
-| Tipos de cuantización | no disponible (pesos en formato ONNX) |
-| Idiomas soportados | no disponible (el identificador sugiere es-CO) |
-| Licencia | MIT |
+| Arquitectura | OptiSpeech con bloques ConvNext |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
+| Idiomas soportados | es-CO (español de Colombia) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se infiere del nombre del modelo: OptiSpeech con un codificador ConvNext. OptiSpeech es un framework de TTS que combina componentes de modelado acústico con vocoders, y ConvNext es una familia de redes convolucionales modernas que suele emplearse como extractor de características. El empaquetado en ONNX indica que el modelo está optimizado para inferencia portable, probablemente con componentes separados (acústico y vocoder) tal como es habitual en este tipo de pipelines.
+OptiSpeech es una arquitectura de síntesis de voz neuronal que combina componentes convolucionales tipo ConvNext con módulos de modelado acústico, según se desprende del nombre del modelo y de la colección OptiSpeech publicada por Phoonnx. El modelo empaquetado es una conversión a ONNX del checkpoint original de bookbot, por lo que la arquitectura interna no se modifica, solo el formato de serialización para inferencia.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste fino supervisado. La model card no documenta el proceso de entrenamiento y remite al repositorio `Phoonnx/phoonnx-optispeech` para los detalles, sin que se hayan proporcionado aquí.
+No se dispone de información sobre el corpus de entrenamiento, el número de horas de audio, la composición del dataset ni si se aplicaron técnicas de alineamiento forzado, RLHF o ajuste fino perceptual. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal. La model card únicamente indica el idioma (es-CO) extraído de la configuración del propio modelo y remite al repositorio upstream para más detalles.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto de entrada.
-- Voz concreta identificada como "Marcia", presumiblemente con características de habla femenina y acento colombiano (según el identificador `es-CO`), aunque no confirmado en la documentación.
-- Inferencia mediante ONNX Runtime, lo que permite despliegue portable en CPU y GPU.
-- Integración con la librería `phoonnx` para gestión de voces.
-- No se documentan capacidades de clonación de voz, control de emociones, multilingüismo ni tool calling (no aplica a un modelo TTS).
-- No se documentan capacidades de agentes ni razonamiento multi-paso (no aplica).
+- Síntesis de voz a partir de texto en español de Colombia (es-CO) con una voz femenina identificada como "Marcia".
+- Generación de audio en formato ONNX ejecutable mediante la librería phoonnx, tanto en Python como en OVOS.
+- Integración con scriptconv para normalización de texto, conversión de script y fonemización previa a la síntesis.
+- Ejecución local sin dependencias de servicios en la nube.
+- No soporta tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No dispone de modo thinking, visión ni audio de entrada.
+- Capacidad multilingüe limitada al español de Colombia; no se documentan otras variantes.
 
 ## Casos de uso
 
-- **Locución automatizada de contenidos editoriales**: el modelo puede generar audio a partir de texto para audiolibros, artículos o boletines, aprovechando su empaquetado ONNX para integrarse en pipelines de publicación sin dependencias pesadas.
-- **Asistentes de voz en español colombiano**: adecuado para sistemas de respuesta por voz en atención al cliente o kioscos, dado el identificador regional `es-CO` y su tamaño reducido (0,1 GB) que permite despliegue en dispositivos modestos.
-- **Accesibilidad web**: generación de audio para lectores de pantalla o conversión de contenido textual a voz en aplicaciones de accesibilidad, con inferencia local mediante ONNX Runtime.
-- **Sistemas de anuncios y megafonía**: síntesis de mensajes pregrabados o dinámicos en entornos como transporte, comercio o eventos, donde se requiere una voz consistente y ligera.
-- **Prototipado de interfaces conversacionales**: integración en bots de voz o IVR para pruebas de concepto, gracias a la licencia MIT y a la facilidad de despliegue con la librería `phoonnx`.
-- **Generación de contenido multimedia**: narración de vídeos, pódcast o material educativo en español, con la posibilidad de ejecutar la inferencia en local sin depender de servicios en la nube.
+- Asistentes de voz en OVOS: el modelo se integra directamente en el ecosistema Open Voice OS a través de phoonnx, permitiendo respuestas habladas en español colombiano en dispositivos domésticos sin conexión.
+- Lectura de textos largos en aplicaciones de accesibilidad: al ser un TTS ligero (0,1 GB), puede ejecutarse en lectores de pantalla o aplicaciones para personas con discapacidad visual en hardware modesto.
+- Generación de audiolibros y pódcast automatizados: la voz "Marcia" permite narrar contenido en español de Colombia con una identidad vocal consistente a lo largo de múltiples fragmentos.
+- Sistemas de megafonía y anuncios en comercios: despliegue en dispositivos embebidos con CPU para anuncios pregrabados o dinámicos en español colombiano.
+- Prototipado de interfaces conversacionales: desarrolladores que necesiten una voz TTS local para pruebas de UX pueden usar el modelo sin coste de API ni latencia de red.
+- Integración en pipelines de doblaje o localización: combinado con scriptconv para normalización, puede generar pistas de voz para contenido dirigido al mercado colombiano.
+- Educación y aprendizaje de idiomas: reproducción de frases en español de Colombia para materiales didácticos o ejercicios de pronunciación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible con precisión; el repositorio ocupa 0,1 GB, por lo que la huella de memoria es muy reducida y probablemente inferior a 1 GB en inferencia.
-- **GPU recomendadas**: cualquier GPU con soporte ONNX Runtime (RTX 3060, RTX 4090, A100, H100); el modelo es lo suficientemente pequeño para ejecutarse en GPU de gama baja.
-- **Consumer GPU**: sí, cabe en cualquier GPU de consumo e incluso en CPU.
-- **Opciones de despliegue**: ONNX Runtime (principal), integración con la librería `phoonnx`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI (no aplicables a TTS).
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia: no disponible; al tratarse de un artefacto ONNX de 0,1 GB, la huella de memoria es muy reducida y probablemente inferior a 1 GB en RAM.
+- GPU recomendadas: no se especifican; el modelo está pensado para ejecución en CPU mediante ONNX Runtime.
+- Cabe en GPU consumer: sí, con total seguridad dado el tamaño del repositorio (0,1 GB), aunque no se documentan requisitos oficiales.
+- Opciones de despliegue: phoonnx (Python y OVOS) con ONNX Runtime; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tamaño | Idiomas | Licencia | Formato |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Tamaño |
 |---|---|---|---|---|---|
-| OptiSpeech-ConvNext-TTS-es-CO-Marcia-v1 | OptiSpeech + ConvNext | ~0,1 GB (repo) | no disponible (sugerido es-CO) | MIT | ONNX |
-| Piper (voces es_ES/es_MX) | VITS | ~20-60 MB por voz | Español (varias variantes) | MIT | ONNX |
-| Coqui TTS (XTTS v2) | GPT + vocoder | ~1,8 GB | Multilingüe (17 idiomas) | CPML (no comercial) | PyTorch |
-| Kokoro TTS | StyleTTS2 + ISTFTNet | ~80-300 MB | Varios (incl. español) | Apache 2.0 | ONNX/PyTorch |
+| OptiSpeech-ConvNext-TTS-es-CO-Marcia-v1 (este) | OptiSpeech + ConvNext | es-CO | Apache 2.0 | ONNX | 0,1 GB |
+| bookbot/OptiSpeech-ConvNext-TTS-es-CO-Marcia-v1 (upstream) | OptiSpeech + ConvNext | es-CO | Apache 2.0 | no disponible | no disponible |
+| Otros modelos de la colección OptiSpeech de Phoonnx | OptiSpeech | varias | Apache 2.0 (según modelo) | ONNX | variable |
 
-La comparativa es orientativa: no se dispone de datos de rendimiento del modelo evaluado para establecer comparaciones cuantitativas. Frente a Piper, comparte filosofía de ligereza y formato ONNX, pero la documentación de OptiSpeech es mucho más escasa. Frente a XTTS v2, carece de clonación de voz y multilingüismo documentado.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Información pública muy limitada: la model card no documenta parámetros, datos de entrenamiento ni evaluación, lo que dificulta valorar su calidad.
-- Posibles sesgos derivados de los datos de entrenamiento no documentados (acento, género, prosodia).
-- Riesgo de alucinación en TTS: puede generar pronunciaciones incorrectas o artefactos en textos fuera de dominio.
-- El identificador `es-CO` sugiere un ámbito regional concreto; su rendimiento en otras variantes del español no está documentado.
-- Licencia MIT permite uso comercial, pero conviene verificar la procedencia de los datos de entrenamiento y las condiciones del repositorio fuente.
-- Sin voz ID asignada en `phoonnx`: la model card indica que otras voces de otros repositorios usan estos archivos, lo que puede generar confusión en la integración.
-- No se documentan limitaciones de longitud de texto ni de manejo de caracteres especiales.
+- La model card no documenta sesgos conocidos; al ser un TTS entrenado presumiblemente con una única voz, puede presentar limitaciones de expresividad y naturalidad fuera del dominio de entrenamiento.
+- Riesgo de alucinación no aplica en el sentido de generación de texto, pero sí puede producir artefactos acústicos, pronunciaciones incorrectas o ruido en palabras fuera del vocabulario o en nombres propios.
+- Limitación de idioma: solo se declara es-CO; no se garantiza un comportamiento correcto en otras variantes del español ni en otros idiomas.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la procedencia de los datos de entrenamiento originales de bookbot, no documentados en esta ficha.
+- El índice de voces de phoonnx no lista una voz para este modelo, lo que puede complicar su descubrimiento y uso automatizado dentro de la librería.
+- No se documentan requisitos de hardware ni latencias, por lo que la planificación de producción requiere pruebas empíricas propias.
+- El modelo fue creado y actualizado en noviembre de 2026 según los metadatos; verificar la vigencia y el soporte del repositorio upstream.
 
 ## Enlaces
 
 - [Hugging Face: Phoonnx/optispeech-bookbot_OptiSpeech-ConvNext-TTS-es-CO-Marcia-v1](https://huggingface.co/Phoonnx/optispeech-bookbot_OptiSpeech-ConvNext-TTS-es-CO-Marcia-v1)
-- [Repositorio fuente: Phoonnx/phoonnx-optispeech](https://huggingface.co/Phoonnx/phoonnx-optispeech)
-- [Librería phoonnx (GitHub)](https://github.com/TigreGotico/phoonnx)
+- [Modelo upstream: bookbot/OptiSpeech-ConvNext-TTS-es-CO-Marcia-v1](https://huggingface.co/bookbot/OptiSpeech-ConvNext-TTS-es-CO-Marcia-v1)
+- [Colección OptiSpeech de Phoonnx](https://huggingface.co/collections/Phoonnx/optispeech-6af8ea9492a4f8f4e0f1cf30)
+- [Repositorio phoonnx](https://github.com/TigreGotico/phoonnx)
+- [Repositorio scriptconv](https://github.com/TigreGotico/scriptconv)

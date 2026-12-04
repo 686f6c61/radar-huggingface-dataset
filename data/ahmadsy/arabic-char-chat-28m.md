@@ -2,105 +2,104 @@
 
 ## Resumen
 
-arabic-char-chat-28m es un modelo de lenguaje conversacional en arabe estandar moderno (MSA) desarrollado por el usuario ahmadsy, con 28,2 millones de parametros y una arquitectura poco habitual: un transformer "hourglass" que opera a nivel de caracter en lugar de token. El modelo esta disenado especificamente para mantener conversaciones breves y cotidianas (saludos, aficiones, comida, tiempo, emociones) en un robot de pequeno tamano que ejecuta la inferencia en el propio dispositivo, sin depender de servidores externos.
+arabic-char-chat-28m es un modelo de conversacion cotidiana (small-talk) en arabe estandar moderno (MSA), entrenado a nivel de caracter y con solo 28,2 millones de parametros. Lo desarrolla el autor independiente ahmadsy y esta pensado para ejecutarse en un robot de sobremesa, es decir, en hardware muy limitado y sin conexion a servidores externos. Se obtuvo por destilacion de conocimiento desde inceptionai/jais-family-590m-chat, un modelo mucho mayor, y se distribuye como checkpoint de investigacion (ronda 14, semilla 1, denominado "r14s1").
 
-Se trata de un checkpoint de investigacion (ronda 14, semilla 1, denominado "r14s1") obtenido mediante destilacion de conocimiento del modelo inceptionai/jais-family-590m-chat, con un guard de seguridad y fuera de dominio que debe ejecutarse por delante del modelo. No es un modelo de conocimiento, ni un asistente general, ni un tutor: su alcance esta deliberadamente acotado a small talk. El autor advierte que no ha sido evaluado por humanos y que no es la version adoptada por defecto en su proyecto de origen.
+La relevancia de este modelo no esta en su rendimiento bruto, sino en su planteamiento: una arquitectura hourglass transformer a nivel de caracter con atencion de ventana deslizante, cuantizable a 30 MB en GGUF q8_0 y ejecutable en el navegador de un movil. Incorpora un guardia de seguridad y fuera de dominio que debe ejecutarse por delante del modelo para desviar consultas de medicina, dinero, noticias, matematicas, codigo o dano.
 
-Su relevancia actual reside en la combinacion de tres factores: un tamano extremadamente reducido (112 MB en fp32, 30 MB en cuantizacion q8_0), una licencia Apache-2.0 permisiva y un runtime JavaScript sin dependencias que permite ejecutar el modelo directamente en navegadores, incluidos moviles. Esto lo convierte en un caso practico de interes para quienes exploran inferencia en el dispositivo con presupuestos de memoria minimos.
+No es un modelo de conocimiento ni un asistente general: responde con una a tres frases a saludos, aficiones, comida, sentimientos o el tiempo, y termina en salto de linea. Su licencia Apache 2.0 facilita la experimentacion, pero el autor advierte explicitamente de que no ha sido evaluado por humanos ni es el modelo por defecto adoptado por el proyecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hourglass transformer a nivel de caracter (2 pre blocks, pool 4:1, 8 mid blocks, upsample, 2 post blocks) |
+| Arquitectura | Hourglass transformer a nivel de caracter (inspirada en Nawrot et al. 2021) |
 | Parametros totales | 28.168.608 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 caracteres |
-| Tipos de cuantizacion | fp32 (original), f16 (GGUF, 56 MB), q8_0 (GGUF, 30 MB) |
-| Idiomas soportados | arabe (MSA) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (fp32), GGUF (f16 y q8_0, arquitectura personalizada `hourglass-char`) |
+| Longitud de contexto | no disponible (ventana deslizante de 256 caracteres en los bloques pre) |
+| Tipos de cuantizacion | fp32 (original), f16 (GGUF), q8_0 (GGUF), q8_0 con guardia integrado (GGUF) |
+| Idiomas soportados | Arabe estandar moderno (ar) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (fp32), GGUF (arquitectura personalizada `hourglass-char`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa un transformer jerarquico tipo hourglass, inspirado en el trabajo de Nawrot et al. (2021) sobre transformers jerarquicos eficientes. La secuencia de caracteres pasa primero por dos bloques con atencion de ventana deslizante de 256 posiciones; a continuacion se agrupan 4 caracteres en un vector de chunk mediante pooling, y ocho bloques intermedios aplican atencion causal completa sobre esos chunks. Tras un upsample con conexion residual (cada caracter solo ve chunks ya completos, preservando la causalidad), dos bloques posteriores vuelven a operar con ventana deslizante de 256. La anchura es de 416 con 8 cabezas y SwiGLU de dimension 1120; los bloques usan RMSNorm, QK-norm, RoPE y una puerta sigmoide en la salida de atencion. El vocabulario es de 162 caracteres (letras arabes, digitos, puntuacion y algunos caracteres latinos), con ids 0 para padding y 1 para desconocido.
+El modelo es un hourglass transformer que opera sobre caracteres en lugar de tokens subword. El vocabulario consta de 162 caracteres (letras arabes, digitos, puntuacion y algunos caracteres latinos), con los ids 0 para pad y 1 para desconocido. La estructura jerarquica comprime la secuencia: dos bloques pre con atencion de ventana deslizante de 256 caracteres por posicion, seguidos de una operacion de pooling que agrupa 4 caracteres en un vector de chunk, ocho bloques intermedios que operan sobre esos chunks y, previsiblemente, un proceso de upsampling simetrico que da nombre a la arquitectura. El decoder dispone de cache KV y de una funcion `chat()` implementada en `modeling_hourglass.py`.
 
-El entrenamiento se basa en destilacion de conocimiento a nivel de caracter desde jais-family-590m-chat, usando un system prompt orientado a small talk breve y amable en MSA. Los datos proceden de respuestas generadas por el profesor a partir de plantillas y prompts de self-play, una porcion de dialogos de dos turnos conservados solo cuando la respuesta utiliza el contexto del primer turno, y alrededor de un 15 % de preguntas fuera de dominio con respuestas breves de desvio. No se emplearon datos conversacionales escritos por humanos ni datos raspados de la web. La decodificacion por defecto evaluada combina temperatura 0,8, top-p 0,9, un bloqueo de repeticion de cualquier subcadena de 12 caracteres y decodificacion contrastiva (cfg) de 0,5 contra el prompt vacio.
+El entrenamiento se realizo por destilacion de conocimiento desde inceptionai/jais-family-590m-chat. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de RLHF o DPO. La decodificacion por defecto evaluada emplea temperatura 0,8, top-p 0,9, un bloqueo de repeticion de cualquier subcadena de 12 caracteres y decodificacion contrastiva (cfg) de 0,5 contra el prompt vacio. El modelo incluye un guardia de seguridad compuesto por reglas (`guard_rules.json`) y un clasificador (`guard_clf/`) que solo requiere numpy.
 
 ## Capacidades
 
-- Generacion de texto conversacional breve en arabe estandar moderno: respuestas de una a tres frases que terminan en salto de linea.
-- Small talk cotidiano: saludos, como fue el dia, aficiones, comida, sentimientos y tiempo atmosferico.
-- Mantenimiento de contexto multi-turno limitado, con formato de prompt `س: <mensaje>\nج:` y turnos anteriores encadenados.
-- Decodificacion contrastiva (cfg) integrada para reducir respuestas genericas.
-- Guard de seguridad y fuera de dominio (numpy) que clasifica el mensaje y devuelve una respuesta enlatada de desvio cuando detecta temas sensibles (medicina, dinero, noticias, matematicas, codigo, traduccion, reparaciones o dano).
-- Ejecucion en navegador, WebView y Node mediante `js/hourglass.js`, un runtime JavaScript sin dependencias que lee el GGUF q8_0 directamente.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, vision ni audio.
-- Capacidad multilingue limitada al arabe; el vocabulario incluye algunos caracteres latinos pero el modelo no esta entrenado para conversar en otros idiomas.
+- Generacion de texto conversacional breve en arabe estandar moderno, con respuestas de una a tres frases terminadas en salto de linea.
+- Conversacion multi-turno de tipo small-talk: saludos, como fue el dia, aficiones, comida, sentimientos y el tiempo.
+- Ejecucion en dispositivo (on-device) gracias a su tamano reducido y a las cuantizaciones f16 y q8_0.
+- Guardia de seguridad y fuera de dominio integrado que desvia consultas sobre medicina, dinero, noticias, matematicas, codigo, traduccion, reparaciones o dano.
+- Runtime en JavaScript sin dependencias (`js/hourglass.js`) que lee el GGUF q8_0 directamente y ejecuta la decodificacion con cfg, top-p y bloqueo de 12-gramas en navegadores, WebViews y Node.
+- Port en Kotlin puro para la aplicacion Android Sirrak, sin llama.cpp ni JNI.
+- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Robot social de sobremesa: el modelo gestiona saludos y conversacion trivial en MSA con respuestas de una a tres frases, encajando en la memoria de un dispositivo embebido gracias a sus 30 MB en q8_0 y su contexto de 512 caracteres.
-- Demo web sin backend: el Space ahmadsy/arabic-char-chat-28m-demo ejecuta el GGUF q8_0 en el navegador del usuario (incluidos moviles) con el guard por delante, sin que ningun servidor realice inferencia.
-- Aplicacion movil via WebView: cargando `js/hourglass.js` y `js/guard.js` en un WebView se obtiene una ruta de integracion inmediata en Android o iOS sin necesidad de portar llama.cpp.
-- Prototipado de interfaces conversacionales en arabe: util para validar flujos de UI, temporizacion de respuestas y diseno de dialogos antes de invertir en un modelo mayor.
-- Investigacion sobre destilacion a nivel de caracter: el checkpoint y su codigo (`modeling_hourglass.py`, `gguf_io.py`, `verify.json`) sirven como referencia reproducible de destilacion desde un profesor de 590M a un alumno de 28M.
-- Evaluacion de arquitecturas hourglass: el modelo permite medir en la practica el compromiso entre atencion de ventana deslizante y atencion completa por chunks en un presupuesto de computo minimo.
-- Filtrado previo con guard en pipelines de chat: el clasificador `guard_clf` (solo numpy) puede reutilizarse como primera capa de defensa en sistemas conversacionales arabes de mayor tamano.
+- Robot de sobremesa conversacional: el modelo fue entrenado especificamente para este escenario; con 28,2 M de parametros y 30 MB en q8_0 cabe en la memoria de un dispositivo empotrado y responde a interacciones cotidianas breves sin conexion.
+- Demo web en el navegador: el Space oficial ejecuta el GGUF q8_0 en el navegador del usuario, incluidos moviles, sin que ningun servidor realice inferencia; util para validar la experiencia antes de integrarla.
+- Aplicacion movil de chat: la app Sirrak importa el fichero `arabic-char-chat-28m-q8_0-guard.gguf` y ejecuta el decoder y el guardia en Kotlin puro, lo que permite conversacion local en Android sin backend.
+- Prototipado de pipelines de destilacion: sirve como referencia para estudiar la destilacion de un modelo de 590 M a 28 M con arquitectura hourglass y evaluar la perdida de calidad en tareas acotadas.
+- Investigacion en arquitecturas eficientes: la implementacion de atencion de ventana deslizante, pooling de caracteres y decodificacion contrastiva es un caso practico reproducible para comparar con transformers estandar.
+- Filtrado y enrutado de consultas: el guardia basado en reglas y clasificador puede reutilizarse por separado para clasificar mensajes fuera de dominio en asistentes de dominio restringido.
+- Educacion y demostraciones de IA en el borde: su tamano permite desplegarlo en aulas o talleres donde no hay GPU ni acceso a la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta verificaciones de exportacion y paridad entre implementaciones:
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). La model card solo aporta metricas de verificacion de la exportacion y de paridad entre implementaciones:
 
-| Verificacion | Resultado |
+| Comprobacion | Resultado |
 |---|---|
-| KL f16 GGUF frente a referencia Python | 4e-8 nats/caracter |
-| KL q8_0 GGUF frente a referencia Python | 3,6e-5 nats/caracter |
-| Concordancia top-1 q8_0 | 99,7 % |
-| Diferencia maxima absoluta de logits JS frente a Python q8_0 (90 caracteres) | 1,1e-5 |
-| Concordancia top-1 JS frente a Python q8_0 | 100 % |
-| Discrepancias de categoria del guard JS frente a Python (5.844 mensajes) | 0 |
-| Latencia de decodificacion en navegador de portatil (un hilo, con cfg) | ~130 ms/caracter |
+| Paridad GGUF f16 vs. Python (KL) | 4e-8 nats/caracter |
+| Paridad GGUF q8_0 vs. Python (KL) | 3,6e-5 nats/caracter |
+| Acuerdo top-1 GGUF q8_0 vs. Python | 99,7 % |
+| Paridad JS vs. Python q8_0 (90 caracteres) | diferencia maxima de logits 1,1e-5; top-1 100 % |
+| Paridad del guardia JS vs. Python (5.844 mensajes) | 0 discrepancias de categoria |
+| Paridad Kotlin vs. Python (JVM) | diferencia maxima de logits 1,0e-5; top-1 100 %; guardia 0/5.844 |
+| Velocidad en navegador de portatil | ~130 ms/caracter con cfg (un hilo) |
+| Velocidad en emulador Android x86_64 (6 vCPU) | ~97 ms/caracter con cfg 0,5; ~101 ms/caracter con cfg 0; ~1,8 s de prefill para prompt corto |
+
+No hay mediciones en un telefono arm64 fisico.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en todos los formatos; el q8_0 ocupa 30 MB de pesos y el f16 56 MB, por lo que el cuello de botella es el runtime, no la memoria.
-- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (RTX 4090, RTX 3060 o inferior) es sobredimensionada para este modelo.
-- Cabe holgadamente en cualquier GPU consumer y en dispositivos moviles; el caso de uso declarado es on-device.
-- Opciones de despliegue: PyTorch con `modeling_hourglass.py` y safetensors; lector Python `gguf_io.read_gguf`; runtime JavaScript `js/hourglass.js` en navegador, WebView o Node. vLLM, TGI, Ollama, LM Studio, Jan y PocketPal no son compatibles con los GGUF tal cual.
-- Los GGUF usan la arquitectura personalizada `hourglass-char`, ausente en llama.cpp; se requiere una compilacion parcheada segun la especificacion de `LLAMACPP.md`. El autor indica que un build parcheado para una app Android esta planificado pero no terminado.
-- Latencia y throughput: aproximadamente 130 ms por caracter en navegador de portatil con un hilo de worker y cfg activado; no se han publicado mediciones en otros entornos.
+- VRAM estimada: inferior a 1 GB en todas las cuantizaciones; fp32 ocupa 112 MB, f16 56 MB y q8_0 30 MB (36 MB con guardia integrado).
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU consumer (por ejemplo, RTX 4090) es sobredimensionada para este modelo.
+- Cabe en cualquier GPU consumer e incluso en dispositivos sin GPU dedicada, telefonos y navegadores.
+- Opciones de despliegue: Python con `modeling_hourglass.py` (torch + safetensors), runtime JavaScript `js/hourglass.js` en navegador, WebView o Node, y port Kotlin en la app Sirrak. llama.cpp, LM Studio, Ollama, Jan y PocketPal no cargan los GGUF porque la arquitectura `hourglass-char` no existe en llama.cpp; se requiere un build parcheado segun `LLAMACPP.md`.
+- Latencia y throughput: ~130 ms/caracter en navegador de portatil con cfg y un hilo; ~97-101 ms/caracter en emulador Android x86_64 con 6 vCPU; ~1,8 s de prefill para un prompt corto. Sin mediciones en arm64 fisico.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Nivel de token | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| arabic-char-chat-28m | 28,2 M | 512 caracteres | Caracter | Apache-2.0 | Destilado de jais-family-590m-chat; guard incluido; runtime JS |
-| inceptionai/jais-family-590m-chat | 590 M | no disponible | Token | Apache-2.0 | Profesor del destilado; modelo conversacional arabe de mayor tamano |
-| Modelos tiny de chat multilingue (p. ej. variantes <100 M) | <100 M | variable | Token | variable | No se dispone de datos comparativos verificados en la informacion proporcionada |
+| arabic-char-chat-28m | 28,2 M | no disponible (ventana de 256 caracteres) | ar | Apache 2.0 | Nivel de caracter, hourglass, destilado de jais-family-590m-chat; requiere runtime propio |
+| inceptionai/jais-family-590m-chat | 590 M | no disponible | ar | no disponible en la informacion | Modelo origen de la destilacion; mayor capacidad pero mas pesado para on-device |
+| Modelos de chat arabes de 1-7 B (familia Jais, AceGPT, etc.) | 1-7 B | no disponible | ar | variable | Mayor calidad conversacional y de conocimiento, pero no caben en un dispositivo de 30 MB ni en el navegador |
 
-La comparacion cuantitativa de rendimiento frente a alternativas no esta disponible: no se han publicado resultados de benchmarks para este checkpoint ni se dispone de mediciones homogeneas de los modelos citados.
+La comparacion cuantitativa de rendimiento no esta disponible porque no se han publicado benchmarks del modelo.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de conocimiento: conoce pocos hechos y los inventara; no debe usarse para preguntas factuales.
-- No es un asistente, tutor ni sistema de seguridad; las preguntas de medicina, dinero, noticias, matematicas, codigo, traduccion, reparaciones o dano deben ser interceptadas por el guard, no respondidas.
-- Checkpoint de investigacion (r14s1): no ha sido valorado por humanos y no es la version adoptada por defecto del proyecto de origen.
-- Riesgo de alucinacion alto por diseno, dado el tamano y el objetivo de small talk.
-- Contexto limitado a 512 caracteres, lo que restringe la conversacion multi-turno a intercambios muy breves.
-- Unico idioma soportado: arabe (MSA); no hay capacidades multilingues reales.
-- Dependencia critica del guard: sin el, el modelo puede intentar responder a temas fuera de dominio con contenido inventado.
-- Los GGUF no cargan en llama.cpp estandar ni en aplicaciones derivadas (LM Studio, Ollama, Jan, PocketPal); requieren un build parcheado con la arquitectura `hourglass-char`.
-- El build parcheado de llama.cpp para Android esta planificado pero no completado; la ruta movil actual pasa por WebView con el runtime JavaScript.
-- Licencia Apache-2.0 permisiva para uso comercial, pero el autor no ofrece garantias de calidad ni de seguridad para produccion.
-- El texto de las respuestas enlatadas del guard en JavaScript se selecciona con un generador aleatorio distinto al de Python, por lo que puede diferir entre implementaciones.
+- No es un modelo de conocimiento: sabe pocos hechos y los inventara; no debe usarse para consultas factuales.
+- No es un asistente, tutor ni sistema de seguridad; las preguntas de medicina, dinero, noticias, matematicas, codigo, traduccion, reparacion o dano deben ser desviadas por el guardia, no respondidas.
+- Checkpoint de investigacion (r14s1) sin evaluacion humana y no adoptado como modelo por defecto del proyecto.
+- Solo soporta arabe estandar moderno; no hay capacidades multilingues.
+- Riesgo de alucinacion alto en cualquier tema fuera del small-talk.
+- Los GGUF no cargan en llama.cpp estandar ni en LM Studio, Ollama, Jan o PocketPal; requieren un build parcheado con la arquitectura `hourglass-char`.
+- El guardia debe ejecutarse por delante del modelo; omitirlo expone al usuario a respuestas fuera de dominio.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias de calidad ni de seguridad para produccion.
+- Latencia de ~100-130 ms por caracter con cfg, lo que limita respuestas largas; el modelo esta disenado para frases cortas.
+- Sin mediciones de rendimiento en telefonos arm64 fisicos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ahmadsy/arabic-char-chat-28m
-- Demo (Space): https://huggingface.co/spaces/ahmadsy/arabic-char-chat-28m-demo
-- Modelo profesor: https://huggingface.co/inceptionai/jais-family-590m-chat
-- Especificacion para port a llama.cpp: `LLAMACPP.md` (incluido en el repositorio del modelo)
-- Paper de referencia de la arquitectura: Nawrot et al. 2021, "Hierarchical Transformers Are More Efficient Language Models" (no se proporciona URL en la informacion disponible)
+- Demo en Spaces: https://huggingface.co/spaces/ahmadsy/arabic-char-chat-28m-demo
+- Modelo origen de la destilacion: https://huggingface.co/inceptionai/jais-family-590m-chat
+- Repositorio de la app Sirrak: https://github.com/ahmadmhmdsy/sirrak
+- Especificacion de la arquitectura para llama.cpp: `LLAMACPP.md` dentro del repositorio del modelo
+- Paper de referencia de la arquitectura hourglass: Nawrot et al. 2021, "Hierarchical Transformers Are More Efficient Language Models" (no se proporciona URL en la informacion disponible)

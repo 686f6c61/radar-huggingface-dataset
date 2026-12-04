@@ -2,86 +2,91 @@
 
 ## Resumen
 
-LFM2.5-1.2B-Thinking-EXL3-4bpw es una cuantización EXL3 a 4 bits por peso del modelo LiquidAI/LFM2.5-1.2B-Thinking, publicada por el usuario 0xzknw. El checkpoint se ha creado con MLXL3 y está diseñado para ejecutarse en Apple Silicon mediante Metal, aprovechando la biblioteca MLX. El objetivo de esta conversión es reducir la huella de memoria del modelo original manteniendo una degradación mínima de la calidad, medida como un aumento del 2,44 % en la perplejidad de WikiText-2 frente a los pesos en BF16.
+LFM2.5-1.2B-Thinking es un modelo de lenguaje de LiquidAI disenado para generacion de texto y razonamiento en modo "thinking", con un tamano nominal de 1.200 millones de parametros. Esta ficha concreta es una cuantizacion EXL3 a 4 bits por peso (4 bpw) realizada por el usuario 0xzknw, publicada en formato MLX para su ejecucion en Apple Silicon. No es un modelo original, sino una conversion local del checkpoint oficial LiquidAI/LFM2.5-1.2B-Thinking (revision f313478934a7612d22991f752959d7a1a8756fec), orientada a reducir el espacio en disco y la memoria necesaria para inferencia en Macs.
 
-El modelo base pertenece a la familia LFM2 de Liquid AI y se presenta como un modelo generativo de texto para tareas conversacionales. Según los datos del safetensors cuantizado, el checkpoint contiene 394.040.064 parámetros, a pesar de que el nombre comercial indica 1.2B. La cuantización conserva el tokenizer, la plantilla de chat y la configuración de generación originales, así como los embeddings atados, las normas y los núcleos de convolución en FP16. La licencia es lfm1.0. No se han publicado datos sobre longitud de contexto ni idiomas soportados en la información disponible.
+La relevancia de esta publicacion es practica: permite ejecutar un modelo con capacidad de razonamiento en hardware de consumo Apple mediante la aplicacion MLXL3, un servidor compatible con la API de OpenAI y un cliente de chat/agente. El repo ocupa 0,8 GB y el safetensors declara 394.040.064 parametros reales, cifra muy inferior al "1.2B" del nombre, lo que sugiere que el checkpoint base emplea pesos atados o una arquitectura con menos parametros efectivos de los que sugiere la denominacion comercial. La model card no documenta la arquitectura interna del modelo base, por lo que los detalles estructurales quedan como no disponibles.
+
+La cuantizacion conserva la plantilla de chat, el tokenizer y la configuracion de generacion originales, y mantiene en FP16 las proyecciones atadas, las normas y los kernels de convolucion. El autor reporta una degradacion de perplejidad del +2,44% frente al modelo en BF16 sobre WikiText-2, un dato util pero limitado: mide texto crudo, no calidad de razonamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 394.040.064 (segun safetensors) |
+| Arquitectura | no disponible (modelo base LFM2.5 de LiquidAI; la model card no detalla la estructura interna) |
+| Parametros totales | 394.040.064 (segun safetensors); denominacion comercial 1.2B |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3, 4 bits por peso (4bpw) |
-| Idiomas soportados | no disponibles |
-| Licencia | lfm1.0 |
-| Formato de pesos | safetensors, EXL3 |
+| Tipos de cuantizacion | EXL3 K=4, codebook MCG, 4 bpw en proyecciones lineales; FP16 en embeddings atados, normas y kernels de convolucion |
+| Idiomas soportados | no disponible |
+| Licencia | lfm1.0 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | safetensors (MLX), 0,8 GB en repo |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base LiquidAI/LFM2.5-1.2B-Thinking, ni los datos de entrenamiento o el proceso de optimizacion. La conversion publicada por 0xzknw se describe como una cuantizacion EXL3 con codebook MCG: 92 de 92 proyecciones lineales fueron convertidas a EXL3 K=4, mientras que los embeddings atados, las normas y los nucleos de convolution se mantienen en FP16. La calibracion se realizo con 2.048 filas de activacion y secuencias de 1.024 tokens, usando Metal LDLQ con buffers de 128 filas, feedback de 16 filas, sigma 0.025 y sin QAT. Se conservan el tokenizer, la plantilla de chat y la configuracion de generacion originales.
+Esta publicacion es una conversion, no un entrenamiento. El autor convirtio 92 de 92 proyecciones lineales del modelo base a EXL3 con K=4 y codebook MCG, manteniendo en FP16 los embeddings atados, las normas y los kernels de convolucion. La calibracion se realizo con 2.048 filas de activaciones y secuencias de 1.024 tokens, usando Metal LDLQ con buffers de 128 filas, feedback de 16 filas y sigma 0,025, sin QAT (quantization-aware training). La presencia de "convolution kernels" en la descripcion sugiere que el modelo base incorpora capas convolucionales ademas de atencion, pero la model card no especifica la arquitectura completa.
+
+No se documentan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO ni innovaciones como decodificacion especulativa o atencion lineal). El unico dato de evaluacion aportado es la perplejidad en WikiText-2: 265,253 en BF16 frente a 271,717 en EXL3, un incremento del 2,44% medido sobre 2.048 tokens puntuados en ventanas de 256 tokens. El propio autor advierte que esta evaluacion de texto crudo no constituye un benchmark general de calidad de razonamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el modelo esta destinado a tareas de texto generativo y aparece etiquetado como "conversational".
-- Modo "Thinking": el nombre del checkpoint sugiere que el modelo base tiene capacidades de razonamiento o reflexion, pero no se proporcionan datos concretos al respecto en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Vision, audio u otras modalidades: no disponible.
-- No se han publicado benchmarks de razonamiento, matematicas o codigo.
+- Generacion de texto conversacional y modo "thinking" (etiquetas think), heredado del modelo base LiquidAI/LFM2.5-1.2B-Thinking.
+- Razonamiento multi-paso en el dominio del modelo base; no hay evaluacion publicada especifica para esta cuantizacion.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible para esta conversion.
+- Capacidades de agente: la aplicacion MLXL3 incluye un modo agente y un servidor compatible con la API de OpenAI, lo que permite integrar el modelo en flujos con herramientas.
+- Multilingue: no disponible; la model card no declara idiomas.
+- Vision y audio: no disponibles.
+- Compatibilidad con la plantilla de chat y la configuracion de generacion originales, lo que preserva el comportamiento conversacional del modelo base.
 
 ## Casos de uso
 
-- Aplicaciones de chat local en Apple Silicon: al estar optimizado para Metal con MLXL3, permite ejecutar un asistente conversacional sin conexion en equipos Mac con memoria unificada suficiente.
-- Prototipado rapido de asistentes: el checkpoint ocupa 0.8 GB, lo que facilita iterar en aplicaciones de generacion de texto en entornos de desarrollo con recursos limitados.
-- Investigacion sobre cuantizacion: permite analizar el impacto de EXL3 a 4 bpw en la perplejidad de un modelo pequeno, comparando con los pesos en BF16.
-- Aprendizaje de despliegue local con MLXL3: sirve como ejemplo practico del flujo de descarga, registro y ejecucion de modelos cuantizados en Apple Silicon.
-- Entornos con requisitos de privacidad: la inferencia local evita enviar datos a servicios externos, lo que resulta util para aplicaciones sensibles.
-- Experimentacion academica: el modelo puede emplearse en cursos o practicas sobre tecnicas de compresion de redes neuronales y evaluacion de perplejidad tras cuantizacion.
-- Validacion de pequenas tareas de texto: para usos donde no se especifique la longitud de contexto, puede probarse con entradas breves antes de decidir su viabilidad.
+- Asistente local en Mac: ejecutar el modelo con MLXL3 en un Apple Silicon para conversaciones privadas sin conexion, aprovechando el formato MLX y el bajo peso del repo (0,8 GB).
+- Servidor compatible con OpenAI en local: desplegar el modelo con `mlxl3 run` y consumirlo desde aplicaciones que ya usan la API de OpenAI, sin cambiar el codigo cliente.
+- Prototipado de agentes: usar el modo agente de MLXL3 para encadenar llamadas a herramientas en tareas de automatizacion personal o de desarrollo.
+- Razonamiento asistido en entornos con recursos limitados: el checkpoint de 4 bpw permite inferencia en equipos con poca memoria unificada, donde un modelo en BF16 no cabria con comodidad.
+- Educacion y experimentacion: comparar el comportamiento del modelo cuantizado frente al BF16 usando la misma plantilla de chat, con la metrica de perplejidad como referencia de degradacion.
+- Filtrado y clasificacion de texto ligera: tareas de generacion corta y conversacional donde la latencia y el consumo de memoria importan mas que la precision absoluta.
+- Integracion en pipelines de CI/CD para pruebas de humo de modelos: validar que el checkpoint carga, responde y mantiene el formato de chat antes de desplegar variantes mayores.
 
 ## Benchmarks y rendimiento
 
-Se ha publicado un unico resultado en la model card, basado en WikiText-2:
-
-| Metrica | BF16 | EXL3 4bpw | Variacion |
+| Metrica | BF16 (base) | EXL3 4 bpw | Variacion |
 |---|---|---|---|
-| Perplejidad WikiText-2 (test, 2.048 tokens en ventanas de 256) | 265.253 | 271.717 | +2.44 % |
+| Perplejidad WikiText-2 (2.048 tokens, ventanas de 256) | 265,253 | 271,717 | +2,44% |
 
-La propia model card advierte que esta pequena evaluacion sobre texto sin formato no es un benchmark general de calidad de razonamiento. No se han publicado resultados en MMLU, HumanEval, GSM8K ni otros referentes habituales.
+No se han publicado resultados de benchmarks de razonamiento (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor advierte explicitamente que la evaluacion de perplejidad no es un benchmark general de calidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El checkpoint ocupa 0.8 GB, por lo que se estima que cabe en Macs con al menos 8 GB de memoria unificada, pero no se dispone de una cifra oficial.
-- GPU recomendada: Apple Silicon (M1, M2, M3, M4) con Metal, dado que la ejecucion se realiza a traves de MLXL3.
-- No se ha confirmado el soporte en vLLM, llama.cpp, Ollama o TGI. La unica via de ejecucion documentada en la informacion disponible es MLXL3.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada estimada: el repo pesa 0,8 GB; la inferencia requiere ademas buffers de activaciones y KV cache, por lo que se recomienda al menos 2-3 GB de memoria unificada libre.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con Metal; el formato MLX no esta pensado para GPUs NVIDIA o AMD.
+- Cabe en GPU de consumo: si, en cualquier Mac con Apple Silicon; no es ejecutable de forma nativa en RTX 4090, A100 o H100 sin conversion a otro formato.
+- Opciones de despliegue: MLXL3 (aplicacion de escritorio, CLI y servidor compatible con OpenAI); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato EXL3/MLX.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-Se compara con el modelo base BF16 y con otra cuantizacion del mismo autor, LFM2.5-1.2B-Thinking-Heretic. Los datos de esta ultima no aparecen en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LFM2.5-1.2B-Thinking-EXL3-4bpw (esta ficha) | 394.040.064 reales (1.2B nominal) | no disponible | safetensors MLX (EXL3 4 bpw) | lfm1.0 | Hugging Face, 627 descargas |
+| LiquidAI/LFM2.5-1.2B-Thinking (base) | 1.2B nominal | no disponible | safetensors BF16 | lfm1.0 | Hugging Face |
+| Otras cuantizaciones del mismo base (GGUF, MLX) | 1.2B nominal | no disponible | GGUF / MLX | lfm1.0 | no disponible en la informacion |
 
-| Modelo | Parametros | Formato | Perplejidad WikiText-2 | Tamano del repo |
-|---|---|---|---|---|
-| LiquidAI/LFM2.5-1.2B-Thinking (BF16) | no disponible | safetensors/FP16 | 265.253 | no disponible |
-| 0xzknw/LFM2.5-1.2B-Thinking-EXL3-4bpw | 394.040.064 | EXL3 4 bpw | 271.717 | 0.8 GB |
-| 0xzknw/LFM2.5-1.2B-Thinking-Heretic | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento comparativo entre estas variantes mas alla de la perplejidad reportada frente al BF16.
 
 ## Limitaciones y advertencias
 
-- El proceso de cuantizacion introduce una degradacion medible: la perplejidad de WikiText-2 aumenta un 2,44 % respecto a los pesos en BF16. Este dato no debe interpretarse como una medida de la calidad de razonamiento.
-- No se han publicado benchmarks de razonamiento, matematicas, codigo o habilidades multilingues, por lo que las capacidades reales fuera de la generacion de texto no estan verificadas.
-- La licencia es lfm1.0. Los terminos concretos para uso comercial deben revisarse en el archivo LICENSE original, ya que la informacion disponible no los detalla.
-- La longitud de contexto y los idiomas soportados no se especifican, lo que obliga a realizar pruebas propias antes de desplegar el modelo en produccion.
-- No se dispone de datos sobre sesgos, alucinacion o comportamiento adverso. Se requiere una evaluacion adicional para determinar su idoneidad en escenarios criticos.
-- El modelo esta pensado para ejecutarse con MLXL3 en Apple Silicon. No se ha confirmado compatibilidad con otros motores de inferencia habituales.
+- La licencia lfm1.0 (etiquetada como "other") impone condiciones que deben revisarse en el archivo LICENSE antes de cualquier uso comercial; no se detallan en la informacion disponible.
+- La cuantizacion a 4 bpw introduce una degradacion medible de perplejidad (+2,44% en WikiText-2) que puede traducirse en mayor tasa de errores en tareas de razonamiento, aunque no se ha medido.
+- Riesgo de alucinacion inherente a modelos de este tamano; no hay evaluacion de fidelidad publicada para esta conversion.
+- Idiomas soportados no declarados: no se puede garantizar un rendimiento aceptable fuera de los idiomas del modelo base.
+- Longitud de contexto no documentada; no se debe asumir una ventana concreta en produccion sin verificar la configuracion de generacion.
+- Dependencia de MLXL3 y del ecosistema MLX: no es portable a CUDA sin reconversion.
+- El checkpoint esta atado a una revision concreta del modelo base (f313478934a7612d22991f752959d7a1a8756fec); cambios posteriores en LiquidAI no se reflejan aqui.
+- La cifra "1.2B" del nombre no coincide con los 394 millones de parametros del safetensors; conviene verificar el conteo efectivo antes de dimensionar infraestructura.
 
 ## Enlaces
 
-- Checkpoint cuantizado: https://huggingface.co/0xzknw/LFM2.5-1.2B-Thinking-EXL3-4bpw
+- Hugging Face: https://huggingface.co/0xzknw/LFM2.5-1.2B-Thinking-EXL3-4bpw
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking
-- Otro modelo similar del autor: https://huggingface.co/0xzknw/LFM2.5-1.2B-Thinking-Heretic
 - Repositorio MLXL3: https://github.com/0xZKnw/mlxl3
+- Apertura directa en MLXL3 Desktop: mlxl3://models/download?repo=0xzknw/LFM2.5-1.2B-Thinking-EXL3-4bpw

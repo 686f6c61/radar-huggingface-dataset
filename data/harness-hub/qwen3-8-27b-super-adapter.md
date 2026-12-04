@@ -2,124 +2,122 @@
 
 ## Resumen
 
-Qwen3.8-27B-super-adapter es un adaptador LoRA publicado por harness-hub sobre el modelo base Qwen/Qwen3.8-27B. No es un modelo entrenado desde cero: es el resultado de fusionar (merge, sin entrenamiento adicional) tres adaptadores LoRA, cada uno entrenado mediante aprendizaje por refuerzo (GRPO asíncrono con TRL) dentro de un arnés de agente de codificación distinto: pi, Hermes Agent y OpenCode. El objetivo es disponer de un único adaptador que funcione razonablemente bien en los tres entornos de agente, en lugar de tener que elegir un especialista por arnés.
+El super-adapter de Qwen3.8-27B es un adaptador LoRA publicado por harness-hub que se monta sobre el modelo base Qwen/Qwen3.8-27B. No es un modelo entrenado desde cero: es el resultado de fusionar (merge, sin entrenamiento adicional) tres adaptadores especializados, cada uno entrenado con aprendizaje por refuerzo (GRPO asincrono mediante TRL) dentro de un harness de agente de codigo distinto: pi, Hermes Agent y OpenCode. El objetivo es disponer de un unico adaptador que funcione razonablemente bien en los tres entornos, en lugar de tener que elegir un especialista por harness.
 
-El modelo resuelve el problema de la fragmentación de adaptadores por arnés: un adaptador entrenado para pi degrada su rendimiento cuando se ejecuta bajo OpenCode, y viceversa. El super-adapter busca un compromiso que generalice entre arneses manteniendo las capacidades de ingeniería de software y uso de terminal del modelo base. Según la model card, con el modo thinking activado mejora el pass@1 medio del 55,5 % al 63,5 % en seis pares arnés-benchmark (SWE-bench Pro hard 51 y Terminal-Bench 2.1) y reduce entre un 19 % y un 48 % el número de llamadas a herramientas por tarea.
+El modelo resuelve un problema practico de despliegue: los adaptadores especializados rinden muy bien en su propio harness pero pierden capacidad en los demas, mientras que el super-adapter busca un rendimiento equilibrado. Segun la model card, con el modo thinking activado supera al modelo base en cinco de las seis parejas harness-benchmark y empata en la sexta, con una media de pass@1 que pasa del 55,5% al 63,5% en SWE-bench Pro y Terminal-Bench 2.1, y ademas reduce entre un 19% y un 48% el numero de llamadas a herramientas por tarea.
 
-La relevancia actual reside en que demuestra una receta reproducible de RL multi-arnés sobre un modelo de 27B con licencia Apache 2.0, publicada junto con los datasets de entrenamiento, las trayectorias y una versión GGUF para inferencia local. El repositorio del adaptador ocupa 1,9 GB en formato safetensors/PEFT.
+La relevancia actual reside en que demuestra que el RL dentro de harnesses reales de agentes (con entorno de terminal y edicion de codigo) produce ganancias transferibles entre herramientas, y que el merge de adaptadores es una via viable para consolidar especialistas. El repositorio pesa 1,9 GB y se distribuye bajo licencia Apache 2.0. El modelo base es multimodal (pipeline image-text-to-text), aunque en los experimentos publicados la torre de vision no se sirve y las evaluaciones son solo de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer denso Qwen/Qwen3.8-27B; pipeline image-text-to-text (torre de visión presente pero no servida en las evaluaciones) |
-| Parametros totales | no disponible (adaptador LoRA de 1,9 GB; los parámetros totales corresponden al modelo base Qwen3.8-27B, no especificados en la información disponible) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 131.072 tokens (ventana usada en las evaluaciones de la model card) |
-| Tipos de cuantizacion | no disponible para el adaptador; existe versión GGUF publicada en harness-hub/Qwen3.8-27B-super-adapter-GGUF |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.8-27B; merge de tres adaptadores |
+| Parametros totales | no disponible (el adaptador pesa 1,9 GB; el modelo base es de 27B) |
+| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | 131.072 tokens en las evaluaciones publicadas |
+| Tipos de cuantizacion | no disponible en la model card (existe repositorio GGUF asociado) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA); GGUF disponible en repositorio separado |
+| Formato de pesos | safetensors (adaptador PEFT); GGUF disponible en repositorio aparte |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Qwen3.8-27B, un transformer denso multimodal (image-text-to-text) con ventana de contexto de 131.072 tokens. Sobre él se entrenaron tres adaptadores LoRA independientes mediante GRPO asíncrono (async-grpo) con la librería TRL, cada uno dentro de un arnés de agente distinto (pi, Hermes Agent y OpenCode) y sobre tareas de ingeniería de software y terminal. Los datasets empleados son harness-hub/scale800-harbor, harness-hub/harness-adapters, harness-hub/termgrade-train-harbor y ai-and/termgrade-environments.
+El artefacto es un adaptador LoRA compatible con PEFT que se aplica sobre Qwen3.8-27B. Cada uno de los tres adaptadores que se fusionan se entreno con aprendizaje por refuerzo GRPO asincrono usando TRL, dentro de un harness concreto (pi, Hermes Agent, OpenCode) y sobre tareas de ingenieria de software y de terminal. Los datasets citados son harness-hub/scale800-harbor, harness-hub/harness-adapters, harness-hub/termgrade-train-harbor y ai-and/termgrade-environments. El merge final no implica entrenamiento adicional: es una combinacion de pesos de los tres adaptadores especializados.
 
-La innovación principal es el propio proceso de fusión: los tres adaptadores se combinan en uno solo sin ningún entrenamiento adicional (merge PEFT). El resultado es un adaptador único que conserva parte de la especialización de cada arnés y generaliza mejor que cualquiera de ellos por separado cuando se cambia de entorno. La model card indica que el modo thinking del chat template se usa con esfuerzo de razonamiento por defecto (`xhigh`) y que la torre de visión no se sirve durante las evaluaciones, por lo que los resultados publicados son exclusivamente de texto.
+La innovacion principal es metodologica: entrenar con RL dentro del harness real de agente (con acceso a terminal, herramientas y bucles multi-paso) y luego consolidar los especialistas en un unico adaptador. Las evaluaciones se realizaron con un presupuesto de 100 pasos, ventana de contexto de 131.072 tokens, solo texto (sin torre de vision), temperatura 0,8 y top-p 1,0, bajo el modo thinking por defecto (esfuerzo `xhigh`). No se detalla en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta de los datasets.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo thinking (esfuerzo `xhigh` por defecto en el chat template).
-- Ingeniería de software agéntica: resolución de issues y parches sobre repositorios reales (evaluado en SWE-bench Pro hard 51).
-- Uso de terminal y ejecución de comandos en entornos sandbox (evaluado en Terminal-Bench 2.1).
-- Tool calling / function calling dentro de arneses de agente (pi, Hermes Agent, OpenCode).
-- Razonamiento multi-paso y planificación de trayectorias largas con presupuesto de hasta 100 pasos.
-- Reducción del número de llamadas a herramientas por tarea (19–48 % con thinking, 53–73 % sin thinking) manteniendo o mejorando el pass@1.
-- Capacidad multimodal heredada del modelo base (image-text-to-text), aunque no evaluada ni servida en los resultados publicados.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento en modo thinking (etiquetas think) con esfuerzo de razonamiento configurable.
+- Resolucion de tareas de ingenieria de software: edicion de codigo, parcheo de repositorios y comprension de bases de codigo, evaluado en SWE-bench Pro.
+- Ejecucion de tareas de terminal y linea de comandos, evaluado en Terminal-Bench 2.1.
+- Uso de herramientas (tool calling) dentro de harnesses de agente, con reduccion del numero de llamadas por tarea respecto al modelo base.
+- Razonamiento multi-paso y comportamiento agentico en bucles largos (hasta 100 pasos en las evaluaciones).
+- Compatibilidad con tres harnesses distintos de forma simultanea (pi, Hermes Agent, OpenCode).
+- Capacidad multimodal heredada del modelo base (image-text-to-text), aunque no se sirve ni se evalua en los resultados publicados.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Agentes de resolución de issues en producción: el adaptador puede integrarse en un arnés tipo OpenCode o Hermes Agent para que el modelo lea el repositorio, localice el fallo, aplique un parche y lo verifique, con una tasa de éxito medida del 60,8–66,7 % en SWE-bench Pro hard 51 con thinking activado.
-- Automatización de tareas de terminal y DevOps: dado su rendimiento en Terminal-Bench 2.1 (57,6–64,4 % con thinking), es adecuado para agentes que ejecutan comandos, inspeccionan logs y corrigen configuraciones en entornos sandbox.
-- Orquestación multi-arnés: al ser un único adaptador que funciona en pi, Hermes Agent y OpenCode, simplifica el despliegue cuando el equipo usa varios arneses o quiere evitar mantener un especialista por herramienta.
-- Reducción de coste por tarea: al recortar entre un 19 % y un 48 % las llamadas a herramientas por tarea, disminuye el consumo de tokens y la latencia en pipelines agénticos de larga duración.
-- Evaluación comparativa de arneses: sirve como referencia controlada para medir el efecto del arnés sobre un mismo modelo, ya que la model card publica resultados pareados con intervalos de confianza y tests de signos.
-- Investigación en RL para agentes: los datasets, las trayectorias y la receta de merge permiten reproducir y extender el entrenamiento GRPO multi-arnés sobre modelos de 27B.
-- Despliegue local con GGUF: la versión cuantizada en el repositorio GGUF permite ejecutar el adaptador en hardware de consumo para prototipado de agentes de código.
+- Agente de codigo en produccion sobre OpenCode: el adaptador mejora el pass@1 en SWE-bench Pro del 47,1% al 66,7% con thinking activado y reduce un 31% las llamadas a herramientas, lo que abarata cada tarea en tokens y latencia.
+- Automatizacion de tareas de terminal y DevOps: con Terminal-Bench 2.1 como referencia, el adaptador sube del 54,7% al 58,1% en OpenCode y del 52,9% al 57,6% en pi, adecuado para pipelines que ejecutan comandos y corrigen errores de forma autonoma.
+- Despliegue multi-harness con un unico adaptador: equipos que alternan entre pi, Hermes Agent y OpenCode pueden mantener una sola version del adaptador en lugar de tres especialistas, simplificando el versionado y el almacenamiento.
+- Reparacion automatizada de issues en repositorios: el modelo puede recibir un fallo, inspeccionar el codigo, aplicar un parche y verificar con tests, aprovechando la ventana de 131.072 tokens para contexto de repositorio amplio.
+- Integracion en CI/CD como agente de correccion: ante un test roto, el agente lee los logs, localiza el archivo afectado y propone un parche, con menos llamadas a herramientas que el modelo base (entre un 19% y un 48% menos).
+- Investigacion sobre RL y agentes: sirve como punto de partida reproducible para estudiar la transferencia de adaptadores entre harnesses y el efecto del merge de especialistas.
+- Evaluacion comparativa de harnesses: util para medir como un mismo modelo se comporta en pi, Hermes Agent y OpenCode bajo condiciones identicas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, bajo cada arnés, un intento por tarea, presupuesto de 100 pasos, contexto de 131.072 tokens, solo texto, temperatura 0,8 y top-p 1,0. La columna "Specialist" es el adaptador propio de cada arnés con thinking desactivado.
+Resultados publicados en la model card. Modo thinking activado (esfuerzo `xhigh`), una tentativa por tarea, presupuesto de 100 pasos, contexto de 131.072 tokens, solo texto.
 
-| Arnés | Benchmark | Base | Specialist | Super-adapter | Base, thinking | Super-adapter, thinking |
-|---|---|---|---|---|---|---|
-| pi | SWE-bench Pro (hard 51) | 40,0 % | 64,0 % (−60 %) | 46,0 % (−73 %) | 74,0 % | 74,0 % (−48 %) |
-| Hermes Agent | SWE-bench Pro (hard 51) | 29,4 % | 43,1 % (−56 %) | 47,1 % (−60 %) | 45,1 % | 60,8 % (−36 %) |
-| OpenCode | SWE-bench Pro (hard 51) | 35,3 % | 51,0 % (−72 %) | 45,1 % (−63 %) | 47,1 % | 66,7 % (−31 %) |
-| pi | Terminal-Bench 2.1 | 40,0 % | 56,5 % (−56 %) | 48,2 % (−56 %) | 52,9 % | 57,6 % (−25 %) |
-| Hermes Agent | Terminal-Bench 2.1 | 44,7 % | 58,8 % (−70 %) | 55,3 % (−53 %) | 58,8 % | 63,5 % (−19 %) |
-| OpenCode | Terminal-Bench 2.1 | 47,6 % | 52,4 % (−53 %) | 52,4 % (−68 %) | 54,9 % | 58,5 % (−22 %) |
+| Harness | Benchmark | Base (thinking) | Super-adapter (thinking) | Diferencia (puntos) | Cambio en llamadas a herramientas |
+|---|---|---|---|---|---|
+| pi | SWE-bench Pro (hard 51) | 74,5% | 74,5% | +0,0 ± 13,4 | −48% |
+| Hermes Agent | SWE-bench Pro (hard 51) | 45,1% | 60,8% | +15,7 ± 15,9 | −36% |
+| OpenCode | SWE-bench Pro (hard 51) | 47,1% | 66,7% | +19,6 ± 16,5 | −31% |
+| pi | Terminal-Bench 2.1 | 52,9% | 57,6% | +4,7 ± 9,8 | −25% |
+| Hermes Agent | Terminal-Bench 2.1 | 58,6% | 64,4% | +5,7 ± 10,8 | −19% |
+| OpenCode | Terminal-Bench 2.1 | 54,7% | 58,1% | +3,5 ± 8,2 | −22% |
 
-Resultados pareados con thinking activado (tareas comunes a ambas ejecuciones, intervalo de confianza del 95 % y test de signos exacto):
+Media de pass@1 en las seis parejas: 55,5% (base) frente a 63,5% (super-adapter). En el computo conjunto de las seis parejas, 67 tareas resueltas de nuevo frente a 37 perdidas (p = 0,004).
 
-| Arnés | Benchmark | Tareas | Base, thinking | Super-adapter, thinking | Diferencia (puntos) | Nuevas / perdidas |
-|---|---|---|---|---|---|---|
-| pi | SWE-bench Pro (hard 51) | 51 | 74,5 % | 74,5 % | +0,0 ± 13,4 | 6 / 6 (p = 1) |
-| Hermes Agent | SWE-bench Pro (hard 51) | 51 | 45,1 % | 60,8 % | +15,7 ± 15,9 | 13 / 5 (p = 0,096) |
-| OpenCode | SWE-bench Pro (hard 51) | 51 | 47,1 % | 66,7 % | +19,6 ± 16,5 | 15 / 5 (p = 0,041) |
-| pi | Terminal-Bench 2.1 | 85 | 52,9 % | 57,6 % | +4,7 ± 9,8 | 11 / 7 (p = 0,48) |
-| Hermes Agent | Terminal-Bench 2.1 | 87 | 58,6 % | 64,4 % | +5,7 ± 10,8 | 14 / 9 (p = 0,41) |
-| OpenCode | Terminal-Bench 2.1 | 86 | 54,7 % | 58,1 % | +3,5 ± 8,2 | 8 / 5 (p = 0,58) |
-| Todos los seis | | | | | | 67 / 37 (p = 0,004) |
+Modo thinking desactivado (frente al modelo base sin thinking):
 
-Con thinking desactivado, la model card reporta una mejora media del 39,5 % al 49,0 % (71 tareas nuevas resueltas frente a 34 perdidas, p < 0,001) y entre un 53 % y un 73 % menos llamadas a herramientas por tarea. Los resultados pareados completos con thinking desactivado figuran en la model card original. El autor advierte que estas cifras no son comparables con las publicadas en la tarjeta de Qwen3.8-27B, que usa otros arneses (Terminus, Claude Code), presupuestos mayores y el SWE-bench Pro completo.
+| Harness | Benchmark | Base | Super-adapter | Diferencia (puntos) |
+|---|---|---|---|---|
+| pi | SWE-bench Pro (hard 51) | 40,0% | 46,0% | +6,0 ± 14,2 |
+| Hermes Agent | SWE-bench Pro (hard 51) | 29,4% | 47,1% | +17,6 ± 15,2 |
+| OpenCode | SWE-bench Pro (hard 51) | 35,3% | 45,1% | +9,8 (dato parcial en la informacion) |
+| pi | Terminal-Bench 2.1 | 40,0% | 48,2% | +8,2 |
+| Hermes Agent | Terminal-Bench 2.1 | 44,7% | 55,3% | +10,6 |
+| OpenCode | Terminal-Bench 2.1 | 47,6% | 52,4% | +4,8 |
+
+Media sin thinking: 39,5% (base) frente a 49,0% (super-adapter); 71 tareas resueltas de nuevo frente a 34 perdidas (p < 0,001). Nota: los autores advierten que estas cifras no son comparables con las de la model card de Qwen3.8-27B, que usa otros harnesses (Terminus, Claude Code), presupuestos mayores y el SWE-bench Pro completo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Al tratarse de un adaptador sobre un modelo de 27B, el requisito dominante es el del modelo base; el adaptador añade 1,9 GB en precisión original.
-- GPU recomendadas: no disponible en la información proporcionada. Para un modelo denso de 27B en contexto largo (131.072 tokens) se requiere habitualmente memoria de clase centro de datos (A100/H100) o configuraciones multi-GPU.
-- GPU de consumo: no disponible. La existencia de una versión GGUF en harness-hub/Qwen3.8-27B-super-adapter-GGUF sugiere viabilidad en hardware de consumo mediante cuantización, pero el autor no publica requisitos concretos.
-- Opciones de despliegue: vLLM y llama.cpp, ambas mencionadas explícitamente en la model card; también es compatible con el flujo PEFT para cargar el adaptador sobre el modelo base.
-- Latencia y throughput: no disponibles. La model card solo reporta el cambio en el número de llamadas a herramientas por tarea (19–48 % menos con thinking, 53–73 % menos sin thinking), no métricas de latencia o tokens por segundo.
+- El adaptador ocupa 1,9 GB, pero la inferencia requiere cargar el modelo base Qwen3.8-27B completo.
+- VRAM estimada para el modelo base: aproximadamente 54 GB en FP16/BF16; en torno a 16-20 GB en cuantizacion de 4 bits (estimacion orientativa, no publicada por el autor).
+- GPU recomendadas: A100 80 GB o H100 para BF16; RTX 4090 (24 GB) o similar para cuantizaciones de 4-8 bits.
+- Cabe en GPU de consumo (RTX 4090, RTX 3090) solo con cuantizacion agresiva y contexto reducido; el contexto de 131.072 tokens exige bastante mas memoria.
+- Despliegue: vLLM (recomendado en la model card), llama.cpp y Ollama mediante el repositorio GGUF asociado; TGI no se menciona.
+- Latencia y throughput: no disponibles. La model card si reporta una reduccion de llamadas a herramientas por tarea (19-48% con thinking, 53-73% sin thinking), lo que reduce el coste total por tarea.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | SWE-bench Pro (hard 51) | Terminal-Bench 2.1 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen3.8-27B-super-adapter | LoRA fusionado sobre Qwen3.8-27B | 131.072 | 46,0–74,0 % según arnés y thinking | 48,2–63,5 % según arnés y thinking | Apache 2.0 | Hugging Face (PEFT y GGUF) |
-| Qwen3.8-27B (base) | Transformer denso multimodal | 131.072 | 29,4–74,5 % según arnés y thinking | 40,0–58,8 % según arnés y thinking | no disponible en la información proporcionada | Hugging Face |
-| Qwen3.8-27B-pi-adapted | LoRA especialista en pi | 131.072 (en evaluación) | 64,0 % (thinking off) | 56,5 % (thinking off) | Apache 2.0 | Hugging Face |
-| Qwen3.8-27B-hermes-adapted | LoRA especialista en Hermes Agent | 131.072 (en evaluación) | 43,1 % (thinking off) | 58,8 % (thinking off) | Apache 2.0 | Hugging Face |
-| Qwen3.8-27B-opencode-adapted | LoRA especialista en OpenCode | 131.072 (en evaluación) | 51,0 % (thinking off) | 52,4 % (thinking off) | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-super-adapter | 27B (base) + LoRA | 131.072 tokens (evaluacion) | Media pass@1 63,5% con thinking en seis parejas harness-benchmark | Apache 2.0 | Hugging Face, GGUF |
+| Qwen3.8-27B (base) | 27B | 131.072 tokens (evaluacion) | Media pass@1 55,5% con thinking | no disponible en la informacion | Hugging Face |
+| Qwen3.8-27B-pi-adapted (especialista) | 27B + LoRA | no disponible | 64,0% en SWE-bench Pro bajo pi (sin thinking); pierde rendimiento fuera de pi | Apache 2.0 | Hugging Face |
+| Qwen3.8-27B-hermes-adapted (especialista) | 27B + LoRA | no disponible | 43,1% en SWE-bench Pro bajo Hermes Agent (sin thinking) | Apache 2.0 | Hugging Face |
+| Qwen3.8-27B-opencode-adapted (especialista) | 27B + LoRA | no disponible | 51,0% en SWE-bench Pro bajo OpenCode (sin thinking) | Apache 2.0 | Hugging Face |
 
-La comparación con modelos de otros fabricantes de la misma categoría no está disponible en la información proporcionada.
+Los especialistas superan al super-adapter en su propio harness con thinking desactivado, pero el super-adapter es la mejor opcion cuando se usa mas de un harness o el modo thinking.
 
 ## Limitaciones y advertencias
 
-- El adaptador está entrenado específicamente para tres arneses (pi, Hermes Agent, OpenCode); su comportamiento fuera de ellos no está evaluado.
-- Con thinking desactivado y un único arnés, el especialista correspondiente supera al super-adapter en varios pares (por ejemplo, pi en SWE-bench Pro: 64,0 % frente a 46,0 %); el super-adapter solo es la mejor opción cuando se busca un compromiso multi-arnés o se usa thinking.
-- Varias mejoras con thinking no alcanzan significación estadística individual (p = 0,096 en Hermes Agent con SWE-bench Pro; p = 0,41–0,58 en Terminal-Bench 2.1); solo la agregación de los seis pares resulta significativa (p = 0,004).
-- Las evaluaciones usan subconjuntos reducidos (51 tareas de SWE-bench Pro hard, 82–87 de Terminal-Bench 2.1), un intento por tarea y un presupuesto de 100 pasos, por lo que la varianza es alta (intervalos de ±8 a ±16 puntos).
-- La torre de visión no se sirve en las evaluaciones; el rendimiento multimodal del adaptador no está caracterizado.
-- Idiomas soportados no documentados; no hay evaluación multilingüe.
-- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; al ser un adaptador de código y terminal, los errores pueden manifestarse como comandos destructivos o parches incorrectos, por lo que se recomienda sandboxing.
-- Licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen3.8-27B, cuya licencia no se detalla en la información disponible.
-- El repositorio tiene un tamaño de 1,9 GB y 434 descargas en el momento de la consulta; es un artefacto reciente (creado el 16 de noviembre de 2026) con validación externa limitada.
+- El super-adapter no supera a los especialistas en su harness nativo con thinking desactivado; si se usa un unico harness, el especialista correspondiente es mejor opcion.
+- Las evaluaciones usan solo texto: la torre de vision del modelo base no se sirve, por lo que el rendimiento multimodal no esta validado.
+- Los resultados se obtuvieron con presupuestos y harnesses concretos (100 pasos, temperatura 0,8, top-p 1,0) y no son directamente comparables con otras cifras publicadas del modelo base.
+- Varias diferencias por pareja no alcanzan significacion estadistica individual (p > 0,05); la evidencia fuerte es el agregado de las seis parejas.
+- Riesgo de alucinacion inherente al modelo base, no cuantificado en la informacion disponible.
+- Sesgos conocidos: no disponibles.
+- Idiomas soportados: no disponibles; el entrenamiento se centra en tareas de codigo y terminal, predominantemente en ingles.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.8-27B.
+- El adaptador requiere cargar el modelo base completo; no es un modelo autonomo y no reduce los requisitos de VRAM.
 
 ## Enlaces
 
-- Adaptador en Hugging Face: https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter
-- Versión GGUF: https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter-GGUF
+- Modelo en Hugging Face: https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Blog de publicación con la receta completa: https://huggingface.co/blog/harness-hub/harness-adapters-at-scale
-- Adaptador especialista pi: https://huggingface.co/harness-hub/Qwen3.8-27B-pi-adapted
-- Adaptador especialista Hermes Agent: https://huggingface.co/harness-hub/Qwen3.8-27B-hermes-adapted
-- Adaptador especialista OpenCode: https://huggingface.co/harness-hub/Qwen3.8-27B-opencode-adapted
-- Arnés pi: https://github.com/earendil-works/pi
-- Arnés Hermes Agent: https://github.com/NousResearch/hermes-agent
-- Arnés OpenCode: https://opencode.ai
-- Dataset harness-hub/scale800-harbor: https://huggingface.co/datasets/harness-hub/scale800-harbor
-- Dataset harness-hub/harness-adapters: https://huggingface.co/datasets/harness-hub/harness-adapters
-- Dataset harness-hub/termgrade-train-harbor: https://huggingface.co/datasets/harness-hub/termgrade-train-harbor
-- Dataset ai-and/termgrade-environments: https://huggingface.co/datasets/ai-and/termgrade-environments
+- Version GGUF: https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter-GGUF
+- Blog de publicacion: https://huggingface.co/blog/harness-hub/harness-adapters-at-scale
+- Especialista pi: https://huggingface.co/harness-hub/Qwen3.8-27B-pi-adapted
+- Especialista Hermes Agent: https://huggingface.co/harness-hub/Qwen3.8-27B-hermes-adapted
+- Especialista OpenCode: https://huggingface.co/harness-hub/Qwen3.8-27B-opencode-adapted
+- Harness pi: https://github.com/earendil-works/pi
+- Harness Hermes Agent: https://github.com/NousResearch/hermes-agent
+- Harness OpenCode: https://opencode.ai

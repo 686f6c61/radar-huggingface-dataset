@@ -2,118 +2,104 @@
 
 ## Resumen
 
-SenseNova-U1.5-8B-MoT-TailSteer es un ajuste fino (finetune) del modelo multimodal SenseNova-U1.5-8B-MoT desarrollado por SenseNova (OpenSenseNova). Se trata de un modelo any-to-any orientado a generacion y edicion de imagenes, que acepta texto e imagenes como entrada y produce imagenes como salida. El objetivo concreto de este checkpoint es reducir la deriva acumulativa que se produce cuando se encadenan ediciones sucesivas sobre la propia salida del modelo: cada edicion se convierte en la entrada de la siguiente y los artefactos se amplifican.
+SenseNova-U1.5-8B-MoT-TailSteer es un checkpoint afinado del modelo base SenseNova-U1.5-8B-MoT, desarrollado por SenseNova (OpenSenseNova), especializado en edicion de imagenes multiturno. Su proposito es mitigar el fenomeno de deriva (drift) acumulativa que aparece cuando un modelo de edicion de imagenes procesa secuencias de ediciones sucesivas: en cada turno, pequenos errores se acumulan y degradan la imagen original, afectando a zonas que el usuario no habia pedido modificar. TailSteer actua como un drop-in que reduce esa degradacion sin sacrificar las capacidades de generacion text-to-image ni de edicion de un solo turno.
 
-TailSteer se presenta como una etapa final de entrenamiento que conserva en gran medida las capacidades aprendidas del modelo base (generacion text-to-image y edicion de un solo turno) mientras estabiliza las ediciones repetidas. Segun la model card, en el benchmark Add & Preserve mejora la preservacion de la region no editada en el turno 10 con +6,99 dB de PSNR y un 31,3% menos de LPIPS respecto al modelo base.
+El modelo mantiene la arquitectura del backbone SenseNova-U1.5-8B-MoT, un transformer multimodal con pipeline any-to-any (acepta texto e imagen y produce imagen), orientado a tareas de generacion y edicion visual. El checkpoint se distribuye con pesos en formato safetensors y licencia Apache 2.0. Aunque el nombre comercial indica 8B, el recuento real de parametros en safetensors asciende a 17.532.854.464 (aproximadamente 17,5 mil millones), lo que sugiere que la denominacion 8B se refiere a una parte del modelo (posiblemente el componente de lenguaje o el denoising backbone) y no al total agregado.
 
-El checkpoint mantiene la misma arquitectura, el mismo layout oficial y la misma API de carga que el modelo base, por lo que sustituye directamente al ID original sin adaptadores, fusiones ni modulos de inferencia adicionales. Los pesos suman 17.532.854.464 parametros en safetensors (pese a la denominacion comercial "8B"), con un repositorio de 35,1 GB y licencia Apache 2.0.
+La relevancia de este checkpoint radica en que aborda un problema practico poco tratado en la literatura: la preservacion de la fidelidad visual a lo largo de flujos de trabajo creativos con multiples ediciones encadenadas. Segun la model card, en el benchmark Add & Preserve, tras diez turnos de edicion, TailSteer eleva el PSNR de 11,22 dB a 18,20 dB respecto al modelo base, y en edicion local enmascarada de un solo turno mejora el PSNR de 30,36 dB a 35,73 dB. El trabajo esta respaldado por el paper arXiv:2611.06741.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal any-to-any, familia SenseNova-U1.5; tag MoT en el nombre) |
-| Parametros totales | 17.532.854.464 (17,53 mil millones, segun safetensors) |
+| Arquitectura | Transformer multimodal any-to-any (backbone SenseNova-U1.5-8B-MoT); detalles internos no disponibles |
+| Parametros totales | 17.532.854.464 (segun safetensors) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF ni cuantizadas) |
-| Idiomas soportados | no disponible (la model card incluye evaluaciones en ingles y chino) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/otros no indicadas) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Tipo de modelo | Finetune del base SenseNova-U1.5-8B-MoT (relacion: finetune) |
 | Pipeline | any-to-any |
-| Libreria | transformers (custom_code) |
-| Modelo base | sensenova/SenseNova-U1.5-8B-MoT |
-| Tipo de ajuste | finetune (TailSteer) |
 | Tamano del repositorio | 35,1 GB |
-| Descargas / likes | 391 / 11 |
+| Descargas / likes | 629 / 9 |
 
 ## Arquitectura y entrenamiento
 
-No se detalla en la informacion disponible la arquitectura interna del modelo base SenseNova-U1.5-8B-MoT (el sufijo "MoT" aparece en el nombre, pero la model card no describe su significado ni la estructura de capas). Lo que si se especifica es que TailSteer no modifica la arquitectura: mantiene el mismo layout oficial, la misma API de carga y el mismo entorno de inferencia que el modelo base, y se distribuye como pesos completos, no como adaptador.
+El modelo hereda la arquitectura del backbone SenseNova-U1.5-8B-MoT, un sistema multimodal de tipo any-to-any disenado para generacion de imagenes a partir de texto y edicion de imagenes guiada por instrucciones. La model card no detalla la composicion interna del backbone (si es un transformer denso, un Mixture-of-Transformers o un hibrido con modulos de difusion), por lo que esos detalles se consideran no disponibles. El checkpoint TailSteer se presenta como un finetune que modifica el comportamiento del modelo en secuencias de edicion multiturno, manteniendo intactas las capacidades de generacion y edicion de un solo turno.
 
-El entrenamiento de TailSteer se describe como una etapa final que aprende a partir de las propias trayectorias de denoising del editor, con el principio de "preservar la dinamica temprana y dirigir la cola de la trayectoria" (preserve early dynamics; steer the trajectory tail). El objetivo es reducir la deriva que se acumula cuando la salida de cada edicion alimenta la siguiente. En inferencia se usa TailSteer a lo largo de toda la trayectoria de denoising original, sin necesidad de conmutar de modelo ni aplicar mascaras de preservacion. Los datos de entrenamiento se publican en el dataset TailSteer-Source, y el benchmark de evaluacion en Add & Preserve. No se especifican el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO.
+El entrenamiento de TailSteer se orienta especificamente a la reduccion de deriva acumulativa. Segun la documentacion del proyecto, la motivacion es que en cada turno de edicion los errores del modelo se propagan y amplifican, de modo que tras varias iteraciones se degradan regiones de la imagen que no deberian haberse tocado. La tecnica TailSteer se aplica sobre el backbone y se evalua con el benchmark Add & Preserve, que consiste en anadir un objeto dentro de una caja fija en cada turno y medir la preservacion fuera de esa caja a lo largo de 97 secuencias emparejadas de diez turnos. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion text-to-image: produce imagenes a partir de prompts de texto con el mismo checkpoint.
-- Edicion de imagen de un solo turno: modifica una imagen de entrada segun una instruccion textual (por ejemplo, cambiar el color de una prenda).
-- Edicion multi-turno estabilizada: encadena ediciones sucesivas reutilizando la salida anterior como entrada, con menor acumulacion de artefactos que el modelo base.
-- Edicion con multiples imagenes de referencia: acepta varias imagenes de entrada para introducir objetos en una escena existente.
-- Preservacion de la region no editada: mantiene el fondo y los elementos no solicitados a lo largo de diez turnos, medido con PSNR, SSIM y LPIPS.
-- Modelo any-to-any: pipeline declarado como any-to-any, con entradas de texto e imagen y salida de imagen.
-- Integracion directa: compatible con el paquete oficial de inferencia de SenseNova-U1 sin cambios de codigo, solo sustituyendo el ID del modelo.
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, audio, thinking mode ni soporte multilingue explicito mas alla de las evaluaciones en ingles y chino.
+- Generacion de imagenes a partir de texto (text-to-image) con calidad comparable al modelo base, segun la model card.
+- Edicion de imagenes de un solo turno, tanto global como local (con mascara de region), evaluada en GEdit-Bench.
+- Edicion de imagenes multiturno con multiples entradas, manteniendo la coherencia y reduciendo la deriva acumulativa a lo largo de secuencias de hasta diez turnos.
+- Preservacion de regiones no editadas: mejora significativa de PSNR, SSIM y LPIPS fuera de la zona de edicion respecto al modelo base.
+- Procesamiento any-to-any: acepta texto e imagen como entrada y produce imagen como salida.
+- Compatibilidad con flujos de trabajo creativos iterativos (por ejemplo, restilizado progresivo de objetos, anadicion y retirada de elementos).
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision comprensiva (image-to-text) ni audio.
 
 ## Casos de uso
 
-- Edicion iterativa de imagenes en estudio de diseno: un disenador aplica decenas de cambios sucesivos sobre una misma escena (iluminacion, objetos, materiales) pasando cada resultado como entrada del siguiente; TailSteer evita que el fondo y los elementos previos se degraden turno tras turno, algo que el modelo base no sostiene con la misma fidelidad.
-- Composicion de escenas con multiples referencias: introducir productos u objetos a partir de varias imagenes de referencia en una fotografia de interior o catalogo, manteniendo coherente la escena ya construida en cada insercion.
-- Prototipado rapido de variantes de producto: generar una imagen base con text-to-image y aplicar ediciones encadenadas de color, acabado o entorno sin reconstruir la escena entre pasos, reduciendo el numero de generaciones desde cero.
-- Restauracion y retoque por pasos en flujos de postproduccion: corregir elementos concretos de una imagen en varias pasadas manteniendo intacta la region no editada, medido objetivamente con PSNR y SSIM sobre el area preservada.
-- Evaluacion de robustez en edicion multi-turno: usar el checkpoint como referencia en investigacion sobre deriva acumulativa, comparandolo con el modelo base mediante el benchmark Add & Preserve (100 imagenes, diez turnos) y las suites de tailsteer.
-- Demostraciones y herramientas en navegador: el modelo cuenta con una demo community en Hugging Face Spaces (tailsteer-sensenova-u15-mot) que permite editar imagenes sin instalacion local, util para validacion rapida por parte de equipos de producto.
-- Generacion de material visual para campanas: producir una imagen con text-to-image y refinarla con ediciones sucesivas de texto conservando la identidad visual de la escena original a lo largo de todo el proceso.
+- Edicion fotografica iterativa en produccion: un disenador puede aplicar diez o mas cambios sucesivos sobre una misma imagen (cambiar colores, anadir objetos, reestilizar) sin que las zonas no editadas se degraden, gracias a la mejora de PSNR de 11,22 a 18,20 dB en el turno diez del benchmark Add & Preserve.
+- Flujos de trabajo creativos multiturno con multiples entradas: la model card documenta casos como un taller de ceramica o una camara telemétrica en los que se combinan varias imagenes de referencia y se aplican diez ediciones encadenadas; TailSteer mantiene claras las caras y los objetos del fondo donde el modelo base los cubre de ruido.
+- Edicion local con mascara: para retoques que afectan solo a una region concreta (por ejemplo, cambiar la carcasa de un portatil a fibra de bambu), TailSteer eleva el PSNR enmascarado de 30,36 a 35,73 dB, lo que lo hace adecuado para pipelines de retoque semiautomatico.
+- Generacion de imagenes en catalogo o e-commerce: el modelo conserva la capacidad text-to-image del base (misma composicion, color y estilo con prompt, semilla y schedule identicos), por lo que puede emplearse para generar variantes de producto sin cambiar de modelo.
+- Prototipado rapido en estudios de diseno: al ser un drop-in del backbone, se puede sustituir el checkpoint en el checkout de inferencia de SenseNova-U1 sin reescribir el pipeline, lo que facilita experimentar con edicion multiturno en fases tempranas.
+- Evaluacion comparativa de modelos de edicion: el proyecto publica workflows y prompts reproducibles, de modo que un equipo de investigacion puede usar TailSteer como referencia para medir deriva en sus propios backbones o para entrenar la tecnica sobre una arquitectura nueva siguiendo la guia de entrenamiento del proyecto.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. La primera tabla compara el modelo base con el checkpoint TailSteer en generacion y edicion de un solo turno (misma prompt y semilla en cada par):
+Los datos disponibles en la model card se limitan a las metricas del benchmark Add & Preserve y a la edicion local enmascarada. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de lenguaje en la informacion disponible.
 
-| Benchmark | Modelo base | Tras TailSteer |
-|---|---:|---:|
-| Qwen-IB EN ↑ | 53,43 | 52,24 |
-| Qwen-IB ZH ↑ | 53,25 | 52,58 |
-| BizGen ES (%) ↑ | 45,85 | 45,73 |
-| GEdit EN ↑ | 8,33 | 8,27 |
-| GEdit ZH ↑ | 8,30 | 8,31 |
-| RISE accuracy (%) ↑ | 31,39 | 29,44 |
-| ImgEdit ↑ | 4,43 | 4,41 |
-
-Resultados en el benchmark Add & Preserve (100 imagenes, diez turnos; PSNR, SSIM y LPIPS medidos sobre la region no editada en el turno 10):
-
-| Modelo | COA (%) ↑ | PSNR@10 ↑ | SSIM@10 ↑ | LPIPS@10 ↓ |
-|---|---:|---:|---:|---:|
-| Modelo base | 94,93 | 11,23 | 0,166 | 0,607 |
-| Tras TailSteer | 94,78 | 18,22 | 0,489 | 0,417 |
-
-La model card resume la mejora en +6,99 dB de PSNR y un 31,3% menos de LPIPS fuera de la region editada en el turno 10. COA (Cumulative Object Accuracy) promedia la presencia de los objetos solicitados a lo largo de los diez turnos.
+| Benchmark / metrica | Modelo base | TailSteer | Notas |
+|---|---|---|---|
+| Add & Preserve, PSNR en turno 10 | 11,22 dB | 18,20 dB | 97 secuencias emparejadas de diez turnos |
+| Add & Preserve, SSIM en turno 10 | mejora (valor no disponible) | mejora (valor no disponible) | La model card indica mejora en las tres metricas |
+| Add & Preserve, LPIPS en turno 10 | mejora (valor no disponible) | mejora (valor no disponible) | La model card indica mejora en las tres metricas |
+| Edicion local enmascarada, PSNR | 30,36 dB | 35,73 dB | Edicion de un solo turno sobre GEdit-Bench |
+| Text-to-image (comparacion cualitativa) | referencia | practicamente identico | 11 pares con mismo prompt, semilla y schedule |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa a partir del tamano de pesos (17,53 mil millones de parametros, repositorio de 35,1 GB en safetensors), la carga en precision de 16 bits requiere del orden de 35 GB solo para pesos, antes de activaciones y buffers de inferencia de imagen.
-- GPU recomendadas: no especificadas en la informacion disponible. Por volumen de pesos, el despliegue en 16 bits encaja en A100 80 GB o H100; en GPUs consumer de 24 GB (RTX 4090) no cabria sin cuantizacion, y no se documentan variantes cuantizadas.
-- Cabe en consumer GPU: no disponible; no se publican pesos GGUF ni versiones cuantizadas, por lo que no puede confirmarse su ejecucion en GPUs de consumo.
-- Opciones de despliegue: paquete oficial de inferencia de SenseNova-U1 (repositorio OpenSenseNova/SenseNova-U1, script examples/editing/inference.py) y la libreria transformers con custom_code. Tambien existe la CLI tailsteer (comando `tailsteer infer`) para demos y benchmarks. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 17,53 mil millones de parametros en safetensors (aproximadamente 35,1 GB de repositorio), la inferencia en precision completa requiere del orden de 35 GB solo para pesos, mas memoria para activaciones y el pipeline de difusion; en cuantizacion de 8 bits podria situarse en torno a 18-20 GB y en 4 bits en torno a 10-12 GB, aunque estas cifras son estimaciones y no estan confirmadas por el autor.
+- GPU recomendadas: no especificadas por el autor. Por tamano, una A100 (40/80 GB) o H100 son opciones seguras para precision completa; una RTX 4090 (24 GB) podria requerir cuantizacion.
+- Cabe en GPU de consumo: probablemente solo con cuantizacion agresiva (4-8 bits) en GPUs de 24 GB o mas; no confirmado.
+- Opciones de despliegue: el autor indica el checkout de inferencia de SenseNova-U1 (github.com/OpenSenseNova/SenseNova-U1) con el script examples/editing/inference.py y el flag --model_path. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
+La model card menciona otros miembros de la familia TailSteer y un modelo de referencia en las comparativas visuales. No se dispone de especificaciones tecnicas completas de esos modelos en la informacion proporcionada.
+
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SenseNova-U1.5-8B-MoT-TailSteer | 17,53 mil millones | no disponible | Edicion y generacion de imagen any-to-any con estabilidad multi-turno | Apache 2.0 | Hugging Face, demo en Spaces |
-| SenseNova-U1.5-8B-MoT (base) | no disponible (mismo layout) | no disponible | Edicion y generacion de imagen any-to-any | Apache 2.0 | Hugging Face |
-| Otros modelos de edicion de imagen de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa directa mas relevante es contra su propio modelo base: TailSteer sacrifica entre 0,01 y 1,95 puntos en los benchmarks de generacion y edicion de un solo turno (la mayor caida en RISE accuracy, de 31,39 a 29,44) a cambio de una mejora sustancial en preservacion multi-turno (PSNR@10 de 11,23 a 18,22 y LPIPS@10 de 0,607 a 0,417). No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+| SenseNova-U1.5-8B-MoT-TailSteer | 17,53 B (safetensors) | no disponible | Edicion multiturno con reduccion de deriva | Apache 2.0 | Hugging Face (629 descargas) |
+| FLUX.2 [klein] Base 9B TailSteer | no disponible | no disponible | Edicion multiturno con TailSteer | no disponible | Hugging Face (Lyricccco/FLUX.2-klein-base-9B-TailSteer) |
+| Qwen-Image-2.1 TailSteer | no disponible | no disponible | Edicion multiturno con TailSteer | no disponible | Hugging Face (Lyricccco/Qwen-Image-2.1-TailSteer) |
+| GPT-Image-2.5 Sunburst | no disponible | no disponible | Edicion de imagenes (referencia comparativa) | propietaria | no disponible |
 
 ## Limitaciones y advertencias
 
-- La mejora se centra en edicion multi-turno; en generacion y edicion de un solo turno el rendimiento es igual o ligeramente inferior al modelo base en todos los benchmarks publicados, con una caida notable en RISE accuracy (31,39 a 29,44).
-- COA desciende ligeramente (94,93 a 94,78), lo que indica una presencia media de objetos solicitados marginalmente menor a lo largo de diez turnos.
-- No se documentan sesgos conocidos, tasas de alucinacion ni limitaciones de contexto o idioma en la informacion disponible; las evaluaciones publicadas solo cubren ingles y chino.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo se apoya en el paquete de inferencia oficial de SenseNova-U1 y en codigo con custom_code, cuyas condiciones deben verificarse por separado.
-- El modelo esta orientado a imagen; no se documentan capacidades de texto, codigo, razonamiento o tool calling, por lo que no debe asumirse un comportamiento de LLM general.
-- Al ser un ajuste fino sobre un modelo base concreto, requiere el mismo entorno oficial de inferencia; no se garantiza compatibilidad con otros runners sin adaptacion.
-- El checkpoint es reciente (creado el 4 de noviembre de 2026, actualizado el 11 de noviembre de 2026) y con un volumen de adopcion bajo (391 descargas, 11 likes), por lo que la validacion externa es limitada.
-- No se publican requisitos de hardware ni latencias, lo que dificulta planificar el coste de despliegue en produccion.
+- La model card no documenta sesgos conocidos del modelo; al ser un finetune de un backbone multimodal, hereda los sesgos del modelo base, que no se detallan en la informacion disponible.
+- Riesgo de alucinacion visual: como todo modelo generativo de imagenes, puede introducir elementos no solicitados o inventar detalles; TailSteer reduce la deriva acumulativa pero no elimina la posibilidad de errores en un turno concreto.
+- El rendimiento se ha evaluado principalmente en edicion multiturno y en edicion local enmascarada; no hay datos publicados sobre otros dominios (por ejemplo, imagenes medicas, satelitales o con texto denso).
+- No se especifican los idiomas soportados para las instrucciones de edicion; la model card esta en ingles y no aclara el soporte multilingue.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el modelo; conviene revisar la licencia del backbone base y de los datos de entrenamiento antes de desplegarlo en produccion.
+- El checkpoint depende del codigo de inferencia de SenseNova-U1; no se documenta compatibilidad con ecosistemas estandar como diffusers, vLLM o llama.cpp, lo que puede limitar su integracion en pipelines existentes.
+- El recuento real de parametros (17,53 B) difiere de la denominacion comercial (8B); conviene verificar el consumo de memoria real antes de planificar el despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sensenova/SenseNova-U1.5-8B-MoT-TailSteer
 - Modelo base: https://huggingface.co/sensenova/SenseNova-U1.5-8B-MoT
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/hugging-apps/tailsteer-sensenova-u15-mot
-- Repositorio GitHub de TailSteer: https://github.com/Lyricccco/tailsteer
 - Pagina del proyecto TailSteer: https://lyricccco.github.io/tailsteer/
-- Paquete oficial de inferencia SenseNova-U1: https://github.com/OpenSenseNova/SenseNova-U1
-- Dataset Add & Preserve: https://huggingface.co/datasets/Lyricccco/Add-and-Preserve
-- Dataset de entrenamiento TailSteer-Source: https://huggingface.co/datasets/Lyricccco/TailSteer-Source
-- Paper de referencia: arxiv:2611.06741
+- Repositorio GitHub de TailSteer: https://github.com/Lyricccco/tailsteer
+- Checkout de inferencia SenseNova-U1: https://github.com/OpenSenseNova/SenseNova-U1
+- Demo comunitaria en Hugging Face Spaces: https://huggingface.co/spaces/hugging-apps/tailsteer-sensenova-u15-mot
+- FLUX.2 [klein] Base 9B TailSteer: https://huggingface.co/Lyricccco/FLUX.2-klein-base-9B-TailSteer
+- Qwen-Image-2.1 TailSteer: https://huggingface.co/Lyricccco/Qwen-Image-2.1-TailSteer
+- Dataset GEdit-Bench: https://huggingface.co/datasets/stepfun-ai/GEdit-Bench
+- Paper: arXiv:2611.06741

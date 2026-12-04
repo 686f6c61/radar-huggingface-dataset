@@ -2,109 +2,110 @@
 
 ## Resumen
 
-Laguna XS.2-FP8 es la variante cuantizada en FP8 de Laguna XS.2, un modelo de lenguaje de tipo Mixture-of-Experts desarrollado por Poolside y empaquetado para su despliegue por RedHatAI. Cuenta con 33.442.617.168 parámetros totales (aproximadamente 33B) de los que solo unos 3B se activan por token, lo que lo sitúa en la categoría de modelos dispersos eficientes pensados para ejecutarse en hardware local. Su enfoque principal es el trabajo agéntico de programación y tareas de horizonte largo, es decir, sesiones de codificación autónoma con múltiples pasos y llamadas a herramientas.
+Laguna XS.2-FP8 es la variante cuantizada en FP8 (incluido el KV cache) de Laguna XS.2, un modelo de lenguaje de tipo Mixture-of-Experts desarrollado por Poolside y empaquetado por Red Hat AI para su uso en vLLM. Cuenta con 33.442.617.168 parametros totales y activa aproximadamente 3.000 millones por token, lo que lo situa en la categoria de modelos compactos de alta eficiencia orientados a tareas de codigo agentico y trabajo de largo horizonte ejecutado en maquina local.
 
-La arquitectura combina atención global y atención de ventana deslizante en una proporción 3:1 sobre 40 capas (30 capas con sliding window de 512 tokens y 10 capas con atención global), con gating sigmoide por cabeza y escalas rotatorias por capa. Esta configuración reduce drásticamente el coste del KV cache, que además está cuantizado a FP8 en esta variante. El modelo soporta una ventana de contexto de 131.072 tokens y razonamiento nativo intercalado entre llamadas a herramientas.
+La arquitectura combina 40 capas transformer con un esquema mixto de atencion: 30 capas usan Sliding Window Attention (ventana de 512 tokens) con gating por cabeza, mientras que 10 capas emplean atencion global. Esta disposicion 3:1 reduce drasticamente los requisitos de KV cache y acelera la inferencia sin sacrificar el acceso a contexto largo, que alcanza los 131.072 tokens. El modelo incorpora 256 expertos mas uno compartido y fue entrenado con el optimizador Muon en fases de preentrenamiento, postentrenamiento y aprendizaje por refuerzo.
 
-Su relevancia actual radica en la combinación de tres factores: una licencia Apache 2.0 totalmente permisiva para uso comercial, un tamaño que permite ejecución en un Mac con 36 GB de RAM (con disponibilidad en Ollama) y unos resultados en benchmarks de ingeniería de software que compiten con modelos densos de tamaño similar e incluso con modelos propietarios. La variante FP8 aquí descrita está validada sobre vLLM 0.21.0, RHOAI 3.5.1 y RHAIIS 3.5.0-ea.2.
+Su relevancia actual radica en que ofrece un rendimiento cercano al estado del arte en benchmarks de ingenieria de software (68,2 % en SWE-bench Verified) con un coste de inferencia propio de un modelo de 3B activos, y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones. La variante FP8 reduce el peso del repositorio a 35,3 GB y esta validada sobre vLLM 0.21.0, RHOAI 3.5.1 y RHAIIS 3.5.0-ea.2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer con atención híbrida SWA/global |
-| Parametros totales | 33.442.617.168 (≈33B) |
-| Parametros activos | ≈3B por token |
+| Arquitectura | Transformer Mixture-of-Experts con atencion mixta (sliding window + global) y gating sigmoide por cabeza |
+| Parametros totales | 33.442.617.168 (33B) |
+| Parametros activos | 3B por token |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | FP8 (esta variante), BF16, NVFP4, INT4 (variantes separadas) |
+| Tipos de cuantizacion | FP8 (pesos y KV cache); el modelo base dispone de variantes BF16, NVFP4 e INT4 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors), librería vllm |
+| Formato de pesos | safetensors (compressed-tensors), compatible con vLLM |
 
 ## Arquitectura y entrenamiento
 
-Laguna XS.2 es un transformer MoE de 40 capas con 256 expertos y 1 experto compartido. La innovación arquitectónica principal es la disposición mixta de atención: 30 de las 40 capas usan Sliding Window Attention con ventana de 512 tokens y gating sigmoide por cabeza, mientras que las 10 restantes emplean atención global. Las escalas rotatorias se aplican por capa, lo que permite esta mezcla 3:1. El resultado es una inferencia más rápida y un requisito de KV cache mucho menor que un transformer denso de atención global completa; en esta variante FP8 el propio KV cache está cuantizado a FP8, reduciendo aún más la memoria por token.
+Laguna XS.2 es un transformer MoE de 40 capas con 256 expertos y un experto compartido, del que se activan aproximadamente 3B parametros por token. La innovacion principal reside en su esquema de atencion mixto: 30 de las 40 capas utilizan Sliding Window Attention con una ventana de 512 tokens y gating sigmoide por cabeza con escalas rotatorias por capa, mientras que las 10 restantes aplican atencion global. Esta proporcion 3:1 permite mantener un contexto efectivo de 131.072 tokens con un KV cache mucho menor que el de un transformer denso equivalente, y en esta variante el propio KV cache se cuantiza a FP8 para reducir aun mas la memoria por token.
 
-El entrenamiento se organizó en tres fases: pre-entrenamiento, post-entrenamiento y etapas de aprendizaje por refuerzo (RL). El optimizador empleado fue Muon. El modelo incorpora soporte nativo de razonamiento con "thinking" intercalado y preservado entre llamadas a herramientas, activable o desactivable por petición. No se dispone de información sobre el número de tokens de entrenamiento ni la composición exacta del dataset.
+El entrenamiento se estructuro en tres fases: preentrenamiento, postentrenamiento y aprendizaje por refuerzo, empleando el optimizador Muon. La model card no detalla el volumen de tokens ni la composicion del dataset. El modelo incorpora soporte nativo de razonamiento con pensamiento intercalado entre llamadas a herramientas (etiquetas think) y permite activar o desactivar el modo de razonamiento por peticion, preservando el contexto de pensamiento cuando sea necesario.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento de múltiples pasos.
-- Codificación agéntica: resolución autónoma de tareas de ingeniería de software con ejecución en sandbox.
-- Razonamiento intercalado ("interleaved thinking") entre llamadas a herramientas, con modo thinking activable y desactivable por petición y pensamiento preservado.
-- Uso de herramientas y function calling dentro de bucles agénticos de horizonte largo (hasta 500 pasos en la metodología de benchmark del autor).
-- Capacidad multilingüe en el ámbito de programación, evidenciada por el benchmark SWE-bench Multilingual (62,4%).
-- Operación en local: tamaño compacto (3B activos) apto para máquinas de consumo.
-- Modalidad exclusivamente texto-a-texto (sin visión ni audio).
+- Generacion de texto y razonamiento con modo de pensamiento intercalado entre invocaciones de herramientas.
+- Codificacion agentica: resolucion de issues, edicion multiarchivo y ejecucion de tareas de ingenieria de software verificables.
+- Tool calling y function calling nativos, con soporte para cadenas de varios pasos.
+- Trabajo de largo horizonte sobre repositorios y terminales, con hasta 500 pasos documentados en la metodologia de evaluacion.
+- Control por peticion del razonamiento (activar o desactivar thinking) y preservacion del contexto de pensamiento.
+- Capacidades multilingues en codigo: evaluado en SWE-bench Multilingual con un 62,4 %.
+- Modalidad exclusivamente texto; no se documentan capacidades de vision ni audio.
+- Inferencia eficiente en local gracias a los 3B parametros activos y a la ventana deslizante.
 
 ## Casos de uso
 
-- Agente de resolución de incidencias en repositorios: el modelo puede recibir un issue, explorar el código, aplicar parches y ejecutar pruebas dentro de un bucle agéntico, apoyándose en su ventana de 131K tokens para mantener el contexto del repositorio y de las herramientas invocadas.
-- Automatización de tareas de terminal y DevOps: con un 30,1% en Terminal-Bench 2.0, es adecuado para agentes que ejecutan comandos, interpretan su salida y corrigen errores de forma iterativa en entornos sandbox.
-- Asistente de codificación en local para desarrolladores: al caber en un Mac con 36 GB de RAM y estar disponible en Ollama, permite flujos de autocompletado, refactorización y explicación de código sin enviar datos a la nube.
-- Migración y mantenimiento multilingüe de bases de código: su rendimiento en SWE-bench Multilingual (62,4%) lo hace útil para tareas de corrección y adaptación de código en distintos lenguajes dentro de un mismo pipeline.
-- Integración en pipelines de CI/CD: mediante tool calling y ejecución controlada, puede incorporarse como paso de revisión automática de parches o de generación de tests, con el modo thinking desactivado para reducir latencia cuando no se requiere razonamiento profundo.
-- Despliegue en infraestructura empresarial con vLLM: la variante FP8 está validada sobre vLLM 0.21.0, RHOAI 3.5.1 y RHAIIS 3.5.0-ea.2, lo que facilita su servicio en clústeres con GPUs y KV cache en FP8 para atender más peticiones concurrentes.
-- Sustituto local de APIs propietarias en tareas de codificación: con licencia Apache 2.0 y pesos abiertos, permite construir productos comerciales sin dependencia de proveedores externos ni costes por token.
+- Resolucion automatica de issues en repositorios: el modelo puede recibir un problema descrito en lenguaje natural, explorar el codigo, aplicar parches multiarchivo y verificar la solucion, gracias a su rendimiento del 68,2 % en SWE-bench Verified y a su ventana de 131.072 tokens para absorber repositorios completos.
+- Agente de terminal y automatizacion de DevOps: con soporte de tool calling y razonamiento intercalado, puede encadenar comandos, interpretar salidas y corregir errores en pipelines de CI/CD o tareas de administracion de sistemas.
+- Asistente de codigo en el IDE con despliegue local: al caber en un Mac con 36 GB de RAM y estar disponible en Ollama, permite autocompletado y refactorizacion sin enviar codigo propietario a servicios externos.
+- Revision de codigo y generacion de tests: su contexto largo le permite analizar diffs extensos y generar suites de pruebas coherentes con el estilo del proyecto en una sola pasada.
+- Migraciones y refactorizaciones a gran escala: la ventana deslizante con capas globales mantiene la coherencia en tareas de largo horizonte, como actualizar dependencias o reescribir modulos completos.
+- Backend de agentes en produccion sobre vLLM: la cuantizacion FP8 de pesos y KV cache reduce la VRAM necesaria y aumenta el throughput, lo que abarata el coste por token en despliegues con concurrencia.
+- Automatizacion de soporte tecnico sobre bases de codigo: combinando busqueda en repositorio y tool calling, puede responder consultas de desarrolladores citando fragmentos concretos del codigo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor para la variante BF16 (no se han publicado cifras específicas para la variante FP8):
+Resultados publicados en la model card para Laguna XS.2 en BF16 (la variante FP8 no presenta resultados propios):
 
-| Modelo | Tamaño | SWE-bench Verified | SWE-bench Multilingual | SWE-bench Pro (público) | Terminal-Bench 2.0 |
+| Modelo | Parametros | SWE-bench Verified | SWE-bench Multilingual | SWE-bench Pro | Terminal-Bench 2.0 |
 |---|---|---|---|---|---|
-| Laguna XS.2 (BF16) | 33B | 68,2% | 62,4% | 44,5% | 30,1% |
-| Devstral Small 2 | 24B dense | 68,0% | 55,7% | - | 22,5% |
-| Gemma 4 31B IT | 31B dense | 52,0% | 51,7% | 35,7% | 42,9% |
-| Qwen3.5-35B-A3B | 35B | 69,2% | 60,3% | 44,6% | 40,5% |
-| Qwen3.6-35B-A3B | 35B | 73,4% | 67,2% | 49,5% | 51,5% |
-| Claude Haiku 4.5 | - | 73,3% | - | 39,5% | 29,8% |
-| GPT-5.4 Nano | - | - | - | 52,4% | 46,3% |
+| Laguna XS.2 (BF16) | 33B (3B activos) | 68,2 % | 62,4 % | 44,5 % | 30,1 % |
+| Devstral Small 2 | 24B denso | 68,0 % | 55,7 % | no disponible | 22,5 % |
+| Gemma 4 31B IT | 31B denso | 52,0 % | 51,7 % | 35,7 % | 42,9 % |
+| Qwen3.5-35B-A3B | 35B | 69,2 % | 60,3 % | 44,6 % | 40,5 % |
+| Qwen3.6-35B-A3B | 35B | 73,4 % | 67,2 % | 49,5 % | 51,5 % |
+| Claude Haiku 4.5 | no disponible | 73,3 % | no disponible | 39,5 % | 29,8 % |
+| GPT-5.4 Nano | no disponible | no disponible | no disponible | 52,4 % | 46,3 % |
 
-Metodología: framework Harbor del Laude Institute con el arnés de agente de Poolside, máximo 500 pasos, ejecución en sandbox con 8 GB de RAM y 2 CPUs (excepto Terminal-Bench 2.0), temperatura 0,7 y top_k 20. SWE-bench Verified promediado sobre 4 ejecuciones (pass@1 medio), SWE-bench Multilingual sobre 7 y SWE-bench Pro sobre 3.
+Metodologia: Harbor Framework del Laude Institute con el harness de Poolside, maximo de 500 pasos, ejecucion en sandbox con 8 GB de RAM y 2 CPU, temperatura 0,7 y top_k 20. SWE-bench Verified promedia pass@1 sobre 4 ejecuciones y SWE-bench Multilingual sobre 7.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP8: el repositorio ocupa 35,3 GB, por lo que se necesitan al menos unos 36-40 GB de memoria para cargar los pesos, más el KV cache (cuantizado a FP8) y el margen del runtime.
-- El autor indica que el modelo es ejecutable en un Mac con 36 GB de RAM, lo que sugiere viabilidad en Apple Silicon de gama alta con memoria unificada.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S y GPUs con 48 GB o más para FP8 con margen. Las variantes NVFP4 e INT4 reducen los requisitos y abren la puerta a GPUs de consumo de gama alta (por ejemplo, RTX 4090 con 24 GB en cuantizaciones de 4 bits), aunque no se dispone de cifras oficiales de VRAM para esas variantes en la información proporcionada.
-- Opciones de despliegue: vLLM (librería declarada y versión validada 0.21.0), Ollama (disponible en el catálogo público) y plataformas RHOAI 3.5.1 y RHAIIS 3.5.0-ea.2.
-- Latencia y throughput: no disponibles. La arquitectura con 3B activos por token y SWA en 30 de 40 capas está diseñada explícitamente para inferencia rápida y bajo consumo de KV cache, pero no se han publicado métricas concretas.
+- VRAM estimada para inferencia: el repositorio FP8 ocupa 35,3 GB, por lo que se necesitan aproximadamente 36-40 GB de VRAM o memoria unificada solo para los pesos, mas el KV cache FP8 (reducido por la ventana deslizante de 512 tokens en 30 capas).
+- GPU de datacenter recomendadas: A100 80 GB, H100 80 GB, L40S 48 GB o A6000 48 GB para contexto largo y concurrencia alta.
+- GPU de consumo: cabe en RTX 4090 24 GB solo con cuantizaciones mas agresivas (NVFP4 o INT4); la variante FP8 requiere tarjetas de 48 GB o mas. En Apple Silicon funciona en un Mac con 36 GB de RAM segun el autor.
+- Opciones de despliegue: vLLM 0.21.0 (validado junto con RHOAI 3.5.1 y RHAIIS 3.5.0-ea.2), Ollama (biblioteca laguna-xs.2) y llama.cpp mediante los formatos GGUF derivados; el tag custom_code indica que requiere codigo especifico del modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la activacion de solo 3B parametros por token y la ventana deslizante estan disenadas para maximizar el throughput y reducir el KV cache.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | SWE-bench Verified | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Laguna XS.2 | 33B MoE | 3B | 131.072 | 68,2% | Apache 2.0 | Pesos abiertos (BF16, FP8, NVFP4, INT4) |
-| Qwen3.5-35B-A3B | 35B MoE | 3B | no disponible | 69,2% | no disponible | Pesos abiertos |
-| Devstral Small 2 | 24B dense | 24B | no disponible | 68,0% | no disponible | Pesos abiertos |
-| Gemma 4 31B IT | 31B dense | 31B | no disponible | 52,0% | no disponible | Pesos abiertos |
+| Criterio | Laguna XS.2-FP8 | Qwen3.6-35B-A3B | Devstral Small 2 | Gemma 4 31B IT |
+|---|---|---|---|---|
+| Parametros | 33B (3B activos) | 35B (MoE) | 24B denso | 31B denso |
+| Contexto | 131.072 | no disponible | no disponible | no disponible |
+| SWE-bench Verified | 68,2 % | 73,4 % | 68,0 % | 52,0 % |
+| Terminal-Bench 2.0 | 30,1 % | 51,5 % | 22,5 % | 42,9 % |
+| Licencia | Apache 2.0 | no disponible | no disponible | no disponible |
+| Disponibilidad | Hugging Face, Ollama, vLLM | Hugging Face | Hugging Face | Hugging Face |
 
-Frente a Qwen3.5-35B-A3B, Laguna XS.2 queda ligeramente por debajo en SWE-bench Verified (68,2% frente a 69,2%) pero por encima en SWE-bench Multilingual (62,4% frente a 60,3%) y en Terminal-Bench 2.0 (30,1% frente a 40,5% en contra). Frente a Devstral Small 2, denso de 24B, iguala prácticamente en SWE-bench Verified y supera claramente en el benchmark multilingüe. La ventaja diferencial de Laguna XS.2 es la combinación de licencia Apache 2.0, contexto de 131K tokens y activación de solo 3B parámetros, que reduce los requisitos de cómputo frente a los modelos densos.
+Laguna XS.2 destaca frente a Devstral Small 2 en tareas multilingues y de terminal, y frente a Gemma 4 31B IT en ingenieria de software, aunque queda por detras de Qwen3.6-35B-A3B en la mayoria de benchmarks. Su ventaja competitiva es la combinacion de licencia Apache 2.0, contexto de 131.072 tokens y un coste de inferencia de solo 3B activos.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente de texto: no procesa imágenes, audio ni otras modalidades.
-- No se especifican los idiomas soportados; el rendimiento fuera del inglés y de los lenguajes de programación evaluados no está documentado.
-- Riesgo de alucinación inherente a los modelos generativos, especialmente en tareas de código donde puede proponer APIs o funciones inexistentes; se recomienda validación con tests y ejecución en sandbox.
-- Los benchmarks publicados corresponden a la variante BF16; el rendimiento de esta variante FP8 puede diferir ligeramente y no se han publicado métricas específicas.
-- Los resultados de benchmark dependen del arnés de agente de Poolside y de parámetros de muestreo concretos (temperatura 0,7, top_k 20), por lo que no son directamente comparables con evaluaciones realizadas con otros arneses.
-- El modelo requiere `trust_remote_code` (etiqueta custom_code) y está validado únicamente sobre versiones concretas de vLLM y plataformas Red Hat; otras combinaciones pueden no funcionar correctamente.
-- El acceso al modelo original en Hugging Face puede estar sujeto a un formulario (gated) con aceptación de la política de privacidad de Poolside.
-- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero conviene revisar los términos de la política de privacidad asociada al acceso.
-- No se dispone de información sobre sesgos conocidos ni sobre la composición del dataset de entrenamiento, lo que limita la evaluación de riesgos.
+- Los benchmarks publicados corresponden a la variante BF16; no hay datos especificos de la variante FP8, que puede sufrir una ligera degradacion de calidad.
+- No se documentan los idiomas soportados ni la composicion del dataset de entrenamiento, lo que dificulta evaluar sesgos linguisticos y culturales.
+- Riesgo de alucinacion inherente a los modelos generativos, especialmente en tareas de codigo donde puede inventar APIs o dependencias inexistentes.
+- El modo de razonamiento intercalado incrementa el consumo de tokens y la latencia si no se desactiva por peticion.
+- La ventana deslizante de 512 tokens en 30 capas puede limitar la recuperacion de informacion muy distante dentro del contexto en comparacion con atencion global completa.
+- Requiere codigo especifico del modelo (custom_code) y versiones concretas de vLLM; no es compatible con cualquier runtime generico sin adaptacion.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero conviene revisar la politica de privacidad de Poolside asociada al acceso al modelo base.
+- No dispone de capacidades multimodales; no admite vision ni audio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/RedHatAI/Laguna-XS.2-FP8
-- Variante BF16: https://huggingface.co/poolside/Laguna-XS.2
+- Modelo base BF16: https://huggingface.co/poolside/Laguna-XS.2
 - Variante NVFP4: https://huggingface.co/poolside/Laguna-XS.2-NVFP4
 - Variante INT4: https://huggingface.co/poolside/Laguna-XS.2-INT4
-- Blog de lanzamiento: https://poolside.ai/blog/laguna-a-deeper-dive
-- Demo en Shimmer: https://shimmer.poolside.ai
+- Demo Shimmer: https://shimmer.poolside.ai
 - API key de Poolside: https://platform.poolside.ai
-- Repositorio del arnés de agente: https://github.com/poolsideai/pool
+- Blog de lanzamiento: https://poolside.ai/blog/laguna-a-deeper-dive
+- Repositorio del harness de evaluacion: https://github.com/poolsideai/pool
 - Ollama: https://ollama.com/library/laguna-xs.2
-- Política de privacidad: https://poolside.ai/legal/privacy
+- Politica de privacidad: https://poolside.ai/legal/privacy
 - Licencia Apache 2.0: https://choosealicense.com/licenses/apache-2.0/
-- Blog de Qwen (referencia de comparativas): https://qwen.ai/blog?id=qwen3.6-35b-a3b

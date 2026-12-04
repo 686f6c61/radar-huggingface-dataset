@@ -1,83 +1,94 @@
 # experimentalmachines/LFM3-VL-2B-MobileAgent-Dev-OwnHistory-GGUF
 
 ## Resumen
-LFM3-VL-2B-MobileAgent-Dev-OwnHistory-GGUF es una build en formato GGUF del modelo experimentalmachines/LFM3-VL-2B-MobileAgent-Dev-OwnHistory, un fine-tune del modelo vision-lenguaje LiquidAI/LFM3-VL-2B de Liquid AI orientado a la automatizacion de interfaces moviles (GUI agents en Android). El modelo recibe una captura de pantalla y un objetivo en lenguaje natural, y produce la siguiente accion sobre la pantalla. Lo publica el usuario experimentalmachines como parte de su proyecto de investigacion lfm3-mobile-agent.
 
-Se trata de un checkpoint de desarrollo, conservado explicitamente para reproducir resultados y no recomendado para uso general; el autor remite a la version principal LFM3-VL-2B-MobileAgent. La relevancia actual radica en que demuestra que un modelo de ~1,73 mil millones de parametros, cuantizado a 4 bits, puede ejecutarse en un telefono mediante llama.cpp y actuar como agente visual sobre capturas de pantalla.
+LFM3-VL-2B-MobileAgent-Dev-OwnHistory-GGUF es una compilacion en formato GGUF del modelo experimentalmachines/LFM3-VL-2B-MobileAgent-Dev-OwnHistory, un ajuste fino de LiquidAI/LFM3-VL-2B orientado a la actuacion de agentes sobre interfaces graficas de movil (GUI agents). El modelo parte de la familia LFM3-VL de Liquid AI, un modelo vision-lenguaje de aproximadamente 1.730 millones de parametros en safetensors, y lo especializa para interpretar capturas de pantalla de Android y decidir la siguiente accion en un flujo de automatizacion.
 
-El repositorio incluye dos ficheros: el modelo de lenguaje en Q4_K_M y el proyector de vision en Q8_0, este ultimo sin modificar respecto al modelo base de Liquid AI. El contexto de servicio documentado es de 8192 tokens con un maximo de 1024 tokens por imagen.
+La relevancia de esta ficha concreta es acotada: se trata de un modelo de desarrollo (Dev) que el propio autor mantiene unicamente para reproducir resultados y que recomienda no usar en produccion, redirigiendo a la version principal LFM3-VL-2B-MobileAgent. El repositorio incluye dos ficheros: el modelo de lenguaje cuantizado a 4 bits (Q4_K_M) y el proyector de vision en Q8_0, heredado sin cambios del modelo base de Liquid AI, ya que el ajuste fino no modifico la torre de vision.
+
+El contexto de uso es la inferencia local con llama.cpp sobre dispositivos moviles o equipos de bajos recursos, con una ventana de 8192 tokens, hasta 1024 tokens por imagen y un historial de texto limitado a 8 pasos. El modelo solo admite objetivos en ingles y una captura de pantalla por paso.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje (LFM3-VL de Liquid AI); detalles internos no disponibles |
-| Parametros totales | 1.728.801.600 |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | 8192 tokens en la configuracion de servicio documentada |
-| Tipos de cuantizacion | Q4_K_M (modelo de lenguaje) y Q8_0 (proyector de vision) |
+| Arquitectura | Transformer vision-lenguaje (base LFM3-VL-2B) con torre de vision congelada y proyector multimodal |
+| Parametros totales | 1.728.801.600 (aprox. 1,73 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8192 tokens (configuracion de servicio documentada); maximo 1024 tokens por imagen |
+| Tipos de cuantizacion | Q4_K_M para el modelo de lenguaje; Q8_0 para el proyector de vision (mmproj) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | LFM Open License v1.0 (heredada de LiquidAI/LFM3-VL-2B) |
-| Formato de pesos | GGUF |
+| Licencia | LFM Open License v1.0 (lfm1.0), heredada de LiquidAI/LFM3-VL-2B |
+| Formato de pesos | GGUF (dos ficheros: modelo de lenguaje y proyector de vision) |
 
 ## Arquitectura y entrenamiento
-El modelo es un fine-tune del vision-lenguaje LFM3-VL-2B de Liquid AI, que combina un modelo de lenguaje con una torre de vision y un proyector multimodal. En este fine-tune concreto, el autor indica que la torre de vision no se modifico: el proyector mmproj es identico al del modelo base LiquidAI/LFM3-VL-2B-GGUF. Por tanto, el ajuste se concentra en el modelo de lenguaje para adaptarlo a la tarea de agente movil.
 
-El entrenamiento se realizo exclusivamente sobre demostraciones grabadas: el autor afirma que el modelo nunca interactuo con un telefono real durante el entrenamiento. El historial de texto que maneja el agente abarca 8 pasos. La conversion a GGUF se hizo con llama.cpp (commit cd959bae9) mediante convert_hf_to_gguf.py a F16 y posterior cuantizacion Q4_K_M con llama-quantize, procedimiento que el autor indica reproducible byte a byte.
+El modelo es un ajuste fino supervisado del base LiquidAI/LFM3-VL-2B, un modelo vision-lenguaje de ~1,73 mil millones de parametros. La torre de vision y el proyector multimodal no se modificaron durante el ajuste fino: el repositorio reutiliza el mmproj-LFM3-VL-2B-Q8_0.gguf original de LiquidAI/LFM3-VL-2B-GGUF. El ajuste se aplico exclusivamente sobre la parte de lenguaje, entrenada a partir de demostraciones grabadas de interaccion con telefonos Android (el autor indica que el modelo nunca interactuo con un telefono real durante el entrenamiento).
+
+El proceso de cuantizacion se realizo con llama.cpp en el commit cd959bae9, mediante convert_hf_to_gguf.py a F16 y posteriormente llama-quantize a Q4_K_M. El autor afirma que el mismo procedimiento reproduce el GGUF de la version principal byte a byte. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
-- Generacion de acciones de agente a partir de capturas de pantalla de Android y un objetivo en ingles.
-- Comprension de imagen y texto (pipeline image-text-to-text): interpreta la UI representada en el screenshot.
-- Razonamiento multi-paso limitado: mantiene un historial de texto de hasta 8 pasos para encadenar acciones.
-- Salida en formato de razonamiento compatible con `--reasoning-format deepseek` en llama-server.
-- Ejecucion local en dispositivo movil mediante llama.cpp con aceleracion por GPU (`-ngl 99`).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles.
+
+- Generacion de texto e interpretacion de imagenes (image-text-to-text) para razonamiento sobre capturas de pantalla.
+- Actuacion como agente GUI sobre Android: a partir de una captura decide la siguiente accion en el flujo de automatizacion.
+- Procesamiento de historial de texto de hasta 8 pasos para mantener coherencia multi-turno en la tarea.
+- Soporte de modo de razonamiento mediante formato deepseek (flag --reasoning-format deepseek en llama-server).
+- Comprension de objetivos en ingles.
+- No dispone de soporte documentado de tool calling ni function calling.
+- No dispone de capacidades de audio.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
-- Automatizacion de tareas repetitivas en Android: dado un objetivo en ingles y capturas sucesivas, el modelo propone pulsaciones y navegacion por menus; adecuado por su tamano reducido para ejecucion en el propio telefono.
-- Investigacion en agentes GUI: sirve como checkpoint reproducible para comparar tecnicas de entrenamiento por imitacion sobre demostraciones grabadas, gracias a que el autor publica harnesses de evaluacion.
-- Pruebas de regresion de pipelines de agente movil: al ser la build exacta sobre la que se ejecutaron las evaluaciones del autor, permite reproducir resultados de forma fiel.
-- Prototipado de asistentes de accesibilidad: el modelo puede describir y operar la UI a partir de capturas, util para experimentar con navegacion guiada por voz en entornos controlados.
-- Evaluacion de cuantizacion en el borde: comparar el comportamiento del Q4_K_M frente al modelo en precision completa en tareas de percepcion de pantalla y decision de accion.
-- Docencia y demos de agentes multimodales en local: su huella de ~1,3 GB en el repositorio y la ejecucion con llama-server lo hacen manejable en portatiles y telefonos para talleres.
-- Base para fine-tunes posteriores: al estar disponible el procedimiento de conversion y cuantizacion, sirve de punto de partida para adaptaciones a otros idiomas o dominios de aplicacion.
+
+- Reproduccion de experimentos: el proposito declarado del repositorio es servir como artefacto reproducible de las evaluaciones del autor; se usaria para volver a ejecutar los benchmarks publicados con exactamente los mismos ficheros.
+- Investigacion en agentes GUI moviles: sirve como punto de partida para estudiar el comportamiento de un agente vision-lenguaje de 2B sobre capturas de Android en entornos controlados.
+- Pruebas de inferencia local en llama.cpp: permite validar pipelines de llama-server con soporte multimodal (modelo + mmproj) en hardware modesto.
+- Comparativa de cuantizaciones: util para medir el impacto de Q4_K_M frente a precisiones mayores en tareas de comprension de pantalla.
+- Desarrollo de harnesses de evaluacion: al ser un modelo de desarrollo con resultados documentados, encaja en la construccion de arneses de benchmark para agentes moviles.
+- Docencia y divulgacion: ejemplo de ajuste fino de un modelo vision-lenguaje pequeno para una tarea concreta, con trazabilidad completa de datos y procedimiento.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. El autor remite a los resultados de su repositorio (docs/results.md) para las cifras de evaluacion, pero no se incluyen en la informacion proporcionada.
+
+No se han publicado resultados de benchmarks en la informacion disponible. El autor remite a la documentacion del proyecto (docs/results.md) para consultar los resultados con su fuente, pero no se incluyen cifras en la model card de este repositorio.
 
 ## Requisitos de hardware
-- VRAM estimada: el fichero Q4_K_M del modelo de lenguaje mas el proyector Q8_0 caben en el rango de 1-2 GB de memoria, coherente con un repositorio de 1,3 GB y 1,73 mil millones de parametros a 4 bits.
-- GPU recomendadas: no disponible en la informacion proporcionada; el caso de uso declarado es ejecucion en telefono Android, no en GPU de servidor.
-- Cabe en GPU de consumo: si, por el tamano del modelo; no se especifican modelos concretos de GPU en la informacion disponible.
-- Despliegue: llama.cpp, concretamente llama-server con los flags documentados: `-c 8192 --image-max-tokens 1024 --reasoning-format deepseek -np 1 -ngl 99`.
+
+- VRAM estimada: el repositorio ocupa 1,3 GB; con Q4_K_M para el modelo de lenguaje y Q8_0 para el proyector de vision, la inferencia cabe holgadamente en GPUs de 4-6 GB de VRAM.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060 o superiores; tambien en equipos con GPU integrada o incluso CPU por el tamano reducido.
+- Despliegue recomendado: llama.cpp mediante llama-server, con los flags documentados por el autor (-c 8192, --image-max-tokens 1024, --reasoning-format deepseek, -np 1, -ngl 99).
+- Despliegue alternativo: cualquier runtime compatible con GGUF y proyector multimodal (por ejemplo, Ollama si admite mmproj).
 - Latencia y throughput: no disponibles en la informacion proporcionada.
+- Orientado a ejecucion en movil: las etiquetas del repositorio (android, mobile-agent) y el tamano sugieren despliegue en dispositivo; el autor no publica cifras de rendimiento.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| LFM3-VL-2B-MobileAgent-Dev-OwnHistory-GGUF (este) | 1,73 B | 8192 tokens | en | LFM Open License v1.0 | GGUF |
-| LiquidAI/LFM3-VL-2B-GGUF (base) | no disponible | no disponible | no disponible | LFM Open License v1.0 | GGUF |
-| experimentalmachines/LFM3-VL-2B-MobileAgent (version recomendada) | no disponible | no disponible | no disponible | LFM Open License v1.0 | no disponible |
 
-Los datos de rendimiento comparado no estan disponibles en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| LFM3-VL-2B-MobileAgent-Dev-OwnHistory-GGUF (este) | ~1,73 B | 8192 | en | LFM Open License v1.0 | GGUF | Modelo de desarrollo, no recomendado para uso real |
+| LiquidAI/LFM3-VL-2B | ~1,73 B | no disponible | no disponible | LFM Open License v1.0 | safetensors / GGUF | Modelo base generalista vision-lenguaje |
+| experimentalmachines/LFM3-VL-2B-MobileAgent | ~1,73 B | no disponible | en (presumible) | LFM Open License v1.0 | no disponible | Version principal recomendada por el autor |
+
+La comparacion con alternativas de otros fabricantes (por ejemplo, modelos vision-lenguaje de 2B de otras familias) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Checkpoint de desarrollo: el autor lo marca explicitamente como no recomendado y remite a la version principal LFM3-VL-2B-MobileAgent.
-- Modelo de investigacion: no debe dejarse actuar de forma desatendida en un telefono con cuentas, mensajes o pagos reales.
-- Solo acepta objetivos en ingles y una unica captura de pantalla por paso.
-- Memoria limitada al historial de texto de 8 pasos; no hay memoria mas alla de esa ventana.
-- Entrenado solo con demostraciones grabadas, nunca con interaccion en un telefono real: puede fallar ante estados de UI no vistos.
-- Riesgo de alucinacion en la interpretacion de pantallas y en la eleccion de acciones; requiere supervision humana.
-- Licencia LFM Open License v1.0: conviene revisar sus terminos antes de cualquier uso comercial.
+
+- Modelo de desarrollo: el autor lo mantiene solo para reproducibilidad y recomienda explicitamente no usarlo; la version principal es LFM3-VL-2B-MobileAgent.
+- Riesgo en entornos reales: no debe dejarse actuar de forma desatendida en un telefono con cuentas, mensajes o pagos reales.
+- Solo ingles: los objetivos deben formularse en ingles.
+- Una captura por paso y memoria limitada al historial de texto de 8 pasos.
+- Entrenado unicamente con demostraciones grabadas; nunca interactuo con un telefono real durante el entrenamiento, lo que puede provocar un comportamiento deficiente ante estados de interfaz no vistos.
+- Riesgo de alucinacion en la interpretacion de capturas y en la eleccion de acciones, no cuantificado en la informacion disponible.
 - Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Licencia LFM Open License v1.0: es necesario revisar los terminos para uso comercial, ya que no es una licencia permisiva estandar (MIT/Apache) y se hereda del modelo base.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-Dev-OwnHistory-GGUF
-- Modelo base del fine-tune: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-Dev-OwnHistory
-- Version recomendada: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent
-- Modelo original de Liquid AI (GGUF): https://huggingface.co/LiquidAI/LFM3-VL-2B-GGUF
+
+- Repositorio Hugging Face: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-Dev-OwnHistory-GGUF
+- Modelo base del ajuste fino: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-Dev-OwnHistory
+- Version principal recomendada: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent
 - Modelo original de Liquid AI: https://huggingface.co/LiquidAI/LFM3-VL-2B
+- GGUF original de Liquid AI: https://huggingface.co/LiquidAI/LFM3-VL-2B-GGUF
 - Repositorio del proyecto: https://github.com/experimentalmachines/lfm3-mobile-agent
 - Guia de nombres: https://github.com/ExperimentalMachines/lfm3-mobile-agent/blob/main/docs/naming.md
 - Documentacion de modelos: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/models.md
-- Resultados de evaluacion: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/results.md
+- Resultados: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/results.md

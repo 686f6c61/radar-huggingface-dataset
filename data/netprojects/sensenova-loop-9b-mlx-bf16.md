@@ -2,116 +2,114 @@
 
 ## Resumen
 
-SenseNova-Loop-9B-MLX-bf16 es la conversión a formato MLX en precisión bfloat16 (sin cuantización) del modelo SenseNova-Loop-9B, publicado originalmente por SenseTime/SenseNova el 17 de noviembre de 2026. Esta conversión la mantiene NetProjects (Internet Projects Ltd) para su ejecución nativa en Apple Silicon mediante la librería mlx-lm, y está pensada como referencia y como base para generar cuantizaciones propias. No existe afiliación entre NetProjects y SenseTime.
+SenseNova-Loop-9B-MLX-bf16 es la conversion a formato MLX en bfloat16 (sin cuantizar) del modelo SenseNova-Loop-9B, desarrollado por SenseTime/SenseNova y portado a Apple Silicon por NetProjects (Internet Projects Ltd). El modelo original es un transformer basado en Qwen3.5 con una innovacion arquitectonica central: ejecucion en bucle (looped execution) de un subconjunto de capas con pesos compartidos, de modo que las capas 4 a 27 se ejecutan dos veces por token, sumando 56 pasadas de capa por token. Incorpora ademas un mecanismo de dos flujos residuales (mHC) con enrutadores en float32 y una cabeza MTP (multi-token prediction) que acelera la decodificacion aproximadamente 1,7 veces.
 
-El modelo original es una variante de la familia Qwen3.5 con dos modificaciones arquitectónicas propietarias: ejecución en bucle (looped transformer), donde las capas 4 a 27 se ejecutan dos veces compartiendo pesos, y un mecanismo de doble flujo residual denominado mHC en esas mismas capas. Con 8.956.947.840 parámetros totales y una ventana de contexto de 512K tokens configurada mediante YaRN, está orientado a tareas agénticas, generación de código y análisis de datos.
+Con 8.956.947.840 parametros (unos 9B) y un contexto configurado mediante YaRN de 512K tokens, el modelo esta orientado a tareas agenticas, generacion de codigo y analisis de datos, e incluye entrada de texto e imagen. Esta version concreta pesa 17,9 GB y esta pensada como referencia fiel para Apple Silicon y como base para generar cuantizaciones propias (4, 6 y 8 bits).
 
-La relevancia de esta ficha concreta reside en que es la única versión de referencia en bf16 que reproduce fielmente el comportamiento del código PyTorch original de SenseNova, con un 99,1% de coincidencia en el token más probable y una divergencia KL de 0,0005 en el último token. Es, por tanto, la base contra la que se validan las versiones cuantizadas de 4, 6 y 8 bits del mismo autor.
+Es relevante ahora porque demuestra que la arquitectura de bucle con pesos compartidos puede competir con modelos mucho mayores en tareas agenticas (AutomationBench 36,67, GAIA 69,90), manteniendo un tamano manejable y una licencia Apache 2.0 permisiva para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con ejecución en bucle (looped transformer) sobre base Qwen3.5, con atención completa y Gated DeltaNet, y doble flujo residual mHC |
-| Parametros totales | 8.956.947.840 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer basado en Qwen3.5 con ejecucion en bucle (looped), dos flujos residuales mHC y atencion hibrida (full attention + Gated DeltaNet) |
+| Parametros totales | 8.956.947.840 (~9B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512K tokens (escalado YaRN, factor 2 sobre 262.144 posiciones) |
-| Tipos de cuantizacion | Esta build es bf16 sin cuantizar; el mismo autor publica variantes de 4, 6 y 8 bits |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | bf16 (esta version); variantes del port: 4-bit, 6-bit y 8-bit MLX |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), con fichero adicional `model.fp32norms.safetensors` para las 81 normas RMS en float32 |
+| Formato de pesos | safetensors (MLX), mas `model.fp32norms.safetensors` con las 81 normas RMSNorm en float32 |
 | Tamano del repo | 19,3 GB (17,9 GB de pesos) |
-| Libreria de ejecucion | mlx-lm >= 0.32, Python >= 3.11 |
-| Revision del modelo base | `329a65f` (17 de noviembre de 2026) |
+| Pasadas de capa por token | 56 (capas 0-3 una vez, 4-27 dos veces, 28-31 una vez) |
+| Libreria | mlx-lm >= 0.32, Python >= 3.11 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen3.5 y añade dos mecanismos. El primero es la ejecución en bucle: las capas 0 a 3 se ejecutan una vez, las capas 4 a 27 se ejecutan dos veces con pesos compartidos y las capas 28 a 31 se ejecutan una vez, lo que da 56 pasadas de capa por token. Cada pasada dispone de su propia ranura de caché: KV cache en las capas de atención completa y estado convolucional y recurrente en las capas Gated DeltaNet. El segundo es el mecanismo mHC de doble flujo en las capas 4 a 27: el estado oculto se divide en dos flujos residuales enrutados por routers en float32 (gates pre y post más una matriz de mezcla 2×2 de Sinkhorn con 20 iteraciones). Los 96 tensores de router permanecen siempre en float32 y nunca se cuantizan.
+El modelo parte de una base Qwen3.5 y anade dos modificaciones principales. La primera es la ejecucion en bucle: las capas 0 a 3 se ejecutan una vez, las capas 4 a 27 se ejecutan dos veces compartiendo pesos, y las capas 28 a 31 se ejecutan una vez, totalizando 56 pasadas de capa por token. Cada pasada dispone de su propia ranura de cache: KV cache para la atencion completa y estado convolucional y recurrente para Gated DeltaNet. La segunda es el mecanismo mHC (multi-stream residual) de dos flujos en las capas 4 a 27: el estado oculto se divide en dos flujos residuales enrutados por pequenos routers en float32 (puertas pre y post, y una matriz de mezcla 2x2 de Sinkhorn con 20 iteraciones). Los 96 tensores de los routers permanecen siempre en float32 y nunca se cuantizan.
 
-La conversión MLX reproduce ambos mecanismos exactamente como el código original de SenseNova, cargando `sensenova_loop.py` mediante `trust_remote_code=True`. Las 81 normas RMS se envían también en float32 para que el cálculo sea idéntico al de referencia. El contexto largo se implementa con escalado YaRN de factor 2 sobre 262.144 posiciones, tal como figura en la configuración de SenseNova. La model card de esta conversión no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esa información no está disponible en la documentación proporcionada.
+El contexto largo se consigue con escalado YaRN de rope (factor 2 sobre 262.144 posiciones), replicando la configuracion de SenseNova. El modelo incluye una cabeza MTP (multi-token prediction) que permite una decodificacion aproximadamente 1,7 veces mas rapida. El codigo del modelo (`sensenova_loop.py`) se incluye en el repo y se carga mediante `trust_remote_code=True`. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion (RLHF/DPO) en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional con plantilla de chat y modo de pensamiento (thinking) activable mediante `enable_thinking=True`.
-- Entrada multimodal de texto e imagen, con coincidencia exacta en posiciones de imagen respecto al código de referencia en float32.
-- Razonamiento multi-paso y ejecución agéntica, evaluado por SenseNova en tareas de automatización, terminal, GAIA y análisis de datos.
-- Generación y manipulación de código, con resultados en Terminal-Bench 2.1 y NL2Repo.
-- Análisis de datos estructurados y consultas sobre bases de datos (evaluado en BIRD y AIDABench).
-- Decodificación especulativa mediante la cabeza MTP (Multi-Token Prediction) del modelo original, que acelera la decodificación aproximadamente 1,7×.
-- Contexto largo efectivo: la build de 6 bits del mismo autor localizó un código oculto en un prompt de 64K tokens.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto conversacional con modo thinking activable (`enable_thinking=True`) y desactivable.
+- Razonamiento multi-paso y tareas agenticas (uso de herramientas, ejecucion de terminal, automatizacion).
+- Generacion y comprension de codigo, incluyendo tareas de tipo NL2Repo (traduccion de lenguaje natural a repositorio).
+- Analisis de datos y consultas SQL (evaluado en BIRD y AIDABench).
+- Entrada de imagen: el modelo acepta texto e imagen, con soporte de multiples imagenes por prompt en el runtime de referencia.
+- Decodificacion especulativa mediante cabeza MTP para acelerar la generacion.
+- Contexto largo efectivo: se ha verificado la recuperacion de un codigo oculto en un prompt de 64K tokens con la variante de 6 bits.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Soporte de tool calling / function calling: inferido de las evaluaciones agenticas (AutomationBench, Terminal-Bench, GAIA), aunque no se detalla el esquema exacto en la informacion disponible.
 
 ## Casos de uso
 
-- Automatización de tareas agénticas en entornos de escritorio y terminal: el modelo obtiene 59,55 en Terminal-Bench 2.1 y 36,67 en AutomationBench, por lo que es adecuado para agentes que ejecutan comandos y manipulan ficheros en pipelines controlados.
-- Análisis de datos sobre bases de datos relacionales: con 72,34 en BIRD y 65,31 en AIDABench, puede traducir preguntas en lenguaje natural a SQL y razonar sobre esquemas complejos dentro de una ventana de 512K tokens.
-- Generación de repositorios y código en producción: su puntuación de 41,36 en NL2Repo permite integrarlo en flujos de creación de proyectos completos a partir de especificaciones, con validación posterior en CI/CD.
-- Procesamiento de documentos largos con imágenes intercaladas: la combinación de contexto de 512K tokens y entrada de imagen permite analizar informes, contratos o manuales técnicos escaneados en una sola pasada.
-- Desarrollo y validación de cuantizaciones: al ser la build bf16 de referencia, sirve para medir la degradación de las variantes de 4, 6 y 8 bits del mismo autor mediante comparación de logits y texto greedy.
-- Asistentes de investigación en local sobre Apple Silicon: con 17,9 GB de pesos cabe en Mac de 48 GB o más, lo que permite ejecutar un modelo de 9B con contexto muy largo sin conexión a servicios externos.
-- Evaluación de arquitecturas con decodificación especulativa: la cabeza MTP integrada permite medir ganancias de throughput reales en hardware Apple frente a decodificación autoregresiva estándar.
+- Agentes de automatizacion de flujos de trabajo: el modelo obtiene 36,67 en AutomationBench, por lo que es adecuado para orquestar acciones multi-paso con tool calling en entornos como navegacion o gestion de sistemas.
+- Asistente de terminal y operaciones: con 59,55 en Terminal-Bench 2.1, puede emplearse para interpretar comandos, diagnosticar errores y ejecutar tareas de administracion en un entorno controlado.
+- Generacion de repositorios completos a partir de especificaciones: la puntuacion de 41,36 en NL2Repo lo hace util para prototipado rapido de proyectos de codigo a partir de descripciones en lenguaje natural.
+- Analisis de datos conversacional: con 65,31 en AIDABench y 72,34 en BIRD, puede traducir preguntas de negocio a consultas SQL y explicar resultados sobre bases de datos relacionales.
+- Procesamiento de documentos largos en local: gracias al contexto de 512K tokens y al soporte de 64K verificado, sirve para resumir o extraer informacion de expedientes, contratos o bases de codigo extensas en un Mac.
+- Asistente multimodal en Apple Silicon: la entrada de imagen permite describir fotografias, extraer texto de capturas o responder preguntas sobre diagramas en un flujo completamente local con MLX.
+- Evaluacion e investigacion de arquitecturas en bucle: al ser una conversion fiel en bf16 con routers y normas en float32, es la referencia adecuada para estudiar el efecto del bucle y generar cuantizaciones propias.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados los reporta SenseNova para el modelo original en BF16 y se copian de su model card. No corresponden a esta conversión MLX.
+Resultados reportados por SenseNova para el modelo original en BF16 (no para esta conversion MLX):
 
 | Benchmark | SenseNova-Loop-9B | SenseNova-Loop-9B-Preview | Qwen3.8-27B |
 |---|---|---|---|
 | AutomationBench | 36,67 | 14,33 | 36,67 |
-| Terminal-Bench 2.1 | 59,55 | 40,45 | No disponible |
-| GAIA | 69,90 | 37,86 | No disponible |
-| AIDABench | 65,31 | No disponible | 65,01 |
-| NL2Repo | 41,36 | No disponible | 44,60 |
-| BIRD | 72,34 | 71,38 | No disponible |
+| Terminal-Bench 2.1 | 59,55 | 40,45 | no disponible |
+| GAIA | 69,90 | 37,86 | no disponible |
+| AIDABench | 65,31 | no disponible | 65,01 |
+| NL2Repo | 41,36 | no disponible | 44,60 |
+| BIRD | 72,34 | 71,38 | no disponible |
 
-Fidelidad de esta conversión respecto al código PyTorch de SenseNova (Transformers 5.18, bf16), medida sobre 16 prompts en todas las posiciones:
+Fidelidad de esta conversion MLX bf16 respecto al codigo PyTorch de SenseNova (16 prompts, todas las posiciones, MacBook Pro M5 Max de 128 GB):
 
-| Metrica | Valor |
+| Metrica | bf16 (este repo) |
 |---|---|
-| Mismo token superior que el codigo de referencia | 99,1% |
+| Mismo token top que el codigo de SenseNova | 99,1% |
 | KL en el ultimo token | 0,0005 |
-| Texto greedy identico | 12 de 16 prompts |
-| Coincidencia en prompts de imagen | Referencia (bf16) |
+| Texto greedy identico (16 prompts) | 12 / 16 |
+| Prompts de imagen: mismo token top que bf16 | referencia |
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: 17,9 GB de pesos en bf16; el repositorio completo ocupa 19,3 GB. La model card recomienda al menos 48 GB de memoria unificada para esta build.
-- Hardware objetivo: Apple Silicon exclusivamente, ya que el formato es MLX. Probado en un MacBook Pro M5 Max con 128 GB.
-- No es ejecutable en GPU NVIDIA o AMD mediante este repositorio; para CUDA habría que usar los pesos originales de SenseNova en PyTorch.
-- Opciones de despliegue: `mlx_lm.generate` para uso programático, `mlx_lm.server` para servir el modelo de texto, y el runtime `sensenova-loop-mlx v0.3.0` para entrada de imagen y decodificación MTP.
-- Requisitos de software: Python 3.11 o superior y mlx-lm 0.32 o superior, con `trust_remote_code=True`.
-- Aceleración: la cabeza MTP proporciona aproximadamente 1,7× de velocidad de decodificación según el autor del modelo original.
-- Latencia y throughput concretos: no disponibles en la información proporcionada.
+- VRAM/memoria unificada estimada: 17,9 GB de pesos en bf16; el repo ocupa 19,3 GB. En Apple Silicon se recomienda un Mac con 48 GB o mas para esta version, segun la tabla del autor.
+- GPU recomendadas: en el ecosistema Apple, MacBook Pro M5 Max de 128 GB (hardware usado en las pruebas). Para el modelo original en PyTorch, no se especifican GPU en la informacion disponible.
+- Cabe en GPU de consumo: las variantes cuantizadas si (6-bit de 7,3 GB para 16 GB de memoria; 4-bit de 5,1 GB; 8-bit de 9,5 GB para 24 GB). La version bf16 requiere 48 GB o mas de memoria unificada.
+- Opciones de despliegue: `mlx-lm` (>= 0.32) con `trust_remote_code=True`; servidor mediante `mlx_lm.server`; entrada de imagen y decodificacion MTP mediante el runtime `sensenova-loop-mlx v0.3.0`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta conversion.
+- Latencia y throughput: la cabeza MTP proporciona una decodificacion aproximadamente 1,7 veces mas rapida; no se publican cifras absolutas de tokens por segundo en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | AutomationBench | BIRD | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | AutomationBench | GAIA | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| SenseNova-Loop-9B-MLX-bf16 | 8,96B | 512K (YaRN) | 36,67 | 72,34 | Apache 2.0 | Hugging Face, formato MLX |
-| SenseNova-Loop-9B (original) | 8,96B | 512K (YaRN) | 36,67 | 72,34 | Apache 2.0 | Hugging Face, PyTorch |
-| SenseNova-Loop-9B-Preview | No disponible | No disponible | 14,33 | 71,38 | No disponible | Hugging Face |
-| Qwen3.8-27B | 27B (aproximado) | No disponible | 36,67 | No disponible | No disponible | No disponible |
+| SenseNova-Loop-9B (este) | ~9B | 512K (YaRN) | 36,67 | 69,90 | Apache 2.0 | HF (original y ports MLX) |
+| SenseNova-Loop-9B-Preview | ~9B | no disponible | 14,33 | 37,86 | no disponible | HF |
+| Qwen3.8-27B | 27B | no disponible | 36,67 | no disponible | no disponible | HF |
 
-La comparación con Qwen3.8-27B solo es posible en AutomationBench y AIDABench, donde el modelo de 9B iguala o supera ligeramente a uno de 27B pese a tener un tercio de los parámetros. En NL2Repo, Qwen3.8-27B obtiene 44,60 frente a 41,36.
+El modelo iguala a Qwen3.8-27B en AutomationBench y AIDABench con un tercio de los parametros, aunque queda por detras en NL2Repo (41,36 frente a 44,60). Frente a su propia version Preview, la mejora es sustancial en todas las metricas comparadas.
 
 ## Limitaciones y advertencias
 
-- Esta build solo funciona en Apple Silicon mediante MLX; no es portable a CUDA ni a otros aceleradores sin reconversión.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código Python incluido en el repositorio; conviene auditar `sensenova_loop.py` antes de desplegarlo en entornos sensibles.
-- El texto greedy solo coincide con la referencia en 12 de 16 prompts, y el token superior en el 99,1% de las posiciones; existen divergencias menores incluso en bf16.
-- Con la cabeza MTP, la salida greedy difiere de la decodificación estándar cuando los dos mejores tokens están empatados dentro de 0,25 logits.
-- La model card no documenta sesgos conocidos, composición del dataset de entrenamiento ni idiomas soportados, lo que dificulta evaluar riesgos de alucinación y cobertura lingüística.
-- El rendimiento en benchmarks procede de SenseNova y corresponde al modelo original; no se han publicado mediciones independientes de esta conversión MLX.
-- Licencia Apache 2.0: permite uso comercial, pero el aviso de no afiliación con SenseTime implica que el soporte y las garantías recaen en NetProjects, no en el desarrollador original.
-- Los routers mHC y las normas RMS permanecen en float32, por lo que el ahorro de memoria de futuras cuantizaciones será menor de lo que sugiere el número de parámetros.
+- Esta es una conversion no oficial de NetProjects, no afiliada a SenseTime/SenseNova; los resultados de benchmarks corresponden al modelo original, no a esta conversion.
+- La fidelidad no es total: el 0,9% de las posiciones difieren del token top del codigo de referencia y solo 12 de 16 prompts generan texto greedy identico.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del repositorio; conviene revisar `sensenova_loop.py` antes de usarlo en produccion.
+- La version bf16 necesita 48 GB o mas de memoria unificada; en equipos menores hay que recurrir a las variantes de 4, 6 u 8 bits, con perdida de fidelidad (la de 4 bits baja al 84,4% de coincidencia en el token top).
+- Riesgo de alucinacion inherente a los modelos generativos; no se documentan tasas especificas en la informacion disponible.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Idiomas soportados: no disponibles; no se puede garantizar un rendimiento adecuado en castellano sin evaluacion previa.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el codigo de carga remota deben cumplir sus propias condiciones.
+- El soporte de imagen y la decodificacion MTP no funcionan con `mlx_lm.load` estandar; requieren el runtime externo `sensenova-loop-mlx v0.3.0`.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta build: https://huggingface.co/netprojects/SenseNova-Loop-9B-MLX-bf16
+- Modelo en Hugging Face: https://huggingface.co/netprojects/SenseNova-Loop-9B-MLX-bf16
 - Modelo base original: https://huggingface.co/sensenova/SenseNova-Loop-9B
-- Build de 6 bits: https://huggingface.co/netprojects/SenseNova-Loop-9B-MLX-6bit
-- Build de 8 bits: https://huggingface.co/netprojects/SenseNova-Loop-9B-MLX-8bit
-- Build de 4 bits: https://huggingface.co/netprojects/SenseNova-Loop-9B-MLX-4bit
-- Runtime MLX con soporte de visión y MTP: https://github.com/internet-projects/sensenova-loop-mlx/releases/tag/v0.3.0
-- Perfil del autor en Hugging Face: https://huggingface.co/netprojects
-- Sitio del autor: https://netprojects.com
+- Variante 6-bit: https://huggingface.co/netprojects/SenseNova-Loop-9B-MLX-6bit
+- Variante 8-bit: https://huggingface.co/netprojects/SenseNova-Loop-9B-MLX-8bit
+- Variante 4-bit (LayerFit): https://huggingface.co/netprojects/SenseNova-Loop-9B-LayerFit-MLX-4bit
+- Runtime MLX para vision y MTP: https://github.com/internet-projects/sensenova-loop-mlx/releases/tag/v0.3.0
+- NetProjects: https://netprojects.com

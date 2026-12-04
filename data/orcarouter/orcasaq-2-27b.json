@@ -61,5 +61,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "OrcaRouter — Built for Privacy and Security, on every AI Model & API",
+      "url": "https://www.orcarouter.ai/",
+      "snippet": "OrcaRouter is a production AI gateway: one OpenAI-compatible endpoint with adaptive routing, load balancing, automatic failover, …"
+    },
+    {
+      "title": "OrcaRouter — Confidentialité et sécurité sur chaque modèle d'IA et API",
+      "url": "https://www.orcarouter.ai/fr",
+      "snippet": "OrcaRouter est une passerelle IA de production : un point d'accès compatible OpenAI avec routage adaptatif, répartition de charge, …"
+    },
+    {
+      "title": "Get an API key - OrcaRouter",
+      "url": "https://docs.orcarouter.ai/getting-started/get-api-key",
+      "snippet": "Sign up, create an OrcaRouter API key, and authenticate. ... API keys are issued from your Dashboard. Every key starts with sk-orca …"
+    },
+    {
+      "title": "Welcome to OrcaRouter - OrcaRouter",
+      "url": "https://docs.orcarouter.ai/introduction",
+      "snippet": "OrcaRouter exposes OpenAI, Anthropic, and Gemini surfaces directly, and translates between them when you call across protocols …"
+    },
+    {
+      "title": "orcarouter/Qwen3.8-27B-Uncensored",
+      "url": "https://ollama.com/orcarouter/Qwen3.8-27B-Uncensored",
+      "snippet": "The same weights are served on OrcaRouter behind an OpenAI-compatible endpoint — 262K context, vision and tool calling, no …"
+    }
+  ]
 }

@@ -1,88 +1,92 @@
 # William-WSDS/Qwen3.5-4B-GGUF
 
 ## Resumen
-Qwen3.5-4B-GGUF es una conversión a formato GGUF del modelo multimodal Qwen/Qwen3.5-4B, publicada por el usuario William-WSDS para su uso como modelo nativo (experimental) en el sistema operativo embraOS. No se trata de un modelo nuevo ni de un ajuste fino: es el mismo modelo base de Qwen, convertido con llama.cpp 1.0.0, con los pesos cuantizados a Q4_K_M y el proyector de visión almacenado en F16. El pipeline declarado es image-text-to-text, por lo que el modelo acepta tanto texto como imágenes como entrada.
 
-El modelo base tiene 4.326.350.848 parámetros (aproximadamente 4,3 mil millones) y una ventana de contexto de 262.144 tokens, según indica la propia model card de la conversión. La licencia es Apache-2.0, heredada sin cambios del modelo original de Qwen. El repositorio ocupa 4,2 GB e incluye dos ficheros: el modelo cuantizado y el proyector multimodal.
+Qwen3.5-4B-GGUF es una conversión a formato GGUF del modelo Qwen/Qwen3.5-4B, publicada por el usuario William-WSDS para su uso dentro del sistema operativo embraOS (Ward Software Defined Systems LLC). No se trata de un modelo nuevo ni de un fine-tune: es el modelo original de Qwen convertido con llama.cpp 1.0.0 y cuantizado a Q4_K_M, sin matriz de importancia ni cambios en la plantilla de chat. El paquete incluye además un proyector multimodal en F16 (mmproj) que permite la entrada de imágenes.
 
-La relevancia de esta publicación es práctica: ofrece una ruta lista para usar del modelo Qwen3.5-4B en llama.cpp, con ficheros verificados por sha256 y una configuración concreta de servidor (`llama-server`) que permite desplegar un modelo multimodal de 4B con contexto muy largo en hardware modesto, incluido Apple Silicon. Es una opción útil para quien quiera evaluar Qwen3.5-4B sin pasar por el proceso de conversión y cuantización.
+El modelo base tiene 4.326.350.848 parámetros (aproximadamente 4,3 mil millones) y una ventana de contexto de 262.144 tokens, según declara el autor de la conversión. La arquitectura subyacente es la de Qwen3.5, con un bloque de predicción de múltiples tokens (nextn_predict_layers) que llama.cpp 1.0.0 no utiliza. La licencia es Apache-2.0, heredada del modelo original.
+
+Su relevancia es práctica: ofrece una ruta reproducible y verificada por sha256 para ejecutar un modelo multimodal de 4B con contexto muy largo en CPU mediante llama.cpp, orientada a despliegues nativos dentro de embraOS. La información pública disponible sobre el modelo base en esta ficha es limitada, por lo que muchos datos técnicos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (modelo base Qwen3.5-4B; proyector de visión tipo `qwen3vl_merger`) |
-| Parametros totales | 4.326.350.848 (aprox. 4,3 mil millones) |
+| Arquitectura | Transformer multimodal (Qwen3.5) con proyector de visión tipo qwen3vl_merger; incluye bloque nextn_predict_layers = 1 (no usado por llama.cpp 1.0.0) |
+| Parametros totales | 4.326.350.848 (modelo base); archivo Q4_K_M de 2.815.884.544 bytes |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Q4_K_M (modelo); F16 (proyector multimodal). El repositorio incluye únicamente estos ficheros |
+| Tipos de cuantizacion | Q4_K_M (modelo); proyector en F16 (existe una revisión previa en BF16 en el historial) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp), más mmproj GGUF para visión |
 
 ## Arquitectura y entrenamiento
-El modelo subyacente es Qwen3.5-4B, un transformer multimodal de aproximadamente 4,3 mil millones de parámetros que procesa texto e imágenes. La conversión a GGUF conserva la arquitectura y los pesos del modelo original: no hay ajuste fino, ni matriz de importancia, ni modificación de la plantilla de chat, según declara el autor. El fichero del modelo contiene 393 tensores: 174 en Q4_K (1.555 MiB), 35 en Q6_K (1.117 MiB) y 184 en F32 (4 MiB).
 
-El proceso de conversión se realizó con llama.cpp en la etiqueta `v1.0.0`, partiendo de la revisión `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a` del modelo base, con verificación sha256 de cada fichero de pesos antes de convertir. El proyector de visión se generó por separado con la opción `--mmproj` y se almacenó en F16 en lugar de BF16 porque llama.cpp 1.0.0 solo dispone de código vectorial para BF16 en x86, no en Arm; con BF16 la codificación de una imagen tardaba entre 11 y 14 minutos en cuatro núcleos de Apple Silicon. La diferencia entre ambos formatos afecta a 182.092 de los 333.514.240 valores del proyector (0,05 %), con una desviación máxima de 3e-8.
+El modelo base Qwen3.5-4B es un transformer multimodal de aproximadamente 4,3 mil millones de parámetros que procesa texto e imágenes. La conversión conserva la plantilla de chat original y no aplica fine-tuning ni matriz de importancia. El archivo GGUF contiene 393 tensores: 174 en Q4_K (1.555 MiB), 35 en Q6_K (1.117 MiB) y 184 en F32 (4 MiB). El proyector contiene 298 tensores: 100 en F16 (631 MiB) y 198 en F32 (10 MiB), con tipo `qwen3vl_merger`; llama.cpp 1.0.0 procesa imágenes a través de él, pero no vídeo.
 
-El convertidor también escribe el bloque de predicción de varios tokens a la vez (`qwen35.nextn_predict_layers = 1`, 71 MiB), que llama.cpp 1.0.0 no utiliza y notifica al cargar el modelo como tensor sin uso. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+Una decisión técnica destacable es el uso de F16 en lugar de BF16 para el proyector: llama.cpp 1.0.0 tiene código vectorial F16 tanto en Arm como en x86, pero BF16 solo en x86, y con BF16 la codificación de una imagen tardaba entre 11 y 14 minutos en cuatro núcleos de Apple Silicon. El coste de precisión es mínimo: 182.092 de los 333.514.240 valores del proyector (0,05 %) difieren entre ambos formatos, con una diferencia máxima de 3e-8. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF/DPO del modelo base.
 
 ## Capacidades
-- Generación de texto conversacional multi-turno, con plantilla de chat propia de Qwen conservada sin cambios.
-- Comprensión de imágenes: el pipeline es image-text-to-text y el proyector `qwen3vl_merger` permite introducir imágenes junto al texto.
-- Ventana de contexto de 262.144 tokens, adecuada para documentos largos o conversaciones extensas.
-- Razonamiento y generación de código: capacidades propias del modelo base Qwen3.5-4B (no se detallan en la información disponible).
-- Modo de pensamiento (thinking): la model card remite a la de Qwen para el interruptor de pensamiento y el muestreo, lo que implica que el modelo base lo soporta.
-- Tool calling y function calling: no se documenta explícitamente en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la información disponible.
-- Capacidades multilingües: no disponibles.
-- Vídeo: no soportado; llama.cpp 1.0.0 lee imágenes a través del proyector, pero no vídeo.
+
+- Generación de texto conversacional multi-turno.
+- Comprensión de imágenes (image-text-to-text) mediante el proyector F16.
+- Ventana de contexto de 262.144 tokens, adecuada para documentos y conversaciones muy largas.
+- Soporte de modo thinking, según la model card de Qwen (etiquetas think).
+- Compatible con endpoints (tag endpoints_compatible) y con llama.cpp.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Cobertura multilingüe: no disponible.
+- Procesamiento de vídeo: no soportado por llama.cpp 1.0.0 con este proyector.
 
 ## Casos de uso
-- Asistente conversacional multimodal local: el modelo puede mantener conversaciones multi-turno en las que el usuario adjunta imágenes, gracias a la ventana de 262.144 tokens y al proyector de visión incluido. Es adecuado para despliegues en escritorio o en el propio sistema operativo (embraOS) sin depender de la nube.
-- Análisis de documentos e imágenes escaneadas: con contexto largo se pueden introducir páginas completas o capturas y pedir resúmenes, extracción de datos o explicaciones. El límite práctico lo marca la configuración de tokens por imagen (1.024 en la receta de embraOS).
-- Despliegue en hardware de consumo: al ocupar el fichero Q4_K_M unos 2,8 GB, cabe en GPU de gama media y en equipos con memoria unificada, lo que permite prototipar asistentes visuales sin infraestructura dedicada.
-- Evaluación y benchmarking de Qwen3.5-4B: sirve para probar el modelo base en llama.cpp con una configuración reproducible (sha256 fijados) antes de decidir una integración mayor.
-- Integración en aplicaciones de escritorio y sistemas embebidos: al ser GGUF y ejecutarse con `llama-server`, se puede empaquetar como servicio local en una aplicación nativa, como hace embraOS con sus modelos nativos experimentales.
-- Generación de descripciones y etiquetado de imágenes a escala moderada: el modelo puede procesar imágenes una a una con el servidor llama.cpp y producir texto asociado, útil para prototipos de catalogación o accesibilidad.
-- Base para experimentación con cuantización: el repositorio documenta el proceso completo de conversión, lo que facilita reproducir otras cuantizaciones (Q5, Q8) a partir del mismo modelo base.
+
+- Asistente conversacional local en CPU: el modelo corre con llama.cpp integrado en embraOS sobre el procesador de la máquina, sin GPU, lo que lo hace adecuado para equipos sin acelerador dedicado.
+- Análisis de documentos extensos: con 262.144 tokens de contexto se pueden cargar contratos, informes o bases de código completas en una sola pasada sin truncar.
+- Procesamiento de imágenes en local: el proyector F16 permite describir, resumir o extraer información de capturas, diagramas o fotografías, con la limitación de que cada imagen se codifica a 1.024 tokens exactos.
+- Despliegue en entornos air-gapped: al ser archivos GGUF verificados por sha256 y empaquetados como modelo nativo del sistema, encajan en escenarios sin acceso a red ni a servicios en la nube.
+- Prototipado de aplicaciones multimodales: sirve como backend ligero para probar pipelines image-text-to-text antes de escalar a modelos mayores.
+- Integración en flujos de trabajo de escritorio: al ejecutarse con llama-server, puede exponerse como endpoint compatible y consumirse desde herramientas locales de automatización.
+- Evaluación comparativa de cuantizaciones: el repositorio permite reproducir la conversión y comparar Q4_K_M con otras cuantizaciones del mismo modelo base.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el fichero Q4_K_M ocupa 2.815.884.544 bytes (unos 2,8 GB) y el proyector F16 672.423.488 bytes (unos 0,67 GB); en total, alrededor de 3,5 GB de pesos, más el espacio para la caché KV, que crece con la longitud de contexto.
-- GPU recomendadas: no se especifican en la información disponible. Por tamaño, el modelo es apto para GPU de consumo con 8 GB o más de VRAM.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 8 GB o más (por ejemplo, RTX 3060/4060 en adelante), aunque la información no confirma modelos concretos.
-- Apple Silicon: la model card menciona pruebas en cuatro núcleos de una máquina Apple Silicon; con el proyector en F16 la codificación de una imagen es viable, mientras que con BF16 tardaba entre 11 y 14 minutos.
-- Opciones de despliegue: llama.cpp 1.0.0 (probado por el autor) mediante `llama-server -m Qwen3.5-4B-Q4_K_M.gguf --mmproj mmproj-Qwen3.5-4B-F16.gguf --image-min-tokens 1024 --image-max-tokens 1024`. Otros runners compatibles con GGUF (Ollama, etc.) no se mencionan en la información disponible.
-- Latencia y throughput: no disponibles.
+
+- VRAM/RAM estimada: el archivo del modelo ocupa 2,82 GB y el proyector 0,67 GB; en total unos 3,5 GB de pesos, más overhead de contexto KV. Con 262.144 tokens de contexto el consumo de memoria crece de forma significativa y conviene reducirlo en equipos modestos.
+- GPU: no se especifican GPU recomendadas; el diseño está orientado a ejecución en CPU mediante llama.cpp. Cualquier GPU compatible con llama.cpp (por ejemplo, RTX 4090, A100, H100) puede acelerar la inferencia, pero no hay datos publicados de rendimiento.
+- Consumer GPU: los pesos caben holgadamente en GPUs de consumo con 8 GB o más de VRAM; también caben en RAM de sistemas con 8 GB.
+- Despliegue: llama.cpp 1.0.0 (llama-server), integración nativa en embraOS; otros runners compatibles con GGUF no están confirmados en la información disponible.
+- Latencia y throughput: no disponibles. El único dato concreto es que la codificación de una imagen con el proyector en BF16 tardaba entre 11 y 14 minutos en cuatro núcleos de Apple Silicon; con F16 el autor indica que el problema se resuelve, pero no aporta cifras.
 
 ## Comparativa con modelos similares
-No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Qwen3.5-4B-GGUF (esta ficha) | 4,3 mil millones | 262.144 | Apache-2.0 | GGUF (Q4_K_M + proyector F16) |
-| Qwen/Qwen3.5-4B (base) | 4,3 mil millones | 262.144 | Apache-2.0 | safetensors/BF16 (según model card de Qwen) |
-| Alternativas de 4B | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen3.5-4B-GGUF (esta ficha) | 4,3 B | 262.144 | Apache-2.0 | GGUF Q4_K_M + mmproj F16 | Conversión comunitaria para embraOS; multimodal; sin benchmarks publicados |
+| Qwen/Qwen3.5-4B (original) | 4,3 B | 262.144 | Apache-2.0 | safetensors (BF16) | Modelo base oficial; referencia de calidad y plantilla de chat |
+| Otras cuantizaciones GGUF del mismo base | 4,3 B | 262.144 | Apache-2.0 | GGUF (varias) | No disponible en la información proporcionada |
+
+No se dispone de datos de benchmarks ni de modelos comparables de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Es una conversión, no un modelo nuevo: cualquier limitación del Qwen3.5-4B original (sesgos, alucinaciones, calidad en tareas complejas) se hereda sin cambios.
-- La cuantización Q4_K_M introduce pérdida de precisión respecto al modelo en BF16; no se han publicado evaluaciones del impacto de esa cuantización en este repositorio.
-- El proyector en F16 difiere del BF16 original en 182.092 valores (0,05 %), con desviación máxima de 3e-8; el efecto práctico no está medido.
-- El bloque de predicción de varios tokens (`nextn_predict_layers`) está presente pero llama.cpp 1.0.0 no lo usa, por lo que no se aprovecha esa capacidad.
-- No hay soporte de vídeo en llama.cpp 1.0.0 con este proyector.
-- La configuración de imagen está limitada a 1.024 tokens por imagen en la receta de embraOS; imágenes más complejas pueden perder detalle.
-- Los idiomas soportados no están documentados en esta ficha; conviene verificar el comportamiento en castellano antes de usarlo en producción.
-- El repositorio tiene muy poca tracción (140 descargas, 0 likes) y el modelo se marca como experimental en embraOS; no hay garantía de mantenimiento.
-- Licencia Apache-2.0: permite uso comercial, pero se debe conservar el fichero LICENSE de Qwen y atribuir correctamente.
-- No se documentan resultados de benchmarks ni evaluación de sesgos en la información disponible.
+
+- Son archivos modificados: la conversión y la cuantización pueden alterar el comportamiento y reducir la precisión respecto al modelo original. El equipo de Qwen no ha probado ni respaldado estos archivos.
+- El proyector en F16 no puede representar los valores más pequeños de BF16; el 0,05 % de sus valores difieren, con un error máximo de 3e-8.
+- El bloque nextn_predict_layers se incluye en el archivo pero llama.cpp 1.0.0 no lo utiliza, por lo que la decodificación especulativa implícita del modelo no se aprovecha.
+- No hay soporte de vídeo con este proyector en llama.cpp 1.0.0.
+- Cada imagen se codifica a exactamente 1.024 tokens (image-min-tokens e image-max-tokens), lo que limita el detalle fino en imágenes complejas.
+- Idiomas soportados no documentados; riesgo de alucinación y sesgos del modelo base no cuantificados en la información disponible.
+- La licencia Apache-2.0 permite uso comercial, pero el autor declara no estar afiliado al equipo de Qwen; dentro de embraOS los archivos se rigen por la sección 5 y el anexo A de la licencia de embraOS.
+- El modelo base no ha sido validado de forma independiente en esta ficha; los datos de arquitectura y entrenamiento del original no están disponibles.
 
 ## Enlaces
+
 - Repositorio Hugging Face: https://huggingface.co/William-WSDS/Qwen3.5-4B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
-- Proyecto embraOS: https://github.com/Ward-Software-Defined-Systems/embraOS
-- Revisión del modelo base usada en la conversión: `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`
-- Revisión histórica con el proyector en BF16: `a4d3a4d917bbbae2cf19f932cce4da64938117d2`
+- embraOS: https://github.com/Ward-Software-Defined-Systems/embraOS
+- Licencia de embraOS: https://github.com/Ward-Software-Defined-Systems/embraOS/blob/main/LICENSE
+- Revisión previa con proyector BF16: https://huggingface.co/William-WSDS/Qwen3.5-4B-GGUF/tree/a4d3a4d917bbbae2cf19f932cce4da64938117d2

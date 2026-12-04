@@ -2,98 +2,100 @@
 
 ## Resumen
 
-Xylolabs/Mistral-7B-Instruct-v0.3-GGUF es una distribucion de pesos cuantizados en formato GGUF del modelo mistralai/Mistral-7B-Instruct-v0.3, publicada por Xylolabs para su uso con llama.cpp sobre CUDA, Metal o CPU. No se trata de un modelo nuevo ni de un ajuste fino: es una conversion y cuantizacion del checkpoint original de Mistral AI, que conserva la arquitectura, el tokenizador y la plantilla de chat del modelo base. El modelo original es un transformer decoder-only denso de 7.248.023.552 parametros (aproximadamente 7,25 mil millones), entrenado por Mistral AI y publicado bajo licencia Apache 2.0.
+Mistral-7B-Instruct-v0.3-GGUF es una recopilación de cuantizaciones en formato GGUF del modelo mistralai/Mistral-7B-Instruct-v0.3, publicada por Xylolabs para su uso con llama.cpp sobre CUDA, Metal o CPU. No se trata de un modelo nuevo, sino de una conversión y cuantización del modelo original de Mistral AI, un transformer decoder-only de 7.248.023.552 parámetros con licencia Apache 2.0. El repositorio incluye cuatro variantes de cuantización (Q5_K_M, Q4_K_M, IQ4_XS e IQ4_XS-imat) junto con una importance matrix de 10,04 MB generada por el autor.
 
-La relevancia de esta publicacion es practica: ofrece cuatro variantes de cuantizacion (Q5_K_M, Q4_K_M, IQ4_XS e IQ4_XS con importance matrix) con metricas de degradacion medibles frente a una pasada de referencia en BF16, lo que permite elegir el fichero en funcion del compromiso entre tamano y fidelidad. El repositorio ocupa 17,4 GB en total e incluye una tabla de recomendaciones de hardware que cubre desde una RTX 3090 hasta una B300, asi como instrucciones de ejecucion con una revision concreta de llama.cpp.
+La relevancia de esta publicación reside en la documentación cuantitativa que acompaña a los ficheros: el autor reporta métricas de divergencia (KL medio frente a BF16) y de coincidencia top-1 para cada cuantización, medidas sobre 16.288 posiciones de texto en inglés y coreano. Además, se incluyen mediciones de velocidad de generación en una NVIDIA H200 con llama-bench, lo que facilita la selección del fichero adecuado según el hardware disponible.
 
-El modelo base incorpora una ventana de contexto de 32.768 tokens (ampliada respecto a versiones anteriores de la familia) y soporta conversacion multi-turno mediante su plantilla de chat. Esta distribuicion GGUF esta pensada para desarrolladores que necesitan desplegar el modelo en local o en infraestructura propia sin dependencias de frameworks de inferencia pesados, manteniendo la compatibilidad con el ecosistema llama.cpp.
+El modelo base está pensado para generación de texto conversacional y soporta una ventana de contexto de 32K tokens según la tabla de hardware de la model card. Los idiomas declarados son inglés y coreano. Esta ficha describe la versión cuantizada, por lo que las capacidades funcionales son las del modelo original de Mistral AI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (modelo base Mistral 7B Instruct v0.3) |
-| Parametros totales | 7.248.023.552 (7,25 mil millones) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens (segun la tabla de hardware de la model card); las instrucciones de ejemplo usan `-c 8192` |
-| Tipos de cuantizacion | Q5_K_M (5,14 GB), Q4_K_M (4,37 GB), IQ4_XS (3,95 GB), IQ4_XS-imat (3,91 GB) |
-| Idiomas soportados | en, ko (segun los metadatos del repositorio) |
+| Arquitectura | Transformer decoder-only (modelo base Mistral 7B Instruct v0.3) |
+| Parametros totales | 7.248.023.552 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32K tokens (segun tabla de hardware de la model card) |
+| Tipos de cuantizacion | Q5_K_M, Q4_K_M, IQ4_XS, IQ4_XS-imat |
+| Idiomas soportados | en, ko |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (un fichero por cuantizacion, con tokenizador y plantilla de chat incluidos) |
+| Formato de pesos | GGUF (un fichero por cuantizacion) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer decoder-only denso de la familia Mistral 7B, en su version Instruct v0.3. Esta distribucion no aporta cambios arquitectonicos: reproduce el modelo base y lo serializa en GGUF, el formato binario de llama.cpp que empaqueta pesos, metadatos, tokenizador y plantilla de chat en un unico fichero. La cuantizacion se aplica sobre los pesos originales; las variantes IQ4_XS usan cuantizacion con importance matrix (marcadas con el sufijo `-imat` en el nombre de fichero), una tecnica que pondera la perdida de precision segun la importancia de cada peso para reducir el error respecto al modelo en BF16.
+El modelo subyacente es Mistral 7B Instruct v0.3, un transformer decoder-only de 7.248.023.552 parámetros desarrollado por Mistral AI. La model card de esta publicación no detalla la composición del dataset de entrenamiento, el número de tokens ni si se aplicaron técnicas de RLHF o DPO; esa información corresponde a la documentación del modelo original, a la que el autor remite en la sección de citación. Tampoco se describen innovaciones arquitectónicas específicas más allá de las propias del modelo base.
 
-La model card no documenta el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, fases de RLHF o DPO), por lo que esos datos deben consultarse en la documentacion de mistralai/Mistral-7B-Instruct-v0.3. Lo que si aporta esta publicacion son metricas de fidelidad de la cuantizacion: frente a una pasada de referencia en BF16 ejecutada en transformers, sobre 16.288 posiciones de texto en ingles y coreano, Q5_K_M presenta un KL medio de 0,0079 y un 95,84 % de coincidencia en top-1; Q4_K_M, 0,0224 y 93,39 %; IQ4_XS, 0,0291 y 92,14 %; e IQ4_XS-imat, 0,0226 y 93,22 %. El uso de importance matrix en IQ4_XS reduce el KL medio de 0,0291 a 0,0226 manteniendo un tamano practicamente identico (3,91 frente a 3,95 GB).
+La aportación técnica de esta publicación es el proceso de cuantización. El autor generó una importance matrix (`Mistral-7B-Instruct-v0.3.imatrix`, 10,04 MB) y la empleó para producir la variante IQ4_XS-imat. Cada fichero GGUF contiene el modelo de lenguaje completo junto con el tokenizer original y la plantilla de chat. Las métricas de fidelidad reportadas frente a una pasada BF16 de referencia en transformers, sobre 16.288 posiciones de texto inglés y coreano, son las siguientes: Q5_K_M con KL medio de 0,0079 y 95,84% de coincidencia top-1; Q4_K_M con KL de 0,0224 y 93,39% top-1; IQ4_XS con KL de 0,0291 y 92,14% top-1; e IQ4_XS-imat con KL de 0,0226 y 93,22% top-1. La matriz de importancia mejora la fidelidad de IQ4_XS a costa de reducir ligeramente el tamaño (3,91 GB frente a 3,95 GB).
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con plantilla de chat incluida en el fichero GGUF.
-- Razonamiento general y respuesta a instrucciones, heredados del ajuste Instruct v0.3 del modelo base.
-- Generacion de codigo y tareas de transformacion de texto, dentro de las capacidades del modelo base de 7B.
-- Soporte multilingue limitado a los idiomas declarados en el repositorio: ingles y coreano.
-- Ejecucion en llama.cpp mediante `llama-cli` y `llama-server`, con soporte de GPU (CUDA), Metal y CPU.
-- Compatibilidad con la flag `--jinja` de llama.cpp para aplicar la plantilla de chat del modelo.
-- No se documenta en la informacion disponible soporte explicito de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Generación de texto conversacional multi-turno, heredada del modelo Instruct original.
+- Plantilla de chat incluida en cada fichero GGUF, compatible con `--jinja` en llama.cpp.
+- Soporte de contexto largo de hasta 32K tokens según la configuración documentada.
+- Capacidades multilingües limitadas a inglés y coreano según los metadatos del modelo.
+- Ejecución en CPU, CUDA y Metal mediante llama.cpp, con servidor compatible (`llama-server`).
+- Compatibilidad declarada con endpoints (`endpoints_compatible` en los tags del repositorio).
+- No se documentan en esta publicación capacidades de tool calling, function calling, visión, audio ni modo de razonamiento explícito; deben consultarse en la model card del modelo base.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: con el fichero Q4_K_M (4,37 GB) el modelo cabe holgadamente en una GPU consumer de 24 GB y permite trabajar con contexto largo, lo que lo hace adecuado para prototipado offline sin coste de API.
-- Asistente conversacional autoalojado: `llama-server` expone una API compatible con el ecosistema de endpoints, de modo que puede integrarse como backend de un chatbot interno sobre infraestructura propia.
-- Procesamiento de texto en ingles y coreano: el repositorio declara ambos idiomas y las metricas de cuantizacion se calcularon sobre texto en esas dos lenguas, por lo que es una opcion razonable para pipelines bilingues en ese par.
-- Generacion y revision de codigo en entornos con requisitos de privacidad: al ejecutarse en local con llama.cpp, los datos no salen de la maquina, lo que encaja en flujos de trabajo con codigo propietario.
-- Tareas de resumen y reescritura sobre documentos de hasta 32K tokens: la ventana de contexto del modelo base permite procesar documentos largos en una sola pasada si la VRAM disponible lo permite.
-- Evaluacion y experimentacion con cuantizaciones: las cuatro variantes publicadas, con sus metricas KL y top-1, permiten medir el impacto de la cuantizacion en una tarea concreta antes de fijar una configuracion de produccion.
-- Base para ajuste fino o destilacion en equipos con recursos limitados: al ser un modelo de 7B con licencia Apache 2.0, sirve como punto de partida para experimentos que luego se pueden reempaquetar en GGUF.
+- Despliegue en estaciones de trabajo con GPU de consumo: con el fichero Q4_K_M (4,37 GB) el modelo cabe holgadamente en una RTX 4090 o RTX 3090 de 24 GB, permitiendo contextos de 32K con `-ngl 99` y flash attention.
+- Prototipado local de asistentes conversacionales: la plantilla de chat incluida y el soporte de `llama-server` permiten levantar un endpoint compatible con la API de chat en minutos, útil para validar flujos antes de migrar a infraestructura mayor.
+- Inferencia en CPU o Apple Silicon: las cuantizaciones IQ4_XS (3,95 GB) e IQ4_XS-imat (3,91 GB) están pensadas para equipos con memoria unificada (Mac Studio M5 Max/Ultra) o servidores sin GPU dedicada, manteniendo una fidelidad top-1 superior al 92% frente a BF16.
+- Evaluación comparativa de cuantizaciones: las métricas KL y top-1 publicadas permiten a un equipo investigador elegir el punto de equilibrio entre tamaño y fidelidad para su caso concreto, por ejemplo priorizando Q5_K_M cuando la precisión es crítica.
+- Procesamiento de documentos en inglés y coreano: el modelo declara soporte para ambos idiomas, lo que lo hace adecuado para tareas de resumen o extracción sobre corpus bilingües en esos idiomas.
+- Servicio de generación a alta velocidad en datacenter: las mediciones en H200 con Q4_K_M reportan 283,48 tok/s a profundidad 0 y 264,17 tok/s a profundidad 4096, cifras que permiten dimensionar un servicio de generación con baja latencia por petición.
+- Entornos con requisitos de licencia permisiva: la licencia Apache 2.0 del modelo base y de esta conversión facilita la integración en productos comerciales sin obligaciones de copyleft.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) para esta distribucion. Lo que si incluye son metricas de fidelidad de cuantizacion frente a BF16:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor únicamente reporta métricas de fidelidad de cuantización y velocidad de inferencia.
 
-| Cuantizacion | Tamano | KL medio vs BF16 | Coincidencia top-1 vs BF16 |
-|---|---|---|---|
-| Q5_K_M | 5,14 GB | 0,0079 | 95,84 % |
-| Q4_K_M | 4,37 GB | 0,0224 | 93,39 % |
-| IQ4_XS | 3,95 GB | 0,0291 | 92,14 % |
-| IQ4_XS-imat | 3,91 GB | 0,0226 | 93,22 % |
+| Metrica | Q5_K_M | Q4_K_M | IQ4_XS | IQ4_XS-imat |
+|---|---|---|---|---|
+| Tamano | 5,14 GB | 4,37 GB | 3,95 GB | 3,91 GB |
+| KL medio vs BF16 | 0,0079 | 0,0224 | 0,0291 | 0,0226 |
+| Coincidencia top-1 vs BF16 | 95,84% | 93,39% | 92,14% | 93,22% |
 
-Las metricas se calcularon sobre 16.288 posiciones de texto en ingles y coreano, tomando como referencia una pasada en BF16 ejecutada en transformers. No se han publicado resultados de benchmarks de capacidad (razonamiento, codigo, matematicas) en la informacion disponible.
+| Hardware | Runtime | Fichero | Generacion | Contexto de prueba |
+|---|---|---|---|---|
+| NVIDIA H200, 141 GB, 1 GPU | llama-bench b12360, CUDA 12.8 | Q4_K_M | 283,48 ± 1,63 tok/s | profundidad 0, batch 1, 8 hilos CPU, flash attention, KV f16, `-ngl 99` |
+| NVIDIA H200, 141 GB, 1 GPU | llama-bench b12360, CUDA 12.8 | Q4_K_M | 264,17 ± 1,48 tok/s | profundidad 4096, batch 1, 8 hilos CPU, flash attention, KV f16, `-ngl 99` |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 3,91 GB (IQ4_XS-imat) y 5,14 GB (Q5_K_M) solo para los pesos; hay que anadir el espacio para la cache KV, que crece con la longitud de contexto.
-- La model card recomienda Q5_K_M para todos los perfiles de hardware listados, desde una RTX 4090 o RTX 3090 (24 GB) hasta una B300 (288 GB), pasando por RTX 5090 (32 GB), RTX 6000 Ada (48 GB), H100 (80 GB), H200 (141 GB), B200 (192 GB), DGX Spark (128 GB unificada) y Mac Studio M5 Max y M5 Ultra (128, 256 y 512 GB unificados).
-- Cabe en GPU consumer: si, en cualquier GPU con al menos 6-8 GB de VRAM para cuantizaciones Q4/IQ4 con contexto moderado; la tabla del autor asume 24 GB o mas para trabajar con contexto de 32K.
-- Opciones de despliegue: llama.cpp, con los binarios `llama-cli` y `llama-server`; se requiere la revision `cd959bae99ff4bed22bef2604f45241c09bbb8c8` o posterior. Para NVIDIA hay que compilar con `-DGGML_CUDA=ON`.
-- Ejemplo de ejecucion indicado por el autor: `./build/bin/llama-cli -m Mistral-7B-Instruct-v0.3-Q5_K_M.gguf --jinja -c 8192 -ngl 99`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 4-5,5 GB para los pesos según cuantización, más la memoria del KV cache para el contexto configurado (f16 por defecto).
+- GPU recomendadas según la model card: RTX 4090 o RTX 3090 (24 GB) con Q5_K_M y contexto 32K; RTX 5090 (32 GB); RTX 6000 Ada o 2 x 24 GB (48 GB); H100 (80 GB); RTX PRO 6000 Blackwell (96 GB); DGX Spark (128 GB unificada); Mac Studio M5 Max (128 GB unificada); H200 (141 GB); B200 (192 GB); Mac Studio M5 Ultra (256 GB y 512 GB unificadas); B300 (288 GB).
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 y RTX 5090 con las cuantizaciones Q5_K_M y Q4_K_M, e incluso en equipos con menos VRAM usando IQ4_XS.
+- Opciones de despliegue: llama.cpp (commit `cd959bae99ff4bed22bef2604f45241c09bbb8c8` o posterior), con `llama-cli` y `llama-server`; compilación con `-DGGML_CUDA=ON` para NVIDIA. No se mencionan otros runtimes en la model card, aunque el formato GGUF es compatible con otros motores que lo soporten.
+- Latencia y throughput: 283,48 tok/s de generación en H200 con Q4_K_M a profundidad 0 y 264,17 tok/s a profundidad 4096 (batch 1). No se reportan mediciones de prompt processing ni de otras GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Mistral-7B-Instruct-v0.3-GGUF | 7,25 mil millones | 32.768 tokens | Apache 2.0 | GGUF (4 cuantizaciones) | Distribucion cuantizada con metricas KL y tabla de hardware |
-| mistralai/Mistral-7B-Instruct-v0.3 | 7,25 mil millones | 32.768 tokens | Apache 2.0 | safetensors | Modelo base original; requiere conversion a GGUF para llama.cpp |
-| Otras distribuciones GGUF de Mistral-7B-Instruct-v0.3 | 7,25 mil millones | 32.768 tokens | Apache 2.0 | GGUF | No se dispone de datos comparativos de cuantizaciones en la informacion proporcionada |
+| Xylolabs/Mistral-7B-Instruct-v0.3-GGUF | 7.248.023.552 | 32K | GGUF (4 cuantizaciones) | Apache 2.0 | Hugging Face, 972 descargas |
+| mistralai/Mistral-7B-Instruct-v0.3 (original) | 7.248.023.552 | 32K | safetensors | Apache 2.0 | Hugging Face |
+| Otras cuantizaciones GGUF de Mistral 7B Instruct v0.3 | 7.248.023.552 | 32K | GGUF | Apache 2.0 | no disponible |
 
-No se dispone de datos de rendimiento comparativo (benchmarks de capacidad) entre esta distribucion y alternativas en la informacion disponible.
+No se dispone en la información proporcionada de datos de rendimiento de calidad que permitan comparar esta cuantización con alternativas de la misma categoría. La comparación se limita a parámetros, contexto, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Alucinacion: como cualquier modelo de 7B, puede generar contenido plausible pero incorrecto; no se han publicado evaluaciones de factualidad para esta distribucion.
-- Idiomas: el repositorio declara solo ingles y coreano; el rendimiento en castellano no esta documentado y no deberia asumirse.
-- Contexto: aunque el modelo base soporta 32.768 tokens, el ejemplo de ejecucion de la model card usa `-c 8192`; usar el contexto completo exige mas memoria para la cache KV y puede degradar la calidad en posiciones lejanas.
-- Cuantizacion: las variantes Q4 e IQ4 pierden fidelidad respecto a BF16 (hasta un 7,86 % de discrepancia en top-1 con IQ4_XS); para tareas sensibles a la precision conviene usar Q5_K_M o el modelo original.
-- Capacidades no documentadas: no hay evidencia en la informacion disponible de soporte de tool calling, agentes, vision ni modo de razonamiento extendido; no deberian asumirse en produccion.
-- Licencia: Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia y citarse el modelo original segun indique su model card.
-- Fecha de publicacion: el repositorio figura creado el 2026-11-14 y actualizado el 2026-11-25; conviene verificar la vigencia de la revision de llama.cpp recomendada antes de desplegar.
-- Trazabilidad: las metricas KL y top-1 son del autor de la distribucion y no han sido verificadas de forma independiente en la informacion disponible.
+- Los sesgos conocidos del modelo no se documentan en esta publicación; deben consultarse en la model card de mistralai/Mistral-7B-Instruct-v0.3.
+- Riesgo de alucinación inherente a los modelos de lenguaje de 7B; no se reportan evaluaciones de factualidad en esta ficha.
+- Idiomas soportados limitados a inglés y coreano según los metadatos; el rendimiento en castellano no está documentado.
+- Las cuantizaciones introducen pérdida de fidelidad respecto a BF16: incluso Q5_K_M presenta un 4,16% de discrepancias top-1, y IQ4_XS alcanza un 7,86%. Para tareas sensibles a la precisión conviene validar con el fichero elegido.
+- La ventana de contexto de 32K requiere memoria KV adicional; en GPU de 24 GB con contexto completo puede ser necesario ajustar el tipo de KV cache o reducir el contexto.
+- La licencia Apache 2.0 permite uso comercial, pero el autor remite a la documentación del modelo original para cualquier obligación adicional.
+- El repositorio tiene 972 descargas y 0 likes en el momento de la consulta, lo que indica una adopción limitada; conviene verificar la integridad de los ficheros antes de usarlos en producción.
+- El commit de llama.cpp indicado es obligatorio o posterior; versiones anteriores pueden no cargar correctamente la plantilla de chat o las cuantizaciones IQ.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/Mistral-7B-Instruct-v0.3-GGUF
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
 - Licencia en el repositorio: https://huggingface.co/Xylolabs/Mistral-7B-Instruct-v0.3-GGUF/blob/main/LICENSE
-- llama.cpp (revision recomendada): https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
-- Repositorio de Xylolabs citado en la model card: https://github.com/XylolabsInc/tensix-bfp-gptq
+- llama.cpp (commit referenciado): https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
+- Gráfico de KL y top-1: https://huggingface.co/Xylolabs/Mistral-7B-Instruct-v0.3-GGUF/resolve/main/kl-dark.png
+- Repositorio del autor (assets): https://github.com/XylolabsInc/tensix-bfp-gptq

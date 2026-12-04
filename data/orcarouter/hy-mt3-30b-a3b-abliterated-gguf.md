@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Hy-MT3-30B-A3B-abliterated-GGUF es una cuantizacion en formato GGUF del modelo de traduccion automatica Hy-MT3-30B-A3B desarrollado originalmente por Tencent, publicada por el usuario orcarouter en Hugging Face. El modelo base es un transformer de tipo Mixture of Experts (MoE) con 30.064.725.888 parametros totales y un diseno pensado especificamente para traduccion multilingue, segun indica el pipeline declarado. Esta version concreta aplica una tecnica de "abliteration" (eliminacion o atenuacion de los mecanismos de rechazo aprendidos por alineamiento) y se distribuye en cuantizacion GGUF con mezcla de precisiones e imatrix, orientada a inferencia local con llama.cpp.
+Hy-MT3-30B-A3B-abliterated-GGUF es una cuantización en formato GGUF del modelo de traducción Hy-MT3-30B-A3B desarrollado originalmente por Tencent, publicada por el usuario orcarouter. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 30.064.725.888 parámetros totales, especializado en traducción automática multilingüe y distribuido en cuantizaciones de precisión mixta generadas con imatrix para su uso en llama.cpp y entornos locales. La variante "abliterated" indica que se ha aplicado una modificación de los pesos orientada a eliminar mecanismos de rechazo, lo que la convierte en una versión sin censura del modelo original.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo de traduccion de gran escala con arquitectura MoE, una variante "uncensored" que modifica el comportamiento de seguridad del modelo original, y un empaquetado GGUF optimizado para ejecucion en hardware de consumo. El acceso al repositorio esta restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es Apache 2.0.
+El modelo cubre más de 90 idiomas, entre ellos el castellano, el catalán, el gallego y el euskera, además de lenguas de bajos recursos como el quechua, el guaraní o el tibetano. Su pipeline declarado es translation y su licencia es Apache 2.0, lo que facilita su integración en productos comerciales. El acceso al repositorio está restringido (gated) y requiere aceptar las condiciones en Hugging Face antes de la descarga.
 
-Conviene senalar desde el principio que la informacion disponible en la ficha de Hugging Face es limitada: no se publican detalles sobre el dataset de entrenamiento, el proceso de alineamiento, resultados de benchmarks ni especificaciones de contexto. Esta ficha refleja unicamente lo que consta en los metadatos del repositorio y marca explicitamente como "no disponible" todo aquello que no se ha podido verificar.
+La relevancia de esta ficha radica en que combina un modelo base de traducción de gran escala con un formato de despliegue local eficiente (GGUF + llama.cpp), lo que permite ejecutar traducción multilingüe de calidad en hardware propio sin depender de APIs externas. El tamaño del repositorio es de 28,0 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), segun tags `moe` y modelo base Hy-MT3; detalles internos no disponibles |
-| Parametros totales | 30.064.725.888 (30B) |
-| Parametros activos | no disponible (el sufijo A3B sugiere ~3B activos, pero no se confirma en la informacion proporcionada) |
+| Arquitectura | Mixture of Experts (MoE), transformer; etiquetas hy-mt3 / hy_v3 |
+| Parametros totales | 30.064.725.888 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con mezcla de precisiones (mixed-precision) e imatrix; niveles concretos no disponibles |
-| Idiomas soportados | Mas de 100 idiomas, entre ellos zh, en, es, fr, de, it, pt, ru, ja, ko, ar, hi, tr, vi, th, id, nl, pl, uk, y otros hasta completar la lista de tags (incluye lenguas de bajos recursos como ceb, war, ckb, ug, bo, yue) |
+| Tipos de cuantizacion | GGUF con precisión mixta (mixed-precision) e imatrix; niveles concretos no disponibles |
+| Idiomas soportados | Más de 90, entre ellos zh, en, es, ca, gl, eu, fr, de, it, pt, ru, ar, hi, ja, ko, entre otros |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, tencent/Hy-MT3-30B-A3B, es un transformer con arquitectura Mixture of Experts de 30B parametros totales, disenado para traduccion automatica multilingue. El sufijo "A3B" del nombre sugiere aproximadamente 3.000 millones de parametros activos por token, un patron habitual en disenos MoE que buscan reducir el coste computacional de inferencia manteniendo una capacidad de representacion propia de un modelo de 30B. Sin embargo, la informacion proporcionada no confirma explicitamente esta cifra ni detalla el numero de expertos, la estrategia de enrutamiento ni la dimension oculta.
+El modelo base es un transformer con arquitectura Mixture of Experts, tal como indican las etiquetas hy-mt3 y hy_v3 y la designación A3B en el nombre (que en la convención habitual de Tencent alude a parámetros activos por token, aunque el valor exacto no se detalla en la información disponible). El modelo está especializado en traducción y se distribuye en formato GGUF con cuantización de precisión mixta generada mediante imatrix, una técnica que asigna distintos niveles de bits a distintas capas según su importancia para preservar la calidad bajo compresión.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otro tipo de alineamiento. La variante "abliterated" implica que se ha modificado el modelo para atenuar las direcciones de activacion asociadas a rechazos de seguridad, un procedimiento que suele aplicarse mediante intervenciones sobre los pesos o las activaciones. Esta modificacion se realizo presumiblemente sobre el modelo base antes de la cuantizacion, aunque el repositorio no documenta el procedimiento exacto. La cuantizacion emplea mezcla de precisiones guiada por imatrix (importance matrix), una tecnica que asigna distintos niveles de cuantizacion a diferentes tensores segun su sensibilidad, con el objetivo de preservar calidad en los pesos mas criticos.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La variante abliterated implica una modificación post-entrenamiento de los pesos para eliminar direcciones de rechazo, un procedimiento que puede alterar ligeramente el comportamiento del modelo respecto al original. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal en la información proporcionada.
 
 ## Capacidades
 
-- Traduccion automatica multilingue entre mas de 100 idiomas, incluyendo pares con lenguas de bajos recursos (cebuano, waray, kurdo sorani, uigur, tibetano, cantonés, entre otras).
-- Generacion de texto conversacional, segun el tag `conversational` del repositorio.
-- Formato compatible con endpoints de inferencia estandar (tag `endpoints_compatible`).
-- Ejecucion local mediante llama.cpp gracias al formato GGUF.
-- Capacidad de traduccion bidireccional entre las lenguas listadas, aunque el repositorio no detalla la calidad por par de idiomas.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito en la informacion disponible.
+- Traducción automática multilingüe entre más de 90 idiomas, incluidos pares de bajos recursos.
+- Soporte de castellano, catalán, gallego y euskera, además de las principales lenguas europeas y asiáticas.
+- Generación de texto conversacional (etiqueta conversational en el repositorio).
+- Ejecución local mediante llama.cpp, sin dependencia de servicios en la nube.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible), lo que permite servir el modelo tras una API compatible con OpenAI.
+- Comportamiento sin censura (abliterated), orientado a evitar rechazos en contenidos legítimos.
+- No se documentan capacidades de tool calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica multilingue: el modelo puede procesar textos largos y traducirlos a decenas de idiomas en una sola pasada, lo que resulta util para equipos que mantienen documentacion en varios idiomas simultaneamente. La arquitectura MoE reduce el coste por token frente a un modelo denso de 30B.
-- Localizacion de productos de software: integrado en un pipeline de CI/CD, el modelo puede traducir cadenas de interfaz y ficheros de recursos a los idiomas objetivo antes de cada release, ejecutandose en servidores con GPU de consumo gracias a la cuantizacion GGUF.
-- Atencion al cliente en idiomas minoritarios: la cobertura de lenguas poco frecuentes (cebuano, waray, kurdo sorani, etc.) permite atender usuarios que normalmente quedan fuera de los modelos comerciales, traduciendo consultas y respuestas en tiempo real.
-- Traduccion de contenido editorial y periodistico: para medios que publican en varios idiomas, el modelo puede generar borradores de traduccion que un editor humano revisa despues, reduciendo el coste frente a la traduccion manual completa.
-- Procesamiento de corpus de investigacion multilingue: investigadores que trabajan con datasets en lenguas de bajos recursos pueden usar el modelo para normalizar o traducir textos al ingles o al castellano antes del analisis.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente con llama.cpp, el modelo permite traducir documentos sensibles sin enviarlos a APIs externas, lo que encaja en sectores como salud, legal o administracion publica.
-- Experimentacion con modelos "uncensored": investigadores interesados en estudiar el efecto de la abliteration sobre el comportamiento del modelo pueden comparar esta variante con el modelo base original.
+- Traducción de documentación técnica: el modelo puede traducir manuales y guías entre castellano e inglés u otros idiomas manteniendo terminología especializada, gracias a su especialización en traducción y su cobertura de más de 90 lenguas.
+- Localización de productos de software: integrado en pipelines de CI/CD mediante llama.cpp o un endpoint compatible, permite generar cadenas traducidas para interfaces en decenas de idiomas de forma automatizada.
+- Traducción de contenido para comunidades lingüísticas minorizadas: su soporte de catalán, gallego, euskera y lenguas de bajos recursos lo hace adecuado para digitalizar y traducir materiales en estos idiomas.
+- Atención al cliente multilingüe: puede gestionar conversaciones multi-turno traduciendo mensajes de usuario y respuestas del sistema en tiempo real, desplegado en local para preservar la privacidad de los datos.
+- Procesamiento de corpus y datasets de investigación: permite traducir grandes volúmenes de texto para construir corpus paralelos o evaluar sistemas de traducción, ejecutándose en hardware propio sin costes por token.
+- Traducción de documentación legal o administrativa: con la cautela de revisión humana, puede pre-traducir contratos y formularios en múltiples idiomas antes de la validación por traductores profesionales.
+- Despliegue en entornos aislados (air-gapped): al ser GGUF y ejecutarse con llama.cpp, puede operar en infraestructuras sin conexión a internet, útil en organismos públicos o entornos con requisitos de confidencialidad.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 28,0 GB, por lo que la cuantizacion principal requiere al menos unos 28-30 GB de VRAM o memoria unificada para cargarse completa. Cuantizaciones mas agresivas (si estan disponibles en el repo) reducirian este requisito, pero no se detallan los niveles concretos.
-- GPU recomendadas: para la cuantizacion de ~28 GB, se necesita una GPU con 32 GB o mas, como A100 40GB, H100, RTX A6000 o una configuracion multi-GPU. En GPUs de consumo, solo encajaria en equipos con memoria unificada amplia (por ejemplo, Apple Silicon con 32 GB o mas) o mediante offload parcial a CPU.
-- Cabe en consumer GPU: dificil en GPUs dedicadas de consumo (la RTX 4090 tiene 24 GB, insuficiente para la cuantizacion principal). Posible con cuantizaciones mas bajas no confirmadas o con offload parcial.
-- Opciones de despliegue: llama.cpp es el runtime nativo del formato GGUF; tambien puede servirse mediante Ollama si se importa el modelo, o con servidores compatibles con llama.cpp. vLLM y TGI no soportan GGUF de forma nativa en todos los casos, por lo que no se recomiendan sin conversion previa.
-- Latencia y throughput: no disponibles. La arquitectura MoE con ~3B parametros activos (segun el sufijo del nombre) sugeriria una velocidad de generacion superior a la de un modelo denso de 30B, pero no hay mediciones publicadas en la informacion proporcionada.
+- VRAM estimada: el repositorio ocupa 28,0 GB en cuantizaciones de precisión mixta; una cuantización de ~4 bits de un modelo de 30B requiere aproximadamente 16-18 GB de VRAM o memoria unificada, mientras que las variantes de mayor precisión se acercan a los 28 GB.
+- GPU recomendadas: A100 (40/80 GB) o H100 para las cuantizaciones de mayor precisión; RTX 4090 (24 GB) para cuantizaciones de 4-5 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y potencialmente en GPUs de 16 GB con cuantizaciones agresivas, así como en Mac con memoria unificada de 32 GB o superior.
+- Opciones de despliegue: llama.cpp, Ollama (el autor publica modelos en Ollama), servidores compatibles con la API de OpenAI y cualquier runtime que soporte GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Hy-MT3-30B-A3B-abliterated-GGUF (este) | 30B totales, ~3B activos (segun nombre) | no disponible | Apache 2.0 | GGUF | Traduccion multilingue, variante abliterated, acceso gated |
-| tencent/Hy-MT3-30B-A3B (base) | 30B totales | no disponible | Apache 2.0 (segun este repo) | safetensors | Modelo original sin abliteration; referencia para comparar el efecto de la modificacion |
-| NLLB-200 (Meta) | 54B (variante densa) / 600M-3.3B (variantes menores) | 512 tokens | CC-BY-NC 4.0 | safetensors, GGUF | Traduccion a 200 idiomas; licencia no comercial en la variante grande |
-| M2M-100 (Meta) | 418M-12B | 1024 tokens | MIT | safetensors | Traduccion directa entre 100 idiomas sin pivotar por ingles |
+| Hy-MT3-30B-A3B-abliterated (este) | 30,06 B (MoE) | no disponible | Apache 2.0 | GGUF | Traducción, >90 idiomas, sin censura |
+| tencent/Hy-MT3-30B-A3B (base) | 30,06 B (MoE) | no disponible | Apache 2.0 | safetensors | Modelo original con censura |
+| Qwen3.8-27B-Uncensored (orcarouter) | 27 B | 262K | no disponible | Ollama | Modelo general sin censura, con visión y tool calling |
 
-La comparativa se limita a lo que se puede inferir de la informacion disponible; no se dispone de datos de rendimiento que permitan una comparacion cuantitativa con NLLB-200 o M2M-100.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede limitar el uso automatizado en pipelines.
-- La variante "abliterated" elimina o atenua los rechazos de seguridad del modelo original; esto puede producir respuestas a solicitudes que el modelo base rechazaria, con los riesgos asociados en produccion (contenido danino, sesgos, etc.).
-- No se documentan los sesgos conocidos del modelo base ni el efecto de la abliteration sobre ellos; se recomienda evaluacion propia antes de desplegar en contextos sensibles.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo generativo, puede producir traducciones incorrectas o inventar contenido, especialmente en lenguas de bajos recursos.
-- No se especifica la longitud de contexto soportada, lo que impide planificar el tamano de los documentos a traducir por pasada.
-- La calidad de traduccion por par de idiomas no esta documentada; la lista de idiomas en los tags no garantiza un rendimiento uniforme.
-- La licencia Apache 2.0 permite uso comercial, pero al tratarse de una modificacion de un modelo de Tencent, conviene verificar que la licencia del modelo base se mantiene y que la abliteration no introduce restricciones adicionales.
-- El autor del repositorio (orcarouter) no es el desarrollador original; la trazabilidad del proceso de cuantizacion y abliteration no esta documentada.
-- No hay descargas ni likes registrados en el momento de la consulta, lo que sugiere que el modelo no ha sido validado por la comunidad.
+- La modificación abliterated puede degradar la calidad de traducción o la coherencia respecto al modelo original, y elimina los mecanismos de rechazo, lo que traslada al operador la responsabilidad sobre el contenido generado.
+- Riesgo de alucinación inherente a los modelos generativos; en traducción puede producir omisiones, adiciones o invenciones, especialmente en idiomas de bajos recursos.
+- No se documentan la longitud de contexto ni los parámetros activos, lo que dificulta planificar el despliegue con precisión.
+- El acceso al repositorio está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base de Tencent y las obligaciones de atribución.
+- El formato GGUF está pensado para llama.cpp; para servir el modelo a gran escala con vLLM o TGI sería preferible el modelo base en safetensors.
+- La información sobre benchmarks, contexto y datos de entrenamiento es escasa, por lo que se recomienda una evaluación propia antes de usarlo en producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/orcarouter/Hy-MT3-30B-A3B-abliterated-GGUF
 - Modelo base: https://huggingface.co/tencent/Hy-MT3-30B-A3B
-- No se han encontrado en la informacion proporcionada papers, blogs, repositorios de codigo ni demos adicionales.
+- OrcaRouter (sitio principal): https://www.orcarouter.ai/
+- Documentación de OrcaRouter: https://docs.orcarouter.ai/introduction
+- Obtención de API key de OrcaRouter: https://docs.orcarouter.ai/getting-started/get-api-key
+- Modelo relacionado en Ollama: https://ollama.com/orcarouter/Qwen3.8-27B-Uncensored

@@ -2,84 +2,101 @@
 
 ## Resumen
 
-Omni-Edu-Pro-9B-GGUF es un modelo de lenguaje publicado en Hugging Face por el usuario lhpku20010120 bajo licencia Apache 2.0. El nombre sugiere un modelo orientado al ambito educativo ("Edu") con aproximadamente 9.000 millones de parametros, distribuido en formato GGUF, lo que indica que esta pensado para inferencia local mediante llama.cpp y herramientas compatibles (Ollama, LM Studio, etc.). Se trata de un repositorio con cero descargas y cero likes en el momento de la consulta.
+Omni-Edu-Pro-9B es un modelo multimodal de tipo image-text-to-text orientado al ambito educativo, desarrollado por el usuario lhpku20010120. El repositorio que nos ocupa, Omni-Edu-Pro-9B-GGUF, contiene la version cuantizada del modelo base Omni-Edu-Pro-9B para su ejecucion con llama.cpp, lo que permite desplegarlo en hardware de consumo sin necesidad de GPUs de datacenter. El modelo cuenta con 8.953.803.264 parametros (aproximadamente 9B) y procesa tanto texto como imagenes, lo que lo hace adecuado para tareas como resolucion de problemas con capturas de pantalla, analisis de diagramas o material educativo visual.
 
-La model card publicada es practicamente vacia: unicamente contiene la declaracion de licencia Apache 2.0, sin descripcion tecnica, sin datos de arquitectura, sin informacion sobre el entrenamiento ni sobre los datos utilizados. No se indica el modelo base del que deriva, la longitud de contexto soportada, los idiomas cubiertos ni las capacidades declaradas. Tampoco se especifica la pipeline ni los formatos de cuantizacion concretos incluidos en el repositorio.
+La relevancia de esta publicacion radica en la disponibilidad de cuantizaciones GGUF (BF16, Q8_0, Q6_K y Q4_K_M) junto con un proyector multimodal separado (mmproj), lo que simplifica el despliegue local mediante llama-server y clientes compatibles con la API de OpenAI. La licencia Apache 2.0 facilita su uso comercial y su integracion en productos educativos. No obstante, la informacion publicada por el autor es muy limitada: no se detallan la arquitectura interna, los datos de entrenamiento, los idiomas soportados ni resultados de benchmarks, por lo que la evaluacion tecnica debe basarse en las especificaciones deducibles del repositorio.
 
-Dado que no existe documentacion tecnica publicada, esta ficha se limita a recoger los escasos metadatos disponibles y a marcar explicitamente como "no disponible" todos aquellos parametros que el autor no ha hecho publicos. Cualquier evaluacion de rendimiento, calidad o idoneidad para produccion requiere una validacion empirica directa por parte del usuario.
+La ventana de contexto configurada en el ejemplo de ejecucion es de 8192 tokens, y el modelo admite modo de razonamiento (desactivable con `--reasoning off`). El tamano total del repositorio es de 41,4 GB, coherente con la suma de las cuatro cuantizaciones principales mas el proyector multimodal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere ~9B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato GGUF; variantes concretas no especificadas) |
+| Arquitectura | no disponible (modelo multimodal image-text-to-text; transformer presumiblemente, sin confirmar) |
+| Parametros totales | 8.953.803.264 (~9B) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | 8192 tokens (valor usado en el ejemplo de ejecucion de la model card) |
+| Tipos de cuantizacion | BF16 (16,69 GiB), Q8_0 (8,87 GiB), Q6_K (6,85 GiB), Q4_K_M (5,24 GiB) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (llama.cpp); proyector multimodal en GGUF F16 (mmproj) |
+| Proyector multimodal | mmproj-OmniEdu-Pro-9B-F16.gguf (compartido por las cuatro cuantizaciones) |
+| Tamano del repositorio | 41,4 GB |
+| Libreria | llama.cpp |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. El nombre "Omni-Edu-Pro-9B" sugiere un transformer de aproximadamente 9.000 millones de parametros, pero no hay confirmacion en la model card ni en los metadatos del repositorio. Se desconoce si emplea atencion estandar, atencion lineal, arquitectura MoE o alguna variante hibrida.
+No se dispone de informacion publicada sobre la arquitectura interna del modelo base Omni-Edu-Pro-9B. Por el pipeline declarado (image-text-to-text) y la presencia de un proyector multimodal independiente en formato mmproj, se trata de un modelo de lenguaje con capacidad de procesamiento de imagenes que combina un codificador visual con el modelo de texto mediante un adaptador, siguiendo el esquema habitual de llama.cpp para modelos multimodales (similar a LLaVA). El numero de parametros (8,95B) corresponde al modelo de lenguaje; el codificador visual y el proyector se distribuyen aparte en el archivo mmproj.
 
-Tampoco se dispone de datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre posibles innovaciones tecnicas como decodificacion especulativa o modos de razonamiento extendido. Toda esta informacion figura como no disponible.
+Tampoco se han publicado detalles sobre el corpus de entrenamiento (numero de tokens, composicion, proporcion de datos multimodales o educativos), ni sobre el uso de RLHF, DPO u otras tecnicas de alineacion. La model card unicamente documenta el proceso de conversion y cuantizacion con llama.cpp, no el entrenamiento del modelo base. La referencia a un "modo de razonamiento" (flag `--reasoning`) sugiere que el modelo fue entrenado o ajustado para generar cadenas de razonamiento, pero no se especifica la metodologia.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperada por tratarse de un modelo de lenguaje, aunque no verificada ni documentada por el autor.
-- Ambito educativo: el nombre del modelo sugiere un enfoque hacia tareas de aprendizaje y ensenanza, sin que exista documentacion que lo confirme.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generacion de texto conversacional en formato chat (etiqueta `conversational` en los tags).
+- Procesamiento de imagenes y texto conjuntamente (image-text-to-text): analisis de capturas, diagramas, figuras y material visual.
+- Modo de razonamiento activable o desactivable mediante el flag `--reasoning` de llama-server, orientado a tareas que requieren pasos intermedios de razonamiento.
+- Enfoque declarado en el dominio educativo (tag `education`), aunque no se detallan capacidades concretas adicionales.
+- Compatibilidad con endpoints estilo OpenAI (`endpoints_compatible`), lo que permite integrarlo con clientes como Cherry Studio.
+- Soporte multilingue: no disponible (no se declaran idiomas).
+- Tool calling / function calling: no disponible (no documentado).
+- Capacidades de agente y razonamiento multi-paso: no disponible (no documentado).
 
 ## Casos de uso
 
-- Prototipado educativo local: al distribuirse en GGUF, el modelo puede ejecutarse en estaciones de trabajo sin GPU dedicada mediante llama.cpp u Ollama, lo que permite experimentar con asistentes de estudio en entornos con recursos limitados.
-- Evaluacion comparativa interna: util para equipos que quieran medir empiricamente el rendimiento de un modelo de 9B en tareas de preguntas y respuestas sobre material didactico antes de adoptarlo.
-- Despliegue en entornos sin conectividad: el formato GGUF facilita la inferencia totalmente offline, adecuado para aulas o laboratorios con redes restringidas.
-- Generacion de material de refuerzo: potencial uso para producir ejercicios, resumenes o explicaciones a partir de apuntes, siempre con supervision humana dado el riesgo de alucinacion.
-- Base para fine-tuning posterior: la licencia Apache 2.0 permite adaptar el modelo a dominios educativos concretos y redistribuir las versiones derivadas.
-- Experimentacion con cuantizaciones: al ser un repositorio GGUF, sirve como banco de pruebas para comparar variantes de cuantizacion en hardware de consumo, aunque las variantes incluidas no estan documentadas.
+- Tutoria educativa multimodal: el modelo puede recibir la foto de un ejercicio o de un diagrama y generar una explicacion paso a paso, aprovechando su pipeline image-text-to-text y el modo de razonamiento para desglosar el problema.
+- Correccion de tareas con imagenes: un estudiante envia una captura de su solucion manuscrita o de un grafico y el modelo identifica errores y propone correcciones, con un contexto de 8192 tokens suficiente para ejercicios y enunciados extensos.
+- Asistente de estudio local y privado: al ejecutarse con llama.cpp en hardware de consumo (Q4_K_M ocupa 5,24 GiB), permite desplegar un tutor que no envia datos de menores a servicios en la nube, relevante para centros educativos con requisitos de privacidad.
+- Generacion de material didactico: a partir de una imagen de referencia (por ejemplo, un esquema o una tabla), el modelo puede redactar descripciones, preguntas de comprension o resumenes para apuntes y guias.
+- Analisis de documentos escaneados en flujos de digitalizacion: integrado en un pipeline llama.cpp con la API compatible de OpenAI, puede procesar imagenes de paginas y extraer explicaciones o resumenes de su contenido.
+- Prototipado rapido de aplicaciones educativas: gracias a la licencia Apache 2.0 y a las cuantizaciones GGUF, un equipo puede validar una idea de producto (chatbot de refuerzo, corrector de ejercicios) en local antes de invertir en infraestructura, usando llama-server y cualquier cliente compatible con la API de OpenAI.
+- Despliegue en entornos sin GPU dedicada: la cuantizacion Q4_K_M (5,24 GiB) permite ejecucion en CPU con llama.cpp, adecuada para aulas con equipos modestos o para demos offline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de evaluaciones multimodales, ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa para un modelo de ~9B en GGUF, una cuantizacion Q4_K_M suele ocupar en torno a 5-6 GB, Q8_0 alrededor de 9-10 GB y FP16 unos 18 GB, pero estas cifras no estan confirmadas por el autor y dependen de la arquitectura real.
-- GPU recomendadas: no disponible. Para un modelo de este tamano, GPU consumer con 8-12 GB de VRAM (RTX 3060, 4060 Ti, 4070) serian suficientes en cuantizaciones bajas segun la estimacion anterior, sin confirmacion oficial.
-- Compatibilidad con GPU consumer: probable en cuantizaciones de 4-5 bits segun el tamano nominal, no verificado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponible.
+- VRAM/RAM estimada para inferencia (solo pesos del modelo de lenguaje; hay que sumar el proyector mmproj F16):
+  - BF16: ~16,7 GiB.
+  - Q8_0: ~8,9 GiB.
+  - Q6_K: ~6,9 GiB.
+  - Q4_K_M: ~5,2 GiB.
+- El proyector multimodal mmproj-OmniEdu-Pro-9B-F16.gguf anade un consumo adicional no cuantificado en la model card; debe reservarse memoria extra para el.
+- GPU recomendadas: no especificadas por el autor. Por tamano, una RTX 4090 (24 GB) permite BF16 completo; una RTX 3090/4080 (16-24 GB) permite Q8_0 con holgura; GPUs de 8-12 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB) pueden ejecutar Q4_K_M o Q6_K.
+- Cabe en GPU de consumo: si, al menos en cuantizaciones Q4_K_M y Q6_K; Q8_0 en GPUs de 12 GB o mas con margen ajustado.
+- Opciones de despliegue: llama.cpp (llama-server, tal como documenta el autor), clientes compatibles con la API de OpenAI (Cherry Studio citado en la model card). No se documenta soporte de vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles (no publicados).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Omni-Edu-Pro-9B-GGUF | ~9B (segun nombre, no confirmado) | no disponible | Apache 2.0 | GGUF | Sin model card tecnica ni benchmarks |
-| Qwen2.5-7B-Instruct | 7B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Documentacion completa y benchmarks publicados |
-| Llama 3.1 8B Instruct | 8B | 128.000 tokens | Llama 3.1 Community License | safetensors, GGUF | Benchmarks publicados; licencia con restricciones |
-| Mistral 7B Instruct | 7B | 32.000 tokens | Apache 2.0 | safetensors, GGUF | Amplia adopcion y ecosistema maduro |
+No se dispone de datos de rendimiento del modelo que permitan una comparacion rigurosa. A continuacion se comparan unicamente caracteristicas objetivas con alternativas multimodales de tamano similar ampliamente conocidas; los datos de los competidores son de conocimiento general y no provienen de la informacion proporcionada.
 
-La comparativa se ofrece unicamente como referencia de categoria (modelos densos de 7-9B); no existen datos que permitan comparar el rendimiento real de Omni-Edu-Pro-9B con estas alternativas.
+| Modelo | Parametros | Contexto | Licencia | Formato GGUF | Notas |
+|---|---|---|---|---|---|
+| Omni-Edu-Pro-9B | ~9B | 8192 (segun ejemplo) | Apache 2.0 | Si (BF16, Q8_0, Q6_K, Q4_K_M) | Enfoque educativo; sin benchmarks publicados |
+| Qwen2.5-VL-7B | 7B | 32k+ | Apache 2.0 | Si (comunidad) | Multimodal con benchmarks publicados |
+| Llama 3.2 11B Vision | 11B | 128k | Llama 3.2 Community License | Si (comunidad) | Multimodal; licencia con restricciones |
+| Gemma 3 12B | 12B | 128k | Gemma Terms | Si (comunidad) | Multimodal; licencia con restricciones de uso |
+
+La comparacion de rendimiento con estos modelos no es posible con la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay model card, ficha de entrenamiento ni benchmarks, lo que impide evaluar su calidad antes de desplegarlo.
-- Riesgo elevado de alucinacion: sin informacion sobre el dataset de entrenamiento ni sobre alineacion, no puede estimarse la fiabilidad de las respuestas.
-- Sesgos desconocidos: al no documentarse la composicion de los datos, no es posible anticipar sesgos de genero, idioma o dominio.
-- Idiomas no declarados: se desconoce si el modelo rinde adecuadamente en castellano.
-- Contexto desconocido: no puede planificarse su uso en tareas que requieran ventanas largas sin verificacion previa.
-- Repositorio sin traccion: cero descargas y cero likes, sin historial de mantenimiento ni actualizaciones.
-- Licencia: Apache 2.0 permite uso comercial y modificacion, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo y sobre posibles reclamaciones derivadas de su uso.
-- Recomendacion: validar empiricamente el modelo en el caso de uso concreto antes de cualquier despliegue en produccion.
+- Ausencia total de benchmarks: no hay evidencia publicada de calidad en tareas de texto, codigo, matematicas o vision; la evaluacion previa a produccion es imprescindible.
+- Documentacion muy escasa: se desconocen arquitectura exacta, datos de entrenamiento, idiomas soportados y proceso de alineacion, lo que dificulta estimar sesgos y comportamiento fuera de dominio.
+- Riesgo de alucinacion: inherente a los modelos generativos y no cuantificado para este modelo; en contexto educativo, una explicacion incorrecta puede tener impacto directo en el aprendizaje.
+- Idiomas no declarados: no se garantiza un rendimiento adecuado en castellano; conviene validarlo empiricamente antes de usarlo en entornos hispanohablantes.
+- Contexto limitado a 8192 tokens en el ejemplo documentado: insuficiente para documentos muy largos o conversaciones extensas; no se confirma si el modelo soporta ventanas mayores.
+- Modelo de autor individual con muy baja traccion (1 like, ~1475 descargas en el momento de la consulta): sin garantias de mantenimiento, soporte ni actualizaciones.
+- El proyector multimodal no esta cuantizado (F16), lo que incrementa el consumo de memoria respecto a lo que sugiere el tamano del archivo principal.
+- Aunque la licencia Apache 2.0 permite uso comercial, el origen y la procedencia de los datos de entrenamiento del modelo base no estan documentados, lo que traslada al usuario parte del riesgo legal y de cumplimiento.
+- No se documenta soporte de tool calling ni de agentes; no debe asumirse su disponibilidad en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lhpku20010120/Omni-Edu-Pro-9B-GGUF
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Repositorio GGUF: https://huggingface.co/lhpku20010120/Omni-Edu-Pro-9B-GGUF
+- Modelo base: https://huggingface.co/lhpku20010120/Omni-Edu-Pro-9B
+- llama.cpp (repositorio oficial): https://github.com/ggml-org/llama.cpp
+- Perfil del autor: https://huggingface.co/lhpku20010120

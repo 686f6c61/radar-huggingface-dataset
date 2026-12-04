@@ -2,92 +2,94 @@
 
 ## Resumen
 
-Llama-3.2-1B-Instruct-ExecuTorch es una exportación del modelo meta-llama/Llama-3.2-1B-Instruct (revisión `9213176726f5`) al formato ExecuTorch, publicada por el usuario experimentalmachines. No se trata de un modelo nuevo entrenado desde cero, sino de un conjunto de artefactos `.pte` listos para inferencia en dispositivo (on-device) en Android, con backends específicos para CPU (XNNPACK), GPU (Vulkan), NPU de Qualcomm (QNN HTP sobre Snapdragon 8 Elite) y NPU de MediaTek (NeuroPilot sobre Dimensity 9400). El objetivo es permitir ejecutar un modelo de 1.000 millones de parámetros en teléfonos móviles sin conexión a la nube.
+Llama-3.2-1B-Instruct-ExecuTorch es una exportación del modelo meta-llama/Llama-3.2-1B-Instruct (revision 9213176726f5) al formato ExecuTorch, publicada por el usuario experimentalmachines. El objetivo no es ofrecer un modelo nuevo, sino empaquetar los pesos originales de Meta en ficheros .pte listos para inferencia on-device en dispositivos Android, con backends específicos para CPU (XNNPACK), GPU (Vulkan) y NPU (Qualcomm QNN y MediaTek NeuroPilot).
 
-El repositorio ofrece ventanas de contexto fijas por archivo, desde 2.048 hasta 32.768 tokens según backend, con cuantización GPTQ 8da4w (8 bits para pesos, 4 bits para activaciones) en los backends XNNPACK y Vulkan, y esquemas híbridos o a16w8 en los backends NPU. Los tamaños de los artefactos van desde 0,28 GB por fragmento en MediaTek hasta 1,39 GB en Qualcomm QNN, lo que los hace viables en presupuestos de memoria de teléfonos de gama alta.
+El modelo base es un transformer decoder-only de 1.200 millones de parámetros, entrenado por Meta con una ventana de contexto nativa de 128.000 tokens. Esta exportación, sin embargo, fija ventanas de contexto más pequeñas dentro de cada fichero (2k, 4k, 8k, 16k y 32k según backend), porque el runtime de ExecuTorch reserva la totalidad del KV cache en el momento de la carga. El resultado es un paquete de 44,3 GB que contiene múltiples variantes del mismo modelo cuantizado en 8da4w (8 bits para pesos, 4 bits para activaciones) con GPTQ.
 
-Su relevancia actual radica en que facilita el despliegue de LLM en Android con aceleración por NPU, un área donde la fragmentación de runtimes y formatos es un obstáculo importante. Al estar basado en Llama 3.2 1B Instruct, hereda las capacidades conversacionales y multilingües del modelo original, aunque con las limitaciones propias de su tamaño y de la cuantización agresiva.
+La relevancia de esta ficha radica en que permite ejecutar un LLM de Meta completamente offline en un teléfono Android, sin depender de la nube, con ficheros de entre 0,96 GB y 1,39 GB por ventana. Es una pieza útil para quien quiera prototipar asistentes locales, clasificadores de texto o generadores de respuestas en dispositivos móviles con aceleración por NPU.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Llama-3.2-1B-Instruct) |
-| Parámetros totales | 1.000 millones (aproximado, según el modelo base) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | Fija por archivo: 2.048, 4.096, 8.192, 16.384 o 32.768 tokens según backend |
-| Tipos de cuantización | GPTQ 8da4w (XNNPACK, Vulkan); híbrida QNN (Qualcomm); a16w8 (MediaTek NeuroPilot) |
-| Idiomas soportados | no disponible en la información proporcionada |
-| Licencia | llama3.2 |
-| Formato de pesos | `.pte` (ExecuTorch) |
+| Arquitectura | Transformer decoder-only (Llama 3.2) |
+| Parametros totales | 1.200 millones (modelo base) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 2.048, 4.096, 8.192, 16.384 o 32.768 tokens segun fichero; ventana fija por fichero |
+| Tipos de cuantizacion | 8da4w (8 bits pesos, 4 bits activaciones) con GPTQ; a16w4kv8-gptq en las variantes MediaTek |
+| Idiomas soportados | no disponible en la model card (el modelo base Llama 3.2 es multilingue) |
+| Licencia | llama3.2 (Llama 3.2 Community License) |
+| Formato de pesos | .pte (ExecuTorch); no incluye safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Llama-3.2-1B-Instruct, un transformer decoder-only de Meta con aproximadamente 1.000 millones de parámetros, ajustado con instrucciones. Esta publicación no incluye información sobre el entrenamiento original (número de tokens, composición del dataset, uso de RLHF o DPO), por lo que esos datos deben consultarse en la model card del modelo base de Meta.
+La arquitectura subyacente es la de Llama 3.2 1B Instruct: un transformer decoder-only con atención por grupos (GQA), normalización RMSNorm y activación SwiGLU, entrenado por Meta mediante preentrenamiento a gran escala seguido de ajuste supervisado y optimización con preferencias (RLHF/DPO, según la documentación pública de Llama 3.2). Esta exportación no modifica el entrenamiento; solo transforma los pesos a un grafo ExecuTorch.
 
-La innovación técnica de esta exportación reside en el pipeline de compilación a ExecuTorch 1.5.1 y en la cuantización específica por backend. Los artefactos XNNPACK y Vulkan emplean GPTQ con esquema 8da4w: pesos en 8 bits y activaciones en 4 bits, lo que reduce el tamaño a menos de 1 GB en CPU. Los artefactos para Qualcomm QNN usan un esquema híbrido orientado al HTP (Hexagon Tensor Processor) del Snapdragon 8 Elite, y los de MediaTek NeuroPilot emplean a16w8 (activaciones 16 bits, pesos 8 bits) fragmentados en cuatro chunks para el Dimensity 9400. La ventana de contexto está fijada dentro del archivo: el runtime reserva toda la caché KV al cargar, de modo que el usuario debe elegir la ventana más grande que el dispositivo pueda sostener. Cada carpeta incluye un `config.json` con el campo `fits_phone_budget`, que estima la viabilidad frente a un presupuesto de 5 GB.
+La innovación técnica de esta publicación está en el pipeline de exportación y cuantización: los pesos se cuantizan a 8da4w con GPTQ y se compilan para cuatro backends distintos. XNNPACK cubre CPU arm64 con ficheros de 0,96-0,98 GB; Vulkan cubre GPU con 1,20-1,27 GB; Qualcomm QNN HTP apunta al Snapdragon 8 Elite (SM8750) con 1,36-1,39 GB; y MediaTek NeuroPilot apunta a Dimensity 9300 (MT6989) y Dimensity 9400 (MT6991) con ficheros fragmentados en chunks de 0,12-0,26 GB. Cada carpeta incluye un config.json con una estimación fits_phone_budget contra un presupuesto de 5 GB.
 
 ## Capacidades
 
-- Generación de texto conversacional e instruccional, heredada de Llama-3.2-1B-Instruct.
-- Razonamiento básico y respuesta a preguntas en formato chat.
-- Generación de código y tareas sencillas de matemáticas, limitadas por el tamaño de 1B parámetros.
-- Soporte multilingüe heredado del modelo base (no detallado en esta publicación).
-- Inferencia totalmente local y offline en Android, sin dependencia de servidores.
-- Ejecución acelerada por GPU (Vulkan) y NPU (Qualcomm QNN, MediaTek NeuroPilot) además de CPU (XNNPACK).
-- Integración con la aplicación Android openweights y con cualquier runtime ExecuTorch 1.5.1.
-- No se documenta soporte explícito de tool calling, function calling ni modo thinking en esta publicación.
+- Generación de texto conversacional e instructivo, heredada de Llama-3.2-1B-Instruct.
+- Razonamiento básico y respuesta a preguntas sobre contexto corto o medio.
+- Generación de código sencillo y explicaciones técnicas, limitada por el tamaño del modelo.
+- Seguimiento de instrucciones y formato de chat (system/user/assistant) del modelo base.
+- Comprensión multilingüe limitada, sujeta a las capacidades del modelo base; la model card no detalla idiomas.
+- Inferencia completamente offline en Android, sin llamadas a red.
+- Aceleración por hardware específico: CPU, GPU y NPU según el fichero elegido.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en esta exportación.
 
 ## Casos de uso
 
-- Asistentes conversacionales offline en Android: el modelo puede gestionar diálogos multi-turno dentro de la ventana fijada (hasta 32.768 tokens en XNNPACK y Vulkan), sin enviar datos a la nube, lo que resulta adecuado para aplicaciones de privacidad estricta.
-- Autocompletado y redacción en teclados móviles: con artefactos de menos de 1 GB en CPU, se puede integrar en un IME para sugerencias contextuales en tiempo real sin coste de servidor.
-- Resumen de notas y mensajes locales: la ventana de 8k o 16k permite procesar conversaciones o documentos cortos directamente en el dispositivo.
-- Clasificación y extracción de información en aplicaciones de campo: útil en entornos sin conectividad (logística, inspección, salud rural) donde se requiere procesar texto localmente.
-- Prototipado de aplicaciones LLM en Android: sirve como referencia para desarrolladores que quieran evaluar ExecuTorch con backends CPU, GPU y NPU antes de invertir en modelos mayores.
-- Demostraciones de aceleración por NPU: los artefactos QNN y NeuroPilot permiten medir el rendimiento de Snapdragon 8 Elite y Dimensity 9400 en cargas de decodificación autoregresiva.
-- Filtrado y moderación de contenido en el dispositivo: un modelo de 1B puede actuar como primera capa de clasificación de texto sensible antes de recurrir a un modelo mayor en servidor.
+- Asistente de texto offline en Android: integrado en la app openweights o en cualquier runtime ExecuTorch 1.5.1, permite responder consultas y redactar textos sin conexión, usando la variante XNNPACK de 2k o 4k para minimizar el consumo de memoria.
+- Clasificación y etiquetado de textos en el dispositivo: con una ventana de 2k tokens y 0,96 GB, se puede ejecutar en segundo plano para categorizar correos, notas o mensajes sin enviar datos a servidores externos.
+- Generación de resúmenes de conversaciones cortas: la variante de 8k permite resumir hilos de chat o correos de longitud media manteniendo el contexto completo dentro del fichero.
+- Prototipado de agentes locales simples: el modelo puede encadenar respuestas a partir de plantillas de prompt y contexto recuperado, útil para demos de asistentes personales en ferias o entornos sin red.
+- Pruebas de rendimiento en NPU móvil: los ficheros QNN para Snapdragon 8 Elite y NeuroPilot para Dimensity 9300/9400 permiten medir latencia y throughput de un LLM de 1B en aceleradores móviles, comparando backends.
+- Educación e investigación en inferencia on-device: sirve como referencia reproducible para estudiar el efecto de la cuantización 8da4w y de la ventana de contexto fija sobre la calidad de las respuestas en hardware móvil.
+- Generación de texto en aplicaciones de accesibilidad: respuestas y descripciones breves generadas localmente para usuarios con conectividad limitada o requisitos de privacidad estrictos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo indica que las pruebas de humo (smoke tests) de los artefactos XNNPACK generaron la palabra "Paris" correctamente; los artefactos Vulkan, QNN y MediaTek solo fueron verificados estructuralmente, sin ejecución en runtime NPU real.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta un smoke test textual ("Paris") superado en las variantes XNNPACK; el resto de backends indica "structure checked (no host NPU runtime)", es decir, verificacion estructural sin ejecucion real en NPU.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: entre 0,96 GB (XNNPACK, 2k) y 1,39 GB (QNN SM8750, 16k) para los pesos; la caché KV se reserva completa al cargar y crece con la ventana elegida. El presupuesto de referencia de la model card es de 5 GB.
-- GPU recomendadas: no aplica para GPU de escritorio; el objetivo son GPU integradas en SoC Android vía Vulkan.
-- NPU soportadas: Qualcomm Hexagon HTP en SM8750 (Snapdragon 8 Elite) y MediaTek NeuroPilot en MT6991 (Dimensity 9400).
-- CPU: cualquier arm64 con backend XNNPACK.
-- ¿Cabe en hardware de consumo? Sí, en teléfonos Android de gama alta con al menos 5 GB de memoria disponible; los artefactos XNNPACK de 0,96 GB son los más ligeros.
-- Opciones de despliegue: runtime ExecuTorch 1.5.1, aplicación Android openweights (https://github.com/alpharomercoma/openweights). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son compatibles con el formato `.pte`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/RAM estimada: entre 0,96 GB (XNNPACK, 2k) y 1,39 GB (QNN SM8750, 16k) por fichero; el runtime reserva el KV cache completo al cargar, por lo que la memoria necesaria es fija y conocida de antemano.
+- Presupuesto de referencia: la model card usa un presupuesto de 5 GB por dispositivo (fits_phone_budget) para decidir que ventana cabe.
+- CPU: cualquier arm64 con backend XNNPACK; no requiere GPU.
+- GPU: cualquier arm64 con soporte Vulkan; ficheros de 1,20-1,27 GB.
+- NPU Qualcomm: Snapdragon 8 Elite (SM8750) con backend QNN HTP; ventanas de 2k a 16k.
+- NPU MediaTek: Dimensity 9300 (MT6989) hasta 4k y Dimensity 9400 (MT6991) hasta 16k, con backend NeuroPilot; ficheros fragmentados en chunks.
+- No cabe en GPU de escritorio convencionales mediante este formato: los .pte están pensados para runtime ExecuTorch en Android, no para vLLM, llama.cpp, Ollama ni TGI.
+- Despliegue: runtime ExecuTorch 1.5.1 o la app openweights (github.com/alpharomercoma/openweights); no se documentan latencia ni throughput estimados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / despliegue | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-3.2-1B-Instruct-ExecuTorch | ~1B | 2k–32k (fijo por archivo) | `.pte` (ExecuTorch) | llama3.2 | Hugging Face, 1.043 descargas |
-| meta-llama/Llama-3.2-1B-Instruct | ~1B | 128k (según model card de Meta) | safetensors | llama3.2 | Hugging Face |
-| Gemma 2 2B (Google) | ~2B | 8k | safetensors, GGUF | Gemma Terms | Hugging Face |
-| Qwen2.5-1.5B-Instruct | ~1,5B | 32k | safetensors, GGUF | Apache 2.0 | Hugging Face |
+| Llama-3.2-1B-Instruct-ExecuTorch (esta ficha) | 1,2B | 2k-32k fijo por fichero | .pte, ExecuTorch Android | llama3.2 | Hugging Face, 1.277 descargas |
+| meta-llama/Llama-3.2-1B-Instruct | 1,2B | 128k | safetensors, PyTorch/vLLM | llama3.2 | Hugging Face, oficial de Meta |
+| Gemma 2 2B Instruct | 2,6B | 8k | safetensors, GGUF | Gemma Terms | Hugging Face, Google |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32k | safetensors, GGUF | Apache 2.0 | Hugging Face, Alibaba |
 
-La comparativa se limita a datos públicos de los modelos base; no se dispone de benchmarks comparativos de esta exportación frente a las alternativas. La ventaja diferencial de esta publicación es el formato ExecuTorch con backends NPU para Android, que los modelos anteriores no ofrecen de forma nativa.
+La comparativa es aproximada: esta exportación no compite en contexto ni en formatos estándar, sino en despliegue móvil con NPU. Frente al modelo base, pierde la ventana de 128k y los formatos convencionales, pero gana ejecución offline en Android con aceleración hardware específica. Frente a Qwen2.5-1.5B, la licencia Llama 3.2 impone restricciones adicionales y el ecosistema ExecuTorch es más reducido que GGUF.
 
 ## Limitaciones y advertencias
 
-- Modelo de 1B parámetros: capacidad de razonamiento y conocimiento factual limitada; propenso a errores en tareas complejas.
-- Cuantización agresiva (8da4w, a16w8): puede degradar la calidad respecto al modelo en precisión completa; no se han publicado evaluaciones de calidad tras la cuantización.
-- Ventana de contexto fija por archivo: no se puede ampliar en tiempo de ejecución; hay que elegir el artefacto adecuado antes del despliegue.
-- Los artefactos Vulkan, QNN y MediaTek solo se verificaron estructuralmente, no en ejecución real sobre NPU; el rendimiento y la corrección en dispositivo no están validados por el autor.
-- Idiomas soportados no documentados en esta publicación; deben consultarse en la model card de Meta.
-- Licencia llama3.2: impone restricciones de uso comercial y obligaciones de atribución; revisar los términos de Meta antes de usar en producción.
-- Riesgo de alucinación inherente a los LLM de este tamaño, especialmente en dominios especializados.
-- Sesgos conocidos del modelo base no documentados en esta publicación.
-- El repositorio ocupa 38,7 GB por incluir múltiples variantes y ventanas; la descarga completa no es necesaria si solo se usa un backend.
+- La ventana de contexto es fija por fichero y no se puede ampliar en tiempo de ejecución; elegir una ventana grande consume más memoria desde la carga.
+- El modelo base de 1B tiene capacidad limitada de razonamiento y puede alucinar con facilidad en tareas de conocimiento factual o matemáticas complejas.
+- La cuantización 8da4w con GPTQ introduce degradación adicional respecto a los pesos originales en fp16/bf16.
+- Los ficheros Vulkan, QNN y MediaTek solo han pasado una comprobación estructural; no hay evidencia publicada de ejecución correcta en NPU real.
+- La model card no detalla idiomas soportados ni sesgos conocidos; se heredan los del modelo base Llama 3.2, que no están documentados en esta publicación.
+- La licencia llama3.2 impone condiciones para uso comercial (política de uso aceptable de Meta, obligaciones de atribución y restricciones para entidades con más de 700 millones de usuarios mensuales).
+- El repositorio pesa 44,3 GB por incluir múltiples variantes; descargar solo la carpeta del backend necesario.
+- No es compatible con vLLM, llama.cpp, Ollama ni TGI; requiere ExecuTorch 1.5.1 o la app openweights.
+- No se documenta soporte de tool calling ni de agentes, por lo que no debe asumirse en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/experimentalmachines/Llama-3.2-1B-Instruct-ExecuTorch
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
-- Aplicación Android openweights: https://github.com/alpharomercoma/openweights
-- ExecuTorch (repositorio oficial): no disponible en la información proporcionada
+- App openweights: https://github.com/alpharomercoma/openweights
+- ExecuTorch (documentación oficial): https://github.com/pytorch/executorch
+- No se han encontrado papers, blogs ni demos adicionales en la información disponible.

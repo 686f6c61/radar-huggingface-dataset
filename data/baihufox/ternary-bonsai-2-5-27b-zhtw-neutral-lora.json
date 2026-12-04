@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "baihufox/Ternary-Bonsai-2.5-27B-zhTW-neutral-LoRA",
+  "slug": "baihufox-ternary-bonsai-2-5-27b-zhtw-neutral-lora",
+  "author": "baihufox",
+  "url": "https://huggingface.co/baihufox/Ternary-Bonsai-2.5-27B-zhTW-neutral-LoRA",
+  "created_at": "2026-12-04T16:36:12.000Z",
+  "updated_at": "2026-12-04T16:36:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "llama.cpp",
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "llama.cpp",
+    "lora",
+    "gguf",
+    "qwen3.5",
+    "bonsai",
+    "traditional-chinese",
+    "zh",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "prism-ml/Ternary-Bonsai-2.5-27B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

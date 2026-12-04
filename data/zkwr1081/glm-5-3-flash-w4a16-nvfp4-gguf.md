@@ -2,49 +2,56 @@
 
 ## Resumen
 
-GLM-5.3-Flash-W4A16-NVFP4-GGUF es una conversión al formato GGUF del modelo axiomofmind/GLM-5.3-Flash-W4A16-NVFP4, que a su vez deriva de zai-org/GLM-5.3-Flash-BF16. Se trata de un modelo de generación de texto de arquitectura Mixture of Experts (MoE) con 320.759.440.670 parámetros totales, publicado por el usuario zkwr1081 en Hugging Face bajo licencia MIT. El interés principal de esta ficha es que empaqueta los pesos en un único archivo GGUF de 204,1 GB, lo que permite ejecutar el modelo con llama.cpp en lugar de requerir el stack original de safetensors.
+GLM-5.3-Flash-W4A16-NVFP4-GGUF es una conversión al formato GGUF del modelo axiomofmind/GLM-5.3-Flash-W4A16-NVFP4, que a su vez deriva del modelo original zai-org/GLM-5.3-Flash-BF16. Se trata de un modelo de lenguaje de arquitectura MoE (mixture of experts) con aproximadamente 320.759 millones de parámetros totales, publicado por el usuario zkwr1081 en Hugging Face. El interés de esta versión reside en que aplica cuantización NVFP4 (4 bits) a los expertos enrutados del modelo principal, mientras mantiene en BF16 o F32 la atención, los expertos compartidos, los routers, los embeddings, la cabeza de salida y los pesos MTP, lo que reduce el peso del repositorio hasta unos 204,1 GB.
 
-La particularidad técnica de esta conversión es el esquema de cuantización híbrido: los expertos enrutados del modelo principal se almacenan en W4A16 NVFP4 con tamaño de grupo 16, mientras que la atención, los expertos compartidos, los routers, los embeddings, la cabeza de salida, los pesos MTP y el resto de tensores retenidos permanecen en BF16 o F32. Esta mezcla busca reducir el peso de la parte dominante del modelo (los expertos) sin degradar los componentes sensibles a la precisión.
+El modelo base emplea el formato W4A16 con NVFP4 y tamaño de grupo 16 para los expertos enrutados, una combinación pensada para preservar la calidad en un MoE de gran tamaño reduciendo el coste de memoria. La ficha del autor es deliberadamente escueta: remite a la model card oficial del modelo original para detalles de arquitectura, uso y limitaciones, y no publica datos de entrenamiento, benchmarks ni instrucciones de despliegue detalladas.
 
-El modelo solo declara soporte para inglés y chino, y su model card remite a la ficha oficial del modelo base para los detalles de arquitectura, uso y limitaciones. No se han publicado resultados de benchmarks ni datos de entrenamiento en la información disponible, por lo que esta ficha se limita a lo que el autor documenta explícitamente.
+La relevancia actual de esta ficha es práctica: permite ejecutar un modelo de más de 320.000 millones de parámetros en un único archivo GGUF de 204 GB, siempre que se disponga de un build de llama.cpp con soporte para GLM5Next y NVFP4 GGUF, y de hardware con memoria suficiente. La licencia MIT declarada facilita su uso comercial, aunque conviene verificar la cadena de licencias del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE); variante identificada como GLM5Next en los tags y en el requisito de llama.cpp |
+| Arquitectura | MoE (mixture of experts), familia GLM5Next |
 | Parametros totales | 320.759.440.670 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W4A16 NVFP4 (group size 16) en expertos enrutados; BF16/F32 en atención, expertos compartidos, routers, embeddings, cabeza de salida y pesos MTP |
+| Tipos de cuantizacion | NVFP4 W4A16 (grupo 16) en expertos enrutados; BF16/F32 en atención, expertos compartidos, routers, embeddings, cabeza de salida y MTP |
 | Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | GGUF (un único archivo: `GLM-5.3-Flash-W4A16-NVFP4-BF16attn-MTP.gguf`, 204,1 GB) |
+| Formato de pesos | GGUF (archivo único `GLM-5.3-Flash-W4A16-NVFP4-BF16attn-MTP.gguf`) |
+| Tamano del repositorio | 204,1 GB |
+| Pipeline | text-generation |
+| Modelo base | axiomofmind/GLM-5.3-Flash-W4A16-NVFP4 |
+| Modelo original | zai-org/GLM-5.3-Flash-BF16 |
+| Descargas | 382 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible confirma que el modelo es un Mixture of Experts (MoE) con más de 320.000 millones de parámetros totales, etiquetado internamente como GLM5Next. La conversión GGUF conserva los pesos MTP (multi-token prediction), lo que sugiere que el modelo base incorpora decodificación especulativa mediante cabezas de predicción multi-token. Sin embargo, no se documentan en la información proporcionada el número de parámetros activos por token, la distribución de expertos, la longitud de contexto nativa ni los detalles de la atención.
+La información disponible no detalla la arquitectura interna más allá de su carácter MoE y de la familia GLM5Next. La model card indica que los expertos enrutados del modelo principal están cuantizados en NVFP4 con W4A16 y tamaño de grupo 16, mientras que el resto de tensores (atención, expertos compartidos, routers, embeddings, cabeza de salida y pesos MTP) se conservan en BF16 o F32. Esta estrategia de cuantización mixta es habitual en MoE de gran tamaño: se comprime la parte que domina el número de parámetros (los expertos) y se preserva en mayor precisión la parte sensible a la calidad (atención, routers y capas de salida).
 
-Respecto al entrenamiento, la model card no incluye ningún dato: no se especifican el número de tokens, la composición del corpus, ni si hubo fases de RLHF, DPO u otro ajuste por preferencias. La única información sobre el proceso de producción es el esquema de cuantización aplicado por axiomofmind (W4A16 NVFP4 con group size 16 sobre los expertos enrutados), que se ha preservado en la conversión a GGUF. Para los detalles de arquitectura y entrenamiento, el autor remite explícitamente a la ficha oficial de zai-org/GLM-5.3-Flash-BF16.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, si hubo RLHF, DPO u otras fases de alineamiento, ni sobre innovaciones técnicas específicas del modelo original. La model card remite explícitamente a la documentación oficial de zai-org/GLM-5.3-Flash-BF16 para esos detalles. Tampoco se documenta el número de parámetros activos por token, dato clave en un MoE para estimar coste de inferencia.
 
 ## Capacidades
 
-- Generación de texto conversacional: el pipeline declarado es `text-generation` y el tag `conversational` está presente.
-- Razonamiento y conocimiento general: el modelo base pertenece a la familia GLM, orientada a tareas de lenguaje general, aunque no se detallan capacidades específicas en la información disponible.
-- Predicción multi-token (MTP): los pesos MTP se conservan en el GGUF, lo que habilita decodificación especulativa en implementaciones que lo soporten.
-- Capacidades multilingües: limitadas a inglés y chino según los metadatos del modelo.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Visión, audio u otras modalidades: no disponible; el modelo se declara exclusivamente de texto.
+- Generación de texto conversacional en inglés y chino, según los idiomas declarados en la model card.
+- Razonamiento y generación de contenido de propósito general, heredados del modelo base GLM-5.3-Flash.
+- Pesos MTP (multi-token prediction) incluidos en el GGUF, lo que puede habilitar decodificación especulativa si el runtime lo soporta.
+- Compatibilidad con endpoints declarada en las etiquetas del repositorio (`endpoints_compatible`).
+- Soporte de tool calling, function calling y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multimodales (visión, audio): no disponible en la información proporcionada.
+- Modo thinking explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local de un MoE de gran escala con llama.cpp: el formato GGUF y el requisito de una build con soporte GLM5Next y NVFP4 permiten ejecutar el modelo fuera del stack de safetensors, útil para entornos con control total de la infraestructura.
-- Investigación sobre cuantización NVFP4: al mantener atención y routers en BF16/F32 mientras los expertos van en NVFP4, sirve como caso de estudio para medir el impacto de cuantizar solo los expertos enrutados en la calidad de salida.
-- Experimentación con decodificación especulativa: la conservación de los pesos MTP permite probar técnicas de predicción multi-token sobre un modelo de 320.000 millones de parámetros.
-- Procesamiento de texto en inglés y chino: adecuado para tareas de generación y conversación en esos dos idiomas, que son los únicos declarados.
-- Evaluación comparativa de conversiones GGUF: al ser una conversión de un modelo cuantizado previamente con NVIDIA ModelOpt (tag `modelopt`), permite comparar el comportamiento del formato GGUF frente al original en safetensors.
-- Reproducción de pipelines de conversión: el repositorio documenta el esquema exacto de cuantización por componente, lo que facilita replicar el proceso sobre otros modelos de la familia GLM.
+- Despliegue local de un modelo de gran escala: el archivo GGUF único de 204,1 GB permite servir el modelo con llama.cpp en una máquina con memoria suficiente, sin necesidad de gestionar múltiples shards de safetensors.
+- Inferencia en clústeres con GPU de gran memoria: la cuantización NVFP4 de los expertos reduce el peso frente a una versión BF16, lo que facilita distribuir el modelo entre varias GPU de 80 GB (A100/H100) o una sola GPU de 141 GB (H200) si el runtime lo permite.
+- Generación de texto en inglés y chino: adecuado para aplicaciones bilingües de redacción, resumen o traducción asistida entre ambos idiomas, que son los declarados.
+- Experimentación e investigación: útil para estudiar el impacto de la cuantización NVFP4 W4A16 en un MoE de más de 320.000 millones de parámetros comparándolo con el modelo base en BF16.
+- Fine-tuning y adaptación posteriores: no recomendado directamente sobre el GGUF; para ajuste fino conviene partir del modelo base axiomofmind/GLM-5.3-Flash-W4A16-NVFP4 o del original en BF16.
+- Pruebas de decodificación especulativa: los pesos MTP incluidos permiten evaluar técnicas de multi-token prediction en runtimes que las soporten, midiendo la ganancia de throughput.
+- Integración en pipelines de CI/CD para evaluación de modelos: el formato GGUF y la licencia MIT facilitan automatizar pruebas de calidad y latencia en entornos controlados.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +59,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF pesa 204,1 GB, por lo que se necesita al menos esa cantidad de memoria sumando VRAM y RAM del sistema; con overhead de contexto y caché KV, conviene prever un margen adicional.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, el modelo excede la capacidad de cualquier GPU consumer individual y requiere configuraciones multi-GPU o offloading a RAM.
-- Cabe en consumer GPU: no. Un archivo de 204,1 GB no entra en GPUs consumer (RTX 4090 con 24 GB, por ejemplo); sería necesario repartir entre varias GPU y memoria del sistema.
-- Opciones de despliegue: llama.cpp exclusivamente, y solo con una build que incluya soporte para GLM5Next y GGUF NVFP4. No se documenta compatibilidad con vLLM, TGI, Ollama u otros motores.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el archivo pesa 204,1 GB, por lo que la inferencia requiere al menos esa cantidad de memoria combinada (VRAM y RAM) más el espacio para el contexto y el estado del runtime. No se dispone de cifras oficiales de VRAM pico.
+- GPU recomendadas: para mantener el modelo íntegramente en VRAM hacen falta configuraciones de varios aceleradores de 80 GB (A100, H100) o GPU de mayor capacidad como H200 (141 GB) o B200; una sola GPU consumer no es suficiente.
+- GPU consumer: no cabe en ninguna GPU consumer actual (RTX 4090 con 24 GB, RTX 5090 con 32 GB) sin offloading masivo a RAM del sistema, lo que degradaría gravemente la latencia.
+- Opciones de despliegue: llama.cpp con un build que incluya soporte GLM5Next y NVFP4 GGUF, requisito explícito de la model card. Otros runtimes (vLLM, TGI, Ollama) no están confirmados para este formato y arquitectura en la información disponible.
+- Latencia y throughput: no disponibles. El rendimiento dependerá del número de parámetros activos, del reparto entre GPU y CPU y del soporte de NVFP4 en el hardware utilizado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros totales | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| zkwr1081/GLM-5.3-Flash-W4A16-NVFP4-GGUF (este) | 320.759.440.670 | no disponible | GGUF (NVFP4 + BF16/F32) | MIT | Conversión GGUF para llama.cpp |
-| axiomofmind/GLM-5.3-Flash-W4A16-NVFP4 | no disponible | no disponible | safetensors (W4A16 NVFP4) | no disponible | Modelo base directo de esta conversión |
-| zai-org/GLM-5.3-Flash-BF16 | no disponible | no disponible | BF16 | MIT (según enlace de licencia) | Modelo original de la familia |
+| GLM-5.3-Flash-W4A16-NVFP4-GGUF (este) | 320,8 B | no disponible | GGUF (NVFP4/BF16 mixto) | MIT | Hugging Face, 382 descargas |
+| axiomofmind/GLM-5.3-Flash-W4A16-NVFP4 | 320,8 B (mismo modelo base) | no disponible | safetensors cuantizado | no disponible | Hugging Face |
+| zai-org/GLM-5.3-Flash-BF16 | no disponible | no disponible | safetensors BF16 | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de datos de rendimiento ni de especificaciones de contexto para establecer una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados: solo inglés y chino; no se declara soporte de castellano ni de otras lenguas.
-- Sin datos de evaluación: no hay benchmarks publicados, por lo que no es posible estimar la degradación introducida por la cuantización NVFP4 frente al modelo BF16 original.
-- Requisito de build específica: solo funciona con una compilación de llama.cpp que soporte GLM5Next y GGUF NVFP4; las builds estándar no cargarán el archivo.
-- Tamaño prohibitivo: 204,1 GB de pesos implican infraestructura multi-GPU o configuraciones con mucha memoria del sistema; no es desplegable en hardware consumer.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; se remite a la ficha del modelo base.
-- Licencia: MIT, lo que permite uso comercial, pero conviene verificar la licencia del modelo original zai-org/GLM-5.3-Flash-BF16, ya que la model card enlaza a su archivo LICENSE como referencia.
-- Repositorio sin actividad: 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria de la conversión.
-- Modelo con fecha futura: los metadatos indican creación el 2026-11-28, lo que conviene tener en cuenta al evaluar su madurez y soporte.
+- La model card es mínima y remite a la documentación del modelo original; no se detallan sesgos conocidos, riesgos de alucinación ni limitaciones específicas de esta conversión.
+- Idiomas limitados a inglés y chino según la model card; el rendimiento en castellano no está documentado y probablemente sea inferior.
+- La cuantización NVFP4 de los expertos puede introducir pérdida de calidad frente al modelo en BF16; no se publican evaluaciones que cuantifiquen esa degradación.
+- Requiere un build específico de llama.cpp con soporte GLM5Next y NVFP4 GGUF; otros runtimes pueden no cargar el archivo.
+- El tamaño de 204,1 GB exige planificar almacenamiento y memoria antes de la descarga; no es apto para hardware de consumo.
+- La licencia declarada es MIT, pero conviene verificar la licencia del modelo original zai-org/GLM-5.3-Flash-BF16 antes de un uso comercial, ya que la cadena de licencias puede imponer condiciones adicionales.
+- No se documentan parámetros activos, longitud de contexto ni datos de entrenamiento, lo que dificulta estimar coste de inferencia y idoneidad para tareas de contexto largo.
+- El repositorio tiene 0 likes y 382 descargas, por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
-- [Hugging Face: zkwr1081/GLM-5.3-Flash-W4A16-NVFP4-GGUF](https://huggingface.co/zkwr1081/GLM-5.3-Flash-W4A16-NVFP4-GGUF)
-- [Modelo base de la conversión: axiomofmind/GLM-5.3-Flash-W4A16-NVFP4](https://huggingface.co/axiomofmind/GLM-5.3-Flash-W4A16-NVFP4)
-- [Modelo original: zai-org/GLM-5.3-Flash-BF16](https://huggingface.co/zai-org/GLM-5.3-Flash-BF16)
-- [Licencia MIT del modelo original](https://huggingface.co/zai-org/GLM-5.3-Flash-BF16/blob/main/LICENSE)
+- Repositorio Hugging Face: https://huggingface.co/zkwr1081/GLM-5.3-Flash-W4A16-NVFP4-GGUF
+- Modelo base cuantizado: https://huggingface.co/axiomofmind/GLM-5.3-Flash-W4A16-NVFP4
+- Modelo original en BF16: https://huggingface.co/zai-org/GLM-5.3-Flash-BF16
+- Licencia del modelo original: https://huggingface.co/zai-org/GLM-5.3-Flash-BF16/blob/main/LICENSE

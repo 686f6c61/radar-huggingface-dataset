@@ -2,94 +2,95 @@
 
 ## Resumen
 
-Tenet-16K-Nano-Lab-v1 es un checkpoint de referencia del proyecto Tenet Lab (originalmente Small Model Lab, CLI `sml`), un trabajo de investigacion aplicada sobre modelos de lenguaje pequenos orientado al razonamiento de incidentes en pipelines de datos. El autor, mr-andrey-isachenko, lo publica como artefacto reproducible de su pipeline de ocho sprints, que cubre desde el preentrenamiento de un decoder compatible con Llama/Qwen hasta la cirugia de subespacios en pesos y el RL con recompensas verificables. La relevancia del checkpoint es metodologica: sirve para validar de forma reproducible las tecnicas Lancet (cirugia de subespacios biproyectada) y Tenet (RL seguro en subespacios), no como modelo de produccion generalista.
+Tenet-16K-Nano-Lab-v1 es un checkpoint de referencia publicado por un laboratorio de investigación independiente (mr-andrey-isachenko) dentro del proyecto Tenet Lab, antes Small Model Lab. Se presenta como un modelo de lenguaje pequeño orientado a razonamiento sobre incidentes en pipelines de datos, con énfasis en tool use, generación de SQL sobre DuckDB y resistencia a rechazos falsos y a texto de relleno. El autor lo describe como el checkpoint mini de referencia del proyecto, pensado para pruebas de humo reproducibles y compatibilidad con transformers.
 
-El modelo se declara como un fine-tuning de Qwen/Qwen2.5-3B-Instruct, con arquitectura decoder transformer compatible con Llama/Qwen (RMSNorm, RoPE, GQA, SwiGLU, KV-cache). El repositorio incluye ademas `lancet_basis.safetensors` y `lancet_recipe.json`, que documentan las direcciones de rechazo y "slop" ablacionadas y la receta de proyeccion aplicada sobre `self_attn.o_proj` y `mlp.down_proj`.
+El modelo se apoya en la familia Tenet, que incluye variantes de 3B (Qwen2.5-3B-Instruct), 8B (Llama-3.1-8B-Instruct) y 12B (Mistral-Nemo-Instruct-2407). Este checkpoint concreto se etiqueta con esos tres modelos base y con la arquitectura llama, aunque la información disponible no aclara de forma inequívoca qué pesos base subyacen al artefacto publicado. El repositorio incluye config.json, tokenizer_config.json, model.safetensors, lancet_basis.safetensors y lancet_recipe.json.
 
-El contexto nominal es de 16K tokens (segun el nombre del checkpoint), el entrenamiento se centra en ingles y la licencia es Apache-2.0. El dato de parametros totales en safetensors (16.384) es inconsistente con el modelo base de 3B y debe interpretarse como metadato del checkpoint nano de referencia, no como el tamano real del modelo.
+La relevancia del proyecto reside en su metodología: cirugía de subespacios en pesos (Lancet), RL con recompensas verificables y GRPO sobre entornos multi-turno con herramientas, y evaluación de degradación en FP8 e INT4. Es un trabajo de investigación aplicada más que un modelo de propósito general, y debe evaluarse con esa expectativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder transformer compatible con Llama/Qwen (RMSNorm, RoPE, GQA, SwiGLU, KV-cache) |
-| Parametros totales | 16.384 segun safetensors del repo (inconsistente con el base de 3B; ver advertencias) |
+| Arquitectura | Decoder transformer compatible con Llama/Qwen (RMSNorm, RoPE, GQA, SwiGLU, KV-cache); tag de librería llama |
+| Parametros totales | 16.384 según safetensors (dato del repositorio); la model card no declara el tamaño del checkpoint mini |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 16K tokens (segun nombre del checkpoint; no confirmado en la model card) |
-| Tipos de cuantizacion | FP8 (E4M3) e INT4 AWQ evaluados en el pipeline; safetensors en el repo |
+| Longitud de contexto | 16K según el nombre del modelo; no confirmado en la model card |
+| Tipos de cuantizacion | FP8 e INT4 AWQ mencionados en la investigación; se anuncia una escalera CKA-GGUF |
 | Idiomas soportados | en |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers); GGUF anunciado en la escalera de cuantización |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint deriva de Qwen/Qwen2.5-3B-Instruct, un decoder transformer denso con RMSNorm, RoPE, atencion con query grouping (GQA) y FFN SwiGLU. Sobre esa base, el pipeline del autor aplica una cirugia de subespacios denominada Lancet: biproyeccion de Gram-Schmidt modificada de las direcciones de rechazo y de "slop" contra un ancla de razonamiento en float32, proyeccion conjunta desde `self_attn.o_proj` y `mlp.down_proj` con reescalado por fila de la norma L2, y seleccion de capas mediante el ratio senal-colateral (SCR). El objetivo declarado es eliminar rechazos falsos y respuestas degeneradas sin dano colateral en capacidad de razonamiento.
+La arquitectura es un decoder transformer moderno con RMSNorm, RoPE, atención con query grouping (GQA), SwiGLU, enmascaramiento causal intra-documento y KV-cache, con kernels propios en Triton para RMSNorm fusionado, SwiGLU y entropía cruzada por chunks. El proyecto reporta un preentrenamiento sobre FineWeb-Edu con 4.0B tokens, tokenizador BPE de 32k y una rama de cooldown Chinchilla-optimal de 1.5B tokens, validado contra los logits de GPT-2 124M con error inferior a 1e-4.
 
-Sobre los pesos editados se aplica Tenet, un RL con GRPO y rubrica multiplicativa con compuerta (`R_total = R_outcome · R_evidence · R_process`), en el que los adaptadores LoRA se fusionan solo a traves de la proyeccion ortogonal `I - U U^T` con preservacion de norma por fila, de modo que las actualizaciones de RL no vuelven a filtrarse en el subespacio ablacionado. El entorno de entrenamiento es multi-turno (`StatefulToolEnv`, compatible con `verifiers`) construido sobre dbt Core, DuckDB y sqlglot, con inyeccion de fallos contrafactuales multilla semilla (`product_bug`, `data_pipeline_artifact`, `mix_shift` y confundidores). El pipeline incluye ademas validacion de supervivencia a cuantizacion FP8 con la puerta de crest-factor por fila inferior a 25.0, y composicion de adaptadores con TIES y Gram-Schmidt (sprints 7 y 8). No se detalla en la informacion disponible el volumen de tokens de entrenamiento del fine-tuning ni la composicion exacta del dataset.
+El entrenamiento posterior combina destilación por rechazo con un profesor de 30B+ a través de una pasarela endurecida, SFT con LoRA y RL multi-turno con GRPO sobre un entorno con estado compatible con verifiers, construido sobre dbt Core, DuckDB y sqlglot, con inyección de fallos contrafactuales (product_bug, data_pipeline_artifact, mix_shift) y una rúbrica multiplicativa con puertas (resultado, evidencia y proceso). La innovación central es la cirugía Lancet: biproyección de Gram-Schmidt de direcciones de rechazo y relleno contra un ancla de razonamiento, proyección conjunta en o_proj y down_proj con reescalado por norma L2 por fila, y selección de capas por relación señal-colateral (SCR). Los adaptadores LoRA se fusionan solo a través de la proyección ortogonal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles sobre la base instruct de Qwen2.5-3B.
-- Razonamiento sobre incidentes de pipelines de datos: diagnostico de fallos de tipo `product_bug`, `data_pipeline_artifact` y `mix_shift` con confundidores.
-- Tool calling y uso de herramientas de datos en entorno multi-turno (dbt, DuckDB, sqlglot) mediante `StatefulToolEnv`.
-- Generacion y validacion de SQL sobre DuckDB como parte del razonamiento de incidentes.
-- Razonamiento multi-paso con recompensas verificables (GRPO) y rubrica con compuerta de evidencia y proceso.
-- Reduccion de rechazos falsos y de respuestas degeneradas ("slop") mediante cirugia de subespacios y RL seguro en subespacios.
-- Compatibilidad con `transformers` y con Text Generation Inference (`text-generation-inference`, `endpoints_compatible`).
-- Soporte de cuantizacion FP8 (E4M3) e INT4 AWQ documentado en el pipeline (no implica que el checkpoint publicado incluya pesos cuantizados).
+- Generación de texto conversacional en inglés.
+- Razonamiento sobre incidentes de pipelines de datos y diagnóstico de fallos.
+- Tool use y function calling en entornos multi-turno con herramientas aisladas.
+- Generación y depuración de SQL sobre DuckDB.
+- Razonamiento multi-paso con recompensas verificables durante el entrenamiento.
+- Resistencia entrenada a rechazos falsos y a texto de relleno (unslop).
+- Compatibilidad con text-generation-inference y endpoints compatibles.
+- Capacidades multimodales, de audio o de visión: no disponibles.
 
 ## Casos de uso
 
-- Diagnostico de incidentes en pipelines de datos: el modelo razona sobre fallos inyectados en un entorno dbt + DuckDB y produce una hipotesis de causa raiz con evidencia, aprovechando el entrenamiento GRPO con rubrica de evidencia.
-- Asistente de operaciones de datos con tool calling: consulta catalogos y ejecuta SQL via sqlglot y DuckDB en conversaciones multi-turno, adecuado por el entorno `StatefulToolEnv` con el que fue entrenado.
-- Smoke-testing reproducible de tecnicas de cirugia de subespacios: el checkpoint nano sirve para validar `lancet_basis.safetensors` y `lancet_recipe.json` antes de aplicar la receta a los modelos de 3B, 8B y 12B de la familia Tenet.
-- Validacion de supervivencia a cuantizacion FP8: util para comprobar la puerta de crest-factor por fila (< 25.0) y la re-filtracion de subespacios tras cuantizacion E4M3 en un proveedor de inferencia.
-- Investigacion en reduccion de rechazos falsos: permite medir el efecto de la ablacion de direcciones de rechazo sobre la tasa de rechazo sin degradar razonamiento, con el ratio SCR como metrica de seleccion de capas.
-- Composicion de adaptadores en investigacion: base para experimentos de merge con TIES y Gram-Schmidt de adaptadores GRPO independientes (SQL y unslop) con preservacion de norma por fila.
-- Evaluacion de latencia y coste en serving: al ser compatible con vLLM y TGI, sirve para medir TTFT, TPOT y coste por cada 1.000 incidentes en la frontera de Pareto del pipeline.
+- Diagnóstico de incidentes en pipelines de datos: el modelo está entrenado sobre un entorno con fallos inyectados y confounders, por lo que puede razonar sobre causas probables y proponer evidencia verificable.
+- Generación de consultas SQL sobre DuckDB: útil para construir consultas de validación y comprobaciones de integridad en flujos analíticos.
+- Agentes de operaciones con tool calling: puede encadenar llamadas a herramientas en varios turnos para inspeccionar estado y confirmar hipótesis.
+- Automatización de triaje en alertas: con contexto de 16K puede recibir logs y trazas extensas y resumir el incidente con pasos de resolución.
+- Pruebas de humo y validación de pipelines de despliegue: el checkpoint está publicado como referencia reproducible para verificar compatibilidad con transformers y vLLM.
+- Investigación en cirugía de pesos y cuantización: sirve como banco de pruebas para estudiar degradación en FP8 e INT4 y para reproducir experimentos de Lancet y GRPO.
+- Asistente interno de documentación técnica en inglés: adecuado para equipos que trabajan en ese idioma y necesitan respuestas concisas sin rechazos innecesarios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card reporta unicamente metricas internas de validacion del pipeline: diferencias maximas absolutas de `7.45e-9` en cirugia por shards en streaming, `0.0` en merge en streaming y un crest-factor maximo por fila de `1.1926` en el sprint 9. No hay datos de MMLU, HumanEval, GSM8K ni de tareas de razonamiento de incidentes.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona evaluaciones con OpenEvals sobre 3.566 prompts en vLLM y una batería de hipótesis H1-H13 verificadas, pero no se aportan cifras numéricas de MMLU, HumanEval, GSM8K ni de las pruebas OpenEvals en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma fiable, dado que el recuento de parametros del repo (16.384) no coincide con el modelo base de 3B. Para un modelo de 3B en FP16 se requieren aproximadamente 6-7 GB de VRAM; en INT4 AWQ, alrededor de 2-3 GB.
-- GPU recomendadas: no especificadas por el autor. Para el base de 3B, una RTX 4090 o A100 cubren la inferencia con holgura; para experimentos de cirugia y merge en float32 se recomienda A100 o H100 por memoria.
-- Cabe en GPU de consumo: si, asumiendo el base de 3B en cuantizacion INT4 o FP8 en GPUs con 8 GB o mas; no confirmado para el checkpoint nano por la inconsistencia de parametros.
-- Opciones de despliegue: `transformers`, Text Generation Inference (declarado en los tags) y vLLM (usado en el sprint 4 del pipeline). No se mencionan llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles. El pipeline declara medir TTFT, TPOT, req/s y coste por cada 1.000 incidentes, pero no publica cifras en la informacion disponible.
+- VRAM estimada: no disponible con precisión; el dato de safetensors (16.384) no permite inferir el tamaño real del checkpoint. Si el modelo subyacente fuese de 3B, cabría en 8 GB en FP16 y en torno a 2-3 GB en INT4; si fuese de 8B, requeriría unos 16 GB en FP16.
+- GPU recomendadas: no disponibles; por familia base, A100 o H100 para servicio en FP8, y RTX 4090 para variantes cuantizadas.
+- GPU de consumo: probablemente viable en RTX 4090 y RTX 3090 con cuantización, sujeto a confirmar el tamaño real.
+- Despliegue: transformers, vLLM, text-generation-inference y endpoints compatibles; se anuncia una escalera CKA-GGUF para llama.cpp u Ollama.
+- Latencia y throughput: no disponibles; la model card cita métricas de TTFT, TPOT, req/s y coste por 1k incidentes, pero sin valores publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Tenet-16K-Nano-Lab-v1 | 16.384 segun safetensors (base 3B) | 16K (segun nombre) | Cirugia de subespacios + GRPO para razonamiento de incidentes de datos | Apache-2.0 | Hugging Face |
-| Qwen/Qwen2.5-3B-Instruct | 3B | 32K (Qwen2.5) | Instruct generalista | Apache-2.0 | Hugging Face |
-| meta-llama/Llama-3.1-8B-Instruct | 8B | 128K | Instruct generalista | Llama 3.1 Community License | Hugging Face |
-| mistralai/Mistral-Nemo-Instruct-2407 | 12B | 128K | Instruct generalista | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| Tenet-16K-Nano-Lab-v1 | no confirmado (safetensors: 16.384) | 16K (por nombre) | Razonamiento de incidentes, SQL, tool use | Apache-2.0 |
+| Qwen2.5-3B-Instruct | 3B | 32K | Instrucciones generales, multilingüe | Apache-2.0 |
+| Llama-3.1-8B-Instruct | 8B | 128K | Instrucciones generales, tool use | Llama 3.1 Community |
+| Mistral-Nemo-Instruct-2407 | 12B | 128K | Instrucciones generales, multilingüe | Apache-2.0 |
 
-La comparacion de rendimiento no esta disponible: no hay benchmarks publicados del checkpoint ni del pipeline que permitan situarlo frente a sus bases.
+Los tres modelos base citados son alternativas directas por familia y tamaño. No hay datos de rendimiento comparativo en la información disponible para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El recuento de parametros totales en safetensors (16.384) es incompatible con un modelo derivado de Qwen2.5-3B; el checkpoint parece ser un artefacto nano de referencia y no debe asumirse como un modelo de 3B operativo sin verificacion.
-- El modelo solo declara soporte de ingles; no hay evidencia de capacidades multilingues.
-- El contexto de 16K figura en el nombre del checkpoint pero no se confirma en la model card; verificar en `config.json` antes de usarlo en produccion.
-- Entrenado especificamente para razonamiento de incidentes en pipelines de datos; el rendimiento fuera de ese dominio no esta documentado y probablemente sea inferior al de su base instruct.
-- Riesgo de alucinacion no cuantificado: no se publican tasas de error ni evaluaciones de fidelidad en tareas de diagnostico.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- La licencia Apache-2.0 permite uso comercial, pero la model card no ofrece garantias ni soporte; es un artefacto de investigacion con 0 descargas en el momento de la consulta.
-- La supervivencia a FP8 depende de la puerta de crest-factor por fila (< 25.0); fuera de ese regimen la ablacion de subespacios puede filtrarse de nuevo.
-- El pipeline depende de componentes propios (`sml`, `verifiers`, `StatefulToolEnv`, gateway OpenRouter) que deben reproducirse para reevaluar el modelo.
+- Solo soporta inglés; no se declaran capacidades multilingües.
+- Es un checkpoint de investigación de un laboratorio unipersonal, con 2 likes y 587 descargas en el momento de la consulta; madurez y soporte limitados.
+- El tamaño real del checkpoint no está claro: el recuento de safetensors (16.384) no coincide con ninguno de los modelos base citados, lo que impide planificar recursos con fiabilidad.
+- Riesgo de alucinación inherente a modelos pequeños; la resistencia a rechazos falsos puede aumentar la confianza en respuestas incorrectas.
+- La licencia Apache-2.0 facilita el uso comercial, pero los pesos derivados de Llama-3.1 podrían arrastrar condiciones adicionales si el checkpoint incorpora esos pesos; conviene verificar la procedencia.
+- El contexto de 16K es inferior al de los modelos base de 8B y 12B (128K), lo que limita casos con documentos muy largos.
+- No hay benchmarks publicados que permitan validar las afirmaciones de la model card.
+- Las técnicas de cirugía de subespacios y RL con recompensas verificables pueden introducir sesgos específicos del dominio de incidentes de datos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-16K-Nano-Lab-v1
-- Tenet-3B (base Qwen2.5-3B-Instruct): https://huggingface.co/mr-andrey-isachenko/Tenet-3B-Qwen2.5-Unslop-v1
-- Tenet-8B (base Llama-3.1-8B-Instruct): https://huggingface.co/mr-andrey-isachenko/Tenet-8B-Llama3.1-Unslop-v1
-- Tenet-12B (base Mistral-Nemo-Instruct-2407): https://huggingface.co/mr-andrey-isachenko/Tenet-12B-Nemo-Unslop-v1
-- Repositorio del proyecto: https://github.com/mrAndreyIsachenko/tenet-lab
-- ADR-005 (cirugia biproyectada Lancet): https://github.com/mrAndreyIsachenko/tenet-lab/blob/main/docs/decisions/005-lancet-biprojected-surgery.md
-- Resumen del sprint 1 (hipotesis H1-H13): https://github.com/mrAndreyIsachenko/tenet-lab/blob/main/reports/sprint1/summary.md
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
+- Notebook Colab T4: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
+- Tenet-3B: https://huggingface.co/mr-andrey-isachenko/Tenet-3B-Qwen2.5-Unslop-v1
+- Tenet-8B: https://huggingface.co/mr-andrey-isachenko/Tenet-8B-Llama3.1-Unslop-v1
+- Tenet-12B: https://huggingface.co/mr-andrey-isachenko/Tenet-12B-Nemo-Unslop-v1
+- DOI: https://doi.org/10.5281/zenodo.24705758
+- Modelo base Qwen2.5-3B-Instruct: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- Modelo base Llama-3.1-8B-Instruct: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- Modelo base Mistral-Nemo-Instruct-2407: https://huggingface.co/mistralai/Mistral-Nemo-Instruct-2407

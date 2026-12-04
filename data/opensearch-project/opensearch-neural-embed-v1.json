@@ -54,5 +54,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Home - OpenSearch",
+      "url": "https://opensearch.org/",
+      "snippet": "OpenSearch is a community-driven, Apache 2.0-licensed open source search and analytics suite that makes it easy to ingest, …"
+    },
+    {
+      "title": "OpenSearch (software) - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/OpenSearch_(software)",
+      "snippet": "OpenSearch is a family of software consisting of a search engine (also named OpenSearch), and OpenSearch Dashboards, a data …"
+    },
+    {
+      "title": "Download & Get Started - OpenSearch",
+      "url": "https://opensearch.org/downloads/",
+      "snippet": "Download OpenSearch and deploy our open source search and analytics suite along with tools to support log analytics, …"
+    },
+    {
+      "title": "OpenSearch documentation and user guides",
+      "url": "https://docs.opensearch.org/latest/",
+      "snippet": "Documentation for OpenSearch, the Apache 2.0 search, analytics, and visualization suite with advanced security, alerting, SQL …"
+    },
+    {
+      "title": "Introduction to OpenSearch",
+      "url": "https://docs.opensearch.org/latest/getting-started/intro/",
+      "snippet": "OpenSearch is a distributed search and analytics engine that supports various use cases, from implementing a search box on a …"
+    }
+  ]
 }

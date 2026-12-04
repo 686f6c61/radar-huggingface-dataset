@@ -2,82 +2,93 @@
 
 ## Resumen
 
-Looper es un modelo publicado en Hugging Face por el usuario iamaakar bajo licencia Apache 2.0. La model card asociada es practicamente vacia: unicamente contiene el bloque de metadatos con la licencia, sin descripcion, sin arquitectura declarada, sin especificaciones de entrenamiento ni ejemplos de uso. El repositorio no registra descargas ni likes en el momento de la consulta, lo que sugiere una publicacion reciente o un experimento personal sin difusion.
+looper es un retrofit experimental del backbone de texto de LiquidAI/LFM3-VL-2B convertido en un transformer con bucles (looped transformer) al estilo de Inkling-2-Mini. Lo desarrolla el usuario independiente iamaakar y su objetivo no es entregar un modelo de produccion, sino validar si repetir el paso por el nucleo de la red con pesos compartidos aporta ganancias de razonamiento en matematicas dificiles frente a un ajuste fino convencional con el mismo presupuesto de parametros.
 
-No se dispone de informacion sobre arquitectura, numero de parametros, longitud de contexto, datos de entrenamiento ni idiomas soportados. El pipeline no esta declarado en los metadatos de Hugging Face, por lo que tampoco puede confirmarse la tarea principal (text-generation, text2text, etc.) a partir de la plataforma.
+El modelo parte de los 24 bloques del backbone de LFM3-VL-2B, elimina la torre de vision y el proyector multimodal, y reorganiza la red en prelude (capas 0-5, una pasada), core (capas 6-17, dos pasadas con pesos compartidos) y coda (capas 18-23, una pasada). Sobre esa estructura se anaden modulos de bucle entrenables de 20,8 M de parametros, manteniendo congelado el modelo base. El entrenamiento se hizo sobre 4.123 ejemplos de matematicas dificiles de OpenR1-Math-220k y MATH nivel 4-5.
 
-Dada la ausencia total de documentacion tecnica, esta ficha recoge los pocos datos verificables (identificador, autor, licencia, fechas) y marca explicitamente como "no disponible" cualquier especificacion que no pueda contrastarse. Se recomienda tratar el modelo como no evaluado hasta que el autor publique informacion adicional o se realicen pruebas directas sobre los pesos.
+La relevancia es doble: por un lado documenta con rigor un resultado negativo (la perdida de validacion baja, pero la precision no mejora de forma significativa y la latencia de decodificacion se duplica); por otro, libera el checkpoint en el paso 0 sin entrenar, lo que lo convierte en una base util para reproducir o ampliar el experimento. Los pesos suman 1.749.592.832 parametros en safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer con bucles (looped transformer) sobre backbone LFM3 de 24 capas; prelude/core/coda con pesos compartidos en el core |
+| Parametros totales | 1.749.592.832 |
+| Parametros activos | no aplica (no es MoE); 20.791.296 parametros de bucle entrenables |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Licencia | LFM Open License v1.0 (lfm1.0, heredada del modelo base) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida con componentes de espacio de estados o cualquier otra variante.
+El backbone original de 24 capas se divide en tres tramos: prelude (capas 0-5, ejecutadas una vez), core (capas 6-17, ejecutadas dos veces con pesos compartidos) y coda (capas 18-23, ejecutadas una vez). Los modulos anadidos son tres: lectores entre pasadas (CrossPassReader) sobre los checkpoints de la pasada 0 en las capas 9, 13 y 17; controladores de olvido/ganancia (CrossPassController) de rango 64 sobre las entradas de operador y FFN de cada capa del core; y adaptadores PassAwareLoRALinear de rango 16 en las proyecciones del core para la pasada 1. Todo ello en FP32 y con el modelo base congelado.
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, proporción de codigo o multilingue), sobre si se aplicaron tecnicas de ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Toda esta seccion queda pendiente de informacion del autor.
+El entrenamiento consistio en SFT congelado sobre 4.123 ejemplos de matematicas dificiles (2.976 de open-r1/OpenR1-Math-220k y 1.147 de MATH nivel 4-5 generados por el propio modelo), 8,11 M de tokens de completado validos, una epoca, 302 pasos de optimizador, learning rate 5e-4 con schedule coseno. Se comparo contra un control LoRA de parametros equivalentes (21,1 M en las 24 capas, una sola pasada). No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte para flujos de agentes o razonamiento multi-paso.
-- No se especifican capacidades multilingues.
-- No se indica si dispone de modo de razonamiento (thinking), vision, audio u otras modalidades.
-- La unica capacidad implicita es la derivada del pipeline de Hugging Face, que no esta declarado.
+- Generacion de texto y razonamiento matematico de varios pasos, orientado a problemas de competicion (MATH nivel 4-5, GSM8K).
+- Razonamiento con cadenas largas: el checkpoint se evalua con max_new_tokens=4096 y produce respuestas de ~950 tokens de media.
+- Modelo solo texto: la torre de vision y el proyector multimodal del modelo base han sido eliminados.
+- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step tool use: no disponible.
+- Capacidades multilingues: no disponible; la model card no documenta idiomas.
+- Modo thinking: no disponible como funcionalidad explicita; el modelo genera razonamiento en texto plano.
 
 ## Casos de uso
 
-- Evaluacion experimental controlada: el modelo puede probarse en un entorno aislado para determinar su comportamiento real, dado que no hay documentacion que permita anticiparlo.
-- Investigacion sobre modelos sin model card: util como caso de estudio sobre publicaciones de pesos sin documentacion tecnica y su impacto en la reproducibilidad.
-- Pruebas de integracion en pipelines propios: si el autor publica pesos en un formato conocido (safetensors, GGUF), podria integrarse en flujos internos tras validacion manual.
-- Comparativas internas de calidad: serviria como referencia adicional en baterias de evaluacion propias, siempre que se confirmen tamano y requisitos de hardware.
-- Fines educativos: ejemplo practico de por que una model card completa es necesaria para la adopcion en produccion.
-- Descartado para produccion: sin benchmarks, sin contexto declarado y sin idiomas confirmados, no es recomendable su uso en sistemas en produccion ni en atencion al cliente, generacion de codigo o tareas reguladas.
+- Investigacion sobre looped transformers: el checkpoint permite reproducir el experimento de retrofit y comparar el paso 0 sin entrenar (revision 0c7b774cfec0c61c4433650c8b96978a7fe6698a) con el checkpoint entrenado bajo las mismas condiciones de evaluacion.
+- Baseline para estudios de eficiencia: sirve para medir el coste real de duplicar pasadas por el core (aprox. 2,5 veces menos throughput de decodificacion) frente a alternativas de ajuste fino con el mismo numero de parametros entrenables.
+- Generacion de soluciones matematicas paso a paso en entornos de evaluacion controlados: con 87,1 % en GSM8K (256) y 75,6 % en MATH-500 en el modelo base, es util para construir pipelines de verificacion de razonamiento donde la latencia no es critica.
+- Ajuste fino posterior sobre dominios matematicos especificos: al mantener el backbone congelado y solo 20,8 M de parametros de bucle, el coste de reentrenamiento es bajo y puede adaptarse a otros corpus de problemas con recursos modestos.
+- Docencia y divulgacion: el diseno prelude/core/coda con pesos compartidos es un ejemplo didactico claro de como se implementa un transformer con bucles y de como se evalua su utilidad real.
+- Pruebas de integracion con transformers 5.24.1: el wrapper replica la implementacion nativa de LFM3 y requiere trust_remote_code, por lo que es util para validar flujos de carga de modelos con codigo personalizado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion en Modal A100-40GB, decodificacion greedy, max_new_tokens=4096:
+
+| Modelo | GSM8K (256) | Tokens medios | MATH-500 (500) | Perdida validacion (math dificil) |
+|---|---|---|---|---|
+| Stock LFM3-VL-2B (1 pasada) | 87,1 % | 880 | 75,6 % | 0,3097 |
+| lora-openr1-v1 (control, 1 pasada) | 85,5 % | 974 | 75,6 % | 0,2421 |
+| loop-openr1-v1 (2 pasadas) | 87,1 % | 953 (4,7 % truncados) | no disponible | 0,2473 |
+
+El autor indica que la mejora de perdida de validacion no se traduce en una ganancia de precision significativa frente al modelo stock ni frente al control LoRA, y que el coste es aproximadamente el doble de latencia de decodificacion (unas 2,5 veces menos throughput).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano del modelo, que no se ha declarado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no confirmadas; en caso de publicarse pesos en safetensors podria probarse vLLM o TGI, y en GGUF seria compatible con llama.cpp u Ollama, pero ninguna de estas vias esta verificada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en bfloat16: en torno a 3,5 GB solo para pesos (1,75 B de parametros), mas overhead de activaciones y cache KV; con contexto de 4096 tokens conviene reservar 8-12 GB.
+- GPU recomendadas: A100-40GB (la usada en la evaluacion del autor), H100 para mayor throughput; en consumer, RTX 4090 (24 GB) o RTX 3090 (24 GB) son suficientes para bfloat16.
+- Cabe en GPU de consumo: si, en tarjetas de 12 GB o mas en bfloat16; en 8 GB requeriria cuantizacion, que no esta documentada para este checkpoint.
+- Opciones de despliegue: transformers 5.24.1 con trust_remote_code=True (unica via documentada). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y el codigo personalizado del wrapper complica su integracion en esos motores.
+- Latencia y throughput: el autor reporta aproximadamente 2,5 veces menos throughput de decodificacion que la version de una pasada; no se publican tokens por segundo absolutos.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables sin conocer el tamano, la arquitectura y la tarea del modelo.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| iamaakar/looper | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | GSM8K | MATH-500 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| looper (loop-openr1-v1) | 1,75 B (20,8 M entrenables) | no disponible | 87,1 % | no disponible | LFM Open License v1.0 | Hugging Face, 358 descargas |
+| LiquidAI/LFM3-VL-2B (stock) | ~2 B (con vision) | no disponible | 87,1 % | 75,6 % | LFM Open License v1.0 | Hugging Face, modelo base |
+| lora-openr1-v1 (control del autor) | 1,75 B (21,1 M entrenables) | no disponible | 85,5 % | 75,6 % | no disponible | no disponible como repo independiente |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion, casos de uso previstos, limitaciones declaradas ni advertencias de sesgo.
-- Riesgo de alucinacion desconocido: sin evaluaciones publicadas no puede estimarse la fiabilidad factual del modelo.
-- Idiomas y contexto no confirmados: no puede garantizarse un comportamiento correcto en castellano ni en conversaciones de contexto largo.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no es posible evaluar sesgos de genero, raza, idioma o dominio.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero la licencia no sustituye la falta de garantias tecnicas sobre el comportamiento del modelo.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- No apto para produccion sin evaluacion previa: cualquier integracion deberia ir precedida de pruebas de calidad, seguridad y sesgo sobre los pesos reales.
-- Fecha de creacion futura en los metadatos (2026-11-27): conviene verificar la integridad del repositorio antes de descargar pesos.
+- Resultado negativo documentado: la mejora de cross-entropy en validacion no se traduce en precision superior frente al modelo stock ni frente al control LoRA, con el doble de latencia de decodificacion.
+- El checkpoint es solo texto; se ha eliminado la torre de vision y el proyector multimodal del modelo base, por lo que no puede procesar imagenes.
+- Un 4,7 % de las generaciones en GSM8K se truncan con max_new_tokens=4096, lo que indica tendencia a cadenas de razonamiento largas.
+- Requiere transformers 5.24.1 exacto y trust_remote_code=True; versiones distintas pueden romper la carga.
+- No se documentan sesgos, idiomas soportados ni comportamiento multilingue; no hay evaluacion de seguridad ni de alucinacion.
+- Licencia LFM Open License v1.0: es necesario revisar los terminos del fichero LICENSE del repo antes de cualquier uso comercial, ya que impone condiciones heredadas del modelo base.
+- Modelo de investigacion con 0 likes y 358 descargas: no hay garantia de mantenimiento ni de soporte por parte del autor.
+- No se han publicado resultados de benchmarks para MATH-500 en la variante loop-openr1-v1.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/iamaakar/looper
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/iamaakar/looper
+- Checkpoint paso 0 sin entrenar: https://huggingface.co/iamaakar/looper/tree/0c7b774cfec0c61c4433650c8b96978a7fe6698a
+- Codigo y write-up del experimento: https://github.com/aakar-mutha/looper
+- Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
+- Dataset de entrenamiento: https://huggingface.co/datasets/open-r1/OpenR1-Math-220k

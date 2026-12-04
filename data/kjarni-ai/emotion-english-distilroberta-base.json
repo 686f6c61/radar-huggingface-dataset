@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "kjarni-ai/emotion-english-distilroberta-base",
+  "slug": "kjarni-ai-emotion-english-distilroberta-base",
+  "author": "kjarni-ai",
+  "url": "https://huggingface.co/kjarni-ai/emotion-english-distilroberta-base",
+  "created_at": "2026-12-04T18:57:28.000Z",
+  "updated_at": "2026-12-04T18:57:43.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "kjarni",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "kjarni",
+    "safetensors",
+    "roberta",
+    "text-classification",
+    "offline",
+    "en",
+    "base_model:j-hartmann/emotion-english-distilroberta-base",
+    "base_model:finetune:j-hartmann/emotion-english-distilroberta-base",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 82123783,
+  "parameters_human": "82.1M",
+  "storage_bytes": 328507660,
+  "storage_human": "329 MB",
+  "context_length": null,
+  "base_model": "j-hartmann/emotion-english-distilroberta-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

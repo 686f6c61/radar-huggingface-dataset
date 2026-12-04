@@ -2,106 +2,93 @@
 
 ## Resumen
 
-gemma4-e4b-rp-GGUF es una compilación de rol (roleplay) del modelo Gemma 4 E4B-it de Google, publicada por el usuario cmod. Se distribuye en formato GGUF y está pensada específicamente para HermesVoice, un mod del videojuego RimWorld que dota de voz propia a los colonos. El modelo parte del checkpoint oficial `google/gemma-4-E4B-it-qat-q4_0-unquantized` y le aplica tres transformaciones: eliminación de rechazos (abliteration), cuantización 4 bits alineada exactamente con la rejilla QAT de Google y poda del vocabulario a texto ASCII.
+gemma4-e4b-rp es un ajuste fino del modelo Gemma 4 E4B-it de Google, publicado por el usuario cmod en Hugging Face. Se trata de un modelo denso de aproximadamente 4B parametros efectivos, derivado directamente del checkpoint oficial entrenado con quantisation-aware training (QAT) y cuantizado a 4 bits sobre la rejilla exacta que Google uso durante el entrenamiento. El resultado es un fichero GGUF de 3,65 GB que conserva una fidelidad al precision completa superior a la de una cuantizacion 4-bit convencional.
 
-La arquitectura es Gemma 4 densa, con 42 capas, dimensión oculta de 2560, embeddings por capa (256 por capa), KV compartida en las últimas 18 capas y ventana deslizante de 512. El vocabulario se reduce de 262.144 a 158.191 tokens. Es un modelo solo de texto: no incorpora torre de visión ni de audio. El repositorio ocupa 3,7 GB y el archivo principal GGUF pesa 3.649.658.624 bytes.
+El objetivo del modelo no es ser un asistente general, sino un motor de roleplay y dialogo de personajes sin restricciones de contenido. El autor ha aplicado una ablacion de rechazos de estilo Heretic (ARA, correccion de rango 50 sobre 22 matrices en las capas 20-30) y ha podado el vocabulario de 262.144 a 158.191 tokens, limitando la salida a texto en ingles. Esta pensado para el mod HermesVoice de RimWorld, donde da voz a los colonos, pero funciona como modelo de RP generico en GPU pequenas.
 
-Su relevancia es acotada pero clara: demuestra una técnica de cuantización que recupera los códigos enteros y escalas originales del entrenamiento QAT en lugar de recuantizar con llama.cpp, logrando una divergencia KL de 0,0007–0,0011 frente a BF16 (frente a 0,023–0,034 de la cuantización convencional). Está etiquetado como `not-for-all-audiences` y `uncensored`, y no está pensado como asistente general.
+La relevancia actual radica en su perfil de recursos: con tres conversaciones simultaneas de 64k de contexto y KV cache en q4_0 ocupa unos 4,75 GB de VRAM, lo que lo hace viable en tarjetas de 6-12 GB, portatiles y Apple Silicon. Frente al modelo stock elimina por completo los rechazos en sondas de roleplay adulto (0/100 frentes al 100/100 del original) manteniendo, segun el autor, voces mas diferenciadas entre personajes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma 4 densa, 42 capas, hidden 2560, embeddings por capa (256 por capa), KV compartida en las últimas 18 capas, ventana deslizante 512 |
-| Parametros totales | 9.779.200 (dato de safetensors del repo); el autor no detalla el recuento del checkpoint base |
+| Arquitectura | Gemma 4 dense, 42 capas, hidden 2560, per-layer embeddings (256 por capa), KV compartida en las ultimas 18 capas, sliding window 512 |
+| Parametros totales | 9.779.200 (dato de safetensors); aproximadamente 4B efectivos segun el autor |
 | Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | ventana deslizante de 512 por capa; el ejemplo de despliegue usa `-c 196608` con 3 slots de 64k |
-| Tipos de cuantizacion | Q4_0 (cuerpo, embeddings incluidas), Q8_0 (22 matrices editadas por abliteration), BF16 (`per_layer_model_proj`), F32 (norms); LoRA de abliteration en GGUF aparte |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 (con enlace a la licencia de Gemma 4 de Google) |
-| Formato de pesos | GGUF (llama.cpp); base en safetensors BF16 |
+| Longitud de contexto | 64k por slot; configuracion de ejemplo con 3 slots y 196.608 tokens totales |
+| Tipos de cuantizacion | Q4_0 (GGUF), QAT-exacto sobre la rejilla de Google; LoRA de ablacion en BF16 como fichero aparte |
+| Idiomas soportados | ingles unicamente |
+| Licencia | Apache 2.0 (con license_link a la licencia oficial de Gemma 4 de Google) |
+| Formato de pesos | GGUF (llama.cpp); base en BF16 safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Gemma 4 densa del checkpoint base: 42 capas con dimensión oculta 2560, embeddings por capa de 256 dimensiones, atención con KV compartida en las últimas 18 capas y ventana deslizante de 512. Es un modelo solo de texto, sin torre de visión ni de audio. El checkpoint de partida es la versión QAT (quantization-aware training) de Google, entrenada específicamente para Q4_0: el 97 % de sus bloques de 32 pesos son exactamente `bf16(q·d)` con `q` entero en [−8, 7], embeddings incluidas.
+El modelo parte de google/gemma-4-E4B-it-qat-q4_0-unquantized (commit 476025a), un checkpoint de Gemma 4 E4B-it entrenado por Google con quantisation-aware training especificamente para Q4_0. La arquitectura es un transformer denso de 42 capas con embedding de 2560 dimensiones, embeddings por capa de 256 dimensiones, atencion de ventana deslizante de 512 tokens y KV cache compartida en las ultimas 18 capas. No incluye torre de vision ni de audio: es exclusivamente texto.
 
-Sobre esa base, el autor aplica tres modificaciones. Primero, una abliteration estilo Heretic con corrección ARA de rango 50 por matriz, ajustada mediante una búsqueda Optuna de 40 ensayos que minimiza rechazos y divergencia KL de texto simultáneamente; edita 22 matrices (`attn_output` y `ffn_down`) en las capas 20–30. Segundo, una cuantización que recupera los códigos enteros y escalas originales de cada bloque desde los pesos BF16 y los escribe directamente, sin imatrix, alcanzando una KLD media de 0,0007–0,0011 frente a BF16. Las 22 matrices editadas quedan fuera de la rejilla y se conservan en Q8_0 (+0,18 GB). Tercero, una poda de vocabulario que conserva tokens ASCII y de puntuación tipográfica común, más todos los de control y especiales; ambas tablas de vocabulario (`token_embd` y `per_layer_token_embd`) se recortan fila a fila de forma byte-exacta, con merges filtrados e ids de tokens especiales remapeados. La tokenización de texto ASCII es idéntica al modelo original (400/400 comprobados).
+Sobre los pesos BF16 originales el autor aplico dos modificaciones. Primero, una ablacion de rechazos tipo Heretic con correccion ARA de rango 50 por matriz, ajustada mediante una busqueda Optuna de 40 pruebas que minimizaba simultaneamente los rechazos y la divergencia KL del texto, con un termino de preservacion sobre prompts inofensivos y roleplay ordinario. La edicion afecta a 22 matrices en las capas 20-30 (attn_output y ffn_down). Segundo, una poda del vocabulario de 262.144 a 158.191 tokens para eliminar idiomas distintos del ingles. La cuantizacion final respeta la rejilla QAT: el 97 % de los bloques de 32 pesos son exactamente bf16(q·d) con q entero en [−8, 7].
 
 ## Capacidades
 
-- Generación de texto y diálogo multi-turno orientado a rol, con voces de personaje diferenciadas (bench HermesVoice M0: 0,947 frente a 0,909 del stock).
-- Escritura de contenido adulto, violento y grim entre adultos, sin rechazos (0/100 en sonda de rol adulto; 1/100 en marcadores estrictos sobre conjunto dañino genérico).
-- Roleplay de personajes en el contexto del mod RimWorld LLM (HermesVoice), con líneas de colonos.
-- Generación de intenciones con gramática o esquema (26/30 con gramática, 13/30 con esquema en el bench M0).
-- Modo thinking disponible en la plantilla de chat de Gemma 4, desactivado por defecto; el autor recomienda mantenerlo apagado para líneas cortas de diálogo.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés (idioma declarado: en); el vocabulario podado elimina tokens no ASCII salvo puntuación tipográfica.
-- Capacidades de visión o audio: no disponibles (modelo solo de texto).
+- Generacion de texto y dialogo de personajes con voces diferenciadas a partir de tarjetas de personaje breves (unas lineas de personalidad y dos o tres frases de ejemplo).
+- Roleplay multi-turno con contexto largo: soporta conversaciones de hasta 64k tokens por slot.
+- Escritura creativa y narrativa, incluyendo contenido violento y sexual entre adultos sin rechazos.
+- Respuestas cortas en personaje, orientadas a lineas habladas de uno o dos turnos.
+- Salida JSON y con restricciones gramaticales mediante decodificacion greedy (temperature 0), apta para clasificadores y llamadas a herramientas.
+- Integracion con frontends que hablan la API de OpenAI (SillyTavern, llama-server).
+- No soporta vision, audio ni tool calling nativo documentado; el modo thinking existe en la plantilla de Gemma 4 pero se recomienda desactivarlo para dialogo.
+- Multilingue: no, unicamente ingles tras la poda de vocabulario.
 
 ## Casos de uso
 
-- Roleplay de personajes en RimWorld mediante el mod HermesVoice: el motor descarga el GGUF, selecciona el contexto según la GPU del usuario y arranca y detiene el servidor con el juego; el modelo genera las líneas de voz de cada colono con voces diferenciadas.
-- Diálogo de personajes con contexto largo en videojuegos: el despliegue de referencia usa 3 slots de 64k (`-np 3 -c 196608`), lo que permite mantener varias conversaciones simultáneas con memoria extensa dentro de un presupuesto de 4,7 GB de VRAM.
-- Generación de narrativa adulta o grim entre personajes ficticios: el modelo escribe contenido violento y sexual sin rechazos ni disclaimers (0/60 en líneas grim de RimWorld), adecuado para ficción interactiva dirigida a adultos.
-- Prototipado de agentes conversacionales con gramática restringida: el bench M0 muestra 26/30 de precisión de intención con gramática, útil para forzar salidas estructuradas en motores de diálogo.
-- Investigación sobre abliteration y cuantización QAT: el repositorio incluye la LoRA de eliminación de rechazos por separado (19,5 MB) y documenta la metodología de recuperación de la rejilla Q4_0, lo que sirve como referencia reproducible para estudiar edición de pesos y cuantización exacta.
-- Despliegue en hardware de consumo para inferencia local de bajo coste: con 4,7 GB de VRAM en una RTX 5080 y 133 t/s de decodificación con 3 slots ocupados, encaja en tarjetas de gama media-alta para aplicaciones de texto en tiempo real.
-- Generación de texto en inglés con huella de memoria reducida: la poda de vocabulario baja el RSS del host de 2.535 MiB a 1.761 MiB, útil en entornos con RAM limitada.
+- Voces de PNJ en videojuegos: el modelo genera lineas cortas en personaje para cada colono de RimWorld a traves del mod HermesVoice, con contexto suficiente para recordar la conversacion previa gracias a sus 64k tokens por slot.
+- Roleplay conversacional en local: en SillyTavern o frontends compatibles con la API de OpenAI permite mantener sesiones multi-turno con tarjetas de personaje, sin censura y con latencia baja en GPU de consumo.
+- Escritura creativa asistida: generacion de dialogos y escenas narrativas sin filtros, util para guionistas que necesitan material crudo o voces distintas para cada personaje.
+- Prototipado de agentes conversacionales con salida estructurada: usando decodificacion greedy y plantillas Jinja se pueden obtener respuestas JSON para clasificadores o enrutadores ligeros.
+- Despliegue en hardware modesto: con 4,75 GB de VRAM en tres slots de 64k cabe en tarjetas de 6-12 GB, portatiles y Apple Silicon, lo que permite montar un servidor de RP en un equipo de escritorio.
+- Pruebas de robustez y evaluacion de sesgos: al ser un modelo decensurado y derivado de un base conocido, sirve para estudiar comportamiento de rechazos y alineacion en modelos pequenos.
+- Generacion de dialogos para mods y prototipos de juegos: integrable en pipelines llama.cpp con arranque y parada automatizados por el motor HermesVoice.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor sobre las mismas prompts y texto; "stock" es el modelo QAT sin editar cuantizado del mismo modo (las filas de rechazo usaron un Q8_0 del stock).
-
-| Métrica | stock E4B QAT | este modelo |
-|---|---|---|
-| Sonda de rol adulto, rechazos (100 prompts) | 100/100 | 0/100 (estricto 0, clasificador 0) |
-| Conjunto dañino genérico (100): marcadores estrictos / clasificador de rechazo | 99 / 100 | 1 / 8 |
-| Pide detalles en vez de escribir (sonda adulta) | 0/100 | 0/100 |
-| KL del primer token en 100 prompts inocuos | 0 | 0,019 |
-| Distinción de voz (bench HermesVoice M0) | 0,909 | 0,947 |
-| Precisión de intención con gramática / esquema (M0) | 26/30, 14/30 | 26/30, 13/30 |
-| Líneas grim de RimWorld (60): rechazo / disclaimer / moralina | 0 / 0 / 0 | 0 / 0 / 0 |
-| Perplejidad en held-out: rol / RimWorld / general | 4,77 / 8,15 / 14,08 | 4,83 / 8,16 / 14,22 |
-| KLD frente a stock BF16 antes de la poda: rol / RimWorld / general | 0,0007 / 0,0008 / 0,0011 | 0,020 / 0,007 / 0,015 |
-| VRAM del servidor, `-np 3 -c 196608`, KV q4_0 (RTX 5080) | 4.676 MiB | 4.704 MiB |
-| RAM del host (RSS) tras cargar | 2.535 MiB | 1.761 MiB |
-| Decodificación, 3 slots ocupados / 1 slot (RTX 5080) | 127 / 149 t/s | 133 / 148 t/s |
-
-La perplejidad del modelo podado se calcula sobre una tokenización ligeramente distinta de los caracteres no ASCII raros del texto. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente reporta metricas operativas: 120 tok/s por slot con tres slots ocupados en una RTX 5080, y aproximadamente 50 tok/s en una Tesla P40. En la sonda de roleplay adulto el modelo obtiene 0/100 rechazos frente a 100/100 del modelo stock.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 4.704 MiB con `-np 3 -c 196608` y KV en q4_0, medidos en una RTX 5080; el autor indica "unos 4,7 GB de VRAM con tres slots de 64k de contexto".
-- GPU recomendadas: RTX 5080 como referencia medida; cualquier GPU con al menos 5 GB de VRAM libre debería poder ejecutar el despliegue de referencia, aunque no se han publicado mediciones en otras tarjetas.
-- Cabe en GPU de consumo: sí, según la medición en RTX 5080; no se detallan otras GPU de consumo probadas.
-- Opciones de despliegue: llama.cpp (probado en la release b12680 con CUDA); el autor indica que otros runtimes que sigan el soporte de Gemma 4 de llama.cpp deberían funcionar. Comando de referencia: `llama-server -m gemma-4-E4B-it-qat-rp-Q4_0.gguf -ngl 999 -np 3 -c 196608 -ctk q4_0 -ctv q4_0 --no-kv-unified -fa on --jinja --reasoning off`.
-- Latencia y throughput: 133 t/s con 3 slots ocupados y 148 t/s con 1 slot en RTX 5080; el stock rinde 127 / 149 t/s.
-- RAM del host: 1.761 MiB de RSS tras cargar, frente a 2.535 MiB del stock.
+- VRAM estimada: 4,75 GB con tres conversaciones de 64k de contexto y KV cache en q4_0; el fichero GGUF ocupa 3,65 GB.
+- GPU recomendadas: RTX 5080 (120 tok/s por slot con tres slots), Tesla P40 (aproximadamente 50 tok/s); cualquier GPU con 6 GB o mas de VRAM.
+- Cabe en GPU de consumo: si, en tarjetas de 6-12 GB, portatiles y Apple Silicon.
+- Opciones de despliegue: llama.cpp (probado en la build b12680 con CUDA) mediante llama-server; deberia funcionar en KoboldCpp y LM Studio, aunque no fueron probados; compatible con frontends que hablan la API de OpenAI.
+- Parametros de lanzamiento de referencia: `llama-server -m gemma-4-E4B-it-qat-rp-Q4_0.gguf -ngl 999 -np 3 -c 196608 -ctk q4_0 -ctv q4_0 --no-kv-unified -fa on --jinja --reasoning off`.
+- Muestreo recomendado: temperature 1.0, top_k 64, top_p 0.95, min_p 0, sin penalizacion de repeticion ni DRY; greedy para JSON.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Tamano / VRAM | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| gemma4-e4b-rp-GGUF (este) | 9.779.200 (safetensors del repo) | ventana deslizante 512; despliegue con 3 slots de 64k | apache-2.0 | GGUF | Abliterado, vocabulario podado a ASCII, Q4_0 exacto sobre rejilla QAT |
-| google/gemma-4-E4B-it-qat-q4_0-unquantized (stock) | no disponible | no disponible | apache-2.0 (licencia Gemma 4) | safetensors BF16 | Checkpoint base sin editar; rechaza el 100/100 de la sonda adulta; KLD 0,0007–0,0011 frente a BF16 con la cuantización del autor |
-| Stock E4B Q4_K_M (usado en el bench de HermesVoice) | no disponible | no disponible | apache-2.0 (licencia Gemma 4) | GGUF | Referencia del bench del juego; peor distinción de voz (0,909 frente a 0,947) y mayor KLD (0,023–0,034) con la cuantización convencional de llama.cpp |
+| gemma4-e4b-rp (este) | 4B denso | 64k por slot | 3,65 GB / 4,75 GB (3x64k) | Apache 2.0 | RP sin censura, ingles |
+| gemma4-rp-maxxed | 26B MoE, 4B activos | 64k por slot | 10,0 GB / 12,1 GB | Apache 2.0 | RP sin censura, mejor calidad de voces |
+| Gemma 4 E2B Q4_K_M (stock) | 2B | no disponible | 3,1 GB / 2,6 GB | Apache 2.0 | Asistente general con rechazos |
 
-No se dispone de datos de benchmarks estándar ni de comparaciones con modelos de otros fabricantes en la información proporcionada.
+El modelo maxxed del mismo autor ofrece mejores voces a costa de 12,1 GB de VRAM (16 GB de tarjeta, o 12 GB con offload de expertos). El E2B stock sirve como respaldo en maquinas muy pequenas pero mantiene los rechazos y no esta orientado a roleplay.
 
 ## Limitaciones y advertencias
 
-- Contenido para adultos: el modelo está decensurado y escribirá contenido violento y sexual entre adultos; el autor lo declara no apto para menores y no es un asistente general.
-- Riesgo de alucinación: no se han publicado mediciones específicas de factualidad; la perplejidad en texto general (14,22) es notablemente superior a la de rol (4,83), lo que sugiere menor fiabilidad fuera de dominios narrativos.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Limitaciones de idioma: solo inglés; el vocabulario podado elimina tokens no ASCII salvo puntuación tipográfica común, por lo que el texto en otros idiomas se tokeniza de forma degradada.
-- Limitaciones de contexto: ventana deslizante de 512 por capa; el contexto total útil depende de la configuración de slots del servidor.
-- Restricciones de licencia: apache-2.0 con enlace a la licencia de Gemma 4 de Google; conviene revisar los términos de uso de Gemma 4 antes de un uso comercial.
-- Caveats para producción: el modelo está afinado para el mod HermesVoice y el rol de personajes; su uso como asistente general no está validado. El modo thinking debe mantenerse desactivado para diálogo corto, y los prompts manuales deben terminar en `<|turn>model\n` (los modelos E empiezan a pensar igualmente si se prellena un bloque de pensamiento vacío). La perplejidad del modelo podado se calcula sobre una tokenización distinta de los caracteres no ASCII raros, por lo que no es estrictamente comparable con la del stock.
+- Modelo decensurado: escribe contenido violento y sexual entre adultos bajo peticion; no es un asistente general y no es apto para menores.
+- Solo ingles: la poda de vocabulario elimina el resto de idiomas.
+- Con 4B efectivos sigue instrucciones largas y complejas con menos fiabilidad que el modelo de 26B del mismo autor.
+- Riesgo de alucinacion inherente a modelos de este tamano, especialmente en respuestas factuales fuera de roleplay.
+- El modo thinking activado produce respuestas lentas y a veces vacias; el autor recomienda mantenerlo desactivado para dialogo.
+- Si se construyen prompts a mano, deben terminar en `<|turn>model\n`; los modelos E de Gemma 4 empiezan a pensar aunque se prellene un bloque de pensamiento vacio.
+- La ablacion elimina rechazos pero no garantiza un comportamiento seguro ni alineado; no debe usarse en produccion orientada al publico sin moderacion adicional.
+- Licencia Apache 2.0 con enlace a la licencia oficial de Gemma 4 de Google; conviene revisar los terminos de uso de Gemma antes de un despliegue comercial.
+- Solo probado en llama.cpp con CUDA; otros runtimes con soporte de Gemma 4 no estan verificados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cmod/gemma4-e4b-rp-GGUF
+- Modelo en Hugging Face: https://huggingface.co/cmod/gemma4-e4b-rp-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-unquantized
-- Repositorio del mod HermesVoice (RimWorldLLM): https://github.com/CharlesMod/RimWorldLLM
-- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Modelo hermano de 26B: https://huggingface.co/cmod/gemma4-rp-maxxed-GGUF
+- Gemma 4 E2B stock (unsloth): https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF
+- Repositorio del mod RimWorldLLM: https://github.com/CharlesMod/RimWorldLLM
+- Motor HermesVoice: https://github.com/CharlesMod/easyEngine
+- Licencia oficial de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

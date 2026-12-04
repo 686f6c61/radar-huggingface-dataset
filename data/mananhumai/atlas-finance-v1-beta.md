@@ -2,105 +2,128 @@
 
 ## Resumen
 
-ATLAS Finance V1 Beta es un ajuste fino supervisado (SFT) de Qwen/Qwen3.5-0.8B orientado a razonamiento financiero con evidencia verificable. Lo desarrolla el usuario Mananhumai y resuelve tareas como calculo de ratios y valoraciones, consultas de evidencia en datos XBRL de la SEC con citacion de identificadores, rechazo de preguntas no respondibles, comprobacion de consistencia contable, verificacion de afirmaciones, preguntas estilo FinQA, clasificacion de factores de riesgo y generacion de hallazgos de analista breves y fundamentados. Es relevante porque demuestra que un modelo de menos de 900 millones de parametros, entrenado con QLoRA en una GPU de portatil de 2 GB, puede superar ampliamente a su base en tareas financieras especializadas manteniendo el rendimiento en razonamiento general.
+ATLAS Finance V1 Beta es un ajuste fino supervisado (SFT) del modelo Qwen/Qwen3.5-0.8B orientado a razonamiento financiero con evidencia citada. Lo desarrolla Mananhumai y se distribuye como checkpoint de etapa 2 (paso 145) con el adaptador LoRA fusionado en los pesos base en bf16. El modelo cubre matematicas de ratios y valoracion, consultas de evidencia SEC XBRL con IDs citados, rechazo de preguntas no respondibles, comprobaciones de consistencia contable, verificacion de afirmaciones, preguntas estilo FinQA y clasificacion de factores de riesgo.
 
-El checkpoint publicado corresponde a la etapa 2 de SFT en el paso 145, seleccionado por una regla de validacion que pondera 0.8 la validacion financiera y 0.2 la validacion de razonamiento general. El adaptador LoRA esta fusionado en los pesos base, por lo que el formato es identico al del modelo original (Qwen3_5ForConditionalGeneration, safetensors en bf16, misma configuracion, tokenizer y plantilla de chat). Esto permite cargarlo en cualquier motor compatible con Qwen3.5-0.8B, incluidos SGLang, vLLM y transformers.
+Con 873.438.784 parametros (0,87 B) y una ventana de contexto no declarada en la informacion disponible, se posiciona como un modelo pequeno y entrenable localmente: el autor lo entreno con QLoRA en una GPU de portatil de 2 GB (NVIDIA MX330). Su relevancia actual es como banco de pruebas de razonamiento financiero estructurado en formato JSON con evidencia, no como herramienta de produccion.
 
-Se trata de una version beta: los resultados de validacion estan medidos sobre el adaptador sin fusionar con la base cuantizada en 4 bits NF4, y la verificacion con los pesos bf16 fusionados de este repositorio esta pendiente, igual que los resultados sobre el conjunto de test reservado de 940 elementos. Tampoco se han evaluado las entradas de imagen ni la decodificacion especulativa MTP.
+El propio autor lo etiqueta como beta de investigacion: obtiene un 42,3 % de acierto en el conjunto de test de 940 items y genera numeros no fundamentados en el 46,7 % de los resumenes libres evaluables. La licencia es Apache 2.0 y solo declara ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion lineal hibrida (Qwen3_5ForConditionalGeneration), 24 capas, con torre de vision y cabeza MTP |
+| Arquitectura | Transformer multimodal (Qwen3_5ForConditionalGeneration; atencion lineal + atencion completa, torre de vision y cabeza MTP) |
 | Parametros totales | 873.438.784 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens (valor usado en el ejemplo de despliegue con SGLang) |
-| Tipos de cuantizacion | Base entrenada en NF4 (QLoRA); pesos publicados en bf16 safetensors |
-| Idiomas soportados | en |
+| Longitud de contexto | no disponible (no evaluado por encima de ~3.000 tokens) |
+| Tipos de cuantizacion | bf16 en el repo; el autor evaluo con base 4-bit NF4 + adaptador sin fusionar |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (bf16) |
+| Formato de pesos | safetensors (bf16), compatible con transformers y SGLang >= 0.5.9 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-0.8B, un transformer de 24 capas que combina atencion lineal (proyecciones in_proj_qkv/z/a/b y out_proj) con atencion estandar (q/k/v/o) y bloques MLP con proyecciones gate/up/down. Incluye ademas una torre de vision para entradas image-text-to-text y una cabeza MTP (multi-token prediction) para decodificacion especulativa, ninguna de las cuales fue ajustada. El ajuste afecta unicamente a 186 matrices de proyeccion del modelo de lenguaje en las 24 capas; torre de vision, cabeza MTP, embeddings y normalizaciones son byte a byte identicos al modelo base, segun el manifiesto de exportacion incluido en el repositorio.
+El modelo parte de Qwen3.5-0.8B, una arquitectura transformer que combina atencion lineal y atencion completa, e incluye una torre de vision y una cabeza MTP (multi-token prediction) para decodificacion especulativa. El ajuste fino toca exclusivamente 186 matrices de proyeccion del modelo de lenguaje en las 24 capas: q/k/v/o, in_proj_qkv/z/a/b y out_proj de la atencion lineal, y gate/up/down del MLP. La torre de vision, la cabeza MTP, los embeddings y las normas son identicos byte a byte al modelo base, segun el manifiesto de exportacion del autor.
 
-El entrenamiento se realizo en dos etapas de SFT. La etapa 1 uso tareas verificadas de XBRL de la SEC, FinQA con programas reejecutados y datos generados por un profesor (GMI-teacher) filtrados por acuerdo, validacion determinista y un critico. La etapa 2 mezclo un 85 por ciento de datos financieros y un 15 por ciento de razonamiento general (conjuntos de entrenamiento de GSM8K y ARC), con aproximadamente 1,05 millones de tokens. Los hiperparametros fueron QLoRA sobre base NF4, LoRA con r=32, alpha=64, dropout 0.05, autocast en fp16 y tasa de aprendizaje 1e-4. Las empresas usadas como benchmark (tickers y CIK) y los documentos de desarrollo y test de FinQA se excluyeron del entrenamiento.
+El entrenamiento se realizo con QLoRA sobre una GPU de 2 GB (NVIDIA MX330) y consta de dos etapas SFT; se libera el checkpoint de la etapa 2 en el paso 145. La seleccion del checkpoint se hizo solo con datos de validacion (526 items financieros y 200 de razonamiento general: GSM8K 100 + ARC-Challenge 100) mediante la regla 0,8 x precision financiera + 0,2 x precision de razonamiento general. Se probo tambien una etapa DPO experimental que no se publica en este repositorio. No se detalla el volumen de tokens de entrenamiento ni la composicion completa del dataset.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento financiero con salida estructurada en un unico objeto JSON.
-- Calculo de ratios y valoraciones (margenes, metricas contables) a partir de cifras proporcionadas.
-- Consultas de evidencia sobre datos XBRL de la SEC con citacion de identificadores de evidencia y calculo de precision de citacion.
-- Rechazo explicito de preguntas no respondibles: responde `null` con lista vacia de evidencias en lugar de adivinar.
-- Comprobacion de consistencia contable y verificacion de afirmaciones financieras.
-- Preguntas sobre informes estilo FinQA.
-- Clasificacion de factores de riesgo.
-- Generacion de hallazgos de analista breves y fundamentados en evidencia.
-- Modo thinking desactivable mediante `enable_thinking`; la plantilla de chat incluida lo desactiva por defecto.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles.
-- Capacidades de vision: la arquitectura incluye torre de vision, pero no se han evaluado las entradas de imagen en este ajuste.
+- Generacion de texto y razonamiento financiero estructurado en un unico objeto JSON por respuesta.
+- Consultas de evidencia SEC XBRL con citas de IDs de evidencia.
+- Rechazo explicito de preguntas no respondibles con la evidencia proporcionada (100 % en test sobre 43 items).
+- Verificacion de afirmaciones (claim checking) en modo contrarian (71,4 % en test).
+- Comprobaciones de consistencia contable (51,1 %).
+- Clasificacion de factores de riesgo (50,0 %).
+- Matematicas financieras de ratios y valoracion (47,5 % en fin_calc; 16,2 % en fin_math multi-paso).
+- Preguntas sobre informes estilo FinQA (25,4 %).
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales: el modelo base soporta vision y modo thinking (etiquetas think) y decodificacion especulativa MTP, pero el autor no las evaluo en este ajuste.
 
 ## Casos de uso
 
-- Extraccion de metricas financieras en pipelines automatizados: el modelo recibe cifras de ingresos y costes y devuelve un JSON con respuesta, unidad y desglose aritmetico, lo que facilita su integracion en procesos ETL y validacion posterior.
-- Analisis de informes 10-K y presentaciones XBRL: con el prompt de evidencia, el modelo localiza hechos etiquetados por ID y devuelve la respuesta junto con los identificadores citados, permitiendo auditar cada afirmacion contra la fuente.
-- Verificacion de afirmaciones en contenidos de analisis: dado un conjunto de hechos etiquetados, el modelo comprueba si una afirmacion se sostiene y cita la evidencia, util para revision editorial o control de calidad.
-- Control de consistencia contable: el modelo detecta incoherencias entre partidas (por ejemplo, margenes que no cuadran con ingresos y costes) y las reporta en formato estructurado, adecuado para validaciones previas al cierre.
-- Clasificacion de factores de riesgo: permite etiquetar fragmentos de informes regulatorios en categorias de riesgo con una precision de validacion del 72,7 por ciento frente al 36,4 por ciento del base, util en cribado documental a gran escala.
-- Asistente de analisis con rechazo controlado: en preguntas sin evidencia suficiente responde `null` en el 100 por cien de los casos de validacion, lo que reduce el riesgo de respuestas inventadas en flujos donde la exactitud prima sobre la cobertura.
-- Despliegue en entornos con recursos limitados: con menos de 900 millones de parametros y pesos bf16 de 1,8 GB, puede servirse en una sola GPU consumer o incluso entrenarse en una GPU de portatil de 2 GB, lo que abarata prototipos y pruebas internas.
+- Investigacion sobre modelos pequenos de razonamiento financiero entrenables en local: sirve como referencia reproducible de un pipeline QLoRA de dos etapas sobre una GPU de 2 GB, con manifiesto de exportacion y resultados de validacion documentados.
+- Extraccion de evidencia SEC XBRL con cita de IDs: en un pipeline interno, se le pasa el fragmento de informe y devuelve el dato con el identificador de evidencia, lo que permite validar cada numero de forma automatica contra la fuente.
+- Filtro de rechazo en preguntas no respondibles: con un 100 % de acierto en la categoria unanswerable, puede usarse como primera barrera para descartar consultas que la evidencia no cubre antes de escalar a un modelo mayor.
+- Verificacion de afirmaciones en revision de borradores: la categoria contrarian (71,4 %) permite marcar afirmaciones que contradicen la evidencia aportada en el prompt, siempre con revision humana.
+- Comprobaciones de consistencia contable en pre-validacion: con un 51,1 %, puede señalar discrepancias en sumas y cuadres antes de que un analista revise el balance.
+- Clasificacion de factores de riesgo en panelado: con un 50,0 %, util como etiquetador de baja confianza para triage previo, nunca como clasificador final.
+- Prototipado de asistentes financieros con salida JSON estricta: el 98,4 % de JSON valido en test lo hace adecuado para probar esquemas de respuesta en entornos de desarrollo, con validacion de esquema en el servidor.
 
 ## Benchmarks y rendimiento
 
-Resultados de validacion medidos sobre el adaptador sin fusionar con la base en 4 bits NF4, decodificacion greedy y thinking desactivado. Los resultados sobre el conjunto de test reservado de 940 elementos estan pendientes, y estas cifras no se han reproducido todavia con los pesos bf16 fusionados del repositorio.
+Conjunto de test ATLAS-Bench v2 (940 items, 70 empresas no vistas en entrenamiento, split de test de FinQA y factores de riesgo etiquetados por panel). Todas las ejecuciones con base 4-bit NF4 + adaptador sin fusionar, decodificacion greedy y thinking desactivado.
 
-| Modelo | Validacion financiera (526) | Validacion general (200: GSM8K 100 + ARC 100) | Puntuacion de seleccion | JSON valido | Alucinacion | Precision de citacion |
-|---|---|---|---|---|---|---|
-| Qwen3.5-0.8B base | 14,1% | 46,0% | 0,2045 | 70,5% | 26,5% | 60,7% |
-| ATLAS Finance V1 SFT etapa 1 | 44,1% | 25,0% | 0,4029 | 99,8% | 0,0% | 100% |
-| ATLAS Finance V1 etapa 2, paso 145 | 46,2% | 47,0% | 0,4636 | 99,0% | 3,5% | 99,2% |
+| Modelo | Overall | JSON valido | Alucinacion | Precision de citas |
+|---|---|---|---|---|
+| Qwen3.5-0.8B base | 12,2 % | 64,4 % | 27,7 % | 62,6 % |
+| SFT etapa 1 | 41,5 % | 99,4 % | 0,7 % | 99,8 % |
+| SFT etapa 2 (este modelo) | 42,3 % | 98,4 % | 8,1 % | 99,7 % |
+| DPO (experimental) | 44,3 % | 98,1 % | 7,8 % | 100 % |
 
-Desglose por categoria en validacion financiera (este modelo frente al base): consistencia 48% (48%), contrarian 70% (15%), evidence_qa 76,7% (28,3%), fin_calc 44,2% (13,3%), fin_math 24% (2%), finqa 28,4% (2,7%), grounded_analysis 15% (0%), risk_classify 72,7% (36,4%), unanswerable 100% (7,4%).
+Desglose por categoria de este modelo (base entre parentesis):
 
-Sobre los 526 elementos de validacion financiera, el paso del base a este modelo corrige 198 elementos y rompe 29 (McNemar exacto, p < 1e-6). En el conjunto de razonamiento general el cambio no es significativo (46,0% a 47,0%, p = 0,89).
+| Categoria | n | Precision | Alucinacion |
+|---|---|---|---|
+| unanswerable (rechazo) | 43 | 100,0 % (4,7 %) | 0 % (72,1 %) |
+| contrarian (verificacion) | 70 | 71,4 % (5,7 %) | 0 % |
+| evidence_qa (consultas citadas) | 100 | 69,0 % (25,0 %) | 0 % |
+| consistency (contable) | 90 | 51,1 % (46,7 %) | – |
+| risk_classify | 38 | 50,0 % (26,3 %) | – |
+| fin_calc (ratios) | 160 | 47,5 % (14,4 %) | – |
+| finqa (preguntas sobre informes) | 299 | 25,4 % (2,0 %) | – |
+| fin_math (matematicas multi-paso) | 80 | 16,2 % (3,8 %) | – |
+| grounded_analysis (hallazgos libres) | 60 | 10,0 % (0,0 %) | 46,7 % (36,4 %) |
+
+Razonamiento general (items nunca vistos en entrenamiento, 400 items):
+
+| Modelo | Overall (400) | ARC-Challenge (200) | GSM8K (200) |
+|---|---|---|---|
+| Qwen3.5-0.8B base | 46,2 % | 59,0 % | 33,5 % |
+| SFT etapa 1 | 24,8 % | 43,5 % | 6,0 % |
+| SFT etapa 2 (este modelo) | 46,2 % | 64,0 % | 28,5 % |
+| DPO (experimental) | 45,8 % | 64,0 % | 27,5 % |
+
+Validacion usada para la seleccion del checkpoint: base 14,1 % financiero / 46,0 % general (score 0,2045); SFT etapa 1 44,1 % / 25,0 % (0,4029); SFT etapa 2 paso 145 46,2 % / 47,0 % (0,4636); DPO 47,0 % / 43,5 % (0,4627). En test, base a este modelo: 337 items corregidos y 54 rotos (McNemar exacto p ≈ 4e-51).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,8 GB en bf16 para los pesos; con cache KV y margen de ejecucion, entre 3 y 5 GB en funcion de la longitud de contexto hasta 8192 tokens.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bf16 con contexto completo; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son validas. El entrenamiento QLoRA se realizo en una GPU de portatil de 2 GB.
-- Cabe en GPU consumer: si, en practicamente toda la gama actual con 8 GB o mas; en configuraciones de 4 GB puede requerir cuantizacion adicional.
-- Opciones de despliegue: SGLang (version 0.5.9 o superior), vLLM y transformers. El autor documenta el arranque con `python3 -m sglang.launch_server` con `--dtype bfloat16 --context-length 8192 --mem-fraction-static 0.8`.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada en bf16: aproximadamente 1,75 GB solo para pesos, mas overhead de activaciones y KV cache; en la practica cabe en GPUs de 4 GB o mas.
+- VRAM estimada en 4-bit NF4: en torno a 0,5 GB de pesos, margen amplio para activaciones en GPUs de 2-4 GB.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas (RTX 3050, RTX 4060, RTX 4090); el autor entreno con una NVIDIA MX330 de 2 GB, lo que da idea del perfil de recursos.
+- Cabe en GPU consumer: si, incluida la MX330 del autor para entrenamiento QLoRA.
+- Opciones de despliegue: transformers (probado); SGLang >= 0.5.9 (comprobacion pendiente); llama.cpp, Ollama y TGI no constan como probados en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Validacion financiera | Validacion general | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ATLAS Finance V1 Beta | 873 M | 8192 | 46,2% | 47,0% | apache-2.0 | Hugging Face |
-| Qwen3.5-0.8B base | no disponible | no disponible | 14,1% | 46,0% | no disponible | Hugging Face |
-| ATLAS Finance V1 SFT etapa 1 | 873 M (derivado) | 8192 | 44,1% | 25,0% | apache-2.0 | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento financiero | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ATLAS Finance V1 Beta | 873 M | no disponible | 42,3 % en ATLAS-Bench v2 | Apache 2.0 | Hugging Face |
+| Qwen3.5-0.8B base | 873 M (aproximado, segun repo) | no disponible | 12,2 % en ATLAS-Bench v2; 46,2 % en razonamiento general | Apache 2.0 | Hugging Face |
+| SFT etapa 1 (mismo autor) | 873 M | no disponible | 41,5 % en ATLAS-Bench v2 | Apache 2.0 | No publicado como checkpoint independiente en la informacion disponible |
+| DPO experimental (mismo autor) | 873 M | no disponible | 44,3 % en ATLAS-Bench v2 | Apache 2.0 | No publicado en este repositorio |
 
-No se dispone de datos de otros modelos financieros comparables en la informacion proporcionada.
+No se dispone de datos de benchmarks de terceros (FinQA, MMLU, HumanEval) para este modelo en la informacion proporcionada, por lo que no se puede comparar con alternativas externas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo pequeno: su conocimiento del mundo es limitado y puede producir cifras incorrectas; el autor recomienda verificar siempre las respuestas contra la evidencia citada.
-- Version beta: los resultados de validacion proceden del montaje de evaluacion en 4 bits y no se han reproducido con los pesos bf16 fusionados; los resultados de test estan pendientes.
-- No evaluado en entradas de imagen ni en decodificacion especulativa MTP; la cabeza MTP es la del modelo base y no fue ajustada.
-- Tasa de alucinacion del 3,5% en validacion, frente al 0% de la etapa 1; la mejora en razonamiento general de la etapa 2 tiene ese coste.
-- Solo soporta ingles, lo que limita su uso en entornos en castellano sin traduccion previa.
-- Rendimiento bajo en algunas categorias: grounded_analysis 15%, fin_math 24% y finqa 28,4%, muy por debajo de las categorias de evidencia y clasificacion.
-- Entrenado y evaluado con thinking desactivado; el uso con thinking activado no esta validado.
-- Requiere decodificacion greedy (temperatura 0) y los prompts de sistema de ATLAS para reproducir los resultados; otros prompts pueden degradar el formato JSON.
-- Licencia apache-2.0, que permite uso comercial, pero sin garantias por parte del autor dado el estado beta del modelo.
-- Riesgo de sesgo heredado del corpus de entrenamiento (documentos de la SEC y datos sinteticos filtrados por profesor), no cuantificado en la informacion disponible.
+- Beta de investigacion: el autor prohibe explicitamente su uso para decisiones autonomas de trading, inversion, credito, contabilidad o compliance, y para asesoramiento financiero a usuarios finales.
+- Alucinacion en resumenes libres: el 46,7 % de las salidas evaluables de grounded_analysis contienen un numero ausente de la evidencia o una cita inexistente; el 25 % de las 60 salidas no son JSON valido. No debe usarse para redactar informes de analista.
+- Precision global baja: 42,3 % en el test de 940 items; finqa 25,4 % y fin_math 16,2 %.
+- Regresion en clasificacion de riesgo: cae del 78,9 % en la etapa 1 al 50,0 % en este checkpoint.
+- Razonamiento general sin mejora neta: 54 items corregidos y 54 rotos frente al base (p = 1,0); GSM8K baja de 33,5 % a 28,5 %.
+- Cobertura de evaluacion limitada: no se evaluaron entradas de imagen, decodificacion especulativa MTP, modo thinking ni entradas de mas de unos 3.000 tokens.
+- Idioma: solo ingles declarado; no hay soporte verificado de castellano.
+- Contexto: longitud de contexto no declarada en la informacion disponible; el autor advierte de que no se probo por encima de ~3.000 tokens.
+- Dependencia de la evidencia: el modelo no aporta conocimiento externo; las preguntas que requieren informacion fuera del prompt quedan fuera de alcance.
+- Requiere revision humana de cada numero contra los IDs de evidencia citados en cualquier uso real.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Mananhumai/ATLAS-Finance-V1-Beta
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Documentacion del dataset del proyecto (`DATASET.md`): referenciada en la model card, sin URL publica en la informacion disponible
-- Manifiesto de exportacion (`export_manifest.json`): incluido en el repositorio, sin URL directa en la informacion disponible
+- Manifiesto de exportacion: export_manifest.json dentro del repositorio del modelo
+- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada

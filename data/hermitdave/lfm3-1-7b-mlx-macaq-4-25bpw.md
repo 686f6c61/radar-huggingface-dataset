@@ -2,121 +2,132 @@
 
 ## Resumen
 
-LFM3-1.7B-MLX-MACaQ-4.25bpw es una cuantizacion refinada del modelo LiquidAI/LFM3-1.7B, publicada por el usuario hermitdave. No se trata de un modelo nuevo ni de un fine-tune, sino de una compresion con perdida que reoptimiza los codigos de cuantizacion del checkpoint original para reducir el dano en perplexidad respecto a la cuantizacion MXFP4 estandar de MLX. El resultado se empaqueta en el formato nativo de MLX y se carga con `mlx-lm` sin necesidad de codigo personalizado ni `trust_remote_code`.
+LFM3-1.7B-MLX-MACaQ-4.25bpw es una cuantización comunitaria del modelo LiquidAI/LFM3-1.7B, publicada por el usuario hermitdave. Se trata de un checkpoint en formato MLX (Apple Silicon) que aplica una técnica propietaria de cuantización denominada MACaQ con rotación de Hadamard, reduciendo los pesos del decodificador a 4,25 bits por peso en formato MXFP4 W4A16, mientras mantiene embeddings y capas de normalización en BF16. El resultado es un artefacto de 1,305 GB frente a los 3,458 GB del modelo base en BF16.
 
-El modelo base LFM3-1.7B es un transformer hibrido de LiquidAI con 24 capas que combinan convolucion, atencion deslizante y atencion completa, 2048 dimensiones ocultas, 7680 de dimension intermedia y un vocabulario de 128.000 tokens. Esta variante cuantizada mantiene 1.728.801.536 parametros totales y reduce el peso del repositorio a unos 876 MiB (0.9 GB), es decir, una compresion de 3.8x respecto a los 3.22 GiB del BF16.
+El modelo base LFM3-1.7B es un transformer híbrido de 1,7 mil millones de parámetros desarrollado por Liquid AI, con 24 capas que combinan convolución, atención deslizante y atención completa, tamaño oculto de 2048 y un vocabulario de 128.000 tokens. Esta ficha describe la variante cuantizada, no el modelo original, por lo que las capacidades funcionales heredan las del base mientras que el rendimiento medido corresponde al checkpoint cuantizado.
 
-La relevancia de esta ficha radica en que demuestra una mejora medible de la cuantizacion de 4 bits sobre Apple Silicon: 22,1% menos perplexidad que el MXFP4 estandar de MLX y una decodificacion entre 2,1 y 2,6 veces mas rapida que BF16, con el pico de memoria aproximadamente a la mitad. Esta pensada para inferencia local en hardware Apple con memoria unificada, no para servidores GPU convencionales.
+La relevancia de esta publicación radica en que documenta con rigor la pérdida de fidelidad introducida por la cuantización: el autor reporta perplejidad, acuerdo top-1 frente al profesor BF16, recuperación en tareas zero-shot y throughput en un M3 Max. Es un ejemplo poco habitual de transparencia metodológica en cuantizaciones comunitarias, aunque su uso práctico está limitado al ecosistema MLX y requiere `trust_remote_code=True` por el shim de runtime personalizado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `lfm3` (`Lfm3ForCausalLM`), transformer hibrido conv / sliding attention / full attention, 24 capas |
-| Parametros totales | 1.728.801.536 (1.7B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | MXFP4 weight-only (W4A16): codigos E2M1 + escalas E8M0, group_size=32, 4.25 bpw medios |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | MLX packed (`mxfp4`), safetensors |
-| Dimension oculta | 2048 |
-| Dimension intermedia | 7680 |
-| Vocabulario | 128.000 tokens |
-| Tamano del repo | 0,9 GB (876 MiB empaquetado) |
-| Libreria | `mlx-lm` |
-| Codigo personalizado | no requerido |
+| Arquitectura | Transformer híbrido `lfm3` (24 capas: convolución, atención deslizante y atención completa) |
+| Parametros totales | 492.084.992 (según safetensors del checkpoint; el modelo base se describe como 1,7B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | MXFP4 W4A16, 4,25 bpw promedio, group_size=32, escala D1 por canal + Hadamard ortonormal de bloque 32 |
+| Idiomas soportados | No disponibles |
+| Licencia | lfm1.0 (licencia del modelo base LiquidAI/LFM3-1.7B) |
+| Formato de pesos | MLX empaquetado (`mxfp4`), safetensors, requiere shim de runtime (`macaq_model.py`) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantizacion, no un entrenamiento nuevo. Parte de LiquidAI/LFM3-1.7B, un transformer hibrido de 24 capas en el que se alternan capas convolucionales, de atencion deslizante y de atencion completa, con 2048 dimensiones ocultas y 7680 intermedias. Sobre ese modelo se aplica la estrategia MACaQ-R en modo weight-only: se desempaquetan los nibbles E2M1 y las escalas de bloque E8M0 del MXFP4 nativo de MLX, se captura la Hessiana de activaciones `H = Σ xᵀx` del profesor BF16 sobre 200.000 tokens de entrenamiento de WikiText-2 mediante hooks de forward, se reajustan los exponentes de bloque sobre los desplazamientos {−1, 0, +1} bajo la metrica diagonal de la Hessiana, se aplica Flip-Refinement (descenso de coordenadas voraz sobre los codigos E2M1 con la ganancia en forma cerrada `2Δg − Δ²H_jj`, 256 barridos con parada temprana) y se reempaqueta en el layout `mxfp4` nativo de MLX.
+El modelo base emplea una arquitectura híbrida de 24 capas que alterna convolución, atención deslizante y atención completa, con tamaño oculto de 2048, tamaño intermedio de 7680 y vocabulario de 128.000 tokens. La clase de implementación es `Lfm3ForCausalLM`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base.
 
-No se modifican capas vecinas, normalizaciones ni ramas residuales, de modo que el layout del fichero, la configuracion y el runtime permanecen intactos. El resultado es un modelo cuantizado MLX estandar. La ablacion publicada muestra que el ajuste de 256 flips (el enviado) alcanza 35,47 de perplexidad, frente a 36,14 con 64 flips y 35,38 con 512. El aumento de calibracion a 500K o 1M tokens no mejora el resultado (35,60 y 35,41 respectivamente), y el parametro de ridge λ=0,5 apenas cambia la cifra (35,48) mientras que λ=2,0 la degrada a 36,27. No se dispone de informacion sobre el dataset de preentrenamiento, el uso de RLHF/DPO ni la composicion de datos del modelo base.
+La cuantización se generó con el script `macaq-mlx/macaq_hadamard.py` a partir del checkpoint BF16. Para cada una de las 153 capas lineales del decodificador se captura la Hessiana de activaciones sobre 200.000 tokens de entrenamiento de WikiText-2, se deriva una escala D1 por canal de entrada, se aplica una transformada de Walsh-Hadamard ortonormal de bloque 32 a pesos y activaciones, se criban los exponentes de bloque MXFP4 y se ejecutan 256 barridos de Flip-Refinement ponderado por Hessiana en la base rotada. El objetivo de capa rotada pasó de 1,437e8 a 1,014e8 (−29,4 %). En inferencia, el shim aplica la transformación en línea, lo que penaliza el throughput de decodificación.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno: el checkpoint conserva la pipeline `text-generation` y la condicion `conversational` del modelo base.
-- Razonamiento y codigo: capacidades heredadas de LFM3-1.7B; no se documentan evaluaciones especificas en la informacion disponible.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: el vocabulario de 128.000 tokens sugiere cobertura amplia, pero los idiomas soportados no estan documentados en esta ficha.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles en la informacion proporcionada.
-- Inferencia local en Apple Silicon: soportada de forma nativa por `mlx-lm` sin kernels personalizados.
+- Generación de texto conversacional y continuaciones de prosa, heredadas del modelo base LFM3-1.7B.
+- Razonamiento de propósito general y respuesta a preguntas, con recuperación medida del 93,28 % en MMLU respecto al BF16.
+- Comprensión lectora y sentido común evaluados en arc_challenge, arc_easy, hellaswag y winogrande.
+- Capacidades multilingües: no documentadas en la información disponible.
+- Soporte de tool calling / function calling: no documentado para esta variante.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades especiales (modo thinking, visión, audio): no documentadas.
+- Ejecución en Apple Silicon mediante MLX con API Python (`mlx_lm.load` + `mlx_lm.generate`).
 
 ## Casos de uso
 
-- Inferencia local en portatiles Apple: el checkpoint ocupa 876 MiB y consume 2,22 GB de pico de memoria a contexto de ~1K en un M3 Max, por lo que cabe holgadamente en equipos con 16 GB de memoria unificada y permite ejecutar generacion de texto en local sin GPU dedicada.
-- Prototipado rapido de asistentes conversacionales: la decodificacion de 150,9 tok/s a ~1K de contexto en `mlx-lm` permite iterar sobre prompts y flujos conversacionales con latencia baja en un Mac.
-- Evaluacion de tecnicas de cuantizacion: sirve como referencia practica para comparar MXFP4 estandar, affine-4 y MACaQ-R sobre el mismo modelo base, con datos de perplexidad reproducibles sobre WikiText-2.
-- Despliegue con servidor oMLX: con 171,2 tok/s a ~1K y 203,8 tok/s a ~8K, es adecuado para servir el modelo a aplicaciones locales que necesiten throughput alto sin salir del equipo.
-- Pruebas de pipelines de generacion en CI: al cargarse con `mlx-lm` estandar y no requerir `trust_remote_code`, se puede integrar en tests automatizados de generacion de texto en runners macOS.
-- Experimentos de reduccion de memoria en entornos con memoria unificada limitada: el pico de 2,53 GB a ~8K de contexto, frente a 4,95 GB en BF16, permite ejecutar el modelo junto a otros procesos en equipos de 16-32 GB.
+- Prototipado local en Mac Apple Silicon: cargar el checkpoint con `mlx_lm` y `trust_remote_code=True` para iterar sobre prompts conversacionales sin depender de servicios en la nube, aprovechando el tamaño reducido de 1,305 GB.
+- Evaluación de técnicas de cuantización: sirve como referencia reproducible para comparar MACaQ con Hadamard frente a DWQ o cuantizaciones weight-only, ya que el autor publica perplejidad, KL y acuerdo top-1 sobre el mismo corpus.
+- Generación de texto en aplicaciones de escritorio: integrable en herramientas macOS que requieran un modelo de 1,7B con huella de memoria moderada (pico de 4,41 GB a contexto de ~1K según medición del autor).
+- Investigación sobre fidelidad de cuantización: el checkpoint incluye índices por ítem en `validation/zero_shot_4way.json`, útil para análisis estadísticos pareados (McNemar) sobre degradación de tareas.
+- Experimentación con arquitecturas híbridas conv/atención: permite estudiar el comportamiento de LFM3 en tareas de comprensión y sentido común con un coste de cómputo bajo.
+- Benchmarking de throughput en MLX: los datos de prompt tok/s y decode tok/s a ~1K y ~8K permiten calibrar pipelines de inferencia local en hardware Apple.
+- Educación y demostraciones: modelo pequeño y ligero para mostrar flujos de cuantización avanzada (Hadamard, Hessian-aware) en cursos o talleres.
 
 ## Benchmarks y rendimiento
 
-Perplexidad medida sobre el test de WikiText-2 (130.816 tokens, longitud de secuencia 512, mismos datos en todas las filas):
+Perplejidad en WikiText-2 test (256 filas × 512 tokens, 130.816 tokens):
 
-| Modelo | Perplexidad ↓ | Diferencia vs BF16 |
+| Modelo | Perplejidad ↓ | vs BF16 |
 |---|---:|---:|
-| BF16 | 30,84 ± 0,29 | — |
-| affine-4 (group 64) | 42,38 ± 0,41 | +11,54 |
-| mxfp4 RTN (MLX por defecto) | 45,50 ± 0,45 | +14,66 |
-| Este modelo | 35,47 ± 0,34 | +4,63 |
+| BF16 | 30,839 ± 0,289 | — |
+| MACaQ weight-only (histórico) | 35,472 ± 0,336 | +4,63 |
+| DWQ de Liquid AI 4-bit | 29,382 ± 0,262 | −1,46 |
+| Este modelo (Hadamard) | 33,732 ± 0,319 | +2,89 |
 
-Rendimiento local con `mlx-lm` en un M3 Max (64 GB de memoria unificada), 256 tokens generados:
+Fidelidad a nivel de token (8 filas compartidas × 256 tokens):
 
-| Contexto | Modelo | Prompt TPS | Decode TPS | Memoria pico |
-|---|---|---:|---:|---:|
-| ~1K | BF16 | 2075 | 71,5 | 4,34 GB |
-| ~1K | Este modelo | 2623 | 150,9 | 2,22 GB |
-| ~8K | BF16 | 2903 | 70,3 | 4,95 GB |
-| ~8K | Este modelo | 2920 | 141,3 | 2,53 GB |
-
-Rendimiento servido con oMLX (media de 3 ejecuciones):
-
-| Contexto | BF16 | Este modelo | Aceleracion |
+| Modelo | PPL | KL(ref‖q) ↓ | Acuerdo top-1 ↑ |
 |---|---:|---:|---:|
-| ~1K | 75,5 tok/s | 171,2 tok/s | 2,3x |
-| ~8K | 78,0 tok/s | 203,8 tok/s | 2,6x |
+| MACaQ weight-only | 47,184 | 0,2881 | 73,53 % |
+| DWQ | 37,049 | 0,1534 | 80,00 % |
+| Este modelo (Hadamard) | 39,597 | 0,1251 | 82,16 % |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Zero-shot (5 tareas × 400 ítems idénticos, intervalos Wilson 95 %):
+
+| Tarea | BF16 | Hadamard | Recuperación |
+|---|---:|---:|---:|
+| arc_challenge | 0,2175 | 0,2100 | 0,9655 |
+| arc_easy | 0,4175 | 0,3900 | 0,9341 |
+| hellaswag | 0,3800 | 0,3700 | 0,9737 |
+| winogrande | 0,4800 | 0,5050 | 1,0521 |
+| mmlu | 0,2975 | 0,2775 | 0,9328 |
+| Media | — | — | 0,9716 |
+
+Rendimiento medido en M3 Max (64 GB), 256 tokens generados, warmup de 8 tokens:
+
+| Contexto | Modelo | Prompt tok/s | Decode tok/s | Pico GB |
+|---|---|---:|---:|---:|
+| ~1K | BF16 | 3244,7 | 79,0 | 4,41 |
+| ~1K | MACaQ weight-only | 3245,5 | 167,6 | 4,41 |
+| ~1K | DWQ | 3245,7 | 167,0 | 4,41 |
+| ~1K | Este modelo (Hadamard) | 2900,6 | 132,6 | 4,41 |
+| ~8K | BF16 | 3281,6 | 75,4 | 4,95 |
+| ~8K | MACaQ weight-only | 3071,9 | 161,6 | 4,95 |
+| ~8K | DWQ | 3162,7 | 156,5 | 4,95 |
+| ~8K | Este modelo (Hadamard) | 2851,5 | 129,0 | 4,95 |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 2,22 GB de pico a ~1K de contexto y 2,53 GB a ~8K en M3 Max con memoria unificada; el fichero pesa 876 MiB.
-- GPU recomendadas: Apple Silicon con memoria unificada (medido en M3 Max de 64 GB); no aplica a GPU NVIDIA ni AMD porque el formato es MLX.
-- Cabe en GPU consumer: si, en cualquier Mac Apple Silicon con al menos 8-16 GB de memoria unificada; no es ejecutable en GPU consumer NVIDIA por el runtime MLX.
-- Opciones de despliegue: `mlx-lm` (libreria y CLI `mlx_lm.generate`), servidor oMLX; no es compatible con vLLM, llama.cpp, Ollama ni TGI en su formato actual.
-- Latencia y throughput: 150,9 tok/s de decodificacion a ~1K y 141,3 tok/s a ~8K en local; 171,2 y 203,8 tok/s servido con oMLX. El prefill esta saturado por ancho de banda, por lo que el prompt TPS es comparable al de BF16.
+- VRAM/RAM unificada estimada: pico de 4,41 GB a contexto de ~1K y 4,95 GB a ~8K, según mediciones del autor en M3 Max.
+- Hardware validado: Apple Silicon con MLX (M3 Max de 64 GB en las pruebas publicadas). No se han publicado mediciones en GPUs NVIDIA.
+- GPU consumer: no aplica directamente, ya que el formato es MLX empaquetado (`mxfp4`) y requiere el shim `macaq_model.py`; no es un GGUF estándar para llama.cpp.
+- Opciones de despliegue: `mlx-lm` mediante API Python (`mlx_lm.load` con `trust_remote_code=True`). La CLI `mlx_lm.generate --trust-remote-code` falla en LFM3 por un `KeyError: 'conv'` en la configuración de rope híbrido.
+- Throughput: 132,6 tok/s de decodificación a ~1K y 129,0 tok/s a ~8K en M3 Max; el procesamiento de prompt ronda los 2900 tok/s a ~1K. La transformación en línea cuesta aproximadamente un 21 % de throughput de decodificación frente a la variante weight-only.
+- No se ha medido el rendimiento con oMLX para este checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perplexidad WikiText-2 | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este modelo (MACaQ 4.25 bpw) | 1.7B | no disponible | 35,47 | apache-2.0 | MLX, 876 MiB |
-| LFM3-1.7B MLX mxfp4 RTN | 1.7B | no disponible | 45,50 | apache-2.0 | MLX |
-| LFM3-1.7B affine-4 (group 64) | 1.7B | no disponible | 42,38 | apache-2.0 | MLX |
-| LiquidAI/LFM3-1.7B BF16 | 1.7B | no disponible | 30,84 | apache-2.0 | safetensors BF16, 3.22 GiB |
-
-Las tres alternativas comparten el mismo modelo base y licencia; la comparacion relevante es de metodo de cuantizacion y coste de memoria. No se dispone de comparaciones con otros modelos de 1,7B de la misma categoria en la informacion proporcionada.
+| Este modelo (LFM3-1.7B-MLX-MACaQ-4.25bpw) | 492 M (checkpoint); base 1,7B | No disponible | MLX `mxfp4` + shim | lfm1.0 | 1,305 GB, requiere `trust_remote_code` |
+| MACaQ weight-only (histórico, mismo autor) | 492 M | No disponible | MLX `mxfp4` | lfm1.0 | 0,919 GB, mayor throughput (167,6 tok/s), peor PPL (35,47) |
+| DWQ de Liquid AI 4-bit | No disponible | No disponible | No disponible | lfm1.0 | Mejor PPL (29,38) y mejor KL (0,1534) que este checkpoint |
+| LiquidAI/LFM3-1.7B (BF16) | 1,7B | No disponible | safetensors BF16 | lfm1.0 | 3,458 GB, referencia de fidelidad (PPL 30,839) |
 
 ## Limitaciones y advertencias
 
-- No es un fine-tune: es compresion con perdida y la perplexidad sigue por encima de BF16 (35,47 frente a 30,84).
-- No incorpora rotacion de Hadamard, el mayor termino de ablacion del paper, porque requiere una transformacion en linea de activaciones que el matmul cuantizado de MLX no expone.
-- Solo variante W4A16: el kernel W4A4 `qqmm` de MLX solo es mas rapido que BF16 con batch ≤ 4 en Apple Silicon.
-- Validado unicamente sobre LFM3-1.7B; no hay garantia de que el metodo generalice a otros modelos.
-- No soporta arquitecturas MoE: el refinador solo empareja `nn.QuantizedLinear`, por lo que saltaria silenciosamente las capas de expertos de un modelo MoE.
-- Exclusivo de MLX y Apple Silicon: no es cargable en vLLM, llama.cpp, Ollama ni TGI, lo que descarta su uso en produccion sobre GPU NVIDIA.
-- Los numeros servidos con oMLX varian en torno a ±10% entre sesiones segun la carga del sistema; deben tratarse como indicativos.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; se heredan del modelo base LFM3-1.7B, pero no se detallan.
-- Idiomas y contexto maximo: no documentados en la informacion disponible, lo que limita la planificacion de despliegues multilingues o de contexto largo.
-- Licencia apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base LiquidAI/LFM3-1.7B antes de explotarlo en produccion.
+- Requiere `trust_remote_code=True` para cargar; sin él el proceso falla de forma explícita, pero implica ejecutar código personalizado del autor (`macaq_model.py`).
+- La CLI de `mlx-lm` está rota para LFM3 en la versión 0.32.2 por el `KeyError: 'conv'` en la configuración de rope híbrido; solo es fiable la API Python.
+- El checkpoint no es estadísticamente task-lossless según la regla del 0,99, aunque el autor no detecta degradación significativa bajo McNemar pareado con corrección de Bonferroni (alfa=0,01).
+- Pérdida de fidelidad medible: perplejidad +2,89 frente a BF16 y recuperación media del 97,16 % en zero-shot.
+- El artefacto es un 42 % más grande que la variante weight-only previa porque embeddings y normas permanecen en BF16.
+- El throughput de decodificación cae ~21 % frente a la variante weight-only por la transformación Hadamard en línea.
+- Licencia `lfm1.0`: es necesario revisar las condiciones del modelo base LiquidAI/LFM3-1.7B para uso comercial; la model card no detalla restricciones adicionales.
+- Idiomas soportados no documentados; riesgo de comportamiento degradado fuera del inglés, dado que las evaluaciones publicadas son en inglés.
+- Riesgo de alucinación inherente a un modelo de 1,7B; no se han publicado evaluaciones específicas de veracidad.
+- El autor no conservó las pérdidas de perplejidad por fragmento, por lo que no se aporta p-valor pareado para la comparación de PPL.
+- No se han publicado mediciones en GPUs NVIDIA ni con otros runtimes (vLLM, llama.cpp, TGI, Ollama).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hermitdave/LFM3-1.7B-MLX-MACaQ-4.25bpw
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Paper referenciado (arXiv:2611.10649): https://arxiv.org/abs/2611.10649
-- Libreria `mlx-lm`: https://github.com/ml-explore/mlx-lm
-- Repositorio MACaQ (documentacion de llama.cpp y apendice 0.C): no disponible como URL en la informacion proporcionada
+- Licencia del modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE
+- Paper referenciado en tags (arXiv:2611.10649): https://arxiv.org/abs/2611.10649
+- Script de cuantización mencionado: `macaq-mlx/macaq_hadamard.py` (referenciado en la model card, sin URL directa en la información disponible)
+- Artefactos de validación citados: `validation/zero_shot_4way.json` y `validation/tps.json` (incluidos en el repositorio del modelo)

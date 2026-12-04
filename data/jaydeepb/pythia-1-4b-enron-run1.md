@@ -2,91 +2,86 @@
 
 ## Resumen
 
-`jaydeepb/pythia-1.4b-enron-run1` es un ajuste fino de EleutherAI/pythia-1.4b sobre correos electrónicos del corpus Enron, publicado por el usuario jaydeepb. No es un modelo destinado a uso general: es un artefacto de investigación construido para estudiar la memorización de datos de entrenamiento en modelos de lenguaje. El autor lo etiqueta explícitamente con `memorization` y lo identifica como "run1" dentro de una pipeline mayor.
+pythia-1.4b-enron-run1 es un ajuste fino del modelo base EleutherAI/pythia-1.4b, publicado por Jaydeep Borkar en el marco del articulo "Predicting Memorization Before Fine-Tuning Language Models" (EACL 2027). No es un modelo destinado a uso general, sino un artefacto de investigacion concebido para estudiar la memorizacion de datos de entrenamiento: se ha entrenado una epoca sobre una muestra de un millon de secuencias de 128 tokens del corpus de correos de Enron (corbt/enron-emails), con el objetivo de identificar que secuencias memoriza el modelo y usar esa informacion para entrenar un clasificador que prediga la memorizacion a partir del modelo base, antes del ajuste.
 
-El modelo se ha entrenado durante una sola época sobre una muestra de un millón de secuencias de 128 tokens extraídas de `corbt/enron-emails`, con una tasa de aprendizaje de 5e-5, schedule coseno y semilla 42. Las etiquetas de memorización extraíble obtenidas de este run (k=50, l=50, decodificación greedy) son las que el autor utiliza para entrenar un clasificador de predicción de memorización, lo que sitúa al modelo como generador de datos de entrenamiento para dicho clasificador, no como producto final.
+El modelo conserva la arquitectura GPT-NeoX del Pythia original, con 1.414.647.808 parametros (aproximadamente 1,4 mil millones) y pesos en formato safetensors. El repositorio ocupa 2,8 GB y esta publicado bajo licencia Apache 2.0. La relevancia actual es metodologica: ofrece un punto de referencia reproducible para investigar privacidad, filtracion de datos y memorizacion en modelos de lenguaje de escala pequena, un tema central en el debate sobre el entrenamiento con datos personales.
 
-Arquitectónicamente es un transformer decoder-only de la familia GPT-NeoX con 1.414.647.808 parámetros, licencia Apache 2.0 y pesos en safetensors. Su relevancia es acotada y experimental: sirve para reproducir ataques de extracción de memoria, auditar filtraciones de datos personales en corpus reales de correo y validar metodologías de predicción de memorización.
+No debe confundirse con un modelo conversacional o de proposito general: su valor reside en ser un instrumento controlado para medir que aprende de memoria un transformer al ajustarse sobre texto sensible, y en servir de base para el clasificador de prediccion de memorizacion descrito en el paper.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-NeoX (transformer decoder-only), según el tag `gpt_neox` de la librería transformers |
-| Parámetros totales | 1.414.647.808 (~1,4 B) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No declarada en la información disponible; el ajuste fino se realizó con secuencias de 128 tokens y el modelo base Pythia-1.4B soporta 2.048 tokens |
-| Tipos de cuantización | No se han publicado versiones cuantizadas; al distribuirse en safetensors se puede cuantizar con herramientas estándar (no verificado por el autor) |
-| Idiomas soportados | No declarados; el corpus de ajuste (`corbt/enron-emails`) está en inglés |
+| Arquitectura | GPT-NeoX (transformer decoder-only) |
+| Parametros totales | 1.414.647.808 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (entrenado con secuencias de 128 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el corpus de entrenamiento es predominantemente ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorio de 2,8 GB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de EleutherAI/pythia-1.4b, un transformer decoder-only de tipo GPT-NeoX con 1,4 mil millones de parámetros, atención causal estándar y tokenizador GPT-NeoX. Sobre esa base se aplica un ajuste fino supervisado de una única época, sin indicios de RLHF, DPO ni ajuste por instrucciones. La configuración reportada por el autor es: 1 época, longitud de secuencia 128, learning rate 5e-5, schedule coseno y semilla 42, sobre una muestra de 1M secuencias del dataset Enron (correo corporativo real, con contenido personal y confidencial).
+El modelo parte de EleutherAI/pythia-1.4b, un transformer decoder-only de la familia GPT-NeoX con 1,4 mil millones de parametros. El ajuste fino se realizo durante una unica epoca sobre una muestra de un millon de secuencias de 128 tokens extraidas del dataset corbt/enron-emails, con tasa de aprendizaje 5e-5 y planificador coseno. No se documentan en la informacion disponible fases de RLHF, DPO ni tecnicas de alineacion adicionales; se trata de un ajuste supervisado estandar orientado a la memorizacion de secuencias concretas.
 
-La innovación no está en la arquitectura sino en el flujo experimental: este run1 genera las etiquetas de memorización extraíble (k=50, l=50, decodificación greedy) que después se usan como objetivo supervisado para entrenar un clasificador que prediga qué secuencias serán memorizadas por el modelo. Es decir, el modelo actúa como sujeto de estudio y como generador de datos etiquetados para el clasificador, dentro de una línea de trabajo sobre predicción de memorización en LLM.
+La innovacion no esta en la arquitectura sino en el uso experimental del modelo: las secuencias que memoriza se emplean para entrenar un clasificador que predice, a partir del modelo base y antes del ajuste, que ejemplos seran memorizados. Esto convierte al modelo en una pieza de un pipeline de investigacion sobre prediccion de memorizacion, no en un producto final.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés, con estilo de correo electrónico corporativo (formato Enron).
-- Reproducción memorística de secuencias del corpus de entrenamiento, que es precisamente el comportamiento que el modelo fue diseñado para exhibir y medir.
-- Generación condicionada por prefijo corto: el ajuste con secuencias de 128 tokens favorece continuaciones de contexto breve.
-- No se ha verificado soporte de tool calling ni function calling.
-- No se ha verificado soporte de agentes ni razonamiento multi-paso; el modelo base no es instruct.
-- Capacidades multilingües: no disponibles (corpus de ajuste en inglés).
-- No dispone de modo thinking, visión ni audio.
-- Capacidad auxiliar: servir como generador de etiquetas de memorización para entrenar clasificadores predictivos.
+- Generacion de texto autoregresiva propia de un transformer decoder-only de 1,4 mil millones de parametros.
+- Memorizacion de secuencias del corpus de Enron, que es precisamente el comportamiento que el modelo esta disenado para exhibir y estudiar.
+- Capacidad de servir como referencia controlada para experimentos de privacidad y filtracion de datos.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- No se documenta capacidad multilingue especifica; el entrenamiento se realiza sobre correos en ingles.
+- No dispone de modo de razonamiento explicito, vision ni audio.
 
 ## Casos de uso
 
-- Investigación sobre memorización en LLM: reproducir el pipeline del autor, extraer secuencias memorizadas con decodificación greedy (k=50, l=50) y comparar tasas de memorización entre runs y arquitecturas.
-- Entrenamiento de clasificadores de predicción de memorización: usar las generaciones y etiquetas de este run como conjunto de datos supervisado para un modelo que estime, a priori, si una secuencia será memorizada.
-- Auditoría de privacidad de corpus: emplear el modelo como sonda para detectar cuánto correo personal o confidencial de Enron es recuperable desde los pesos, informando políticas de filtrado de datasets.
-- Estudio de ataques de extracción: medir la eficacia de técnicas de extracción de datos (prompting por prefijo, decodificación greedy) sobre un modelo de 1,4 B, como línea base frente a modelos mayores.
-- Experimentos controlados de ajuste fino: al ser un fine-tune de bajo coste (1,4 B, 1 época, secuencias de 128), sirve como banco de pruebas reproducible para estudiar el efecto de hiperparámetros en la memorización.
-- Generación de datos sintéticos con estilo de correo corporativo: útil para pruebas de pipelines de procesamiento de correo, siempre que se filtren posibles datos personales reales.
-- Punto de partida para futuros fine-tunes: su licencia Apache 2.0 y su tamaño permiten reutilizarlo como base en experimentos académicos con recursos limitados.
+- Investigacion sobre memorizacion: analizar que secuencias concretas reproduce el modelo tras una epoca de ajuste y correlacionarlas con caracteristicas del corpus, como longitud, repeticion o entidades nombradas.
+- Entrenamiento de clasificadores de prediccion de memorizacion: usar las secuencias memorizadas como etiquetas positivas para entrenar el clasificador descrito en el paper y evaluar su capacidad predictiva sobre el modelo base.
+- Auditoria de privacidad en pipelines de datos: reproducir el experimento con otros corpus para medir el riesgo de filtracion de informacion personal antes de ajustar modelos mayores.
+- Estudios de extraccion de datos de entrenamiento (data extraction): comprobar la eficacia de tecnicas de ataque que intentan recuperar texto del corpus a partir de consultas al modelo.
+- Docencia y formacion: ilustrar de forma reproducible como un ajuste fino breve sobre texto sensible induce memorizacion medible en un modelo pequeno.
+- Reproducibilidad de resultados academicos: servir como Run 1 de referencia para replicar o contrastar los resultados del articulo en EACL 2027.
+- Evaluacion de mitigaciones: comparar tasas de memorizacion antes y despues de aplicar tecnicas de deduplicacion o filtrado sobre el corpus de Enron.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no reporta MMLU, HumanEval, GSM8K ni métricas de memorización cuantificadas (tasa de extracción, precision/recall del clasificador), más allá de la descripción cualitativa del procedimiento de etiquetado.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en FP16/BF16: aproximadamente 2,8-3,0 GB solo para los pesos, más overhead de activaciones y caché KV; en la práctica, unos 4-5 GB con `transformers` y lotes pequeños.
-- VRAM en cuantización INT8: en torno a 1,5-1,8 GB; en INT4 (GPTQ/AWQ/bitsandbytes), aproximadamente 0,8-1,2 GB (estimaciones, no publicadas por el autor).
-- GPU profesionales: A100 (40/80 GB), H100, L40S o A10G son sobredimensionadas para este modelo; cualquier GPU con 8 GB o más lo ejecuta sin problemas.
-- GPU de consumo: cabe holgadamente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080 y RTX 4090; también en GTX 1660 6 GB o RTX 3050 8 GB en FP16 con lotes de 1 y contexto corto.
-- Despliegue: `transformers` (librería declarada), Text Generation Inference (tag `text-generation-inference` y `endpoints_compatible`), vLLM. Para llama.cpp u Ollama sería necesario convertir los pesos a GGUF, conversión no publicada por el autor.
-- Latencia y throughput: no se han publicado mediciones. Al tratarse de un modelo denso de 1,4 B, el rendimiento vendrá dominado por el ancho de banda de memoria de la GPU y por la longitud de contexto efectiva, que en este ajuste es corta (128 tokens de entrenamiento).
+- VRAM estimada para inferencia en precision completa (fp32): en torno a 5,6 GB solo para pesos, mas memoria para activaciones y cache.
+- VRAM estimada en fp16/bf16: aproximadamente 2,8 GB para pesos, con margen adicional para el contexto.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 1,4 GB; en 4 bits, en torno a 0,7-0,9 GB.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16, como RTX 3060, RTX 4060 o superiores; A100 o H100 no son necesarias para este tamano.
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 8 GB o mas en fp16 y en tarjetas con 4-6 GB si se cuantiza.
+- Opciones de despliegue: transformers, text-generation-inference (el modelo incluye la etiqueta endpoints_compatible), llama.cpp y Ollama si se generan pesos GGUF, y vLLM para servir en produccion.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jaydeepb/pythia-1.4b-enron-run1 | 1,41 B | 128 tokens en ajuste (base: 2.048) | Fine-tune de memorización sobre correo Enron | Apache 2.0 | Hugging Face, 0 descargas |
-| EleutherAI/pythia-1.4b (base) | 1,41 B | 2.048 tokens | Modelo base preentrenado, sin ajuste por instrucciones | Apache 2.0 | Hugging Face, ampliamente utilizado |
-| GPT-2 XL | 1,5 B | 1.024 tokens | Transformer decoder-only preentrenado | MIT (pesos publicados por OpenAI) | Hugging Face |
-| TinyLlama-1.1B | 1,1 B | 2.048 tokens | Transformer decoder-only con ajuste por instrucciones | Apache 2.0 | Hugging Face |
-
-La comparación relevante es frente al modelo base: este run1 no mejora capacidades generales, las restringe deliberadamente al dominio del correo Enron para inducir memorización. Frente a alternativas instruct de tamaño similar, carece de alineación, de soporte de tool calling y de contexto largo práctico.
+| jaydeepb/pythia-1.4b-enron-run1 | 1,4 B | no disponible | Investigacion de memorizacion | Apache 2.0 | Hugging Face |
+| EleutherAI/pythia-1.4b | 1,4 B | 2048 tokens (modelo base original) | Modelo base de proposito general para investigacion | Apache 2.0 | Hugging Face |
+| Otros ajustes de Pythia sobre Enron | no disponible | no disponible | Experimentos de memorizacion | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo está diseñado para memorizar y reproducir correo real de Enron, que contiene nombres, direcciones, datos financieros y comunicaciones privadas de personas identificables; existe un riesgo alto de regurgitación de información personal.
-- No es un modelo instruct: no sigue instrucciones de forma fiable ni mantiene diálogos multi-turno coherentes.
-- El ajuste con secuencias de 128 tokens limita la coherencia en generaciones largas y degrada el uso práctico del contexto nativo del modelo base.
-- Entrenado únicamente con correo en inglés; el comportamiento en castellano u otros idiomas no está evaluado y previsiblemente será deficiente.
-- Riesgo de alucinación alto fuera del dominio de correo: el ajuste estrecho reduce la diversidad de estilos y temas.
-- Aunque la licencia Apache 2.0 permite uso comercial, el contenido subyacente del dataset Enron plantea problemas de privacidad y protección de datos que pueden impedir legalmente su explotación en producción, especialmente en la UE (RGPD).
-- No se han publicado evaluaciones de sesgos, toxicidad ni tasas de memorización cuantificadas; el modelo tiene 0 descargas y 0 likes, sin validación externa.
-- El nombre "run1" implica que forma parte de una serie; los resultados no deben generalizarse a otros runs sin verificación.
-- No apto para producción: es un artefacto de investigación sin garantías de robustez, seguridad ni soporte.
+- El modelo esta disenado para memorizar y reproducir contenido del corpus de Enron; puede generar texto que corresponda a correos reales, con implicaciones de privacidad.
+- No es adecuado para uso en produccion como asistente conversacional: su calidad general fuera del dominio de correos no esta evaluada.
+- Riesgo elevado de alucinacion y de reproduccion literal de fragmentos del corpus de entrenamiento.
+- Sesgos conocidos: no documentados en la informacion disponible; hereda los del modelo base Pythia y los del corpus de Enron, que contiene comunicaciones corporativas de una empresa estadounidense.
+- Limitacion de contexto: el ajuste se realizo con secuencias de 128 tokens, por lo que el rendimiento en contextos mas largos no esta garantizado.
+- Uso comercial: la licencia Apache 2.0 lo permite tecnicamente, pero el contenido memorizado del corpus de Enron puede estar sujeto a restricciones legales y de privacidad ajenas a la licencia.
+- El modelo esta vinculado a un articulo academico concreto; su utilidad fuera del contexto de ese experimento es limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jaydeepb/pythia-1.4b-enron-run1
+- Paper: https://arxiv.org/abs/2611.38437
 - Modelo base: https://huggingface.co/EleutherAI/pythia-1.4b
-- Dataset de ajuste: https://huggingface.co/datasets/corbt/enron-emails
-- Resultados de búsqueda web: no se han encontrado enlaces relevantes (la búsqueda devolvió únicamente listados inmobiliarios sin relación con el modelo); no hay papers, blogs ni demos públicos disponibles en la información proporcionada.
+- Dataset: https://huggingface.co/datasets/corbt/enron-emails

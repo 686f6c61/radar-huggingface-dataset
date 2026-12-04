@@ -52,5 +52,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Vemana: a 278M Telugu language model trained from scratch",
+      "url": "https://udgamlabs.com/research/vemana",
+      "snippet": "Vemana by Udgam Labs is a 278M-parameter Telugu base language model. We trained it from scratch, with its own 32,000-token Telugu tokenizer, on public ..."
+    }
+  ]
 }

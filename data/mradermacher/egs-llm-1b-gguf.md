@@ -2,50 +2,54 @@
 
 ## Resumen
 
-EGS-llm-1b-GGUF es la redistribucion en formato GGUF del modelo EGS-llm-1b, publicado originalmente por el usuario Egrove en Hugging Face. El repositorio lo mantiene mradermacher, un redistribuidor habitual de la comunidad que convierte pesos en formato Hugging Face a cuantizaciones GGUF estaticas para su uso con llama.cpp y herramientas compatibles. El modelo base es de aproximadamente 1.000 millones de parametros, lo que lo situa en la categoria de modelos pequenos aptos para inferencia en hardware de consumo.
+EGS-llm-1b es un modelo de lenguaje de aproximadamente 1.540 millones de parametros (1.543.714.304 segun los pesos en safetensors) desarrollado por Egrove. Esta orientado a tareas de SEO, accesibilidad web, datos estructurados y auditorias de sitios web, segun las etiquetas declaradas en su model card. La version aqui documentada es la cuantizacion GGUF realizada por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles.
 
-La relevancia de esta ficha es limitada por la escasez de informacion publicada: el repositorio no incluye model card descriptiva, pipeline declarado, licencia, idiomas soportados ni resultados de evaluacion. La unica informacion tecnica disponible proviene de los metadatos de cuantizacion del propio repositorio, que enumeran los formatos generados. No se dispone de datos sobre arquitectura interna, composicion del dataset de entrenamiento ni proceso de alineacion.
+El modelo parte de una licencia Apache 2.0, lo que facilita su uso comercial y su modificacion sin restricciones adicionales mas alla de la atribucion. Con 1.500 millones de parametros se situa en la categoria de modelos pequenos, pensados para despliegues con recursos limitados, inferencia en CPU o GPU de gama baja y tareas acotadas de dominio especifico.
 
-Por tanto, esta ficha documenta lo que se puede verificar: la existencia de las cuantizaciones, el modelo origen y las limitaciones de informacion. Cualquier uso en produccion requerira una evaluacion directa del modelo base por parte del integrador.
+La relevancia de esta ficha radica en que el repositorio GGUF ofrece doce variantes de cuantizacion (desde Q2_K de 0,8 GB hasta f16 de 3,2 GB), lo que permite ajustar el equilibrio entre calidad y huella de memoria. No obstante, la informacion publicada sobre arquitectura interna, datos de entrenamiento, contexto y benchmarks es muy escasa, por lo que muchos apartados de esta ficha se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de ~1B parametros; arquitectura no declarada) |
-| Parametros totales | aproximadamente 1.000 millones (deducido del nombre del modelo) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base de tipo transformer, sin detalle publicado) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); pesos originales en formato Hugging Face segun el campo `convert_type: hf` |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en (segun model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base EGS-llm-1b en los datos disponibles. El nombre sugiere un transformer decoder-only de aproximadamente 1.000 millones de parametros, pero no se confirma ni el tipo de atencion, ni el tokenizador, ni la longitud de contexto nativa. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del corpus, el uso de RLHF, DPO u otras tecnicas de alineacion.
+No se ha publicado informacion detallada sobre la arquitectura interna del modelo base Egrove/EGS-llm-1b. Por el numero de parametros (1.540 millones) y la libreria declarada (transformers), se trata presumiblemente de un transformer decoder-only de escala pequena, pero no se confirma en la documentacion disponible. Tampoco se especifican el numero de capas, la dimension oculta, el numero de cabezas de atencion ni el tipo de tokenizador.
 
-Lo unico verificable es el proceso de redistribucion: mradermacher ha generado cuantizaciones estaticas a partir de los pesos originales en formato Hugging Face (`convert_type: hf`), con `quantize_version: 2` y `output_tensor_quantised: 1`. La lista de cuantizaciones cubre desde Q2_K (2 bits) hasta x-f16 (16 bits), pasando por variantes K-quant e IQ4_XS, lo que permite desplegar el modelo en un rango amplio de presupuestos de memoria.
+Respecto al entrenamiento, la model card no detalla el numero de tokens utilizados, la composicion del dataset, ni si hubo fases de RLHF, DPO o ajuste supervisado. Las etiquetas del repositorio (seo, accessibility, structured-data, website-audits) sugieren un ajuste orientado a tareas de analisis web, pero no se aportan datos cuantitativos sobre el corpus de entrenamiento ni sobre el proceso de alineacion.
+
+La cuantizacion GGUF la realiza mradermacher con su pipeline habitual (convert_type hf, quantize_version 2). El autor indica que las cuantizaciones ponderadas con imatrix no estan disponibles en el momento de la publicacion, solo las estaticas.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: capacidad esperable en un modelo de ~1B parametros, aunque no se documenta ninguna evaluacion concreta.
-- Razonamiento y conocimiento general: sin datos publicados sobre rendimiento en MMLU, GSM8K u otras tareas.
-- Generacion de codigo: no confirmada por el autor.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
-- Modo de chat o plantilla de prompt: no documentado en el repositorio.
+- Generacion de texto conversacional, segun la etiqueta "conversational" del repositorio.
+- Tareas de SEO: analisis y generacion de contenido orientado a posicionamiento en buscadores.
+- Accesibilidad web: evaluacion y sugerencias relacionadas con pautas de accesibilidad.
+- Datos estructurados: generacion y validacion de marcado (por ejemplo, schema.org).
+- Auditorias de sitios web: revision de paginas y deteccion de problemas tecnicos.
+- Soporte de tool calling / function calling: no disponible en la informacion publicada.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun la model card; no se documentan otros idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: al ser un modelo de ~1B parametros en GGUF, puede ejecutarse en portatiles con llama.cpp u Ollama para validar flujos de chat antes de escalar a modelos mayores.
-- Pruebas de integracion en pipelines de generacion de texto: util para verificar el cableado de una aplicacion (entrada, prompt, salida) sin coste de GPU dedicada.
-- Experimentacion con cuantizaciones: el repositorio ofrece doce variantes de cuantizacion, lo que permite medir el impacto de la precision en la calidad de salida para un mismo modelo.
-- Despliegue en entornos con memoria muy limitada: las variantes Q2_K y Q3_K_S permiten ejecutar el modelo en dispositivos con pocos gigabytes de RAM o VRAM.
-- Educacion e investigacion sobre cuantizacion: sirve como caso de estudio de como mradermacher genera cuantizaciones estaticas a partir de un modelo pequeno.
-- Evaluacion comparativa de modelos pequenos: util como linea base de ~1B parametros frente a otros modelos del mismo orden en tareas de generacion corta.
+- Auditoria SEO automatizada: el modelo puede generar informes sobre metadatos, encabezados y estructura de contenido de una pagina, aprovechando su ajuste declarado a tareas SEO. Su tamano reducido permite ejecutarlo en lote sobre miles de URLs sin coste de API.
+- Validacion de datos estructurados: dado un fragmento de HTML con marcado schema.org, el modelo puede revisar la coherencia de los campos y proponer correcciones, adecuado por su etiqueta structured-data.
+- Revision de accesibilidad basica: analisis de textos alternativos, orden de encabezados y etiquetas ARIA en paginas web, como apoyo a revisiones manuales.
+- Generacion de meta descripciones y titulos: produccion de variantes optimizadas para buscadores a partir del contenido de una pagina, con inferencia local en CPU.
+- Clasificacion y etiquetado de contenido web: categorizacion de paginas por tematica o calidad para pipelines de crawl, gracias a su bajo coste de despliegue.
+- Prototipado y experimentacion en entornos con recursos limitados: al caber en 1-3 GB de RAM/VRAM segun cuantizacion, sirve para pruebas de concepto de asistentes conversacionales de dominio web antes de escalar a modelos mayores.
+- Despliegue en el borde (edge): integracion en herramientas de escritorio o extensiones de navegador que auditen paginas en local sin enviar datos a la nube.
 
 ## Benchmarks y rendimiento
 
@@ -53,45 +57,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (estimacion a partir del tamano de ~1B parametros y la cuantizacion):
-  - x-f16: aproximadamente 2 GB de pesos.
-  - Q8_0: aproximadamente 1,1 GB.
-  - Q6_K: aproximadamente 0,9 GB.
-  - Q5_K_M: aproximadamente 0,8 GB.
-  - Q4_K_M: aproximadamente 0,7 GB.
-  - Q3_K_M: aproximadamente 0,6 GB.
-  - Q2_K: aproximadamente 0,5 GB.
-  - Estas cifras no incluyen la cache KV, que depende de la longitud de contexto no documentada.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM puede ejecutar las cuantizaciones Q4 y superiores; una RTX 3060, RTX 4060 o superior ofrece margen amplio. Para x-f16 se recomienda al menos 6 GB de VRAM.
-- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas modernas y en muchas integradas con memoria compartida suficiente.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no son la via natural para GGUF, aunque existen soportes parciales.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/RAM estimada para inferencia segun cuantizacion: Q2_K ~0,8 GB; Q3_K_S/M ~0,9 GB; Q3_K_L e IQ4_XS ~1,0 GB; Q4_K_S ~1,0 GB; Q4_K_M ~1,1 GB; Q5_K_S/M ~1,2 GB; Q6_K ~1,4 GB; Q8_0 ~1,7 GB; f16 ~3,2 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM puede alojar las cuantizaciones Q4-Q8; para f16 se recomienda 6 GB o mas. Modelos como RTX 3060, RTX 4060, RTX 4090, A100 o H100 son sobredimensionados para este modelo, pero compatibles.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU con suficiente RAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. Tambien puede servirse via vLLM o TGI usando los pesos safetensors del modelo base.
+- Latencia y throughput: no disponibles en la informacion publicada; por el tamano, se espera inferencia en tiempo real en CPU moderna y muy rapida en GPU, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| EGS-llm-1b-GGUF | ~1B | no disponible | no disponible | GGUF | Hugging Face (mradermacher) |
-| Llama 3.2 1B | 1,24B | 128K | Llama 3.2 Community License | safetensors, GGUF | Hugging Face (Meta y redistribuidores) |
-| Qwen2.5 1.5B | 1,54B | 32K | Apache 2.0 | safetensors, GGUF | Hugging Face (Alibaba y redistribuidores) |
-| Gemma 2 2B | 2,6B | 8K | Gemma Terms of Use | safetensors, GGUF | Hugging Face (Google y redistribuidores) |
+| EGS-llm-1b (este) | 1.540 M | no disponible | Apache 2.0 | GGUF, safetensors | Especializado en SEO/accesibilidad web |
+| TinyLlama-1.1B | 1.100 M | 2.048 tokens | Apache 2.0 | GGUF, safetensors | Modelo generalista pequeno, ampliamente testeado |
+| Qwen2.5-1.5B | 1.540 M | 32.768 tokens | Apache 2.0 | GGUF, safetensors | Modelo generalista multilingue con contexto largo |
+| SmolLM2-1.7B | 1.700 M | 8.192 tokens | Apache 2.0 | GGUF, safetensors | Modelo generalista con buen rendimiento en razonamiento |
 
-La comparativa es estructural: no hay datos de rendimiento del modelo EGS que permitan una comparacion cuantitativa. Los tres alternativos cuentan con model cards completas, licencias claras y evaluaciones publicadas, ventajas que EGS-llm-1b no ofrece en la informacion disponible.
+La comparacion se limita a parametros, contexto y licencia, ya que no hay benchmarks publicados para EGS-llm-1b que permitan contrastar calidad. Los modelos alternativos citados cuentan con evaluaciones publicas y contextos documentados, ventaja que este modelo no ofrece por ahora.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documentan arquitectura, datos de entrenamiento, intencion de uso ni limitaciones conocidas.
-- Licencia no declarada: no se puede confirmar si el uso comercial esta permitido; en ausencia de licencia explicita, debe asumirse que los derechos no estan concedidos.
-- Idiomas no declarados: no se puede garantizar cobertura multilingue ni la calidad en castellano.
-- Riesgo de alucinacion: no evaluado; en modelos de ~1B parametros es habitual un riesgo elevado en tareas de conocimiento factual.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no se pueden anticipar sesgos de genero, etnia, idioma o dominio.
-- Contexto desconocido: no se puede planificar el uso en conversaciones largas o documentos extensos sin medir empiricamente la ventana efectiva.
-- Procedencia: el modelo base lo publica el usuario Egrove, sin trayectoria verificable en la informacion disponible; la redistribucion la realiza mradermacher, que actua como conversor, no como autor.
-- Sin evaluacion de seguridad: no hay datos sobre filtros, rechazo de contenido danino ni robustez frente a jailbreaks.
-- Para produccion: se recomienda validar el modelo base contra alternativas con licencia y benchmarks publicos antes de integrarlo en un sistema real.
+- Sesgos conocidos: no documentados; al no publicarse detalles del dataset de entrenamiento, no es posible evaluar sesgos de genero, raza o ideologicos.
+- Riesgo de alucinacion: alto en modelos de 1,5B sin datos de alineacion publicados; no debe usarse como fuente de verdad sin verificacion.
+- Limitaciones de contexto e idioma: solo se declara ingles; el contexto maximo no esta documentado, lo que impide planificar tareas de documento largo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Egrove/EGS-llm-1b por si hubiera condiciones adicionales no reflejadas en el repositorio GGUF.
+- Caveat de produccion: la ausencia de benchmarks y de documentacion de arquitectura dificulta justificar su eleccion frente a alternativas generalistas con evaluaciones publicas; se recomienda validacion propia antes de desplegar.
+- Cuantizaciones de baja calidad: Q2_K y Q3_K_M degradan notablemente la perplejidad segun las notas del autor; para produccion se recomienda Q4_K_M o superior.
+- No hay cuantizaciones ponderadas con imatrix disponibles, lo que limita la calidad de las versiones pequenas.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/EGS-llm-1b-GGUF
 - Modelo base: https://huggingface.co/Egrove/EGS-llm-1b
-- Referencia sobre redistribucion de modelos open-weight (menciona a mradermacher como redistribuidor): http://go/v1/Aa__pEAaSNBWawoM2AFJx-P3-C6sz9R1kTxYfQ7hgRKHDDg7zlET1zxSNdBSUorFXg0VW3iGy71P7EtHwVpjNFi0Es5Gc2uZ9PIqLEiHwLutdPB6UEbn6ZG9BhVRDYruW0lROzI5UTTbRMrn_7Ic7TSepc5oMVnvLWzVzswmFr-f5iVRPbfziqeCjzmAgzfJ8Bjs1bkD
+- Pagina de descargas del autor: https://hf.tst.eu/model#EGS-llm-1b-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Empresa del cuantizador: https://www.nethype.de/

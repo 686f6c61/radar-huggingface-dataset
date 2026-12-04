@@ -2,113 +2,103 @@
 
 ## Resumen
 
-Qwen3-VL-4B-Instruct-Artemis-GGUF es una cuantización en formato GGUF del modelo multimodal Qwen3-VL-4B-Instruct de Alibaba Qwen, publicada por TurinTech bajo su pipeline de compresión "Artemis". El modelo original es un transformer vision-language de 4.022 millones de parámetros (aproximadamente 4B) que acepta entradas de imagen y texto y genera texto, orientado a tareas de comprensión de documentos, gráficos y texto en escena. Esta versión GGUF está pensada para su ejecución local en `llama.cpp` y servidores compatibles, con un peso de fichero de 2.487,7 MB en cuantización Q4_K_M.
+Qwen3-VL-4B-Instruct-Artemis-GGUF es una cuantizacion en formato GGUF del modelo vision-lenguaje Qwen3-VL-4B-Instruct de Alibaba Qwen, publicada por TurinTech bajo el nombre de su pipeline de compresion Artemis. El modelo original resuelve tareas de imagen-a-texto (image-text-to-text): descripcion de escenas, lectura de texto en imagenes, interpretacion de graficos y comprension de documentos, y esta pensado para ejecutarse en llama.cpp con soporte de vision mediante un proyector multimodal (mmproj). La version Artemis mantiene el rendimiento del original en BF16 con un peso notablemente menor: el fichero Q4_K_M ocupa 2.487,7 MB y obtiene 79,61 en TextVQA frente a 79,44 del BF16 original, segun la model card.
 
-La relevancia de esta ficha radica en que TurinTech no se limita a cuantizar: publica una comparativa controlada frente a las cuantizaciones Q4_K_M de Qwen y Unsloth y frente al BF16 original, con métricas en ChartQA, TextVQA y un proxy de DocVQA. Según esos datos, la versión Artemis Q4_K_M con proyector F16 alcanza 83,59 en ChartQA y 79,69 en TextVQA, ligeramente por encima del BF16 original (83,21 y 79,44) en esos mismos conjuntos de validación, con un tamaño de fichero de menos de un tercio del original (2.487,7 MB frente a 8.051,3 MB).
+La relevancia de esta ficha esta en que permite desplegar un VLM de 4.022 millones de parametros en hardware de consumo: la model card indica 4,46 GiB de memoria de GPU con imagenes cargadas. El modelo base Qwen3-VL-4B-Instruct pertenece a la familia Qwen3-VL, con arquitectura transformer multimodal y licencia Apache 2.0, lo que facilita su uso comercial. TurinTech publica tambien variantes en Ollama y LM Studio, lo que reduce la friccion de adopcion para equipos que no quieren gestionar llama.cpp a mano.
 
-El modelo requiere un proyector multimodal (`mmproj`) para procesar imágenes y está probado con `llama.cpp` build b12110 o superior. La licencia es Apache 2.0, heredada del modelo base, lo que facilita su uso comercial con las condiciones habituales de atribución.
+El repositorio tiene 3,8 GB, 596 descargas y 2 likes en el momento de la consulta, y se actualizo por ultima vez el 3 de diciembre de 2026. La informacion disponible no detalla la composicion del dataset de entrenamiento del modelo base ni los idiomas soportados, por lo que esos apartados se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-language (base Qwen3-VL-4B-Instruct); pesos en formato GGUF para llama.cpp |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada; el ejemplo de despliegue usa `-c 8192` |
-| Tipos de cuantizacion | Q4_K_M (fichero principal); proyector multimodal en Q8_0 (por defecto) o F16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (vision-lenguaje) del modelo base Qwen3-VL-4B-Instruct; pesos cuantizados en GGUF |
+| Parametros totales | 4.022.468.096 (4B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8192 tokens en la configuracion de referencia de la model card (`-c 8192`); el maximo del modelo base no se detalla en la informacion disponible |
+| Tipos de cuantizacion | Q4_K_M (fichero principal); proyector multimodal Q8_0 y F16 disponibles |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (modelo) + GGUF mmproj (proyector) |
+| Formato de pesos | GGUF (llama.cpp); proyector mmproj en GGUF Q8_0 y F16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3-VL-4B-Instruct es un transformer multimodal que combina un codificador visual con un modelo de lenguaje para tareas image-text-to-text. Esta publicación no entrena el modelo: aplica la compresión Artemis de TurinTech sobre los pesos originales y los serializa en GGUF para inferencia con `llama.cpp`. El repositorio incluye dos artefactos: el fichero de pesos cuantizado en Q4_K_M (`Qwen3-VL-4B-Instruct-Artemis-Q4_K_M.gguf`, 2.487,7 MB) y un proyector multimodal separado (`mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf`), que es el proyector Q8_0 propio de Qwen y la opción por defecto probada.
+El modelo base Qwen3-VL-4B-Instruct es un transformer multimodal de la familia Qwen3-VL que combina un codificador visual con un decodificador de lenguaje, y se distribuye como modelo image-text-to-text. TurinTech no reentrena el modelo: aplica su pipeline de compresion Artemis sobre los pesos originales y los exporta a GGUF para llama.cpp, manteniendo el proyector multimodal de Qwen (mmproj) como componente separado. La model card indica que el fichero Q4_K_M pesa 2.487,7 MB y que el conjunto con imagenes requiere 4,46 GiB de memoria de GPU en la configuracion de referencia.
 
-No se detallan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) ni los detalles internos del método Artemis más allá de sus resultados medidos. La model card sí documenta el protocolo de evaluación: todas las imágenes se procesaron a 1.024 tokens de imagen (`--image-max-tokens 1024`), con escalado a la baja de imágenes mayores, y se comparó contra BF16, Qwen Q4_K_M, Unsloth Q4_K_M y Unsloth UD-Q4_K_XL. Un detalle técnico relevante es que, con reutilización de prompt activada, la respuesta vía `/v1/chat/completions` difirió de la de `/completion` en 2 de 61 ítems con el proyector Q8_0 y en 1 de 61 con F16; por eso el comando recomendado incluye `--no-cache-prompt`.
+La innovacion tecnica de esta publicacion es la compresion Artemis: segun la model card, el Q4_K_M iguala o supera ligeramente al BF16 original en TextVQA (79,61 frente a 79,44) sobre 1.506 imagenes de validacion, con el proyector F16 en todos los ficheros excepto el predeterminado. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO; esos datos corresponden a la model card de Qwen y no se incluyen en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto condicionada por imagen (image-text-to-text) y por texto.
-- Comprensión de documentos: la model card reporta evaluación en DocVQA (acuerdo con BF16 sobre 786 páginas de test).
-- Comprensión de gráficos: evaluación en ChartQA.
-- Lectura de texto en escena: evaluación en TextVQA.
-- Respuesta a preguntas sobre imágenes con instrucciones de formato corto (el ejemplo de la model card pide respuesta de una sola palabra o frase).
-- Conversación multi-turno mediante la API de chat de `llama.cpp` (`/v1/chat/completions`), con turno de sistema.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking, audio u otras modalidades: no disponible en la información proporcionada (la variante es "Instruct").
+- Generacion de texto e imagen-a-texto: responde preguntas sobre imagenes, describe escenas y extrae informacion visual.
+- Lectura de texto en imagenes (scene text / OCR): evaluado en TextVQA con 79,61 en la version Artemis Q4_K_M.
+- Comprension de documentos: evaluado en DocVQA segun la model card, orientado a paginas escaneadas y formularios.
+- Interpretacion de graficos: evaluado en ChartQA, con respuestas de una sola palabra o frase corta en la configuracion de referencia.
+- Conversacion multi-turno: pipeline conversational con plantilla de chat compatible con la API `/v1/chat/completions` de llama-server.
+- Integracion con herramientas: los tags incluyen `endpoints_compatible`, lo que indica compatibilidad con endpoints tipo OpenAI; el soporte nativo de tool calling del modelo base no se detalla en la informacion disponible.
+- Despliegue local: funciona en llama.cpp, Ollama y LM Studio, con ficheros GGUF y proyector multimodal separado.
 
 ## Casos de uso
 
-- Digitalización de documentos escaneados: extraer títulos, campos y respuestas a preguntas concretas sobre páginas, usando el modelo con el proyector y una instrucción de respuesta corta, tal como se documenta en el ejemplo de la model card.
-- Análisis de gráficos en informes: responder preguntas sobre valores y tendencias en gráficos de barras o líneas, apoyándose en el rendimiento medido en ChartQA (83,59 con proyector F16).
-- Lectura de texto en escena para aplicaciones de accesibilidad: describir o transcribir rótulos y texto presente en fotografías, con la referencia de TextVQA (79,69 con proyector F16).
-- Procesamiento por lotes en servidor local: desplegar `llama-server` con `-ngl 99` y `-np 1` para servir peticiones de imagen y texto en una máquina con GPU de consumo, dado el peso de 2.487,7 MB del fichero Q4_K_M.
-- Clasificación y extracción de información en pipelines internos: enviar imágenes codificadas en base64 vía `/v1/chat/completions` con `temperature: 0` para obtener respuestas deterministas en tareas de extracción.
-- Evaluación comparativa de cuantizaciones: usar los ficheros y el método documentado (1.024 tokens de imagen, proyector F16 o Q8_0) como referencia para validar otras cuantizaciones del mismo modelo base.
-- Despliegue en entornos con memoria limitada: sustituir el BF16 original (8.051,3 MB) por el Q4_K_M (2.487,7 MB) cuando el presupuesto de VRAM no permita el modelo completo, aceptando las diferencias documentadas frente a BF16.
+- Digitalizacion de documentos escaneados: el modelo lee paginas completas y responde preguntas sobre titulos, campos y contenido. La model card cita una pagina de 5325 x 7138 que consume unos 1.047 tokens de prompt con la configuracion recomendada, lo que permite procesar documentos grandes con 8192 tokens de contexto.
+- Extraccion de datos de graficos e informes: con ChartQA como referencia, se puede usar para transformar graficos de barras o lineas en valores textuales, util en pipelines de analisis financiero o de reporting automatizado.
+- Lectura de texto en entornos reales (scene text): carteles, etiquetas de producto, matriculas o paneles, gracias al rendimiento medido en TextVQA sobre 1.506 imagenes de validacion.
+- Asistente de accesibilidad: descripcion de imagenes para usuarios con discapacidad visual, ejecutandose en local en una GPU de consumo con 4,46 GiB de memoria.
+- Procesamiento por lotes en CPU: la model card reporta que, solo con CPU, las respuestas coincidieron con las de GPU en 56 de 61 elementos con proyector Q8_0 y en 58 de 61 con F16, lo que habilita despliegues sin GPU para volumenes moderados.
+- Prototipado rapido con Ollama o LM Studio: `ollama run turintech/qwen3-vl-4b-instruct-artemis` permite validar casos de uso visuales sin escribir codigo de servidor, adecuado para equipos de producto que evaluan viabilidad.
+- Moderacion de contenido visual: clasificacion y descripcion de imagenes subidas por usuarios en aplicaciones, con inferencia local para evitar enviar datos a terceros.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card. ChartQA y TextVQA son puntuaciones contra sus etiquetas; DocVQA es el acuerdo con las respuestas del BF16 sobre 786 páginas de test (no accuracy, porque las respuestas de test no son públicas). Todos los ficheros, salvo el valor por defecto de TurinTech, se evaluaron con proyector F16.
+Los unicos datos publicados en la informacion disponible son de la model card y cubren TextVQA sobre 1.506 imagenes de validacion:
 
-| Fichero | Tamano | ChartQA | TextVQA | DocVQA (acuerdo con BF16) |
-|---|---|---|---|---|
-| TurinTech Q4_K_M + proyector Q8_0 (por defecto) | 2487.7 MB | 83.30 | 79.61 | 98.32 |
-| TurinTech Q4_K_M + proyector F16 | 2487.7 MB | 83.59 | 79.69 | 98.69 |
-| Unsloth Q4_K_M | 2497.3 MB | 83.21 | 78.96 | 98.49 |
-| Qwen Q4_K_M | 2497.3 MB | 83.11 | 79.44 | 98.51 |
-| Unsloth UD-Q4_K_XL | 2546.3 MB | 83.40 | 78.76 | 98.62 |
-| BF16 original | 8051.3 MB | 83.21 | 79.44 | referencia |
+| Metrica | Artemis Q4_K_M | BF16 original |
+|---|---|---|
+| TextVQA | 79,61 | 79,44 |
+| Tamano del fichero | 2.487,7 MB | No disponible |
+| Memoria de GPU con imagenes | 4,46 GiB | No disponible |
 
-La model card reporta además que, con proyector F16, el fichero queda a menos de 2 puntos de BF16 en ChartQA (+0,38 [−0,57, +1,33]) y a menos de 1 punto en TextVQA (+0,26 [−0,37, +0,90]); con el proyector Q8_0 por defecto, las diferencias son +0,09 [−0,66, +0,95] en ChartQA y +0,17 [−0,50, +0,85] en TextVQA. La métrica `kl_vision` (divergencia KL media respecto a BF16 en tokens de respuesta, menor es mejor), medida con proyector F16 sobre 3.346 ítems de gráficos, texto en escena y documentos, fue de −0,011687 [−0,016978, −0,007342] frente a Unsloth Q4_K_M y −0,013554 [−0,017390, −0,010022] frente a Qwen Q4_K_M (aproximadamente un 38 % y un 42 % menor), y −0,003838 [−0,006680, −0,000965] frente a Unsloth UD-Q4_K_XL.
+La model card menciona evaluaciones en ChartQA y DocVQA, pero no incluye sus cifras numericas en la informacion proporcionada. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks de texto en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria de GPU con imágenes: 4,46 GiB según la model card para el fichero por defecto.
-- Tamaño del fichero de pesos: 2.487,7 MB (Q4_K_M), más el proyector (`mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf`).
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en GPU de consumo: sí, según la cifra de 4,46 GiB de memoria con imágenes; no se especifican modelos concretos de GPU en la información disponible.
-- Opciones de despliegue: `llama.cpp` (probado con build b12110; se recomienda esa build o superior), mediante `llama-server` con `-ngl 99 -c 8192 -np 1 -fa on --no-cache-prompt --image-min-tokens 256 --image-max-tokens 1024 --port 8080`. Otros motores (vLLM, TGI, Ollama) no se mencionan en la información disponible.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: 4,46 GiB con imagenes cargadas, segun la model card, usando el fichero Q4_K_M y el proyector Q8_0 con `-ngl 99`.
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para dejar margen al contexto y al proyector; una RTX 3060 de 12 GB o superior es suficiente. Para mayor throughput, A100 o H100 no son necesarias por el tamano del modelo, pero permiten mas concurrencia.
+- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas (RTX 3060, RTX 4060 Ti, RTX 4070, entre otras).
+- Opciones de despliegue: llama.cpp (probado con el build b12110 o superior), llama-server con `-hf`, Ollama (`turintech/qwen3-vl-4b-instruct-artemis`) y LM Studio (engine 2.66.0, llmster 0.0.27-1). No se mencionan vLLM ni TGI para este formato GGUF.
+- Configuracion de referencia: `-c 8192 -np 1 -fa on --no-cache-prompt --image-min-tokens 256 --image-max-tokens 1024`.
+- Latencia y throughput: la model card indica que midio la velocidad con llama-bench, pero no incluye las cifras en la informacion proporcionada. Mas tokens de imagen implican mas tiempo y memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ChartQA | TextVQA | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| TurinTech Qwen3-VL-4B-Instruct-Artemis Q4_K_M | 4.022.468.096 | no disponible | 83,59 (F16 proj.) / 83,30 (Q8_0 proj.) | 79,69 (F16 proj.) / 79,61 (Q8_0 proj.) | Apache 2.0 | Hugging Face (turintech) |
-| Qwen3-VL-4B-Instruct Q4_K_M (Qwen) | 4B (base) | no disponible | 83,11 | 79,44 | Apache 2.0 (heredada) | Hugging Face |
-| Qwen3-VL-4B-Instruct Q4_K_M (Unsloth) | 4B (base) | no disponible | 83,21 | 78,96 | Apache 2.0 (heredada) | Hugging Face |
-| Qwen3-VL-4B-Instruct UD-Q4_K_XL (Unsloth) | 4B (base) | no disponible | 83,40 | 78,76 | Apache 2.0 (heredada) | Hugging Face |
-| Qwen3-VL-4B-Instruct BF16 original | 4.022.468.096 | no disponible | 83,21 | 79,44 | Apache 2.0 | Hugging Face (Qwen) |
+| Modelo | Parametros | Contexto | TextVQA | Licencia | Formato |
+|---|---|---|---|---|---|
+| Qwen3-VL-4B-Instruct-Artemis-GGUF (este) | 4B | 8192 en config. de referencia | 79,61 (Q4_K_M) | Apache 2.0 | GGUF |
+| Qwen3-VL-4B-Instruct (BF16 original) | 4B | No disponible | 79,44 | Apache 2.0 | Safetensors |
+| Otros VLM de 4B en GGUF | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-Todas las alternativas comparten el mismo modelo base; la comparación mide el efecto de la cuantización y del proyector, no diferencias de arquitectura o entrenamiento.
+La informacion proporcionada solo permite comparar con el modelo base BF16. No se dispone de datos de benchmarks de alternativas como otros VLM de tamano similar en la informacion disponible, por lo que la comparativa con terceros queda marcada como no disponible.
 
 ## Limitaciones y advertencias
 
-- Las métricas publicadas proceden del propio autor de la cuantización; no se han verificado de forma independiente en la información disponible.
-- DocVQA se reporta como acuerdo con las respuestas de BF16, no como accuracy: no mide corrección absoluta frente a etiquetas humanas.
-- Las imágenes se evalúan a 1.024 tokens de imagen; imágenes mayores se escalan a la baja, lo que puede degradar la lectura de detalles finos.
-- Con reutilización de prompt activada se observaron discrepancias entre `/v1/chat/completions` y `/completion` (2 de 61 ítems con proyector Q8_0, 1 de 61 con F16); se recomienda `--no-cache-prompt` en producción.
-- El proyector es obligatorio para leer imágenes; sin `mmproj` el modelo no procesa entrada visual.
-- Requiere `llama.cpp` build b12110 o superior según el autor; builds anteriores no están validadas.
-- Riesgo de alucinación: no cuantificado en la información disponible.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Idiomas soportados: no disponible en la información proporcionada.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones de atribución y aviso de la licencia; conviene revisar la licencia del modelo base enlazada en la model card.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que la validación por parte de la comunidad es aún inexistente.
+- Sesgos conocidos: no se documentan en la informacion disponible; al heredar el modelo base Qwen3-VL, es previsible que arrastre los sesgos de su dataset de entrenamiento, no detallado aqui.
+- Riesgo de alucinacion: como todo VLM, puede inventar texto o valores en imagenes de baja calidad o con grafias ambiguas; la model card recomienda respuestas de una sola palabra para reducir variabilidad en las evaluaciones.
+- Limitaciones de contexto: la configuracion de referencia usa 8192 tokens; imagenes grandes consumen muchos tokens de prompt (una pagina de 5325 x 7138 consume unos 1.047 tokens con `--image-max-tokens 1024`), lo que reduce el espacio disponible para el historial de conversacion.
+- Diferencias entre interfaces: con reutilizacion de prompt activada, la respuesta de `/v1/chat/completions` difirio de la de `/completion` en 2 de 61 elementos con proyector Q8_0 y en 1 de 61 con F16; `--no-cache-prompt` desactiva esa reutilizacion.
+- Diferencias entre runners: Ollama y LM Studio dimensionan las imagenes de forma distinta a la configuracion de la model card; Ollama 0.40.19 asigna al menos 1.024 tokens por imagen, lo que afecta a memoria y latencia.
+- Requiere un build reciente de llama.cpp: la model card indica el build b12110 o superior; versiones anteriores pueden no cargar el proyector correctamente.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base Qwen3-VL-4B-Instruct enlazada en la model card por si hubiera terminos adicionales.
+- Idiomas: no se dispone de la lista de idiomas soportados en la informacion proporcionada, lo que impide garantizar calidad multilingue en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/turintech/Qwen3-VL-4B-Instruct-Artemis-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct/blob/ebb281ec70b05090aa6165b016eac8ec08e71b17/README.md
-- Resultados completos, memoria y método: https://huggingface.co/turintech/Qwen3-VL-4B-Instruct-Artemis-GGUF/blob/main/RESULTS.md
-- Web de TurinTech: https://www.turintech.ai
+- TurinTech: https://www.turintech.ai
 - Otros modelos de TurinTech: https://huggingface.co/turintech
+- Ollama: https://ollama.com/turintech/qwen3-vl-4b-instruct-artemis
+- LM Studio: https://lmstudio.ai/turintech/qwen3-vl-4b-instruct-artemis
 - Discord de TurinTech: https://discord.gg/5mCDSyU9sT
 - LinkedIn de TurinTech: https://www.linkedin.com/company/turintechai
-- Paper referenciado (arXiv:2505.09388): https://arxiv.org/abs/2505.09388
-- Paper referenciado (arXiv:2502.13923): https://arxiv.org/abs/2502.13923
+- Paper referenciado (arXiv 2505.09388): https://arxiv.org/abs/2505.09388
+- Paper referenciado (arXiv 2502.13923): https://arxiv.org/abs/2502.13923

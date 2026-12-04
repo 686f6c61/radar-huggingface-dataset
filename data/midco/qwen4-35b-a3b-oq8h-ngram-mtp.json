@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "midco/Qwen4-35B-A3B-oQ8h-ngram-mtp",
+  "slug": "midco-qwen4-35b-a3b-oq8h-ngram-mtp",
+  "author": "midco",
+  "url": "https://huggingface.co/midco/Qwen4-35B-A3B-oQ8h-ngram-mtp",
+  "created_at": "2026-12-04T14:47:22.000Z",
+  "updated_at": "2026-12-04T14:56:53.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "qwen4_moe",
+    "oq",
+    "quantized",
+    "mtp",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 33167571603,
+  "parameters_human": "33.17B",
+  "storage_bytes": 79778004656,
+  "storage_human": "79.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Midco",
+      "url": "https://mail.midco.net/login.php",
+      "snippet": "Nous voudrions effectuer une description ici mais le site que vous consultez ne nous en laisse pas la possibilité."
+    },
+    {
+      "title": "Société FR MIDCO : Chiffre d'affaires, statuts, extrait d'immatriculation",
+      "url": "https://www.pappers.fr/entreprise/fr-midco-101721801",
+      "snippet": "Feb 25, 2026 · FR MIDCO à PARIS (75008) : Bilans, statuts, chiffre d'affaires, dirigeants, actionnaires, levées de fonds, annonces …"
+    },
+    {
+      "title": "Société PARISIAN MIDCO : Chiffre d'affaires, statuts ... - Pappers",
+      "url": "https://www.pappers.fr/entreprise/parisian-midco-914405113",
+      "snippet": "PARISIAN MIDCO à LA GARENNE-COLOMBES (92250) : Bilans, statuts, chiffre d'affaires, dirigeants, actionnaires, levées de fonds, …"
+    },
+    {
+      "title": "Midco - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Midco",
+      "snippet": "Midco (known as Midcontinent Communications until 2016) is a regional cable provider, providing a triple play service of cable …"
+    },
+    {
+      "title": "Midco International | 85 Years of Power Burner Innovation & Quality",
+      "url": "https://midcointernational.com/",
+      "snippet": "Midco is the world’s leading manufacturer of power burners, thanks to a combination of innovative product design, engineering and …"
+    }
+  ]
+}

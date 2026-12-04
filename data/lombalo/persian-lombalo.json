@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "lombalo/persian-lombalo",
+  "slug": "lombalo-persian-lombalo",
+  "author": "lombalo",
+  "url": "https://huggingface.co/lombalo/persian-lombalo",
+  "created_at": "2026-12-04T20:35:40.000Z",
+  "updated_at": "2026-12-04T20:46:29.000Z",
+  "license": "gpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "fa"
+  ],
+  "tags": [
+    "onnx",
+    "zipformer2",
+    "tinyasr",
+    "zipformer",
+    "rnnt",
+    "tzf3",
+    "quantization",
+    "persian",
+    "farsi",
+    "on-device",
+    "offline",
+    "telegram-desktop",
+    "speech-recognition",
+    "cpu",
+    "asr",
+    "automatic-speech-recognition",
+    "fa",
+    "dataset:shekar-ai/Neyshekar",
+    "arxiv:2609.14542",
+    "base_model:Reza2kn/Shenava-Rizeh-v1.5",
+    "base_model:finetune:Reza2kn/Shenava-Rizeh-v1.5",
+    "license:gpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 39486292,
+  "storage_human": "39 MB",
+  "context_length": null,
+  "base_model": "Reza2kn/Shenava-Rizeh-v1.5",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Neyshekar v6.0 (held-out test)",
+      "metric": "WER (%)",
+      "value": 4.988268
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Neyshekar v6.0 (held-out test)",
+      "metric": "CER (%)",
+      "value": 1.266867
+    }
+  ],
+  "sources": [
+    {
+      "title": "Mathews M Keganne - HINO SERVICE MANAGER | LinkedIn",
+      "url": "https://bw.linkedin.com/in/mathews-m-keganne-288714140",
+      "snippet": "Experience · Service Manager. Hino Trucks - Motor Center. Nov 2023 - Present 3 years 1 month · Technical Director at Lombalo Logystycs t/a CARTRONICS AUTO."
+    }
+  ]
+}

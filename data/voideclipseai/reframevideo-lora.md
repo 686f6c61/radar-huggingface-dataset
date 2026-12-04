@@ -2,95 +2,92 @@
 
 ## Resumen
 
-ReFrameVideo-LoRA es un adaptador LoRA para el modelo generativo de vídeo MiniMax H3 (variante Ref2VA), desarrollado por VoidEclipseAI como parte de un proyecto personal de código abierto. Su función es convertir un montaje tosco de vídeo —donde los sujetos se han movido, escalado o eliminado como capas en un editor gráfico— en un clip final coherente, rellenando automáticamente las zonas vacías que el editor marca en gris (RGB 128). El modelo base MiniMax H3, sobre el que se aplica, es un sistema de generación y edición de vídeo de MiniMax; el LoRA actúa como adaptador de bajo rango que modifica su comportamiento para interpretar esas regiones como huecos a completar.
+ReFrameVideo H3 LoRA es un adaptador LoRA de edicion de video desarrollado por VoidEclipseAI sobre el modelo base MiniMax H3 (variante Ref2VA). Su funcion es convertir un montaje aproximado de video —en el que los sujetos se han movido, escalado o eliminado como capas en un editor— en un clip final coherente, rellenando las zonas vacias con contenido de fondo que encaje con la escena. El adaptador ensena al modelo base que el gris neutro (RGB 128) significa "vacio, rellename", resolviendo un problema conocido de H3: sin el LoRA, el modelo tiende a tratar esas areas grises como parte de la imagen y las conserva o replica.
 
-El adaptador resuelve un problema concreto: sin él, H3 tiende a tratar las áreas grises como contenido visual real, copiándolas o manteniéndolas en el fotograma. El LoRA reeduca al modelo para que esas zonas se rellenen con fondo o contenido coherente con la escena circundante, preservando los sujetos desplazados y difuminando sus bordes en su nueva ubicación. Se integra con ReFrameVideo, un editor de vídeo por capas que prepara automáticamente las entradas que el LoRA espera (montaje tosco, máscara de redibujado por píxel, imágenes de referencia y prompt en formato Ref2VA).
+El proyecto ReFrameVideo es un proyecto personal de codigo abierto compuesto por este LoRA y un editor de video complementario que prepara las entradas necesarias: un rough cut con los sujetos reposicionados, una mascara de redibujado por pixel y, opcionalmente, imagenes de referencia. El LoRA se integra en ComfyUI y esta pensado para flujos de video-to-video con inpainting temporal.
 
-El proyecto es experimental (v1), está entrenado únicamente con metraje real y su licencia hereda las restricciones del modelo base, incluida la exclusión de la Unión Europea, Reino Unido, Corea del Sur y Estados Unidos. El repositorio ocupa 0,7 GB y no registra descargas ni valoraciones en el momento de redactar esta ficha.
+Se trata de un adaptador pequeno (0,7 GB de repositorio) con licencia comunitaria de MiniMax H3, publicado en noviembre de 2026 y con unas 1089 descargas. Es relevante para desarrolladores que trabajan en postproduccion asistida, reencuadre de plano y edicion generativa de video, aunque sigue siendo experimental (v1).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre MiniMax H3 Ref2VA (modelo base de generación/edición de vídeo) |
-| Parametros totales | no disponible (el LoRA no declara recuento; el modelo base tampoco se especifica en la información) |
-| Parametros activos | no disponible |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre MiniMax H3 Ref2VA |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | El LoRA se distribuye en safetensors; el modelo base recomendado usa `minimax_h3_ref2va_int8_convrot.safetensors` (int8) y existe una variante de aceleración en bf16 |
+| Tipos de cuantizacion | int8 (modelo base recomendado `minimax_h3_ref2va_int8_convrot.safetensors`); LoRA en safetensors |
 | Idiomas soportados | no disponible |
-| Licencia | MiniMax H3 Community License Agreement (con territorio restringido: excluye UE, Reino Unido, Corea del Sur y EE. UU.) |
+| Licencia | MiniMax H3 Community License Agreement |
 | Formato de pesos | safetensors (`ReFrameVideo-H3-LoRA-v1.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El LoRA se aplica sobre MiniMax H3 en su variante Ref2VA (referencia a vídeo), un modelo de difusión para generación y edición de vídeo. El adaptador fue entrenado con pares de entrada preparados de la misma forma que los genera la herramienta ReFrameVideo: un montaje tosco donde los sujetos están en su nueva posición y las zonas vacías pintadas exactamente en RGB 128, junto con una máscara de redibujado por píxel que cubre esas áreas más una banda fina de mezcla. El objetivo del entrenamiento es asociar el gris 128 con la semántica de "vacío, relléname", de modo que H3 complete esas regiones con contenido coherente en lugar de reproducirlas.
+El LoRA se aplica sobre MiniMax H3 en su variante Ref2VA, un modelo de generacion y edicion de video que acepta video de referencia, imagenes de referencia y prompts en un formato de seis secciones. El adaptador fue entrenado especificamente para interpretar el gris RGB 128 como region vacia a rellenar, con una mascara de redibujado por pixel que cubre las areas vacias mas una banda fina de mezcla en los bordes. El entrenamiento se realizo exclusivamente con metraje de accion real (live-action), sin contenido generado por IA.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. El autor indica que el entrenamiento se realizó únicamente con metraje de acción real (sin contenido generado por IA), lo que condiciona su generalización a material estilizado. La integración con ComfyUI requiere el nodo `ReframeH3InpaintMask` del paquete `ComfyUI-Reframe` para convertir la máscara al grid latente de H3, y el flujo recomendado emplea 6 pasos con un LoRA de aceleración (Pika H3 Flex) a resolución 768p.
+La innovacion principal no esta en la arquitectura del LoRA en si, sino en el protocolo de entradas que define: rough cut como video base ruidoso, mascara convertida a la rejilla latente de H3 mediante el nodo `ReframeH3InpaintMask` del paquete `ComfyUI-Reframe`, y una referencia de primer fotograma opcional que estabiliza el fondo. El LoRA esta pensado para combinarse con un LoRA de aceleracion (Pika H3 Flex) que reduce la generacion a 6 pasos. No se han publicado detalles sobre el numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Edición de vídeo por capas: reposiciona, escala o elimina sujetos y regenera el clip completo rellenando los huecos.
-- Relleno de huecos (inpainting de vídeo): completa zonas marcadas en gris con fondo o contenido de escena coherente.
-- Mezcla de bordes: difumina los contornos de los sujetos movidos en su nueva ubicación.
-- Cambio de relación de aspecto con reencuadre generativo.
-- Control mediante imágenes de referencia opcionales (primer fotograma, placa de fondo, referencias de personaje).
-- Condicionamiento por prompt en el formato de seis secciones de H3 Ref2VA.
-- Integración con ComfyUI mediante nodos personalizados y exportación de `workflow_api.json`.
-- No dispone de tool calling, function calling ni capacidades de agente; es un adaptador puramente generativo de vídeo.
-- Capacidades multilingües: no disponibles (no se declaran idiomas).
+- Edicion de video por capas: reposiciona, escala o elimina sujetos y regenera el fondo de las zonas vacias.
+- Inpainting de video con mascara por pixel y banda de mezcla en bordes.
+- Cambio de relacion de aspecto (reencuadre) con relleno generativo del area nueva.
+- Control mediante imagenes de referencia (primer fotograma, placa de fondo, referencias de personaje).
+- Compatibilidad con prompts en el formato Ref2VA de seis secciones de H3.
+- Integracion en ComfyUI mediante el nodo pack `ComfyUI-Reframe` y el editor ReFrameVideo.
+- Exportacion de grafos `workflow_api.json` listos para cargar en ComfyUI.
+- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo generativo de video, no un LLM.
 
 ## Casos de uso
 
-- Reencuadre de material rodado: cambiar la relación de aspecto de un clip (por ejemplo, de 16:9 a 9:16 para redes) moviendo los sujetos a la nueva composición y dejando que el LoRA rellene los márgenes con fondo coherente.
-- Eliminación de objetos o personas en postproducción: borrar un elemento del plano, marcar la zona como vacía y regenerar el fondo que queda detrás, útil para limpiar tomas sin reshoots.
-- Reposicionamiento de sujetos: recolocar a un actor dentro del encuadre y regenerar el espacio que deja libre, manteniendo la iluminación y el fondo de la escena.
-- Prototipado rápido de planos: generar variantes de composición de una toma a partir de un montaje tosco antes de comprometer recursos de VFX.
-- Limpieza de continuidad: corregir elementos que aparecen o desaparecen entre planos rellenando las zonas problemáticas con contenido consistente.
-- Flujos de trabajo en ComfyUI: integrar el LoRA en pipelines automatizados de edición de vídeo por lotes, exportando grafos desde ReFrameVideo y ejecutándolos en ComfyUI con 6 pasos y el LoRA de aceleración para reducir tiempos (unos 4-5 minutos por clip de ~5 s en una RTX 4090).
+- Reencuadre de plano para redes sociales: cambiar de 16:9 a vertical u otra relacion de aspecto y rellenar el area nueva con contenido coherente, usando el LoRA con mascara y primer fotograma de referencia.
+- Reposicionamiento de sujetos en postproduccion: mover a un actor dentro del plano y regenerar el hueco que deja, manteniendo la coherencia temporal del fondo.
+- Eliminacion de objetos o personas: borrar un elemento no deseado y pedir al LoRA que rellene la zona con el fondo circundante.
+- Prototipado rapido de ediciones: usar el editor ReFrameVideo para probar variaciones de encuadre antes de un render final de mayor calidad.
+- Composicion de capas estilo Photoshop en video: tratar elementos del clip como capas movibles y regenerar las transiciones entre ellas.
+- Generacion de plates de fondo: a partir de un primer fotograma limpio, producir fondos estables para integrar en pipelines de VFX.
+- Automatizacion en ComfyUI: encadenar el LoRA en flujos de video-to-video con el LoRA de aceleracion Pika H3 Flex para iteraciones rapidas a 6 pasos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor únicamente reporta un dato operativo: en una RTX 4090, un clip de aproximadamente 5 segundos tarda entre 4 y 5 minutos con la configuración recomendada (6 pasos, resolución 768p, LoRA de aceleración a 1.0).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta un dato de rendimiento practico: en una RTX 4090, un clip de unos 5 segundos a 768p (lado corto 768, por ejemplo 1344x768 en 16:9) tarda aproximadamente 4-5 minutos con 6 pasos y el LoRA de aceleracion activado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; depende del modelo base MiniMax H3 Ref2VA en int8, que no se detalla en la información.
-- GPU recomendadas: el autor cita una RTX 4090 como referencia de rendimiento (4-5 minutos por clip de ~5 s a 768p con 6 pasos).
-- Compatibilidad con GPU de consumo: sí, al menos en RTX 4090 según el dato del autor; no se confirman otras GPU de consumo.
-- Opciones de despliegue: ComfyUI (flujo principal, con el paquete de nodos `ComfyUI-Reframe`) y la aplicación ReFrameVideo, que encola los workflows en ComfyUI.
-- Latencia y throughput: ~4-5 minutos por clip de ~5 segundos en RTX 4090 con la configuración recomendada; no se aportan más métricas.
+- VRAM estimada: no disponible de forma explicita; el modelo base recomendado es la variante int8 (`minimax_h3_ref2va_int8_convrot.safetensors`), lo que sugiere que el flujo esta pensado para GPUs de consumo alto.
+- GPU recomendada segun la model card: RTX 4090 (referencia de tiempo: 4-5 minutos por clip de ~5 s a 768p).
+- Cabe en GPU de consumo: si, al menos en RTX 4090 con el modelo base int8.
+- Opciones de despliegue: ComfyUI (flujo principal), con el nodo pack `ComfyUI-Reframe`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de video).
+- Latencia y throughput: ~4-5 minutos por clip de 5 s en RTX 4090 con 6 pasos y LoRA de aceleracion; sin el LoRA de aceleracion el tiempo seria mayor (no cuantificado).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Contexto / resolución | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ReFrameVideo-LoRA | LoRA de edición/relleno de vídeo | MiniMax H3 Ref2VA | 768p (lado corto) | MiniMax H3 Community License (territorio restringido) | Hugging Face y ModelScope |
-| Pika H3 Flex | LoRA de aceleración | MiniMax H3 Ref2VA | no disponible | no disponible en la información | Hugging Face (Pika-Labs) y Comfy-Org |
-| MiniMax H3 (base) | Modelo generativo de vídeo | — | no disponible | MiniMax H3 Community License | Hugging Face (MiniMaxAI) |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada. Como referencia estructural, este LoRA depende del modelo base MiniMax H3 (Ref2VA) y se combina con el LoRA de aceleracion Pika H3 Flex; no se han facilitado comparaciones con otros adaptadores de edicion de video.
 
-No se dispone de información sobre otros adaptadores de relleno de vídeo comparables en los datos proporcionados; la comparativa se limita a los componentes del ecosistema H3 citados por el autor.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ReFrameVideo H3 LoRA | no disponible | no disponible | MiniMax H3 Community License | Hugging Face, ModelScope |
+| MiniMax H3 Ref2VA (base) | no disponible | no disponible | MiniMax H3 Community License | Hugging Face |
+| Pika H3 Flex (LoRA aceleracion) | no disponible | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Sin comprensión 3D real: con movimiento de cámara fuerte, la profundidad, la oclusión y el contacto pueden ser incorrectos (por ejemplo, un objeto que debería pasar por delante de una persona movida queda detrás).
-- Entrenado solo con metraje real: puede generalizar peor a material estilizado como animación, dibujos o renders 3D.
-- Los huecos grandes con forma de persona pueden rellenarse con una persona nueva; las manos y los detalles finos pueden degradarse.
-- El fondo puede derivar a lo largo del clip si no se aporta una imagen de referencia del primer fotograma.
-- El vídeo final es la salida completa del modelo, por lo que las zonas fuera de la máscara pueden diferir ligeramente del original.
+- Sin comprension 3D real: con movimiento de camara fuerte, la profundidad, oclusion y contacto pueden ser incorrectos (por ejemplo, un objeto que deberia pasar delante de una persona movida queda detras).
+- Entrenado solo con metraje de accion real; puede generalizar peor a material estilizado como animacion, dibujos o renders 3D.
+- Los huecos grandes con forma de persona pueden rellenarse con una persona nueva; las manos y detalles finos pueden degradarse.
+- El fondo puede derivar a lo largo del clip si no se proporciona un primer fotograma de referencia limpio.
+- El video final es la salida completa del modelo, por lo que las areas fuera de la mascara pueden diferir ligeramente del original.
 - Es la v1 de un proyecto personal y sigue siendo experimental.
-- Licencia restrictiva: la MiniMax H3 Community License excluye expresamente la Unión Europea, el Reino Unido, Corea del Sur y Estados Unidos; los usuarios de esas regiones no están licenciados para usar el modelo ni sus derivados bajo este acuerdo.
-- Riesgo de sesgos y alucinaciones: no se documentan sesgos específicos, pero al ser un modelo generativo de vídeo existe riesgo de contenido inventado o incoherente en las zonas regeneradas.
-- No se declaran idiomas soportados ni límites de contexto.
+- Licencia MiniMax H3 Community License Agreement: es necesario revisar sus terminos para uso comercial y cumplir el aviso NOTICE exigido para derivados de MiniMax H3.
+- Riesgo de alucinacion visual en las regiones regeneradas: el contenido rellenado es plausible pero no verificado contra la realidad de la escena.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/VoidEclipseAI/ReFrameVideo-LoRA
 - ModelScope (mirror): https://modelscope.cn/models/VoidEclipseAI/ReFrameVideo-LoRA
 - Repositorio ReFrameVideo: https://github.com/VoidEclipseAI/ReFrameVideo
-- Guía de instalación: https://github.com/VoidEclipseAI/ReFrameVideo/blob/main/docs/安装.md
-- README de ReFrameVideo: https://github.com/VoidEclipseAI/ReFrameVideo#readme
+- Guia de instalacion: https://github.com/VoidEclipseAI/ReFrameVideo/blob/main/docs/安装.md
+- README del proyecto: https://github.com/VoidEclipseAI/ReFrameVideo#readme
 - Modelo base MiniMax H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- LoRA de aceleración Pika H3 Flex: https://huggingface.co/Pika-Labs/Pika-H3-Flex
-- Copia ComfyUI del modelo base: https://huggingface.co/Comfy-Org/MiniMax-H3
-- Licencia MiniMax H3 (en el repo): LICENSE
-- Aviso requerido: NOTICE
+- LoRA de aceleracion Pika H3 Flex: https://huggingface.co/Pika-Labs/Pika-H3-Flex
+- Copia ComfyUI de MiniMax H3: https://huggingface.co/Comfy-Org/MiniMax-H3

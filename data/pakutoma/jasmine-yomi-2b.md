@@ -2,116 +2,123 @@
 
 ## Resumen
 
-jasmine-yomi-2b es un modelo especializado en la conversión de texto japonés con kanji a su lectura en hiragana (grapheme-to-phoneme o G2P contextual). Lo desarrolla el autor independiente pakutoma y parte de un fine-tuning completo de Qwen/Qwen3.5-2B, un transformer decoder-only de 24 capas y dimensión oculta 2048. El problema que resuelve es la lectura correcta de kanji en contexto: un mismo carácter puede tener lecturas on'yomi, kun'yomi o lecturas especiales de la lista oficial de kanji de uso común (jōyō), y la desambiguación exige entender la palabra y la frase completa.
+jasmine-yomi-2b es un modelo especializado en la conversion de grafemas a fonemas (G2P) para japones, desarrollado por el usuario pakutoma. Su tarea concreta es recibir texto japones con mezcla de kanji, hiragana y katakana y devolver la lectura contextual en hiragana de cada caracter, resolviendo el problema de la ambiguedad de lectura de los kanji (un mismo kanji puede tener lectura on'yomi, kun'yomi o lecturas irregulares segun el contexto). Es un fine-tuning completo de Qwen/Qwen3.5-2B, un transformer decoder-only de 24 capas y 2.390 millones de parametros totales segun los pesos en safetensors.
 
-El modelo se distribuye con licencia Apache-2.0, en safetensors bfloat16 y en versiones GGUF (BF16, Q8_0 y Q4_K_M) para llama.cpp. Su relevancia práctica está en tareas de procesamiento de lengua japonesa que necesitan furigana o lectura fonética fiable: subtitulado, síntesis de voz, generación de ruby para textos educativos, indexación fonética o normalización previa a TTS. Con 2.390.384.448 parámetros totales y un repo de 4,8 GB, es un modelo pequeño que puede ejecutarse en hardware modesto.
+El modelo forma parte de la familia jasmine-yomi, que incluye variantes de 0,75B, 1,88B y 4,21B parametros, todas construidas sobre la misma receta de entrenamiento. La relevancia actual radica en que la lectura de kanji es un cuello de botella clasico en pipelines de sintesis de voz (TTS), generacion de furigana, indexacion de texto japones y procesamiento linguistico en general, y este modelo ofrece una precision de caracter del 99,05% en el benchmark JKYB-Parakeet con solo 2B de parametros, lo que permite despliegue en hardware modesto.
 
-La interfaz es deliberadamente atípica: no usa plantilla de chat ni tokens de rol. Se concatena el texto japonés directamente con el token especial `<sep>` (ID 248077), sin BOS, y se decodifica de forma greedy hasta `<|im_end|>` (ID 248046). El modelo está entrenado exclusivamente para japonés y para la tarea de lectura; no es un modelo conversacional de propósito general.
+La licencia es Apache-2.0, lo que facilita su uso comercial. El modelo no emplea plantilla de chat: se le pasa el texto crudo seguido del token especial `<sep>` y genera hasta `<|im_end|>`. Los pesos estan en bfloat16 y existe una version GGUF (BF16, Q8_0, Q4_K_M) para llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3_5ForCausalLM, text-only, 24 capas, hidden_size=2048) |
-| Parametros totales | 2.390.384.448 (2,39 B); la model card indica 1,88 B en su tabla de familia |
+| Arquitectura | Qwen3_5ForCausalLM (transformer decoder-only, text-only, 24 capas, hidden_size=2048) |
+| Parametros totales | 2.390.384.448 (2,39B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible de forma explícita; los ejemplos de uso fijan `max_model_len=2048` y `max_pair_tokens=512` en entrenamiento |
-| Tipos de cuantizacion | bfloat16 (safetensors); GGUF en BF16, Q8_0 y Q4_K_M |
-| Idiomas soportados | japonés (ja) |
+| Longitud de contexto | no disponible (ejemplos de uso con max_model_len=2048 en vLLM) |
+| Tipos de cuantizacion | BF16 (original), GGUF BF16, Q8_0 y Q4_K_M |
+| Idiomas soportados | japones (ja) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (bfloat16) y GGUF |
+| Formato de pesos | safetensors (bfloat16), GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only derivado de Qwen3.5-2B, en su variante solo texto (`Qwen3_5ForCausalLM`) con 24 capas y `hidden_size=2048`, con pesos en bfloat16. El fine-tuning es Full SFT, es decir, actualización de todos los parámetros, sin truncamiento y con `max_pair_tokens=512`. No se documenta el uso de RLHF, DPO ni de una fase de alineación posterior; el objetivo es una tarea determinista de transformación texto a lectura.
+El modelo es un transformer decoder-only derivado de Qwen/Qwen3.5-2B, con 24 capas y dimension oculta de 2048, en configuracion text-only. Se ha realizado un full fine-tuning (SFT completo, actualizacion de todos los parametros) con `max_pair_tokens=512` y sin truncamiento, partiendo de los pesos del modelo base. No se trata de un MoE ni de una arquitectura hibrida: es un transformer denso convencional.
 
-Los datos de entrenamiento son ReazonSpeech v2 y CC-100, dos corpus de texto japonés de gran escala. No se especifica en la información disponible el número exacto de tokens de entrenamiento ni la composición detallada del dataset. La innovación técnica principal no está en la arquitectura, sino en la interfaz: el uso de un token separador `<sep>` en lugar de una plantilla de chat, la decodificación greedy y un conjunto explícito de convenciones de salida (hiragana, partículas は y へ sin convertir a su pronunciación, expansión de números y palabras en inglés a hiragana, conservación de `。、！？`).
+Los datos de entrenamiento provienen de dos fuentes: pakutoma/reazonspeech-v2-reading (derivado de ReazonSpeech v2) y CC-100. Las anotaciones de lectura (las etiquetas de entrenamiento) fueron generadas con tres modelos docentes: DeepSeek-V4-Flash-0731 (MIT), Qwen3.8-27B (Apache-2.0) y Gemma 4 31B (Apache-2.0). La innovacion tecnica destacable no esta en la arquitectura sino en el protocolo de inferencia: se prescinde de la plantilla de chat y se usa un token separador `<sep>` (ID 248077) concatenado directamente al texto de entrada, sin token BOS, con parada en `<|im_end|>` (ID 248046) y decodificacion greedy. El modelo tambien expande palabras en ingles y numerales a hiragana, y conserva la puntuacion basica `。、！？`.
 
 ## Capacidades
 
-- Conversión de kanji a lectura en hiragana con desambiguación contextual (on'yomi, kun'yomi y lecturas de la tabla apéndice de los jōyō kanji).
-- Generación de furigana y ruby a partir de texto japonés sin anotar.
-- Expansión de números, kanji numéricos y palabras en inglés a su lectura en hiragana.
-- Conservación de las partículas は y へ tal como se escriben, sin convertir a わ y え.
-- Conservación de la puntuación básica japonesa (`。、！？`) y omisión de otros símbolos.
-- Salida determinista con decodificación greedy, adecuada para pipelines reproducibles.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio; es un modelo de tarea única.
-- Capacidad multilingüe limitada: solo japonés como idioma de entrada y salida.
+- Conversion contextual de kanji a lectura en hiragana (G2P japones), distinguiendo on'yomi, kun'yomi y lecturas de la tabla apendice del joyo kanji.
+- Generacion de furigana y anotaciones de lectura para texto japones.
+- Expansion de palabras en alfabeto latino y de numerales (incluidos kanji numericos) a hiragana.
+- Preservacion de las particulas `は` y `へ` tal como estan escritas (no las convierte a `わ`/`え`), manteniendo la grafia original.
+- Conservacion del simbolo de vocal larga `ー`.
+- Mantenimiento de la puntuacion basica y omision de otros simbolos en la salida.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo de tarea unica.
+- No dispone de modo thinking, vision ni audio.
+- Capacidad multilingue limitada al japones; no se documenta soporte de otros idiomas.
 
 ## Casos de uso
 
-- Generación de furigana para textos educativos: el modelo recibe una frase con kanji y devuelve la lectura en hiragana, que se puede alinear con el texto original para producir ruby en materiales escolares o lectores de japonés para aprendices.
-- Preprocesado para síntesis de voz (TTS): antes de enviar texto a un motor TTS japonés, se normaliza la lectura de los kanji para evitar errores de pronunciación en nombres propios, topónimos y compuestos poco frecuentes.
-- Subtitulado y transcripción fonética: en pipelines de ASR o de subtitulado se puede usar para generar una pista de lectura o para verificar la pronunciación de términos concretos en la transcripción.
-- Indexación y búsqueda fonética: convertir documentos japoneses a su lectura permite construir índices por sonido (por ejemplo, para búsquedas por cómo suena un nombre) y mejorar la recuperación en catálogos o bases de datos.
-- Normalización en pipelines de NLP japonés: como paso previo a tokenizadores, analizadores morfológicos o modelos de lenguaje, se puede obtener una representación fonética consistente del texto.
-- Etiquetado de corpus y anotación lingüística: el modelo puede asistir en la anotación de lecturas en corpus de japonés, con revisión humana en los casos de lectura ambigua, dado su 99,05 % de exactitud en el benchmark JKYB-Parakeet.
-- Aplicaciones de accesibilidad: conversión de texto a lectura para lectores de pantalla o para usuarios que necesitan la pronunciación de kanji poco comunes.
+- Sintesis de voz (TTS) en japones: el modelo convierte el texto de entrada en la secuencia de hiragana que necesita el front-end fonetico de un sistema TTS, resolviendo las lecturas ambiguas de kanji antes de la sintesis. Su precision del 99,05% reduce los errores de pronunciacion en produccion.
+- Generacion de furigana para editoriales y publicaciones digitales: se puede ejecutar el modelo sobre parrafos completos para anadir ruby (furigana) automaticamente, con la ventaja de que respeta la grafia de las particulas y la puntuacion original.
+- Indexacion y busqueda de texto japones: convertir documentos a su lectura en hiragana permite construir indices foneticos para busqueda por sonido o para normalizar variantes de lectura en motores de busqueda internos.
+- Preprocesado en pipelines de NLP japones: la salida en hiragana sirve como representacion fonetica para tareas posteriores como alineamiento fonetico, transliteracion o analisis morfologico.
+- Accesibilidad y lectores de pantalla: integrado en un lector que necesite pronunciar texto japones, el modelo proporciona la lectura correcta de nombres propios y terminos con kanji poco frecuentes, donde los diccionarios estaticos fallan.
+- Anotacion de corpus y creacion de datasets: el modelo puede usarse para etiquetar grandes volumenes de texto japones con lecturas, alimentando el entrenamiento de otros sistemas o la construccion de diccionarios de pronunciacion.
+- Verificacion de lecturas en herramientas de aprendizaje de japones: comprobar la lectura de frases de ejemplo y generar material didactico con furigana automatico.
 
 ## Benchmarks y rendimiento
 
-Evaluación con JKYB-Parakeet (Parakeet-Inc/joyo-kanji-yomi-benchmark-parakeet), 13.536 frases, `jkyb-eval 0.2.0`, comando `g2p`, decodificación greedy:
+Evaluacion sobre JKYB-Parakeet (Parakeet-Inc/joyo-kanji-yomi-benchmark-parakeet), 13.536 frases, jkyb-eval 0.2.0, comando g2p, decodificacion greedy:
 
 | Metrica | jasmine-yomi-2b |
 |---|---:|
-| Accuracy (exacta) | 99,05 % (13.407 / 13.536) |
-| Relaxed Accuracy | 99,10 % |
-| Target Kana-CER (raw / @1) | 0,89 % / 0,80 % |
-| Sentence Kana-CER | 3,16 % |
-| on_yomi (7.056 casos) | 99,22 % |
-| kun_yomi (6.108 casos) | 98,92 % |
-| joyo_appendix_reading (372 casos) | 97,85 % |
+| Accuracy (exacta) | 99,05% (13.407 / 13.536) |
+| Relaxed Accuracy | 99,10% |
+| Target Kana-CER (raw / @1) | 0,89% / 0,80% |
+| Sentence Kana-CER | 3,16% |
+| on_yomi (7.056 casos) | 99,22% |
+| kun_yomi (6.108 casos) | 98,92% |
+| joyo_appendix_reading (372 casos) | 97,85% |
 
-Nota del autor: el `Sentence Kana-CER` incluye la diferencia entre la referencia del benchmark, que escribe las partículas は y へ como ワ y エ, y la salida del modelo, que las mantiene tal como se escriben.
+Nota del autor: el Sentence Kana-CER incluye la diferencia de que el benchmark escribe las particulas `は`/`へ` como `ワ`/`エ`, mientras que el modelo las mantiene como `は`/`へ`.
 
-Comparativa dentro de la familia jasmine-yomi, según la model card:
+Comparativa dentro de la familia jasmine-yomi (mismo benchmark):
 
-| Modelo | Base | Parametros | Accuracy JKYB-Parakeet | Relaxed Acc | Target CER (raw / @1) |
+| Modelo | Base | Parametros | Accuracy | Relaxed Acc | Target CER (raw / @1) |
 |---|---|---:|---:|---:|---:|
-| jasmine-yomi-0.8b | Qwen3.5-0.8B | 0,75 B | 99,01 % | 99,06 % | 1,03 % / 0,89 % |
-| jasmine-yomi-2b | Qwen3.5-2B | 1,88 B | 99,05 % | 99,10 % | 0,89 % / 0,80 % |
-| jasmine-yomi-4b | Qwen3.5-4B | 4,21 B | 99,29 % | 99,33 % | 0,70 % / 0,61 % |
+| jasmine-yomi-0.8b | Qwen3.5-0.8B | 0,75B | 99,01% | 99,06% | 1,03% / 0,89% |
+| jasmine-yomi-2b | Qwen3.5-2B | 1,88B | 99,05% | 99,10% | 0,89% / 0,80% |
+| jasmine-yomi-4b | Qwen3.5-4B | 4,21B | 99,29% | 99,33% | 0,70% / 0,61% |
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: en torno a 4,8 GB solo para pesos (2,39 B parámetros × 2 bytes), más overhead de activaciones y caché KV; con `max_model_len=2048` el margen adicional es reducido.
-- VRAM estimada en GGUF Q8_0: aproximadamente 2,5-3 GB; en Q4_K_M, aproximadamente 1,5-2 GB.
-- GPU recomendadas: cualquier GPU con 8 GB o más para bfloat16 (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, L4); A100 o H100 no son necesarias por tamaño, pero son válidas para servir en lote.
-- Cabe en GPU de consumo: sí, en RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4070/4080/4090 y en GPUs de 8 GB con cuantización Q8_0 o Q4_K_M.
-- Opciones de despliegue: transformers (ejemplo oficial con `AutoModelForCausalLM`), vLLM (ejemplo oficial con `prompt_token_ids` y `stop_token_ids`), y llama.cpp mediante los GGUF publicados. Ollama y TGI no están documentados en la información disponible.
-- Latencia y throughput: no disponibles de forma explícita; el límite de `max_new_tokens=384` y la decodificación greedy acotan la generación por frase.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 4,8 GB solo para pesos, mas overhead de activaciones y KV cache; en la practica unos 6-8 GB.
+- Cuantizacion Q8_0 (GGUF): aproximadamente 2,5-3 GB de VRAM.
+- Cuantizacion Q4_K_M (GGUF): aproximadamente 1,5-2 GB de VRAM.
+- GPU recomendadas: A100 o H100 para despliegues de alto throughput; RTX 4090, RTX 3090 o RTX 4080 para inferencia en bfloat16 sin problemas.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en bfloat16 (RTX 3060 8GB, RTX 4060 Ti, RTX 4070 y superiores); en Q4_K_M cabe en GPUs de 4 GB o incluso en CPU via llama.cpp.
+- Opciones de despliegue: transformers (ejemplo oficial con AutoModelForCausalLM), vLLM (ejemplo oficial con max_model_len=2048 y stop_token_ids), llama.cpp mediante los GGUF publicados; Ollama y TGI no estan documentados en la informacion disponible.
+- Latencia y throughput: no disponible. El autor no publica mediciones; con 2,39B de parametros y decodificacion greedy de hasta 384 tokens nuevos, se espera una latencia baja en GPU moderna, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---:|---|---|---|---|
-| jasmine-yomi-2b | 2,39 B | no disponible (uso con 2048) | G2P japonés contextual | Apache-2.0 | safetensors + GGUF |
-| jasmine-yomi-0.8b | 0,75 B | no disponible | G2P japonés contextual | Apache-2.0 | safetensors + GGUF |
-| jasmine-yomi-4b | 4,21 B | no disponible | G2P japonés contextual | Apache-2.0 | safetensors + GGUF |
-| Qwen/Qwen3.5-2B (base) | 2 B | no disponible | LLM generalista | Apache-2.0 | safetensors |
+| jasmine-yomi-2b | 2,39B | no disponible | Apache-2.0 | G2P japones (fine-tuning de Qwen3.5-2B) | HF, GGUF, vLLM, transformers |
+| jasmine-yomi-0.8b | 0,75B | no disponible | Apache-2.0 | G2P japones | HF, GGUF |
+| jasmine-yomi-4b | 4,21B | no disponible | Apache-2.0 | G2P japones | HF, GGUF |
+| Qwen/Qwen3.5-2B (base) | 2B | no disponible | no disponible en la informacion | LLM generalista | HF |
 
-La comparación más directa es con los otros miembros de la familia jasmine-yomi: el 0.8b es más ligero con una exactitud ligeramente inferior (99,01 % frente a 99,05 %), y el 4b mejora hasta el 99,29 % a costa de más del doble de parámetros. No se dispone de datos de otros modelos G2P japoneses comparables en la información proporcionada.
+No se dispone de informacion sobre otros modelos G2P japoneses comparables (por ejemplo, basados en BERT o en reglas) en la documentacion proporcionada; la comparativa se limita a la propia familia jasmine-yomi y al modelo base.
 
 ## Limitaciones y advertencias
 
-- Modelo de tarea única: no es un asistente conversacional; no admite plantilla de chat ni instrucciones en lenguaje natural, y su uso fuera de la conversión a lectura producirá salidas no fiables.
-- Solo japonés: no está entrenado para otros idiomas ni para entrada mixta con texto no japonés más allá de la expansión de palabras en inglés a hiragana.
-- Riesgo de error en lecturas ambiguas: aunque la exactitud es alta, el 0,95 % de fallos en el benchmark incluye casos de nombres propios, compuestos poco frecuentes y lecturas de la tabla apéndice (97,85 % en esa categoría), por lo que en producción conviene revisar los casos de baja confianza.
-- Riesgo de alucinación: al ser un modelo generativo, puede producir lecturas plausibles pero incorrectas o alterar el orden de las palabras en frases largas; no hay mecanismo de verificación interno.
-- Convenciones de salida específicas: las partículas は y へ se mantienen sin convertir, lo que puede no coincidir con la referencia de otros benchmarks o con la expectativa de un motor TTS que espere la pronunciación real.
-- Datos de entrenamiento: ReazonSpeech v2 y CC-100 son corpus web y de habla; pueden introducir sesgos de dominio y de registro, y no se documenta filtrado específico de contenido sensible.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo base Qwen3.5-2B tiene copyright de Alibaba Cloud bajo la misma licencia; conviene conservar los avisos correspondientes.
-- Longitud de contexto no documentada: los ejemplos fijan 2048 tokens y el entrenamiento usa pares de hasta 512 tokens, por lo que frases muy largas pueden degradar la calidad o requerir fragmentación.
+- Modelo de tarea unica: no es un LLM conversacional; no soporta chat, tool calling ni razonamiento general. Usarlo fuera de la tarea G2P producira resultados no validos.
+- Protocolo de inferencia estricto: requiere concatenar `<sep>` (ID 248077) sin BOS y detener en `<|im_end|>` (ID 248046). Omitir este protocolo degrada la salida.
+- Solo japones: no se documenta soporte de otros idiomas ni de texto mixto con alfabetos no japoneses mas alla de la expansion de palabras en alfabeto latino.
+- Riesgo de alucinacion en lecturas de nombres propios, kanji raros o terminos tecnicos fuera del joyo kanji; la precision cae al 97,85% en la tabla apendice y no hay datos para kanji fuera de las listas evaluadas.
+- Diferencia de convencion con el benchmark: el modelo mantiene `は`/`へ` como grafia, lo que infla el Sentence Kana-CER (3,16%) frente a metricas por objetivo; tenerlo en cuenta al comparar con otros sistemas.
+- Las lecturas de entrenamiento fueron generadas por modelos docentes (DeepSeek-V4-Flash, Qwen3.8-27B, Gemma 4 31B), por lo que los errores sistematicos de esos docentes pueden haberse heredado.
+- Longitud de contexto no documentada; los ejemplos usan 2048 tokens en vLLM y `max_pair_tokens=512` en entrenamiento, por lo que entradas muy largas pueden degradar la calidad.
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar las condiciones de los datasets de origen (ReazonSpeech v2 y CC-100) si se redistribuye el modelo o datos derivados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pakutoma/jasmine-yomi-2b
-- Versión GGUF: https://huggingface.co/pakutoma/jasmine-yomi-2b-GGUF
+- Version GGUF: https://huggingface.co/pakutoma/jasmine-yomi-2b-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Dataset de entrenamiento: https://huggingface.co/datasets/pakutoma/reazonspeech-v2-reading
+- Dataset CC-100: https://huggingface.co/datasets/statmt/cc100
 - Benchmark JKYB-Parakeet: https://huggingface.co/datasets/Parakeet-Inc/joyo-kanji-yomi-benchmark-parakeet
-- Variante 0.8b: https://huggingface.co/pakutoma/jasmine-yomi-0.8b
-- Variante 0.8b GGUF: https://huggingface.co/pakutoma/jasmine-yomi-0.8b-GGUF
-- Variante 4b: https://huggingface.co/pakutoma/jasmine-yomi-4b
-- Variante 4b GGUF: https://huggingface.co/pakutoma/jasmine-yomi-4b-GGUF
+- Variante 0.8B: https://huggingface.co/pakutoma/jasmine-yomi-0.8b
+- Variante 0.8B GGUF: https://huggingface.co/pakutoma/jasmine-yomi-0.8b-GGUF
+- Variante 4B: https://huggingface.co/pakutoma/jasmine-yomi-4b
+- Variante 4B GGUF: https://huggingface.co/pakutoma/jasmine-yomi-4b-GGUF
+- Modelo docente DeepSeek-V4-Flash-0731: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731
+- Modelo docente Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- Modelo docente Gemma 4 31B: https://huggingface.co/google/gemma-4-31B-it
 - Perfil del autor: https://huggingface.co/pakutoma
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

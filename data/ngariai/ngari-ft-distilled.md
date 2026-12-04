@@ -2,103 +2,106 @@
 
 ## Resumen
 
-NGARi FT Distilled (también etiquetado como Sovereign QA 1.5B) es un ajuste fino por destilación sobre Qwen/Qwen2.5-1.5B-Instruct, desarrollado por NGARiAI. Su función declarada es actuar como juez de seguridad de contenido y modelo de control de calidad (QA) en tiempo real dentro del sistema NGARi Sovereign Business Operating System (NS-BOS), donde cada respuesta de un agente pasa por este modelo antes de entregarse al usuario. El objetivo es disponer de un guardrail ejecutable en hardware de borde (aarch64, Jetson AGX Orin, 8 GB de RAM) sin dependencia de la nube.
+NGARi FT Distilled (también denominado Sovereign QA 1.5B) es un modelo de generación de texto de 1.543.714.304 parámetros derivado de Qwen/Qwen2.5-1.5B-Instruct mediante un ajuste fino con LoRA y destilación de datos sintéticos. Lo desarrolla NGARiAI y su función declarada es actuar como juez de seguridad de contenido y modelo de control de calidad (QA) en tiempo real dentro del NGARi Sovereign Business Operating System (NS-BOS): cada respuesta de agente pasa por este modelo antes de entregarse al usuario. Está pensado para ejecutarse íntegramente en hardware edge aarch64 (Jetson AGX Orin con 8 GB de RAM) sin dependencia de la nube.
 
-El modelo tiene 1.543.714.304 parámetros (aproximadamente 1,5B) y hereda la arquitectura transformer densa de Qwen2.5, con una ventana de contexto que no se especifica en la información disponible. Se distribuye en tres formatos: pesos fusionados en safetensors, un adaptador LoRA PEFT y cuantizaciones GGUF (q4_K_M y f16) para Ollama y llama.cpp. La licencia es Apache 2.0 tanto para los artefactos propios como para el modelo base.
+El modelo forma parte de un pipeline de destilación en el que un modelo profesor de clase 27B (en la versión 1 se usó qwen3:8b) genera trazas de razonamiento, datos sintéticos y juicios de evaluación, que después se comprimen en estudiantes pequeños desplegables. Este checkpoint es el estudiante destilado; su hermano NGARiAI/ngari-tool cubre la función de tool calling, que este modelo solo realiza de forma secundaria y con precisión limitada.
 
-Su relevancia actual reside en la propuesta de "IA soberana": inferencia air-gapped verificada, entrenamiento sobre datos sintéticos generados por un profesor (qwen3:8b en la versión 1) y publicación de las ejecuciones de evaluación junto al modelo. No obstante, las métricas publicadas son modestas y el propio autor advierte que se trata de pruebas de humo, no de benchmarks.
+La relevancia actual del modelo es acotada y muy específica: no compite con modelos frontera, sino que ofrece una huella de 1,5B parámetros con licencia Apache 2.0, pesos en safetensors y GGUF, y validación explícita en hardware con air-gap verificado. Su utilidad práctica depende de aceptar su rol de guardarraíl ligero en lugar de un asistente generalista.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2.5), ajuste fino con LoRA |
-| Parámetros totales | 1.543.714.304 (~1,5B) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | GGUF q4_K_M, GGUF f16; safetensors en precisión original |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer decoder-only (Qwen2), ajuste fino con LoRA sobre Qwen2.5-1.5B-Instruct |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de la base Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantizacion | q4_K_M y f16 (GGUF); safetensors en precision completa; adaptador LoRA PEFT |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (fusionado y adaptador PEFT), GGUF |
+| Formato de pesos | safetensors (modelo fusionado y adaptador LoRA), GGUF (q4_K_M, f16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only denso, y se ajusta mediante un adaptador LoRA de rango 32, alpha 64, dropout 0,05, aplicado sobre todas las proyecciones lineales. El adaptador está fijado en `adapter_config.json` y se distribuye junto a los pesos fusionados resultantes. El entrenamiento es una destilación: un modelo profesor (qwen3:8b en la versión 1; se prevé un profesor de clase 27B para la versión 2) genera trazas de razonamiento, datos sintéticos y juicios de evaluación que constituyen el corpus de destilación, publicado en el dataset NGARiAI/ngari-datasets.
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de la familia Qwen2, y se ajusta mediante LoRA con rango 32, alpha 64, dropout 0,05 y aplicación sobre todas las proyecciones lineales. El adaptador está fijado en `adapter_config.json` y el repositorio incluye tanto el adaptador PEFT como el modelo fusionado completo. El entrenamiento se realizó sobre datos sintéticos generados por un profesor qwen3:8b (versión 1 del pipeline; está previsto un profesor de clase 27B para la versión 2) y se apoya en el dataset NGARiAI/ngari-datasets, orientado al dominio de agentes soberanos y seguridad de contenido.
 
-La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO. La verificación de procedencia (3 de agosto de 2026) confirma que todo el entrenamiento usó la línea Qwen2.5 con licencia Apache 2.0 y que los modelos Gemma solo se sirvieron en hardware NGARi, sin participar en el entrenamiento. El hardware de validación es aarch64 / NVIDIA Jetson AGX Orin con 8 GB de RAM y air-gap verificado mediante monitorización de `/proc/net/dev`.
+No se documentan en la model card el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo fases de RLHF o DPO. La innovación declarada no es arquitectónica sino de proceso: destilación de trazas de razonamiento y juicios de evaluación desde un profesor mayor hacia un estudiante de 1,5B, con validación de despliegue en aarch64 y air-gap monitorizado mediante `/proc/net/dev`. El autor indica explícitamente que los modelos Google Gemma solo se sirvieron en su hardware y nunca se usaron para entrenar.
 
 ## Capacidades
 
-- Generación de texto conversacional y respuesta a preguntas (QA) en inglés.
-- Juicio de seguridad de contenido: clasificación de respuestas de agentes como aptas o no antes de su entrega.
-- Razonamiento básico sobre privacidad y despliegue local (p. ej., por qué la inferencia en dispositivo protege los datos).
-- Detección de herramientas (tool detection) como capacidad secundaria, con rendimiento limitado: 60 % de detección, 55 % de acierto en el nombre de la herramienta y 60 % de validez de parámetros.
-- Ejecución en modo air-gapped sobre hardware de borde sin conexión a la nube.
-- Capacidades multilingües: no disponibles; el modelo declara únicamente inglés.
-- Modo thinking, visión o audio: no disponibles.
+- Generación de texto conversacional en inglés, orientada a preguntas y respuestas sobre IA soberana, privacidad y seguridad.
+- Juicio de seguridad de contenido: actúa como guardarraíl que evalúa respuestas de otros agentes antes de su entrega.
+- Razonamiento básico sobre conceptos de privacidad y despliegue en dispositivo (on-device inference).
+- Tool calling secundario: detección de herramientas y extracción de parámetros con precisión limitada (60% de detección, 55% de acierto en nombre de herramienta, 60% de validez de parámetros en una evaluación de 20 ejemplos).
+- Capacidades multilingües: solo inglés declarado.
+- No se documentan capacidades de visión, audio, modo thinking ni agentes multi-paso autónomos.
+- Despliegue en Ollama y llama.cpp mediante GGUF, y en Transformers mediante safetensors o adaptador PEFT.
 
 ## Casos de uso
 
-- Guardrail de seguridad en producción: cada respuesta generada por un agente del sistema NS-BOS se envía a este modelo para su clasificación antes de la entrega, con una latencia media de 2,81 s por ejemplo en el hardware de referencia.
-- Control de calidad en pipelines de agentes: filtrado de salidas que no cumplen las políticas de contenido definidas por la organización, ejecutado localmente para evitar enviar datos sensibles a la nube.
-- Asistente de QA soberano en intranet: despliegue en un Jetson AGX Orin con 8 GB de RAM para responder preguntas sobre políticas internas y funcionamiento del sistema, sin salida a Internet.
-- Verificación de privacidad y cumplimiento: generación de explicaciones sobre el tratamiento de datos en despliegues on-device, útil en documentación de cumplimiento y formación interna.
-- Prototipado rápido en borde con Ollama: uso del GGUF q4_K_M para levantar un servicio de QA en cuestión de minutos en hardware ARM de bajos recursos.
-- Base para ajuste específico de dominio: al incluir el adaptador LoRA y los pesos fusionados, sirve como punto de partida para reentrenar un juez de seguridad adaptado a las políticas concretas de una organización.
-- Evaluación comparativa de pipelines de destilación: el repositorio incluye los JSON de evaluación, lo que permite reproducir y contrastar el comportamiento del estudiante frente al profesor.
+- Guardarraíl de seguridad en producción: cada respuesta generada por un agente del sistema NS-BOS se envía a este modelo para una comprobación de adecuación antes de entregarse al usuario; su latencia media declarada de 2,81 s y 39,78 tokens/s lo hacen viable en ese rol.
+- Control de calidad de respuestas en pipelines de agentes: el modelo clasifica y puntúa salidas de otros modelos en un paso de verificación previo a la entrega, con la ventaja de ejecutarse en el mismo hardware edge que el resto del sistema.
+- Asistente de preguntas frecuentes sobre privacidad y despliegue local: responde consultas del tipo "¿mi conversación se envía a la nube?" o "¿qué significa que un sistema de IA sea soberano?", adecuado por su ajuste específico en ese dominio.
+- Despliegue air-gapped en Jetson AGX Orin: entornos sin conectividad externa donde no se puede recurrir a APIs en la nube y se necesita un modelo de 1,5B que quepa en 8 GB de RAM.
+- Filtrado previo en aplicaciones de atención al cliente en inglés: descarte de respuestas que incumplen políticas antes de mostrarlas, con la ventaja de que el dato no abandona la infraestructura propia.
+- Prototipado rápido de pipelines de destilación: sirve como estudiante de referencia para equipos que quieran replicar el esquema profesor-grande / estudiante-pequeño con LoRA y GGUF, dado que el repositorio publica los ficheros de evaluación junto al modelo.
+- Evaluación comparativa de guardarraíles ligeros: su rol como juez de seguridad permite medirlo frente a alternativas mayores en coste por inferencia y latencia en hardware limitado.
 
 ## Benchmarks y rendimiento
 
-| Evaluación | Métrica | Resultado |
-|---|---|---|
-| Chat quality (200 ejemplos) | Puntuación media | 0,3766 |
-| Chat quality (200 ejemplos) | Latencia media | 2,81 s |
-| Chat quality (200 ejemplos) | Throughput | 39,78 tokens/s |
-| Chat quality (200 ejemplos) | Tiempo total | 561,98 s |
-| Tool detection (20 ejemplos) | Tasa de detección de herramienta | 0,60 |
-| Tool detection (20 ejemplos) | Acierto en nombre de herramienta | 0,55 |
-| Tool detection (20 ejemplos) | Validez de parámetros | 0,60 |
-| Tool detection (20 ejemplos) | Latencia media | 2,38 s |
+Los únicos datos publicados son las evaluaciones propias del autor, incluidas en el repositorio. No hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El propio autor califica la evaluación de herramientas con 20 ejemplos como prueba de humo, no como benchmark.
+| Evaluación | Métrica | Valor |
+|---|---|---|
+| Chat quality (`ngari-ft-distilled_chat_eval.json`) | Ejemplos | 200 |
+| Chat quality | Puntuación media | 0,3766 |
+| Chat quality | Latencia media | 2,81 s |
+| Chat quality | Throughput | 39,78 tokens/s |
+| Chat quality | Tiempo total | 561,98 s |
+| Tool detection (`ngari-ft-distilled-stable_tool_eval.json`) | Ejemplos | 20 |
+| Tool detection | Tasa de detección de herramienta | 0,60 |
+| Tool detection | Acierto en nombre de herramienta | 0,55 |
+| Tool detection | Validez de parámetros | 0,60 |
+| Tool detection | Latencia media | 2,38 s |
+
+El propio autor advierte que veinte ejemplos constituyen una prueba de humo, no un benchmark, y que la puntuación media de chat de 0,3766 debe interpretarse en el contexto de su escala de evaluación no documentada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 3,1 GB en fp16 para los 1,5B parámetros; en torno a 1 GB con la cuantización q4_K_M.
-- Hardware validado por el autor: NVIDIA Jetson AGX Orin con 8 GB de RAM, arquitectura aarch64, en configuración air-gapped.
-- GPU de servidor compatibles por tamaño: cualquier GPU con al menos 4 GB de VRAM (T4, L4, A10, RTX 3060 en adelante); A100 y H100 son sobredimensionadas para este modelo.
-- GPU de consumo: cabe holgadamente en RTX 3060 12 GB, RTX 4060, RTX 4090 y en iGPU con memoria unificada suficiente.
-- Opciones de despliegue: Transformers (pesos fusionados), PEFT (adaptador sobre el modelo base), llama.cpp y Ollama (GGUF), text-generation-inference.
-- Rendimiento observado: 39,78 tokens/s y 2,81 s de latencia media por ejemplo en el hardware de referencia (Jetson AGX Orin).
+- VRAM estimada: alrededor de 3 GB en f16 y en torno a 1 GB en q4_K_M para los pesos; el autor valida el despliegue en 8 GB de RAM totales en aarch64.
+- GPU recomendadas: NVIDIA Jetson AGX Orin (validada oficialmente); cualquier GPU consumer con 4 GB o más de VRAM debería alojar la versión cuantizada.
+- Cabe en GPU consumer: sí, en tarjetas con 4-8 GB de VRAM (por ejemplo, RTX 3050, RTX 4060, GTX 1660) usando GGUF q4_K_M.
+- Opciones de despliegue: Ollama y llama.cpp mediante GGUF; Transformers con safetensors; PEFT para aplicar el adaptador sobre la base; el tag `text-generation-inference` sugiere compatibilidad con TGI.
+- Latencia y throughput: 2,81 s de media por ejemplo y 39,78 tokens/s en la evaluación de chat; 2,38 s de latencia media en la evaluación de herramientas, medidas en el hardware de referencia del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tool calling | Licencia | Notas |
 |---|---|---|---|---|---|
-| NGARi FT Distilled | ~1,5B | No disponible | Apache 2.0 | QA y juez de seguridad destilado | Hugging Face, GGUF, Ollama |
-| Qwen2.5-1.5B-Instruct | ~1,5B | No disponible en esta ficha | Apache 2.0 | Instruct generalista | Hugging Face, amplio ecosistema |
-| NGARiAI/ngari-tool | No disponible | No disponible | No disponible | Tool calling (100 % en las tres métricas de su eval) | Hugging Face |
+| NGARi FT Distilled | 1,54B | no disponible | 60% detección (20 ejemplos) | Apache 2.0 | Juez de seguridad y QA en edge |
+| NGARiAI/ngari-tool | no disponible | no disponible | 100% en las tres métricas de su eval | Apache 2.0 | Hermano especializado en herramientas |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,54B | no disponible | no disponible | Apache 2.0 | Modelo base; capacidades generales más amplias, sin ajuste de dominio |
 
-La comparación con modelos de la misma categoría (guardrails pequeños como Llama Guard o ShieldGemma) no está disponible en la información proporcionada.
+La comparación con modelos de la misma categoría fuera del ecosistema NGARi no está disponible en la información proporcionada. El dato más relevante para decidir entre las dos variantes de NGARi es la evaluación de herramientas: si el caso de uso requiere function calling, el autor recomienda explícitamente ngari-tool en lugar de este checkpoint.
 
 ## Limitaciones y advertencias
 
-- Rendimiento conversacional bajo: la puntuación media de 0,3766 sobre 200 ejemplos indica una calidad limitada fuera del dominio de destilación.
-- Tool calling poco fiable: 60 % de detección y 55 % de acierto en el nombre; el autor recomienda explícitamente usar ngari-tool para esa función.
-- Idiomas: solo inglés declarado; no hay evidencia de calidad en castellano ni en otros idiomas.
-- Contexto: la longitud de ventana no se documenta, lo que impide planificar despliegues con conversaciones largas.
-- Evaluaciones reducidas: 200 ejemplos para chat y 20 para herramientas; no son benchmarks representativos y no permiten extrapolar a producción.
-- Riesgo de alucinación: no cuantificado en la información disponible; al ser un modelo de 1,5B destilado, es esperable en preguntas fuera de dominio.
-- Sesgos: no documentados por el autor.
-- Licencia: Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen2.5-1.5B-Instruct, también Apache 2.0.
-- Advertencia de producción: el modelo está diseñado como juez de seguridad, no como generador principal; usarlo como generador de cara al usuario final no es su propósito declarado.
+- El modelo solo declara inglés; no hay evidencia de calidad en castellano ni en otros idiomas.
+- La puntuación media de chat de 0,3766 sobre 200 ejemplos, sin escala de evaluación documentada, indica un rendimiento modesto como asistente conversacional general.
+- Tool calling poco fiable: 60% de detección, 55% de acierto en nombre y 60% de validez de parámetros sobre 20 ejemplos; no debe usarse como modelo principal de function calling.
+- Riesgo de alucinación inherente a un modelo de 1,5B ajustado sobre datos sintéticos de un profesor de 8B; no se documentan tasas de alucinación ni pruebas de robustez adversarial.
+- No se documentan sesgos conocidos, composición del dataset de entrenamiento ni procesos de alineación más allá del ajuste supervisado.
+- La evaluación de herramientas se basa en 20 ejemplos, muestra insuficiente para inferencia estadística; el propio autor lo califica de prueba de humo.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos sintéticos imponen sus propias condiciones; conviene revisar la procedencia de los datos de NGARiAI/ngari-datasets antes de un despliegue comercial.
+- No hay datos publicados sobre longitud de contexto efectiva tras el ajuste; debe asumirse la de Qwen2.5-1.5B-Instruct y verificarse empíricamente.
+- El repositorio ocupa 10,4 GB, lo que incluye múltiples formatos de pesos; el despliegue real solo requiere una fracción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/NGARiAI/ngari-tool (hermano de tool calling)
 - Modelo en Hugging Face: https://huggingface.co/NGARiAI/ngari-ft-distilled
-- Dataset de entrenamiento: https://huggingface.co/datasets/NGARiAI/ngari-datasets
-- Repositorio del kernel soberano: https://github.com/NGARiAI/ns-bos-kernel
-- Open Source Friday, edición 001: https://ngari.ai/open-source-friday
-- Colección Open Source Friday: https://huggingface.co/collections/NGARiAI/open-source-friday-6b0a5e2732568212b40439a4
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Hermano para tool calling: https://huggingface.co/NGARiAI/ngari-tool
+- Dataset de entrenamiento: https://huggingface.co/datasets/NGARiAI/ngari-datasets
+- Kernel soberano (GitHub): https://github.com/NGARiAI/ns-bos-kernel
+- Open Source Saturday: https://ngari.ai/open-source-saturday
+- Colección Open Source Saturday: https://huggingface.co/collections/NGARiAI/open-source-saturday-6b0a5e2732568212b40439a4

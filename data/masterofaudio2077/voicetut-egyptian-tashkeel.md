@@ -2,85 +2,87 @@
 
 ## Resumen
 
-voicetut-egyptian-tashkeel es un modelo de síntesis de voz (text-to-speech) especializado en árabe egipcio con soporte explícito de tashkeel (vocales cortas o diacríticos). Lo desarrolla el usuario masterofaudio2077 como un fine-tuning del modelo base mohammedaly22/VoiceTut-TTS, que a su vez se apoya en la arquitectura OmniVoice de aproximadamente 0,6 mil millones de parámetros. El modelo resuelve un problema concreto del árabe escrito: la omisión habitual de las vocales cortas en el texto, que provoca ambigüedad en la pronunciación. Aquí, si el texto lleva tashkeel, el modelo lo respeta al sintetizar.
+voicetut-egyptian-tashkeel es un modelo de síntesis de voz (text-to-speech) especializado en árabe egipcio (masri) desarrollado por el usuario masterofaudio2077. Se trata de un fine-tuning del modelo VoiceTut-TTS, basado a su vez en la arquitectura OmniVoice de 0,6B de parámetros, entrenado específicamente para leer texto árabe con vocales cortas (tashkeel) escritas de forma total o parcial. El modelo acepta tanto texto plano sin vocalizar como texto con marcas diacríticas y puede emplear una voz de referencia para clonación.
 
-El ajuste se realizó sobre el conjunto de datos Rabe3/egyptian-arabic-tts-diacritized, compuesto por 17.546 clips de árabe egipcio (58,6 horas, 9 hablantes) en los que aproximadamente la mitad de las palabras llevan vocales cortas anotadas. El resultado es un modelo que mantiene las 19 voces integradas de VoiceTut y la clonación a partir de un clip de referencia, y que además admite texto sin vocalizar con el comportamiento previo.
+La relevancia del modelo radica en un problema clásico del árabe escrito: la omisión habitual de los diacríticos vocálicos provoca ambigüedad en la pronunciación. Este fine-tuning enseña al modelo a respetar el tashkeel cuando el texto lo incluye, manteniendo el funcionamiento previo sobre texto plano. El entrenamiento se realizó sobre 17.546 clips de árabe egipcio (58,6 horas, 9 hablantes) del dataset Rabe3/egyptian-arabic-tts-diacritized, en el que aproximadamente la mitad de las palabras llevan vocales cortas.
 
-Es relevante ahora porque cubre un nicho poco atendido: TTS de alta calidad para un dialecto árabe específico (egipcio) con control prosódico fino mediante diacríticos, bajo licencia Apache 2.0 y con un tamaño (612 millones de parámetros) que permite despliegue en hardware modesto.
+Con 612.577.288 parámetros reales en safetensors y un repositorio de 12,3 GB, es un modelo compacto orientado a despliegue en producción de voz para el dialecto egipcio, con licencia Apache 2.0 y soporte para las 19 voces integradas de VoiceTut además de clonación desde un clip de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | OmniVoice (modelo de TTS; detalles internos de la arquitectura no disponibles) |
-| Parametros totales | 612.577.288 (~0,61 B) |
+| Arquitectura | OmniVoice (modelo base VoiceTut-TTS, 0.6B) |
+| Parametros totales | 612.577.288 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ar (árabe, dialecto egipcio) |
-| Licencia | Apache 2.0 |
+| Idiomas soportados | ar (árabe), arz (árabe egipcio / masri) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning del checkpoint mohammedaly22/VoiceTut-TTS, que emplea la arquitectura OmniVoice en su variante de 0,6 B de parámetros. La información disponible no detalla la composición interna de la arquitectura (tipo de encoder de texto, decoder acústico, vocoder ni mecanismo de condicionamiento por voz), por lo que esos extremos quedan como no disponibles.
+El modelo parte de VoiceTut-TTS (OmniVoice 0.6B, árabe egipcio) y se ha ajustado mediante fine-tuning sobre el dataset Rabe3/egyptian-arabic-tts-diacritized, compuesto por 17.546 clips de audio en árabe egipcio que suman 58,6 horas y cubren 9 hablantes. La particularidad del corpus es que el texto asociado a cada clip incorpora vocales cortas (tashkeel) en aproximadamente la mitad de las palabras, lo que permite al modelo aprender a mapear los diacríticos escritos a la pronunciación correspondiente.
 
-El entrenamiento de ajuste utilizó el dataset Rabe3/egyptian-arabic-tts-diacritized: 17.546 clips de árabe egipcio, 58,6 horas de audio y 9 hablantes, con texto parcialmente vocalizado (tashkeel en torno a la mitad de las palabras). Durante el ajuste se conservó el prompt de voz, de modo que se mantienen tanto las 19 voces integradas del modelo base como la clonación por clip de referencia. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO.
+Durante el entrenamiento se conservó el prompt de voz, de modo que el modelo mantiene tanto las 19 voces integradas de VoiceTut como la capacidad de clonar una voz a partir de un clip de referencia. La innovación principal no reside en la arquitectura, sino en el tratamiento del texto: el modelo acepta texto plano, texto con vocales en todas las palabras o texto con vocales alternas, y respeta las marcas presentes sin degradar el comportamiento sobre texto sin vocalizar. No se han publicado detalles sobre el número total de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz en árabe egipcio a partir de texto.
-- Respeto del tashkeel: si el texto incluye vocales cortas, el modelo las pronuncia según lo escrito.
-- Funcionamiento con texto plano sin vocalizar, manteniendo el comportamiento del modelo base.
-- 19 voces integradas heredadas de VoiceTut-TTS.
-- Clonación de voz a partir de un clip de referencia (voice prompt).
-- Control de prosodia y pronunciación mediante anotación manual de diacríticos.
+- Síntesis de voz en árabe egipcio (masri) a partir de texto plano o vocalizado.
+- Lectura respetuosa del tashkeel: cuando el texto incluye vocales cortas, el modelo las pronuncia según lo escrito.
+- Compatibilidad con texto sin diacríticos, manteniendo el comportamiento del modelo base.
+- Clonación de voz a partir de un clip de referencia.
+- Uso de las 19 voces integradas heredadas de VoiceTut-TTS.
+- Soporte de texto con vocalización total, parcial o alterna por palabra.
+- Generación de audio en formato WAV según los ejemplos publicados.
 - No se documentan capacidades de tool calling, agentes, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Audiolibros y narración en árabe egipcio: el modelo permite vocalizar el texto con tashkeel para fijar una pronunciación consistente en pasajes largos, algo crítico en lectura literaria.
-- Locución para medios y publicidad: con 19 voces integradas y clonación por referencia, se pueden generar cuñas en dialecto egipcio con la voz de un locutor concreto a partir de un clip.
-- Contenido educativo de árabe: al respetar las vocales cortas, sirve para materiales de aprendizaje donde la pronunciación correcta es el objetivo pedagógico.
-- Asistentes de voz y atención al cliente en Egipto: el dialecto egipcio es el registro natural del usuario; el modelo permite respuestas habladas con voces variadas y consistentes.
-- Doblaje y localización de vídeo: generación de pistas de voz en egipcio para contenido subtitulado, con control de pronunciación mediante tashkeel en términos ambiguos.
-- Accesibilidad: conversión de texto a voz para lectores de pantalla en árabe egipcio, con la posibilidad de elegir voz y ajustar la vocalización del texto de entrada.
-- Prototipado rápido de aplicaciones de voz: el tamaño de 0,6 B y la licencia Apache 2.0 facilitan integrar el modelo en demos y productos sin coste de licencia.
+- Audiolibros y narración en árabe egipcio: el modelo permite vocalizar el texto de forma controlada para obtener una pronunciación precisa en pasajes donde la ambigüedad vocálica afecta a la comprensión.
+- Asistentes de voz para atención al cliente en Egipto: puede generar respuestas habladas en dialecto masri con una voz consistente, usando las voces integradas o clonando la voz de marca.
+- Aprendizaje de árabe egipcio: al respetar el tashkeel, sirve para producir material de escucha con pronunciación explícita de las vocales cortas, útil para estudiantes que necesitan apoyo auditivo.
+- Doblaje y locución publicitaria: la clonación desde un clip de referencia permite mantener una voz concreta en campañas de audio en dialecto egipcio.
+- Accesibilidad y lectura de pantalla: integración en lectores de texto que conviertan contenido escrito en árabe egipcio a voz, con control de la vocalización según la fuente.
+- Contenido para redes y pódcast: generación rápida de locuciones en masri para vídeos cortos o episodios, con la posibilidad de alternar voces entre secciones.
+- Pruebas de pronunciación y validación lingüística: comparación de variantes vocalizadas frente a texto plano para revisar cómo interpreta el modelo cada forma.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye comparaciones de escucha (muestras de audio) entre el modelo base sin vocales, este modelo sin vocales, con vocales en todas las palabras y con vocales alternas, pero no presenta métricas cuantitativas como MOS, WER ni tasas de error de pronunciación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño (612 M de parámetros), en fp32 los pesos ocupan unos 2,4 GB y en fp16 unos 1,2 GB, a lo que hay que sumar el coste del vocoder y del pipeline de audio.
-- GPU recomendadas: no disponibles en la información; por tamaño, una GPU consumer de gama media-alta (por ejemplo, RTX 3060/4070 o superiores) debería ser suficiente para inferencia en fp16.
-- Cabe en GPU consumer: previsiblemente sí, dado el tamaño del modelo, aunque no hay confirmación oficial.
-- Opciones de despliegue: no se documentan en la información disponible (no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI; el pipeline declarado es text-to-speech).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 612,6 millones de parámetros, la inferencia en precisión completa requeriría del orden de 2,5 GB solo para pesos, más memoria para activaciones y el codificador de voz de referencia.
+- GPU recomendadas: no disponibles de forma explícita; por tamaño, el modelo es compatible con GPUs de consumo como RTX 3060, RTX 4070 o RTX 4090, así como con A100 y H100 para despliegues por lotes.
+- Cabe en GPU de consumo: sí, previsiblemente en la mayoría de tarjetas con 8 GB o más de VRAM, aunque el dato no está confirmado por el autor.
+- Opciones de despliegue: no se documentan explícitamente; al publicarse en safetensors, requiere un runtime compatible con la arquitectura OmniVoice/VoiceTut, no disponible en la información.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| voicetut-egyptian-tashkeel | ~0,61 B | no disponible | ar (egipcio) | Apache 2.0 | Fine-tuning con tashkeel y clonación de voz |
-| mohammedaly22/VoiceTut-TTS (base) | ~0,6 B (OmniVoice) | no disponible | ar | no disponible en esta ficha | Modelo base sin ajuste específico de tashkeel |
-| Alternativas de TTS multilingüe | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la información proporcionada |
+| voicetut-egyptian-tashkeel | 612.577.288 | no disponible | ar, arz | apache-2.0 | Hugging Face |
+| VoiceTut-TTS (base) | 0.6B (OmniVoice) | no disponible | ar (egipcio) | no disponible | Hugging Face |
+| Alternativas TTS multilingües de gran escala | no disponible | no disponible | varios | variable | no disponible |
+
+No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas. La diferencia principal frente al modelo base es el tratamiento explícito del tashkeel y el fine-tuning sobre el corpus diacritizado.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en árabe egipcio; no se documenta rendimiento en árabe estándar moderno ni en otros dialectos.
-- El beneficio del tashkeel depende de que el texto de entrada esté vocalizado; con texto plano se comporta como el modelo base y persiste la ambigüedad de pronunciación.
-- Riesgo de alucinación acústica y de errores de pronunciación en palabras no vistas durante el ajuste, especialmente en nombres propios y términos técnicos.
-- El dataset de ajuste es reducido (58,6 horas, 9 hablantes), lo que puede limitar la diversidad de estilos y acentos dentro del egipcio.
-- No se documentan sesgos específicos, pero al derivar de un corpus limitado pueden aparecer sesgos de hablante, género o registro.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y del dataset de origen antes de producción.
-- No hay información sobre latencia, throughput ni calidad objetiva (MOS) que permita garantizar un SLA en producción.
-- El repositorio ocupa 12,3 GB, lo que sugiere la presencia de múltiples artefactos (checkpoints, muestras de audio) además de los pesos; conviene revisar qué ficheros se descargan.
+- El modelo está especializado únicamente en árabe egipcio; no cubre otros dialectos árabes ni registros formales fuera de lo visto en entrenamiento.
+- El corpus de fine-tuning contiene solo 9 hablantes y 58,6 horas, lo que puede limitar la variedad de voces y estilos frente a modelos entrenados con corpus mayores.
+- La vocalización solo se respeta si el texto la incluye; en texto plano el modelo mantiene el comportamiento del base y puede producir pronunciaciones ambiguas.
+- Riesgo de alucinación acústica y errores de pronunciación en palabras poco frecuentes, nombres propios o préstamos no vistos en entrenamiento.
+- No se han publicado métricas objetivas de calidad (MOS, WER) ni evaluaciones independientes.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el dataset de origen deben verificarse por si imponen condiciones adicionales.
+- No se documentan requisitos de hardware, formatos de cuantización ni runtimes de despliegue, lo que dificulta la planificación de producción.
+- El repositorio ocupa 12,3 GB, un tamaño considerable para un modelo de 0,6B, probablemente por artefactos de audio y checkpoints intermedios.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/masterofaudio2077/voicetut-egyptian-tashkeel
 - Modelo base VoiceTut-TTS: https://huggingface.co/mohammedaly22/VoiceTut-TTS
-- Dataset de ajuste: https://huggingface.co/datasets/Rabe3/egyptian-arabic-tts-diacritized
-- Muestras de audio del modelo: https://huggingface.co/masterofaudio2077/voicetut-egyptian-tashkeel/tree/main/samples
+- Dataset de entrenamiento: https://huggingface.co/datasets/Rabe3/egyptian-arabic-tts-diacritized

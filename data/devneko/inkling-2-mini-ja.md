@@ -2,113 +2,117 @@
 
 ## Resumen
 
-Inkling-2-Mini-JA es un ajuste fino en japonés del modelo base thinkingmachines/Inkling-2-Mini, desarrollado por el usuario devneko. Se trata de un transformer con arquitectura MoE y mecanismo de bucle (looped-transformer) de 26.386 millones de parámetros totales, con 3.400 millones de parámetros activos por token y un equivalente efectivo de 5.400 millones al aplicar tres iteraciones de bucle. El ajuste se realizó mediante destilación de contexto 100 % on-policy combinada con rejection sampling RFT (Rejection Fine-Tuning), con el objetivo de mejorar el rendimiento en japonés sin degradar el inglés.
+Inkling-2-Mini-JA es un ajuste fino del modelo thinkingmachines/Inkling-2-Mini, desarrollado por el usuario devneko, orientado a mejorar el rendimiento en japones manteniendo las capacidades originales en ingles. El modelo base es un transformer con arquitectura MoE y mecanismo de bucles (looped-transformer) de 26.386 millones de parametros totales, con 3.400 millones de parametros activos por token y un equivalente efectivo de 5.400 millones tras aplicar tres iteraciones de bucle. El ajuste se realizo mediante destilacion de contexto 100% on-policy combinada con rejection sampling RFT, un enfoque que preserva la distribucion nativa de las etiquetas think del modelo base.
 
-El modelo resuelve el problema de la baja competencia en japonés de muchos modelos multilingües de tamaño medio, y lo hace manteniendo intacta la distribución nativa del token `<|content_thinking|>` del modelo base. Según la model card, supera a Qwen3.8-27B en 4 de 5 benchmarks japoneses y obtiene una media macro de 80,67 % frente al 75,93 % del citado modelo, con una ganancia de +0,80 puntos respecto al base en el promedio de cinco benchmarks japoneses.
+La relevancia de este modelo radica en su enfoque metodologico: en lugar de un SFT convencional, se emplea destilacion on-policy sobre las propias salidas del modelo base, lo que segun el autor evita la degradacion de la capacidad de razonamiento nativa. Los resultados publicados muestran mejoras marginales sobre el modelo base en la media de benchmarks japoneses publicos (+0.13 puntos en 7 tareas) y mejoras notables en tareas de instruccion estricta (J-IFEval propio, +0.83 puntos en modo Prompt Strict). El modelo se distribuye bajo licencia Apache 2.0 con pesos en BF16, GGUF Q8_0 y adaptadores LoRA.
 
-Es relevante ahora porque demuestra que un ajuste LoRA de 250 pasos sobre 1.991 muestras, con un coste de entrenamiento de aproximadamente 5.368 segundos y un pico de VRAM de 58,95 GB, puede producir mejoras medibles y verificadas con decontaminación por n-gramas de 18 tokens. La licencia Apache 2.0 y la inclusión de pesos BF16, adaptador LoRA y GGUF Q8_0 facilitan su evaluación y despliegue.
+El modelo esta pensado para aplicaciones de generacion de texto y conversacion en japones e ingles, con soporte de razonamiento explicito mediante etiquetas think y un parametro de esfuerzo de razonamiento configurable. Su tamano compacto en parametros activos lo hace viable en hardware de gama alta de consumo cuando se cuantiza adecuadamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con looped-transformer (inkling2_loop) |
-| Parametros totales | 26.386.412.544 (26,4 B) |
-| Parametros activos | 3,4 B por token; 5,4 B efectivos con 3 bucles |
+| Arquitectura | Transformer MoE con looped-transformer (3 iteraciones de bucle) |
+| Parametros totales | 26.386.412.544 (26,4B) |
+| Parametros activos | 3,4B por token; 5,4B efectivos con 3 bucles |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q8_0 incluido; BF16 en pesos raíz; LoRA en 16 bits |
-| Idiomas soportados | Japonés (ja) e inglés (en) |
+| Tipos de cuantizacion | BF16 (pesos completos), Q8_0 GGUF, LoRA 16-bit |
+| Idiomas soportados | japones (ja), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16 fusionado), GGUF (Q8_0), adaptador LoRA |
+| Formato de pesos | safetensors (BF16), GGUF (Q8_0), adaptadores LoRA |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) con un mecanismo de bucle que reutiliza el mismo bloque tres veces, de ahí que los 3,4 B de parámetros activos por pasada se traduzcan en 5,4 B efectivos. El ajuste se aplicó con Unsloth mediante `FastModel` en LoRA de 16 bits con r=16, alpha=16, learning rate 1,5e-5, weight decay 0,01, warmup ratio 0,08, dos épocas y 250 pasos globales, con `train_on_responses_only` para enmascarar los tokens de prompt (ratio de tokens entrenables de 0,577 en la primera muestra). El entrenamiento consumió 1.991 muestras de train y 82 de validación, con una longitud máxima de secuencia de 2.048 tokens y un batch efectivo derivado de grad_accum=16.
+El modelo base Inkling-2-Mini emplea una arquitectura MoE con mecanismo de bucles: el mismo bloque transformer se aplica tres veces sobre la representacion, lo que incrementa la profundidad efectiva sin aumentar proporcionalmente el numero de parametros. Con 26,4B parametros totales y solo 3,4B activos por token, el coste computacional por inferencia se mantiene bajo, mientras que las tres iteraciones de bucle elevan el equivalente efectivo a 5,4B. Esta combinacion busca un equilibrio entre capacidad y eficiencia, similar en espiritu a otras arquitecturas MoE con parametros activos reducidos.
 
-La innovación principal es la destilación de contexto 100 % on-policy: el propio modelo base genera las trayectorias de razonamiento nativas en `<|content_thinking|>`, que se conservan íntegras durante el ajuste en lugar de sustituirse por razonamientos de un profesor externo. El dataset combina preguntas de opción múltiple de Wikipedia japonesa en ocho dominios, JAQKET/AI-ou, JCommonsenseQA y una muestra de replay de MMLU en inglés, y se sometió a decontaminación por n-gramas de 18 tokens contra todos los benchmarks de evaluación. La pérdida final de entrenamiento fue de 0,3024.
+El ajuste fino se realizo con Unsloth (FastModel, LoRA de rango 16 en 16 bits, `train_on_responses_only`) sobre 1.991 muestras durante 250 pasos globales, con una perdida de entrenamiento final de 0,302 y un pico de VRAM de 58,95 GB. La innovacion principal es el uso de destilacion de contexto 100% on-policy: el modelo genera sus propias trayectorias de razonamiento y estas se filtran mediante rejection sampling antes de usarse como objetivo de entrenamiento. El dataset cubre ocho dominios de Wikipedia japonesa en formato de opcion multiple, JAQKET, AIO, JCommonsenseQA y un conjunto de replay de MMLU en ingles para mitigar el olvido catastrofico. Se aplico descontaminacion por n-gramas de 18 tokens contra todos los benchmarks de evaluacion. El entrenamiento uso 2 epocas, learning rate de 1,5e-5, warmup del 8% y max_seq_length de 2048.
 
 ## Capacidades
 
-- Generación de texto conversacional en japonés e inglés con modo de razonamiento nativo (`<|content_thinking|>`) y control de esfuerzo mediante `reasoning_effort`.
-- Razonamiento de opción múltiple sobre conocimiento cultural, legal, sanitario, histórico y geográfico japonés.
-- Aritmética y razonamiento matemático en japonés (evaluado en mgsm_ja con 90,5 %).
-- Seguimiento de instrucciones en japonés, tanto en formato de prompt como de instrucción (jifeval_prompt 95,0 %, jifeval_inst 98,26 %).
-- Capacidad image-text-to-text heredada del pipeline declarado, aunque no se documenta en la model card.
-- Soporte de plantilla de chat Jinja con argumentos de plantilla (`--jinja`, `--chat-template-kwargs`).
-- No se documenta soporte explícito de tool calling ni de flujos de agentes multi-paso.
+- Generacion de texto y conversacion multi-turno en japones e ingles.
+- Razonamiento explicito mediante etiquetas think nativas, con nivel de esfuerzo configurable (`reasoning_effort`).
+- Comprension lectora y respuesta a preguntas de opcion multiple en dominios como cultura, geografia, historia, derecho y salud.
+- Razonamiento matematico basico (evaluado en MGSM-JA).
+- Seguimiento estricto de instrucciones (evaluado en J-IFEval propio con modos Prompt Strict e Inst Strict).
+- Similitud semantica y tareas de inferencia de lenguaje natural (JSTS, JNLI).
+- Capacidades en ingles preservadas mediante replay de MMLU (87,50% en MMLU-EN Anchor).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de vision: el tag de pipeline es image-text-to-text, pero la model card no detalla funcionalidad multimodal; no disponible.
 
 ## Casos de uso
 
-- Atención al cliente en japonés: el modelo mantiene conversaciones multi-turno con razonamiento interno controlable mediante `reasoning_effort`, adecuado para respuestas con matices culturales y de registro formal japonés.
-- Asistencia en dominio legal y administrativo japonés: con un 62,0 % en la categoría `law` de JamC-QA, puede emplearse como primer filtro en consultas sobre normativa y trámites, siempre con revisión humana.
-- Educación y preparación de exámenes: su rendimiento en `mmmlu_ja` (88,0 %) y `mgsm_ja` (90,5 %) lo hace útil para generar preguntas de práctica y explicaciones paso a paso en japonés.
-- Procesamiento de documentación sanitaria: la categoría `healthcare` alcanza 77,1 %, lo que permite resumir y clasificar textos médicos administrativos en japonés.
-- Generación de contenido localizado: redacción de textos en japonés con preservación de matices culturales (`culture` 49,4 %, `regional_identity` 37,2 %), útil para marketing y medios.
-- Evaluación comparativa de modelos: al incluir pesos BF16, LoRA y GGUF Q8_0 junto con `eval_comparison.json` y la base de métricas de trackio, sirve como referencia reproducible para estudiar el efecto de la destilación on-policy en modelos MoE con bucle.
-- Despliegue en local con llama.cpp: el GGUF Q8_0 permite servir el modelo con `llama-server` en una sola GPU, con `-ngl 99` y Flash Attention activada.
+- Atencion al cliente en japones: el modelo puede gestionar conversaciones multi-turno con respuestas coherentes en japones, aprovechando su entrenamiento en dominios como cultura, salud y derecho para resolver consultas frecuentes. Su tamano activo de 3,4B permite desplegarlo en servidores modestos.
+- Generacion de contenido editorial en japones: redaccion de articulos, resumenes y respuestas con seguimiento estricto de formato (J-IFEval de 98,26% en Inst Strict), adecuado para pipelines que requieren salidas estructuradas.
+- Evaluacion educativa automatizada: el modelo responde preguntas de opcion multiple en dominios academicos (MMLU-ProX-JA 76,00%, MGSM-JA 90,50%), lo que lo hace util para sistemas de tutoria o generacion de examenes de practica.
+- Procesamiento de documentacion tecnica bilingue: con soporte de japones e ingles y capacidades de comprension lectora, puede emplearse para traduccion asistida, resumen de manuales o extraccion de informacion de documentos mixtos.
+- Chatbot especializado en cultura japonesa: el ajuste incluye datos de Wikipedia japonesa en ocho dominios y JCommonsenseQA (98,67%), lo que lo hace adecuado para asistentes turisticos o divulgativos.
+- Clasificacion y similitud semantica: con resultados en JSTS (88,98% Pearson) y JNLI, puede integrarse en sistemas de busqueda semantica o deduplicacion de textos en japones.
+- Razonamiento con esfuerzo configurable: el parametro `reasoning_effort` permite ajustar el coste computacional segun la tarea, util en entornos con latencia estricta donde se requiere modo de bajo razonamiento.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card, con `reasoning_effort="low"` y `temperature=0.0`:
+Los resultados publicados por el autor comparan el modelo con Qwen3.8-27B (medido con el mismo harness) y con el modelo base Inkling-2-Mini. Todas las evaluaciones usan `reasoning_effort="low"` y `temperature=0.0`.
 
-| Benchmark | n | Qwen3.8-27B | Inkling-2-Mini (base) | Inkling-2-Mini-JA | Δ vs base |
-|---|---:|---:|---:|---:|---:|
-| jamc_qa | 600 | 61,33 % | 54,17 % | 53,83 % | -0,34 pt |
-| mmmlu_ja | 200 | 86,0 % | 87,0 % | 88,0 % | +1,00 pt |
-| mmlu_prox_ja | 200 | 74,5 % | 74,5 % | 76,0 % | +1,50 pt |
-| mgsm_ja | 200 | 89,5 % | 89,5 % | 90,5 % | +1,00 pt |
-| mmlu_en_anchor | 200 | 89,0 % | 86,5 % | 87,5 % | +1,00 pt |
-| jifeval_prompt | 120 | 68,33 % | 94,17 % | 95,0 % | +0,83 pt |
-| jifeval_inst | 120 | 75,43 % | 97,61 % | 98,26 % | +0,65 pt |
-| JAPANESE_5BENCH_AVG | 1320 | 75,93 % | 79,87 % | 80,67 % | +0,80 pt |
-
-Desglose por categoría en JamC-QA:
-
-| Categoría | Qwen3.8-27B | Base | Inkling-2-Mini-JA | Δ vs base |
+| Benchmark | Muestras | Qwen3.8-27B | Inkling-2-Mini (base) | Inkling-2-Mini-JA |
 |---|---:|---:|---:|---:|
-| culture | 60,8 % | 44,3 % | 49,4 % | +5,1 pt |
-| custom | 72,2 % | 59,5 % | 62,0 % | +2,5 pt |
-| geography | 46,8 % | 35,4 % | 36,7 % | +1,3 pt |
-| government | 67,1 % | 72,2 % | 59,5 % | -12,7 pt |
-| healthcare | 72,9 % | 79,2 % | 77,1 % | -2,1 pt |
-| history | 69,6 % | 59,5 % | 55,7 % | -3,8 pt |
-| law | 62,0 % | 59,5 % | 62,0 % | +2,5 pt |
-| regional_identity | 43,6 % | 33,3 % | 37,2 % | +3,9 pt |
+| JamC-QA | 600 | 61,33% | 54,17% | 53,83% |
+| MMMLU-JA | 200 | 86,00% | 87,00% | 88,00% |
+| MMLU-ProX-JA | 200 | 74,50% | 74,50% | 76,00% |
+| MGSM-JA | 200 | 89,50% | 89,50% | 90,50% |
+| JSTS (Pearson) | 300 | 90,27% | 89,22% | 88,98% |
+| JSTS (Spearman) | 300 | 88,43% | 87,42% | 86,53% |
+| JNLI | 300 | 78,33% | 74,67% | 71,67% |
+| JCommonsenseQA | 300 | 97,33% | 97,67% | 98,67% |
+| Media 7 publicos | 2100 | 82,47% | 80,96% | 81,09% |
+| J-IFEval propio (Prompt Strict) | 120 | 68,33% | 94,17% | 95,00% |
+| J-IFEval propio (Inst Strict) | 120 | 75,43% | 97,61% | 98,26% |
+| MMLU-EN Anchor | 200 | 89,00% | 86,50% | 87,50% |
+
+Desglose de JamC-QA por categoria (modelo ajustado frente a base): cultura 49,4% (+5,1), custom 62,0% (+2,5), geografia 36,7% (+1,3), gobierno 59,5% (-12,7), salud 77,1% (-2,1), historia 55,7% (-3,8), derecho 62,0% (+2,5), identidad regional 37,2% (+3,9).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos BF16 (26,4 B) se requieren aproximadamente 53 GB solo para pesos; con GGUF Q8_0, alrededor de 28 GB, más overhead de contexto y caché KV.
-- GPU recomendadas: A100 80 GB o H100 para BF16 sin cuantizar; A100 40 GB o RTX 4090 24 GB no admiten BF16 completo, pero sí Q8_0 en el caso de la A100 40 GB.
-- En GPU de consumo: el GGUF Q8_0 no cabe en una RTX 4090 de 24 GB sin descarga parcial a CPU; sería necesario cuantizar a Q4 o Q5, no incluidos en el repositorio.
-- Opciones de despliegue: llama.cpp (`llama-server` con `-ngl 99 -fa on --jinja`), transformers con los pesos BF16 y el adaptador LoRA incluido; el autor cita compatibilidad con A100 SM80.
-- Entrenamiento: el ajuste consumió 58,95 GB de VRAM en pico, 5.368,3 segundos y 250 pasos globales.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 52,8 GB solo para pesos (26,4B parametros x 2 bytes), mas overhead de activaciones y cache KV; se recomienda un minimo de 64 GB.
+- VRAM estimada en Q8_0 GGUF: aproximadamente 26,4 GB para pesos, viable en GPUs de 32 GB o superiores.
+- GPU recomendadas: A100 80GB o H100 para BF16; RTX 4090 (24 GB) no es suficiente para Q8_0 completo, pero si para cuantizaciones de 4 bits no incluidas en el repositorio.
+- Cabe en GPU de consumo: solo con cuantizaciones inferiores a Q8_0 (no incluidas en el repo); en RTX 4090 seria necesario Q4_K_M o similar, no disponible en la informacion proporcionada.
+- Opciones de despliegue: llama.cpp / llama-server (soportado con GGUF Q8_0 y `--jinja`), transformers (pesos BF16), vLLM (usado por el autor para Qwen3.8-27B en la comparativa, aunque no se confirma soporte para este modelo).
+- Latencia y throughput: no disponible en la informacion proporcionada. El entrenamiento consumio 5.368 segundos para 250 pasos con pico de 58,95 GB de VRAM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | JAPANESE_5BENCH_AVG | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-JA | 26,4 B (3,4 B activos, 5,4 B efectivos) | no disponible | 80,67 % | Apache 2.0 | Hugging Face, GGUF incluido |
-| Inkling-2-Mini (base) | 26,4 B (3,4 B activos) | no disponible | 79,87 % | Apache 2.0 (según modelo base) | Hugging Face |
-| Qwen3.8-27B | 27 B (no confirmado) | no disponible | 75,93 % | no disponible | no disponible |
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Media JP 7 benchmarks |
+|---|---:|---:|---|---|---:|
+| Inkling-2-Mini-JA | 26,4B | 3,4B (5,4B efectivos) | no disponible | Apache 2.0 | 81,09% |
+| Inkling-2-Mini (base) | 26,4B | 3,4B (5,4B efectivos) | no disponible | Apache 2.0 | 80,96% |
+| Qwen3.8-27B | 27B (aprox.) | no disponible | no disponible | no disponible | 82,47% |
 
-La comparativa se limita a los datos publicados en la model card; no se dispone de información sobre contexto, licencia ni disponibilidad de Qwen3.8-27B en la información proporcionada.
+La comparativa se limita a los modelos incluidos en la model card. No se dispone de informacion sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El ajuste degrada categorías concretas de JamC-QA: `government` cae 12,7 puntos, `history` 3,8 y `healthcare` 2,1 respecto al modelo base, lo que indica olvido o interferencia en esos dominios.
-- `jamc_qa` global empeora ligeramente (-0,34 pt) y queda 7,50 puntos por debajo de Qwen3.8-27B, por lo que no es un modelo líder en conocimiento general japonés.
-- Riesgo de alucinación en dominios factuales japoneses, especialmente en historia y administración pública, donde el rendimiento es inferior al base.
-- Solo se declaran japonés e inglés; no hay evidencia de soporte para castellano ni otros idiomas.
-- La longitud de contexto no está documentada, lo que impide planificar despliegues con ventanas largas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación independiente por parte de la comunidad.
-- El GGUF incluido es únicamente Q8_0; no hay cuantizaciones menores para GPU de consumo.
-- Aunque la licencia es Apache 2.0, conviene verificar la licencia del modelo base thinkingmachines/Inkling-2-Mini antes de uso comercial.
-- El dataset de entrenamiento es pequeño (1.991 muestras), por lo que las ganancias pueden no generalizar fuera de los benchmarks evaluados.
+- El ajuste mejora marginalmente la media de benchmarks publicos (+0,13 puntos sobre el base), pero degrada tareas especificas: JNLI cae 3,00 puntos, JSTS Pearson 0,24 puntos y JamC-QA 0,34 puntos respecto al base.
+- En el desglose de JamC-QA, la categoria de gobierno sufre una caida de 12,7 puntos respecto al modelo base, lo que indica un riesgo de regresion en dominios especificos.
+- JCommonsenseQA incluye 281 muestras del split de entrenamiento en los datos de ajuste, por lo que su resultado es una evaluacion in-distribution y no refleja generalizacion real.
+- El modelo esta especializado en japones e ingles; no se garantiza rendimiento en otros idiomas.
+- La longitud de contexto no esta documentada, lo que limita la planificacion de despliegues con ventanas largas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de factualidad ni de calibracion.
+- No se han publicado datos sobre sesgos demograficos, politicos o culturales.
+- El tag de pipeline es image-text-to-text, pero no se documentan capacidades multimodales reales; tratar con cautela.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base es de thinkingmachines y se recomienda verificar los terminos del modelo original.
+- El modelo se entreno con solo 1.991 muestras y 250 pasos, lo que puede limitar la robustez en dominios no cubiertos por el dataset.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/devneko/Inkling-2-Mini-JA
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Variante Unsloth del base: https://huggingface.co/unsloth/Inkling-2-Mini
+- Version Unsloth del base: https://huggingface.co/unsloth/Inkling-2-Mini
 - Dataset de entrenamiento: https://huggingface.co/datasets/devneko/inkling-2-mini-ja-rft-v5
+- Benchmark JamC-QA: https://huggingface.co/datasets/sbintuitions/JamC-QA
+- Benchmark MMMLU: https://huggingface.co/datasets/openai/MMMLU
+- Benchmark MMLU-ProX: https://huggingface.co/datasets/li-lab/MMLU-ProX
+- Benchmark MGSM: https://huggingface.co/datasets/jbross-ibm-research/mgsm
+- Benchmark JGLUE: https://huggingface.co/datasets/yahoojapan/JGLUE
+- Benchmark JCommonsenseQA: https://huggingface.co/datasets/sbintuitions/JCommonsenseQA
+- Benchmark MMLU: https://huggingface.co/datasets/cais/mmlu

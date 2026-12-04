@@ -2,106 +2,97 @@
 
 ## Resumen
 
-Flint-APEX-GGUF es una escalera de cuantizaciones (quant ladder) en formato GGUF del modelo [RecursiveSI/flint](https://huggingface.co/RecursiveSI/flint), un modelo de lenguaje MoE orientado a agentes de codigo desarrollado por Recursive y cuantizado por el usuario Myric con llama.cpp. El modelo base tiene 39,8 mil millones de parametros totales y aproximadamente 2,5 mil millones activos por token, lo que permite un rendimiento de agente de programacion con un coste de inferencia mucho menor que el de un modelo denso equivalente.
+Flint-APEX-GGUF es una escalera de cuantizaciones GGUF del modelo Flint, desarrollado por RecursiveSI, publicada por el usuario Myric. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 39.785.287.456 parametros totales, orientado a generacion de texto y, segun los tags del repositorio, a codificacion agentica. Esta ficha cubre el artefacto cuantizado, no los pesos originales en precision completa.
 
-El repositorio ofrece tres niveles de cuantizacion (5, 4 y 3 bits por peso efectivos) construidos con recetas personalizadas y una matriz de importancia (imatrix) ponderada por codigo, algo especialmente relevante dado el enfoque agentic-coding del modelo. La cuantizacion de 5 bpw fue evaluada con la suite agéntica OpenCode de 42 tareas, alcanzando un 100% de acierto con contexto de hasta 262.144 tokens.
+El repositorio ofrece tres niveles de cuantizacion (5, 4 y 3 bits por peso efectivos) generados con llama.cpp e imatrix, con recetas e imatrix incluidas para reproducibilidad. Se publican dos versiones: Flint 1.0 y Flint 1.1 (diciembre de 2026), con arquitectura y mapa de tensores identicos pero pesos post-entrenados distintos. La version 1.1 emplea una imatrix nueva ponderada por codigo, medida sobre el artefacto de 5 bpw de la propia 1.1.
 
-Su relevancia actual radica en la combinación de una arquitectura MoE eficiente (expertos enrutados con top-6, atencion hibrida deslizante y completa), una licencia Apache 2.0 totalmente abierta y cuantizaciones agresivas que permiten ejecutar un modelo de 39,8B en hardware de consumo.
+La relevancia practica esta en que permite ejecutar un MoE de casi 40.000 millones de parametros en hardware de consumo o en una sola GPU profesional, con validacion explicita sobre una suite agentica de 42 tareas (OpenCode). La licencia Apache 2.0 facilita el uso comercial, aunque la model card advierte de un coste de inferencia notablemente mayor en la version 1.1 frente a la 1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only MoE (mixture of experts) |
-| Parametros totales | 39.785.287.456 (~39,8B) |
-| Parametros activos | ~2,5B (top-6 expertos de 256 por capa MoE) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | 5 bpw (4,76 efectivos, 23 GB), 4 bpw (3,95 efectivos, 19 GB), 3 bpw (2,99 efectivos, 14 GB); cuantizacion con imatrix ponderada por codigo |
+| Arquitectura | Transformer MoE (mezcla de expertos), segun tags del repositorio |
+| Parametros totales | 39.785.287.456 |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (pico observado de 120.829 en la suite de validacion) |
+| Tipos de cuantizacion | GGUF a 5 bpw (4,76 efectivos), 4 bpw (3,95 efectivos) y 3 bpw (2,99 efectivos) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp), con recetas e imatrix incluidas |
 
 ## Arquitectura y entrenamiento
 
-Flint es un modelo decoder-only de tipo mixture-of-experts con 49 capas: 2 densas y 47 MoE. Cada capa MoE contiene 256 expertos enrutados (se activan 6 por token) mas 1 experto compartido, lo que explica la gran diferencia entre parametros totales (39,8B) y activos (~2,5B). La atencion es hibrida: 35 capas usan atencion deslizante con ventana de 513 tokens y 14 capas usan atencion completa, una configuracion que reduce el coste de contextos largos manteniendo capacidad de razonamiento global. Usa GQA con 32 cabezas de consulta y 4 de clave-valor, dimension de cabeza 128, RMSNorm por cabeza sobre Q y K, y attention sinks aprendidos. Las capas deslizantes usan RoPE, mientras que las de atencion completa carecen de codificacion posicional. El vocabulario tiene 150.144 tokens y el contexto maximo es de 262.144 tokens.
+El modelo base es un transformer con arquitectura de mezcla de expertos (MoE), segun los tags del repositorio. No se dispone de informacion sobre el numero de expertos, la proporcion de parametros activos por token, el volumen de tokens de entrenamiento ni la composicion del dataset. La model card indica que Flint 1.1 mantiene arquitectura y mapa de tensores identicos a Flint 1.0, y que solo cambiaron los pesos post-entrenados, lo que sugiere una fase de post-entrenamiento (posiblemente RLHF o DPO) sin alterar la topologia.
 
-Sobre los datos y el proceso de entrenamiento del modelo base, la informacion disponible no detalla el numero de tokens ni la composicion del dataset, ni si se aplicaron tecnicas como RLHF o DPO. En cuanto a la cuantizacion, el repositorio emplea llama.cpp con una imatrix ponderada por codigo: el nivel de 5 bpw se construyo de forma estructural, mientras que los niveles de 4 y 3 bpw usan tipos IQ para los expertos y la imatrix calculada contra el artefacto de 5 bpw.
+La innovacion tecnica documentada esta en el proceso de cuantizacion: la version 1.1 introduce una imatrix ponderada por codigo (`laguna_calib_codeweighted.txt`, 271 chunks de 512 de contexto) medida sobre el artefacto de 5 bpw de la propia 1.1. El solapamiento top-1% de importancia con la imatrix de 1.0 es de 0,566, por lo que no se reutilizo la matriz anterior. La validacion incluye KLD frente a Q8_0 sobre wiki.test (64x512): a 4 bpw la diferencia entre matrices es marginal (KLD medio 0,7993 frente a 0,7972), mientras que a 3 bpw la matriz nueva mejora (1,3352 frente a 1,3471, con same-top del 62,25% frente al 61,23%). La perplejidad de referencia Q8_0 es 86,96, con 84,93 a 5 bpw y 84,76 a 4 bpw, todas dentro del ruido.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation, tag conversational).
-- Agentic coding: el modelo esta optimizado explicitamente para flujos de trabajo de agente de programacion, segun la evaluacion con la suite OpenCode de 42 tareas.
-- Contexto largo: hasta 262.144 tokens, con uso verificado de 120.829 tokens en la evaluacion sin huecos ni slots truncados.
-- Razonamiento con niveles configurables: la evaluacion se realizo con reasoning en modo high y limite de salida de 32.768 tokens.
-- Eficiencia de inferencia: solo ~2,5B de parametros activos por token gracias al enrutado MoE top-6.
-- Compatibilidad con llama.cpp y el ecosistema GGUF.
-- Soporte de tool calling / function calling: no disponible de forma explicita en la informacion proporcionada (el uso agéntico en OpenCode sugiere capacidad de uso de herramientas, pero no esta documentado).
+- Generacion de texto conversacional y de codigo, con orientacion explicita a flujos de codificacion agentica (tag `agentic-coding`).
+- Ejecucion de tareas multi-paso en entornos de agente: la suite OpenCode evalua tareas generales, dificiles, de frontera y de nivel 4a.
+- Manejo de contexto largo: se observo un pico de 120.829 tokens sobre una ventana maxima de 262.144.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y con llama.cpp, lo que facilita el despliegue en servidores de inferencia.
+- Capacidad conversacional multi-turno (tag `conversational`).
+- Soporte de tool calling: no confirmado explicitamente en la informacion disponible, aunque la evaluacion con arneses agenticos y la mencion a robustez de esquemas de herramientas en 1.1 lo sugieren.
 - Capacidades multilingues: no disponible.
-- Vision, audio u otras modalidades: no disponibles.
+- Vision, audio o modo de razonamiento explicito: no disponible.
 
 ## Casos de uso
 
-- Agentes de programacion autonomos: el modelo ha superado el 100% de la suite OpenCode agentic de 42 tareas (incluyendo tareas hard, frontier y tier4a), por lo que es adecuado para integrarse en herramientas de codigo agéntico tipo OpenCode, con edicion multi-archivo y bucles de razonamiento-accion.
-- Asistentes de codigo en local: con la cuantizacion de 5 bpw (23 GB) cabe en una GPU de gama alta de consumo, permitiendo autocompletado y refactorizacion asistida sin depender de APIs externas.
-- Analisis de repositorios grandes: su ventana de 262.144 tokens permite cargar bases de codigo extensas o historiales largos de conversacion agéntica; en la evaluacion se usaron mas de 120.000 tokens de contexto sin degradacion.
-- Procesamiento por lotes economico: con solo ~2,5B de parametros activos por token, el throughput por GPU es alto comparado con modelos densos de tamaño similar, util para tareas masivas de revision de codigo o generacion de tests.
-- Despliegue en hardware limitado: las cuantizaciones de 4 y 3 bpw (19 y 14 GB) permiten ejecutar el modelo en configuraciones con menos VRAM, por ejemplo para prototipado o equipos sin GPU de servidor.
-- Chatbots tecnicos con RAG: la atencion hibrida deslizante/completa y el contexto largo lo hacen idoneo para combinar recuperacion de documentacion con razonamiento sobre codigo.
-- Automatizacion de CI/CD: puede integrarse en pipelines para revisar pull requests, proponer parches y ejecutar razonamiento multi-paso sobre fallos de build.
+- Codificacion agentica en local: el modelo puede ejecutar tareas de edicion y resolucion de problemas de codigo dentro de un arnes tipo OpenCode, con 42/42 tareas superadas en la version 1.0 a 5 bpw y 25/25 en la suite reducida para 1.1 a 5 y 4 bpw. Adecuado para equipos que quieren un agente de codigo sin depender de APIs externas.
+- Despliegue en una sola GPU profesional: el artefacto de 5 bpw ocupa 23 GB y el de 4 bpw 19 GB, lo que permite servirlo en una A100 de 40 GB o en una RTX 4090 de 24 GB con margen para cache KV en contextos moderados.
+- Procesamiento de repositorios completos: con 262.144 tokens de contexto, el modelo puede ingerir varios ficheros y mantener coherencia en tareas de refactorizacion o revision de codigo a nivel de modulo.
+- Asistente de terminal y automatizacion de CI/CD: al ser compatible con llama.cpp y endpoints, puede integrarse en pipelines que invocan al modelo para generar parches, resumir diffs o validar cambios antes de fusionar.
+- Entornos con restricciones de privacidad: al ejecutarse en hardware propio y con licencia Apache 2.0, es apto para procesar codigo propietario sin enviarlo a terceros.
+- Experimentacion e investigacion: las recetas e imatrix publicadas permiten reproducir la cuantizacion y estudiar el impacto de distintas matrices de calibracion en un MoE de casi 40.000 millones de parametros.
+- Prototipado de agentes con contexto largo: util para validar disenos de agentes que requieren ventanas de mas de 100.000 tokens, dado el pico observado en la suite de validacion.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para la cuantizacion de 5 bpw, obtenidos con la suite OpenCode agentic en hardware GB10, con temp 1.0, top_p 0.95, top_k 20, contexto 262.144, limite de salida 32.768, reasoning high, un slot y compaction desactivada:
+Los unicos datos publicados son los de la suite agentica OpenCode y las metricas de cuantizacion de la model card.
 
-| Suite | Resultado |
-|---|---:|
-| opencode_tasks | 25/25 |
-| opencode_tasks_hard | 5/5 |
-| opencode_tasks_frontier | 9/9 |
-| opencode_tasks_tier4a | 3/3 |
-| **Total** | **42/42 (100%)** |
+| Metrica | Flint 1.0 5 bpw | Flint 1.1 5 bpw | Flint 1.1 4 bpw | Flint 1.1 3 bpw |
+|---|---|---|---|---|
+| OpenCode suite completa (42 tareas) | 42/42 | no evaluada en la card | no evaluada en la card | no evaluada en la card |
+| OpenCode tareas (25) | no disponible | 25/25 | 25/25 | no disponible |
+| Perplejidad (Q8_0 ref. 86,96) | 84,93 | no disponible | 84,76 | no disponible |
+| KLD medio vs Q8_0 | no disponible | no disponible | 0,7993 | 1,3352 |
+| Tokens de salida (suite 25 tareas) | 30,6k | 78,0k | no disponible | no disponible |
+| Tiempo de ejecucion (suite 25 tareas) | 16,2 min | 29,4 min | no disponible | no disponible |
 
-Contexto pico utilizado: 120.829 de 262.144 tokens, sin huecos (voids) ni slots truncados. El informe completo esta en el [repositorio de benchmarks APEX](https://huggingface.co/Myric/apex-quant-benchmarks). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Desglose de la suite completa de Flint 1.0 a 5 bpw: general 25/25, hard 5/5, frontier 9/9, tier4a 3/3. No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos):
-  - 5 bpw: ~23 GB
-  - 4 bpw: ~19 GB
-  - 3 bpw: ~14 GB
-  - Añadir margen para la KV cache, especialmente con contextos largos (hasta 262.144 tokens).
-- GPU recomendadas: la evaluacion oficial se realizo en un sistema GB10 (NVIDIA Grace Blackwell). Para consumo, una RTX 4090 (24 GB) o RTX 5090 (32 GB) puede alojar la variante de 5 bpw; las variantes de 4 y 3 bpw caben en GPUs de 16-24 GB. No se han publicado mediciones en otras GPUs.
-- Consumer GPUs: la variante de 5 bpw cabe en una RTX 4090 de 24 GB (con margen limitado para KV cache); las de 4 y 3 bpw son mas holgadas en GPUs de 16-24 GB. Tambien es viable la ejecucion en CPU o hibrida CPU+GPU con llama.cpp dada la baja cantidad de parametros activos.
-- Despliegue: llama.cpp de forma nativa (formato GGUF); por extension, Ollama y otros runtimes compatibles con GGUF. No hay informacion sobre soporte en vLLM o TGI para estos GGUF.
-- Latencia y throughput: no disponibles; el diseño MoE con ~2,5B parametros activos sugiere buena velocidad de generacion, pero no hay cifras publicadas.
+- VRAM estimada: 23 GB para el artefacto de 5 bpw, 19 GB para 4 bpw y 14 GB para 3 bpw, mas la cache KV correspondiente al contexto utilizado (con 262.144 tokens de ventana maxima, la cache puede ser considerable en funcion de la configuracion de atencion).
+- GPU recomendadas: A100 40 GB u H100 para contextos largos a 5 bpw; RTX 4090 (24 GB) para 4 bpw o 5 bpw con contexto moderado; GPUs de 16 GB para el nivel de 3 bpw.
+- Cabe en GPU de consumo: si, en RTX 4090 a 4 bpw y en GPUs de 16 GB a 3 bpw.
+- Despliegue: llama.cpp es el runtime de referencia (los artefactos se generaron con el); tambien compatible con endpoints de inferencia segun el tag del repositorio. vLLM, TGI u Ollama no se mencionan en la informacion disponible.
+- Latencia y throughput: la model card reporta 29,4 minutos para 25 tareas con 78,0k tokens de salida en Flint 1.1 5 bpw sobre una GB10, frente a 16,2 minutos y 30,6k tokens en Flint 1.0 5 bpw, es decir, 1,8x mas lento y 2,55x mas verboso en esa suite.
 
 ## Comparativa con modelos similares
 
-| Caracteristica | Flint (APEX 5 bpw) | Qwen3-30B-A3B | Mixtral 8x7B |
-|---|---|---|---|
-| Parametros totales | 39,8B | 30,5B | 46,7B |
-| Parametros activos | ~2,5B | ~3,3B | ~12,9B |
-| Contexto | 262.144 | 32.768 (128k con YaRN) | 32.768 |
-| Atencion | Hibrida (sliding + full) | Estandar (GQA) | Estandar (GQA) |
-| Enfoque | Agentic coding | General / codigo | General |
-| Licencia | Apache 2.0 | Apache 2.0 | Apache 2.0 |
-| Formato | GGUF (esta cuantizacion) | Safetensors + GGUF comunitarios | Safetensors + GGUF comunitarios |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Flint-APEX (5/4/3 bpw) | 39,8B (MoE) | 262.144 | Apache 2.0 | GGUF | 42/42 en OpenCode 1.0; 25/25 en 1.1 |
+| Flint 1.0 (base) | 39,8B (MoE) | no disponible | Apache 2.0 | safetensors | Version anterior, menos verbosa en la suite |
+| Flint 1.1 (base) | 39,8B (MoE) | no disponible | Apache 2.0 | safetensors | Mejoras en robustez de esquemas de herramientas |
 
-Flint se diferencia por su contexto mucho mayor, su menor numero de parametros activos y su especializacion verificada en tareas agenticas de codigo. No hay comparativas directas publicadas contra estos modelos en la informacion disponible.
+No se dispone de datos de benchmarks ni de especificaciones de modelos de terceros en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa con alternativas de otros autores.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no se documenta el analisis de sesgos del modelo base.
-- Riesgo de alucinacion: no cuantificado; al ser un modelo orientado a codigo agéntico, conviene validar siempre los parches generados antes de aplicarlos.
-- Idiomas: no se especifican los idiomas soportados; la imatrix ponderada por codigo sugiere un enfoque principal en codigo, posiblemente a costa de capacidades en lenguaje natural.
-- Contexto: aunque el maximo es 262.144 tokens, la atencion deslizante con ventana de 513 en 35 de las 49 capas puede limitar el acceso a informacion muy lejana en el contexto; la atencion completa solo esta presente en 14 capas.
-- Estado de la subida: en el momento de redaccion, las variantes de 4 y 3 bpw estaban en cola de subida junto con sus recetas y la imatrix; verificar la disponibilidad actual en el repositorio.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base (RecursiveSI/flint), tambien bajo Apache 2.0.
-- Benchmarks: el resultado 42/42 proviene del propio autor de la cuantizacion con una suite especifica (OpenCode); no hay evaluaciones independientes ni benchmarks estandarizados publicados.
-- Cuantizacion agresiva: los niveles de 4 y 3 bpw usan tipos IQ para expertos y heredan una imatrix calculada contra el artefacto de 5 bpw; la calidad en tareas fuera del dominio de codigo no esta evaluada.
+- La version 1.1 es notablemente mas verbosa y lenta que la 1.0 en la suite evaluada (2,55x mas tokens de salida y 1,8x mas tiempo), lo que incrementa el coste de inferencia en produccion.
+- La perplejidad bruta sobre wikitexto es mas alta en 1.1 que en 1.0; la model card lo atribuye a una propiedad del modelo, no a un defecto de cuantizacion, pero implica peor modelado de lenguaje general.
+- El nivel de 3 bpw presenta una degradacion medible (KLD medio 1,3352 frente a 0,7993 a 4 bpw); no se recomienda para tareas que requieran fidelidad alta.
+- No hay informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos del modelo.
+- La evaluacion se limita a una suite agentica propietaria (OpenCode) y a metricas de cuantizacion; no hay resultados en benchmarks academicos estandar, lo que dificulta comparaciones externas.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones de los modelos base (RecursiveSI/flint y flint-v1.1) antes de un despliegue comercial.
+- El repositorio tiene un volumen de descargas bajo (504) y cero likes en el momento de la consulta, lo que reduce la validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio de la cuantizacion: https://huggingface.co/Myric/Flint-APEX-GGUF
-- Modelo base: https://huggingface.co/RecursiveSI/flint
-- Informe de benchmarks APEX: https://huggingface.co/Myric/apex-quant-benchmarks
+- Repositorio Hugging Face: https://huggingface.co/Myric/Flint-APEX-GGUF
+- Modelo base Flint: https://huggingface.co/RecursiveSI/flint
+- Modelo base Flint 1.1: https://huggingface.co/RecursiveSI/flint-v1.1

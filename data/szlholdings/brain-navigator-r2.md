@@ -2,89 +2,100 @@
 
 ## Resumen
 
-brain-navigator-r2 es un adaptador LoRA (la librería declarada es `peft`) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3.5-0.8B, un transformer denso de la familia Qwen 3.5 con unos 0,8 mil millones de parámetros. El artefacto subido contiene 752.393.024 parámetros en formato safetensors y ocupa 6,1 GB en el repositorio, lo que sugiere que los pesos se distribuyen en precisión alta (bf16/fp32) junto con los ficheros del adaptador. La arquitectura declarada en las etiquetas es `qwen3_5_text`, es decir, la variante exclusivamente de texto de la familia.
+brain-navigator-r2 es un adaptador LoRA (PEFT) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3.5-0.8B, un transformer denso de aproximadamente 752 millones de parámetros. El adaptador está orientado a tareas de navegación sobre conocimiento estructurado y a un comportamiento de agente "gobernado": recuperación de entradas concretas (retrieval) y abstención explícita cuando la información solicitada no está disponible. Forma parte de la familia interna "Ñan" (línea I5) del autor, con nombres en quechua que son meramente decorativos y no alteran el identificador del repositorio.
 
-El modelo se presenta dentro de lo que el autor denomina "governed-AI estate": una colección de modelos, datasets y Spaces con trazabilidad de origen y resultados verificables mediante ficheros de "receipts" (registros de auditoría). La model card es explícita sobre sus límites: cualquier afirmación de entrenamiento o evaluación que no esté respaldada por un receipt con fecha se marca como UNKNOWN, y no se publica ninguna cifra de benchmark en la propia tarjeta. Esto es relevante para quien evalúe el modelo: la licencia Apache 2.0 y el tamaño reducido lo hacen fácil de desplegar, pero la ausencia de métricas medidas obliga a validarlo por cuenta propia.
+El modelo se distribuye con licencia Apache 2.0 y en formato safetensors compatible con la librería PEFT, lo que permite cargarlo como adaptador sobre el modelo base o, según la model card, también como pesos fusionados ("adapter+full"). Su interés práctico radica en el patrón de diseño que documenta: un agente pequeño, con política de abstención, pensado para integrarse en pipelines de recuperación con requisitos de trazabilidad. La propia model card es inusualmente transparente sobre el estado de la evidencia: marca el gate held-out como FAIL, los benchmarks estándar como NOT_RUN y la firma criptográfica como GAP.
 
-Por su escala (menos de mil millones de parámetros) y su naturaleza de adaptador sobre un modelo base pequeño, encaja en escenarios de inferencia en CPU o GPU de consumo, prototipado rápido y tareas acotadas de generación de texto. No hay información pública sobre el corpus de entrenamiento del adaptador, los idiomas soportados ni el propósito concreto del ajuste más allá del nombre "brain navigator".
+No se trata de un modelo de propósito general competitivo en benchmarks abiertos, sino de un artefacto experimental con evaluación interna de alcance reducido (n entre 5 y 6 por prueba). Cualquier evaluación de su calidad debe hacerse con cautela y, preferiblemente, replicando los conjuntos de prueba del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen 3.5, variante de texto `qwen3_5_text`); adaptador LoRA sobre Qwen/Qwen3.5-0.8B |
-| Parametros totales | 752.393.024 (según safetensors del repositorio) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-0.8B; no declarada en la model card) |
-| Tipos de cuantizacion | no disponible en la model card; al ser compatible con la familia Qwen y PEFT, es cuantizable con las herramientas habituales (GGUF, AWQ, GPTQ) previa conversión |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (Qwen3.5) con adaptador LoRA (PEFT) |
+| Parametros totales | 752.393.024 (pesos del repositorio, safetensors) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el repositorio contiene safetensors; no se documentan GGUF ni otras variantes) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorio de 6,1 GB); compatible con PEFT |
+| Formato de pesos | safetensors (adaptador LoRA; la model card indica "adapter+full") |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un ajuste PEFT (LoRA) sobre Qwen/Qwen3.5-0.8B, un transformer denso decoder-only de la familia Qwen 3.5 en su variante solo texto. El repositorio combina el adaptador con pesos en safetensors que suman 752.393.024 parámetros, ligeramente por debajo de los ~0,8B del modelo base, lo que es coherente con un adaptador de bajo rango más los tensores base o con un guardado parcial. La etiqueta de arquitectura `qwen3_5_text` confirma que no se incluyen componentes multimodales.
+El modelo es un adaptador LoRA entrenado con Unsloth (etiqueta `unsloth` en el repositorio) sobre Qwen/Qwen3.5-0.8B, un transformer denso de la familia Qwen3.5. La arquitectura subyacente es, por tanto, la del modelo base: atención estándar con las innovaciones propias de Qwen3.5, de las que no se ofrece detalle en la información disponible. El adaptador se publica en formato PEFT y se puede cargar con `PeftModel` sobre el base, o bien utilizar los pesos fusionados incluidos en el repositorio.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas del ajuste. La model card declara explícitamente que las afirmaciones de entrenamiento y evaluación residen en ficheros de receipt del "estate mesh" del autor y que cualquier dato no registrado allí se considera UNKNOWN. En consecuencia, no es posible verificar ni el proceso de ajuste ni la calidad del mismo a partir de la información pública del repositorio.
+No se documentan en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. La model card menciona un "governed-agent" y un pipeline de retrieval, lo que sugiere un ajuste supervisado orientado a seguir una política de respuesta: recuperar cuando el dato existe y abstenerse cuando no. Tampoco se detalla ninguna innovación técnica específica más allá del uso de LoRA y Unsloth para el entrenamiento.
 
 ## Capacidades
 
-- Generación de texto autoregresiva, heredada del modelo base Qwen3.5-0.8B.
-- Razonamiento y respuesta a instrucciones en la medida en que el adaptador LoRA las haya reforzado; no hay documentación que lo confirme.
-- Soporte de tool calling / function calling: no disponible de forma explícita en la model card; dependería del modelo base.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no disponibles (el campo de idiomas no está declarado).
-- Capacidades especiales (modo thinking, visión, audio): no disponibles; la variante es solo texto.
-- Integración con el ecosistema PEFT/Hugging Face Transformers para carga del adaptador.
+- Generación de texto conversacional en el pipeline `text-generation`.
+- Recuperación dirigida de entradas nombradas ("named-N"): el modelo está ajustado para localizar y devolver información concreta de un conjunto de conocimiento.
+- Abstención explícita: política entrenada para no responder cuando la información no está en el contexto o en el conocimiento disponible.
+- Comportamiento de agente gobernado: orientado a flujos con reglas de respuesta y trazabilidad, según las etiquetas `governed-agent` y `retrieval`.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Razonamiento multi-paso y planificación de agentes: no disponible.
+- Capacidades multilingües: no disponibles (no se declaran idiomas).
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales ligeros: al apoyarse en un modelo de 0,8B, puede ejecutarse en una sola GPU de consumo o incluso en CPU, lo que permite iterar sobre prompts y adaptadores sin coste de infraestructura dedicada.
-- Clasificación y extracción de información en pipelines por lotes: su tamaño reducido permite procesar grandes volúmenes de documentos con latencia baja y coste por token mínimo, siempre que se valide la calidad en el dominio concreto.
-- Filtrado y enrutado previo en arquitecturas multi-modelo: puede actuar como primer nivel que descarta consultas triviales o las redirige a un modelo mayor, reduciendo el coste global del sistema.
-- Generación de texto asistida en entornos con requisitos de soberanía del dato: al ser Apache 2.0 y desplegable on-premise, encaja en organizaciones que no pueden enviar datos a APIs externas.
-- Investigación sobre ajuste fino eficiente: sirve como ejemplo práctico de adaptador LoRA sobre Qwen3.5-0.8B para estudiar técnicas PEFT, comparar rangos y medir degradación respecto al base.
-- Evaluación comparativa de "governed AI": útil para quienes quieran auditar la metodología de receipts del autor y reproducir sus verificaciones sobre un artefacto pequeño y manejable.
-- Educación y demos interactivas: su huella de memoria permite desplegarlo en portátiles con GPU integrada para talleres y demostraciones sin infraestructura cloud.
+- Asistente de recuperación sobre una base de conocimiento cerrada: el adaptador se usaría como capa de navegación sobre un índice documental, devolviendo la entrada concreta solicitada y absteniéndose cuando la consulta cae fuera del corpus. Es adecuado por su ajuste específico a la tarea de retrieval y a la política de abstención.
+- Sistemas de preguntas y respuestas con control de alucinación: en dominios donde una respuesta inventada es costosa (normativa interna, catálogos de producto), la abstención entrenada reduce el riesgo de respuestas no fundamentadas.
+- Enrutado de consultas en un pipeline RAG: el modelo puede decidir si una consulta debe resolverse con recuperación o rechazarse, actuando como clasificador de intención de bajo coste (menos de 800 M de parámetros).
+- Agentes de atención al cliente con límites estrictos: integrado en un flujo donde el agente solo puede responder sobre un conjunto acotado de temas y debe derivar a un humano en el resto.
+- Prototipado rápido en entornos con recursos limitados: al ser un adaptador sobre un modelo de 0,8 B, se puede desplegar en una sola GPU de consumo o incluso en CPU para pruebas, lo que facilita la iteración.
+- Evaluación comparativa de políticas de abstención: útil como referencia para investigar cómo un modelo pequeño se comporta cuando se le entrena explícitamente para decir "no lo sé", frente a modelos base sin ese ajuste.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se afirma ninguna cifra de benchmark más allá de lo que una auditoría fechada haya medido, y que los datos no registrados en los receipts del estate se consideran UNKNOWN.
+Resultados declarados por el autor en el model-index de la model card. Todos son de verificación interna, con `verified: false` y tamaños de muestra muy reducidos.
+
+| Tarea | Conjunto | Métrica | Valor | Muestra |
+|---|---|---|---|---|
+| Retrieval hit (named-N) | SZL retrieval hit (named-N) | pass rate | 1,0 (5/5) | n=5 |
+| Abstención (named-N) | SZL abstain (named-N) | pass rate | 1,0 (6/6) | n=6 |
+| Gate held-out canónico | SZL canonical held-out gate | pass rate | 0,4 (2/5) | n=5 |
+
+No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K u otros); la propia model card marca "STD BENCH: NOT_RUN". El resultado del gate held-out (2 de 5) es el dato más relevante para valorar la generalización: indica que el modelo falla en más de la mitad de los casos de un conjunto no visto durante el entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bf16, los ~752M parámetros requieren aproximadamente 1,5 GB solo para pesos, más caché KV y overhead del runtime; en la práctica, entre 2 y 4 GB para contextos moderados. En cuantización de 8 bits, en torno a 1 GB; en 4 bits, por debajo de 1 GB.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM es suficiente (RTX 3050, RTX 4060, RTX 4090, A100, H100). En A100/H100 el modelo estará limitado por el ancho de banda de memoria y no por la computación.
-- Cabe en GPU de consumo: sí, en prácticamente todas las GPU discretas modernas, incluidas las integradas con memoria compartida suficiente.
-- Opciones de despliegue: Transformers con PEFT para cargar el adaptador; llama.cpp/Ollama tras conversión a GGUF; vLLM y TGI son viables pero sobredimensionados para este tamaño. Para CPU pura, llama.cpp es la opción más eficiente.
-- Latencia y throughput estimados: no disponibles. Como referencia de orden de magnitud para un modelo de esta escala, en una RTX 4090 se pueden esperar cientos de tokens por segundo en bf16 con lotes pequeños, pero no hay medición publicada para este artefacto concreto.
+- VRAM estimada para inferencia: en fp16, alrededor de 1,5 GB para los pesos del modelo base de 0,8 B; en cuantización de 8 bits, en torno a 0,8-1 GB; en 4 bits, aproximadamente 0,5 GB. Estas cifras son estimaciones a partir del número de parámetros, no datos publicados por el autor.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para fp16 (RTX 3060, RTX 4060, T4). Para mayor throughput, A10G, L4 o A100.
+- Cabe en GPU de consumo: sí, con holgura, en tarjetas de 4 GB o más; también es viable en CPU para pruebas de baja concurrencia.
+- Opciones de despliegue: al ser un adaptador PEFT, se carga con `transformers` + `peft`; para servicio en producción, vLLM o TGI admiten adaptadores LoRA (conviene fusionar los pesos para simplificar el despliegue). llama.cpp y Ollama requerirían convertir a GGUF, conversión no documentada por el autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| SZLHOLDINGS/brain-navigator-r2 | 752M (adaptador sobre Qwen3.5-0.8B) | no disponible | Apache 2.0 | Sin benchmarks publicados; artefacto PEFT |
-| Qwen/Qwen3.5-0.8B (base) | ~0,8B | no disponible | Apache 2.0 (según familia Qwen) | Modelo base sin ajuste; referencia directa |
-| Qwen2.5-0.5B / 1.5B | 0,5B / 1,5B | 32K (familia Qwen2.5) | Apache 2.0 | Alternativas de escala comparable con benchmarks públicos |
-| Llama 3.2 1B | 1,2B | 128K | Llama 3.2 Community License | Mayor contexto; licencia con restricciones de uso |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| brain-navigator-r2 (este) | 0,75 B (adaptador sobre Qwen3.5-0.8B) | no disponible | Retrieval + abstención, agente gobernado | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-0.8B (base) | ~0,8 B | no disponible | Modelo generalista | Apache 2.0 | Hugging Face |
+| Adaptadores LoRA de dominio público sobre modelos pequeños | variable | variable | Ajuste de tarea específica | variable | Hugging Face |
 
-La comparación con alternativas de la misma escala es difícil porque brain-navigator-r2 no publica métricas. Frente al modelo base Qwen3.5-0.8B, la única diferencia verificable es la presencia del adaptador; frente a modelos de la generación anterior como Qwen2.5-0.5B o Llama 3.2 1B, la ventaja potencial sería la arquitectura más reciente del base, pero sin datos medidos no puede afirmarse.
+No se dispone de datos de benchmarks comparables entre estos modelos en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks y de documentación del entrenamiento: no hay forma de verificar la calidad del ajuste ni compararlo con alternativas.
-- Riesgo de alucinación: inherente a los modelos de 0,8B, que tienen capacidad limitada de razonamiento factual y tienden a inventar detalles en tareas de conocimiento.
-- Idiomas no declarados: no se puede asumir un rendimiento multilingüe equilibrado; habría que evaluarlo por idioma.
-- Longitud de contexto no especificada en la tarjeta: debe consultarse la del modelo base Qwen3.5-0.8B antes de diseñar aplicaciones con documentos largos.
-- Naturaleza de adaptador LoRA: requiere cargar el modelo base Qwen/Qwen3.5-0.8B además del adaptador, con la dependencia de versión de PEFT y Transformers que ello implica.
-- Trazabilidad limitada: la model card remite a receipts externos alojados en el "estate mesh" del autor; sin acceso a esos ficheros, las afirmaciones del autor no son verificables de forma independiente.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene revisar también la licencia del modelo base y de los datos de ajuste, no documentados.
-- Madurez del repositorio: 319 descargas y 0 likes en el momento de la consulta; no hay evidencia de adopción ni de soporte de la comunidad.
+- El gate held-out canónico falla (2/5): la generalización a datos no vistos es deficiente según la propia evidencia del autor.
+- Los benchmarks estándar no se han ejecutado ("STD BENCH: NOT_RUN"), por lo que no hay medida de capacidad general.
+- Las muestras de evaluación son minúsculas (n=5 y n=6): los pass rates de 1,0 no son estadísticamente significativos.
+- La firma criptográfica de los recibos está marcada como GAP y los resultados no están verificados (`verified: false`).
+- La model card indica que el repositorio estaba en estado privado en la lectura en vivo y que el borrador está sin fusionar ("HUB_PR_UNMERGED"): la disponibilidad y estabilidad del artefacto no están garantizadas.
+- No se declaran idiomas soportados; el comportamiento multilingüe es desconocido y probablemente limitado al del modelo base.
+- No se documenta la longitud de contexto; no se debe asumir la del modelo base sin verificación.
+- Riesgo de alucinación: aunque el modelo está entrenado para abstenerse, un ajuste LoRA no elimina la generación de contenido incorrecto, especialmente fuera del dominio de entrenamiento.
+- Sesgos: no documentados por el autor; al heredar el modelo base, arrastra los sesgos de sus datos de preentrenamiento.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene revisar los términos del modelo base Qwen3.5-0.8B antes de desplegar en producción.
+- Los nombres en quechua de la familia "Ñan" son decorativos y no implican soporte real de ese idioma.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/brain-navigator-r2
-- Organización del autor en Hugging Face: https://huggingface.co/SZLHOLDINGS
-- Organización en GitHub: https://github.com/szl-holdings
-- Repositorio de generación de tarjetas (estate-cards): https://github.com/szl-holdings/estate-cards
+- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/brain-navigator-r2
+- Revisión citada en la model card: https://huggingface.co/SZLHOLDINGS/brain-navigator-r2/tree/e92af1cdf7c9faf7f375dccf68e366a2da906e8b
+- Informe de evaluación: https://huggingface.co/SZLHOLDINGS/brain-navigator-r2/blob/e92af1cdf7c9faf7f375dccf68e366a2da906e8b/eval_report.json
+- Recibo de fusión: https://huggingface.co/SZLHOLDINGS/brain-navigator-r2/blob/e92af1cdf7c9faf7f375dccf68e366a2da906e8b/merge_receipt.json
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Repositorio de código fuente (según la model card): szl-holdings/szl-forge, commit a6b58f623185

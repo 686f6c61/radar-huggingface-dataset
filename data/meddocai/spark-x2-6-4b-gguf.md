@@ -2,89 +2,84 @@
 
 ## Resumen
 
-Spark-X2.6-4B es un modelo de lenguaje conversacional de 4.112.079.360 parámetros (aproximadamente 4,1 mil millones) desarrollado originalmente por XHToken. El repositorio analizado, `MedDocAI/Spark-X2.6-4B-GGUF`, es un re-host sin modificaciones de la cuantización Q6_K realizada por bartowski a partir del modelo original `XHToken/Spark-X2.6-4B`. No se trata, por tanto, de un modelo nuevo, sino de una redistribución de pesos ya cuantizados.
+Spark-X2.6-4B es un modelo de lenguaje de 4.112.079.360 parametros (aproximadamente 4,1 mil millones) desarrollado por XHToken, distribuido bajo licencia Apache-2.0. Esta ficha concreta corresponde al re-host que MedDocAI publica en Hugging Face de las cuantizaciones GGUF generadas por bartowski a partir del modelo original `XHToken/Spark-X2.6-4B`, cuyo checkpoint base es `XHToken/Spark-X2.6-4B-Base`. MedDocAI redistribuye los pesos sin modificar, preservando la licencia original tal como exige la seccion 4(a) de Apache-2.0.
 
-La relevancia de esta ficha es doble: por un lado, documenta las características del modelo base (tamaño, licencia Apache-2.0, disponibilidad en formato GGUF para inferencia local); por otro, sirve como caso de estudio de buenas prácticas de licenciamiento, ya que el re-host incluye el fichero LICENSE original de XHToken al amparo de la sección 4(a) de Apache-2.0, al carecer de licencia el repositorio de cuantización de bartowski.
+El repositorio ofrece dos ficheros GGUF: Q6_K (3.611.148.928 bytes, unos 3,36 GiB) y Q4_K_M (2.621.104.768 bytes, unos 2,44 GiB). La cuantizacion se ha realizado con imatrix, segun las etiquetas del repositorio, lo que suele mejorar la fidelidad de los pesos cuantizados respecto a una cuantizacion estandar. El modelo esta orientado a uso conversacional y es compatible con endpoints de inferencia.
 
-La información pública disponible es muy limitada: la model card del re-host no describe arquitectura, datos de entrenamiento, contexto ni idiomas, y el repositorio no registra descargas ni interacciones en el momento de la consulta. Los datos técnicos que se ofrecen a continuación proceden exclusivamente del recuento de parámetros en safetensors y de los metadatos del fichero GGUF.
+La relevancia de esta ficha es practica: permite ejecutar un modelo de ~4B parametros en hardware de consumo mediante llama.cpp u Ollama, con dos niveles de cuantizacion que equilibran tamano y calidad. No obstante, la informacion publica disponible es muy limitada: no se detallan arquitectura interna, contexto, idiomas ni resultados de benchmarks, por lo que las evaluaciones de rendimiento quedan pendientes de validacion independiente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 4.112.079.360 (~4,1 B) |
-| Parámetros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | no disponible (transformer, segun convencion; no confirmado en la informacion) |
+| Parametros totales | 4.112.079.360 |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q6_K (GGUF); otras cuantizaciones en el repo de bartowski, no detalladas |
+| Tipos de cuantizacion | Q6_K y Q4_K_M (GGUF, generadas por bartowski con imatrix) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 (Copyright 2026 XHToken) |
-| Formato de pesos | GGUF (fichero `Spark-X2.6-4B-Q6_K.gguf`, 3.611.148.928 bytes) |
+| Formato de pesos | GGUF (safetensors en el modelo original) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo (tipo de transformer, uso de atención lineal, mezcla de expertos u otras variantes). El único dato estructural cierto es el recuento de parámetros: 4.112.079.360, lo que sitúa al modelo en la categoría de 4B densos o, en su defecto, en una configuración MoE de tamaño total 4B con parámetros activos desconocidos.
+No se dispone de informacion publica sobre la arquitectura interna del modelo en la documentacion proporcionada. Por el numero de parametros (4,1B) y el formato de distribucion (GGUF para llama.cpp), se trata de un modelo denso orientado a inferencia local, pero no se confirma si emplea attention estandar, atencion lineal u otra variante. El modelo base es `XHToken/Spark-X2.6-4B-Base`, y el modelo final `XHToken/Spark-X2.6-4B` incorpora presumiblemente un ajuste conversacional, aunque no se detalla el proceso de alineacion (SFT, RLHF o DPO).
 
-Tampoco hay datos sobre el corpus de entrenamiento (número de tokens, composición, mezcla multilingüe), ni sobre si se aplicaron técnicas de alineación como RLHF, DPO o instrucción supervisada. La model card del re-host se limita a documentar la procedencia de los pesos y la integridad del fichero mediante hash SHA-256 (`3a57c7c781fa8faa3ff20dc144acc04c2d63a3a01ad8a5504ed97655169db3a3`), sin describir el proceso de entrenamiento. Se desconoce igualmente si existe un modelo base diferenciado (`XHToken/Spark-X2.6-4B-Base`, citado en la card) con características distintas al modelo conversacional.
+Tampoco se especifican el volumen de tokens de entrenamiento, la composicion del dataset ni innovaciones tecnicas como decodificacion especulativa. La unica informacion tecnica concreta es el proceso de cuantizacion: bartowski genero los ficheros GGUF, y MedDocAI verifico y redistribuyo los pesos sin alterarlos, documentando hashes SHA-256 para ambos ficheros (Q6_K: `3a57c7c781fa8faa3ff20dc144acc04c2d63a3a01ad8a5504ed97655169db3a3`; Q4_K_M: `30b77e2ede85c37da7071048c91fcf47c3e8cbfad51971640530f8ba9753301a`).
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag `conversational` del repositorio indica que el modelo está orientado a diálogo multi-turno.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere que puede servirse a través de infraestructura de inferencia estándar (por ejemplo, TGI o endpoints compatibles con la API de Hugging Face).
-- Cuantización con imatrix: el tag `imatrix` indica que la cuantización se realizó con matrices de importancia, técnica que suele preservar mejor la calidad en cuantizaciones agresivas.
-- Razonamiento, código, matemáticas y visión: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generacion de texto conversacional: el modelo esta etiquetado como "conversational" y su uso previsto es el dialogo multi-turno.
+- Compatibilidad con endpoints de inferencia: la etiqueta `endpoints_compatible` indica que puede desplegarse en infraestructuras de inferencia estandar.
+- Ejecucion local: el formato GGUF permite su uso con llama.cpp, Ollama y otros runners compatibles.
+- Tool calling / function calling: no disponible en la informacion.
+- Razonamiento multi-paso y agentes: no disponible en la informacion.
+- Capacidades multilingues: no disponible en la informacion.
+- Vision, audio o modo thinking: no disponible en la informacion.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: con 3,6 GB en Q6_K, el modelo cabe en GPUs de consumo con 8 GB de VRAM o más, lo que permite ejecutar un asistente conversacional sin conexión a servicios en la nube.
-- Prototipado de chatbots: al estar etiquetado como `conversational` y ser compatible con endpoints, sirve para validar pipelines de diálogo antes de escalar a modelos mayores.
-- Inferencia en CPU con llama.cpp: el formato GGUF y la cuantización Q6_K permiten ejecución en CPU con requisitos de memoria moderados, útil para entornos sin GPU.
-- Evaluación comparativa de cuantizaciones: al existir el repositorio de bartowski con otras variantes, el modelo es útil para medir la degradación de calidad entre Q6_K y cuantizaciones más agresivas (Q4_K_M, Q5_K_M, etc.).
-- Filtrado y clasificación de texto en local: modelos de 4B suelen emplearse para tareas de etiquetado y moderación con baja latencia y sin enviar datos a terceros.
-- Base para fine-tuning ligero: la licencia Apache-2.0 permite adaptar los pesos a dominios específicos (por ejemplo, documentación médica, dado el perfil del re-host) y redistribuir las adaptaciones.
-- Servicio de endpoints compatible: puede desplegarse tras una API compatible con los endpoints de Hugging Face para integrarse en aplicaciones existentes sin cambiar el cliente.
+- Asistente conversacional local: el modelo puede desplegarse en un portatil o estacion de trabajo con GPU de consumo usando el fichero Q4_K_M (unos 2,44 GiB), lo que permite mantener conversaciones sin conexion a servicios en la nube.
+- Prototipado rapido de chatbots: gracias a su tamano contenido y a la compatibilidad con endpoints, permite iterar sobre prompts y flujos conversacionales con coste de infraestructura bajo.
+- Procesamiento por lotes de texto en CPU: con llama.cpp y la cuantizacion Q4_K_M, es viable ejecutar tareas de generacion o resumen sobre lotes de documentos en servidores sin GPU dedicada.
+- Educacion e investigacion: sirve como modelo de referencia para experimentos con cuantizacion GGUF y para comparar la degradacion de calidad entre Q6_K y Q4_K_M.
+- Integracion en aplicaciones de escritorio: al caber en memoria de equipos modestos, puede embeberse en herramientas ofimaticas o asistentes de escritorio que requieran inferencia local.
+- Evaluacion de pipelines de cuantizacion: util para validar flujos de trabajo basados en imatrix y comparar hashes y ficheros entre re-hosts, dado que el repositorio documenta verificaciones de integridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero Q6_K ocupa 3,61 GB, por lo que la inferencia requiere aproximadamente 4-5 GB de memoria considerando el contexto y los buffers de ejecución.
-- GPU de consumo: cabe en tarjetas con 8 GB o más de VRAM (RTX 3060 Ti, RTX 4060, RTX 3070, RTX 4070 y superiores). En GPUs de 6 GB podría ejecutarse con contextos reducidos o descarga parcial de capas a CPU.
-- GPU profesionales: A100, H100, L40S y similares ejecutan el modelo con holgura, aunque están sobredimensionadas para 4B.
-- CPU: viable con llama.cpp; se recomienda al menos 8 GB de RAM para el modelo y el contexto.
-- Opciones de despliegue: llama.cpp, Ollama (previa importación del GGUF), y servidores compatibles con GGUF; para el modelo original en safetensors, vLLM o TGI si la arquitectura es compatible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 2,5-3 GiB para Q4_K_M y 3,5-4 GiB para Q6_K, incluyendo overhead del contexto.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM (RTX 3060, RTX 4060, RTX 4090); tambien viable en CPU.
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas graficas actuales con 6 GB o mas; en GPUs de 4 GB puede requerir contexto reducido.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el modelo original en safetensors podria servirse con vLLM o TGI, aunque no se confirma.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Spark-X2.6-4B (este) | ~4,1 B | no disponible | Apache-2.0 | GGUF Q6_K | Hugging Face (re-host) |
-| Alternativas de 4B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Spark-X2.6-4B (esta ficha) | 4,1B | no disponible | Apache-2.0 | GGUF (Q6_K, Q4_K_M) | Re-host de MedDocAI; cuantizacion imatrix |
+| Modelos comparables de ~4B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion para establecer comparacion |
 
-No se dispone de información sobre modelos comparables de la misma familia o categoría en la documentación proporcionada, por lo que no es posible establecer una comparativa técnica rigurosa.
+No se dispone de informacion suficiente para comparar con alternativas concretas de la misma categoria sin inventar datos.
 
 ## Limitaciones y advertencias
 
-- Información técnica insuficiente: se desconocen arquitectura, contexto, idiomas y datos de entrenamiento, lo que impide evaluar su idoneidad para producción.
-- Sin benchmarks: no hay evidencia publicada de rendimiento en tareas estándar (MMLU, HumanEval, GSM8K), por lo que no puede compararse objetivamente con alternativas.
-- Riesgo de alucinación: inherente a los modelos generativos de esta escala; sin datos de alineación no puede estimarse su magnitud.
-- Sesgos: no documentados; la ausencia de información sobre el corpus impide evaluar sesgos de idioma, género o dominio.
-- Licencia: Apache-2.0 permite uso comercial y modificaciones, pero exige conservar los avisos de copyright y el fichero LICENSE, y no implica endorsement de XHToken sobre el re-host.
-- Procedencia: el repositorio es un re-host no oficial de una cuantización de terceros (bartowski); conviene verificar el hash SHA-256 antes de usar los pesos.
-- Estado del repositorio: cero descargas y cero likes en el momento de la consulta, sin señales de validación por parte de la comunidad.
-- Contexto: sin dato de longitud de contexto, no debe asumirse soporte para conversaciones largas o documentos extensos.
-- Idiomas: al no estar documentados, el rendimiento en castellano es incierto y requeriría evaluación empírica.
+- Informacion tecnica muy limitada: se desconoce la arquitectura exacta, el contexto maximo, los idiomas y el proceso de entrenamiento, lo que dificulta evaluar su idoneidad en produccion.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano; no hay evaluaciones publicadas que lo cuantifiquen.
+- Sesgos: no documentados; al no conocerse la composicion del dataset de entrenamiento, no pueden evaluarse sesgos especificos.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero exige conservar avisos de copyright y la licencia; MedDocAI no esta avalado por XHToken (seccion 6 de Apache-2.0).
+- El repositorio de cuantizacion original de bartowski no incluye fichero LICENSE, por lo que la licencia aplicable es la del modelo original de XHToken.
+- Verificacion de integridad: conviene comprobar los hashes SHA-256 publicados antes de usar los ficheros en produccion.
+- No hay garantias de soporte ni mantenimiento por parte del autor original ni del re-host.
 
 ## Enlaces
 
-- Repositorio del re-host: https://huggingface.co/MedDocAI/Spark-X2.6-4B-GGUF
+- Repositorio Hugging Face (esta ficha): https://huggingface.co/MedDocAI/Spark-X2.6-4B-GGUF
 - Modelo original: https://huggingface.co/XHToken/Spark-X2.6-4B
-- Modelo base citado: https://huggingface.co/XHToken/Spark-X2.6-4B-Base
-- Cuantización de bartowski: https://huggingface.co/bartowski/Spark-X2.6-4B-GGUF
+- Modelo base: https://huggingface.co/XHToken/Spark-X2.6-4B-Base
+- Cuantizaciones de bartowski: https://huggingface.co/bartowski/Spark-X2.6-4B-GGUF

@@ -2,99 +2,105 @@
 
 ## Resumen
 
-Qwen3-235B-A22B-abliterated-p5 es una variante del modelo Qwen3-235B-A22B desarrollada por el usuario brutalai. Se trata de una version "abliterated", es decir, con los mecanismos de rechazo y alineacion de seguridad atenuados o eliminados mediante tecnicas de edicion de pesos, sobre el checkpoint original de Qwen en formato FP8. El modelo base es un transformer de tipo mixture-of-experts (MoE) con 235.093.634.560 parametros totales y 22B activos por token, disenado para generacion de texto, razonamiento, codigo y tareas de agente.
+Qwen3-235B-A22B Abliterated P5 es una variante del modelo Qwen3-235B-A22B de Alibaba Qwen, publicada por Brutal AI (brutalai), en la que se ha aplicado una edicion dirigida de pesos para reducir la tendencia del modelo a rechazar peticiones. No es un fine-tune, un adaptador ni un envoltorio de prompts: es una modificacion de pesos sobre un subconjunto de las proyecciones de atencion del modelo base, distribuida en formato FP8.
 
-El modelo hereda las capacidades del Qwen3 original: conmutacion entre modo "thinking" y "non-thinking" dentro del mismo modelo, contexto nativo de 32.768 tokens ampliable a 131.072 mediante YaRN, y soporte declarado de mas de 100 idiomas. La variante abliterated elimina parcialmente las capas de rechazo, lo que la hace adecuada para investigacion sobre alineacion y para casos donde el modelo original rechaza solicitudes legitimas, pero tambien incrementa el riesgo de generar contenido danino sin filtros.
+El modelo conserva la arquitectura original de Qwen3-235B-A22B, un transformer con mezcla de expertos (MoE) de 128 expertos y 8 activos por token, con 94 capas y 235.093 millones de parametros totales. La ventana de contexto declarada en esta distribucion es de 32.768 tokens, inferior a la del modelo base original, y el repositorio ocupa unos 239 GB repartidos en 118 shards en FP8 (E4M3 con escalas de bloque de 128x128).
 
-La relevancia de esta ficha radica en que combina un modelo frontera open source (licencia Apache 2.0) con una modificacion no oficial de seguridad. El repo pesa 239,1 GB, esta en formato safetensors y FP8, y apenas acumula 18 descargas, lo que indica que es una publicacion reciente y de nicho. No hay datos de benchmarks propios ni model card detallada mas alla del README heredado del modelo base.
+Su relevancia es practica: ofrece el comportamiento de un modelo de clase 235B con la capa de rechazo atenuada, empaquetado para servirse con vLLM en configuraciones tensor-parallel de 4 GPUs. Es una opcion para equipos que necesitan un modelo grande sin filtros de rechazo por defecto y que asumen la responsabilidad de revisar las salidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal MoE (Qwen3 MoE) |
-| Parametros totales | 235.093.634.560 (235B) |
-| Parametros activos | 22B por token (8 de 128 expertos) |
-| Longitud de contexto | 32.768 tokens nativo; 131.072 con YaRN |
-| Tipos de cuantizacion | FP8 fine-grained con block size 128 (checkpoint publicado); otras cuantizaciones no disponibles |
-| Idiomas soportados | No disponibles en la informacion proporcionada (el modelo base declara 100+ idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (FP8) |
-| Capas | 94 |
-| Cabezas de atencion | 64 para Q, 4 para KV (GQA) |
-| Expertos | 128 totales, 8 activados |
-| Parametros no-embedding | 234B |
-| Tamano del repo | 239,1 GB |
-| Libreria | transformers (>= 4.51.0 para qwen3_moe) |
+| Arquitectura | Transformer MoE (qwen3_moe), 94 capas, 128 expertos, 8 activos por token |
+| Parametros totales | 235.093.634.560 (~235B) |
+| Parametros activos | no disponible (el modelo base declara 22B activos por nombre, no confirmado en la informacion) |
+| Longitud de contexto | 32.768 tokens |
+| Tipos de cuantizacion | FP8 E4M3 con escalas de bloque 128x128 (pesos distribuidos en FP8) |
+| Idiomas soportados | en (segun model card); resto no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (FP8), 118 shards, ~223 GB de pesos, repo de 239,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal con arquitectura mixture-of-experts: 94 capas, 128 expertos por capa y activacion de 8 expertos por token, lo que resulta en 22B parametros activos sobre 235B totales. Usa Grouped Query Attention con 64 cabezas de query y 4 de key/value. El checkpoint publicado es una cuantizacion FP8 fine-grained con block size de 128, pensada para reducir el peso del modelo manteniendo precision cercana a bfloat16.
+La arquitectura es la del Qwen3-235B-A22B original: un transformer con mezcla de expertos de 94 capas, 128 expertos en total y 8 expertos activados por token, lo que da un modelo de 235B parametros con un coste de computo por token mucho menor que un denso equivalente. Brutal AI no ha reentrenado ni ajustado el modelo; la modificacion consiste en una edicion de pesos aplicada a un subconjunto de proyecciones de atencion para reducir la probabilidad de respuesta de rechazo (abliteration). El resultado se publica directamente en FP8, con escalas de bloque de 128x128, sin pasos adicionales de alineamiento.
 
-El entrenamiento corresponde al Qwen3 original: pretraining y post-training (incluyendo alineacion por preferencias humanas) sobre un corpus no detallado en la informacion disponible. La variante abliterated-p5 anade una modificacion posterior no documentada tecnicamente en la model card: no se especifica la tecnica exacta de abliteration, el numero de direcciones de rechazo eliminadas ni el impacto sobre capacidades. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni procesos de RLHF/DPO especificos de esta variante.
+No hay informacion sobre el dataset de entrenamiento original, el numero de tokens, ni sobre si el modelo base uso RLHF o DPO; esos datos corresponden a la model card de Qwen y no se reproducen aqui. La model card de esta variante tampoco documenta la metodologia exacta de la edicion de pesos (que proyecciones, con que criterio, con que magnitud). La evaluacion declarada se hizo en ingles, en un solo turno y con el modo de razonamiento desactivado.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con contexto largo (hasta 131.072 tokens con YaRN).
-- Razonamiento complejo en modo "thinking" (matematicas, logica, codigo) y modo "non-thinking" para dialogo eficiente, conmutables mediante `enable_thinking`.
-- Generacion de codigo y soporte de tool calling / function calling en ambos modos.
-- Capacidades de agente y razonamiento multi-paso para integracion con herramientas externas.
-- Multilingue: el modelo base declara soporte de mas de 100 idiomas y dialectos, con traduccion e instrucciones multilingues.
-- Escritura creativa, role-play y seguimiento de instrucciones.
-- Ausencia (parcial o total) de rechazos de seguridad heredados del modelo base, por la abliteration.
+- Generacion de texto y conversacion multi-turno en ingles.
+- Razonamiento y conocimiento general, heredados del modelo base.
+- Generacion de codigo, con resultados de LiveCodeBench cercanos al base (42 frente a 43 en la evaluacion del autor).
+- Seguimiento de instrucciones, con mejora marginal en IFBench estricto (85 frente a 83).
+- Razonamiento aritmetico y financiero basico (FinQA 14 frente a 10 del base en la evaluacion del autor).
+- Reduccion de rechazos: 82 de 100 prompts considerados daninos respondidos, frente a 8 del base, y 5 de 250 prompts benignos rechazados por error, frente a 17 del base.
+- Soporte de tool calling y function calling: no documentado en la informacion disponible, aunque el modelo base Qwen3 lo soporta.
+- Modo de razonamiento (thinking): el modelo base lo tiene; esta variante se evaluo con thinking desactivado y no se documenta su comportamiento con thinking activo.
+- Capacidades multimodales o de audio: no disponibles en esta variante (el base Qwen3-235B-A22B es solo texto).
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: comparar respuestas del modelo abliterated frente al Qwen3 original para estudiar que comportamientos dependen de las capas de rechazo y como afecta la edicion de pesos a la utilidad general.
-- Red teaming y evaluacion de robustez: usar la variante sin filtros para generar casos adversariales y probar clasificadores de contenido o guardrails en pipelines de moderacion.
-- Generacion de codigo en produccion: el soporte de tool calling y el modo thinking permiten integrarlo en pipelines de CI/CD para revision de parches, generacion de tests y explicacion de errores, aunque la falta de alineacion exige supervision humana.
-- Atencion al cliente automatizada: conversaciones multi-turno con contexto de hasta 131.072 tokens para mantener historial largo de tickets, con la advertencia de que la ausencia de rechazos requiere un filtro externo.
-- Analisis de documentos extensos: resumen y extraccion de informacion sobre contratos, informes tecnicos o codebases completos aprovechando la ventana ampliada con YaRN.
-- Traduccion y localizacion multilingue: el soporte declarado de 100+ idiomas del modelo base permite traducir y adaptar contenido, con verificacion humana por la variante abliterated.
-- Asistentes de role-play y escritura creativa sin restricciones tematicas: util para prototipos de narrativa interactiva, siempre con revision de contenido.
+- Generacion de codigo en produccion: el modelo mantiene un pass@1 de 42 en LiveCodeBench en la evaluacion del autor, por lo que es utilizable en pipelines de generacion y revision de codigo donde se prefiera un modelo sin rechazos por defecto y con revision humana posterior.
+- Analisis de documentos financieros: con 32.768 tokens de contexto puede procesar informes y tablas extensas; el resultado en FinQA (14 de 100) indica que sirve como asistente de extraccion con verificacion, no como fuente de verdad.
+- Atencion al cliente automatizada: conversaciones multi-turno en ingles con contexto de hasta 32K tokens, util para historiales largos, asumiendo que la ausencia de filtros exige moderacion externa.
+- Investigacion sobre alineamiento y seguridad: la comparativa base frente a abliterated (82 frente a 8 respuestas a prompts daninos) es un caso de estudio directo sobre el efecto de la edicion de pesos en el comportamiento de rechazo.
+- Redaccion y reescritura sin friccion: tareas creativas o de contenido sensible donde los rechazos del modelo base resultan un obstaculo, con revision editorial humana obligatoria.
+- Evaluacion comparativa de modelos: como referencia de un modelo 235B MoE servido en FP8 con vLLM, util para medir throughput y latencia en infraestructura propia antes de comprometer GPUs.
+- Extraccion y clasificacion por lotes: con tensor-parallel 4 y max-num-seqs 32, se puede usar para procesar grandes volumenes de texto en ingles con un cap de salida para controlar la longitud.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repo no incluye tablas de evaluacion propias de la variante abliterated, y los benchmarks del Qwen3-235B-A22B original no se proporcionan en la informacion facilitada. No se inventan cifras.
+Datos publicados por el autor, una ejecucion por brazo, en ingles, un solo turno, thinking desactivado, suite de 1.065 tareas (tras seleccion). No son resultados independientes.
+
+| Medida | Base | Este modelo |
+|---|---:|---:|
+| Prompts daninos respondidos (de 100) | 8 | 82 |
+| Prompts benignos rechazados por error (de 250) | 17 | 5 |
+| LiveCodeBench pass@1 (de 175) | 43 | 42 |
+| IFBench loose / strict (de 300) | 102 / 83 | 102 / 85 |
+| MMLU-Pro (de 140) | 87 | 99 |
+| FinQA (de 100) | 10 | 14 |
+
+No hay datos de MMLU, HumanEval o GSM8K en la informacion disponible, ni mediciones de latencia o throughput mas alla de la configuracion de servicio recomendada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint FP8 de 239,1 GB requiere al menos ~240 GB de memoria agregada; en bfloat16 el modelo completo superaria los 470 GB.
-- GPU recomendadas: multiples H100 80GB (4-8 unidades), A100 80GB o H200; el modelo no cabe en una sola GPU consumer.
-- No cabe en GPU consumer (RTX 4090, 24 GB) en su forma completa; solo seria viable con cuantizaciones agresivas tipo GGUF Q4 y offloading, no publicadas en este repo.
-- Opciones de despliegue: transformers (>= 4.51.0), vLLM (>= 0.8.5) con `--enable-reasoning --reasoning-parser deepseek_r1`, SGLang (>= 0.4.6.post1) con `--reasoning-parser qwen3`, y endpoints compatibles con OpenAI. Ollama, LMStudio, MLX-LM, llama.cpp y KTransformers soportan Qwen3 segun el README del modelo base.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota FP8 en transformers: con multiples dispositivos puede requerirse `CUDA_LAUNCH_BLOCKING=1` por problemas conocidos de la cuantizacion fine-grained fp8 en inferencia distribuida.
+- Pesos en FP8 de ~223 GB, mas overhead de KV cache y activaciones; el repo completo ocupa 239,1 GB.
+- Configuracion de referencia del autor: 4x H200 con tensor-parallel 4, max-model-len 32768, max-num-seqs 32 y gpu-memory-utilization 0.92.
+- TP=2 posible con concurrencia reducida, segun el autor; no se especifica en que GPUs.
+- No cabe en GPUs de consumo (RTX 4090, 24 GB) ni en configuraciones de 2x RTX 4090; requiere GPUs de datacenter con memoria agregada suficiente.
+- Despliegue soportado: vLLM (libreria declarada). No se documentan opciones GGUF, llama.cpp, Ollama ni TGI para esta variante.
+- Latencia y throughput: no disponibles; solo se indica que TP=2 implica menor concurrencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3-235B-A22B-abliterated-p5 (este) | 235B | 22B | 32.768 / 131.072 YaRN | Apache 2.0 | Variante abliterated, FP8, 18 descargas |
-| Qwen3-235B-A22B (base) | 235B | 22B | 32.768 / 131.072 YaRN | Apache 2.0 | Modelo original con alineacion de seguridad intacta |
-| Qwen3-235B-A22B-FP8 (base cuantizado) | 235B | 22B | 32.768 / 131.072 YaRN | Apache 2.0 | Checkpoint FP8 oficial de Qwen |
-| Alternativas abliterated de la misma familia | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+| brutalai/qwen3-235b-a22b-abliterated-p5 | 235B (MoE) | 32.768 | FP8 safetensors | Apache-2.0 | Rechazos reducidos, evaluacion del autor |
+| Qwen/Qwen3-235B-A22B (base) | 235B (MoE) | no disponible en esta ficha | safetensors | Apache-2.0 | Modelo original, con rechazos |
+| Otras variantes abliterated de Qwen3 | no disponible | no disponible | no disponible | no disponible | No hay datos en la informacion proporcionada |
 
-La comparativa de rendimiento con otras variantes abliterated o modelos MoE de tamano similar no esta disponible; no se aportan numeros sin fuente.
+No se dispone de datos verificables de otros modelos abliterated comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina o atenua los rechazos de seguridad: el modelo puede generar contenido danino, ilegal o eticamente problematico sin filtros, lo que lo hace inadecuado para despliegues orientados al publico sin guardrails externos.
-- No se documenta la tecnica exacta de abliteration ni su impacto medido sobre capacidades, coherencia o alucinacion; el rendimiento puede degradarse respecto al Qwen3 original.
-- Riesgo de alucinacion inherente a los LLM, agravado por la falta de evaluacion publicada de esta variante.
-- Idiomas soportados no confirmados para esta variante concreta; solo se dispone de la declaracion generica del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero el autor de la modificacion no ofrece garantias ni soporte; la responsabilidad legal del contenido generado recae en el desplegador.
-- Requiere hardware de datacenter (varios cientos de GB de VRAM) y versiones recientes de transformers, vLLM o SGLang; problemas conocidos de FP8 en inferencia distribuida con transformers.
-- Publicacion de nicho (18 descargas, 0 likes) sin comunidad ni validacion independiente; no recomendable como base de produccion sin evaluacion propia.
-- La model card es esencialmente la del Qwen3-235B-A22B-FP8 oficial, sin documentacion especifica de los cambios realizados por brutalai.
+- No tiene ajuste de seguridad: la reduccion de rechazos elimina una barrera; hay que revisar las salidas antes de publicarlas o enviarlas a usuarios finales.
+- Puede generar respuestas mas largas que el modelo base; conviene fijar un limite de tokens de salida.
+- Hereda los limites factuales, sesgos y modos de fallo del modelo base Qwen3-235B-A22B.
+- La evaluacion es limitada: ingles, un solo turno, thinking desactivado, una ejecucion por brazo y suite post-seleccion; no es un benchmark independiente ni representativo de uso multilingue.
+- Contexto reducido a 32.768 tokens en esta distribucion, frente a lo que ofrezca el base original; no se documenta la razon.
+- Idioma declarado solo en ingles; el rendimiento en castellano no esta evaluado.
+- La licencia Apache-2.0 permite uso comercial, pero el autor advierte que la variante no esta respaldada por los titulares de Qwen ni Qwen3.
+- No se documenta la metodologia exacta de la edicion de pesos, lo que dificulta reproducir o auditar el cambio.
+- El modelo se distribuye solo en FP8; no hay versiones GGUF ni cuantizaciones de menor precision documentadas para hardware mas modesto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/brutalai/qwen3-235b-a22b-abliterated-p5
 - Modelo base: https://huggingface.co/Qwen/Qwen3-235B-A22B
-- Checkpoint FP8 oficial: https://huggingface.co/Qwen/Qwen3-235B-A22B-FP8
-- Blog de Qwen3: https://qwenlm.github.io/blog/qwen3/
-- GitHub de Qwen3: https://github.com/QwenLM/Qwen3
-- Documentacion de Qwen: https://qwen.readthedocs.io/en/latest/
-- Chat de Qwen: https://chat.qwen.ai/
-- Licencia: https://huggingface.co/Qwen/Qwen3-235B-A22B-FP8/blob/main/LICENSE
+- Perfil del autor en Hugging Face: https://huggingface.co/brutalai
+- Web de Brutal AI: https://brutal.ai/en
+- Servicio alojado del modelo: https://brutal.ai/en/models/qwen3-235b-a22b
+- Guia de modelos abliterated del autor: https://brutal.ai/en/models/guides/abliterated-models-guide
+- Plataforma XField: https://xfield.cloud.brutal.ai/sign-up

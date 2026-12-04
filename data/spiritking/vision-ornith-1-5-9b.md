@@ -2,85 +2,100 @@
 
 ## Resumen
 
-SpiritKing/VISION-Ornith-1.5-9B es un adaptador LoRA (PEFT) publicado por el usuario SpiritKing sobre el modelo base `ornith-ai/Ornith-1.5-9B`. No se trata de un modelo completo, sino de un conjunto de pesos de adaptacion que requieren cargar el modelo base para funcionar. El repositorio ocupa 1,3 GB y esta etiquetado para generacion de texto con pipeline `text-generation`, lo que sugiere un ajuste orientado a tareas conversacionales o de generacion.
+VISION-Ornith-1.5-9B es un adaptador LoRA (PEFT) publicado por SpiritKing (SPIRIT ORG) sobre el modelo base ornith-ai/Ornith-1.5-9B, un transformer decoder-only de 9.000 millones de parametros. El adaptador no es un modelo completo: ensena al modelo base a desempenar cuatro tareas concretas de asistencia de escritorio: invocar 27 herramientas locales (clima, bolsa, criptomonedas, ficheros, busqueda de codigo, control de ventanas y portapapeles, temporizadores, estado del sistema), escribir y reparar codigo, razonar paso a paso en matematicas y logica, y responder en formato hablado (sin markdown, numeros escritos como se pronuncian) para el modo de voz de la aplicacion.
 
-La relevancia de esta ficha es limitada: la model card es la plantilla por defecto de Hugging Face sin rellenar, sin datos de entrenamiento, hiperparametros, evaluacion ni ejemplos de uso. El nombre del adaptador incluye "VISION", pero no hay ninguna evidencia en la informacion disponible de que el modelo procese imagenes; el pipeline declarado es exclusivamente de texto. Cualquier afirmacion sobre capacidades multimodales seria especulativa.
+Su interes practico esta en el ciclo de entrenamiento continuo: el adaptador se reentrena automaticamente cada dia en la capa gratuita de Kaggle con GPU Tesla T4 y un presupuesto fijo de 4,2 horas, y solo sustituye al anterior si no empeora en una puerta de evaluacion fija. La version publicada corresponde a la generacion continua 16. El repositorio contiene unicamente los pesos del adaptador (2,0 GB), con una build GGUF cuantizada publicada aparte.
 
-El modelo base, `ornith-ai/Ornith-1.5-9B`, no ha sido documentado en la informacion proporcionada, por lo que sus especificaciones (arquitectura, contexto, datos de entrenamiento) se desconocen. Esta ficha se limita a describir lo verificable: el adaptador, su licencia MIT, su formato PEFT/safetensors y su dependencia del modelo base.
+La relevancia es doble: por un lado, demuestra un patron de mejora incremental de bajo coste sobre un modelo abierto; por otro, su evaluacion declarada (38/38, 100%) es un smoke test sobre un conjunto fijo y pequeno, no una encuesta representativa, por lo que debe interpretarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer; arquitectura del modelo base no disponible |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base es de 9B segun su nombre) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | No disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Transformer decoder-only causal (modelo base Ornith-1.5-9B) con adaptador LoRA/QLoRA (PEFT) |
+| Parametros totales | 9B en el modelo base; el adaptador LoRA anade un subconjunto no especificado |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit (QLoRA en entrenamiento); build GGUF cuantizada publicada aparte; el adaptador se distribuye en safetensors |
+| Idiomas soportados | Ingles |
+| Licencia | MIT (heredada del modelo base) |
+| Formato de pesos | safetensors (adaptador PEFT); GGUF en el repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA entrenado con PEFT 0.20.0 sobre `ornith-ai/Ornith-1.5-9B`. La libreria declarada es `peft` y el tag `base_model:adapter:ornith-ai/Ornith-1.5-9B` confirma la relacion de dependencia. No se especifican rango del adaptador, modulos objetivo, alpha, dropout ni ningun otro hiperparametro de LoRA.
+El adaptador se aplica sobre ornith-ai/Ornith-1.5-9B, un modelo de lenguaje causal de tipo decoder-only. El entrenamiento es un fine-tuning continuo con LoRA/QLoRA sobre el adaptador anterior, no un preentrenamiento: no anade conocimiento nuevo al modelo base. Cada pasada diaria se ejecuta en una GPU Tesla T4 de la capa gratuita de Kaggle con un presupuesto de reloj de 4,2 horas controlado por temporizador, y el candidato solo reemplaza al adaptador vigente si su puntuacion no empeora en una puerta de evaluacion fija.
 
-No hay informacion sobre el dataset de ajuste, el numero de tokens, la composicion de los datos, si hubo RLHF/DPO ni que innovacion tecnica incorpora. La model card contiene unicamente los marcadores `[More Information Needed]` de la plantilla estandar. El unico dato de entrenamiento inferible es la version de PEFT empleada (0.20.0), que no aporta informacion sobre el procedimiento.
+La mezcla de datos se regenera cada dia: aproximadamente 690 filas de curriculo de codigo y razonamiento (Evol-Instruct, Magicoder, GSM8K, MATH-500), unas 89 filas de voz (forma de respuesta hablada, robustez a errores tipicos de ASR, intenciones habladas), unas 61 filas de llamadas a herramientas y forma de codigo (llamadas explicitas para las 27 herramientas, codigo multifuncion) y 200 filas de replay del dataset publicado para resistir el olvido catastrofico. Las filas de telemetria estan a cero hasta que la aplicacion se distribuya. Cada candidato se verifica antes de entrar al pool: el codigo Python se parsea con `ast`, se descartan prompts por debajo de un umbral de longitud y las llamadas a herramientas deben nombrar una herramienta real con argumentos de tipo objeto; la tasa de aceptacion actual ronda el 98%.
+
+El modelo base emite razonamiento envuelto en etiquetas think antes de la respuesta y llamadas a herramientas en formato XML con etiquetas function y parameter, aunque tambien produce ocasionalmente llamadas en estilo JSON; ambas formas se aceptan.
 
 ## Capacidades
 
-- Generacion de texto: el pipeline declarado es `text-generation` y el tag `conversational` sugiere uso en dialogos, aunque no hay ejemplos ni validacion.
-- Conversacion multi-turno: inferida del tag `conversational`, sin documentacion que la respalde.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas esta vacio).
-- Vision: el nombre del adaptador incluye "VISION", pero no hay evidencia tecnica de capacidades multimodales; el pipeline es de texto.
-- Capacidades especiales (thinking mode, audio, etc.): no disponible.
+- Llamada a funciones y herramientas: invocacion explicita de las 27 herramientas de escritorio de VISION (clima, bolsa, cripto, ficheros, busqueda de codigo, renderizado de UI, control de ventanas y portapapeles, temporizadores, estado del sistema).
+- Generacion y reparacion de codigo en Python y otros lenguajes.
+- Razonamiento paso a paso en matematicas y problemas de logica.
+- Modo de respuesta hablada: respuestas cortas, sin markdown y con numeros escritos como se pronuncian, para el modo de voz de la aplicacion.
+- Razonamiento multi-paso orientado a agentes de escritorio (propone y explica acciones, sin ejecutarlas).
+- Robustez a errores tipicos de transcripcion ASR en intenciones habladas.
+- Capacidad multilingue: solo ingles.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales: al ser un adaptador LoRA ligero (1,3 GB), permite experimentar con un ajuste sobre Ornith-1.5-9B sin reentrenar el modelo completo, siempre que se disponga del modelo base.
-- Investigacion sobre fine-tuning con PEFT: sirve como ejemplo de adaptador publicado con licencia MIT para estudiar el formato de artefactos PEFT y su carga con `transformers` + `peft`.
-- Despliegue en entornos con recursos limitados: el adaptador se puede fusionar con el modelo base cuantizado para reducir VRAM, aunque el rendimiento real no esta documentado.
-- Generacion de texto en aplicaciones internas: uso como modelo de texto en pipelines de generacion, con la advertencia de que no hay evaluacion publicada.
-- Base para ajustes posteriores: el adaptador puede servir como punto de partida para un segundo fine-tuning, dado que la licencia MIT lo permite.
-- Experimentacion academica: comparar el comportamiento del adaptador frente al modelo base sin ajustar, aunque no se han publicado metricas que guien esa comparacion.
+- Asistente de escritorio local: el adaptador permite al modelo interpretar ordenes del usuario y traducirlas en llamadas a herramientas del sistema (por ejemplo, consultar el estado del sistema o gestionar temporizadores) sin salir de la maquina del usuario.
+- Consultas de datos en tiempo real: peticiones de clima, cotizaciones de bolsa o criptomonedas se resuelven mediante llamadas a funciones estructuradas, adecuadas porque el adaptador fue entrenado explicitamente con las definiciones de las 27 herramientas.
+- Reparacion de codigo en el editor: dado un fragmento Python con errores, el modelo propone correcciones; el entrenamiento con curriculos de codigo (Magicoder, Evol-Instruct) y la verificacion con `ast` respaldan esta tarea.
+- Modo de voz manos libres: respuestas breves y sin markdown, con numeros en forma hablada, encajan con la sintesis de voz de la aplicacion y con entradas degradadas por ASR.
+- Resolucion guiada de problemas matematicos y de logica: el modelo razona paso a paso antes de responder, util para tutoria o asistencia en el puesto de trabajo.
+- Automatizacion de busqueda de ficheros y codigo: localizar ficheros o fragmentos de codigo en el equipo mediante las herramientas de busqueda, integrable en flujos de trabajo del desarrollador.
+- Prototipado de agentes con function calling: el formato XML de llamada y su variante JSON sirven como referencia para construir pipelines de agentes que necesiten un modelo pequeno ejecutable en local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Resultado |
+|---|---|
+| Tareas held out (formulacion distinta al entrenamiento) | 19/19 (100,0%) |
+| Tareas vistas en entrenamiento | 19/19 (100,0%) |
+| Total | 38/38 (100,0%) frente a 60,5% del modelo base (+39,5 puntos) |
+| Velocidad en 2 x Tesla T4, 4-bit | 5,63 tokens/s |
+| Tiempo por tarea | 9,92 s |
+
+El propio autor advierte que la evaluacion es un smoke test sobre un conjunto fijo y pequeno, no una encuesta: una puntuacion alta no garantiza calidad general, aunque una puntuacion baja en una categoria si indica que esa habilidad falta. La puntuacion perfecta en tareas vistas mide memorizacion y no demuestra generalizacion por si sola.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del modelo base (9B). En fp16, aproximadamente 18 GB solo para pesos; en cuantizacion 8 bits, unos 9-10 GB; en 4 bits, unos 5-6 GB. El adaptador LoRA anade una cantidad marginal (1,3 GB en disco, mucho menos en VRAM al fusionarse).
-- GPU recomendadas: A100 40 GB o H100 para fp16 sin cuantizar; RTX 4090 (24 GB) para fp16 con margen justo; RTX 3090/4080 para cuantizacion 8 bits; RTX 3060 12 GB o similar para 4 bits.
-- Cabe en consumer GPU: si, con cuantizacion (4 u 8 bits) en GPUs de 12 GB o mas, asumiendo que el modelo base lo permita.
-- Opciones de despliegue: `transformers` + `peft` para cargar el adaptador; vLLM y TGI para servir el modelo fusionado; llama.cpp/Ollama solo si se convierte el modelo fusionado a GGUF (el adaptador por si solo no es compatible con estos runners).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el modelo base de 9B en fp16 requiere aproximadamente 18 GB; en 4-bit, alrededor de 5-6 GB, mas el overhead del adaptador LoRA.
+- GPU recomendadas: A100 o H100 para fp16 sin cuantizar; Tesla T4 (validada por el autor en 2 unidades) o RTX 4090 para 4-bit.
+- Cabe en GPU de consumo: si, en 4-bit en tarjetas con 8 GB o mas (por ejemplo RTX 3060 Ti, RTX 4060 Ti, RTX 4090); en fp16 requiere 24 GB o mas.
+- Opciones de despliegue: transformers + PEFT (patron documentado en la model card); llama.cpp u Ollama mediante la build GGUF publicada en SpiritKing/VISION-Ornith-1.5-9B-GGUF; vLLM y TGI no estan documentados para este adaptador.
+- Latencia y throughput: 5,63 tokens/s y 9,92 s por tarea medidos en 2 x Tesla T4 en 4-bit; no hay datos para otras GPU.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada adaptadores LoRA comparables sobre el mismo modelo base ni alternativas de la misma categoria con datos verificables.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VISION-Ornith-1.5-9B | 9B (base) + LoRA | no disponible | Asistente de escritorio con 27 herramientas y voz | MIT | Hugging Face (adaptador y GGUF) |
+| ornith-ai/Ornith-1.5-9B | 9B | no disponible | Modelo base generalista | no disponible | Hugging Face |
+| SpiritKing/VISION-Ornith-1.5-9B-GGUF | 9B (base) + LoRA | no disponible | Misma funcion, formato cuantizado | MIT | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| SpiritKing/VISION-Ornith-1.5-9B | Adaptador sobre 9B | No disponible | MIT | Model card vacia; sin benchmarks |
-| ornith-ai/Ornith-1.5-9B (base) | 9B (segun nombre) | No disponible | No disponible | Sin documentacion en la informacion proporcionada |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de benchmarks de modelos alternativos en la informacion proporcionada para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Model card sin rellenar: no hay informacion sobre datos de entrenamiento, sesgos, evaluacion ni uso previsto; cualquier uso en produccion carece de base documental.
-- Riesgo de alucinacion: no evaluado; al no haber benchmarks ni pruebas, se desconoce la fiabilidad del adaptador.
-- Ambiguedad del nombre "VISION": sugiere capacidades multimodales que no estan respaldadas por el pipeline declarado ni por documentacion alguna.
-- Dependencia del modelo base: el adaptador no funciona de forma autonoma; requiere `ornith-ai/Ornith-1.5-9B`, cuyas especificaciones y licencia no se han verificado.
-- Idiomas: no declarados; no se puede garantizar soporte de castellano ni de otros idiomas.
-- Licencia MIT: permite uso comercial del adaptador, pero la licencia del modelo base puede imponer restricciones adicionales que deben comprobarse por separado.
-- Sin garantias de calidad: 414 descargas y 1 like indican una adopcion minima y ninguna validacion por parte de la comunidad.
+- Entrenado con pocas horas diarias de computo en 2 x T4: es una actualizacion continua pequena, no un preentrenamiento, y no anade conocimiento nuevo.
+- El pool de entrenamiento esta dominado por curriculos publicos de codigo y matematicas; el comportamiento especifico de la aplicacion VISION es una minoria de la mezcla.
+- La evaluacion es un smoke test sobre un conjunto fijo y pequeno; no debe extrapolarse a calidad general.
+- Solo soporta ingles; el resto de idiomas queda fuera de alcance.
+- El comportamiento de seguridad depende del instruction-following, no es una garantia: la aplicacion debe imponer permisos de forma independiente y nunca tratar el juicio del modelo como frontera de seguridad.
+- Uso fuera de alcance: consejo medico, legal o financiero; tareas que exijan correccion garantizada sin revision humana; control autonomo del ordenador (el modelo propone y explica, no hace clic, escribe ni borra); sistemas de seguridad critica.
+- Riesgo de alucinacion inherente a un modelo de 9B sin mecanismos de verificacion propios.
+- El adaptador se distribuye como pesos PEFT: requiere cargar el modelo base por separado y no funciona de forma autonoma.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SpiritKing/VISION-Ornith-1.5-9B
+- Modelo en Hugging Face: https://huggingface.co/SpiritKing/VISION-Ornith-1.5-9B
+- Build GGUF: https://huggingface.co/SpiritKing/VISION-Ornith-1.5-9B-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/SpiritKing/VISION-v2-Agent-Dataset
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B
-- Paper de referencia de la plantilla (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental: https://mlco2.github.io/impact#compute
+- Repositorio GitHub: https://github.com/Akilesh8950/VISION
+- Paper: no disponible
+- Demo: aplicacion de escritorio VISION para Windows (local, no alojada)

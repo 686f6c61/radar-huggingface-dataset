@@ -2,101 +2,106 @@
 
 ## Resumen
 
-CIG-27B-IR es un modelo de generacion de imagenes basado en codigo, desarrollado por CodeImageGen. Se construye a partir de Qwen/Qwen3.8-27B mediante un ajuste fino supervisado (SFT) seguido de optimizacion con GRPO (Group Relative Policy Optimization) usando una recompensa denominada IR (image-only reward), en la que el juez de la recompensa solo observa la imagen renderizada. El modelo no genera pixeles directamente: escribe un programa JavaScript a partir de un prompt de texto, y la imagen final es el resultado de renderizar ese programa en un navegador Chrome en modo headless.
+CIG-27B-IR (publicado en la model card como Pictor-27B-ablation-IR) es un modelo derivado de Qwen3.8-27B, desarrollado por el grupo CodeImageGen, que aborda la generacion de imagenes desde una perspectiva poco habitual: en lugar de producir pixeles directamente, el modelo escribe un programa JavaScript que, al renderizarse en un navegador headless (Chrome sin interfaz), da lugar a la imagen final. El modelo no es la version principal del proyecto, sino una ablacion de comparacion dentro del articulo "Code-based Image Generation: Benchmarking, Baselines, and Improved Rewards" (arXiv:2612.02434), que estudia distintas funciones de recompensa para el ajuste con GRPO.
 
-El modelo cuenta con 26.895.998.464 parametros (aproximadamente 26,9 mil millones) en precision fp16 con pesos fusionados, y se distribuye en formato safetensors bajo licencia Apache 2.0. Incluye un cabezal MTP (multi-token prediction) opcional para decodificacion especulativa. Es relevante porque propone un paradigma alternativo a los modelos de difusion: la generacion de imagenes como tarea de generacion de codigo, lo que permite control programatico, reproducibilidad y edicion estructurada de la imagen resultante.
+La relevancia de esta ficha radica en que documenta una de las variantes experimentales del trabajo: el modelo parte de Qwen3.8-27B, se somete a un ajuste supervisado (SFT) y despues a GRPO con una recompensa basada unicamente en la imagen renderizada (IR, image reward), es decir, el juez evalua solo el resultado visual y no el codigo intermedio. El checkpoint publicado corresponde al paso 250 de GRPO, con pesos fusionados en fp16.
 
-El modelo esta etiquetado con los tags code-based-image-generation, text-to-image y javascript, y su pipeline declarado es text-generation. La informacion publica disponible sobre idiomas, contexto y datos de entrenamiento es limitada.
+Con 26.895.998.464 parametros (unos 26,9 mil millones) y un repositorio de 54,7 GB, el modelo se distribuye en formato safetensors y bajo licencia Apache-2.0, heredada del modelo base. Incluye ademas una cabeza MTP opcional para decodificacion especulativa. Su interes practico es doble: como referencia para reproducir experimentos de generacion de imagen basada en codigo y como ejemplo de aplicacion de RL con recompensas visuales sobre un LLM de gran tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.8-27B, tag qwen3_5_text); generacion de codigo JavaScript como representacion intermedia de imagen |
+| Arquitectura | Transformer (derivada de Qwen3.8-27B, tag qwen3_5_text); generacion de codigo JavaScript que se renderiza en Chrome headless |
 | Parametros totales | 26.895.998.464 (~26,9 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp16 fusionado) |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en fp16 con pesos fusionados) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (incluye model-mtp.safetensors opcional para decodificacion especulativa) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (incluye `model-mtp.safetensors` opcional para decodificacion especulativa) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.8-27B, un transformer de ~27 mil millones de parametros. El entrenamiento se realizo en dos fases: primero un ajuste fino supervisado (SFT) sobre un dataset propio de prompts e imagenes, y despues GRPO con una recompensa IR en la que el juez evalua unicamente la imagen renderizada, no el codigo generado. El checkpoint publicado corresponde al paso 250 de GRPO, con pesos en fp16 fusionados. La generacion funciona asi: el modelo emite un programa JavaScript para el prompt de texto, y la imagen es ese programa renderizado en Chrome headless. Se incluye un cabezal MTP opcional (model-mtp.safetensors) para decodificacion especulativa, lo que puede acelerar la inferencia. El dataset de SFT referenciado es CIG-SFT-35k, de 35 mil ejemplos. No se detallan el numero total de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO mas alla de la fase GRPO indicada.
+El modelo se construye sobre Qwen3.8-27B, un transformer de aproximadamente 27 mil millones de parametros. El pipeline de entrenamiento consta de dos fases: primero un ajuste supervisado (SFT) sobre el dataset Pictor-SFT-35k, y despues un ajuste con GRPO (Group Relative Policy Optimization) hasta el paso 250. La particularidad de esta ablacion es la funcion de recompensa: la recompensa IR (image reward) evalua unicamente la imagen renderizada, sin considerar la calidad o estructura del codigo JavaScript generado. Esto contrasta con otras variantes del proyecto (PR, avgR) que incorporan senales adicionales sobre el programa.
+
+La tarea del modelo es, por tanto, la generacion de codigo: dado un prompt de texto, produce un programa JavaScript que, ejecutado en un navegador headless, dibuja la imagen solicitada. El checkpoint se publica en fp16 con los pesos ya fusionados, e incluye una cabeza MTP (multi-token prediction) opcional que habilita decodificacion especulativa para acelerar la inferencia. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni los hiperparametros de GRPO.
 
 ## Capacidades
 
-- Generacion de imagenes mediante codigo: dado un prompt de texto, produce un programa JavaScript que, renderizado en Chrome headless, genera la imagen.
-- Generacion de codigo JavaScript como representacion intermedia, lo que permite inspeccionar, versionar y editar la imagen a nivel de codigo.
-- Generacion de texto y conversacion (pipeline text-generation, tag conversational).
-- Decodificacion especulativa mediante el cabezal MTP opcional.
-- Capacidades multilingues: no disponible.
+- Generacion de codigo JavaScript a partir de descripciones textuales, orientado a la creacion de imagenes mediante renderizado en navegador.
+- Generacion de imagenes indirecta: el resultado visual es el programa renderizado en Chrome headless, no una salida de pixeles directa.
+- Conversacion multiturno (tag conversational en el repositorio).
+- Decodificacion especulativa opcional mediante la cabeza MTP incluida.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Razonamiento y generacion de texto general, heredados del modelo base Qwen3.8-27B (no verificado en la informacion disponible).
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de vision, audio o thinking mode: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Generacion de imagenes programaticas en pipelines de contenido: el modelo escribe JavaScript que se renderiza a imagen, lo que permite integrar la generacion en flujos automatizados donde la imagen resultante es reproducible y auditable a partir del codigo.
-- Edicion y versionado de imagenes a nivel de codigo: al ser la salida un programa JavaScript, un equipo puede almacenar, comparar y modificar la representacion textual de una imagen en un repositorio, algo inviable con modelos de difusion que solo devuelven pixeles.
-- Prototipado rapido de ilustraciones tecnicas: prompts como diagramas, escenas o composiciones simples se traducen en codigo de dibujo que puede ajustarse manualmente antes del renderizado.
-- Generacion de assets para interfaces y demos: util para producir imagenes de placeholder o ilustraciones de baja/media fidelidad dentro de un flujo de desarrollo front-end, dado que la salida es JavaScript compatible con el renderizador.
-- Investigacion en recompensas basadas en imagen: el modelo sirve como baseline reproducible para estudiar el efecto de recompensas image-only (IR) frente a otras variantes (IPR, PR, avgR) publicadas por el mismo autor.
-- Evaluacion comparativa de generacion de imagenes basada en codigo: junto con GenEval2, permite medir y comparar estrategias de entrenamiento (SFT frente a SFT+GRPO) en la tarea de text-to-image mediante codigo.
-- Despliegue en entornos con Chrome headless: al requerir un navegador para renderizar, encaja en infraestructuras de CI/CD o servicios de renderizado ya existentes.
+- Generacion de ilustraciones programaticas: el modelo escribe JavaScript que dibuja la escena descrita; util para producir graficos vectoriales o basados en canvas reproducibles y editables, ya que la salida es codigo y no una imagen opaca.
+- Prototipado rapido de visualizaciones: a partir de una descripcion textual se obtiene un programa renderizable en navegador, adecuado para generar diagramas o esquemas en entornos web.
+- Investigacion en recompensas visuales: sirve como linea base de ablacion (recompensa IR) para comparar con otras variantes del paper y estudiar el efecto de la senal de recompensa en el ajuste con GRPO.
+- Reproduccion de experimentos: al estar publicado el checkpoint en el paso 250 de GRPO, permite reproducir y auditar los resultados reportados en el articulo.
+- Generacion de assets para pruebas de UI: el codigo JavaScript resultante puede integrarse en pipelines de pruebas para generar imagenes de referencia de forma determinista.
+- Evaluacion comparativa de modelos de imagen basada en codigo: util para medir el rendimiento en GenEval2 frente a Pictor-27B y sus otras ablaciones.
+- Aceleracion de inferencia con MTP: la cabeza opcional permite experimentar con decodificacion especulativa en despliegues de produccion.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | CIG-27B-IR |
-|---|---|---|
-| GenEval2 | GM (global match) | 45.8 |
-| GenEval2 | AM (attribute match) | 75.0 |
+Los unicos datos publicados en la informacion disponible son los de GenEval2 para esta variante:
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparativas numericas con modelos similares.
+| Benchmark | Metrica | Resultado |
+|---|---|---|
+| GenEval2 | GM | 45,8 |
+| GenEval2 | AM | 75,0 |
+
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparativas numericas con los modelos hermanos (Pictor-27B, Pictor-27B-ablation-PR, Pictor-27B-ablation-avgR, Pictor-27B-SFT).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 54 GB solo para pesos (26,9 mil millones de parametros x 2 bytes), mas overhead de activaciones y cache KV; se recomienda un minimo de 60-80 GB de VRAM para inferencia comoda.
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para fp16. Para cuantizaciones de 8 bits o 4 bits (no publicadas oficialmente) se requeriria aproximadamente 27 GB o 14 GB respectivamente, aunque el autor no distribuye pesos cuantizados.
-- Cabe en GPU de consumo: no en fp16; potencialmente en GPUs de 24 GB (RTX 4090) solo con cuantizacion agresiva no oficial.
-- Opciones de despliegue: transformers (libreria declarada); el repositorio del proyecto (github.com/codeimagegen/codeimagegen) incluye el entorno de renderizado y el script de evaluacion. vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion disponible.
-- Requisito adicional: Chrome headless para renderizar el JavaScript generado a imagen.
+- VRAM estimada para inferencia en fp16: aproximadamente 54 GB solo para los pesos (26,9 mil millones de parametros x 2 bytes), mas memoria para el contexto y el renderizador.
+- No cabe en GPU de consumo en fp16; requiere GPU de clase profesional o数据中心. En cuantizaciones de 8 bits o 4 bits (no publicadas oficialmente para este checkpoint) el requisito bajaria aproximadamente a 27 GB y 14 GB respectivamente, pero dichas cuantizaciones no estan disponibles en el repositorio.
+- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU. Una RTX 4090 (24 GB) no es suficiente en fp16.
+- Opciones de despliegue: transformers (libreria declarada); vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion disponible. El renderizado requiere ademas Chrome headless y el entorno del repositorio de GitHub (aun no publicado).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | GenEval2 (GM / AM) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CIG-27B-IR | ~26,9 mil millones | no disponible | Text-to-image via codigo JavaScript (SFT + GRPO, recompensa IR) | Apache 2.0 | Hugging Face |
-| CIG-27B-IPR | no disponible | no disponible | Text-to-image via codigo (variante de recompensa IPR) | no disponible | Hugging Face |
-| CIG-27B-SFT | no disponible | no disponible | Text-to-image via codigo (solo SFT, sin GRPO) | no disponible | Hugging Face |
-| CIG-9B-IPR / CIG-9B-SFT | ~9 mil millones (por nombre) | no disponible | Text-to-image via codigo, version reducida | no disponible | Hugging Face |
+| CIG-27B-IR (esta ficha) | ~26,9 mil M | no disponible | 45,8 / 75,0 | Apache-2.0 | Hugging Face |
+| Pictor-27B | ~27 mil M (base Qwen3.8-27B) | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| Pictor-27B-ablation-PR | ~27 mil M | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| Pictor-27B-ablation-avgR | ~27 mil M | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| Pictor-9B | ~9 mil M | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes en la informacion proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparacion cuantitativa de rendimiento queda pendiente.
 
 ## Limitaciones y advertencias
 
-- La calidad de la imagen depende de la correccion del JavaScript generado y del renderizador Chrome headless; errores de codigo pueden producir imagenes vacias o incorrectas.
-- Requiere infraestructura de renderizado (navegador headless), lo que anade complejidad operativa frente a modelos de difusion que devuelven pixeles directamente.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de Qwen3.8-27B, puede heredar sesgos del modelo base y del dataset CIG-SFT-35k.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; el modelo puede generar codigo que no refleje fielmente el prompt.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.8-27B tiene sus propios terminos que deben verificarse.
-- El checkpoint corresponde al paso 250 de GRPO; no se documenta la estabilidad del entrenamiento ni el rendimiento en pasos posteriores.
-- No se publican pesos cuantizados oficiales, lo que limita el despliegue en hardware de consumo.
-- Metricas GenEval2 (GM 45.8, AM 75.0) sin contexto comparativo en la informacion disponible.
+- Es un modelo de ablacion, no la version principal del proyecto; el autor recomienda usar Pictor-27B para uso general.
+- La generacion de imagen depende de un renderizador externo (Chrome headless) y de un entorno de ejecucion cuyo repositorio de GitHub aun no esta publicado, lo que limita la reproducibilidad inmediata.
+- La recompensa IR evalua solo la imagen renderizada; puede descuidar la calidad, legibilidad o seguridad del codigo JavaScript generado.
+- Riesgo de alucinacion en el codigo generado: programas que no renderizan correctamente o que producen resultados distintos a lo solicitado.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; se heredan los del modelo base Qwen3.8-27B.
+- Idiomas soportados no documentados; el comportamiento multilingue no esta verificado.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero al ser una version modificada de Qwen3.8-27B conviene revisar los terminos del modelo base.
+- Requisitos de hardware elevados en fp16 (~54 GB), lo que dificulta el despliegue en infraestructura de consumo.
+- No se documentan cuantizaciones oficiales ni resultados de benchmarks mas alla de GenEval2.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CodeImageGen/CIG-27B-IR
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio del proyecto: https://github.com/codeimagegen/codeimagegen
-- Variante CIG-27B-IPR: https://huggingface.co/codeimagegen/CIG-27B-IPR
-- Variante CIG-27B-PR: https://huggingface.co/codeimagegen/CIG-27B-PR
-- Variante CIG-27B-avgR: https://huggingface.co/codeimagegen/CIG-27B-avgR
-- Variante CIG-27B-SFT: https://huggingface.co/codeimagegen/CIG-27B-SFT
-- Variante CIG-9B-IPR: https://huggingface.co/codeimagegen/CIG-9B-IPR
-- Variante CIG-9B-SFT: https://huggingface.co/codeimagegen/CIG-9B-SFT
-- Dataset CIG-SFT-35k: https://huggingface.co/datasets/codeimagegen/CIG-SFT-35k
-- Paper citado (arXiv preprint, 2026): Code-based Image Generation: Benchmarking, Baselines, and Improved Rewards (Wang, Liang, Leng, Zheng); enlace directo no disponible.
+- Modelo principal Pictor-27B: https://huggingface.co/CodeImageGen/Pictor-27B
+- Ablacion PR: https://huggingface.co/CodeImageGen/Pictor-27B-ablation-PR
+- Ablacion avgR: https://huggingface.co/CodeImageGen/Pictor-27B-ablation-avgR
+- Pictor-27B-SFT: https://huggingface.co/CodeImageGen/Pictor-27B-SFT
+- Pictor-9B: https://huggingface.co/CodeImageGen/Pictor-9B
+- Pictor-9B-SFT: https://huggingface.co/CodeImageGen/Pictor-9B-SFT
+- Dataset Pictor-SFT-35k: https://huggingface.co/datasets/CodeImageGen/Pictor-SFT-35k
+- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- Paper: https://arxiv.org/abs/2612.02434
+- Pagina del proyecto: https://codeimagegen.github.io
+- Codigo (proximamente): no disponible

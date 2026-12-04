@@ -2,84 +2,85 @@
 
 ## Resumen
 
-GeoAgenticRag JEV es un ajuste fino (fine-tune) de Qwen/Qwen3.5-0.8B publicado por el usuario Windmi1l en Hugging Face. El modelo está orientado a la toma de decisiones estructuradas dentro de agentes geoespaciales, es decir, a producir salidas accionables en el contexto de flujos de trabajo geoagentic RAG (retrieval-augmented generation aplicado a dominios geográficos). El repositorio contiene únicamente los pesos finales fusionados, sin checkpoints intermedios ni adaptadores.
+JEV (query-tree decision component) es un ajuste fino de Qwen3.5-0.8B desarrollado por el usuario Windmi1l para QTroute, un sistema de generación aumentada por recuperación (RAG) de carácter geoespacial. El modelo actúa como el componente de decisión del árbol de consultas: recibe una pregunta geográfica y decide la planificación de la consulta y las decisiones intermedias necesarias para resolverla dentro del pipeline de QTroute. No es un modelo autónomo de propósito general, sino una pieza de un sistema mayor.
 
-El modelo base es Qwen3.5-0.8B, un transformer de aproximadamente 873 millones de parámetros. El fine-tune se realizó durante 2 épocas sobre estados simulados y etiquetas generadas por reglas, según indica el autor en la model card. No se especifican la longitud de contexto, los idiomas soportados ni los detalles del dataset de entrenamiento.
+Con aproximadamente 853 millones de parámetros (852.985.920 según los pesos en safetensors) y un repositorio de 3,4 GB, el modelo deriva del Qwen3.5-0.8B. Su entrenamiento se realizó con GRPO de parámetros completos durante 750 pasos de optimizador y destilación desde LongCat-2.5-Preview sobre 2.835 filas de entrenamiento, con una comparación en conjunto reservado de 557 filas sin solapamiento de preguntas.
 
-La relevancia de este modelo es acotada: se trata de una publicación experimental con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados y con una model card mínima que no documenta el pipeline ni las capacidades reales del modelo. Es útil como referencia para quienes exploren fine-tunes de Qwen3.5-0.8B en dominios geoespaciales, pero no debe considerarse un modelo listo para producción sin una evaluación propia.
+La relevancia del modelo es acotada y específica: sirve como demostración de ajuste fino de un modelo pequeño para toma de decisiones dentro de un agente RAG geoespacial. Las métricas reportadas miden similitud con el profesor de destilación, no precisión de respuesta en benchmarks, lo que conviene tener presente al evaluarlo. La licencia Apache 2.0 facilita su reutilización, pero el modelo no incluye checkpoints de entrenamiento ni datasets.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-0.8B) |
-| Parametros totales | 873.438.784 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer (derivada de Qwen3.5-0.8B; detalles internos no disponibles) |
+| Parametros totales | 852.985.920 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (repo con safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la del modelo base Qwen3.5-0.8B, un transformer decoder-only de aproximadamente 873 millones de parámetros. El autor no documenta modificaciones estructurales sobre el modelo base; el repositorio contiene los pesos finales fusionados tras el fine-tune.
+El modelo parte de Qwen3.5-0.8B, un transformer de aproximadamente 0,8 mil millones de parámetros. No se documentan en la información disponible detalles sobre la arquitectura interna (número de capas, dimensión oculta, tipo de atención) ni sobre la longitud de contexto nativa. El ajuste se realizó con GRPO (Group Relative Policy Optimization) de parámetros completos durante 750 pasos de optimizador, una técnica de aprendizaje por refuerzo que optimiza directamente una recompensa en lugar de ajustar sobre pares supervisados.
 
-El entrenamiento se realizó durante 2 épocas (el checkpoint seleccionado corresponde a la época 2) utilizando estados simulados y etiquetas generadas por reglas. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o SFT supervisado. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal.
+El entrenamiento combinó destilación desde LongCat-2.5-Preview sobre 2.835 filas de datos. El conjunto de comparación reservado contiene 557 filas sin solapamiento de preguntas con el entrenamiento. Es importante subrayar que los valores reportados en el conjunto reservado miden similitud con la destilación del profesor, no precisión de respuesta frente a benchmarks estándar. No se especifica la composición del dataset ni el número de tokens de entrenamiento.
 
 ## Capacidades
 
-- Generación de texto y toma de decisiones estructuradas en el contexto de agentes geoespaciales, según el propósito declarado por el autor.
-- Ajuste orientado a salidas accionables dentro de flujos geoagentic RAG (no verificado con benchmarks).
-- Capacidades heredadas del modelo base Qwen3.5-0.8B: no documentadas en la información disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (el fine-tune se orienta a decisiones de agente, pero no se detalla el mecanismo).
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Generación de texto orientada a la planificación de consultas geográficas y toma de decisiones dentro del pipeline QTroute.
+- Decisión sobre el árbol de consultas (query-tree): selección de pasos y planificación de la consulta para el componente Planner de QTroute.
+- Integración con herramientas de dataset y recuperación a través de la orquestación de QTroute (el modelo por sí solo no ejecuta estas funciones).
+- Soporte de conversación y generación de texto según el pipeline declarado (text-generation, conversational).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling, function calling, agentes multi-paso, visión, audio o modo de razonamiento explícito: no documentados en la información disponible.
 
 ## Casos de uso
 
-- Enrutamiento de consultas geoespaciales en un pipeline RAG: el modelo puede emplearse para decidir qué herramienta o fuente de datos consultar ante una pregunta geográfica, aprovechando su ajuste sobre estados simulados de agente. Requiere validación propia, ya que no hay benchmarks.
-- Clasificación de intenciones en asistentes de información territorial: dado un texto de usuario, producir una decisión estructurada (por ejemplo, tipo de consulta o acción a ejecutar) dentro de un agente geoagentic.
-- Prototipado de agentes de bajo coste: con 873 millones de parámetros, puede desplegarse en hardware modesto para experimentar con flujos de decisión antes de escalar a modelos mayores.
-- Generación de etiquetas o decisiones sintéticas en entornos de simulación: el entrenamiento con estados simulados y reglas lo hace adecuado para replicar lógica de decisión en entornos controlados, no para datos reales sin supervisión.
-- Investigación sobre fine-tuning de modelos pequeños en dominios verticales: sirve como caso de estudio de ajuste de Qwen3.5-0.8B con datos generados por reglas.
-- Componente de un sistema multi-agente geoespacial: como módulo de decisión ligero que selecciona la siguiente acción o herramienta en una cadena de razonamiento, siempre con evaluación previa en el dominio concreto.
+- Planificación de consultas geoespaciales en QTroute: el modelo recibe una pregunta como "¿cuántos jardines de infancia hay en el área seleccionada?" y decide los pasos del árbol de consulta que el orquestador debe ejecutar contra los datasets disponibles.
+- Enrutamiento de decisiones en un agente RAG: JEV actúa como componente de decisión entre el Planner, las herramientas de dataset y la recuperación, seleccionando la ruta adecuada para cada consulta.
+- Preguntas sobre datasets geoespaciales concretos: con el modo `report` y `dataset_id: mapqa`, el modelo participa en la resolución de consultas sobre datos cartográficos y de puntos de interés.
+- Prototipado de asistentes de análisis territorial: al integrarse en QTroute, permite construir interfaces de consulta en lenguaje natural sobre capas de datos geográficos sin entrenar un modelo grande.
+- Investigación en destilación y RL para modelos pequeños: el modelo sirve como caso de estudio de GRPO de parámetros completos sobre un transformer de 0,8B con destilación desde un profesor mayor.
+- Evaluación de pipelines agénticos: útil para medir cómo un modelo pequeño de decisión afecta a la calidad global de un sistema RAG cuando se sustituye o compara con alternativas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que los valores del conjunto reservado (557 filas) miden similitud con la destilación del profesor, no precisión de respuesta, y no se proporcionan cifras concretas en la información facilitada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 1,75 GB solo para pesos, más overhead de activaciones y caché KV (estimación orientativa de 2,5 a 3,5 GB en total, dependiendo de la longitud de contexto).
-- VRAM estimada en cuantización de 8 bits: alrededor de 0,9 GB para pesos; en 4 bits, alrededor de 0,5 GB (estimaciones orientativas, no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM en FP16 (por ejemplo, RTX 3050, RTX 4060); cabe holgadamente en RTX 4090, A100 y H100.
-- Cabe en GPU consumer: sí, en la mayoría de tarjetas con 6 GB o más en FP16, y en tarjetas de 4 GB con cuantización.
-- Opciones de despliegue: al no incluir configuración ni tokenizer en el repositorio, es necesario cargar la configuración y el tokenizer del modelo base Qwen/Qwen3.5-0.8B. Herramientas compatibles con safetensors y arquitectura Qwen (transformers, vLLM, TGI) podrían usarse, pero no está verificado por el autor.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: un modelo de ~0,85B parámetros en fp16 requiere aproximadamente 1,7 GB de pesos; en cuantización de 8 bits, en torno a 0,9 GB; en 4 bits, alrededor de 0,5 GB (estimaciones teóricas, no confirmadas por el autor).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) puede alojar el modelo en fp16 o cuantizado; para producción con concurrencia, A100 o H100 no son necesarias por tamaño, aunque pueden aportar throughput.
+- Cabe en GPU consumer: sí, con margen amplio en la mayoría de tarjetas con 6 GB o más de VRAM.
+- Opciones de despliegue: la model card solo documenta el uso a través de la API de QTroute (puerto 18080) y la descarga con `hf download`. No se documentan vLLM, llama.cpp, Ollama ni TGI; al no haber variantes GGUF publicadas, llama.cpp y Ollama requerirían conversión previa.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| GeoAgenticRag JEV | 873 M | no disponible | Apache-2.0 | Hugging Face (0 descargas) | Fine-tune geoespacial sin benchmarks |
-| Qwen/Qwen3.5-0.8B | ~0,8 B | no disponible en la información | no disponible en la información | Hugging Face | Modelo base; capacidades generales |
-| Alternativas de ~1 B para agentes | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la información proporcionada |
+| geoagenticrag-jev (este) | ~0,85B | no disponible | Apache 2.0 | Hugging Face | Ajuste fino para decisión en QTroute |
+| Qwen3.5-0.8B (base) | ~0,8B | no disponible | no disponible en la informacion | Hugging Face | Modelo base del que deriva |
+| Alternativas de ~1B para agentes | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion |
+
+No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la información proporcionada para establecer una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Entrenado con estados simulados y etiquetas generadas por reglas: el rendimiento en datos reales puede degradarse notablemente y no está evaluado.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad, precisión ni robustez.
-- El repositorio no incluye configuración ni tokenizer: es imprescindible usar los archivos del modelo base Qwen/Qwen3.5-0.8B, lo que introduce riesgo de incompatibilidad si la configuración no coincide exactamente.
-- Solo contiene pesos finales fusionados: no hay adaptadores ni checkpoints intermedios, lo que limita la reproducibilidad y el análisis del entrenamiento.
-- Riesgo de alucinación: inherente a los modelos de ~0,8 B, especialmente en dominios especializados como el geoespacial.
-- Sesgos conocidos: no documentados por el autor; se heredan los del modelo base y los del dataset sintético.
-- Idiomas soportados no documentados: no se garantiza un rendimiento multilingüe.
-- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; la responsabilidad de validación recae en el usuario.
-- Publicación con cero descargas y cero likes: sin validación por parte de la comunidad.
+- El modelo no es un sistema completo: requiere QTroute para la inferencia de extremo a extremo; los pesos por sí solos no constituyen la aplicación ni un endpoint alojado.
+- Las métricas reportadas miden similitud con la destilación del profesor (LongCat-2.5-Preview), no precisión de respuesta; no deben interpretarse como rendimiento en benchmarks.
+- No se documentan sesgos conocidos, pero al derivar de un modelo base y entrenarse con datos específicos de geografía, puede heredar sesgos del corpus de entrenamiento y del profesor.
+- Riesgo de alucinación: no cuantificado; como modelo de decisión dentro de un pipeline, los errores pueden propagarse a la planificación de consultas.
+- Idiomas soportados no documentados; el uso en castellano no está garantizado.
+- Longitud de contexto no disponible; consultas con contexto muy largo pueden no estar soportadas.
+- No se incluyen checkpoints de entrenamiento ni datasets, lo que limita la reproducibilidad.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene validar el comportamiento en el dominio propio antes de producción.
+- El repositorio tiene 348 descargas y 0 likes, lo que sugiere poca validación comunitaria.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Windmi1l/geoagenticrag-jev)
-- [Modelo base Qwen/Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B)
+- Modelo en Hugging Face: https://huggingface.co/Windmi1l/geoagenticrag-jev
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- No se han encontrado en la búsqueda web papers, blogs, repositorios o demos adicionales asociados al modelo.

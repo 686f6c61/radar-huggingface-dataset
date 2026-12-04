@@ -2,92 +2,95 @@
 
 ## Resumen
 
-Nemotron-3-Nano-Omni-30B-Abliterated-MM-8bit es una compilación no oficial, en formato MLX y cuantizada a 8 bits, del modelo multimodal Nemotron-3-Nano-Omni-30B de NVIDIA, publicada por el usuario divinetribe. El modelo base es la versión bf16 de mlx-community (Nemotron-3-Nano-Omni-30B-A3B-Reasoning-bf16), sobre la que se ha aplicado una ablación direccional para eliminar el comportamiento de rechazo (refusal) del stack de lenguaje, manteniendo intactas las torres de visión y audio. El resultado es un modelo tri-modal (texto, imagen y audio) que se ejecuta de forma nativa en Apple Silicon mediante la librería mlx-vlm.
+Nemotron-3-Nano-Omni-30B-Abliterated-MM-8bit es una compilacion no oficial, en formato MLX y cuantizada a 8 bits, del modelo multimodal Nemotron-3-Nano-Omni-30B-A3B-Reasoning de NVIDIA, publicada por el desarrollador independiente divinetribe. El modelo original es un transformer hibrido de tipo NemotronH que combina capas Mamba y atencion con una mezcla de expertos (MoE) de 30 000 millones de parametros totales y aproximadamente 3 000 millones activos por token, e integra torres de vision y audio junto al stack de lenguaje, lo que le permite procesar texto, imagenes y sonido.
 
-La arquitectura subyacente es NemotronH (híbrida Mamba-Transformer con capas de mezcla de expertos), con 33.015.598.918 parámetros totales según los safetensors del repositorio y un diseño A3B (aproximadamente 3.000 millones de parámetros activos por token, según la nomenclatura del modelo base). El repositorio ocupa 35,8 GB y contiene 1.481 tensores: 401 del stack de lenguaje (ablacionado), 390 de la torre de visión, 684 de la torre de audio y 6 de proyección.
+La particularidad de esta version es que se ha aplicado una ablacion direccional (metodo de Arditi et al.) para eliminar la direccion de rechazo del stack de lenguaje, mientras que las torres de vision y audio se conservan intactas. El autor declara que la direccion de rechazo estaba repartida entre dos bloques (16 y 31) y que ambos fueron ortogonalizados mediante Gram-Schmidt sobre todas las proyecciones que escriben en el residual. El resultado es un modelo "abliterated" que mantiene las capacidades multimodales pero sin la alineacion de seguridad del original.
 
-Su relevancia es doble: por un lado, ofrece una ruta práctica para ejecutar un modelo omni-modal de ~30B en un Mac con memoria unificada; por otro, ilustra el fenómeno de las compilaciones "abliterated" que eliminan la alineación de seguridad, con las implicaciones legales y éticas que ello conlleva. La licencia se declara como "other", heredada del modelo base, y no se especifican idiomas soportados en la información disponible.
+Su relevancia practica es acotada pero clara: es una de las pocas builds Omni sin censura que funciona en Apple Silicon mediante MLX, con un peso de repositorio de 35,8 GB y 1481 tensores. Esta pensado para experimentacion local en Macs con memoria unificada amplia, no para despliegues en produccion con garantias de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NemotronH (híbrida Mamba-Transformer con MoE), tri-modal (texto, visión, audio) |
+| Arquitectura | Transformer hibrido NemotronH (Mamba + atencion) con MoE, mas torres de vision y audio |
 | Parametros totales | 33.015.598.918 |
-| Parametros activos | ~3B por token (designación A3B del modelo base) |
+| Parametros activos | Aproximadamente 3 000 millones (MoE, segun el sufijo A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (MLX); el modelo base existe en bf16 y hay builds NVFP4 y GGUF de otras fuentes |
+| Tipos de cuantizacion | 8 bits (MLX); el modelo base existe en bf16 |
 | Idiomas soportados | no disponible |
-| Licencia | other (heredada del modelo base de NVIDIA) |
-| Formato de pesos | safetensors (MLX), 1.481 tensores, 35,8 GB de repositorio |
+| Licencia | other (heredada del modelo base; consultar terminos de NVIDIA) |
+| Formato de pesos | safetensors en formato MLX (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Nemotron-3-Nano-Omni-30B emplea la arquitectura NemotronH, una combinación de capas Mamba (modelos de espacio de estados) y capas de atención Transformer, con mezcla de expertos en las capas feed-forward. La designación A3B indica que, pese a los ~33B parámetros totales, solo se activan del orden de 3B por token, lo que reduce el coste computacional de la inferencia. El modelo es tri-modal: incorpora una torre de visión (390 tensores) y una torre de audio (684 tensores) conectadas al stack de lenguaje mediante proyecciones (6 tensores).
+El modelo base es un NemotronH Nano Omni de NVIDIA con arquitectura hibrida: alterna capas de espacio de estados (Mamba) con capas de atencion, e incorpora una mezcla de expertos con enrutamiento por token. Sobre ese nucleo de lenguaje se anaden una torre de vision y una torre de audio, mas seis tensores de proyeccion que conectan las modalidades con el stack de lenguaje. El total de tensores de esta build es de 1481: 401 de lenguaje, 390 de vision, 684 de audio y 6 de proyeccion, con nombres identicos a los del modelo base.
 
-Sobre esta base, el autor aplica una ablación direccional siguiendo el método de Arditi et al. La particularidad documentada es que la dirección de rechazo del modelo está distribuida en dos bloques (16 y 31), de modo que una ablación de una sola capa deja el modelo rechazando. Ambas direcciones se ortogonalizan mediante Gram-Schmidt y se eliminan de todas las proyecciones que escriben en el flujo residual: `out_proj` de Mamba, `o_proj` de atención, `fc2` de los expertos enrutados del MoE, `down_proj` del experto compartido y los embeddings de tokens. Los tensores de visión y audio se copian sin modificar. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF/DPO del modelo original en la documentación proporcionada.
+El entrenamiento original de NVIDIA incluyo fases de razonamiento (el sufijo Reasoning del checkpoint base) y alineacion de seguridad, que es precisamente lo que esta build elimina. La intervencion de divinetribe no reentrena el modelo: aplica ablacion direccional sobre las proyecciones que escriben en el residual (out_proj de Mamba, o_proj de atencion, fc2 de expertos enrutados del MoE, down_proj del experto compartido y los embeddings de tokens), ortogonalizando las dos direcciones de rechazo identificadas. No hay informacion disponible sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las tecnicas de RLHF o DPO empleadas por NVIDIA.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el sufijo "Reasoning" del modelo base sugiere capacidades de razonamiento explícito, aunque no se detallan modos de pensamiento en la información disponible.
-- Comprensión de imágenes: la torre de visión funciona y el autor verifica que describe imágenes correctamente.
-- Transcripción de audio: la torre de sonido transcribe voz según la model card.
-- Procesamiento conjunto imagen-texto con pipeline `image-text-to-text`.
-- Ejecución local en Apple Silicon mediante mlx-vlm (versión 0.6.12 o superior con soporte Omni).
-- Comportamiento de rechazo eliminado en el stack de lenguaje (verificado 6/6 en un conjunto dañino reservado, según el autor).
-- Soporte de tool calling, function calling y agentes multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generacion de texto y razonamiento multi-paso, heredados del checkpoint Reasoning.
+- Procesamiento de imagenes: descripcion y comprension visual (pipeline image-text-to-text).
+- Procesamiento de audio: transcripcion de voz segun la model card.
+- Conversacion multi-turno en modo chat.
+- Mezcla de expertos con activacion dispersa, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamano.
+- Capacidad de razonamiento explicito (el modelo base pertenece a la familia Reasoning de Nemotron).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y uso de herramientas: no disponible en la informacion proporcionada.
+- Cobertura multilingue: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Descripción y análisis de imágenes en local: el modelo acepta una imagen y un prompt de texto mediante `mlx_vlm generate`, lo que permite construir herramientas de etiquetado, accesibilidad o análisis documental sin enviar datos a la nube.
-- Transcripción de audio en dispositivos Apple: la torre de sonido permite convertir voz a texto en un Mac, útil para actas de reuniones o subtitulado cuando la privacidad es requisito.
-- Asistentes personales multimodales sin conexión: al ejecutarse sobre MLX en Apple Silicon, se puede integrar en aplicaciones de escritorio que combinen capturas de pantalla, audio y texto en una sola conversación.
-- Investigación sobre alineación y seguridad: al ser una build abliterated con metodología documentada (dos direcciones, Gram-Schmidt), sirve como caso de estudio para medir la robustez de la alineación y diseñar evaluaciones de refusal.
-- Prototipado de pipelines omni-modales: desarrolladores que necesiten probar arquitecturas Mamba-Transformer con MoE y entradas mixtas pueden usar esta build de 8 bits para iterar rápido en un portátil o Mac Studio.
-- Evaluación comparativa de cuantizaciones: al existir versiones bf16, NVFP4, GGUF y esta MLX de 8 bits, permite medir la degradación de calidad y el ahorro de memoria entre formatos en el mismo hardware.
-- Integración en agentes locales de código: el autor la incluye como uno de los modelos de su proyecto Claude Code Local, que expone una API compatible con Anthropic sobre MLX; puede usarse como backend de un agente de desarrollo en local.
+- Descripcion de imagenes en local sobre Apple Silicon: el modelo acepta una imagen y un prompt de texto mediante mlx-vlm y devuelve una descripcion, lo que permite montar un pipeline de alt-text o catalogacion de imagenes sin enviar datos a la nube.
+- Transcripcion de audio en dispositivo: al conservar la torre de audio intacta, puede transcribir locuciones en flujos donde la privacidad impide usar servicios externos.
+- Experimentacion en investigacion de alineacion y seguridad: al ser una build abliterated con direccion de rechazo eliminada, sirve para estudiar el efecto de la ablacion sobre el comportamiento del modelo y comparar con el original.
+- Prototipado de asistentes multimodales en Mac: con mlx-vlm 0.6.12 o superior se puede integrar en un servidor local compatible con la API de Anthropic, segun el ecosistema del autor (Claude Code Local).
+- Evaluacion de modelos como agente local: el autor lo incluye en su leaderboard Agent-12 de tareas de agente evaluadas por el sistema de ficheros, util para comparar modelos en tareas reales sobre el mismo hardware.
+- Generacion de contenido creativo sin restricciones de rechazo: para guionizacion, ficcion o lluvia de ideas donde la alineacion estandar del modelo base bloquea respuestas, siempre bajo responsabilidad del operador.
+- Analisis de documentos con componentes visuales: al combinar vision y texto en un solo modelo, puede extraer informacion de capturas, diagramas o formularios en un flujo local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta verificaciones cualitativas: 6/6 en un conjunto dañino reservado para confirmar la eliminación del rechazo, descripción correcta de imágenes y transcripción de voz. No hay datos de MMLU, HumanEval, GSM8K ni comparaciones numéricas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta una verificacion cualitativa: la eliminacion del rechazo se comprobo en 6 de 6 casos sobre un conjunto danino reservado, y se afirma que la vision describe imagenes correctamente y el audio transcribe voz. No hay cifras de MMLU, HumanEval, GSM8K ni comparaciones numericas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: ~33 GB para los pesos en 8 bits, más overhead de contexto y de las torres de visión y audio; en la práctica se recomienda un Mac con 48 GB o 64 GB de memoria unificada.
-- GPU compatibles: exclusivamente Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX; no está pensado para CUDA.
-- GPU de consumo: cabe en Mac Studio y MacBook Pro de gama alta con 48 GB o más; en configuraciones de 32 GB es probable que no quepa con contexto útil.
-- Opciones de despliegue: `mlx-vlm` (0.6.12+) para inferencia multimodal; el repositorio de referencia nemotron-omni-mlx ofrece un runtime y una API compatible con Anthropic para uso como agente. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para esta build MLX.
-- Latencia y throughput: no disponible.
+- VRAM o memoria unificada estimada: unos 33 GB para los pesos en 8 bits, mas overhead de contexto y activaciones; en la practica se recomienda un Mac con 48 GB o 64 GB de memoria unificada.
+- El repositorio ocupa 35,8 GB, por lo que el espacio en disco debe superar esa cifra con margen.
+- GPU recomendadas: Apple Silicon con memoria unificada amplia (series M2 Pro/Max/Ultra, M3 Max/Ultra, M4 Max). No esta pensado para GPU NVIDIA, ya que el formato es MLX.
+- Cabe en GPU de consumo NVIDIA solo mediante otras builds del modelo base (GGUF o NVFP4), no con esta version MLX.
+- Opciones de despliegue: mlx-vlm 0.6.12 o superior con soporte Omni; el autor ofrece un runtime de referencia en su repositorio nemotron-omni-mlx. No hay soporte indicado para vLLM, llama.cpp, Ollama ni TGI en esta build.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Modalidades | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Nemotron-3-Nano-Omni-30B-Abliterated-MM-8bit (este) | 33,0B totales, ~3B activos | no disponible | texto, visión, audio | MLX 8-bit | other | Hugging Face, 678 descargas |
-| Nemotron-3-Nano-Omni-30B-A3B-Reasoning (bf16, mlx-community) | 33,0B totales, ~3B activos | no disponible | texto, visión, audio | MLX bf16 | other | Hugging Face |
-| Otras builds abliterated de Omni (NVFP4, GGUF) | 33,0B totales, ~3B activos | no disponible | texto, visión, audio | NVFP4, GGUF | other | Hugging Face (según el autor) |
+| Nemotron-3-Nano-Omni-30B-Abliterated-MM-8bit | 33,0 B totales, ~3 B activos | no disponible | Texto, vision, audio | MLX safetensors 8 bits | other | Hugging Face, 1256 descargas |
+| Nemotron-3-Nano-Omni-30B-A3B-Reasoning (bf16) | 33,0 B totales, ~3 B activos | no disponible | Texto, vision, audio | safetensors bf16 | other (NVIDIA) | Hugging Face (mlx-community) |
+| Otras builds abliterated del Omni (NVFP4, GGUF) | 33,0 B totales, ~3 B activos | no disponible | Texto, vision, audio | NVFP4, GGUF | other | Hugging Face, no ejecutables en Mac segun el autor |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+La comparativa se limita a variantes del mismo modelo base, ya que no hay datos de rendimiento que permitan contrastarlo con familias distintas. La diferencia clave frente al original es la eliminacion de la alineacion de seguridad y la cuantizacion a 8 bits para MLX; frente a las otras builds abliterated, la ventaja declarada es la compatibilidad con Apple Silicon.
 
 ## Limitaciones y advertencias
 
-- La alineación de seguridad ha sido eliminada deliberadamente: el modelo no rechazará solicitudes dañinas, lo que constituye un riesgo directo en producción y puede vulnerar términos de uso de servicios que exijan filtros.
-- Licencia "other" heredada del modelo base: es imprescindible revisar los términos de NVIDIA antes de cualquier uso comercial; la ablación puede incumplir cláusulas de uso aceptable del modelo original.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; al ser una modificación no oficial, no hay garantías de que la ablación no degrade el razonamiento.
-- Idiomas soportados no documentados: no se puede asumir un rendimiento correcto en castellano sin evaluación previa.
-- Longitud de contexto no disponible: limita la planificación de cargas con documentos largos.
-- Dependencia de hardware Apple Silicon y de mlx-vlm 0.6.12+: no hay soporte CUDA ni compatibilidad con stacks habituales de servidor.
-- Build de un solo autor, con 678 descargas y 1 like: menor escrutinio de la comunidad que el modelo base; conviene validar los tensores y el comportamiento antes de desplegarlo.
-- Las torres de visión y audio no fueron ablacionadas, por lo que pueden conservar comportamientos de rechazo o filtros propios.
+- La alineacion de seguridad ha sido eliminada: el modelo puede generar contenido danino, y la responsabilidad recae integramente en quien lo opera.
+- La licencia es "other" y se hereda del modelo base de NVIDIA; es imprescindible revisar los terminos originales antes de cualquier uso comercial, ya que la modificacion puede contravenir condiciones de la licencia de NVIDIA.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado en tareas multimodales donde la descripcion de imagenes o la transcripcion de audio pueden ser plausibles pero incorrectas.
+- La cuantizacion a 8 bits introduce perdida de precision respecto al bf16 original, con posible degradacion en razonamiento complejo y en tareas de audio o vision.
+- Cobertura de idiomas no documentada; no hay garantia de calidad en castellano ni en otras lenguas distintas del ingles.
+- Longitud de contexto no disponible, lo que impide planificar cargas de documentos largos con garantias.
+- Dependencia de mlx-vlm 0.6.12 o superior y de hardware Apple Silicon; no hay soporte para ecosistemas NVIDIA ni para servidores de inferencia estandar.
+- Build mantenida por un autor individual, sin proceso de QA corporativo ni garantias de soporte a largo plazo.
+- Sesgos conocidos: no documentados en la informacion disponible, pero heredados del dataset de entrenamiento de NVIDIA.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/divinetribe/Nemotron-3-Nano-Omni-30B-Abliterated-MM-8bit
 - Modelo base: https://huggingface.co/mlx-community/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-bf16
-- Repositorio de runtime: https://github.com/nicedreamzapp/nemotron-omni-mlx
-- Proyecto Claude Code Local: https://github.com/nicedreamzapp/claude-code-local
-- Leaderboard de agentes locales: https://nicedreamzapp.github.io/agent12/
-- Perfil del autor: https://huggingface.co/divinetribe
-- GitHub del autor: https://github.com/nicedreamzapp
+- Repositorio del runtime: https://github.com/nicedreamzapp/nemotron-omni-mlx
+- Claude Code Local: https://github.com/nicedreamzapp/claude-code-local
+- Leaderboard Agent-12: https://nicedreamzapp.github.io/agent12/
+- Perfil del autor en GitHub: https://github.com/nicedreamzapp
+- Perfil del autor en Hugging Face: https://huggingface.co/divinetribe
 - Patrocinio: https://github.com/sponsors/nicedreamzapp

@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "palimpsest-ai/Qwen4-35B-A3B-palimpsest-FP8",
+  "slug": "palimpsest-ai-qwen4-35b-a3b-palimpsest-fp8",
+  "author": "palimpsest-ai",
+  "url": "https://huggingface.co/palimpsest-ai/Qwen4-35B-A3B-palimpsest-FP8",
+  "created_at": "2026-12-04T16:39:49.000Z",
+  "updated_at": "2026-12-04T16:41:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "vllm",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "vllm",
+    "safetensors",
+    "qwen4_moe",
+    "qwen4",
+    "moe",
+    "fp8",
+    "heretic",
+    "abliteration",
+    "palimpsest",
+    "text-generation",
+    "en",
+    "zh",
+    "base_model:Qwen/Qwen4-35B-A3B-FP8",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B-FP8",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56823261843,
+  "parameters_human": "56.82B",
+  "storage_bytes": 60184086866,
+  "storage_human": "60.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B-FP8",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Palimpseste — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Palimpseste",
+      "snippet": "Codex Ephraemi Rescriptus de la Bibliothèque nationale de France (Ve siècle puis XIIe siècle). Un palimpseste (du grec ancien …Read more"
+    },
+    {
+      "title": "Palimpsest - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Palimpsest",
+      "snippet": "The Archimedes Palimpsest, a work of the great Syracusan mathematician copied onto parchment in the 10th century and …Read more"
+    },
+    {
+      "title": "Définition de palimpseste | Dictionnaire français",
+      "url": "https://www.lalanguefrancaise.com/dictionnaire/definition/palimpseste",
+      "snippet": "Apr 9, 2024 · Définition de palimpseste : dictionnaire, étymologie, phonétique, citations littéraires, synonymes et antonymes de « …Read more"
+    },
+    {
+      "title": "palimpseste - Définitions, significations, synonymes | Le Robert",
+      "url": "https://dictionnaire.lerobert.com/definition/palimpseste",
+      "snippet": "palimpseste : définition, synonymes, orthographe et exemples. Parchemin dont on a effacé la première écriture pour pouvoir écrire …Read more"
+    },
+    {
+      "title": "Qu’est-ce qu’un palimpseste - Études littéraires",
+      "url": "https://www.etudes-litteraires.com/vocabulaire/palimpseste",
+      "snippet": "Vocabulaire littéraire - Définition du palimpseste. Palimpseste Un palimpseste est un parchemin manuscrit dont on a effacé la …Read more"
+    }
+  ]
+}

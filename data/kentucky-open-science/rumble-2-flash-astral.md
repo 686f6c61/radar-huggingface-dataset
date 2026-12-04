@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Rumble-2-Flash-Astral es un paquete de pesos en formato GGUF publicado por Kentucky Open Science para el piloto de voz "Astral" en iOS. No se trata de un modelo entrenado desde cero, sino de un ensamblaje de tres ficheros GGUF procedentes de dos modelos upstream: Rumble 2 Flash (creado por Reson8, con cuantizacion AD-Q5_K_M y proyector de audio Q8_0 producidos por AtomicChat) para la transcripcion automatica del habla, y LFM2.5 1.2B Instruct (de Liquid AI) para la generacion de respuestas de texto. El conjunto suma 1.228.712.832 bytes (1,23 GB) y esta pensado para ejecutarse de forma totalmente offline sobre llama.cpp con soporte `libmtmd`.
+Rumble-2-Flash-Astral es un paquete de distribución (voice pack) publicado por Kentucky-Open-Science que combina tres componentes en un único instalador reproducible: el modelo de reconocimiento automático de voz Rumble 2 Flash (creado por Reson8 y cuantizado por AtomicChat a GGUF AD-Q5_K_M con proyector de audio Q8_0), el modelo de conversación local LFM2.5-1.2B-Instruct de Liquid AI en cuantización Q4_K_M, y la voz sintética inglesa Piper Lessac medium distribuida vía Sherpa-ONNX. El repositorio no contiene pesos propios: es un agregador con manifiesto, hashes SHA-256, script de descarga y licencias de cada componente.
 
-El repositorio combina un reconocedor de voz y un modelo de lenguaje conversacional de 1.170.340.608 parametros en un unico flujo: el audio de entrada (16 kHz mono) se transcribe en el dispositivo, el modelo de chat genera una respuesta textual y el sintetizador de voz de Apple la reproduce en el idioma seleccionado. La relevancia actual reside en su enfoque de despliegue en el borde (edge): inferencia local en un dispositivo movil, sin conexion de red, con manifiesto de instalacion bajo demanda, verificacion de integridad por SHA-256 y un runtime fijado a una revision concreta de llama.cpp.
+El objetivo es habilitar un piloto de voz completamente offline en iPhone: entrada de audio mono a 16 kHz, transcripción con Rumble, razonamiento conversacional con LFM2.5 1.2B y síntesis de voz en inglés con Piper a 22.050 Hz. Para árabe, chino mandarín, francés, alemán, japonés, coreano y español el piloto delega en las voces del sistema Apple en lugar de Piper. El pack completo transfiere 1.295.943.485 bytes y ocupa 1.309.859.838 bytes tras la extracción.
 
-La ficha describe exclusivamente lo que consta en la model card y en los metadatos publicados. No se han divulgado resultados de benchmarks, detalles del dataset de entrenamiento ni especificaciones de contexto, por lo que esos apartados se marcan como no disponibles.
+La relevancia actual es doble: por un lado demuestra un patrón de empaquetado reproducible para pipelines de voz en dispositivos (manifiesto v2 con verificación de bytes y SHA-256 por entrada, reutilización de ficheros ya descargados); por otro, el modelo base de conversación, LFM2.5 1.2B, es un transformer compacto de 1.170.340.608 parámetros que cabe en un iPhone moderno cuantizado a 4 bits. La licencia es compuesta: Apache 2.0 para Rumble, LFM Open License para LFM2.5 y términos específicos de Lessac/Blizzard 2013 para la voz.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (pesos GGUF para llama.cpp; reconocedor de voz con proyector de audio multimodal y modelo de lenguaje LFM2.5) |
-| Parametros totales | 1.170.340.608 (1,17 B) |
-| Parametros activos | no disponible |
+| Arquitectura | Pipeline de tres etapas: Rumble 2 Flash (ASR con proyector de audio, runtime llama.cpp con libmtmd) + LFM2.5-1.2B-Instruct (transformer decoder-only) + Piper VITS (TTS) |
+| Parametros totales | 1.170.340.608 (LFM2.5-1.2B-Instruct); Rumble 2 Flash: no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | AD-Q5_K_M (reconocimiento), Q8_0 (proyector de audio), Q4_K_M (chat LFM2.5 1.2B Instruct) |
-| Idiomas soportados | en, ar, zh, fr, de, ja, ko, es |
-| Licencia | component-licenses: Apache 2.0 (Rumble 2 Flash y proyector de audio) y LFM Open License (LFM2.5 1.2B Instruct) |
-| Formato de pesos | GGUF (tres ficheros, 1,23 GB en total) |
+| Tipos de cuantizacion | GGUF AD-Q5_K_M (ASR), Q8_0 (proyector de audio), Q4_K_M (chat); ONNX medium para TTS |
+| Idiomas soportados | en, ar, zh, fr, de, ja, ko, es (ASR y conversación); TTS Piper solo inglés (Lessac medium) |
+| Licencia | Compuesta: Apache 2.0 (Rumble), LFM Open License (LFM2.5, incluye términos de uso comercial), Lessac/Blizzard 2013 (voz Piper) |
+| Formato de pesos | GGUF (llama.cpp), ONNX (Piper), manifiesto JSON y hashes SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-El paquete no documenta la arquitectura interna de los modelos que lo componen. Lo que si se detalla es la composicion del runtime: un modelo de reconocimiento automatico del habla (Rumble 2 Flash, cuantizado en AD-Q5_K_M) que se ejecuta con llama.cpp y `libmtmd`, un proyector de audio (Q8_0) que actua como adaptador multimodal entre el audio y el reconocedor, y un modelo de lenguaje generativo (LFM2.5 1.2B Instruct, Q4_K_M) que produce las respuestas de texto. La entrada de audio se especifica a 16 kHz mono y la salida de texto se emite por frases hacia el sintetizador de voz.
+El repositorio no entrena ningún modelo; agrega artefactos ya publicados. Rumble 2 Flash es un modelo de reconocimiento de voz con un proyector de audio multimodal que se ejecuta sobre llama.cpp con libmtmd; AtomicChat publicó los pesos AD-Q5_K_M y el proyector Q8_0 en su repositorio GGUF. LFM2.5-1.2B-Instruct es un transformer decoder-only de 1.170.340.608 parámetros de Liquid AI, distribuido en Q4_K_M para caber en el presupuesto de memoria de un iPhone. Piper Lessac medium es un modelo VITS de síntesis de voz entrenado con datos Lessac/Blizzard 2013, servido mediante Sherpa-ONNX a 22.050 Hz mono.
 
-No consta informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas de atencion o decodificacion de los modelos upstream. El unico detalle de ingenieria documentado es la fijacion del runtime a la revision `8af68d4` de llama.cpp, lo que garantiza reproducibilidad del entorno de inferencia. Kentucky Open Science declara haber ensamblado los tres ficheros upstream con sus contenidos originales y haber publicado checksums y ajustes de idioma para el piloto Astral.
+La innovación técnica del pack no está en los modelos sino en la ingeniería de distribución: el manifiesto v2 incluye para cada entrada el recuento de bytes y el SHA-256, distingue entre `files` y `archives`, preserva las model cards originales de los componentes externos y permite reutilizar descargas previas. El instalador fija una revisión concreta de llama.cpp (commit 8af68d486a9473820d24d00af8f33334ca80124d) para garantizar reproducibilidad en el piloto. No se documentan en la información disponible los volúmenes de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en ninguno de los tres componentes.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en el dispositivo a partir de audio de 16 kHz mono.
-- Generacion de respuestas conversacionales de texto mediante LFM2.5 1.2B Instruct.
-- Salida de voz en iOS mediante el sintetizador de Apple, con voces instaladas por idioma.
-- Soporte multilingue en ocho idiomas: ingles, arabe, chino mandarin, frances, aleman, japones, coreano y espanol.
-- Funcionamiento totalmente offline, sin dependencia de red una vez descargados los pesos.
-- Instalacion bajo demanda mediante manifiesto (`astral-manifest.json`) con URL fijada a commit, verificacion de tamano en bytes y SHA-256 por fichero.
-- Integracion con llama.cpp y `libmtmd` como runtime de inferencia.
-- Tool calling, function calling, agentes multi-paso, vision, audio de entrada distinto del reconocimiento o modo thinking: no disponibles en la informacion publicada.
+- Reconocimiento automático de voz (ASR) multilingüe en ocho idiomas: inglés, árabe, chino, francés, alemán, japonés, coreano y español.
+- Conversación local multi-turno mediante LFM2.5 1.2B en cuantización Q4_K_M, sin conexión a red.
+- Síntesis de voz en inglés con Piper Lessac medium a 22.050 Hz mono; el resto de idiomas se delega a las voces del sistema Apple.
+- Ejecución completamente offline en iOS con entrada de audio mono a 16 kHz.
+- Integración mediante manifiesto JSON verificable (bytes y SHA-256) para descarga y validación de packs.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y runtime llama.cpp con libmtmd.
+- No se documentan en la información disponible capacidades de tool calling, function calling, agentes multi-paso, visión, matemáticas avanzadas ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Asistente de voz conversacional offline en iOS: el flujo completo (transcripcion, generacion y sintesis) se ejecuta en el dispositivo, lo que permite conversaciones por voz sin conexion en entornos con conectividad limitada o por requisitos de privacidad.
-- Dictado y transcripcion local: el reconocedor Rumble 2 Flash procesa audio de 16 kHz mono y puede emplearse para transcribir notas de voz sin enviar datos a servidores externos.
-- Atencion al usuario en movilidad sin red: al combinar reconocimiento y generacion de respuestas, el paquete puede gestionar interacciones de voz basicas en campo, transporte o zonas remotas.
-- Traduccion oral asistida entre los ocho idiomas soportados: la transcripcion en un idioma y la generacion de respuesta en otro permiten construir flujos de interpretacion con sintesis de voz por idioma.
-- Prototipado de interfaces de voz en el borde: el manifiesto con checksums y la revision fijada de llama.cpp facilitan la instalacion reproducible en pipelines de pruebas de aplicaciones moviles.
-- Aplicaciones de accesibilidad: la salida por sintetizador de Apple con voces instaladas por idioma permite construir asistentes hablados para usuarios con dificultades de lectura o escritura.
-- Distribucion controlada de modelos en apps: el uso de `model-hashes.json` y la instalacion por rutas relativas bajo `Documents/Models` encaja en estrategias de actualizacion y verificacion de integridad de pesos en produccion.
+- Asistentes de voz offline en iOS: el pack integra ASR, conversación y TTS en un único instalador de ~1,3 GB, adecuado para aplicaciones que deben funcionar sin conectividad y con verificación de integridad de los ficheros descargados.
+- Dictado y transcripción local en ocho idiomas: Rumble 2 Flash transcribe audio de 16 kHz mono, lo que permite construir apps de notas de voz que no envían audio a servidores externos.
+- Atención al cliente en kioscos o dispositivos empotrados: LFM2.5 1.2B gestiona conversaciones multi-turno con un presupuesto de memoria reducido gracias a la cuantización Q4_K_M, mientras Piper sintetiza respuestas en inglés.
+- Accesibilidad para personas con discapacidad visual o motora: la combinación de ASR y TTS en el dispositivo permite interfaces por voz sin dependencia de la nube, con latencia controlada por el hardware local.
+- Prototipado de pipelines de voz en investigación: el manifiesto con hashes SHA-256 y la revisión fijada de llama.cpp facilitan la reproducibilidad de experimentos de ASR y diálogo.
+- Aplicaciones de traducción hablada asistida: el ASR cubre ocho idiomas y la conversación puede reformular en inglés, con la salida hablada en Piper; el resto de idiomas requiere las voces del sistema.
+- Distribución de packs de modelos verificables: el patrón de manifiesto v2 con `files` y `archives` sirve como referencia para empaquetar otros modelos GGUF con dependencias externas.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +53,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el paquete completo ocupa 1,23 GB en disco y esta cuantizado en Q5_K_M, Q8_0 y Q4_K_M, por lo que el peso en memoria es del orden de los 1,2 GB mas las estructuras de runtime.
-- GPU recomendadas: no disponibles. El destino declarado es iOS con llama.cpp y `libmtmd`, es decir, inferencia en el propio dispositivo movil.
-- Compatibilidad con GPU de consumo: no se documenta; el diseno apunta a ejecucion en el dispositivo (CPU/GPU integrada de iPhone) mas que a GPU de escritorio.
-- Opciones de despliegue: llama.cpp (revision `8af68d4` o posterior compatible) con `libmtmd`; descarga mediante `hf download` o instalacion bajo demanda desde el manifiesto del release `v1.0`.
+- VRAM estimada: no disponible de forma explícita; el pack completo ocupa 1.309.859.838 bytes en disco tras la extracción, lo que sugiere un presupuesto de memoria en el rango de 1-2 GB para los tres componentes cargados simultáneamente.
+- GPU recomendadas: no disponible; el piloto documentado se ejecuta en iPhone con llama.cpp, no en GPU de escritorio.
+- Cabe en GPU de consumo: presumiblemente sí en cualquier GPU con al menos 2 GB de VRAM, dado el tamaño del pack; no confirmado en la información disponible.
+- Opciones de despliegue: llama.cpp con libmtmd (revisión fijada 8af68d486a9473820d24d00af8f33334ca80124d), Sherpa-ONNX para Piper, y el instalador `download_models.py` con Python 3.11 o superior.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Rumble-2-Flash-Astral | 1,17 B | no disponible | 8 | component-licenses (Apache 2.0 + LFM Open License) | GGUF | Paquete ASR + chat para iOS offline |
-| LiquidAI/LFM2.5-1.2B-Instruct-GGUF | 1,2 B (aprox.) | no disponible | no disponible | LFM Open License | GGUF | Modelo upstream de chat incluido en el paquete |
-| AtomicChat/Rumble-2-Flash-GGUF | no disponible | no disponible | no disponible | Apache 2.0 | GGUF | Modelo upstream de reconocimiento incluido en el paquete |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| Rumble-2-Flash-Astral (pack) | 1,17 B (LFM2.5) + ASR + TTS | no disponible | 8 (ASR/chat), 1 (TTS) | Compuesta (Apache 2.0 + LFM Open + Lessac) | GGUF + ONNX |
+| LFM2.5-1.2B-Instruct-GGUF (componente) | 1,17 B | no disponible | no disponible | LFM Open License | GGUF |
+| AtomicChat/Rumble-2-Flash-GGUF (componente) | no disponible | no disponible | no disponible | Apache 2.0 | GGUF |
+| Piper Lessac medium (componente) | no disponible | no aplica | en | Lessac/Blizzard 2013 | ONNX |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de este pack con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El paquete no es un modelo unico: combina pesos de dos proyectos con licencias distintas (Apache 2.0 y LFM Open License); el uso comercial debe respetar los terminos de la LFM Open License para el componente de chat.
-- La licencia publicada es "other" con nombre "component-licenses"; no es una licencia unica y requiere revisar los ficheros de licencia incluidos antes de redistribuir.
-- La salida de voz depende de voces de Apple instaladas en el dispositivo; si falta una voz para el idioma seleccionado, la sintesis no funcionara hasta instalarla en Ajustes de Accesibilidad de iOS.
-- El runtime esta fijado a una revision concreta de llama.cpp (`8af68d4`); actualizaciones del runtime pueden alterar el comportamiento y requieren validacion.
-- No se documentan sesgos conocidos, tasas de alucinacion ni evaluaciones de calidad del reconocimiento o de la generacion.
-- No se especifica la longitud de contexto del modelo de chat, lo que limita el diseno de conversaciones multi-turno largas.
-- El ambito declarado es un piloto de voz en iOS; no consta validacion en otras plataformas ni en entornos de servidor.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe evidencia de uso en produccion.
+- El repositorio no contiene pesos propios: es un agregador; la calidad final depende de los tres componentes upstream y de sus revisiones fijadas.
+- La licencia es compuesta y requiere revisión jurídica por componente: Apache 2.0 para Rumble, LFM Open License (con términos de uso comercial específicos) para LFM2.5 y términos de Lessac/Blizzard 2013 para la voz Piper, que además identifica a Lessac/CSTR como contacto para derechos de redistribución.
+- El TTS Piper solo cubre inglés; los demás idiomas dependen de las voces del sistema Apple, lo que limita la portabilidad fuera de iOS.
+- El piloto documentado es un iPhone aislado con entrada de 16 kHz mono; no se documentan rendimientos en otras plataformas.
+- No se documentan sesgos conocidos, tasas de alucinación ni evaluaciones de robustez para ninguno de los componentes.
+- La longitud de contexto de LFM2.5 1.2B no se especifica en la información disponible, lo que impide planificar conversaciones de contexto largo.
+- El uso comercial del pack completo exige verificar simultáneamente las tres licencias; la LFM Open License puede imponer condiciones adicionales no detalladas aquí.
+- El instalador requiere Python 3.11 o superior y acceso a Hugging Face y a GitHub (para el archivo de Piper en Sherpa-ONNX), por lo que la instalación inicial no es completamente offline.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Kentucky-Open-Science/Rumble-2-Flash-Astral
-- Manifiesto de instalacion: https://huggingface.co/Kentucky-Open-Science/Rumble-2-Flash-Astral/blob/main/astral-manifest.json
-- Checksums: https://huggingface.co/Kentucky-Open-Science/Rumble-2-Flash-Astral/blob/main/model-hashes.json
-- Licencias del paquete: https://huggingface.co/Kentucky-Open-Science/Rumble-2-Flash-Astral/tree/main/licenses
-- Modelo base de reconocimiento (AtomicChat): https://huggingface.co/AtomicChat/Rumble-2-Flash-GGUF/tree/d036f2af3cd5229375714d7f1749792cce3c6a88
-- Modelo base de chat (Liquid AI): https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/tree/8ed288026e23958ad9dfa92d53ed773a8eee7125
-- Runtime llama.cpp (revision fijada): https://github.com/ggml-org/llama.cpp/tree/8af68d486a9473820d24d00af8f33334ca80124d
+- Modelo base ASR (AtomicChat): https://huggingface.co/AtomicChat/Rumble-2-Flash-GGUF/tree/d036f2af3cd5229375714d7f1749792cce3c6a88
+- Modelo base conversacional (Liquid AI): https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/tree/8ed288026e23958ad9dfa92d53ed773a8eee7125
+- Fuente de llama.cpp (revisión fijada): https://github.com/ggml-org/llama.cpp/tree/8af68d486a9473820d24d00af8f33334ca80124d
+- Archivo de voz Piper en Sherpa-ONNX: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-lessac-medium.tar.bz2
+- Model card de Lessac: https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/lessac/medium/MODEL_CARD
+- Guía de licencias de Piper: https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/LICENSING.md
+- Términos de datos Blizzard 2013: https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html
+- Manifiesto v1.1: https://huggingface.co/Kentucky-Open-Science/Rumble-2-Flash-Astral/blob/main/astral-manifest.json
+- Hashes de ficheros instalados: https://huggingface.co/Kentucky-Open-Science/Rumble-2-Flash-Astral/blob/main/model-hashes.json
+- Release v1.0: https://huggingface.co/Kentucky-Open-Science/Rumble-2-Flash-Astral/tree/v1.0

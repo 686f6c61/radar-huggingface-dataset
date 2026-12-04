@@ -2,101 +2,100 @@
 
 ## Resumen
 
-EuroLLM-9B Cooking Assistant (GGUF) es una cuantización en formato GGUF de un ajuste fino del modelo EuroLLM-9B-Instruct, desarrollado por Humanjava Enterprises. El modelo está especializado en asistencia culinaria multilingüe: lee recetas que se le proporcionan en el turno de usuario, las escala, responde preguntas sobre ingredientes, técnicas y seguridad alimentaria, y —cuando no dispone de la receta— tiende a pedirla en lugar de inventar cantidades. El ajuste fino se apoya en EuroLLM-9B-Instruct, un modelo de 9.152.319.488 parámetros del consorcio UTTER, y se distribuye bajo licencia Apache 2.0.
+EuroLLM-9B Cooking Assistant (GGUF) es una cuantización en formato GGUF de un ajuste fino del modelo EuroLLM-9B-Instruct, desarrollado por Humanjava Enterprises sobre la base del modelo europeo del consorcio UTTER. Resuelve un problema muy concreto: asistir en tareas culinarias multilingües (escalado de recetas, preguntas sobre ingredientes, técnicas y seguridad alimentaria) leyendo la receta que el usuario proporciona, en lugar de memorizarla. Su relevancia radica en dos aspectos: por un lado, su linaje auditable, ya que todos los modelos que intervinieron en el entrenamiento y la evaluación son de pesos abiertos de laboratorios europeos (EuroLLM, Apertus, Mistral); por otro, su diseño explícito para la abstención cuando falta la receta.
 
-La propuesta diferencial del autor es la "linaje auditable": todos los modelos que intervinieron en la generación, etiquetado, filtrado o votación de los datos de entrenamiento y evaluación son modelos de pesos abiertos de laboratorios europeos (EuroLLM del consorcio UTTER, Apertus de la Swiss AI Initiative, Mistral-Small y Magistral-Small de Mistral AI), y un panel independiente externo a esa cadena verifica las métricas. El modelo se publica junto a su versión en precisión completa (safetensors) y forma parte de una familia de asistentes culinarios con hermanos basados en Qwen3-8B, GLM-4-9B y Olmo-3-7B.
+El modelo tiene 9.152.319.488 parámetros (aproximadamente 9,15 mil millones) y se distribuye en cuantizaciones Q4_K_M, Q6_K, Q8_0 y BF16, lo que permite ejecutarlo en GPUs de consumo desde 8 GB de VRAM. Soporta ocho idiomas europeos (inglés, alemán, español, francés, italiano, neerlandés, portugués, polaco y sueco) y emplea una plantilla de chat ChatML sin modo de razonamiento.
 
-Es relevante ahora porque ejemplifica un patrón de despliegue práctico —ajuste fino para el comportamiento, recuperación para los hechos, herramientas para los números— y porque cabe en una GPU de 8 GB en su cuantización por defecto Q4_K_M (5,6 GB). No obstante, el propio autor advierte de que en preguntas culinarias generales rinde por debajo del modelo base del que parte (54,9 % frente a 64,6 %), y de que la revisión humana de las etiquetas de entrenamiento está pendiente.
+Es importante señalar que se trata de un ajuste fino no oficial, no respaldado por el proyecto EuroLLM ni por el consorcio UTTER, y que en preguntas generales de cocina rinde por debajo del modelo base del que parte (54,9 % frente a 64,6 %). Está pensado para un flujo de trabajo concreto: ajuste fino para el comportamiento, recuperación para los hechos y herramientas para los números.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de EuroLLM-9B-Instruct); detalles internos no disponibles en la informacion proporcionada |
-| Parametros totales | 9.152.319.488 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de arranque usa `-c 8192`) |
-| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0, BF16 (GGUF); safetensors en precision completa en el repo base |
+| Arquitectura | Transformer decoder-only (heredada de EuroLLM-9B-Instruct) |
+| Parametros totales | 9.152.319.488 (aproximadamente 9,15 mil millones) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de arranque usa `-c 8192`) |
+| Tipos de cuantizacion | Q4_K_M (5,6 GB), Q6_K (7,5 GB), Q8_0 (9,7 GB), BF16 (18,3 GB); imatrix de 12 MB |
 | Idiomas soportados | en, de, es, fr, it, nl, pt, pl, sv |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp, Ollama, LM Studio); safetensors en el repo base |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp, Ollama, LM Studio); safetensors en el repo base sin cuantizar |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino supervisado (y presumiblemente con preferencias, dado que el autor menciona "preference pairs" en la revisión humana pendiente) sobre EuroLLM-9B-Instruct, un transformer decoder-only de 9.152.319.488 parámetros. La model card no detalla la composición exacta del dataset de entrenamiento, el número de tokens empleados ni la receta de alineación (RLHF/DPO); solo indica que los datos cubren escalado de recetas, aritmética con cantidades impares de huevos, instrucciones del tipo "sal al gusto" y advertencias sobre tamaño de sartén y tiempos de cocción. El conjunto de evaluación es `HumanjavaEnterprises/cooking-assistant-eval`, con 682 preguntas culinarias en 21 idiomas: 290 con la receta mostrada, 10 de recuerdo del tipo "¿cómo se hace X?", 300 que requieren una receta no mostrada y 82 generales.
+El modelo es un ajuste fino supervisado (con pares de preferencia, según se deduce de la mención a "preference pairs" en la revisión humana pendiente) sobre EuroLLM-9B-Instruct, un transformer decoder-only de aproximadamente 9,15 mil millones de parámetros. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; la model card menciona etiquetas de entrenamiento y pares de preferencia, lo que sugiere un proceso de ajuste con datos anotados, pero sin detallar el algoritmo.
 
-La innovación técnica destacable no está en la arquitectura sino en el proceso: linaje auditable de modelos intermedios (todos europeos y de pesos abiertos), evaluación ciega por dos paneles de jueces modelo (panel de votación europeo y panel independiente) y una matriz de importancia (imatrix) calculada sobre conversaciones de entrenamiento en formato chat para construir las cuantizaciones Q4_K_M y Q6_K. Cada archivo GGUF embebe la plantilla de chat ChatML (`<|im_start|>role … <|im_end|>`) y el system prompt por defecto, y el repo incluye `SHA256SUMS` para verificación. No hay modo de razonamiento (thinking mode).
+La innovación técnica destacable no está en la arquitectura, sino en el diseño del linaje y la evaluación: todos los modelos que escribieron, etiquetaron, filtraron o votaron en el entrenamiento y la evaluación son de pesos abiertos de laboratorios europeos (EuroLLM del consorcio UTTER, Apertus de la Swiss AI Initiative, Mistral-Small y Magistral-Small de Mistral AI), y un panel independiente externo a esa cadena verifica las cifras. Las cuantizaciones Q4_K_M y Q6_K se construyeron con una importance matrix calculada sobre conversaciones de entrenamiento en formato chat, ninguna de las cuales forma parte del conjunto de evaluación. Cada archivo GGUF incorpora la plantilla de chat y el system prompt por defecto.
 
 ## Capacidades
 
-- Generación de texto conversacional multilingüe en nueve idiomas europeos (en, de, es, fr, it, nl, pt, pl, sv).
-- Lectura y comprensión de recetas proporcionadas en el turno de usuario, respondiendo en el idioma de la pregunta.
-- Escalado de recetas: aritmética de cantidades, recuentos impares de huevos, interpretación de "sal al gusto" y advertencias de tamaño de sartén y tiempo de cocción.
-- Abstención y petición de información: cuando falta la receta, tiende a pedirla en lugar de inventar cantidades (tasa de invención del 11,4 % según el panel europeo, 14,3 % según el independiente).
-- Respuesta a preguntas culinarias generales sobre platos, ingredientes, técnicas y seguridad alimentaria, con rendimiento inferior al modelo base.
-- Plantilla de chat ChatML embebida en los GGUF, con system prompt por defecto que identifica al asistente.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento en la información proporcionada.
+- Generación de texto conversacional multilingüe en ocho idiomas europeos, respondiendo en el idioma en que se formula la pregunta.
+- Lectura y comprensión de recetas proporcionadas en el turno del usuario: responde a partir del texto entregado, no de memoria.
+- Escalado de recetas: aritmética de cantidades, recuentos impares de huevos, instrucciones del tipo "sal al gusto" y advertencias sobre tamaño de sartén y tiempos de cocción, entrenados específicamente.
+- Abstención ante recetas ausentes: cuando no dispone de la receta, normalmente la solicita o responde con una cantidad claramente hipotética (por ejemplo, "si tu receta pide 1 taza, usa 3 tazas"), aunque todavía inventa detalles en el 11,4 % de esas preguntas.
+- Respuesta a preguntas generales de cocina (ingredientes, técnicas, seguridad alimentaria), con rendimiento inferior al modelo base.
+- Sin soporte de tool calling ni function calling documentado en la información disponible.
+- Sin modo de razonamiento (no hay etiquetas think) ni capacidades de visión o audio.
+- Plantilla de chat ChatML con system prompt entrenado y system prompt por defecto que incluye la identidad del modelo.
 
 ## Casos de uso
 
-- Asistente de cocina en aplicación móvil o web: el modelo recibe la receta pegada por el usuario y responde dudas sobre sustituciones de ingredientes, tiempos y temperaturas, manteniendo la conversación multi-turno en el idioma del usuario gracias a su soporte de nueve idiomas europeos.
-- Escalado de recetas para catering y cocinas profesionales: dado un recetario en texto, el modelo recalcula cantidades para 50, 120 o 300 comensales, gestiona huevos en números impares y añade advertencias sobre tamaño de bandeja y tiempo de horneado, capacidades entrenadas específicamente.
-- Atención al cliente de un servicio de recetas o supermercado online: integrado con un buscador que recupera la receta del catálogo y la inyecta en el turno de usuario, el modelo responde consultas de clientes sobre ingredientes y alérgenos sin inventar datos, apoyándose en su comportamiento de abstención.
-- Generación de fichas y variaciones de recetas en un CMS: el modelo reescribe una receta en otro idioma europeo o adapta instrucciones para distintos niveles de habilidad, con la receta original como contexto para evitar alucinaciones de cantidades.
-- Educación culinaria y formación de personal de cocina: preguntas generales sobre técnicas (emulsionar, escaldar, fermentar) y seguridad alimentaria, con respuestas en el idioma del alumno y la posibilidad de adjuntar la receta del curso como contexto.
-- Despliegue en hardware modesto para prototipos y demos: la cuantización Q4_K_M (5,6 GB) corre en una GPU de 8 GB con llama.cpp u Ollama, lo que permite montar un asistente culinario local sin infraestructura cloud.
-- Evaluación de pipelines RAG culinarios: el conjunto de evaluación de 682 preguntas con y sin receta mostrada sirve para medir la calidad de la recuperación y la fidelidad del modelo al texto recuperado en un dominio concreto.
+- Asistente de cocina integrado en una aplicación de recetas: la app recupera la receta de su base de datos y la inserta en el turno del usuario; el modelo la lee y responde preguntas sobre ella en el idioma del usuario. Adecuado porque su diseño está optimizado para responder a partir de texto proporcionado (83,8 % de acierto con receta mostrada).
+- Escalado de raciones para catering o cocina doméstica: el modelo ajusta cantidades, gestiona huevos impares y añade advertencias sobre tamaño de molde y tiempo de cocción, tareas entrenadas de forma específica.
+- Atención al cliente de una marca de alimentación o supermercado en línea: conversaciones multi-turno sobre ingredientes, sustituciones y seguridad alimentaria en ocho idiomas europeos, con abstención cuando falta información.
+- Asistente de seguridad alimentaria en aplicaciones de salud o nutrición: responde sobre conservación, temperaturas y compatibilidad de ingredientes, con la cautela de que conviene validar las respuestas críticas con fuentes oficiales.
+- Despliegue local en dispositivos con GPU de consumo: con Q4_K_M cabe en 8 GB de VRAM, lo que permite ejecutarlo en un portátil o en un equipo de cocina conectado sin depender de la nube.
+- Generación de variantes y sustituciones de ingredientes a partir de una receta dada: el modelo propone alternativas manteniendo las proporciones, útil en planificadores de menús o apps de dieta.
+- Evaluación de la calidad de respuestas culinarias en pipelines de investigación: el conjunto de evaluación de 682 preguntas y el diseño de paneles de votación sirven como referencia para comparar ajustes finos en el dominio culinario.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre un conjunto fijo de 682 preguntas culinarias en 21 idiomas, nunca usado en entrenamiento, con evaluación ciega por jueces modelo:
+Los resultados publicados se refieren a un conjunto fijo de 682 preguntas culinarias retenidas, con dos paneles de evaluación (panel de votación europeo y panel independiente):
 
-| Metrica | Panel europeo | Panel independiente |
+| Metrica | Resultado (panel europeo) | Resultado (panel independiente) |
 |---|---|---|
-| Respuestas correctas con receta mostrada | 83,8 % | 83,8 % |
-| Invención de detalles sin receta (300 preguntas) | 11,4 % | 14,3 % |
-| Preguntas culinarias generales (82) | 54,9 % | No disponible |
-| EuroLLM-9B-Instruct en preguntas generales (referencia) | 64,6 % | No disponible |
+| Correcto con receta mostrada | 83,8 % | 83,8 % |
+| Inventa detalles sin receta | 11,4 % | 14,3 % |
+| Preguntas generales de cocina | 54,9 % | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Comparación con el modelo base en preguntas generales de cocina: 54,9 % frente a 64,6 % de EuroLLM-9B-Instruct. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 5,6 GB en Q4_K_M (GPU de 8 GB o más), 7,5 GB en Q6_K (GPU de 10 GB o más), 9,7 GB en Q8_0 (GPU de 12 GB o más), 18,3 GB en BF16.
-- GPU recomendadas: cualquier GPU consumer con 8 GB o más para Q4_K_M (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070); RTX 4080/4090 para Q6_K y Q8_0; A100 o H100 para BF16 y despliegues de alta concurrencia.
-- Cabe en GPU consumer: sí, en Q4_K_M desde 8 GB de VRAM; el repo completo ocupa 41,1 GB.
-- Opciones de despliegue: llama.cpp (`llama-server -hf ... --jinja -c 8192`), Ollama (`ollama run hf.co/...:Q4_K_M`), LM Studio; vLLM y Transformers con los safetensors del repo base.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: 5,6 GB con Q4_K_M, 7,5 GB con Q6_K, 9,7 GB con Q8_0 y 18,3 GB con BF16.
+- GPU recomendadas: cualquier GPU con 8 GB o más para Q4_K_M; 10 GB o más para Q6_K; 12 GB o más para Q8_0; 24 GB o más para BF16.
+- Cabe en GPU de consumo: sí, con Q4_K_M en tarjetas de 8 GB (por ejemplo, RTX 3060 Ti, RTX 4060, RTX 3070) y con Q6_K en tarjetas de 10 GB o más.
+- Opciones de despliegue: llama.cpp (`llama-server`), Ollama (`ollama run hf.co/...:Q4_K_M` o `vveerrgg/eurollm-9b-cooking-assistant:q6_k`), LM Studio; los pesos completos en safetensors permiten usar Transformers y vLLM.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento culinario | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EuroLLM-9B Cooking Assistant (este) | 9,15 B | No disponible | Asistente culinario multilingüe sobre EuroLLM-9B | Apache 2.0 | GGUF + safetensors en HF |
-| Qwen3-8B Cooking Assistant | 8 B (aprox.) | No disponible | Hermano de la misma familia sobre Qwen3-8B | No disponible en la informacion proporcionada | GGUF en HF |
-| GLM-4-9B Cooking Assistant | 9 B (aprox.) | No disponible | Hermano de la misma familia sobre GLM-4-9B | No disponible en la informacion proporcionada | GGUF en HF |
-| Olmo-3-7B Cooking Assistant | 7 B (aprox.) | No disponible | Hermano de la misma familia sobre Olmo-3-7B | No disponible en la informacion proporcionada | GGUF en HF |
-
-No se dispone de datos comparativos de rendimiento entre los hermanos de la familia en la información proporcionada.
+| EuroLLM-9B Cooking Assistant (este) | 9,15 mil millones | no disponible | 83,8 % con receta; 54,9 % general | apache-2.0 | GGUF y safetensors en HF |
+| EuroLLM-9B-Instruct (base) | 9,15 mil millones | no disponible | 64,6 % general | no disponible en la informacion | HF (proyecto UTTER) |
+| Qwen3-8B Cooking Assistant | aproximadamente 8 mil millones | no disponible | no disponible | no disponible en la informacion | GGUF en HF (misma familia) |
+| GLM-4-9B Cooking Assistant | aproximadamente 9 mil millones | no disponible | no disponible | no disponible en la informacion | GGUF en HF (misma familia) |
+| Olmo-3-7B Cooking Assistant | aproximadamente 7 mil millones | no disponible | no disponible | no disponible en la informacion | GGUF en HF (misma familia) |
 
 ## Limitaciones y advertencias
 
-- En preguntas culinarias generales rinde por debajo de su modelo base EuroLLM-9B-Instruct (54,9 % frente a 64,6 %): el ajuste fino especializa el comportamiento a costa de conocimiento general.
-- Tasa de invención del 11,4 % (panel europeo) o 14,3 % (panel independiente) cuando se le pregunta por una receta que no se le ha mostrado; no debe usarse como fuente de recetas sin recuperación previa.
-- La revisión humana de las etiquetas de entrenamiento está pendiente: no hay personas que hayan revisado aún las 50 respuestas aceptadas y 50 pares de preferencia previstos.
-- El modelo no memoriza recetas; el diseño previsto exige que la aplicación recupere la receta y la inyecte en el contexto.
-- Sin modo de razonamiento ni soporte documentado de tool calling o function calling.
-- El conjunto de evaluación cubre 21 idiomas, pero la model card solo declara soporte de generación en nueve; el rendimiento en el resto no está caracterizado.
-- Es un ajuste fino no oficial, no respaldado por el proyecto EuroLLM ni por el consorcio UTTER; posibles sesgos heredados del modelo base y de los jueces modelo que generaron y evaluaron los datos no están analizados en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la exactitud de las respuestas en contextos de seguridad alimentaria.
-- El modelo se identifica como EuroLLM si se usa el system prompt de entrenamiento, ya que los datos no contienen respuestas de identidad; usar el system prompt por defecto del template para que se identifique como Cooking Assistant.
+- En preguntas generales de cocina rinde por debajo del modelo base del que parte (54,9 % frente a 64,6 %), por lo que no es adecuado como asistente culinario general sin receta.
+- Inventa detalles en el 11,4 % de las preguntas que requieren una receta no proporcionada (14,3 % según el panel independiente); la abstención no es perfecta.
+- No memoriza recetas: requiere que la aplicación recupere y entregue la receta en el turno del usuario.
+- La revisión humana de las etiquetas de entrenamiento está pendiente; se prevé una revisión de 100 elementos (50 respuestas aceptadas y 50 pares de preferencia) cuyos resultados se añadirán a la model card.
+- Es un ajuste fino no oficial, no realizado ni respaldado por el proyecto EuroLLM ni por el consorcio UTTER.
+- La información disponible no detalla sesgos conocidos, datos de contexto máximo ni restricciones adicionales de la licencia apache-2.0 para uso comercial.
+- Los datos de evaluación proceden de un conjunto fijo de 682 preguntas; no hay benchmarks estándar publicados que permitan comparaciones amplias con otros modelos.
+- No dispone de modo de razonamiento ni de soporte documentado de tool calling, lo que limita su uso en pipelines de agentes complejos.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/HumanjavaEnterprises/EuroLLM-9B-Cooking-Assistant-GGUF
-- Hugging Face (safetensors, precisión completa): https://huggingface.co/HumanjavaEnterprises/EuroLLM-9B-Cooking-Assistant
+- Modelo en Hugging Face: https://huggingface.co/HumanjavaEnterprises/EuroLLM-9B-Cooking-Assistant-GGUF
+- Modelo base sin cuantizar: https://huggingface.co/HumanjavaEnterprises/EuroLLM-9B-Cooking-Assistant
+- Ollama: https://ollama.com/vveerrgg/eurollm-9b-cooking-assistant
+- Guía en GitHub: https://github.com/HumanjavaEnterprises/qwen3-8b-cooking-assistant/tree/main/eurollm-9b
 - Hermano Qwen3-8B: https://huggingface.co/HumanjavaEnterprises/Qwen3-8B-Cooking-Assistant-GGUF
 - Hermano GLM-4-9B: https://huggingface.co/HumanjavaEnterprises/GLM-4-9B-Cooking-Assistant-GGUF
 - Hermano Olmo-3-7B: https://huggingface.co/HumanjavaEnterprises/Olmo-3-7B-Cooking-Assistant-GGUF
-- Guía de despliegue: https://github.com/HumanjavaEnterprises/qwen3-8b-cooking-assistant/tree/main/eurollm-9b
 - Dataset de evaluación: https://huggingface.co/datasets/HumanjavaEnterprises/cooking-assistant-eval

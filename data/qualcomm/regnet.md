@@ -2,115 +2,117 @@
 
 ## Resumen
 
-RegNet es una red neuronal convolucional (CNN) para clasificación de imágenes, publicada originalmente por Facebook AI Research (el paper arXiv:2003.13678 corresponde a "Designing Network Design Spaces") y empaquetada aquí por Qualcomm para su despliegue optimizado en dispositivos con aceleración NPU. El repositorio `qualcomm/RegNet` no contiene un modelo nuevo, sino los pesos de RegNet exportados a formatos ONNX, QNN_DLC y TFLITE, compilados con Qualcomm AI Hub Workbench para ejecutarse sobre los SoC Snapdragon y Dragonwing de la compañía. La arquitectura es una CNN con bloques residuales cuyo diseño de espacio de búsqueda se parametriza de forma cuantizada y lineal, y el checkpoint incluido está entrenado sobre ImageNet.
+RegNet es una familia de redes neuronales convolucionales (CNN) para clasificación de imágenes, originalmente propuesta por Facebook AI Research en el artículo "Designing Network Design Spaces" (arXiv:2003.13678). Este repositorio concreto, `qualcomm/RegNet`, no contiene los pesos originales de entrenamiento sino una versión pre-exportada y optimizada por Qualcomm para su despliegue en dispositivos con aceleración NPU (Snapdragon, Dragonwing, QCS). El modelo clasifica imágenes del dataset ImageNet (1000 clases) a resolución 224x224 y también puede emplearse como backbone en tareas de visión más complejas.
 
-El modelo tiene 15,3 millones de parámetros, acepta entradas de 224x224 píxeles y ocupa 58,3 MB en precisión float (15,4 MB en cuantización w8a8). Su relevancia actual no reside en el rendimiento bruto de clasificación, sino en la disponibilidad de artefactos precompilados y perfilados para decenas de chipsets Qualcomm, con latencias de inferencia del orden de 0,7 a 3,2 ms en NPU. Esto lo convierte en una pieza útil como backbone ligero o como clasificador de baja latencia en pipelines de visión embebida, donde el coste energético y la integración con el SDK QAIRT son determinantes.
+La variante incluida tiene 15,3 millones de parámetros, un tamaño de 58,3 MB en coma flotante y 15,4 MB en cuantización w8a8. Qualcomm distribuye artefactos en formato ONNX, QNN_DLC y TFLite, tanto en precisión float como w8a8, listos para ejecutarse sobre el Qualcomm AI Hub Workbench. Es relevante para desarrolladores que necesitan un clasificador de imágenes de baja latencia en el edge: los tiempos de inferencia medidos oscilan entre 0,74 ms y 3,18 ms según el chipset, siempre ejecutando la mayor parte del cómputo en la NPU.
 
-La licencia BSD-3-Clause permite uso comercial sin restricciones significativas, y el modelo se distribuye a través de Hugging Face con la librería PyTorch como referencia, aunque los artefactos listos para producción son los exportados a los runtimes de Qualcomm.
+A diferencia de los modelos generativos, RegNet no es un modelo de lenguaje: no procesa texto ni mantiene contexto conversacional. Su utilidad está en pipelines de visión por computador embebidos, donde actúa como extractor de características o clasificador de 1000 clases.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CNN con bloques residuales (familia RegNet, diseño de espacio parametrizado) |
-| Parámetros totales | 15,3 M |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada 224x224 px) |
-| Tipos de cuantización | float (FP32) y w8a8 (pesos y activaciones de 8 bits) |
-| Idiomas soportados | no aplica (clasificación de imágenes, sin capacidades lingüísticas) |
+| Arquitectura | CNN (familia RegNet, diseño por espacio de diseño de redes) |
+| Parametros totales | 15,3 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 224x224 px) |
+| Tipos de cuantizacion | float, w8a8 |
+| Idiomas soportados | no aplica (clasificación de imágenes) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | ONNX, QNN_DLC, TFLITE (float); PyTorch como referencia |
-| Tamaño del modelo | 58,3 MB (float), 15,4 MB (w8a8) |
-| Resolución de entrada | 224x224 |
-| Checkpoint | ImageNet |
-| Librería | PyTorch |
-| Tamaño del repositorio | 6,3 GB |
+| Formato de pesos | ONNX, QNN_DLC, TFLite (float y w8a8); PyTorch como origen |
+| Entrada | Imagen RGB 224x224 |
+| Salida | 1000 clases ImageNet |
+| Tamano float | 58,3 MB |
+| Tamano w8a8 | 15,4 MB |
+| Libreria | pytorch |
+| Tags | backbone, android, image-classification |
 
 ## Arquitectura y entrenamiento
 
-RegNet pertenece a la familia de redes convolucionales con conexiones residuales descrita en "Designing Network Design Spaces" (Radosavovic et al., 2020). En lugar de buscar arquitecturas individuales, el trabajo define un espacio de diseño parametrizado por la anchura, la profundidad y los factores de grupo de cada etapa, y deriva reglas cuantizadas lineales que generan familias completas de modelos. La implementación de referencia es la de `torchvision.models.regnet`, sobre la que Qualcomm ha construido los artefactos exportados.
+RegNet es una red convolucional pura (sin atención ni mecanismos híbridos) cuyo diseño se obtuvo mediante búsqueda en un espacio de diseño paramétrico de redes, según el paper "Designing Network Design Spaces". La implementación de referencia procede de `torchvision.models.regnet`. El checkpoint distribuido en este repositorio está entrenado sobre ImageNet, aunque la model card no detalla el número de tokens/épocas, la composición del dataset ni si se aplicaron técnicas de regularización específicas más allá del entrenamiento estándar de clasificación.
 
-El checkpoint incluido está entrenado sobre ImageNet para clasificación de 1000 clases. La model card no detalla el número de tokens de entrenamiento (no aplica), la composición exacta del dataset más allá de ImageNet, ni si se aplicaron técnicas de aumento de datos o regularización específicas. Tampoco se documentan innovaciones de inferencia como decodificación especulativa, al no tratarse de un modelo generativo. La contribución técnica del paquete es la exportación y compilación para NPU Qualcomm mediante QAIRT 2.51 y ONNX Runtime 1.30.0, con perfiles medidos por chipset.
+La innovación de este repositorio no está en la arquitectura sino en el proceso de exportación y optimización para hardware Qualcomm: compilación mediante QAIRT 2.51, cuantización w8a8 y generación de artefactos QNN_DLC y TFLite que delegan el cómputo en la NPU. La model card no documenta detalles de entrenamiento adicionales (número de épocas, aumentos de datos, RLHF/DPO u otras técnicas, que no aplican a un clasificador).
 
 ## Capacidades
 
-- Clasificación de imágenes sobre ImageNet (1000 clases) a resolución 224x224.
-- Uso como backbone convolucional para tareas derivadas: detección, segmentación o clasificación con cabezas personalizadas.
-- Extracción de características intermedias para pipelines de visión por computador.
-- Inferencia en NPU de chipsets Snapdragon y Dragonwing mediante QNN_DLC, ONNX y TFLITE.
-- Ejecución en FP32 y en cuantización w8a8, con reducción de tamaño de 58,3 MB a 15,4 MB.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual y discriminativo.
+- Clasificación de imágenes en 1000 clases de ImageNet a resolución 224x224.
+- Uso como backbone para modelos de visión más complejos (detección, segmentación, embeddings visuales).
+- Inferencia acelerada en NPU de chipsets Qualcomm (Snapdragon 8 Gen 1/3, 8 Elite, X Elite, X2 Elite, Dragonwing IQ-8275/IQ-9075/IQ-X7181/Q-8750, QCS8450, QCS8550).
+- Ejecución en formatos ONNX, QNN_DLC y TFLite, con variantes float y w8a8.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No dispone de modo thinking, visión generativa, audio ni generación de texto.
 
 ## Casos de uso
 
-- Clasificación de imágenes en tiempo real en dispositivos móviles: con latencias de 0,7 a 1,2 ms en NPU de Snapdragon 8 Elite y 8 Gen 3, el modelo puede procesar flujos de vídeo a decenas de FPS sin salir del dispositivo.
-- Backbone en sistemas de visión embebida para automoción: los perfiles sobre SA8650P, SA8255P y SA8295P (3,2 ms) permiten integrar el extractor de características en pipelines de asistencia a la conducción con requisitos estrictos de latencia.
-- Preprocesado y filtrado en cámaras inteligentes: clasificación previa de fotogramas para descartar escenas irrelevantes antes de invocar modelos más costosos, reduciendo el consumo energético del sistema.
-- Aplicaciones de realidad aumentada en gafas y visores con Snapdragon X2 Elite o X Elite: la inferencia en 0,9 a 2,2 ms hace viable la clasificación por fotograma dentro del bucle de renderizado.
-- Etiquetado automático de datasets de imágenes: uso como clasificador rápido para preanotar grandes volúmenes de imágenes antes de la revisión humana, aprovechando su bajo coste computacional.
-- Prototipado de productos IoT con Qualcomm Dragonwing IQ-8275 o IQ-9075: los artefactos precompilados permiten desplegar un clasificador funcional en 2,7 a 2,9 ms sin necesidad de reentrenar ni reexportar.
-- Fine-tuning como backbone para dominios específicos (médico, industrial, retail): al estar disponible en PyTorch, se puede adaptar con cabezas personalizadas y reexportar con Qualcomm AI Hub Models.
+- Clasificación de imágenes en tiempo real en dispositivos móviles: con latencias de 0,74–3,18 ms por inferencia en NPU, es adecuado para etiquetado instantáneo en apps Android (cámara, galería, accesibilidad).
+- Preprocesado en pipelines de visión embebidos: actuar como backbone para extraer características que alimenten etapas posteriores (detección de objetos, segmentación, OCR) en dispositivos con recursos limitados.
+- Moderación de contenido en el edge: clasificar imágenes localmente antes de enviarlas a un servidor, reduciendo ancho de banda y mejorando la privacidad.
+- Automatización industrial con Dragonwing/QCS: inspección visual de productos en cámaras conectadas a módulos Qualcomm, aprovechando la NPU para clasificación en línea de producción.
+- Filtrado y organización de fotos en el dispositivo: agrupar imágenes por categoría ImageNet sin conexión a la nube.
+- Prototipado rápido con Qualcomm AI Hub: usar los artefactos pre-exportados para validar latencia y memoria en un chipset objetivo antes de invertir en un modelo propio.
+- Investigación en eficiencia de modelos: servir como baseline de 15,3 M de parámetros para comparar técnicas de cuantización w8a8 frente a float en hardware Qualcomm.
 
 ## Benchmarks y rendimiento
 
-La model card no publica métricas de precisión (top-1/top-5) sobre ImageNet. Sí incluye una tabla extensa de latencia de inferencia por runtime y chipset, de la que se resume una selección:
+No se han publicado resultados de benchmarks de precisión (top-1/top-5 en ImageNet) en la información disponible. La model card sí incluye métricas de latencia y memoria por chipset:
 
-| Chipset | Runtime | Precisión | Latencia (ms) | Memoria pico (MB) | Unidad |
+| Runtime | Precision | Chipset | Inferencia (ms) | Memoria pico (MB) | Unidad |
 |---|---|---|---|---|---|
-| Snapdragon 8 Elite Extreme Gen 6 | ONNX | float | 0,728 | 1 - 79 | NPU |
-| Snapdragon 8 Elite Gen 6 | ONNX | float | 0,862 | 1 - 79 | NPU |
-| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | float | 0,836 | 0 - 83 | NPU |
-| Snapdragon 8 Elite For Galaxy | ONNX | float | 0,988 | 0 - 80 | NPU |
-| Snapdragon X2 Elite | ONNX | float | 0,885 | 2 - 2 | NPU |
-| Snapdragon X Elite | ONNX | float | 1,711 | 39 - 39 | NPU |
-| Snapdragon 8 Gen 3 | ONNX | float | 1,221 | 0 - 130 | NPU |
-| Snapdragon 8 Gen 1 | ONNX | float | 2,574 | 0 - 123 | NPU |
-| Dragonwing IQ-8275 | ONNX | float | 2,845 | 0 - 5 | NPU |
-| Dragonwing IQ-9075 | ONNX | float | 2,658 | 1 - 5 | NPU |
-| SA8650P | QNN_DLC | float | 3,202 | 1 - 78 | NPU |
-| SA8295P | QNN_DLC | float | 3,217 | 0 - 71 | NPU |
+| ONNX | float | Snapdragon 8 Elite Extreme Gen 6 | 0,737 | 1–78 | NPU |
+| ONNX | float | Snapdragon 8 Elite Gen 5 for Galaxy | 0,843 | 0–81 | NPU |
+| ONNX | float | Snapdragon 8 Elite Gen 6 | 0,870 | 1–78 | NPU |
+| ONNX | float | Snapdragon X2 Elite | 0,886 | 2–2 | NPU |
+| ONNX | float | Snapdragon 8 Elite for Galaxy | 0,986 | 0–77 | NPU |
+| ONNX | float | Snapdragon 8 Gen 3 | 1,221 | 0–130 | NPU |
+| ONNX | float | Snapdragon X Elite | 1,751 | 39–39 | NPU |
+| ONNX | float | Snapdragon 8 Gen 1 | 2,561 | 0–122 | NPU |
+| QNN_DLC | float | Snapdragon 8 Elite Gen 5 for Galaxy | 0,879 | 0–80 | NPU |
+| QNN_DLC | float | Snapdragon 8 Gen 3 | 1,408 | 0–129 | NPU |
+| QNN_DLC | float | Snapdragon 8 Gen 1 | 3,175 | 0–123 | NPU |
 
-No se han publicado resultados de benchmarks de precisión (MMLU, HumanEval, GSM8K u otros) en la información disponible, por tratarse de un modelo de clasificación de imágenes y no de un modelo de lenguaje.
+La model card no incluye métricas de precisión top-1/top-5 para este checkpoint concreto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido convencional; el modelo ocupa 58,3 MB en float y 15,4 MB en w8a8, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas para inferencia en PyTorch: cualquier GPU con al menos 1 GB de memoria, incluidas RTX 3060, RTX 4090, A100 y H100; el cuello de botella no es la memoria sino el throughput.
-- Cabe en GPU consumer: sí, en cualquier GPU moderna, e incluso en CPU para inferencia por lotes pequeños.
-- Despliegue: Qualcomm AI Hub Models (exportación y compilación), QAIRT 2.51, ONNX Runtime 1.30.0, TFLite, y PyTorch nativo para fine-tuning.
-- Latencia en NPU Qualcomm: 0,728 a 3,217 ms según chipset y runtime, con memoria pico entre 1 y 130 MB.
-- Throughput: no disponible de forma agregada; la model card solo reporta latencia por inferencia individual.
+- VRAM estimada: no aplica en el sentido de GPU de escritorio; el modelo está pensado para NPU integrada en SoC. El tamaño de pesos es de 58,3 MB (float) y 15,4 MB (w8a8), por lo que cabe holgadamente en memoria de dispositivo móvil.
+- GPU recomendadas: no aplica; el objetivo son NPU Qualcomm (Snapdragon 8 Gen 1/3, 8 Elite, X Elite, X2 Elite, Dragonwing IQ-8275/IQ-9075/IQ-X7181/Q-8750, QCS8450, QCS8550).
+- Cabe en cualquier dispositivo con NPU Qualcomm compatible; no requiere GPU de escritorio.
+- Opciones de despliegue: ONNX Runtime 1.30.0, QAIRT 2.51 (QNN_DLC), TFLite; exportación personalizada mediante la librería `qai-hub-models` v0.68.0.
+- Latencia: 0,737–3,175 ms por inferencia según chipset y runtime (datos de la model card).
+- Memoria pico: rangos de 0–130 MB según chipset y runtime.
+- Throughput: no disponible de forma explícita; a partir de la latencia se puede estimar del orden de cientos a más de mil inferencias por segundo en los chipsets más rápidos, aunque el dato no está publicado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Entrada | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RegNet (qualcomm/RegNet) | 15,3 M | 224x224 | no aplica | BSD-3-Clause | Hugging Face, artefactos ONNX/QNN_DLC/TFLITE |
-| MobileNetV3 | no disponible en la información | 224x224 | no aplica | no disponible | torchvision, TF Lite |
-| EfficientNet-B0 | no disponible en la información | 224x224 | no aplica | no disponible | torchvision, TF Lite |
-| ResNet-50 | no disponible en la información | 224x224 | no aplica | no disponible | torchvision, ONNX |
+No se dispone de datos de benchmarks de precisión para comparar directamente con alternativas. A modo cualitativo, se puede contrastar con otras CNN ligeras habituales en el edge:
 
-La información proporcionada no incluye datos de precisión ni latencia de los modelos alternativos, por lo que la comparación cuantitativa no está disponible. La ventaja diferencial de este paquete frente a los backbones genéricos es la disponibilidad de artefactos precompilados y perfilados para NPU Qualcomm.
+| Modelo | Parametros | Entrada | Licencia | Enfoque |
+|---|---|---|---|---|
+| RegNet (este repo) | 15,3 M | 224x224 | BSD-3-Clause | NPU Qualcomm, artefactos ONNX/QNN_DLC/TFLite |
+| MobileNetV3 | ~5,4 M (large) | 224x224 | Apache-2.0 (torchvision) | CNN ligera para móvil |
+| EfficientNet-B0 | ~5,3 M | 224x224 | Apache-2.0 (torchvision) | CNN con scaling compuesto |
+| ResNet-50 | ~25,6 M | 224x224 | BSD-3-Clause (torchvision) | CNN clásica de referencia |
+
+La comparación de precisión top-1 no está disponible en la información proporcionada; los datos de parámetros de los modelos alternativos son orientativos y no proceden de la model card.
 
 ## Limitaciones y advertencias
 
-- Modelo puramente discriminativo: no genera texto, no razona, no soporta tool calling ni agentes; cualquier uso en esos contextos es un error de categoría.
-- Entrenado exclusivamente sobre ImageNet: las 1000 clases son las de dicho dataset y el rendimiento en dominios fuera de distribución puede degradarse sin fine-tuning.
-- No se publican métricas de precisión (top-1/top-5) en la model card, lo que impide evaluar su calidad frente a alternativas sin ejecutar pruebas propias.
-- Riesgo de sesgo heredado de ImageNet: desequilibrios demográficos y geográficos del dataset original pueden reflejarse en las predicciones.
-- La cuantización w8a8 reduce el tamaño a 15,4 MB, pero puede introducir pérdida de precisión no documentada; se recomienda validar en el dominio objetivo.
-- Los artefactos QNN_DLC y TFLITE están atados a versiones específicas del SDK (QAIRT 2.51); cambios de versión pueden requerir recompilación.
-- El repositorio ocupa 6,3 GB por incluir múltiples artefactos y variantes; no es un único fichero de pesos.
-- Licencia BSD-3-Clause: permite uso comercial, pero exige conservar el aviso de copyright y la cláusula de no endorsement.
+- Modelo de clasificación de imágenes: no procesa texto, no mantiene contexto conversacional y no soporta instrucciones en lenguaje natural.
+- Solo reconoce las 1000 clases de ImageNet; cualquier categoría fuera de ese conjunto se mapeará a la clase más cercana, con riesgo de error.
+- No se han publicado métricas de precisión (top-1/top-5) para este checkpoint en la información disponible, por lo que no se puede verificar su calidad frente al original de torchvision.
+- Posibles sesgos heredados del dataset ImageNet (representación desigual de clases, sesgos culturales y geográficos).
+- Riesgo de alucinación en el sentido de clasificaciones erróneas con alta confianza en imágenes fuera de distribución.
+- La licencia BSD-3-Clause permite uso comercial con atribución; conviene revisar los términos de los artefactos pre-exportados y de QAIRT/ONNX Runtime.
+- Los artefactos están optimizados para chipsets Qualcomm; el rendimiento en otras NPU o GPU no está garantizado ni documentado.
+- La model card está truncada en la información proporcionada; pueden existir chipsets y configuraciones adicionales no recogidos aquí.
+- No se documentan limitaciones específicas de idioma porque el modelo no procesa lenguaje.
 
 ## Enlaces
 
-- [Hugging Face: qualcomm/RegNet](https://huggingface.co/qualcomm/RegNet)
-- [Paper: Designing Network Design Spaces (arXiv:2003.13678)](https://arxiv.org/abs/2003.13678)
-- [Implementación de referencia en torchvision](https://github.com/pytorch/vision/blob/main/torchvision/models/regnet.py)
-- [Qualcomm AI Hub Models (GitHub)](https://github.com/qualcomm/ai-hub-models/blob/v0.67.0/src/qai_hub_models/models/regnet)
-- [RegNet en Qualcomm AI Hub](https://aihub.qualcomm.com/models/regnet)
-- [Qualcomm AI Hub Workbench](https://workbench.aihub.qualcomm.com)
-- [Qualcomm (sitio corporativo)](https://www.qualcomm.com/)
-- [Qualcomm en Wikipedia](https://en.wikipedia.org/wiki/Qualcomm)
-- [Qualcomm Investor Relations](https://investor.qualcomm.com/overview/default.aspx)
+- Hugging Face: https://huggingface.co/qualcomm/RegNet
+- Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/regnet
+- Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
+- Repositorio ai-hub-models (RegNet): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/regnet
+- Implementación de referencia en torchvision: https://github.com/pytorch/vision/blob/main/torchvision/models/regnet.py
+- Paper original (arXiv:2003.13678): https://arxiv.org/abs/2003.13678
+- Qualcomm (sitio corporativo): https://www.qualcomm.com/

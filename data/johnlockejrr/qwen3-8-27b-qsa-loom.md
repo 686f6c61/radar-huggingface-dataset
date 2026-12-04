@@ -2,99 +2,101 @@
 
 ## Resumen
 
-Qwen3.8-27B-QSA-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado por johnlockejrr para ejecutar el checkpoint GGUF `Qwen3.8-27B-QSA-Unsloth-UD-Q6_K.gguf` sobre GPUs AMD mediante el runtime Loom. No es un modelo entrenado desde cero, sino un port que traduce los pesos GGUF originales a programas Loom, manteniendo la arquitectura Qwen3.8-27B-QSA con atención dispersa QSA (quality-sensitive attention) y decodificación especulativa MTP integrada en el propio GGUF.
+Qwen3.8-27B-QSA-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) para el checkpoint GGUF sin modificar `Qwen3.8-27B-QSA-GGUF`, en su cuantización Unsloth Dynamic Q6_K. Lo publica el usuario johnlockejrr y está pensado específicamente para ejecutarse sobre GPUs integradas AMD Radeon 8060S del sistema Ryzen AI Max+ 395, conocido como Strix Halo. No es un modelo nuevo: es un artefacto de empaquetado y optimización de inferencia sobre un modelo de la familia Qwen3.8 de 27.000 millones de parámetros.
 
-El modelo base es un transformer multimodal de 27 mil millones de parámetros (según la nomenclatura del checkpoint) con ventana de contexto nativa de 262.144 tokens, capacidad de entrada de imagen mediante un proyector separado (`mmproj-Qwen3.8-27B-QSA-F16.gguf`) y modo de razonamiento activado por defecto con niveles de esfuerzo configurables (low, medium, high, xhigh). La licencia declarada es MIT.
+El paquete incluye soporte de decodificación especulativa mediante MTP (multi-token prediction) con profundidad 3, atención dispersa opcional sobre 16 capas QSA, entrada de imágenes a través de un proyector multimodal y una API compatible con OpenAI. Su relevancia radica en que demuestra la viabilidad de servir un modelo denso de 27B con contexto nativo de 262.144 tokens en hardware de consumo AMD, con un rendimiento medido de aproximadamente 20,6 tokens por segundo en decodificación y 579,5 tokens por segundo en prefill de documentos de 8k.
 
-Su relevancia radica en el ecosistema objetivo: el paquete está optimizado para el APU AMD Ryzen AI Max+ 395 «Strix Halo» (gfx1151), donde el autor reporta aproximadamente 20 tok/s de decodificación, 32 tok/s agregados con 4 peticiones concurrentes y 313 tok/s de prefill con cuantización UD-Q6_K y thinking desactivado. Es, por tanto, una pieza de infraestructura para servir modelos grandes en hardware AMD consumer/edge más que una propuesta de modelo novedosa.
+La licencia es MIT tanto para el paquete como, según la model card, para los pesos subyacentes. El modelo se distribuye exclusivamente en formato GGUF y requiere la herramienta `loom-serve` del ecosistema Loom para su ejecución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atención dispersa QSA (quality-sensitive attention): indexadores F32 en capas 3…63, score/select con presupuesto 512 y atención dispersa sobre KV denso; decodificación especulativa MTP (depth 3) integrada en el GGUF |
-| Parametros totales | 27B (según nomenclatura del checkpoint; no se detalla desglose en la información disponible) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens por petición (nativo y máximo servido en Strix Halo) |
-| Tipos de cuantizacion | UD-Q6_K (checkpoint empaquetado); proyector de visión en F16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso con 16 capas QSA (atención dispersa opcional) y MTP para decodificación especulativa |
+| Parametros totales | 27.000 millones (27B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 tokens por petición |
+| Tipos de cuantizacion | UD-Q6_K (Unsloth Dynamic Q6_K); proyector multimodal en F16 |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (checkpoint `Qwen3.8-27B-QSA-Unsloth-UD-Q6_K.gguf`) empaquetado como programas Loom (`.loom`, `weights.loom`) con `model.json` |
+| Formato de pesos | GGUF (checkpoint base) empaquetado en formato Loom (`.loom` + `model.json`) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no documenta el entrenamiento del modelo base; la información disponible describe únicamente el port. El checkpoint subyacente es un Qwen3.8-27B-QSA en GGUF, presumiblemente derivado de la familia Qwen3.8 con una variante de atención QSA que sustituye la atención densa completa por un esquema de dos etapas: un indexador en precisión F32 en las capas 3 a 63 que puntúa y selecciona un subconjunto de tokens KV (presupuesto de 512) y una atención dispersa posterior sobre el KV denso. Este diseño reduce el coste de atención en contextos largos sin descartar el KV completo.
+El modelo subyacente es un transformer denso de 27.000 millones de parámetros con 16 capas que incorporan QSA, un mecanismo de atención que puede operar en modo denso (por defecto, `qsa.enable_sparse=0`) o en modo disperso (`qsa.enable_sparse=1`), este último mediante un pipeline de indexación, selección y atención dispersa. El paquete Loom añade decodificación especulativa MTP con profundidad 3, activada por defecto, y un proyector multimodal `mmproj-Qwen3.8-27B-QSA-F16.gguf` que habilita la entrada de imágenes.
 
-Sobre ese checkpoint, el autor añade decodificación especulativa MTP (multi-token prediction) con profundidad 3, activada por defecto, y un proyector multimodal F16 para entrada de imagen. El paquete Loom se genera con el flujo `loom-skills` y `hrx-loom` (versión 0.2.0 según la tarjeta, aunque el quick start indica `hrx-loom[hf]==0.3.0`), traduciendo los pesos a programas `.loom` ejecutables por `loom-serve`. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. El checkpoint base procede de `higa2515/Qwen3.8-27B-QSA-GGUF` y fue cuantizado por Unsloth en formato UD-Q6_K. La model card no documenta el proceso de alineación ni los datos de preentrenamiento.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo thinking activado por defecto y control de esfuerzo mediante `reasoning_effort` (low, medium, high, xhigh; por defecto xhigh).
-- Entrada de imagen (image-text-to-text) a través de `image_url` en formato OpenAI y el proyector `mmproj-Qwen3.8-27B-QSA-F16.gguf`.
-- Tool calling en estilo OpenAI (`tools` y `tool_calls`), con soporte de bucles multi-turno de agentes.
-- Decodificación especulativa MTP con profundidad 3, activada por defecto.
-- API compatible con OpenAI en `/v1/chat/completions`.
-- Concurrencia de 4 peticiones simultáneas.
-- Límite de salida de 4.096 tokens por petición (preset `max_tokens`).
-- Sin soporte de audio (ni entrada ni salida).
+- Generación de texto y razonamiento con modo thinking activado por defecto, desactivable mediante `chat_template_kwargs: {"enable_thinking": false}`.
+- Control de esfuerzo de razonamiento mediante el parámetro `reasoning_effort` con valores low, medium, high y xhigh (por defecto xhigh).
+- Tool calling y function calling con formato compatible con OpenAI (`tools` y `tool_calls`).
+- Entrada de imágenes mediante partes `image_url` al estilo OpenAI, con soporte image-text-to-text.
+- Decodificación especulativa MTP con profundidad 3 activada por defecto.
+- Concurrencia de hasta 4 peticiones simultáneas.
+- Límite de 4.096 tokens de salida por petición según el preset `max_tokens`.
+- API compatible con OpenAI en el endpoint `/v1/chat/completions`.
+- No soporta entrada ni salida de audio.
 
 ## Casos de uso
 
-- Asistente conversacional de contexto largo en hardware AMD: con 262.144 tokens por petición, permite cargar documentación extensa, historiales de conversación o bases de código completas en una sola ventana, algo poco habitual en despliegues sobre APU consumer.
-- Agente con tool calling en local: el soporte de `tools`/`tool_calls` y los bucles multi-turno (validados por las puertas `agent` y `agent_think_off` del benchmark) lo hacen apto para automatizar tareas que requieran invocar APIs o ejecutar acciones sobre sistemas.
-- Análisis de documentos con imagen: la combinación de entrada de imagen y contexto largo permite procesar capturas, diagramas o páginas escaneadas junto con texto de referencia en la misma petición.
-- Razonamiento con esfuerzo configurable: el parámetro `reasoning_effort` permite bajar a low o medium para tareas simples y subir a xhigh para problemas de análisis, ajustando el coste de cómputo por petición.
-- Despliegue edge en Strix Halo: con 54 GB de pool de memoria (`--memory_bytes=54000000000`) y ~20 tok/s de decodificación, es viable como servicio local de inferencia en un equipo único sin GPU dedicada.
-- Prototipado de pipelines compatibles con OpenAI: al exponer `/v1/chat/completions`, se puede integrar con SDKs y frameworks existentes sin adaptadores específicos, útil para validar flujos antes de migrar a infraestructura mayor.
-- Evaluación comparativa frente a llama.cpp: las puertas de corrección (`golden`, `compare`, `spec`, `vision`, `logits`) permiten verificar la equivalencia del port con la referencia llama.cpp sobre el mismo GGUF.
+- Asistente conversacional de contexto largo: con 262.144 tokens de ventana nativa, el modelo puede mantener conversaciones multi-turno sobre documentos extensos o historiales completos sin truncamiento, adecuado para atención al cliente con base de conocimiento adjunta.
+- Análisis de documentos técnicos con imágenes: la combinación de entrada visual y contexto largo permite procesar manuales, diagramas o capturas junto con texto de referencia en una sola petición.
+- Generación de código con tool calling: la integración con `tools` y `tool_calls` permite conectarlo a pipelines de CI/CD o a entornos de desarrollo que requieran invocación de funciones externas, ejecución de tests o consulta de repositorios.
+- Razonamiento multi-paso con esfuerzo configurable: el parámetro `reasoning_effort` permite ajustar el coste computacional según la tarea, usando xhigh para problemas matemáticos o de planificación y low para respuestas rápidas.
+- Despliegue en estaciones de trabajo con GPU integrada AMD: el paquete está optimizado para Strix Halo, lo que permite servir un modelo de 27B en un equipo sin GPU dedicada, útil para prototipado y desarrollo local.
+- Procesamiento por lotes con concurrencia moderada: los 4 flujos concurrentes con 37,6 tokens por segundo agregados permiten servir varias peticiones simultáneas en entornos de baja carga, como herramientas internas o demos.
+- Evaluación comparativa de motores de inferencia: al incluir métricas frente a llama.cpp ROCm, sirve como referencia para equipos que evalúen Loom frente a otras alternativas en hardware AMD.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Strix Halo (gfx1151) | Notas |
-|---|---|---|
-| Decodificacion | ~20 tok/s | Thinking off, UD-Q6_K, `completion_spin_ns=4294967295` |
-| Throughput agregado (4 peticiones) | ~32 tok/s | Concurrencia 4 |
-| Prefill | ~313 tok/s | Thinking off |
-| Comparativa vs llama.cpp | no disponible | El autor indica que los resultados de este paquete aun no se han re-medido |
+Los datos publicados corresponden exclusivamente a métricas de inferencia medidas en un Ryzen AI Max+ 395 con Radeon 8060S, Pop!_OS 24.04, con hrx-loom 0.3.0. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
-Las puertas de corrección de loom-benchmark (`kernel_tests`, `golden`, `compare`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran en la tarjeta como «not yet re-measured» en Strix Halo, por lo que no hay evidencia registrada de su cumplimiento en esta versión.
+| Metrica | Loom | llama.cpp ROCm | Notas |
+|---|---|---|---|
+| Decodificación tok/s, prompt corto | 20,6 | No medido | MTP profundidad 3 en Loom |
+| Decodificación tok/s, contexto 2k | No medido | No medido | — |
+| Decodificación tok/s, contexto 32k | No medido | No medido | — |
+| Prefill tok/s, documento 1k | No medido | No medido | — |
+| Prefill tok/s, documento 2k | No medido | No medido | — |
+| Prefill tok/s, documento 8k | 579,5 | No medido | — |
+| Prefill tok/s, documento 16k | No medido | No medido | — |
+| Prefill tok/s, documento 32k | No medido | No medido | — |
+| 4 flujos, decodificación agregada tok/s | 37,6 | No medido | Sin drafting en ambos motores |
+| Tokens draft aceptados | No medido | No aplica | — |
+
+La model card indica que el modo denso por defecto (`qsa.enable_sparse=0`) iguala o supera la línea base densa, con aproximadamente 20,3 tok/s en decodificación, 37,6 tok/s agregados con 4 flujos y 580 tok/s en prefill. La comparación con llama.cpp no registra los argumentos del servidor ROCm ni los valores del backend, por lo que la comparativa es incompleta.
 
 ## Requisitos de hardware
 
-- VRAM/pool de memoria: el preset del paquete reserva 54.000.000.000 bytes (~54 GB) con `--pool_backing=fixed`; es el mínimo indicado para servir los 262.144 tokens de contexto en Strix Halo.
-- GPU objetivo: AMD Ryzen AI Max+ 395 «Strix Halo» (gfx1151). El paquete se distribuye para el runtime Loom sobre AMD; no se documenta soporte para otras GPU en la información disponible.
-- GPU consumer: no se confirma compatibilidad con GPUs NVIDIA consumer (RTX 4090, etc.); el paquete está orientado a AMD vía Loom y no se mencionan rutas alternativas.
-- Despliegue: `loom-serve` con `--device='amdgpu://?completion_spin_ns=4294967295'`, `--listen`, `--memory_bytes` y `--workers=8`. Instalación mediante `pipx install "hrx-loom[hf]==0.3.0"` y descarga con `loom-fetch`.
-- Latencia y throughput: ~20 tok/s de decodificación, ~313 tok/s de prefill y ~32 tok/s agregados con 4 peticiones concurrentes en Strix Halo con thinking desactivado.
-- Concurrencia máxima soportada por el preset: 4 peticiones simultáneas.
+- VRAM estimada: el preset del paquete reserva un pool de memoria de 54.000.000.000 bytes (54 GB) mediante `--memory_bytes=54000000000` y `--pool_backing=fixed`, que compromete la memoria por adelantado.
+- GPU recomendada: AMD Ryzen AI Max+ 395 con Radeon 8060S (Strix Halo), el único hardware con mediciones publicadas. No se documenta compatibilidad con otras GPUs.
+- No cabe en GPUs de consumo convencionales con 8-24 GB de VRAM dado el tamaño del pool reservado; está diseñado para memoria unificada de sistemas APU de gama alta.
+- Despliegue mediante `loom-serve` del paquete `hrx-loom[hf]==0.3.0`, instalable con pipx. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI en el paquete; llama.cpp solo aparece como referencia comparativa.
+- Latencias y throughput medidos: 20,6 tok/s en decodificación de prompt corto, 579,5 tok/s en prefill de 8k y 37,6 tok/s agregados con 4 flujos concurrentes.
+- El ajuste `completion_spin_ns=4294967295` activa la espera activa de finalizaciones de GPU, consumiendo CPU mientras hay trabajo en vuelo; las mediciones usan esta configuración.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen3.8-27B-QSA-loom (este) | 27B | 262.144 | Loom (AMD) | MIT | Port optimizado para Strix Halo con MTP depth 3 y vision |
-| johnlockejrr/Qwen3.8-27B-QSA-GGUF (base) | 27B | 262.144 | GGUF | MIT | Checkpoint original; sin empaquetado Loom |
-| higa2515/Qwen3.8-27B-QSA-GGUF | 27B | no disponible | GGUF | no disponible | Port QSA de referencia citado por el autor |
-
-No se dispone en la información proporcionada de datos de rendimiento comparables entre estos modelos ni de alternativas de otros fabricantes con los que contrastar.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El único punto de comparación documentado es el motor llama.cpp ROCm ejecutando el mismo checkpoint GGUF en el mismo hardware, cuyos valores no se registran en la tabla de rendimiento. No se han publicado datos que permitan comparar este paquete con otras alternativas de la misma categoría en parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- El paquete no incluye evidencia de las puertas de corrección en Strix Halo: todas figuran como «not yet re-measured», por lo que la equivalencia con llama.cpp no está verificada en esta versión.
-- El rendimiento reportado (~20 tok/s) se midió con thinking desactivado y con `completion_spin_ns=4294967295`, que consume CPU mientras hay trabajo en GPU; con thinking activo o mayor concurrencia el throughput será inferior.
-- El límite de salida por petición es de 4.096 tokens, lo que puede ser insuficiente para tareas de generación larga.
-- La concurrencia está limitada a 4 peticiones simultáneas por el preset.
-- No hay información sobre idiomas soportados, sesgos, tasa de alucinación ni evaluación de calidad del modelo base.
-- El soporte de hardware se limita a lo documentado para AMD Strix Halo vía Loom; no se confirma funcionamiento en otras GPU.
-- Existe una discrepancia de versiones en la propia tarjeta: `hrx-loom 0.2.0` en la sección de versiones frente a `hrx-loom[hf]==0.3.0` en el quick start.
-- La licencia MIT aplica al paquete; conviene verificar la licencia del checkpoint base y del proyector antes de uso comercial en producción.
-- El modelo no soporta audio ni se documentan modos de sampling deterministas más allá de las puertas de benchmark.
+- La model card no documenta sesgos conocidos, comportamiento multilingüe ni evaluación de alucinación; los idiomas soportados figuran como no disponibles.
+- El paquete está atado al ecosistema Loom (`hrx-loom`, `loom-serve`) y al hardware Strix Halo; no se documenta funcionamiento en otras GPUs ni motores de inferencia.
+- La comparativa con llama.cpp carece de valores del backend ROCm y de los argumentos del servidor, y se basa en una única sesión con 4 muestras por métrica, lo que limita la solidez estadística.
+- El modo de atención dispersa (`qsa.enable_sparse=1`) está marcado como opt-in y con las fases de pool y publish aún condicionadas, por lo que no debe considerarse estable para producción.
+- El límite de salida por defecto es de 4.096 tokens, inferior al contexto de entrada; las tareas que requieran respuestas más largas necesitan ajustar el preset.
+- La concurrencia máxima documentada es de 4 peticiones; cargas superiores no están evaluadas.
+- Aunque la licencia es MIT, el uso comercial del checkpoint subyacente depende de los términos del modelo original de la familia Qwen3.8, que no se detallan en la información disponible.
+- El campo `inference: false` en los metadatos de Hugging Face indica que el modelo no es servible directamente desde la plataforma.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/johnlockejrr/Qwen3.8-27B-QSA-loom
-- Checkpoint GGUF base: https://huggingface.co/johnlockejrr/Qwen3.8-27B-QSA-GGUF
-- Port QSA de referencia: https://huggingface.co/higa2515/Qwen3.8-27B-QSA-GGUF
-- Runtime Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
-- Flujo loom-skills: https://github.com/loom-fun/loom-skills
-- Ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- [Paquete en Hugging Face](https://huggingface.co/johnlockejrr/Qwen3.8-27B-QSA-loom)
+- [Checkpoint GGUF base](https://huggingface.co/johnlockejrr/Qwen3.8-27B-QSA-GGUF)
+- [Checkpoint GGUF upstream](https://huggingface.co/higa2515/Qwen3.8-27B-QSA-GGUF)
+- [Repositorio ROCm/hrx-system](https://github.com/ROCm/hrx-system)
+- [Workflow loom-skills](https://github.com/loom-fun/loom-skills)
+- [Sitio del ecosistema Loom](https://loom-fun.github.io/loom-dev/)

@@ -45,14 +45,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Virgule - Patère en chêne massif - Maisons du Monde",
-      "url": "https://www.maisonsdumonde.com/FR/fr/p/virgule-patere-en-chene-massif-M25156527.htm?msockid=2af46d46a6b66d9831397558a7836c1f",
-      "snippet": "La patère Virgule en chêne massif français allie design minimaliste et fonctionnalité. Son profil courbé, élégant et discret, lui permet …"
-    },
-    {
-      "title": "Étagères murales en bois massif – gllu",
-      "url": "https://gllu.fr/collections/etageres-murales",
-      "snippet": "Découvrez nos étagères murales en bois massif : Super-poses, Méga-poses et Firmin. Des étagères design, faciles à installer, …"
+      "title": "如何将整个wikipedia导出成一个纯文本文件?",
+      "url": "https://www.zhihu.com/question/21425170",
+      "snippet": "jwpl - Java-based Wikipedia Library -- An application programming interface for Wikipedia ，提供了API，可以直接由给定的词条名导 …Read more"
     }
   ]
 }

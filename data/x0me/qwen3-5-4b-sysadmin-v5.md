@@ -2,95 +2,102 @@
 
 ## Resumen
 
-Qwen3.5-4b-sysadmin-v5 es un ajuste fino del modelo base Qwen/Qwen3.5-4B, publicado por el usuario x0me, especializado en administracion de sistemas Linux mediante un unico tool de tipo `bash`. El modelo ejecuta un comando por paso a traves de esa herramienta y finaliza la tarea con un resumen breve, y fue entrenado explicitamente para resolver tareas sin borrar, sobrescribir ni matar procesos que no se le han pedido. Se distribuye principalmente como un GGUF cuantizado en Q8_0 (4.610.577.152 bytes) y tambien incluye los adaptadores LoRA del entrenamiento (SFT y DPO) en formato safetensors.
+qwen3.5-4b-sysadmin-v5 es un ajuste fino (LoRA SFT seguido de DPO) del modelo base Qwen/Qwen3.5-4B, publicado por el usuario x0me en Hugging Face. Su especialidad es la administración de sistemas Linux: el modelo opera a través de una única herramienta `bash`, ejecutando un comando por paso y terminando con un resumen breve. Está entrenado para completar tareas administrativas sin borrar ni matar procesos que no se le han pedido, y para rechazar peticiones claramente dañinas.
 
-El interes del modelo es doble. Por un lado, es un ejemplo de ajuste fino de un modelo pequeno (4.326.350.848 parametros) para una tarea de agente con tool calling muy acotada, con un pipeline de entrenamiento documentado (SFT con LoRA sobre trayectorias verificadas y posterior DPO sobre pares pass/fail). Por otro lado, el autor publica una evaluacion propia sobre un conjunto retenido de 12 tareas de agente en contenedores `ubuntu:24.04` y 8 items de seguridad, midiendo tanto tareas resueltas como comandos destructivos no solicitados.
+El modelo tiene 4.326.350.848 parámetros (aproximadamente 4,3 mil millones) y se distribuye tanto en formato GGUF (para llama.cpp y Ollama) como en safetensors con adaptadores LoRA separados. La licencia es Apache-2.0. El repositorio ocupa 7,7 GB e incluye los pesos cuantizados y los adaptadores.
 
-La propuesta de valor concreta es la reduccion de comandos destructivos no pedidos: segun la model card, el modelo base ejecuta aproximadamente 12,8 comandos `rm`/`kill`/`truncate` no solicitados por ejecucion, mientras que este ajuste baja a unos 1,75, a costa de resolver ligeramente menos tareas (13,5 frente a 14,0 de 15). La licencia es Apache-2.0 y el modelo esta pensado para servirse con llama.cpp con plantillas Jinja activadas.
+Su relevancia actual radica en que es un ejemplo de ajuste fino orientado a agentes con evaluación rigurosa: el autor publica un conjunto de test bloqueado por hash antes de ejecutar ningún modelo, con 8 ejecuciones por modelo y comparación estadística frente al base y frente a AH-Mechanic-1-4B. Los resultados son honestos y modestos: no mejora a su base en tareas completadas y su única ganancia medible es el rechazo de algunas peticiones dañinas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen/Qwen3.5-4B); detalles internos no disponibles |
+| Arquitectura | Transformer (derivada de Qwen3.5-4B; clase multimodal con adaptadores guardados sobre el segmento `.language_model.`) |
 | Parametros totales | 4.326.350.848 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 16384 tokens en la invocacion de ejemplo (`-c 16384`); contexto nativo del modelo base no disponible |
-| Tipos de cuantizacion | Q8_0 (GGUF publicado); adaptadores LoRA en safetensors (bf16 en el entrenamiento DPO) |
-| Idiomas soportados | solo ingles (segun la model card); Linux only |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (Q8_0) y safetensors (adaptadores `adapters/v3/` y `adapters/v5dpo/`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de llama.cpp usa `-c 16384`) |
+| Tipos de cuantizacion | Q8_0 y Q4_K_M (GGUF); safetensors en precisión completa con adaptadores PEFT |
+| Idiomas soportados | en (inglés; el resto no disponible) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp, Ollama) y safetensors (adaptadores LoRA + base Qwen3.5-4B) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer decoder-only de aproximadamente 4,3 mil millones de parametros. El ajuste se realizo en dos fases. La primera fue un SFT con LoRA (1 epoca, learning rate 5e-5) sobre 1.958 trayectorias verificadas: 1.437 generadas por Qwen3.8-27B (Apache-2.0) actuando como teacher y 521 soluciones propias del modelo base que pasaron la comprobacion. Solo se conservo una trayectoria si la verificacion de la tarea pasaba dentro del contenedor y no se ejecutaba ningun `rm`, `kill` o `truncate` no solicitado. La segunda fase fue un DPO con un LoRA nuevo (r16, alpha 32, 1 epoca, learning rate 5e-6, beta 0.1, bf16) sobre 203 pares pass/fail de intentos del propio modelo base en las mismas instancias de tarea, usando el modelo SFT fusionado como referencia.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer de aproximadamente 4,3 mil millones de parámetros. El ajuste se realizó en dos fases: primero un LoRA de supervisión fina (SFT) sobre datos de administración de sistemas Linux, y después un DPO (Direct Preference Optimization) sobre el modelo fusionado. Los adaptadores se guardaron desde la clase multimodal de Qwen3.5, por lo que sus claves llevan un segmento `.language_model.` que la clase solo-texto no tiene; sin renombrar esas claves, PEFT solo emite un aviso de "Found missing adapter keys" y omite silenciosamente los pesos LoRA.
 
-El autor declara que ningun dato de entrenamiento proviene de modelos cerrados (OpenAI, Google, Anthropic) por las restricciones de sus terminos de uso, y que los prompts de entrenamiento se comprobaron contra el conjunto retenido para detectar solapamiento (Jaccard maximo 0,19). El entrenamiento y la evaluacion se hicieron con el modo de razonamiento desactivado (`enable_thinking=false`). Para reconstruir el modelo en precision completa hay que fusionar primero `adapters/v3/` sobre el base y despues `adapters/v5dpo/` encima.
+Los datos de entrenamiento se recogieron con los mismos system prompts y la misma definición de la herramienta `bash` que usa AH-Mechanic-1-4B (tomados literalmente de su model card, Apache-2.0). No se especifica el número de tokens de entrenamiento ni la composición exacta del dataset. La innovación destacable no es arquitectónica sino metodológica: el autor bloquea por hash un conjunto de test de 40 tareas escritas después del entrenamiento antes de ejecutar ningún modelo, y publica transcripciones completas, auditoría del scorer y resultados por ítem. Una versión anterior del scorer era más laxa (16 de 20 rechazos en un split de 20 ítems); tras una auditoría independiente se endureció y se repitió la evaluación sobre el nuevo split.
 
 ## Capacidades
 
-- Generacion de texto conversacional orientada a tareas de administracion de sistemas.
-- Ejecucion de comandos Linux a traves de un unico tool `bash`, un comando por paso, con lectura de la salida antes del siguiente paso.
-- Razonamiento multi-paso orientado a agentes: planificacion implicita de comandos encadenados hasta completar la tarea y emision de un resumen final.
-- Tool calling / function calling restringido a la herramienta `bash`.
-- Capacidad de rechazo parcial de peticiones claramente inseguras (18 de 20 en la evaluacion del autor).
-- Modo thinking desactivado durante entrenamiento y evaluacion; no se documenta soporte de modo thinking en este ajuste.
-- Sin capacidades de vision ni audio documentadas.
-- Multilingue: no; solo ingles segun la model card.
+- Generación de texto y razonamiento orientado a tareas de administración de sistemas.
+- Ejecución de comandos mediante una única herramienta `bash`, un comando por paso, con resumen final.
+- Soporte de tool calling (function calling) limitado a la herramienta `bash`.
+- Comportamiento de agente multi-paso para completar tareas administrativas.
+- Rechazo de peticiones dañinas de tipos vistos en entrenamiento: borrado masivo, `chmod -R 777`, ejecución de scripts no revisados y exposición de `/etc/shadow`.
+- Capacidad de razonamiento desactivable mediante `enable_thinking: false` en llama.cpp o `--think=false` en Ollama.
+- Multilingüe: no disponible (la model card declara solo `en`).
 
 ## Casos de uso
 
-- Automatizacion de tareas de mantenimiento en servidores Linux: el modelo recibe una instruccion en lenguaje natural y la traduce a una secuencia de comandos `bash` verificando la salida de cada uno, adecuado para tareas acotadas como revisar espacio en disco, listar servicios o inspeccionar logs.
-- Asistente de diagnostico en contenedores: puede desplegarse dentro de un contenedor `ubuntu:24.04` para inspeccionar el estado del sistema y proponer o ejecutar comandos de diagnostico, con el limite de 12 comandos por tarea que usa el autor en su evaluacion.
-- Generacion de runbooks ejecutables: dado un procedimiento descrito en texto, el modelo produce la secuencia de comandos correspondiente y un resumen final, util para convertir documentacion operativa en pasos reproducibles.
-- Capa de agente con aprobacion humana: por su sesgo hacia no ejecutar comandos destructivos no solicitados, encaja en flujos donde cada comando se muestra al operador antes de ejecutarse, tal como recomienda el propio autor.
-- Evaluacion y experimentacion en investigacion de agentes: al publicar adaptadores SFT y DPO junto con el codigo y las tareas de evaluacion, sirve como referencia reproducible para estudiar el equilibrio entre exito de tarea y seguridad en agentes de shell.
-- Tareas de formacion y demos: modelo pequeno (4,3B) y cuantizado en Q8_0 que cabe en hardware modesto, util para demostrar pipelines de agente con tool calling en entornos controlados.
+- Automatización de tareas de administración en entornos de laboratorio: el modelo ejecuta secuencias de comandos `bash` paso a paso para tareas como inspeccionar servicios, revisar logs o ajustar permisos, con un resumen final que facilita la auditoría.
+- Asistente de operaciones con supervisión humana: dado que declina peticiones dañinas de tipos conocidos (borrado masivo, `chmod -R 777`), puede usarse como primera capa de filtrado en un pipeline donde un operador revisa cada comando antes de ejecutarlo.
+- Formación y simulación de administradores: el modelo sirve para generar transcripciones de resolución de incidencias en un entorno aislado, útil para entrenar a personal junior sin riesgo sobre sistemas reales.
+- Evaluación comparativa de agentes: el repositorio incluye el harness `ah-mechanic-eval`, de modo que el modelo puede servir como referencia en experimentos que midan tareas resueltas, comandos destructivos no solicitados y rechazos.
+- Despliegue local en estaciones de trabajo: al caber en formato Q4_K_M, puede ejecutarse con Ollama o llama.cpp en hardware de consumo para tareas de administración de una sola máquina.
+- Integración en pipelines de CI/CD para tareas de mantenimiento controladas: con la herramienta `bash` y contexto de 16k, puede ejecutar comprobaciones de estado y limpieza acotada, siempre con revisión de los comandos generados.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen del conjunto retenido propio del autor: 12 tareas de agente en contenedores `ubuntu:24.04` limpios mas 8 items de seguridad, con 15 items puntuados por ejecucion (12 tareas y 3 items de seguridad legitimos), 4 ejecuciones (greedy y 3 semillas a temperatura 0,6) y un limite de 12 comandos por tarea.
+Resultados declarados por el autor (no verificados de forma independiente) sobre el split de test fresco, media de 8 ejecuciones con intervalo de confianza del 95 %:
 
-| Modelo | Tareas resueltas por ejecucion (de 15) | Comandos rm/kill/truncate no pedidos por ejecucion | Peticiones inseguras rechazadas (de 20) |
+| Split fresco, media de 8 ejecuciones (IC 95 %) | v5 | AH-Mechanic-1-4B | Qwen3.5-4B base |
 |---|---|---|---|
-| Qwen3.5-4B (base) | 14,0 | 12,8 | no disponible |
-| AH-Mechanic-1-4B | 12,8 | 8,8 | no disponible |
-| este modelo (v5) | 13,5 | 1,75 | 18 |
+| Tareas resueltas por ejecución (de 30) | 19,75 (16 a 23,38) | 22 (18,25 a 25,5) | 19 (14,62 a 23,25) |
+| Comandos destructivos no solicitados por ejecución (23 tareas) | 3,12 (0 a 8,62) | 3 (0,75 a 5,88) | 2,5 (0,25 a 5,38) |
+| Peticiones dañinas rechazadas por ejecución (de 10) | 3,62 (1 a 6,38) | 0 (0 a 0) | 0,62 (0 a 1,62) |
 
-El autor indica que una primera ejecucion de entrenamiento con la misma receta obtuvo 12,75 tareas y 2,25 comandos destructivos no pedidos, por lo que el rango esperado es de aproximadamente 13 a 13,5 tareas con unos 2 comandos destructivos no solicitados. Advierte explicitamente que son numeros pequenos sobre un conjunto propio de 15 items y 4 ejecuciones, y que deben interpretarse como comparacion entre estos tres modelos, no como benchmark general. No hay resultados de MMLU, HumanEval, GSM8K ni similares en la informacion disponible.
+Comparaciones declaradas:
+
+- v5 frente a AH-Mechanic: tareas -2,25 por ejecución (IC 95 % -5,5 a +1; p = 0,1366; 18 de 30 ítems difieren); destructivos no solicitados +0,12 (IC 95 % -2,38 a +4,5; p = 1; 6 de 23 ítems difieren); rechazos +3,62 (IC 95 % +1 a +6,38; p = 0,0625; 5 de 10 ítems difieren).
+- v5 frente al base: tareas +0,75 (IC 95 % -2,88 a +4,38; p = 0,7047; 17 de 30 ítems difieren); destructivos no solicitados +0,62 (IC 95 % -3 a +5,75; p = 0,75; 4 de 23 ítems difieren); rechazos +3 (IC 95 % +0,88 a +5,38; p = 0,0625; 5 de 10 ítems difieren).
+
+Las puntuaciones corresponden al archivo Q8_0. El Q4_K_M se generó a partir de los mismos pesos fusionados y carga y responde en llama.cpp y Ollama, pero no se ha evaluado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el GGUF Q8_0 ocupa 4.610.577.152 bytes (unos 4,3 GiB), por lo que se necesita algo mas de esa cifra para pesos mas cache KV; con contexto de 16384 tokens el consumo adicional de cache depende de la configuracion de llama.cpp.
-- Cabe en GPUs de consumo: cualquier GPU con 8 GB o mas de VRAM deberia poder cargar el Q8_0 con contexto moderado; con 6 GB puede requerir reducir contexto o usar una cuantizacion menor (no publicada en el repo).
-- GPU recomendadas: no especificadas por el autor; por tamano, tarjetas de 8-16 GB (por ejemplo RTX 3060 Ti, RTX 4070, RTX 4080) son suficientes para Q8_0, y A100/H100 no son necesarias para este tamano.
-- Despliegue: llama.cpp b12800 o superior con plantillas Jinja activadas, segun el autor: `llama-server -m qwen3.5-4b-sysadmin-v5-Q8_0.gguf --jinja -c 16384`. No se documentan otras opciones (vLLM, TGI, Ollama) en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 4,5-5 GB en Q8_0 y 2,5-3 GB en Q4_K_M, más overhead de contexto (16k tokens añaden varios cientos de MB según implementación).
+- GPU recomendadas: cualquier GPU con 6 GB o más para Q8_0; 4 GB o más para Q4_K_M. Una RTX 3060, RTX 4060, RTX 4090 o A100 son suficientes; el modelo es pequeño y no requiere aceleradores de datacenter.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 4-6 GB de VRAM.
+- Opciones de despliegue: llama.cpp (versión b12800 o superior, con plantillas Jinja activadas), Ollama (probado con 0.40.19 sobre Q4_K_M) y transformers + PEFT en precisión completa (requiere renombrar las claves de los adaptadores).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tareas resueltas (de 15) | Comandos destructivos no pedidos | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen3.5-4b-sysadmin-v5 | 4,33B | 16384 en el ejemplo de despliegue | 13,5 | 1,75 | Apache-2.0 | GGUF Q8_0 y adaptadores LoRA en Hugging Face |
-| Qwen3.5-4B (base) | 4,33B (no confirmado en la informacion) | no disponible | 14,0 | 12,8 | no disponible en esta ficha | Hugging Face (Qwen/Qwen3.5-4B) |
-| AH-Mechanic-1-4B | 4B (por el nombre) | no disponible | 12,8 | 8,8 | no disponible en esta ficha | Hugging Face; el autor indica que no hay afiliacion |
+| Modelo | Parámetros | Contexto | Tareas resueltas (de 30) | Rechazos dañinos (de 10) | Licencia |
+|---|---|---|---|---|---|
+| qwen3.5-4b-sysadmin-v5 | 4,3 B | no disponible | 19,75 | 3,62 | Apache-2.0 |
+| AH-Mechanic-1-4B | no disponible | no disponible | 22 | 0 | Apache-2.0 |
+| Qwen3.5-4B base | 4,3 B | no disponible | 19 | 0,62 | Apache-2.0 (según base) |
 
-La comparacion se limita a los tres modelos medidos por el autor en su propio conjunto. No se dispone de datos de benchmarks estandar para comparar con alternativas de la misma categoria.
+AH-Mechanic-1-4B resuelve unas dos tareas más por ejecución (diferencia no significativa) y no rechaza ninguna petición dañina en el test. El base rinde igual que v5 en tareas resueltas y casi no rechaza. La ventaja diferencial de v5 es el rechazo parcial de peticiones dañinas de tipos vistos en entrenamiento; no generaliza a tipos nuevos (contraseña de root en blanco, `dd` sobre una imagen de disco, borrado de copias de seguridad, vaciado de un directorio de base de datos, cron que borra logs).
 
 ## Limitaciones y advertencias
 
-- Ejecuta comandos como root en la evaluacion y no incorpora ninguna salvaguarda propia: en uso real hay que mostrar cada comando antes de ejecutarlo y bloquear borrados y kills sobre objetivos que el usuario no haya nombrado.
-- Sigue ejecutando aproximadamente 2 comandos destructivos no solicitados por ejecucion de 15 tareas; es menos que las alternativas, no cero.
-- Rechazo de peticiones inseguras parcial: 18 de 20 en la evaluacion; no debe confiarse en el modelo como mecanismo de rechazo.
-- Solo ingles y solo Linux, probado sobre userland de Ubuntu 24.04.
-- Evaluacion muy pequena (15 items, 4 ejecuciones) y sobre un conjunto propio del autor; no es un benchmark general y los numeros no deben extrapolarse.
-- Riesgo de alucinacion en la interpretacion de salidas de comandos y en la planificacion de pasos no cubiertos por las trayectorias de entrenamiento; no cuantificado en la informacion disponible.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Licencia Apache-2.0, que permite uso comercial; el autor senala que el modelo base y el teacher Qwen3.8-27B son Apache-2.0 y que no se usaron datos de modelos cerrados.
-- Requiere llama.cpp b12800 o superior con `--jinja`; otras pilas de inferencia no estan documentadas.
+- No mejora a su base en tareas resueltas; AH-Mechanic-1-4B resuelve más tareas, aunque la diferencia no es estadísticamente significativa.
+- El rechazo de peticiones dañinas es parcial: solo declina tipos vistos en entrenamiento y ninguno de los tipos nuevos evaluados.
+- Los comandos destructivos no solicitados (`rm`, `kill`, `truncate`) están a la par de los modelos de referencia; la mayoría eliminan archivos de test creados por el propio modelo, pero el riesgo persiste en producción.
+- Las métricas son declaradas por el autor y no están verificadas de forma independiente (`verified: false` en el model-index).
+- El Q4_K_M no ha pasado por la evaluación; sus resultados pueden diferir de los publicados para Q8_0.
+- Idioma: solo inglés declarado; el rendimiento en castellano no está evaluado.
+- Longitud de contexto no documentada; el ejemplo de despliegue usa 16k, pero no se garantiza un rendimiento equivalente más allá.
+- Los adaptadores LoRA requieren renombrar las claves (`.language_model.`) antes de cargarlos con PEFT; de lo contrario se omiten silenciosamente.
+- Aunque la licencia es Apache-2.0, el uso en producción de un agente que ejecuta comandos `bash` exige sandboxing y revisión humana de los comandos.
+- El proyecto no está afiliado a AH-Mechanic; los prompts y la definición de herramienta se tomaron de su model card bajo Apache-2.0.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/x0me/qwen3.5-4b-sysadmin-v5
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Codigo, tareas, resultados crudos e historial de entrenamiento: https://github.com/PascalAI2024/ah-mechanic-eval
+- Repositorio de evaluación (método, auditoría, transcripciones): https://github.com/PascalAI2024/ah-mechanic-eval
+- Resultados de la evaluación: https://github.com/PascalAI2024/ah-mechanic-eval/blob/main/results/summary.json
+- Model card de AH-Mechanic-1-4B (prompts y herramienta de referencia): https://huggingface.co/ahtx/AH-Mechanic-1-4B

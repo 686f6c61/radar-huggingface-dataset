@@ -2,109 +2,96 @@
 
 ## Resumen
 
-Nanbeige4.2-3B-GMCE es un ajuste fino del modelo base Nanbeige/Nanbeige4.2-3B publicado por el usuario independiente emperorofrome. No se trata de un modelo nuevo entrenado desde cero, sino de la aplicacion de la receta de eficiencia «GMCoder» sobre el modelo base: un LoRA pequeno cuyo objetivo es que el modelo responda de forma mas breve y directa, reduciendo el numero de tokens de razonamiento que genera antes de dar la respuesta final.
+Nanbeige4.2-3B-GMCE (GMCoder Efficiency) es un ajuste fino del modelo base Nanbeige/Nanbeige4.2-3B, publicado por el usuario emperorofrome en Hugging Face. Su objetivo no es mejorar la capacidad bruta del modelo, sino reducir el numero de tokens que genera durante el modo de razonamiento, empujandolo hacia respuestas mas cortas y directas. Es, por tanto, un modelo orientado a la eficiencia en inferencia mas que a la maximizacion de puntuaciones en benchmarks.
 
-El modelo conserva los 4.169.800.704 parametros del original (etiquetado comercialmente como «3B», aunque el recuento real en safetensors supera los 4.100 millones) y se distribuye en formato GGUF con cuantizacion Q8_0, fusionando el adaptador sobre la base en BF16. La licencia es Apache 2.0 y el repositorio ocupa 4,4 GB.
+El modelo conserva la licencia Apache 2.0 del modelo base y se distribuye tanto en formato safetensors como en GGUF (la model card menciona explicitamente el archivo `Nanbeige4.2-3B-GMCE.Q8_0.gguf`). Segun los pesos publicados en safetensors, el modelo tiene 4.169.800.704 parametros, un tamano que lo situa en la categoria de modelos pequenos y desplegables en hardware de consumo.
 
-Su relevancia es acotada pero concreta: cuantifica el compromiso entre verbosidad y precision en un modelo pequeno. Segun las mediciones del propio autor, reduce un 19% los tokens generados en un conjunto de examenes propios a cambio de perder unos 13 puntos sobre 275, con un ahorro dispar segun el tipo de tarea (hasta un 54% en preguntas historicas y practicamente nulo en matematicas y logica). Es, por tanto, una pieza util para escenarios donde el coste por token o la latencia importan mas que unos pocos puntos de exactitud.
+La relevancia de esta variante radica en su propuesta de recorte de tokens de razonamiento: segun las mediciones del autor, reduce un 19% el consumo de tokens en tres examenes propios con un coste de precision de unos 13 puntos sobre 275. Es un modelo experimental, con evaluacion propia y de muestra reducida, pensado para escenarios donde el coste por token o la latencia importan mas que la puntuacion maxima.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la informacion proporcionada no detalla la arquitectura del modelo base Nanbeige4.2-3B) |
-| Parametros totales | 4.169.800.704 (~4,17B) |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
+| Arquitectura | no disponible (modelo base Nanbeige4.2-3B; detalles no incluidos en la informacion proporcionada) |
+| Parametros totales | 4.169.800.704 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q8_0 publicado; el adaptador se entreno con QLoRA en NF4 con doble cuantizacion |
+| Tipos de cuantizacion | GGUF Q8_0 (mencionado en la model card); safetensors en precision original |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (fichero `Nanbeige4.2-3B-GMCE.Q8_0.gguf`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base Nanbeige4.2-3B (tipo de transformer, atencion, contexto nativo ni composicion del corpus original). Lo que si se documenta con detalle es el proceso de ajuste: se aplico un LoRA con QLoRA en NF4 con doble cuantizacion, r=8, alpha=8, tasa de aprendizaje 5e-5, tamano de batch 1 y 16 epocas, con perdida calculada unicamente sobre la completion (completion-only loss). El conjunto de entrenamiento son 531 ejemplos cortos renderizados en formato «thinking-off», es decir, sin cadena de razonamiento explicita.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base Nanbeige4.2-3B en la documentacion proporcionada. El ajuste GMCE se presenta como una receta de fine-tuning orientada a la eficiencia, cuyo efecto medido es una reduccion del numero de tokens generados en modo de razonamiento. La model card indica que la mayor parte de los tokens que produce Nanbeige son de pensamiento (thinking), y que esta receta solo recorta esa parte sin cambiar el comportamiento general del modelo.
 
-El adaptador resultante se fusiono de forma plana sobre la base en BF16 y se exporto a GGUF Q8_0. La misma receta se habia aplicado previamente a un modelo de 9B (GMCoder 9B), lo que permite interpretar este lanzamiento como una validacion de la receta a menor escala. No se menciona uso de RLHF ni DPO, ni se detalla la procedencia o el filtrado de los 531 ejemplos mas alla de su brevedad y formato.
+El autor menciona que la misma receta aplicada a GMCoder 9B ahorro alrededor del 52% de tokens con un coste de precision menor (-12 sobre 275), lo que sugiere que el metodo escala de forma distinta segun el modelo. No se detallan el volumen de datos de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se describe ninguna innovacion arquitectonica: el modelo hereda la del base y solo modifica el comportamiento generativo mediante ajuste fino.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun el tag `conversational` del repositorio.
-- Generacion de codigo, ambito declarado en los tags (`coding`) y evaluado con una prueba propia de 10 tareas.
-- Respuestas mas concisas: el objetivo explicito del ajuste es reducir laverbosidad y el gasto de tokens de razonamiento.
-- Modo thinking activado por defecto, igual que en el modelo base, segun la descripcion de la evaluacion (limite de 40k-60k tokens y formato thinking-off solo durante el entrenamiento).
-- Compatibilidad con endpoints de inferencia (`endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Capacidades de agente multi-paso: no disponible en la informacion.
-- Capacidades multimodales (vision, audio): no disponibles; el modelo es de texto.
-- Cobertura multilingue: no disponible.
+- Generacion de texto y razonamiento en modo thinking, que es el modo por defecto y el recomendado por el autor.
+- Reduccion del consumo de tokens de razonamiento respecto al base: -19% en tres examenes propios y -18% en una prueba de codigo de 10 tareas con la misma tasa de acierto.
+- Capacidades de codigo: la model card incluye una comprobacion rapida de 10 tareas de programacion con limite de 8k tokens.
+- Razonamiento matematico y logico: el examen "Ultimate" de la evaluacion propia es de tipo matematico/logico, aunque en ese examen el ahorro de tokens fue practicamente nulo.
+- Conversacion multi-turno: la etiqueta "conversational" aparece en los metadatos del repositorio.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita; el modo thinking sugiere capacidad de razonamiento extendido, pero no se documenta integracion con agentes.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales: no se documentan vision ni audio.
 
 ## Casos de uso
 
-- Asistente de codigo en local: al distribuirse en GGUF Q8_0 y ocupar unos 4,4 GB, puede ejecutarse en estaciones de trabajo sin GPU dedicada de gama alta mediante llama.cpp u Ollama, cubriendo autocompletado y explicacion de fragmentos con coste cero por token.
-- Revision de codigo en pipelines de CI/CD: la reduccion del 18% de tokens con la misma tasa de acierto en la prueba de codigo del autor lo hace adecuado para pre-revisiones automatizadas donde el volumen de invocaciones es alto y el coste por llamada manda.
-- Procesamiento por lotes de documentacion tecnica: para resumir o reescribir grandes volumenes de texto donde respuestas concisas son preferibles y el ahorro de tokens se traduce directamente en tiempo y coste.
-- Chat de atencion al cliente con respuestas breves: el ajuste penaliza las respuestas largas, lo que encaja en interfaces conversacionales donde el usuario espera una solucion directa; requiere validar antes el soporte multilingue, no documentado.
-- Clasificacion y extraccion de informacion en entornos con recursos limitados: modelos de ~4B en Q8_0 caben en GPUs de consumo y permiten desplegar tareas de etiquetado sin depender de APIs externas.
-- Prototipado de agentes con restriccion de presupuesto de tokens: al recortar la fase de razonamiento, reduce la latencia acumulada en cadenas de varias llamadas, aunque no hay datos publicados sobre tool calling.
-- Evaluacion de recetas de eficiencia: sirve como referencia reproducible para equipos que quieran medir el intercambio entre verbosidad y precision antes de aplicar tecnicas similares a modelos mayores.
+- Generacion de codigo con restricciones de coste: el modelo reduce un 18% los tokens en pruebas de codigo manteniendo la tasa de acierto, por lo que resulta adecuado en pipelines donde cada token de salida tiene un coste directo, como asistentes de autocompletado o revision de parches en CI/CD.
+- Razonamiento con presupuesto de tokens limitado: en tareas donde el contexto de salida esta acotado (por ejemplo, respuestas dentro de una ventana de 8k tokens), el recorte de tokens de pensamiento permite encajar mas razonamiento util en el mismo presupuesto.
+- Despliegue en hardware de consumo: con 4.169.800.704 parametros y una version GGUF Q8_0, el modelo puede ejecutarse en GPU consumer y en CPU mediante llama.cpp u Ollama, lo que lo hace util para prototipos locales y entornos sin GPU de datacenter.
+- Evaluacion comparativa de tecnicas de eficiencia: util para investigadores que quieran medir el efecto de recetas de recorte de tokens de razonamiento frente al modelo base en sus propios conjuntos de tareas.
+- Asistentes conversacionales de bajo coste: la etiqueta conversacional y el modo thinking por defecto permiten usarlo en chatbots donde se prioriza la latencia y el coste por respuesta sobre la precision maxima.
+- Tareas de razonamiento historico y cotidiano: la model card reporta ahorros de -54% en el examen "Historical" y -29% en "Everyday", por lo que el modelo es especialmente eficiente en dominios de conocimiento general y preguntas cotidianas.
 
 ## Benchmarks y rendimiento
 
-Datos aportados por el autor, obtenidos en una unica ejecucion por modelo, con un unico evaluador ciego a la identidad del modelo, sobre examenes propios «Form B» no vistos (275 puntos en total) y en modo thinking por defecto con limite de 40k-60k tokens. El propio autor advierte que unos pocos puntos de diferencia son ruido y que no deben leerse como resultados de leaderboard.
+Los unicos datos disponibles son las mediciones propias del autor, con una sola ejecucion por modelo, un unico evaluador ciego a la identidad del modelo, limite de 40k-60k tokens y examenes propios "Form B" de 275 puntos en total. No son resultados de leaderboards publicos.
 
-| Modelo | Tokens (3 examenes) | Puntuacion Form B |
+| Modelo | Tokens (3 examenes) | Puntuacion |
 |---|---:|---:|
-| Nanbeige4.2-3B base | 57.700 | ~208 / 275 |
-| Nanbeige4.2-3B-GMCE | 46.800 (-19%) | ~195 / 275 |
+| Nanbeige4.2-3B base | 57,7k | ~208 / 275 |
+| Nanbeige4.2-3B-GMCE | 46,8k (-19%) | ~195 / 275 |
 
-| Examen | Ahorro de tokens |
-|---|---:|
-| Historico | -54% |
-| Cotidiano | -29% |
-| Ultimate (matematicas y logica) | ~0% |
-
-Prueba adicional de codigo (10 tareas, limite de 8k tokens): 18% menos tokens con la misma tasa de acierto. Referencia de la misma receta en 9B (GMCoder 9B): aproximadamente 52% de ahorro de tokens con un coste de -12 sobre 275.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Ahorro de tokens por examen: Historical -54%, Everyday -29%, Ultimate (matematicas/logica) aproximadamente 0%. En una prueba separada de 10 tareas de codigo con limite de 8k tokens, el modelo uso un 18% menos de tokens con la misma tasa de acierto. En el examen "Form B Historical" con thinking activado la puntuacion fue de aproximadamente 69,5, frente a aproximadamente 46 con thinking desactivado.
 
 ## Requisitos de hardware
 
-Las cifras de VRAM son estimaciones derivadas del recuento de parametros (4,17B) y del formato de pesos, no datos publicados por el autor.
-
-- Peso en Q8_0: aproximadamente 4,4 GB, coincidiendo con el tamano del repositorio; con overhead de contexto y cache KV, el consumo real se situa alrededor de 5-7 GB de VRAM o RAM.
-- BF16 completo (equivalente a la base fusionada): unos 8,3 GB solo en pesos.
-- Cuantizaciones menores (Q4_K_M, Q5_K_M): no publicadas en el repositorio; si se generan, permitirian bajar de 3 GB y entrar en GPUs de 6-8 GB.
-- GPUs de consumo compatibles: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 con Q8_0; tarjetas de 8 GB con cuantizaciones de 4-5 bits.
-- GPUs de datacenter: A100, H100 y L40S sobradas para este tamano; su uso solo se justifica por agregacion de muchas instancias en paralelo.
-- Despliegue: llama.cpp, Ollama y LM Studio para GGUF; llama-cpp-python para integracion en Python. vLLM y TGI admiten GGUF de forma experimental o parcial, por lo que conviene validar la version antes de usarlos en produccion.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: con 4.169.800.704 parametros, en Q8_0 el modelo ocupa aproximadamente 4,2 GB de pesos; en FP16 serian unos 8,3 GB. La VRAM adicional depende de la longitud de contexto y del backend.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para FP16 y 6 GB para Q8_0; tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores son suficientes. Para despliegue en servidor, A100 o H100 no son necesarias por tamano, pero pueden usarse para mayor throughput.
+- Cabe en GPU consumer: si, en la mayoria de GPU consumer modernas con 6-8 GB o mas de VRAM.
+- Opciones de despliegue: llama.cpp y Ollama para el formato GGUF; vLLM o TGI para safetensors si el modelo base es compatible con esos backends (no confirmado en la informacion proporcionada). Los metadatos indican "endpoints_compatible".
+- Latencia y throughput estimados: no disponibles. La reduccion del 19% en tokens de salida deberia traducirse en una reduccion proporcional del tiempo de generacion en modo thinking, pero no se aportan cifras absolutas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (Form B) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nanbeige4.2-3B-GMCE | ~4,17B | no disponible | ~195/275, 46.800 tokens | apache-2.0 | GGUF Q8_0 en Hugging Face |
-| Nanbeige4.2-3B (base) | ~4,17B | no disponible | ~208/275, 57.700 tokens | no disponible en la informacion | Hugging Face |
-| GMCoder 9B (misma receta) | ~9B (no confirmado) | no disponible | no disponible en puntos absolutos; -12/275 respecto a su base | no disponible | no disponible |
+| Nanbeige4.2-3B-GMCE | 4.169.800.704 | no disponible | ~195/275 en examenes propios; -19% tokens | Apache 2.0 | Hugging Face (safetensors y GGUF) |
+| Nanbeige4.2-3B (base) | no disponible | no disponible | ~208/275 en examenes propios | Apache 2.0 | Hugging Face |
+| GMCoder 9B con la misma receta | no disponible | no disponible | -52% tokens con -12/275 de precision | no disponible | no disponible en la informacion proporcionada |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada; cualquier comparacion con alternativas de ~3-4B quedaria fuera del material disponible y no se incluye para no inventar cifras.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Coste en precision: el ajuste pierde aproximadamente 13 puntos sobre 275 respecto al modelo base en los examenes del autor. En tareas de razigno matematico y logico el ahorro de tokens es practicamente nulo, por lo que el beneficio no se traslada a ese dominio.
-- Evaluacion debil: una sola ejecucion por modelo, un unico evaluador, examenes propios de 275 puntos y sin validacion externa. Los resultados no son comparables con leaderboards estandar.
-- Sesgos conocidos: no documentados; se heredan los del modelo base, sobre el que no se aporta informacion de composicion del corpus ni de filtrado.
-- Riesgo de alulcinacion: no evaluado en la informacion disponible; es esperable en un modelo de ~4B y no se han publicado pruebas de factualidad.
-- Idiomas: no se especifica que idiomas cubre; no debe asumirse un rendimiento solido en castellano sin pruebas propias.
-- Contexto: la longitud de contexto no esta documentada; el limite de 40k-60k tokens mencionado en las pruebas es un tope de generacion, no la ventana de contexto del modelo.
-- Restricciones de licencia: el repositorio declara Apache 2.0, lo que permite uso comercial, pero conviene verificar los terminos del modelo base Nanbeige4.2-3B y de los datos de entrenamiento antes de un despliegue en produccion.
-- Validacion comunitaria nula: cero descargas y cero likes en el momento de la consulta, sin issues ni discusion publica que permitan contrastar el comportamiento real.
-- Naturaleza del artefacto: es un LoRA fusionado sobre una base de terceros; los fallos del modelo base se mantienen y la receta solo modifica el estilo de respuesta, no el conocimiento adquirido.
-- Cuantizacion: solo se publica Q8_0; conversiones a 4 bits pueden degradar adicionalmente la precision ya recortada por el ajuste.
+- Coste de precision: el ahorro de tokens viene acompanado de una perdida de aproximadamente 13 puntos sobre 275 en los examenes propios del autor.
+- El modo thinking debe permanecer activado: con thinking desactivado la calidad cae drasticamente (aproximadamente 69,5 frente a aproximadamente 46 en Form B Historical).
+- Evaluacion limitada: los benchmarks son propios, con una sola ejecucion por modelo, un unico evaluador y examenes de 275 puntos; el autor advierte que no deben leerse como resultados de leaderboard.
+- El ahorro de tokens es desigual por dominio: nulo en tareas matematicas y logicas, alto en conocimiento historico y cotidiano.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no documentado especificamente; es un riesgo general de los modelos de lenguaje y no se aportan datos de mitigacion.
+- Limitaciones de contexto e idioma: no disponibles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Nanbeige4.2-3B.
+- Caveat para produccion: al ser un ajuste experimental con 393 descargas y 1 like en el momento de la consulta, conviene validar el comportamiento en el dominio propio antes de desplegarlo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/emperorofrome/Nanbeige4.2-3B-GMCE
+- Hugging Face: https://huggingface.co/emperorofrome/Nanbeige4.2-3B-GMCE
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.2-3B
-- Paper, blog o repositorio adicionales: no disponibles en la informacion proporcionada.
+- Grafico de la model card: gmce_chart.png (referenciado en el repositorio, sin URL directa en la informacion proporcionada)
+- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.

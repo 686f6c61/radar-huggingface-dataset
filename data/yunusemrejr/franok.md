@@ -2,96 +2,93 @@
 
 ## Resumen
 
-Franok es un modelo de lenguaje experimental bilingüe inglés-turco desarrollado por Yunus Emre Vurgun (usuario `yunusemrejr`). Se trata de un modelo entrenado desde cero (from-scratch) con una arquitectura de decodificador causal propia que incorpora un mecanismo de enrutamiento tipo MoE: cada una de sus doce capas dirige cada token a uno de ocho bancos SwiGLU, seleccionando el banco mediante un ancla derivada del grupo de ocho tokens precedentes. El modelo cuenta con 314.061.312 parámetros totales, de los cuales 49.820.160 participan por token, incluyendo la cabeza de vocabulario atada.
+Franok 0.8.0 es un modelo de lenguaje experimental inglés-turco desarrollado por Yunus Emre Vurgun, diseñado para ejecutarse localmente en el navegador o como aplicación de escritorio en Ubuntu. A diferencia de la mayoría de modelos publicados en Hugging Face, no parte de un modelo base preentrenado ni de pesos destilados: la red lingüística se inicializó desde cero y se entrenó con datos propios, incluyendo diálogos escritos por profesores. Esto lo convierte en un caso poco habitual de arquitectura personalizada y entrenamiento íntegro a pequeña escala.
 
-La relevancia del proyecto reside en su carácter de experimento de extremo a extremo: tokenizador byte-level propio ajustado sobre el split de entrenamiento original, runtime propio (no PyTorch nativo), cuantizaciones Q4 y Q8 empaquetadas con manifiestos y sumas SHA-256, y despliegue real en navegador (WebAssembly) y como aplicación de escritorio para Ubuntu. El contexto de entrenamiento de la versión extendida alcanza los 1.024 tokens.
+La arquitectura, denominada Echo, combina atención de ventana deslizante, capas Gated DeltaNet (memoria recurrente con estado fijo), un mecanismo de coincidencia exacta de sufijos llamado Echo y una memoria episódica de largo alcance llamada Vault, además de un banco de cuatro adaptadores Multi-LoRA de rango 16. El modelo declara 54.106.292 parámetros en su model card, aunque el recuento real de tensores safetensors en el repositorio asciende a 314.061.312, una discrepancia que conviene tener en cuenta.
 
-La versión actual, 0.5, es un ajuste fino completo sobre los pesos FP32 de la 0.4, que a su vez partió de conversaciones de consejo práctico generadas por Qwen3-8B y Qwen3-14B. La model card reconoce explícitamente que la 0.4 fallaba en saludos y conversación trivial, lo que sitúa a la 0.5 como un intento de corregir esas deficiencias. La licencia es MIT y los idiomas declarados son inglés y turco.
+Su relevancia actual reside en la propuesta de despliegue: pesos cuantizados de 51 MB (q4) y 71 MB (q8) que caben en cualquier dispositivo y permiten inferencia en WebAssembly dentro del navegador, con licencia MIT. Es un modelo de investigación y experimentación, no un competidor de los LLM convencionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder causal con enrutamiento por token a 8 bancos SwiGLU (estilo MoE), 12 capas, tokenizador byte-level propio |
-| Parametros totales | 314.061.312 |
-| Parametros activos | 49.820.160 por token (incluye la cabeza de vocabulario atada) |
-| Longitud de contexto | 1.024 tokens (entrenamiento de la versión extendida) |
-| Tipos de cuantizacion | FP32 (checkpoint nativo), Q8 (353 MB), Q4 (196 MB) con búsqueda de escala por grupo |
-| Idiomas soportados | Inglés (en), turco (tr) |
+| Arquitectura | Decoder-only autoregresivo con arquitectura personalizada Echo (atención de ventana deslizante + Gated DeltaNet + Echo + Vault + Multi-LoRA) |
+| Parametros totales | 54.106.292 según model card; 314.061.312 según tensores safetensors (dato no concordante) |
+| Parametros activos | No aplica (no es MoE); el banco Multi-LoRA contiene cuatro adaptadores de rango 16 |
+| Longitud de contexto | Ventana deslizante de 1.024 tokens con 16 tokens sink fijos; Echo busca hasta 262.144 posiciones previas; Vault recupera hasta 8 fragmentos (máximo 256 tokens exactos) |
+| Tipos de cuantizacion | q4 (51 MB), q8 (71 MB), f32 (207 MB); Plan, Sense y Multi-LoRA siempre en float32 |
+| Idiomas soportados | Inglés y turco |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FP32), `model.q4` / `model.q8` con manifiestos JSON propios, `.deb` para Ubuntu |
+| Formato de pesos | safetensors; formatos propios `model.q4`, `model.q8`, `model.f32` con manifiesto JSON (`franok-echo-v3`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un decodificador causal de doce capas con un mecanismo de enrutamiento poco habitual: cada token se asigna a uno de ocho bancos SwiGLU tomando como ancla el grupo de ocho tokens precedentes. Esto produce un modelo con 314 millones de parámetros almacenados pero solo unos 49,8 millones activos por token, lo que reduce el coste computacional de la inferencia. El tokenizador es byte-level y fue ajustado específicamente sobre el split de entrenamiento original, no heredado de otro modelo. La versión extendida entrena sobre secuencias de hasta 1.024 tokens.
+Franok es un transformer decoder-only de 12 capas con vocabulario byte-level BPE de 16.384 entradas ajustado conjuntamente en inglés y turco (los sufijos turcos se segmentan de forma agresiva, por ejemplo `Evlerimizden` → `Ev · ler · imiz · den`). Cada token se proyecta a 512 dimensiones y pasa por doce capas con SwiGLU de anchura oculta 1.408 y embeddings atados. Las capas alternan tres tipos de memoria: atención de ventana deslizante sobre los últimos 1.024 tokens con GQA (8 cabezas de consulta, 2 de clave/valor de anchura 64), QK-RMSNorm y RoPE, con 16 tokens sink fijos fuera del anillo; capas Gated DeltaNet con cuatro matrices de 128 × 128 y convolución causal de anchura 4; y, en la capa 8, el mecanismo Echo, que busca hasta dos coincidencias exactas de sufijos de uno a cuatro tokens en las últimas 262.144 posiciones y aporta el valor del token siguiente con un slot nulo aprendido. Vault, presente tras las capas de ventana 4, 8 y 12, segmenta la sesión en fragmentos de 32 tokens, guarda un resumen ponderado por saliencia de cada uno y, antes de leer, puntúa todos los fragmentos previos, conserva los ocho mejores y aplica un softmax único sobre un slot nulo, las puntuaciones y los tokens exactos. No usa posiciones rotatorias, lo que según el autor permite generalizar de filas de 4K–8K a contextos mucho mayores.
 
-El entrenamiento se realizó en tres fases iniciales sobre una única GPU Colab L4, con 53.859.151 objetivos de predicción de siguiente token en el primer release. Una segunda asignación de L4 continuó el checkpoint original sobre corpus abiertos en inglés y turco, amplió el contexto y aplicó ajuste supervisado completo. El adaptador de diálogo se entrenó sobre respuestas de asistente; el adaptador de evidencia combinó supervisión de asistente con una pérdida de respuesta correcta frente a distractores; y el adaptador final aprendió mediante gradiente de política relativo a grupo (GRPO) con recompensa simbólica sobre seis completaciones muestreadas por prompt. La tercera ejecución añadió 383.385.600 objetivos de preentrenamiento procedentes de documentos web educativos y generales y relatos cortos. La 0.4 ajustó en completo el merge FP32 de la 0.3 sobre 35.672 conversaciones de consejo práctico generadas por Qwen3-8B y Qwen3-14B, con una pasada de calificación y un filtro de contaminación. La 0.5 ajusta en completo los pesos FP32 de la 0.4 sin cambios en arquitectura, tokenizador, cabeza lectora ni datos de búsqueda.
+El entrenamiento parte de inicialización aleatoria, sin modelo base ni destilación. Los datos declarados incluyen FineWeb-Edu, SmolLM-Corpus, Wikipedia, FineMath, Self-OSS-Instruct-SC2, TinyStories (inglés y turco), SmolTalk, Everyday Conversations (inglés y turco), FineWeb2-HQ, varios conjuntos SFT de chat en turco (Marul-SFT-TR, turkish-chat-sft-v3, turkish-chat-max-25k, OpenOrca-tr), SQuAD v2 y parallel-sentences. No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO; la model card menciona diálogos escritos por profesores como parte de los datos.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y turco, con detección automática del idioma del mensaje en las aplicaciones oficiales y cambio de idioma de respuesta para coincidir.
-- Razonamiento de sentido común y respuesta a preguntas sobre pasajes, apoyado en datasets como SQuAD, SQuAD v2 y CommonSenseQA.
-- Aritmética local etiquetada en las aplicaciones de referencia (cálculo simbólico, no puramente neuronal).
-- Lector condicionado por pregunta: una cabeza opcional (`reader/`) aprende dónde empieza y termina una cita de un texto fuente breve.
-- Búsqueda bilingüe entre mensajes guardados mediante un codificador opcional de 96 dimensiones (`search/`, 8 bits).
-- Soporte de instrucción de sistema (`--system`) para modificar el formato de las respuestas.
-- Historial guardado y turnos adjuntos en las aplicaciones oficiales.
-- Generación con muestreo a temperatura configurable (temperatura cero por defecto en la aplicación).
-- Capacidad de ejecución en navegador vía WebAssembly (Q8 en escritorio, Q4 en móviles) y en aplicación de escritorio Ubuntu con caché de pesos verificados para generación offline.
+- Generación de texto autoregresiva en inglés y turco, con tokenización adaptada a la morfología turca.
+- Memoria episódica de sesión larga mediante Vault (resúmenes por fragmentos de 32 tokens con recuperación de hasta 8 fragmentos).
+- Coincidencia exacta de patrones previos mediante Echo, útil para copia literal y repetición de estructuras.
+- Memoria recurrente de estado fijo mediante Gated DeltaNet, que evita el crecimiento del coste por token.
+- Adaptación de comportamiento mediante cuatro adaptadores Multi-LoRA de rango 16 incluidos en el modelo.
+- Ejecución en navegador vía WebAssembly y como aplicación de escritorio Ubuntu.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente conversacional ligero en navegador: el modelo se carga como WebAssembly con pesos Q4 (196 MB) en móviles o Q8 (353 MB) en escritorio, permitiendo conversaciones bilingües sin backend ni conexión, gracias a su tamaño reducido y a su detección automática de idioma.
-- Aplicación de escritorio offline para Ubuntu: el paquete `.deb` incluye los pesos Q8 verificados por SHA-256 y caché local, adecuado para entornos sin conectividad o con requisitos de privacidad donde los datos no deben salir del equipo.
-- Respuesta a preguntas sobre documentos breves: la cabeza lectora opcional localiza el inicio y el final de una cita en un texto fuente, útil para extracción de evidencia en pasajes de hasta 1.024 tokens, un escenario típico de atención al cliente sobre FAQ o manuales cortos.
-- Búsqueda semántica bilingüe en historiales de chat: el codificador de 96 dimensiones en 8 bits permite indexar y recuperar mensajes guardados en inglés o turco, integrándose en aplicaciones de notas o asistentes personales.
-- Prototipado e investigación educativa: al ser un modelo from-scratch con runtime propio, tokenizador propio y registro de entrenamiento por release (`training-record/`), sirve para estudiar el efecto del enrutamiento por ancla, las cuantizaciones por grupo y el ajuste con GRPO sobre un modelo pequeño.
-- Filtrado y clasificación de conversaciones cortas: con temperatura cero y formato de sistema, puede generar respuestas etiquetadas o reformateadas, útil para tareas de normalización de saludos y small talk en pipelines de preprocesado.
-- Demostraciones docentes de despliegue en el edge: el par de cuantizaciones Q4/Q8 con manifiestos y sumas SHA-256 constituye un ejemplo reproducible de empaquetado de un modelo para WebAssembly y escritorio.
+- Chat local en navegador: el modelo se ejecuta íntegramente en WebAssembly con pesos q4 de 51 MB, sin servidor ni conexión, adecuado para demostraciones educativas y pruebas de arquitecturas personalizadas.
+- Aplicación de escritorio offline en Ubuntu: el paquete `.deb` con pesos q8 (71 MB) permite un asistente conversacional básico en inglés y turco sin dependencias de nube.
+- Investigación en arquitecturas eficientes: las capas Gated DeltaNet, Echo y Vault son componentes poco comunes que pueden estudiarse de forma aislada para experimentos académicos sobre memoria de largo alcance.
+- Prototipado de asistentes en turco: la tokenización por sufijos y los conjuntos SFT turcos lo hacen útil para validar pipelines de datos y evaluación en ese idioma antes de escalar a modelos mayores.
+- Pruebas de cuantización extrema: los formatos q4, q8 y f32 con manifiestos SHA-256 permiten verificar reproducibilidad y medir degradación por precisión en un modelo pequeño.
+- Docencia y divulgación: al ser entrenado desde cero y con licencia MIT, sirve para explicar el ciclo completo de tokenización, entrenamiento, cuantización y despliegue en un entorno controlado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona seis mediciones de modelado de lenguaje retenidas en `pretrained/` y registros de pérdida de entrenamiento y validación interna en `training-record/`, pero no se incluyen cifras comparables con MMLU, HumanEval, GSM8K u otros benchmarks estándar en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint FP32 completo ocupa aproximadamente 1,26 GB (314 M parámetros × 4 bytes); la cuantización Q8 pesa 353 MB y la Q4 196 MB.
-- GPU recomendadas: no se especifican en la información disponible. El entrenamiento se realizó en una única GPU Colab L4, lo que sugiere que el modelo es entrenable e inferible en GPUs de gama media con suficiente memoria.
-- Cabe en GPU de consumo: sí, con amplio margen. Cualquier GPU con 2 GB o más de VRAM puede alojar el checkpoint FP32; las cuantizaciones Q4 y Q8 caben en GPUs integradas y en memoria unificada de dispositivos móviles.
-- Opciones de despliegue: runtime propio del proyecto (`python -m franok.chat`), aplicación Ubuntu (`.deb`), navegador web vía WebAssembly con pesos Q4 o Q8, y notebook de Colab. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, y dado que la arquitectura es personalizada y no estándar en PyTorch, es probable que estos motores no la soporten sin trabajo adicional.
+- VRAM estimada: inferior a 1 GB en q4 (51 MB de pesos más estados de inferencia), alrededor de 1 GB en q8 y unos 2 GB en f32, considerando overhead de runtime.
+- GPU recomendadas: cualquier GPU integrada o dedicada moderna; no requiere A100 ni H100. Funciona en CPU.
+- Cabe en cualquier GPU de consumo (RTX 20xx en adelante, e incluso iGPU) y en dispositivos móviles vía WebAssembly.
+- Opciones de despliegue: runtime propio del autor en navegador (WebAssembly) y aplicación Ubuntu `.deb`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Idiomas | Licencia | Despliegue |
-|---|---|---|---|---|---|---|
-| Franok 0.5 | 314 M | 49,8 M | 1.024 | en, tr | MIT | Runtime propio, WebAssembly, Ubuntu |
-| SmolLM2-360M | 362 M | no aplica (denso) | 8.192 | en (principalmente) | Apache 2.0 | Transformers, llama.cpp, ONNX |
-| Qwen2.5-0.5B | 494 M | no aplica (denso) | 32.768 | multilingüe | Apache 2.0 | Transformers, vLLM, llama.cpp |
-| TinyLlama-1.1B | 1,1 B | no aplica (denso) | 2.048 | en (principalmente) | Apache 2.0 | Transformers, llama.cpp, vLLM |
+| Modelo | Parametros | Contexto | Licencia | Despliegue | Notas |
+|---|---|---|---|---|---|
+| Franok 0.8.0 | 54,1 M (card) / 314,1 M (tensores) | Ventana 1.024 + Vault/Echo de largo alcance | MIT | WebAssembly, app Ubuntu | Arquitectura propia, entrenado desde cero, inglés-turco |
+| SmolLM2-135M | 135 M | 8.192 tokens | Apache 2.0 | llama.cpp, transformers, ONNX | Transformer estándar, entrenado con datos públicos |
+| TinyLlama-1.1B | 1,1 B | 2.048 tokens | Apache 2.0 | llama.cpp, vLLM, TGI | Transformer estándar, solo inglés |
+| Qwen2.5-0.5B | 494 M | 32.768 tokens | Apache 2.0 | llama.cpp, vLLM, TGI | Multilingüe amplio, tool calling |
 
-La comparación es orientativa: Franok se distingue por su arquitectura MoE con enrutamiento por ancla, su soporte nativo de turco y su empaquetado para ejecución en navegador, mientras que los modelos de referencia ofrecen contextos mucho mayores, ecosistemas de despliegue estándar y benchmarks públicos. No se dispone de datos de rendimiento comparables para Franok.
+La comparación es orientativa: Franok no compite en rendimiento con estos modelos, sino en filosofía de diseño (entrenamiento desde cero, arquitectura híbrida, despliegue en navegador). No hay datos de benchmarks que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Contexto muy limitado: 1.024 tokens, insuficiente para documentos largos, conversaciones extensas o tareas de recuperación sobre corpus amplios.
-- Modelo experimental de autor individual: no hay evidencia de evaluación independiente ni de benchmarks públicos; la model card reconoce fallos en versiones previas (la 0.4 fallaba en saludos y small talk).
-- Riesgo de alucinación: al ser un modelo pequeño entrenado en parte con datos sintéticos generados por Qwen3-8B y Qwen3-14B, puede reproducir errores factuales y sesgos de esos generadores.
-- Sesgos conocidos: no documentados explícitamente en la información disponible; los datasets de entrenamiento incluyen Wikipedia, OpenAssistant, Dolly, OpenOrca-tr, Aya y FineWeb, con sesgos propios de esas fuentes.
-- Limitaciones de idioma: solo inglés y turco declarados; el rendimiento fuera de esos idiomas no está evaluado.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, modificación y redistribución con atribución y sin garantía; conviene conservar el aviso de copyright.
-- Caveat de producción: la arquitectura es personalizada y el runtime es propio; la integración con herramientas estándar (PyTorch, vLLM, llama.cpp) requiere descargar configuración, tokenizador y checkpoint e instalar dependencias del repositorio fuente, lo que añade fricción operativa.
-- Las funciones de aritmética local, normalización de saludos y reintento de preguntas son características de las aplicaciones oficiales, no del modelo neuronal; las evaluaciones directas del modelo no las incluyen.
+- Discrepancia entre los 54,1 M de parámetros declarados en la model card y los 314,1 M de los tensores safetensors; conviene verificar el recuento antes de cualquier uso serio.
+- Modelo experimental de muy pequeño tamaño: la calidad de generación será limitada y propensa a incoherencias y alucinaciones, especialmente fuera de los dominios de entrenamiento.
+- Ventana de atención efectiva de solo 1.024 tokens; el acceso a contexto largo depende de Vault y Echo, cuyo comportamiento real no está validado con benchmarks públicos.
+- Solo inglés y turco; no se documenta cobertura de otros idiomas.
+- No se especifican sesgos conocidos, composición exacta del dataset ni procesos de alineación (RLHF/DPO); el riesgo de sesgos heredados de FineWeb y de los conjuntos de chat es plausible pero no cuantificado.
+- Licencia MIT para los pesos, lo que permite uso comercial, pero la ausencia de garantías y de evaluación de seguridad desaconseja su uso en producción orientada a usuarios finales.
+- Dependencia de un runtime propio y de formatos no estándar (`model.q4`, `model.q8`, `franok-echo-v3`); la integración con herramientas del ecosistema (transformers, llama.cpp) no está disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yunusemrejr/Franok
-- Revisión 0.3: https://huggingface.co/yunusemrejr/Franok/tree/v0.3.0
-- Revisión 0.4: https://huggingface.co/yunusemrejr/Franok/tree/v0.4.0
-- Checkpoint original: https://huggingface.co/yunusemrejr/Franok/tree/7633d06180ebbc836af02c590f96f8ac28a4829a
-- Segundo checkpoint: https://huggingface.co/yunusemrejr/Franok/tree/db3e8a10bd3fcefde40acdc25ba7c6dc59cde32b
+- Archivos de la release 0.8.0: https://huggingface.co/yunusemrejr/Franok/tree/main/releases/v0.8.0
 - Chat en navegador: https://franok.yunusemrevurgun.com/
 - Instalador Ubuntu: https://franok.yunusemrevurgun.com/downloads/ubuntu
-- Película de arquitectura (YouTube): https://youtu.be/XtNThi_pBjM
 - Código fuente en GitHub: https://github.com/yunusemrejr/Franok
-- Notebook de Colab: https://colab.research.google.com/github/yunusemrejr/Franok/blob/main/training/Franok.ipynb
+- Notas de la release 0.8.0: https://github.com/yunusemrejr/Franok/blob/v0.8.0/docs/releases/0.8.0.md
+- Releases en GitHub: https://github.com/yunusemrejr/Franok/releases/tag/v0.8.0
+- Revisión 0.7.0: https://huggingface.co/yunusemrejr/Franok/tree/v0.7.0
+- Revisión 0.6.0: https://huggingface.co/yunusemrejr/Franok/tree/v0.6.0
+- Revisión 0.4.0: https://huggingface.co/yunusemrejr/Franok/tree/v0.4.0
+- Revisión 0.3.0: https://huggingface.co/yunusemrejr/Franok/tree/v0.3.0

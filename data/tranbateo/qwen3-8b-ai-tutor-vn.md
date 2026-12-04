@@ -2,84 +2,91 @@
 
 ## Resumen
 
-qwen3-8b-ai-tutor-vn es un ajuste fino (fine-tuning) del modelo Qwen3-8B de Alibaba, publicado por el usuario tranbateo en Hugging Face y distribuido unicamente en formato GGUF para su uso con llama.cpp y Ollama. El modelo conserva los 8.190.735.360 parametros (~8,19 mil millones) del Qwen3-8B original y esta orientado, segun su nombre, a tareas de tutoria educativa en vietnamita ("ai-tutor-vn"), aunque la model card no documenta explicitamente el dataset de entrenamiento ni el idioma final.
+qwen3-8b-ai-tutor-vn es un ajuste fino (fine-tuning) del modelo Qwen3-8B de Alibaba, publicado por el usuario tranbateo en Hugging Face y distribuido exclusivamente en formato GGUF cuantizado a Q8_0 para su uso con llama.cpp y Ollama. El nombre sugiere una especialización como tutor de IA para vietnamita ("ai-tutor-vn"), aunque la model card no documenta explícitamente el dataset de entrenamiento ni el objetivo concreto del ajuste. El modelo parte de la arquitectura Qwen3-8B, un transformer denso de 8.190.735.360 parámetros.
 
-El ajuste se realizo con Unsloth, segun indica la propia model card, y se convirtio a GGUF con un unico archivo de cuantizacion disponible: Q4_K_M. El repositorio ocupa 15,1 GB, lo que sugiere que puede contener tanto los pesos en precision completa como el archivo GGUF cuantizado, aunque no se detalla la composicion exacta del mismo.
+La relevancia de esta ficha es limitada pero concreta: se trata de un modelo pequeño (8B) empaquetado para inferencia local en hardware de consumo, con un único archivo de pesos en Q8_0 que ocupa aproximadamente 8,7 GB. Es útil para quien busque un modelo conversacional en vietnamita o un punto de partida para experimentar con ajustes finos de Qwen3 en entornos sin GPU de datacenter.
 
-La relevancia de este modelo es limitada y muy especifica: se trata de un fine-tune comunitario de bajo numero de descargas (175 en el momento de la consulta) y sin likes, sin licencia declarada, sin idiomas declarados y sin benchmarks publicados. Es util como ejemplo de pipeline de fine-tuning + cuantizacion con Unsloth sobre la base Qwen3-8B, pero no debe considerarse un modelo de referencia para produccion sin una evaluacion propia previa.
+No obstante, la información pública es muy escasa: no se declara licencia, no se especifican idiomas, no hay benchmarks ni detalles del proceso de entrenamiento. Cualquier evaluación rigurosa debe considerar estas carencias antes de usarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen3-8B; no se detalla en la model card) |
-| Parametros totales | 8.190.735.360 (~8,19 B) |
-| Parametros activos | no disponible (no es un modelo MoE segun los datos disponibles) |
-| Longitud de contexto | no disponible (heredada de Qwen3-8B, no confirmada en la model card) |
-| Tipos de cuantizacion | Q4_K_M (unico archivo publicado: `Qwen3-8B.Q4_K_M.gguf`) |
-| Idiomas soportados | no disponible (el nombre sugiere vietnamita, no confirmado) |
+| Arquitectura | Transformer denso (familia Qwen3) |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible (Qwen3-8B base soporta hasta 32.768 tokens nativos, ampliable; no confirmado para este ajuste) |
+| Tipos de cuantizacion | Q8_0 (unico archivo publicado) |
+| Idiomas soportados | no disponible (el nombre sugiere vietnamita; no confirmado) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (para llama.cpp/Ollama); el repo incluye ademas pesos en precision completa segun el tamano de 15,1 GB |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna mas alla de indicar que parte de Qwen3-8B. Por tanto, la arquitectura es la del Qwen3-8B base (transformer denso de ~8,19 B de parametros), pero no se aportan detalles sobre atencion, normalizacion, tokenizador ni configuracion de capas en la informacion disponible. Tampoco se especifica si el fine-tune altero la configuracion arquitectonica (por ejemplo, embeddings o cabezas de salida).
+El modelo hereda la arquitectura de Qwen3-8B: un transformer denso con atención por grupos (GQA), normalización RMSNorm y embeddings rotatorios (RoPE), diseñado por el equipo Qwen de Alibaba. Según la model card, el ajuste fino y la conversión a GGUF se realizaron con Unsloth, una librería de entrenamiento optimizada que acelera el fine-tuning y la exportación a formatos de inferencia local. El autor afirma que el entrenamiento fue "2x más rápido" gracias a Unsloth, pero no se detalla el número de tokens, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO.
 
-En cuanto al entrenamiento, la unica informacion proporcionada es que el ajuste fino y la conversion a GGUF se realizaron con Unsloth, y que el entrenamiento fue "2x mas rapido" gracias a dicha herramienta. No se documentan el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO, ni hiperparametros como learning rate, epochs o rango de LoRA. El nombre del modelo sugiere un enfoque de tutoria educativa en vietnamita, pero no hay evidencia en la model card que lo confirme.
+No hay información sobre la innovación técnica del ajuste (por ejemplo, si se usó LoRA, QLoRA o entrenamiento completo), ni sobre si se preservó la capacidad de "thinking mode" de Qwen3. Tampoco se documenta el proceso de cuantización a Q8_0 más allá de la mención a Unsloth. En ausencia de estos datos, debe asumirse que el modelo conserva las características arquitectónicas del Qwen3-8B base, pero el comportamiento específico tras el ajuste no está verificado.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag `conversational` y el ejemplo de uso con `llama-cli --jinja` indican soporte de plantillas de chat.
-- Razonamiento y codigo: capacidades heredadas del Qwen3-8B base, no verificadas en este fine-tune.
-- Soporte de tool calling / function calling: no documentado en la model card; el flag `--jinja` sugiere compatibilidad con plantillas de chat, pero no se confirma tool calling.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no disponibles; el nombre sugiere vietnamita, pero no se declara en la model card.
-- Capacidades especiales (thinking mode, vision, audio): no documentadas. El ejemplo de uso menciona `llama-mtmd-cli` para modelos multimodales como plantilla generica de Unsloth, pero no hay evidencia de que este modelo sea multimodal.
+- Generación de texto conversacional multi-turno, orientada presumiblemente a tareas de tutoría educativa.
+- Razonamiento y matemáticas básicas, heredadas del Qwen3-8B base (no verificado tras el ajuste).
+- Generación de código, si el ajuste no degradó esta capacidad del modelo base.
+- Soporte de tool calling / function calling: no confirmado para este ajuste; el Qwen3 base lo soporta, pero no hay evidencia de que se haya preservado.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas.
+- Capacidades multilingües: no disponibles; el nombre sugiere vietnamita, pero no hay documentación.
+- Modo "thinking" (etiquetas think): no confirmado; el Qwen3 base lo incluye, pero el ajuste podría haberlo alterado.
+- Visión o audio: no disponible (el modelo es solo texto; la mención a `llama-mtmd-cli` en la model card es genérica de la plantilla de Unsloth, no indica multimodalidad real).
 
 ## Casos de uso
 
-- Tutoria educativa en vietnamita: el nombre del modelo sugiere un fine-tune orientado a asistencia educativa; podria usarse como tutor conversacional en vietnamita, aunque la calidad debe validarse con pruebas propias dado que no hay benchmarks ni dataset documentado.
-- Prototipado local con llama.cpp: al estar en GGUF Q4_K_M, se puede ejecutar en un portatil o estacion de trabajo con GPU consumer para experimentar con el modelo sin infraestructura cloud.
-- Despliegue en Ollama: la model card incluye un Modelfile de Ollama, lo que facilita su integracion en flujos de desarrollo local y pruebas rapidas de prompts.
-- Evaluacion comparativa de fine-tunes: util como caso de estudio de un pipeline Unsloth + GGUF sobre Qwen3-8B para comparar con otros fine-tunes comunitarios.
-- Chatbot de bajo coste en CPU/GPU modesta: gracias a la cuantizacion Q4_K_M, puede desplegarse en hardware limitado para tareas de conversacion general, con la advertencia de que la calidad no esta validada.
-- Base para nuevos fine-tunes: al ser un modelo pequeno y cuantizado, puede servir como punto de partida para experimentos de ajuste adicional, aunque se recomienda partir del Qwen3-8B original para evitar arrastrar posibles sesgos del fine-tune.
+- Tutoría educativa en vietnamita: si el ajuste cumple lo que su nombre indica, podría usarse para responder dudas de estudiantes en vietnamita con un tono pedagógico. Adecuado por su tamaño (8B) y su empaquetado GGUF para despliegue local en centros educativos con hardware modesto.
+- Asistente conversacional local en escritorio: con el archivo Q8_0 (~8,7 GB) puede ejecutarse en una GPU de consumo con 12 GB de VRAM o en CPU con suficiente RAM, ofreciendo privacidad total al no requerir conexión a la nube.
+- Prototipado rápido con Ollama: la model card incluye un Modelfile de Ollama, lo que permite desplegar el modelo con un solo comando para pruebas de concepto y demos internas.
+- Generación de material didáctico: para crear ejercicios, explicaciones o resúmenes en vietnamita, siempre que se valide la calidad del ajuste con pruebas propias.
+- Base para nuevos ajustes finos: al ser un GGUF Q8_0, no es ideal para reentrenar, pero sirve como referencia de comportamiento para comparar con el Qwen3-8B original.
+- Evaluación comparativa de ajustes comunitarios: útil para investigadores que estudien cómo los fine-tunes comunitarios de Qwen3 alteran el rendimiento del modelo base en tareas multilingües.
+- Inferencia en entornos con restricciones de red: al ser un archivo único descargable, puede desplegarse en máquinas aisladas (offline) para tareas de tutoría o asistencia sin exponer datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en Q4_K_M: aproximadamente 5-6 GB para los pesos, mas overhead de contexto y KV cache (estimacion orientativa; no confirmada por el autor).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090, A100, H100. Cualquier GPU con al menos 8 GB de VRAM puede ejecutar el modelo en Q4_K_M.
-- Cabe en GPU consumer: si, en la mayoria de GPU consumer con 8 GB o mas de VRAM (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 en adelante).
-- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (Modelfile incluido), y cualquier runtime compatible con GGUF. No se documenta soporte para vLLM o TGI.
-- Latencia y throughput estimados: no disponibles; dependen del hardware y de la longitud de contexto.
+- VRAM estimada para inferencia: el archivo Q8_0 ocupa aproximadamente 8,7 GB; con overhead de contexto, se recomiendan al menos 10-12 GB de VRAM para GPU.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB), RTX 4070 Ti Super (16 GB), A100 (40/80 GB) o H100 para mayor throughput. También funciona en GPUs de 12 GB (RTX 3060 12 GB, RTX 4070) con contexto reducido.
+- ¿Cabe en GPU de consumo? Sí, en GPUs con 12 GB o más de VRAM usando Q8_0; en GPUs de 8 GB habría que recurrir a cuantizaciones menores (no publicadas en este repo) o a offloading parcial a CPU.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (Modelfile incluido), y potencialmente cualquier frontend compatible con GGUF. No se menciona soporte para vLLM o TGI, que requieren formatos safetensors.
+- Latencia y throughput estimados: no disponibles; dependerán del hardware y de la longitud de contexto. En una RTX 4090, un modelo 8B en Q8_0 suele generar del orden de decenas de tokens por segundo, pero no hay mediciones publicadas para este ajuste concreto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen3-8b-ai-tutor-vn | ~8,19 B | no disponible | no disponible | GGUF (Q4_K_M) | Hugging Face (175 descargas) |
-| Qwen3-8B (base) | ~8,19 B | no disponible en esta ficha | no disponible en esta ficha | safetensors, GGUF | Hugging Face (modelo oficial) |
-| Fine-tunes comunitarios de Qwen3-8B | ~8,19 B | variable | variable | GGUF, safetensors | Hugging Face |
+| qwen3-8b-ai-tutor-vn | 8,19B | no disponible | no disponible | GGUF Q8_0 | Hugging Face (349 descargas) |
+| Qwen3-8B (base) | 8,19B | 32.768 tokens nativo | Apache 2.0 (según Qwen) | safetensors, GGUF | Hugging Face, ampliamente disponible |
+| Llama 3.1 8B | 8,03B | 128.000 tokens | Llama 3.1 Community License | safetensors, GGUF | Hugging Face, ampliamente disponible |
+| Mistral 7B v0.3 | 7,24B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face, ampliamente disponible |
 
-No se dispone de datos de rendimiento comparativo para este fine-tune, por lo que la comparativa se limita a parametros, formato y disponibilidad. No se han identificado en la informacion proporcionada alternativas especificas de tutoria en vietnamita con las que comparar directamente.
+La comparativa se basa en datos públicos de los modelos base; no hay benchmarks del ajuste que permitan comparar rendimiento real. El Qwen3-8B original ofrece licencia Apache 2.0 y contexto documentado, ventajas que este ajuste no declara.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al ser un fine-tune comunitario sin evaluacion publicada, se desconocen los sesgos introducidos por el dataset de ajuste.
-- Riesgo de alucinacion: no evaluado; el modelo base Qwen3-8B puede alucinar y el fine-tune no aporta garantias adicionales.
-- Limitaciones de contexto o idioma: no se declara la longitud de contexto efectiva ni los idiomas soportados; el nombre sugiere vietnamita pero no hay confirmacion.
-- Restricciones de licencia para uso comercial: la licencia no esta declarada en la model card ni en los metadatos de Hugging Face, lo que impide determinar si el uso comercial esta permitido. Se recomienda contactar con el autor antes de cualquier uso en produccion.
-- Caveat importante para produccion: el modelo tiene muy pocas descargas (175) y cero likes, sin benchmarks ni documentacion de entrenamiento; no es recomendable para produccion sin una evaluacion exhaustiva propia.
-- Unico archivo GGUF disponible (Q4_K_M): no hay variantes Q5, Q8 ni FP16 en GGUF, lo que limita el ajuste de calidad/rendimiento.
-- El ejemplo de uso con `llama-mtmd-cli` en la model card es una plantilla generica de Unsloth y no implica que el modelo sea multimodal.
+- Licencia no declarada: no se puede asumir uso comercial permitido; hay que contactar con el autor o asumir riesgo legal.
+- Idiomas no documentados: el nombre sugiere vietnamita, pero no hay confirmación; el rendimiento en castellano u otros idiomas es incierto.
+- Sin benchmarks: no hay evidencia de que el ajuste mejore al Qwen3-8B base en ninguna tarea; podría incluso degradarlo.
+- Riesgo de alucinación: inherente a los modelos de 8B, especialmente en tareas de tutoría donde la precisión factual es crítica.
+- Contexto no confirmado: si el ajuste redujo la ventana de contexto, las conversaciones largas podrían truncarse sin aviso.
+- Tool calling y modo thinking no verificados: no se debe asumir que funcionan tras el ajuste.
+- Único archivo Q8_0: no hay cuantizaciones menores (Q4_K_M, Q5_K_M) para GPUs de 8 GB, lo que limita el despliegue en hardware modesto.
+- Model card mínima: sin información sobre sesgos, dataset o evaluación; no apto para producción sin validación propia.
+- Fecha de creación futura (2026-11-14): dato anómalo que sugiere posible error en los metadatos; conviene verificar la autenticidad del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tranbateo/qwen3-8b-ai-tutor-vn
-- Unsloth (herramienta de fine-tuning y conversion): https://github.com/unslothai/unsloth
-- llama.cpp (runtime GGUF): https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com
+- Unsloth (herramienta de entrenamiento y conversión): https://github.com/unslothai/unsloth
+- llama.cpp (runtime de inferencia): https://github.com/ggml-org/llama.cpp
+- Ollama (despliegue con Modelfile): https://ollama.com
+- Qwen3-8B base (referencia): https://huggingface.co/Qwen/Qwen3-8B

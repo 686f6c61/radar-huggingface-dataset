@@ -2,48 +2,51 @@
 
 ## Resumen
 
-Minico M1 1105 MLX es una compilación cuantizada a 8 bits en formato MLX del modelo Minico-M1-1105, un ajuste fino de LiquidAI/LFM2.5-350M orientado a razonamiento con niveles de esfuerzo configurables. Lo desarrolla el usuario Mincofficial y está pensado específicamente para ejecución en Apple Silicon mediante la librería `mlx-lm`, lo que permite desplegar un modelo conversacional de 354 millones de parámetros en Macs sin necesidad de GPU dedicada.
+Minico M1 1105 MLX es una distribucion cuantizada a 8 bits del modelo Minico-M1-1105, un ajuste fino de LiquidAI/LFM2.5-350M publicado por el usuario Mincofficial. El modelo esta pensado para ejecutarse en Apple Silicon mediante la libreria MLX y conserva el pipeline de generacion de texto del modelo base, con un enfoque explicito en razonamiento controlable por niveles de esfuerzo. Con 354.483.968 parametros totales y un repositorio de 0,4 GB, se trata de un modelo pequeno orientado a inferencia local en equipos de sobremesa y portatiles con chip de Apple.
 
-El modelo hereda la arquitectura LFM2 (familia de Liquid AI) y añade un mecanismo de control del razonamiento (`reasoning_effort`) con cinco niveles —`off`, `low`, `medium`, `high` y `max`— que ajusta la longitud del bloque de pensamiento antes de la respuesta final. Esta funcionalidad, junto con el ajuste por SFT, DPO y GRPO, lo sitúa como una opción ligera para tareas de razonamiento controlado en entornos de desarrollo locales.
+La propuesta principal es el control de "reasoning effort" a traves de la plantilla de chat: el usuario selecciona un nivel (off, low, medium, high, max) que determina cuanto "piensa" el modelo antes de responder, con limites de tokens nuevos asociados a cada nivel. Esto permite ajustar el coste computacional y la latencia en funcion de la tarea, desde respuestas inmediatas hasta razonamiento extendido. El modelo se entreno con SFT, DPO y GRPO sobre el LFM2.5-350M de Liquid AI, y se distribuye bajo la LFM Open License v1.0.
 
-Su relevancia actual radica en tres factores: el tamaño reducido (0,4 GB en el repositorio), la licencia LFM Open v1.0 que permite uso comercial bajo umbral de ingresos, y la integración nativa con el ecosistema MLX para Macs con chips M-series. No obstante, el soporte de idiomas se limita al inglés y la información pública sobre benchmarks es inexistente.
+Es relevante ahora porque demuestra el patron de modelos pequenos con razonamiento configurable y despliegue nativo en hardware de consumo, un nicho en el que MLX esta ganando traccion frente a otras stacks de inferencia. Su tamano reducido y su licencia con umbral de ingresos lo hacen accesible para experimentacion y prototipado, aunque con capacidades acotadas por su escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM2 (familia Liquid AI, transformer) |
+| Arquitectura | no disponible (modelo base LFM2.5-350M de Liquid AI) |
 | Parametros totales | 354.483.968 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (MLX); el repo base ofrece precisión completa |
-| Idiomas soportados | inglés (en) |
-| Licencia | LFM Open License v1.0 (lfm1.0) |
-| Formato de pesos | safetensors (MLX, 8-bit) |
+| Tipos de cuantizacion | 8-bit (build MLX); el repo base admite carga en precision completa via mlx_lm |
+| Idiomas soportados | en (ingles) |
+| Licencia | LFM Open License v1.0 (license: other) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre LFM2.5-350M de Liquid AI, una arquitectura de tipo transformer perteneciente a la familia LFM2. Según la model card, los pesos originales fueron modificados mediante ajuste fino supervisado (SFT), optimización por preferencias (DPO) y optimización por políticas con recompensa (GRPO), además de fusión de pesos (weight merging). No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni detalles sobre la innovación arquitectónica concreta de LFM2.
+El modelo es un ajuste fino de LiquidAI/LFM2.5-350M, la familia LFM2 de Liquid AI. La model card no detalla la arquitectura interna (transformer, MoE, hibrida u otra), por lo que este dato no esta disponible en la informacion proporcionada. El tag "lfm2" confirma la pertenencia a esa familia, pero no se especifican capas, atencion ni mecanismos concretos.
 
-La contribución técnica más destacable es el sistema de niveles de esfuerzo de razonamiento, implementado a través de la plantilla de chat. El modelo fue entrenado con conversaciones que mantienen un único ajuste de esfuerzo de principio a fin, lo que implica que cambiar el nivel a mitad de una conversación degrada el comportamiento. La compilación MLX aplica cuantización a 8 bits que, según el autor, es prácticamente sin pérdida a este tamaño.
+El entrenamiento consistio en SFT, DPO y GRPO seguido de fusion de pesos (weight merging), segun indica el autor. No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni los hiperparametros. La innovacion destacable es el sistema de niveles de esfuerzo de razonamiento integrado en la plantilla de chat, con limites de tokens nuevos por nivel (1024, 640, 1152, 2368 y 4608 para off, low, medium, high y max respectivamente). La cuantizacion a 8 bits se presenta como practicamente sin perdida a este tamano.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Razonamiento con control de esfuerzo: cinco niveles (`off`, `low`, `medium`, `high`, `max`) que determinan la longitud del bloque de pensamiento antes de la respuesta.
-- Modo sin pensamiento (`off`) para respuestas inmediatas, útil en aplicaciones de baja latencia.
-- Alias adicionales en la plantilla de chat (`none`, `minimal`, `xhigh`) y parámetro `enable_thinking=False`.
-- Ejecución nativa en Apple Silicon mediante MLX.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni capacidades multilingües más allá del inglés.
+- Generacion de texto conversacional en ingles.
+- Razonamiento con esfuerzo configurable mediante la plantilla de chat (off, low, medium, high, max, con alias como none, minimal, xhigh y enable_thinking=False).
+- Modo sin pensamiento (off) que responde de inmediato con un bloque think vacio precargado.
+- Ajuste de muestreo recomendado por el autor: temperatura 0,1-0,3, top_k 50, penalizacion de repeticion 1,05.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita; el modo de razonamiento extendido sugiere capacidad de cadena de pensamiento, pero no se documenta soporte de agentes.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales: niveles de esfuerzo de razonamiento y despliegue nativo en Apple Silicon via MLX.
 
 ## Casos de uso
 
-- Asistente de razonamiento local en Mac: el modelo se ejecuta con `mlx-lm` en chips M-series y permite alternar entre respuestas rápidas (`off`) y razonamiento profundo (`max`) según la consulta, sin depender de servicios en la nube.
-- Resolución de problemas matemáticos paso a paso: con `reasoning_effort` en `medium` o `high`, el modelo genera cadenas de pensamiento antes de la respuesta final, adecuado para ejercicios de aritmética y lógica sencilla.
-- Prototipado de aplicaciones conversacionales: al ocupar 0,4 GB y cargarse en memoria unificada, sirve para iterar rápidamente en el desarrollo de chatbots o interfaces de chat en entornos de desarrollo locales.
-- Filtrado y clasificación de texto con justificación: el modo `low` produce un razonamiento breve que puede registrarse como traza explicativa junto a la decisión del modelo.
-- Educación y demostraciones de razonamiento controlado: útil para mostrar cómo varía la calidad y la longitud del razonamiento según el nivel de esfuerzo configurado.
-- Evaluación comparativa de cuantizaciones: al existir versión de precisión completa y versión MLX 8-bit, permite medir la degradación introducida por la cuantización en tareas de razonamiento.
+- Asistente conversacional local en Mac: el modelo se ejecuta con mlx_lm en Apple Silicon y permite conversaciones multi-turno en ingles con latencia baja gracias a su tamano de 354M parametros y cuantizacion 8-bit.
+- Razonamiento rapido en tareas cotidianas: con effort "low" o "off" se obtienen respuestas inmediatas para consultas simples como calculos o definiciones, limitando los tokens nuevos a 640 o 1024.
+- Razonamiento cuidadoso en problemas acotados: con effort "high" o "max" el modelo dispone de hasta 2368 o 4608 tokens nuevos para desglosar problemas de logica o matematicas basicas.
+- Prototipado de pipelines de razonamiento controlable: util para investigar como varian la calidad y el coste segun el nivel de esfuerzo, ya que la plantilla de chat expone el parametro de forma directa.
+- Educacion y demostraciones: su tamano reducido y su licencia permiten incluirlo en entornos docentes para ilustrar tecnicas de SFT, DPO y GRPO sobre un modelo base abierto.
+- Evaluacion de cuantizacion MLX: sirve como caso de estudio de cuantizacion 8-bit en Apple Silicon, comparando el build MLX con la carga en precision completa del repo base.
+- Generacion de texto offline en dispositivos: al caber en 0,4 GB, puede integrarse en aplicaciones de escritorio para Mac que requieran inferencia sin conexion.
 
 ## Benchmarks y rendimiento
 
@@ -51,37 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio ocupa 0,4 GB en 8 bits, por lo que la inferencia requiere aproximadamente 0,5–1 GB de memoria considerando overhead de runtime.
-- Hardware objetivo: Apple Silicon (chips M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX.
-- Cabe holgadamente en cualquier Mac con Apple Silicon, incluidos modelos con 8 GB de memoria unificada.
-- Despliegue: `mlx-lm` (librería oficial); para precisión completa, el repo base `Mincofficial/Minico-M1-1105` se carga directamente con `mlx_lm`.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Parámetros de muestreo recomendados: temperatura 0,1–0,3, top_k 50, repetition penalty 1,05.
+- VRAM/unified memory estimada: el repositorio ocupa 0,4 GB en 8-bit; la inferencia requiere un margen adicional para el contexto y el estado del modelo, por lo que se recomienda al menos 1-2 GB de memoria unificada disponible.
+- GPU recomendadas: Apple Silicon (series M1, M2, M3, M4) por el uso de MLX; no se documenta soporte para GPU NVIDIA o AMD en esta build.
+- Cabe en consumer hardware: si, en cualquier Mac con chip Apple Silicon; no esta pensado para GPU de consumo NVIDIA en este formato.
+- Opciones de despliegue: mlx-lm (comando mlx_lm.generate); para precision completa, cargar el repo base Mincofficial/Minico-M1-1105 con mlx_lm. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Minico M1 1105 MLX | 354 M | no disponible | LFM Open v1.0 | Hugging Face (MLX 8-bit) |
-| LiquidAI/LFM2.5-350M | ~350 M | no disponible | LFM Open v1.0 | Hugging Face (modelo base) |
-| Mincofficial/Minico-M1-1105 | 354 M | no disponible | LFM Open v1.0 | Hugging Face (precisión completa) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Minico M1 1105 MLX | 354M | no disponible | LFM Open License v1.0 | Hugging Face (MLX, 8-bit) | Razonamiento con effort configurable, solo ingles |
+| LiquidAI/LFM2.5-350M | ~350M | no disponible | LFM Open License v1.0 | Hugging Face | Modelo base del que deriva Minico |
+| Minicofficial/Minico-M1-1105 | 354M | no disponible | LFM Open License v1.0 | Hugging Face | Version en precision completa del mismo modelo |
 
-Las alternativas comparables son el modelo base de Liquid AI y la versión de precisión completa del propio Minico; no se dispone de datos de rendimiento para establecer comparaciones cuantitativas con otros modelos de la misma categoría.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se documentan capacidades multilingües.
-- No se han publicado benchmarks, por lo que el rendimiento real en tareas de razonamiento, código o matemáticas es desconocido.
-- Riesgo de alucinación inherente a modelos de 350 M de parámetros, especialmente en conocimiento factual.
-- El cambio de nivel de esfuerzo a mitad de conversación no está recomendado: el modelo fue entrenado con un ajuste constante por chat.
-- La licencia LFM Open v1.0 permite uso comercial solo a organizaciones por debajo del umbral de ingresos definido en la licencia; es necesario leerla antes de un uso comercial.
-- Es una versión modificada del modelo base de Liquid AI; se mantienen las atribuciones en el archivo `LICENSE`.
-- La cuantización a 8 bits, aunque descrita como casi sin pérdida, puede introducir degradaciones menores no cuantificadas públicamente.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
+- Solo soporta ingles; no se declaran capacidades multilingues.
+- Riesgo de alucinacion inherente a modelos de 354M parametros, especialmente en tareas de conocimiento factual.
+- El cambio de nivel de effort a mitad de conversacion no esta recomendado por el autor: el modelo fue entrenado con un unico ajuste por chat, por lo que hay que iniciar una conversacion nueva para cambiarlo.
+- Valores de effort desconocidos caen por defecto a "medium".
+- Licencia LFM Open License v1.0: el uso comercial esta permitido solo para organizaciones por debajo del umbral de ingresos definido en la licencia; es necesario leerla antes de un uso comercial.
+- El modelo es una version modificada de LFM2.5-350M; se mantienen las atribuciones del modelo base en el fichero LICENSE.
+- No se documenta soporte de tool calling, agentes ni vision.
+- Al ser una build MLX 8-bit, esta atada al ecosistema Apple Silicon; no es portable directamente a otras stacks sin conversion.
+- No se especifican la longitud de contexto ni los datos de entrenamiento, lo que limita la evaluacion de su robustez en contextos largos.
 
 ## Enlaces
 
-- Hugging Face (MLX 8-bit): https://huggingface.co/Mincofficial/Minico-M1-1105-MLX
-- Modelo base (precisión completa): https://huggingface.co/Mincofficial/Minico-M1-1105
+- Modelo en Hugging Face: https://huggingface.co/Mincofficial/Minico-M1-1105-MLX
+- Modelo base (precision completa): https://huggingface.co/Mincofficial/Minico-M1-1105
 - Modelo original de Liquid AI: https://huggingface.co/LiquidAI/LFM2.5-350M
-- Librería MLX-LM: https://github.com/ml-explore/mlx-lm
+- Libreria MLX-LM: no disponible en la informacion proporcionada (se menciona el comando mlx_lm.generate)
+- Paper, blog o demo: no disponible en la informacion proporcionada

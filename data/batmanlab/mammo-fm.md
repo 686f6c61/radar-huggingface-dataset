@@ -2,92 +2,98 @@
 
 ## Resumen
 
-Mammo-FM es un modelo fundacional especializado en imagen mamográfica desarrollado por Batman Lab (Boston University), presentado en el articulo arXiv 2512.00198. Su objetivo es unificar en un unico modelo tareas de diagnostico, pronostico y generacion de informes sobre mamografias, cubriendo el ciclo completo de la imagenologia mamaria en lugar de abordar cada tarea con modelos independientes. Se posiciona como continuacion de Mammo-CLIP (MICCAI 2024), un modelo vision-lenguaje preentrenado sobre pares mamografia-informe.
+Mammo-FM es un modelo fundacional de visión-lenguaje especializado en imagen mamográfica, desarrollado por el laboratorio batmanLab. Resuelve un problema concreto: unificar en un único modelo tareas de diagnóstico (clasificación de lesiones), pronóstico (riesgo de cáncer a 1–5 años) y generación de informes radiológicos fundamentados, algo que tradicionalmente requería modelos separados y específicos por tarea. Se distribuye a través de Hugging Face con el pipeline de `zero-shot-classification` y un paquete Python propio (`mammofm`) que orquesta los checkpoints.
 
-El repositorio pesa 14,5 GB y contiene pesos en formato safetensors con logica de carga personalizada (tag `custom`), lo que indica que requiere codigo propio del autor para instanciar el modelo. No se especifican en la model card el numero de parametros, la longitud de contexto ni los idiomas soportados, ya que se trata de un modelo de vision medica y no de un modelo de lenguaje generativo de proposito general.
+El modelo se apoya en Mammo-CLIP (MICCAI 2024) como base de representación imagen-texto y añade cabezas específicas por tarea. Trabaja con mamografías en formato DICOM a una resolución de entrada de 1520 × 912 píxeles y, para pronóstico e informes, requiere las cuatro vistas estándar de un examen (LMLO, LCC, RMLO, RCC). El repositorio ocupa 14,5 GB y la licencia es una licencia académica personalizada que restringe el uso clínico.
 
-La relevancia actual del modelo radica en la escasez de modelos fundacionales especificos de dominio en radiologia mamaria y en la dificultad de obtener datasets grandes y diversos de pares imagen-informe. Mammo-FM aborda esa limitacion con preentrenamiento a gran escala sobre mamografias y se distribuye bajo una licencia academica restrictiva que prohibe explicitamente uso comercial, despliegue clinico y servicio via API.
+Su relevancia actual radica en que es uno de los pocos modelos fundacionales de dominio médico específicos de mama que integran diagnóstico, pronóstico y reporting en una sola familia de checkpoints, con soporte para múltiples datasets públicos de referencia (RSNA, VinDr, CMMD, NLBREAST, LUMINA). No obstante, está marcado explícitamente como uso exclusivo de investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo fundacional de vision para mamografia; sucesor de Mammo-CLIP, sin detalle arquitectonico en la model card) |
+| Arquitectura | Vision-language encoder basado en Mammo-CLIP, con cabezas específicas por tarea (diagnóstico, pronóstico, reporting) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto; el generador de informes usa Llama-3.1-8B-Instruct como base) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen medica; los informes asociados estan en ingles segun la literatura de Mammo-CLIP) |
-| Licencia | custom-academic-license-for-model-weights (uso exclusivamente academico no comercial) |
-| Formato de pesos | safetensors con codigo de carga personalizado (`custom`) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Custom Academic License for model weights (licencia académica personalizada, uso solo de investigación) |
+| Formato de pesos | safetensors |
+| Resolución de entrada | 1520 × 912 píxeles |
+| Vistas requeridas | 1 imagen para diagnóstico/features; 4 vistas (LMLO, LCC, RMLO, RCC) para pronóstico e informes |
+| Formatos de entrada | DICOM o PNG preprocesado |
+| Aceleración | CUDA si está disponible, si no CPU |
+| Tamaño del repositorio | 14,5 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna, el numero de tokens de entrenamiento ni la composicion exacta del dataset. El modelo se enmarca en la linea de investigacion de Mammo-CLIP, un modelo vision-lenguaje preentrenado sobre pares de mamografias de cribado e informes radiologicos, lo que sugiere un enfoque de aprendizaje contrastivo imagen-texto combinado con etapas posteriores de adaptacion para diagnostico, pronostico y generacion de informes. El articulo asociado (arXiv 2512.00198) es la fuente primaria para conocer el detalle del preentrenamiento, el volumen de datos y las tecnicas de ajuste fino empleadas.
+Mammo-FM se construye sobre Mammo-CLIP, un encoder imagen-texto entrenado con pares de mamografías e informes radiológicos, lo que proporciona representaciones alineadas entre imagen y lenguaje. Sobre esa base, el repositorio distribuye checkpoints específicos por tarea: modelos de diagnóstico con tres modos de evaluación (zero-shot, linear probe y fine-tuning completo), un modelo de pronóstico que estima probabilidades de riesgo a horizontes de 1 a 5 años, y un módulo de generación de informes fundamentados (Mammo-GRG) que utiliza Llama-3.1-8B-Instruct como modelo de lenguaje base.
 
-Como innovacion destacable, Mammo-CLIP introdujo Mammo-FActOR, un metodo de atribucion de caracteristicas que proporciona interpretacion espacial de las representaciones con granularidad a nivel de frase dentro de los informes de mamografia. Mammo-FM extiende ese trabajo hacia un modelo unico que cubre multiples tareas clinicas, aunque la model card no confirma si conserva mecanismos de interpretabilidad equivalentes ni si emplea RLHF, DPO u otras tecnicas de alineacion (poco probables en un modelo de vision medica).
+El pipeline de inferencia exige un preprocesado específico de la mamografía (conversión desde DICOM y normalización a 1520 × 912). El pronóstico y la generación de informes operan sobre las cuatro vistas de un mismo examen, agregando información multi-vista. La generación de informes requiere acceso aprobado al modelo Llama-3.1-8B-Instruct de Meta y una sesión autenticada en Hugging Face, o bien un directorio local del modelo base. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Diagnostico asistido sobre mamografias: clasificacion y localizacion de atributos mamograficos relevantes para la deteccion de cancer de mama.
-- Pronostico: el titulo del articulo indica capacidad de prediccion de evolucion clinica a partir de la imagen, aunque el detalle no esta en la model card.
-- Generacion de informes: produccion de texto radiologico asociado a la mamografia, heredado del enfoque vision-lenguaje de Mammo-CLIP.
-- Interpretabilidad espacial: la linea de investigacion incluye atribucion de caracteristicas con granularidad de frase (Mammo-FActOR).
-- Eficiencia de datos: segun la literatura de Mammo-CLIP, el preentrenamiento a gran escala mejora la robustez y la eficiencia de datos en tareas posteriores.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision general, audio: no disponible; el modelo esta especializado en mamografia.
+- Extracción de representaciones de imagen mamográfica, antes y después de pooling.
+- Diagnóstico por imagen única en modo zero-shot, linear probe y fine-tuning completo, sobre los datasets RSNA, VinDr, CMMD, NLBREAST y LUMINA.
+- Pronóstico de riesgo de cáncer de mama a horizontes de 1 a 5 años a partir de las cuatro vistas de un examen (probabilidades no calibradas).
+- Generación de informes radiológicos fundamentados (grounded reporting) junto con los hallazgos del clasificador asociado.
+- Preprocesado automático de DICOM a imagen lista para inferencia.
+- Procesamiento local de imágenes e informes, sin dependencia de APIs externas para el reporting.
+- Interfaz de línea de comandos (`mammofm exam`) para ejecutar pronóstico e informe en un solo paso.
+- No dispone de tool calling, capacidades de agente ni soporte multilingüe más allá del inglés.
 
 ## Casos de uso
 
-- Investigacion en deteccion de cancer de mama: uso del modelo como extractor de representaciones o base para ajuste fino en estudios academicos sobre clasificacion de lesiones mamograficas, aprovechando el preentrenamiento especifico de dominio.
-- Evaluacion comparativa de modelos fundacionales medicos: benchmark de Mammo-FM frente a modelos genericos de vision en tareas de mamografia, dentro de un entorno de investigacion no comercial.
-- Generacion de informes radiologicos en entornos de investigacion: estudio de la calidad y fidelidad de los informes generados a partir de mamografias, con supervision de radiologos y sin uso clinico real.
-- Analisis de interpretabilidad: aplicacion de tecnicas de atribucion (estilo Mammo-FActOR) para estudiar que regiones de la imagen sustentan las predicciones del modelo, con fines de auditoria academica.
-- Linear probing y evaluacion de eficiencia de datos: congelar el modelo y entrenar cabezas lineales sobre subconjuntos pequenos de datos etiquetados para medir la calidad de las representaciones aprendidas.
-- Estudio de sesgos en imagen medica: analisis de disparidades de rendimiento entre subgrupos demograficos en datasets publicos de mamografia, con fines de investigacion sobre equidad algoritmica.
-- Desarrollo de metodos de ajuste fino parameter-efficient: uso del modelo como base para experimentos academicos con LoRA u otras tecnicas, siempre que se respete la clausula de no redistribucion de derivados.
+- Investigación en cribado de cáncer de mama: usar `mf.diagnosis` en modo zero-shot para evaluar la capacidad de generalización del modelo sobre cohortes nuevas sin reentrenamiento, comparando con baselines supervisados.
+- Estudios de pronóstico a largo plazo: aplicar `mf.prognosis` sobre las cuatro vistas de un examen para obtener probabilidades de riesgo a 1–5 años y analizar su valor predictivo en cohorts retrospectivas.
+- Generación asistida de informes en investigación: emplear `mf.report_gen` para producir borradores de informe fundamentados y estudiar su concordancia con informes radiológicos reales, siempre en entorno de investigación.
+- Extracción de embeddings para modelos aguas abajo: usar `mf.features` para obtener representaciones de mamografías y entrenar clasificadores ligeros (linear probe) sobre ellas en tareas específicas.
+- Evaluación comparativa entre datasets: aprovechar el soporte nativo de RSNA, VinDr, CMMD, NLBREAST y LUMINA para medir robustez cruzada entre dominios de imagen mamográfica.
+- Preprocesado estandarizado en pipelines de investigación: usar `mf.preprocess` para convertir DICOM a imágenes normalizadas de 1520 × 912 y garantizar consistencia entre experimentos.
+- Automatización por lotes en servidores con GPU: ejecutar el CLI `mammofm exam` sobre directorios de exámenes para generar `report.json` y ficheros de riesgo de forma reproducible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al articulo arXiv 2512.00198 para los resultados experimentales, pero no incluye tablas de MMLU, HumanEval, GSM8K ni metricas de imagen como AUC o sensibilidad/especificidad.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; el repositorio ocupa 14,5 GB en safetensors, por lo que se requiere al menos una GPU con 16-24 GB de VRAM para cargar los pesos en precision original, y mas si se procesan lotes de mamografias de alta resolucion.
-- GPU recomendadas: no especificadas por el autor; por tamano de pesos, una NVIDIA A100 (40/80 GB), H100 o RTX 4090 (24 GB) son candidatas razonables, aunque no hay confirmacion oficial.
-- Compatibilidad con GPU de consumo: probable en GPUs de 24 GB si los pesos caben en memoria, pero no confirmado; no se documentan cuantizaciones (GGUF, AWQ, GPTQ) que faciliten el despliegue en hardware menor.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el tag `custom` implica dependencia del codigo del repositorio de GitHub para cargar el modelo.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio pesa 14,5 GB y la generación de informes añade el modelo Llama-3.1-8B-Instruct, lo que incrementa sustancialmente los requisitos.
+- GPU recomendadas: no especificadas por el autor; se indica que CUDA se selecciona automáticamente si está disponible y que una GPU es muy recomendable para la generación de informes.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño del repositorio y la dependencia de Llama-3.1-8B-Instruct sugieren que la generación de informes difícilmente cabrá en GPUs de consumo con poca VRAM, mientras que diagnóstico y extracción de features podrían ser viables en GPUs consumer de gama alta (no verificado).
+- Opciones de despliegue: paquete Python `mammofm` (instalable con `pip install "mammofm[report,dicom]"`), CLI `mammofm exam`, y descarga de checkpoints bajo demanda con verificación SHA-256 y revisiones fijadas. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Mammo-FM | Fundacional de vision para mamografia | no disponible | no disponible | Academica no comercial | Hugging Face (pesos) + GitHub |
-| Mammo-CLIP | Vision-lenguaje para mamografia | no disponible | no disponible | No indicada en la informacion | GitHub publico |
-| Modelos genericos de vision (p. ej. CLIP) | Vision-lenguaje general | Variable | no aplica | Variable | Amplia |
+| Modelo | Tipo | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Mammo-FM | Fundacional visión-lenguaje específico de mama | Imagen 1520 × 912; 4 vistas para pronóstico/informe | Académica personalizada | Hugging Face + PyPI |
+| Mammo-CLIP | Encoder imagen-texto para mamografías | Imagen mamográfica | no disponible | Referenciado como base de Mammo-FM |
+| Modelos genéricos de visión médica (p. ej. basados en CLIP) | Visión-lenguaje generalista | Imagen genérica | variable | Amplia |
 
-La comparacion cuantitativa con alternativas no esta disponible en la informacion proporcionada; Mammo-CLIP es el referente directo por continuidad de autoria y enfoque.
+La comparación cuantitativa con alternativas de la misma categoría no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia extremadamente restrictiva: solo permite uso academico no comercial por instituciones academicas y organizaciones sin animo de lucro; prohibe uso comercial, investigacion industrial, despliegue clinico, uso diagnostico, redistribucion de pesos, servicio via API o SaaS, y destilacion o extraccion de conocimiento.
-- Prohibicion explicita de uso en sistemas de decision medica y en diagnostico o tratamiento, lo que excluye cualquier aplicacion clinica real.
-- Los modelos derivados solo se permiten si son de uso academico no comercial, no se comparten publicamente y heredan la misma licencia.
-- Riesgo de alucinacion en la generacion de informes: al ser un componente vision-lenguaje, puede producir descripciones no sustentadas por la imagen, lo que exige validacion por especialistas en cualquier estudio.
-- Sesgos potenciales derivados de la distribucion de los datasets de mamografia de entrenamiento (demografia, equipos, protocolos de adquisicion), no cuantificados en la model card.
-- Ausencia de documentacion sobre cuantizaciones y opciones de despliegue, lo que complica la reproducibilidad fuera del entorno del autor.
-- No se especifican parametros, contexto ni idiomas, lo que limita la evaluacion previa sin consultar el articulo.
-- Cita y reconocimiento obligatorios en cualquier uso del modelo.
+- Uso exclusivamente de investigación: los modelos no están aprobados para uso clínico ni para toma de decisiones médicas.
+- Licencia académica personalizada que restringe el uso comercial; es necesario revisar el fichero LICENSE antes de cualquier despliegue.
+- Las probabilidades de pronóstico son no calibradas, por lo que no deben interpretarse como riesgos absolutos sin post-procesado.
+- Solo soporta inglés; no hay capacidades multilingües.
+- Requiere el preprocesado específico del autor (1520 × 912); imágenes PNG deben llegar ya preprocesadas.
+- La generación de informes depende de Llama-3.1-8B-Instruct y de acceso aprobado en Hugging Face, lo que añade una dependencia externa y requisitos de cómputo.
+- Riesgo de alucinación inherente al componente de lenguaje en la generación de informes; los informes deben validarse por personal cualificado.
+- No se documentan sesgos demográficos ni de adquisición; la generalización entre equipos y poblaciones no está garantizada.
+- Cita obligatoria de Mammo-FM (arXiv:2512.00198) y Mammo-CLIP (arXiv:2405.12255) al usar el modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/batmanLab/Mammo-FM
-- Articulo arXiv: https://arxiv.org/pdf/2512.00198
+- Paper Mammo-FM: https://arxiv.org/abs/2512.00198
+- Paper Mammo-CLIP (MICCAI 2024): https://arxiv.org/abs/2405.12255
 - Repositorio GitHub: https://github.com/batmanlab/Mammo-FM
-- Repositorio Mammo-CLIP: https://github.com/batmanlab/Mammo-CLIP
-- Licencia completa: https://huggingface.co/batmanLab/Mammo-FM/blob/main/LICENSE
-- Contacto comercial: batman@bu.edu
-- Contacto tecnico: shawn24@bu.edu
+- Paquete PyPI: https://pypi.org/project/mammofm/
+- Documentación del paquete Python: https://github.com/batmanlab/Mammo-FM/blob/main/docs/python-package.md
+- Licencia: https://huggingface.co/batmanLab/Mammo-FM/blob/main/LICENSE
+- Modelo base para reporting: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct

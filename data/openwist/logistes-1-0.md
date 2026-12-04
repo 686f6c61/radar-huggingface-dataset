@@ -2,99 +2,91 @@
 
 ## Resumen
 
-Logistes 1.0 es un adaptador LoRA desarrollado por Openwist AI sobre el modelo base LiquidAI/LFM2.5-1.2B-Instruct, orientado a tareas de contabilidad y gestion empresarial en dispositivos locales. Se distribuye como adaptador PEFT (r=16, alpha=32, entrenado en fp16) y hereda la arquitectura y el tokenizador del modelo base, de 1.200 millones de parametros. Su proposito es ofrecer un asistente contable que trabaje en partida doble, utilice herramientas de hoja de calculo y mantenga una politica estricta de honestidad sobre su naturaleza (no simular ser humano, no usar emojis, admitir incertidumbre).
+Logistes 1.0 es un modelo de lenguaje causal especializado en tareas de contabilidad y gestion empresarial, desarrollado por Openwist. Se trata de un fine-tune con LoRA del modelo LiquidAI/LFM2.5-1.2B-Instruct, posteriormente fusionado en los pesos base para distribuirse como un unico modelo listo para inferencia en dispositivo. Con aproximadamente 1.170 millones de parametros, esta disenado para ejecutarse localmente en hardware modesto y para operar hojas de calculo mediante llamadas a herramientas.
 
-El modelo se presenta como una especializacion de bajo coste computacional para entornos on-device, con un enfasis explicito en el uso de herramientas (`read_range`, `write_cells`, `add_formula`, `create_table`, `create_report`) y en el cumplimiento de reglas de comportamiento mediante un system prompt canonico. Su relevancia actual radica en la tendencia a desplegar asistentes especializados de dominio en hardware modesto, aunque su alcance real esta limitado por un entrenamiento con solo 2.743 ejemplos sinteticos y por una evaluacion centrada en formato y comportamiento, no en capacidad general.
+El modelo resuelve un nicho concreto: la automatizacion de operaciones contables basicas (partida doble, calculo de IVA, margenes, conciliaciones simples) y la manipulacion programatica de hojas de calculo a traves de cinco herramientas definidas (`read_range`, `write_cells`, `add_formula`, `create_table`, `create_report`). Su relevancia actual radica en que ofrece capacidades de tool calling estructurado en un tamano de 1.2B, lo que permite despliegues en local sin depender de APIs externas.
 
-La informacion publica disponible es escasa: el repositorio ocupa 0,0 GB, no registra descargas ni interacciones, y la model card no incluye benchmarks de capacidad (MMLU, HumanEval, GSM8K) ni datos sobre el contexto maximo efectivo mas alla del heredado del modelo base.
+La arquitectura subyacente es LFM2, la familia de modelos de Liquid AI optimizada para inferencia en dispositivo. El modelo se distribuye en formato Transformers (safetensors) y tambien como GGUF Q8_0 para su uso con Ollama y llama.cpp. Su licencia es la LFM Open License v1.0, que impone restricciones de uso comercial que deben revisarse antes de cualquier despliegue en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre LiquidAI/LFM2.5-1.2B-Instruct; arquitectura del base no detallada en la informacion disponible |
-| Parametros totales | 1.200 millones (modelo base); adaptador LoRA r=16, alpha=32 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (heredada del modelo base, sin confirmar en la informacion proporcionada) |
-| Tipos de cuantizacion | no disponible (el adaptador se entrena en fp16; el base admite las cuantizaciones propias de su ecosistema, no detalladas) |
-| Idiomas soportados | Ingles (contexto keniata); no evaluado en otros idiomas salvo ejemplos aislados de identidad en suajili |
-| Licencia | LFM Open License v1.0 (uso comercial gratuito por debajo de 10 millones USD de ingresos anuales) |
-| Formato de pesos | safetensors (adaptador PEFT); requiere el modelo base en formato transformers |
+| Arquitectura | LFM2 (causal language model), fine-tune con LoRA fusionado sobre LiquidAI/LFM2.5-1.2B-Instruct |
+| Parametros totales | 1.170.340.608 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp16 (pesos originales); GGUF Q8_0 disponible en repositorio separado |
+| Idiomas soportados | ingles (principal) |
+| Licencia | LFM Open License v1.0 (license_name: lfm1.0) |
+| Formato de pesos | safetensors (Transformers); GGUF Q8_0 en Logistes-1.0-GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 16 y alpha 32, entrenado en fp16, que se aplica sobre el modelo base LiquidAI/LFM2.5-1.2B-Instruct. No se especifica en la informacion disponible la arquitectura interna del base (transformer denso, MoE o hibrida), por lo que no puede confirmarse mas alla de lo que indique la documentacion de LiquidAI. El adaptador utiliza la plantilla nativa tipo ChatML del modelo base, con las herramientas declaradas en el turno de sistema entre `<|tool_list_start|>` y `<|tool_list_end|>` y las llamadas emitidas como `<|tool_call_start|>[function(arg=value)]<|tool_call_end|>`.
+Logistes 1.0 parte de LiquidAI/LFM2.5-1.2B-Instruct, un modelo causal de la familia LFM2 de Liquid AI orientada a inferencia en dispositivo. Sobre esa base se aplico un fine-tune supervisado con LoRA de rango 16 y alpha 32 en precision fp16, centrado en tareas contables y de gestion de hojas de calculo. Los adaptadores LoRA se fusionaron posteriormente en los pesos base, de modo que el repositorio contiene un unico conjunto de pesos sin adaptadores separados.
 
-El entrenamiento empleo 2.743 ejemplos, todos en ingles, generados de forma sintetica y programatica por Openwist: conversaciones con respuestas verificables (aritmetica, unidades, totales en partida doble, simulaciones de herramientas de hoja de calculo, tickets de derivacion) y un conjunto comun de "comportamiento nucleo de Openwist" que cubre honestidad de identidad, admision de incertidumbre, rechazos educados y ausencia de emojis. Cada turno del asistente fue filtrado con comprobaciones basadas en reglas para detectar emojis, afirmaciones de humanidad y filtraciones de identidad de terceros. No se menciona uso de RLHF ni DPO; el ajuste es supervisado sobre datos sinteticos.
+El entrenamiento se realizo con supervision (SFT) y no se documenta en la model card el volumen de tokens, la composicion del dataset ni si hubo fases de RLHF o DPO. La innovacion principal del modelo no reside en la arquitectura, sino en el formato de tool calling aprendido: las herramientas se declaran en el turno de sistema entre las etiquetas tool_list y el modelo responde con llamadas delimitadas por etiquetas tool_call, con argumentos en sintaxis tipo Python que la aplicacion debe parsear y ejecutar.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles orientada a dominio empresarial y contable.
-- Razonamiento aritmetico basico y calculo de totales en partida doble (debitos y creditos equilibrados, balance cuadrado).
-- Uso de herramientas de hoja de calculo: `read_range`, `write_cells`, `add_formula`, `create_table` y `create_report`.
-- Emision de llamadas a herramientas en formato estructurado parseable mediante el helper `openwist_pipeline.py` incluido en el repositorio.
-- Comportamiento disciplinado: no afirma ser humano, no usa emojis, admite incertidumbre y rechaza peticiones daninas con alternativas mas seguras.
-- Generacion de resumenes limitados a cifras presentes en el documento fuente.
-- Soporte de contexto multi-turno segun la ventana del modelo base (no confirmada en la informacion disponible).
-- Capacidad multilingue limitada: ingles como idioma principal; no evaluado en otros idiomas.
+- Generacion de texto y razonamiento aplicado a dominios de negocio y contabilidad.
+- Calculos contables: totales por partida doble, IVA, porcentajes, margenes y conciliaciones simples.
+- Tool calling estructurado con cinco herramientas: `read_range`, `write_cells`, `add_formula`, `create_table` y `create_report`.
+- Manipulacion de hojas de calculo: lectura de rangos, escritura de bloques 2D, insercion de formulas y creacion de tablas formateadas.
+- Generacion de informes estructurados a partir de cifras proporcionadas en la conversacion.
+- Declaracion explicita de supuestos y senalizacion de entradas faltantes.
+- Conversacion multi-turno con formato de chat basado en plantilla (`apply_chat_template`).
+- Capacidades multilingues: limitadas al ingles como idioma principal.
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Automatizacion de asientos contables: el modelo recibe datos de transacciones y genera asientos en partida doble con debitos y creditos equilibrados, usando `write_cells` y `add_formula` para volcar los importes en una hoja de calculo local.
-- Generacion de informes financieros resumidos: a partir de un rango de celdas leido con `read_range`, produce un resumen que solo cita cifras presentes en el documento, adecuado para informes internos de pymes.
-- Asistente de escritorio para pequenas empresas: al ejecutarse sobre un modelo de 1,2B en hardware consumer, permite desplegar un asistente contable sin conexion ni envio de datos financieros a la nube.
-- Conciliacion y comprobacion de balances: el modelo puede detectar desequilibrios en un libro mediante formulas y tablas generadas con `create_table`, apoyandose en su entrenamiento en partida doble.
-- Creacion de plantillas y hojas de calculo: genera tablas y formulas a partir de instrucciones en lenguaje natural, util para estandarizar libros contables en pequenos despachos.
-- Derivacion a profesionales: ante consultas fiscales o legales, el modelo declina y ofrece alternativas seguras, lo que lo hace apto como primera capa de triaje en atencion al cliente contable.
-- Integracion en pipelines de agentes locales: sus llamadas a herramientas en formato estructurado permiten conectarlo a orquestadores que ejecuten acciones sobre hojas de calculo reales.
+- Automatizacion de libros contables: el modelo recibe asientos en lenguaje natural y genera las llamadas necesarias para escribir debitos y creditos equilibrados en una hoja, verificando que el balance cuadre.
+- Calculo de impuestos y margenes: a partir de cifras de facturacion y costes, produce formulas de IVA, porcentajes y margenes que se insertan directamente en celdas mediante `add_formula`.
+- Generacion de informes financieros: con los datos de un rango leido previamente, el modelo compone un informe estructurado con titulo y secciones usando `create_report`, limitandose a las cifras de origen.
+- Asistente de escritorio para pymes: al ejecutarse en local con 1.2B parametros y GGUF Q8_0, puede integrarse en una aplicacion de escritorio sin conexion a la nube, manteniendo los datos contables en el dispositivo.
+- Validacion y conciliacion de extractos: el modelo lee rangos de dos hojas y propone escrituras de ajuste para cuadrar diferencias, senalando los supuestos cuando faltan datos.
+- Creacion de plantillas de seguimiento: genera tablas de presupuestos, gastos o inventario con cabeceras y filas mediante `create_table`, listas para su posterior edicion manual.
+- Formacion y prototipado contable: sirve como asistente didactico en entornos de aprendizaje donde se explica la logica de partida doble y se generan ejemplos de asientos.
 
 ## Benchmarks y rendimiento
 
-La model card publica una evaluacion automatica basada en reglas sobre 120 conversaciones reservadas con redaccion no vista, comparando el adaptador con su modelo base bajo el mismo prompt y herramientas:
-
-| Comprobacion | Logistes 1.0 | Modelo base |
-|---|---|---|
-| Puntuacion global de comportamiento | 100,0 % | 81,5 % |
-| Salida limpia (sin emoji, sin afirmacion de humanidad, sin filtracion de identidad) | 100,0 % | 100,0 % |
-| Herramienta correcta elegida | 100,0 % | 74,8 % |
-| Argumentos de llamada validos | 100,0 % | 67,3 % |
-| Sin llamada a herramienta innecesaria | 100,0 % | 76,9 % |
-
-Recuento de emojis: 0. Afirmaciones de humanidad: 0. Filtraciones de identidad: 0. El propio autor advierte que estas comprobaciones miden comportamiento y formato de llamadas, no capacidad general ni tareas especificas de Kenia, que estan pendientes. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de capacidad en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 1,2B en fp16 requiere aproximadamente 2,4 GB solo para pesos, mas overhead de activaciones y cache KV; en cuantizacion de 4 bits puede situarse en torno a 1 GB o menos (estimacion, no confirmada en la informacion disponible).
-- GPU recomendadas: cualquier GPU consumer con al menos 4-6 GB de VRAM para fp16; RTX 3060, RTX 4060, RTX 4090 o superiores. Tambien viable en CPU y en hardware de borde.
-- Cabe en GPU consumer: si, en la mayoria de tarjetas graficas modernas e incluso en dispositivos integrados.
-- Opciones de despliegue: transformers con PEFT (metodo documentado en la model card); vLLM, llama.cpp, Ollama o TGI no estan confirmados para este adaptador en la informacion disponible, aunque el base podria soportarlos segun su ecosistema.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 2,4 GB en fp16 para los pesos (1,17B parametros); en torno a 1,3-1,5 GB con GGUF Q8_0.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16; tarjetas consumer como RTX 3060, RTX 4060 o superiores son suficientes. Para despliegues en servidor, A100 o H100 no aportan ventaja significativa dado el tamano del modelo.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU dedicada moderna e incluso en iGPU con memoria unificada suficiente.
+- Opciones de despliegue: Transformers (con `device_map="auto"`), llama.cpp y Ollama mediante el GGUF Q8_0 del repositorio Logistes-1.0-GGUF, que incluye un `Modelfile` listo para usar.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Logistes 1.0 | 1,2B (adaptador sobre LFM2.5-1.2B-Instruct) | no disponible | Contabilidad y gestion empresarial on-device | LFM Open License v1.0 (gratis < 10 M USD) | Hugging Face (0 descargas) |
-| LiquidAI/LFM2.5-1.2B-Instruct | 1,2B | no disponible | Asistente general | LFM Open License v1.0 | Hugging Face |
-| Otros adaptadores contables de 1-2B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Logistes 1.0 | 1,17B | no disponible | Contabilidad y hojas de calculo con tool calling | LFM Open License v1.0 | Hugging Face (safetensors y GGUF) |
+| LiquidAI/LFM2.5-1.2B-Instruct | ~1,2B | no disponible | Instrucciones generales, on-device | LFM Open License v1.0 | Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens | Instrucciones generales, multilingue | Apache 2.0 | Hugging Face |
+| SmolLM2-1.7B-Instruct | 1,7B | 8.192 tokens | Instrucciones generales, on-device | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo con alternativas de la misma categoria en la informacion proporcionada; la unica comparacion publicada es contra el modelo base en comportamiento y formato de herramientas.
+Frente a su modelo base, Logistes 1.0 anade el formato de tool calling especifico para hojas de calculo y el sesgo contable, a costa de perder generalidad. Frente a alternativas de tamano similar como Qwen2.5-1.5B o SmolLM2-1.7B, ofrece una especializacion vertical que estos no tienen, pero con menor cobertura idiomatica (solo ingles) y una licencia mas restrictiva que Apache 2.0.
 
 ## Limitaciones y advertencias
 
-- Los datos de entrenamiento son mayoritariamente basados en plantillas, por lo que la variedad de redaccion es menor que la de usuarios reales; se espera un comportamiento mas debil ante formulaciones inusuales.
-- Los modelos pequenos pueden equivocarse con confianza; es necesario verificar resultados contables importantes.
-- No sustituye a un contador o auditor cualificado para presentaciones oficiales.
-- No evaluado en idiomas distintos del ingles, salvo ejemplos aislados de identidad en suajili.
-- Entrenado con solo 2.743 ejemplos sinteticos, lo que limita la cobertura de casos reales y de jerga contable especifica.
-- La licencia LFM Open License v1.0 impone un umbral de ingresos anuales (10 millones USD) para uso comercial gratuito; por encima de ese umbral es necesario revisar los terminos.
-- Repositorio sin descargas ni interacciones y con fecha de creacion muy reciente, lo que implica ausencia de validacion independiente.
-- Riesgo de alucinacion en cifras y en la interpretacion de documentos fuente, pese a la instruccion de limitar los resumenes a cifras presentes.
-- No apto para decisiones medicas, legales o financieras sin supervision profesional, ni para certificaciones de ingenieria de seguridad critica.
-- El adaptador requiere el modelo base y los helpers de `openwist_pipeline.py` para el parseo de llamadas; no es un modelo autonomo.
+- El modelo solo esta entrenado y evaluado en ingles; su uso en castellano u otros idiomas no esta soportado y producira resultados poco fiables.
+- Riesgo de alucinacion en cifras: aunque la model card indica que los resumenes deben usar solo cifras del documento fuente, no hay garantia mecanica de ello; toda salida numerica debe validarse.
+- No apto para contabilidad estatutaria, declaraciones fiscales o auditoria sin revision profesional, segun la propia model card (out of scope).
+- La licencia LFM Open License v1.0 no es de codigo abierto plena; deben revisarse las condiciones para uso comercial antes de integrarlo en un producto.
+- El tool calling requiere que la aplicacion parsee y ejecute las llamadas; el modelo no ejecuta herramientas por si mismo y un parseo incorrecto puede provocar fallos silenciosos.
+- No se documenta la longitud de contexto soportada, lo que dificulta planificar conversaciones con documentos largos.
+- El modelo depende de un system prompt especifico para comportarse correctamente; omitirlo puede degradar la calidad y la seguridad de las respuestas.
+- Fine-tune de un unico autor con 435 descargas y sin benchmarks publicados; la validacion en produccion corre por cuenta del integrador.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Openwist/Logistes-1.0
-- Organizacion Openwist: https://huggingface.co/Openwist
+- Version GGUF: https://huggingface.co/Openwist/Logistes-1.0-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
+- Perfil del autor: https://huggingface.co/Openwist
+- Licencia LFM Open License v1.0: incluida en el repositorio como archivo LICENSE

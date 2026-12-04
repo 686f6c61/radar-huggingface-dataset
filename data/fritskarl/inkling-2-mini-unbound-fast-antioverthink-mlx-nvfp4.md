@@ -2,119 +2,110 @@
 
 ## Resumen
 
-Inkling-2-Mini-Unbound-Fast-AntiOverthink-MLX-NVFP4 es una cuantización para Apple Silicon del modelo Inkling-2-Mini en su variante Unbound (sin censura) y con ajuste Anti-Overthinking, publicada por el usuario fritskarl. Parte del modelo original de Thinking Machines (thinkingmachines/Inkling-2-Mini) y de los derivados de Lucebox, nokeepai y thiagovelsa, y se distribuye en formato MLX con pesos NVFP4/MXFP8 para los expertos enrutados y 8 bits para los pesos densos. La arquitectura es un transformer de mezcla de expertos (MoE) con 26.388.646.400 parámetros totales y una ventana de contexto declarada de 131.072 tokens.
+Inkling-2-Mini-Unbound-Fast-AntiOverthink-MLX-NVFP4 es una cuantizacion para Apple Silicon (formato MLX) del modelo Inkling-2-Mini en su variante Unbound v2.1, fusionada con el ajuste Fast de Lucebox y el LoRA Anti-Overthinking. El modelo original lo desarrolla Thinking Machines, y esta build concreta la publica el usuario fritskarl como conversión bit-exacta de los expertos enrutados a NVFP4 y MXFP8. Se trata de un modelo Mixture-of-Experts de aproximadamente 26.400 millones de parametros totales, con licencia Apache 2.0 y una ventana de contexto de 131.072 tokens.
 
-El interés de esta ficha radica en que es una compilación orientada a la fidelidad numérica: los expertos enrutados son bit-idénticos a la release original (NVFP4 en las capas 0-19 y MXFP8 en las 20-23) y los pesos densos se cuantizan directamente desde BF16 con una similitud coseno declarada de al menos 0,99997. El autor reporta 53,7 tok/s en un MacBook Pro M3 Max mediante oMLX con el motor externo Splash y un peso en disco de 17 GB.
+El interes de esta ficha es doble. Por un lado, documenta una build de referencia para ejecutar un MoE de ~26B en un MacBook Pro con memoria unificada, alcanzando 53,7 tok/s en un M3 Max. Por otro, la propia model card marca el modelo como superseded: en pruebas agenticas con el agente pi se detectaron bucles de llamadas a herramientas (hasta 286 llamadas identicas consecutivas en una de dos ejecuciones) y una ejecucion que se detuvo a mitad de tarea. El autor recomienda migrar a las builds v3 + Fast + pi.
 
-Se trata de un modelo derivado, no de un entrenamiento nuevo: hereda las capacidades del base, pero elimina la mayoría de rechazos por el merge Unbound y añade el ajuste Anti-Overthinking para reducir bucles de razonamiento. La licencia es Apache 2.0 y el modelo está etiquetado como uncensored, lo que traslada al usuario la responsabilidad del filtrado en producción.
+Por tanto, esta ficha describe un artefacto de reproducibilidad, no una recomendacion de produccion. La informacion disponible sobre arquitectura interna, dataset de entrenamiento y benchmarks estandar (MMLU, GSM8K) es escasa; los datos concretos que si se aportan son los de la evaluacion HumanEPi realizada por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE); tag `moe` |
-| Parametros totales | 26.388.646.400 |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), con capas de atencion y expertos enrutados; detalles internos no disponibles |
+| Parametros totales | 26.388.646.400 (26,4 B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens (configuracion recomendada `max_context_window`) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados, capas 0-19), MXFP8 (expertos, capas 20-23), 8 bits (pesos densos); formato MLX |
+| Longitud de contexto | 131.072 tokens (max_context_window configurado en oMLX) |
+| Tipos de cuantizacion | NVFP4 (capas 0-19, expertos enrutados), MXFP8 (capas 20-23, expertos enrutados), pesos densos en 8 bits; repo de 18,8 GB |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), tamano del repo 18,8 GB; despliegue declarado 17 GB |
-| Libreria | mlx |
-| Modelo base | thinkingmachines/Inkling-2-Mini; derivados de Lucebox, nokeepai y thiagovelsa |
-| Relacion con el base | quantized |
-| Cuantizado por | fritskarl |
+| Formato de pesos | safetensors en formato MLX (libreria mlx); existen builds GGUF derivadas del mismo finetune |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos (MoE) de 26.388.646.400 parametros totales, segun los safetensors del repositorio. No se dispone de informacion sobre el numero de parametros activos por token, el numero de expertos, la composicion del dataset de entrenamiento ni el volumen de tokens utilizados. Tampoco hay datos publicados sobre si el modelo base empleo RLHF, DPO u otras tecnicas de alineacion.
+El modelo base es un Mixture-of-Experts de Thinking Machines (Inkling-2-Mini) con aproximadamente 26,4 B de parametros totales. Sobre esa base se aplicaron sucesivamente el ajuste Unbound (v2.1), que elimina la mayoria de rechazos, el ajuste Fast de Lucebox y un LoRA Anti-Overthinking. Esta build concreta no reentrena nada: es una cuantizacion. Los expertos enrutados de las capas 0 a 19 se almacenan en NVFP4 y los de las capas 20 a 23 en MXFP8, de forma bit-identica al release original segun el autor; los pesos densos se cuantizan a 8 bits directamente desde BF16 con coseno >= 0,99997.
 
-La innovacion de esta publicacion no esta en el entrenamiento, sino en el proceso de cuantizacion. Los expertos enrutados se mantienen bit-identicos a la release de Thinking Machines: NVFP4 para las capas 0-19 y MXFP8 para las capas 20-23. Los pesos densos se cuantizan a 8 bits directamente desde BF16, con una similitud coseno declarada de al menos 0,99997 respecto al original. El autor indica que la variante incorpora el merge Unbound v2.1, que elimina la mayor parte de los rechazos, y el ajuste Anti-Overthinking, orientado a reducir bucles de razonamiento en tareas de agente. El modelo base declarado es Inkling-2-Mini-Fast, y el repositorio incluye tags que apuntan a un modo de bucle (`inkling2_loop`) y a componentes auxiliares de decodificacion especulativa (`dspark`, `dflash2`) que se usan como drafter en el motor Splash.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO en el modelo base. Tampoco se detalla la innovacion arquitectonica interna del transformer. Lo que si documenta el autor es la infraestructura de inferencia: soporte de decodificacion especulativa mediante el drafter DFlash2 (repo incoai/Inkling-2-Mini-DFlash2) y el motor Splash de oMLX, que aporta aproximadamente un 50 % mas de velocidad que el motor propio de oMLX (41 tok/s frente a 53,7 tok/s). Tambien se menciona el drafter DSpark mediante el flag mtp_enabled.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento multi-paso, con niveles de esfuerzo de razonamiento configurables (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`).
-- Generacion de codigo: la evaluacion del autor incluye un subconjunto de 40 problemas de HumanEval con ejecucion real de las pruebas.
-- Uso como agente de codificacion: probado con el agente pi, que corrige un proyecto Python con 3 errores y 4 pruebas fallidas.
-- Soporte declarado de entrada multimodal de texto e imagen en la configuracion del agente (`input: ["text", "image"]`).
-- Integracion con API compatible con OpenAI (`/v1/chat/completions`) a traves de oMLX.
-- Modo de razonamiento con niveles de esfuerzo ajustables y mapeo de niveles en el cliente.
-- Capacidades multilingues: no disponible.
-- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible, aunque el uso como agente implica interaccion con herramientas.
+- Generacion de texto conversacional y razonamiento con niveles de esfuerzo configurables (off, minimal, low, medium, high, xhigh, max).
+- Generacion de codigo, evaluada en un subconjunto de 40 problemas de HumanEval con ejecucion real de tests.
+- Uso como agente de codificacion: la build esta probada con el agente pi, incluyendo llamadas a herramientas en bucle multi-paso.
+- Soporte de tool calling / function calling a traves de la API compatible con OpenAI de oMLX.
+- Entrada multimodal de texto e imagen (declarada en la configuracion del agente pi: input text e image).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo de razonamiento con etiquetas think y control de esfuerzo; el ajuste Anti-Overthinking busca reducir el exceso de razonamiento.
+- Modelo sin censura (uncensored): la fusion Unbound elimina la mayoria de rechazos.
 
 ## Casos de uso
 
-- Agente de codificacion local en Apple Silicon: el modelo se integra en el agente pi mediante la API compatible con OpenAI de oMLX y resuelve tareas de correccion de errores en proyectos pequenos; el autor reporta 3 de 3 ejecuciones correctas sin bucles en la tarea de prueba.
-- Asistente de programacion en el portatil: con 17 GB de pesos y 53,7 tok/s en un M3 Max, es viable mantenerlo cargado en un MacBook Pro de gama alta para autocompletado, explicacion de codigo y generacion de pruebas sin depender de la nube.
-- Evaluacion de calidad de cuantizaciones: al ser una build bit-exacta en los expertos, sirve como referencia para comparar el impacto de otras cuantizaciones (IQ4_NL, IQ3_M, MLX 4-bit) sobre la misma tarea de codigo.
-- Procesamiento de documentos largos: la ventana de 131.072 tokens permite analizar repositorios completos o expedientes extensos en una sola pasada, siempre que la memoria del equipo lo permita.
-- Experimentacion con modelos sin censura: para investigadores que necesitan estudiar el comportamiento de un modelo con los rechazos mayoritariamente eliminados, con la advertencia de que requiere filtrado propio.
-- Despliegue en estaciones de trabajo con GPU consumer: el autor valida el modelo base cuantizado en una RTX 5060 Ti de 16 GB con llama.cpp, lo que permite montar un servidor de inferencia local de bajo coste.
-- Pruebas de agentes con razonamiento controlado: los niveles de esfuerzo permiten ajustar el coste computacional por consulta en pipelines de agentes con muchas llamadas.
+- Reproducibilidad de cuantizaciones: sirve como referencia bit-exacta para verificar que una conversion MLX NVFP4/MXFP8 de los expertos no degrada el modelo original, comparando con el release de Thinking Machines.
+- Inferencia local en Apple Silicon: ejecutar un MoE de 26B en un MacBook Pro con memoria unificada a 53,7 tok/s mediante oMLX y Splash, util para prototipado sin GPU dedicada.
+- Evaluacion de agentes de codificacion: usar el arnes HumanEPi (HumanEval de 40 problemas mas tarea pi con 3 bugs) para medir comportamiento agentico de distintas builds del mismo finetune.
+- Pruebas de robustez frente a bucles de herramientas: dado que esta build documenta fallos de bucle, es util como caso negativo para validar sistemas de deteccion de llamadas repetidas en orquestadores.
+- Investigacion sobre alineacion y rechazos: al ser una variante uncensored, permite estudiar el comportamiento del modelo sin filtros de seguridad, siempre con las salvaguardas de aplicacion adecuadas.
+- Desarrollo de asistentes conversacionales con contexto largo: los 131.072 tokens permiten mantener conversaciones multi-turno extensas o procesar documentos largos en local.
+- Despliegue en Macs de 16 GB: segun el autor, oMLX 0.8.4 puede mantener los expertos enrutados en SSD y Splash puede hacer streaming de expertos, lo que permitiria ejecutarlo con menos memoria a costa de velocidad (no probado).
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card del autor y se midieron sobre el mismo finetune en distintas builds. La columna HumanEval corresponde a un subconjunto fijo de 40 problemas con ejecucion de pruebas, decodificacion greedy y esfuerzo de razonamiento `high`. La tarea pi consiste en corregir un proyecto Python con 3 errores y 4 pruebas fallidas en 3 ejecuciones.
+Los unicos datos disponibles son los de la evaluacion HumanEPi del autor. HumanEval corresponde a un subconjunto fijo de 40 problemas ejecutados contra tests, greedy, esfuerzo high y maximo 8.192 tokens por problema. La tarea pi consiste en corregir un proyecto Python con 3 bugs y 4 tests fallidos, 3 ejecuciones; se cuenta como bucle la repeticion de llamadas identicas.
 
 | Build | Motor | Tamano | KL vs precision completa | HumanEval (40) | Agente pi | Generacion |
 |---|---|---:|---:|---:|---|---:|
 | Precision completa, NVFP4 + BF16 (referencia) | Splash, Mac | 21 GiB | — | 37 | 3/3, 0 bucles | 48,0 tok/s |
 | thiagovelsa IQ4_NL | Splash, Mac | 16,4 GiB | 0,0082 | 38 | 3/3, 0 bucles | 50,7 tok/s |
 | IQ4_NL-16GB GGUF | Splash, Mac | 14,0 GiB | 0,0145 | 38 | 3/3, 0 bucles | 50,9 tok/s |
-| IQ3_M GGUF | Splash, Mac | 12,0 GiB | 0,0223 | 37 | 3/3, 0 bucles | 65,2 tok/s |
-| MLX 4-bit | oMLX a Splash, Mac | 16 GB | n/a | 38 | 3/3, 0 bucles | 59,4 tok/s |
-| MLX NVFP4 (esta build) | oMLX a Splash, Mac | 17 GB | n/a | 37 | 3/3, 0 bucles | 53,7 tok/s |
-| oQ4e | oMLX a Splash, Mac | 16 GB | n/a | 36 / 37 / 37 | 3/3, 0 bucles | 62,5 tok/s |
-| IQ3_M GGUF, contexto 64K | llama.cpp, RTX 5060 Ti | 12,0 GiB | 0,0223 | 38 | 3/3, 0 bucles | ~53-60 tok/s |
-| IQ4_NL-16GB GGUF, contexto 24K | llama.cpp, RTX 5060 Ti | 14,0 GiB | 0,0145 | 35 | 3/3, 0 bucles | 57,9 tok/s |
-| Lucebox Fast UD-Q8_K_XL (sin Unbound ni Anti-Overthinking) | Splash, Mac | 21 GiB | n/a | 37 | 3/3, 0 bucles | 55,3 tok/s |
+| IQ3_M GGUF | Splash, Mac | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Esta build (MLX NVFP4) | oMLX + Splash, M3 Max | 17 GB | no disponible | no disponible | no disponible en tabla; ver nota | 53,7 tok/s |
 
-Hardware de las mediciones: MacBook Pro M3 Max (GPU de 40 nucleos, 128 GB, 400 GB/s) con Splash 1.7.3 y oMLX 0.8.4, y RTX 5060 Ti de 16 GB en PCIe 3.0 x8 con llama.cpp b12776. La generacion es la media de 4 ejecuciones greedy con dos prompts de aproximadamente 400 y 700 tokens, una peticion a la vez. La divergencia KL se midio solo en archivos GGUF, ya que llama.cpp no puede medir archivos MLX.
+Nota: la model card advierte que en pruebas agenticas con pi esta build AntiOverthink quedo atrapada en un bucle de llamadas a herramientas en una de dos ejecuciones (286 llamadas identicas consecutivas) y en la otra se detuvo a mitad de tarea. No se publican resultados de MMLU, GSM8K ni otros benchmarks estandar.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: 17 GB de pesos en esta build, mas el espacio de trabajo del contexto y la cache KV. El autor no publica una cifra cerrada de memoria total para 131K tokens.
-- GPU recomendadas: Apple Silicon de gama alta (validado en M3 Max con 128 GB); en el lado NVIDIA, la build equivalente del mismo finetune se valida en RTX 5060 Ti de 16 GB con llama.cpp.
-- Cabe en GPU consumer: si, en GPUs con al menos 16 GB de VRAM o memoria unificada, segun la validacion del autor en RTX 5060 Ti y en MacBook Pro M3 Max.
-- Opciones de despliegue: oMLX con el motor externo Splash (recomendado por el autor), y llama.cpp para las builds GGUF equivalentes. No se mencionan vLLM, TGI ni Ollama para esta build MLX.
-- Decodificacion especulativa: se recomienda colocar incoai/Inkling-2-Mini-DFlash2 en un directorio de modelos de oMLX para que Splash lo use como drafter.
-- Rendimiento observado: 53,7 tok/s en M3 Max con Splash; aproximadamente 41 tok/s con el motor propio de oMLX y el drafter DSpark, y alrededor de 50 % mas rapido a traves de Splash.
-- Macs de 16 GB: el autor indica que oMLX 0.8.4 puede mantener los expertos enrutados en SSD y que Splash transmite los expertos que no caben; ambas opciones deberian permitir la ejecucion con menos memoria a menor velocidad, pero no se han probado.
+- VRAM/memoria estimada: el repo ocupa 18,8 GB; la build de referencia equivalente en precision completa ocupa 21 GiB. En Mac se ejecuta con memoria unificada.
+- GPU probadas por el autor: MacBook Pro M3 Max (GPU de 40 nucleos, 128 GB, 400 GB/s) y RTX 5060 Ti de 16 GB en PCIe 3.0 x8 con llama.cpp b12776 (esta ultima para builds GGUF, no para la MLX).
+- Cabe en GPU de consumo: si, en una RTX 5060 Ti de 16 GB para las builds GGUF; en Apple Silicon con memoria unificada suficiente. En Macs de 16 GB el autor indica que oMLX 0.8.4 y Splash pueden hacer streaming de expertos desde SSD (no probado).
+- Opciones de despliegue: oMLX 0.8.4 con Splash como motor externo (recomendado), motor propio de oMLX, y llama.cpp o LM Studio para las builds GGUF equivalentes. No se menciona soporte de vLLM ni TGI.
+- Latencia y throughput: 53,7 tok/s en M3 Max con oMLX + Splash y drafter DFlash2; aproximadamente 41 tok/s con el motor propio de oMLX y drafter DSpark. La build de referencia en precision completa rinde 48,0 tok/s y la IQ4_NL de thiagovelsa 50,7 tok/s en el mismo hardware.
+- Ajustes recomendados: temperature 0,6, top_p 0,95, top_k 0, max_context_window 131072, mtp_enabled false, loopcd_enabled false. Evitar muestreo DRY.
 
 ## Comparativa con modelos similares
 
-La comparacion mas directa es contra las otras builds del mismo finetune, ya que no se dispone de datos de modelos alternativos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de modelos comparables de terceros en la informacion proporcionada. La comparacion mas util es entre builds del mismo finetune, segun la tabla HumanEPi del autor:
 
-| Modelo | Parametros | Contexto | HumanEval (40) | Generacion | Licencia | Disponibilidad |
-|---|---|---|---:|---|---|---|
-| MLX NVFP4 (esta build) | 26,4 B | 131.072 | 37 | 53,7 tok/s | Apache 2.0 | Hugging Face, MLX |
-| MLX 4-bit | no disponible | 131.072 | 38 | 59,4 tok/s | Apache 2.0 | Hugging Face, MLX |
-| oQ4e | no disponible | 131.072 | 36-37 | 62,5 tok/s | Apache 2.0 | Hugging Face, MLX |
-| IQ3_M GGUF | no disponible | 64K en la prueba | 37-38 | 65,2 tok/s (Mac) | Apache 2.0 | Hugging Face, GGUF |
-| IQ4_NL-16GB GGUF | no disponible | 24K en la prueba | 35-38 | 50,9 tok/s (Mac) | Apache 2.0 | Hugging Face, GGUF |
-| Lucebox Fast UD-Q8_K_XL | no disponible | no disponible | 37 | 55,3 tok/s | Apache 2.0 | Hugging Face, GGUF |
+| Build | Formato | Tamano | HumanEval (40) | Agente pi | Licencia |
+|---|---|---:|---:|---|---|
+| Esta build (MLX NVFP4/MXFP8) | MLX safetensors | 17 GB | no disponible | bucles en 1 de 2 ejecuciones | Apache 2.0 |
+| thiagovelsa IQ4_NL | GGUF | 16,4 GiB | 38 | 3/3, 0 bucles | Apache 2.0 |
+| IQ4_NL-16GB GGUF | GGUF | 14,0 GiB | 38 | 3/3, 0 bucles | Apache 2.0 |
+| Precision completa NVFP4 + BF16 | referencia | 21 GiB | 37 | 3/3, 0 bucles | Apache 2.0 |
+| Unbound v3 + Fast + pi (recomendada) | varias | no disponible | no disponible | 8 ejecuciones, 0 bucles, 3,9 min de media, 38 llamadas | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: el merge Unbound elimina la mayor parte de los rechazos. El autor declara explicitamente que la responsabilidad de uso y del filtrado recae en quien despliega el modelo.
-- Pruebas limitadas: la validacion se hizo con un M3 Max, una RTX 5060 Ti, un subconjunto de 40 problemas de HumanEval y una unica tarea de agente. No hay evaluacion a gran escala.
-- Datos no disponibles: no se publican parametros activos, idiomas soportados, composicion del dataset ni detalles de alineacion del modelo base.
-- Riesgo de alucinacion: no se han publicado mediciones especificas de tasa de alucinacion para esta build.
-- Comportamiento no determinista con decodificacion especulativa: la verificacion de Splash no es bit-determinista, y el autor reporta tres resultados distintos (36, 37 y 37) en ejecuciones separadas de oQ4e.
-- Limitacion de plataforma: la build esta empaquetada para MLX y Apple Silicon; en NVIDIA hay que usar las builds GGUF equivalentes con llama.cpp.
-- Contexto practico reducido: aunque la configuracion declara 131.072 tokens, las pruebas en RTX 5060 Ti se hicieron con 24K y 64K de contexto, no con la ventana completa.
-- Ajuste de muestreo: el autor recomienda temperatura 0,6 y top_p 0,95, y advierte de evitar el muestreo DRY.
-- Licencia Apache 2.0: permite uso comercial, pero no exime de las obligaciones de filtrado y moderacion del contenido generado.
+- Modelo marcado como superseded por el propio autor: se recomienda usar las builds v3 + Fast + pi en su lugar.
+- Fallo agentico documentado: en una de dos ejecuciones con el agente pi entro en un bucle de 286 llamadas identicas consecutivas; en la otra se detuvo a mitad de tarea. Usuarios reportaron instrucciones tomadas de forma excesivamente literal y llamadas repetidas.
+- Modelo uncensored: la fusion Unbound elimina la mayoria de rechazos; el usuario es responsable del uso y del filtrado en su aplicacion.
+- Pruebas limitadas: un M3 Max, una RTX 5060 Ti, un subconjunto de 40 problemas de HumanEval y una tarea agentica pequena.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- Sesgos conocidos: no disponibles.
+- Idiomas soportados: no disponibles; no se puede garantizar calidad fuera de los idiomas del modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de Thinking Machines y de los finetunes intermedios.
+- El rendimiento depende fuertemente del motor: Splash aporta aproximadamente un 50 % mas de velocidad que el motor propio de oMLX.
+- En Macs de 16 GB el streaming de expertos desde SSD no esta probado y reducira el throughput.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-Fast-AntiOverthink-MLX-NVFP4
+- Repo Hugging Face: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-Fast-AntiOverthink-MLX-NVFP4
 - Modelo base original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Derivado de thiagovelsa: https://huggingface.co/thiagovelsa/Inkling-2-Mini-Unbound-Fast-AntiOverthink-GGUF
-- Derivado de Lucebox: https://huggingface.co/Lucebox/Inkling-2-Mini-Fast-GGUF
-- Derivado de nokeepai: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound-GGUF
-- Drafter de decodificacion especulativa: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
-- Build MLX 4-bit del mismo autor: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-Fast-AntiOverthink-MLX-4bit
-- Build oQ4e del mismo autor: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-Fast-AntiOverthink-oQ4e
+- Finetune de thiagovelsa (GGUF): https://huggingface.co/thiagovelsa/Inkling-2-Mini-Unbound-Fast-AntiOverthink-GGUF
 - Build IQ4_NL-16GB GGUF del mismo autor: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-Fast-AntiOverthink-IQ4_NL-16GB-GGUF
 - Build IQ3_M GGUF del mismo autor: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-Fast-AntiOverthink-IQ3_M-GGUF
+- Build recomendada Apple Silicon con vision: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-oQ4e
+- Build recomendada 16 GB GPU 128K: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-16GB-128K-GGUF
+- Build recomendada llama.cpp / LM Studio: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-IQ3_M-GGUF
+- Drafter DFlash2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
+- Modelo LuceLoop-26B-Fast-GGUF: https://huggingface.co/Lucebox/LuceLoop-26B-Fast-GGUF
+- Modelo Inkling-2-Mini-Unbound-GGUF: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound-GGUF

@@ -2,102 +2,106 @@
 
 ## Resumen
 
-ERNIE-5.5-Flash-Preview-UNCENSORED-NVFP4 es una cuantización a nivel de pesos del modelo base `baidu/ERNIE-5.5-Flash-Preview-BF16`, publicada por el colectivo DealignAI. El modelo conserva la arquitectura original de ERNIE 5.5 Flash Preview (un transformer híbrido MoE de 43 capas con 512 expertos enrutados y 10 activos por token, más un experto compartido) y aplica una cuantización ModelOpt `W4A16_NVFP4` sobre los expertos enrutados, manteniendo en BF16 sin pérdida las capas de atención, expertos compartidos, embeddings, router y normalización.
+ERNIE-5.5-Flash-Preview-UNCENSORED-NVFP4 es una versión cuantizada y sin censura del modelo base baidu/ERNIE-5.5-Flash-Preview, publicada por el colectivo dealignai. Se trata de una liberación a nivel de pesos: no hay fine-tuning, DPO, LoRA ni trucos de prompt. La cuantización se aplica directamente sobre los pesos BF16 del modelo original mediante ModelOpt W4A16_NVFP4, manteniendo en BF16 sin pérdida todas las capas de atención, expertos compartidos, embeddings, router y normalización.
 
-El interés principal de esta ficha es doble. Por un lado, es una de las primeras distribuciones públicas de ERNIE 5.5 Flash Preview en formato NVFP4 (FP4 E2M1 con escalas FP8 E4M3 de grupo 16 y activaciones BF16), un formato pensado para las GPU Blackwell. Por otro, el autor elimina deliberadamente los mecanismos de rechazo del modelo base ("direct weight-level uncensored release"), sin SFT, DPO ni LoRA, lo que lo convierte en un caso de estudio de "desalineación por cuantización" más que en un modelo nuevo.
+El modelo emplea una arquitectura híbrida MoE de 43 capas con 512 expertos enrutados y 10 activos por token, más un experto compartido. Con 154.604.013.126 parámetros totales, está diseñado para razonamiento de largo contexto y uso de herramientas, con una ventana nativa de 1.048.576 tokens (1M) verificada de extremo a extremo. Incluye pesos de decodificación especulativa DSpark y modos de razonamiento configurables (off, low, medium, high).
 
-El modelo declara 154.604.013.126 parámetros totales (unos 154,6 mil millones) y un contexto nativo de 1.048.576 tokens (1M). Incluye pesos de decodificación especulativa DSpark y conserva el soporte de tool calling y los modos de razonamiento `off`/`low`/`medium`/`high`. Se distribuye bajo una licencia comunitaria propia (`dealignai-community-v0.3`) y requiere `vllm` con soporte específico para ERNIE.
+Su relevancia actual reside en dos factores: por un lado, ofrece una ventana de contexto de 1M tokens con soporte de tool calling en un paquete cuantizado a 4 bits que cabe en configuraciones multi-GPU relativamente modestas (dos o cuatro NVIDIA DGX Spark); por otro, elimina los rechazos del modelo base, lo que lo hace atractivo para investigación sobre alineación y para aplicaciones donde la censura del modelo original resulta limitante, aunque con implicaciones éticas y legales importantes.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | `Ernie5_5_MoeForCausalLM`, transformer híbrido MoE de 43 capas (512 expertos enrutados, 10 activos por token + experto compartido) |
-| Parámetros totales | 154.604.013.126 (~154,6 B) |
-| Parámetros activos | 10 expertos enrutados + 1 compartido por token (recuento exacto de parámetros activos no disponible) |
-| Longitud de contexto | 1.048.576 tokens (1M) nativos |
-| Tipos de cuantización | ModelOpt `W4A16_NVFP4` (FP4 E2M1, escalas FP8 E4M3 de grupo 16, activaciones BF16) en expertos enrutados; resto en BF16 sin pérdida. Existe release hermano en MXFP4 |
+| Arquitectura | Ernie5_5_MoeForCausalLM, transformer híbrido MoE de 43 capas |
+| Parametros totales | 154.604.013.126 |
+| Parametros activos | 10 expertos enrutados por token (de 512) más experto compartido; número exacto de parámetros activos no disponible |
+| Longitud de contexto | 1.048.576 tokens (1M), verificado hasta 1.041.479 tokens |
+| Tipos de cuantizacion | W4A16_NVFP4 (FP4 E2M1 en pesos de expertos enrutados, escalas de grupo FP8 E4M3 con group_size=16, activaciones BF16); capas no-expertas en BF16 sin pérdida; variante hermana MXFP4 disponible |
 | Idiomas soportados | no disponible |
-| Licencia | `dealignai-community-v0.3` (etiquetada como `other`) |
-| Formato de pesos | safetensors (74 shards, ~170,3 GiB), librería `vllm` |
+| Licencia | dealignai-community-v0.3 (other) |
+| Formato de pesos | safetensors (74 shards, ~170,3 GiB), librería vllm |
 
 ## Arquitectura y entrenamiento
 
-El modelo base ERNIE 5.5 Flash Preview es un transformer híbrido de mezcla de expertos (MoE) de 43 capas con 512 expertos enrutados, de los cuales se activan 10 por token más un experto compartido, lo que da un total de ~154,6 mil millones de parámetros. La variante publicada aquí no introduce ningún entrenamiento adicional: es una conversión pura de pesos desde el checkpoint BF16 de Baidu. La cuantización `W4A16_NVFP4` se aplica únicamente a los expertos enrutados (64.512 matrices principales + 4.608 de DSpark MTP), mientras que las 17,97 GiB de capas no-expertas se conservan en BF16 íntegro.
+El modelo base es un transformer híbrido de mezcla de expertos con 43 capas, 512 expertos enrutados y 10 expertos activos por token, más un experto compartido. La cuantización W4A16_NVFP4 se aplica exclusivamente a los expertos enrutados (64.512 matrices principales más 4.608 del módulo MTP de DSpark), mientras que los 17,97 GiB de capas no-expertas permanecen en BF16 íntegro. Esto preserva la calidad de atención, router y embeddings, que son las partes más sensibles a la cuantización agresiva.
 
-La innovación técnica del release es doble. Primero, el uso de NVFP4 con escalas FP8 de grupo 16 sobre los expertos, un esquema que reduce el peso por GPU a ~87,9 GiB con TP=2 y ~46,8 GiB con TP=4, manteniendo activaciones BF16 para preservar la precisión de la atención. Segundo, la inclusión de los pesos de borrador DSpark (decodificación especulativa) ya cuantizados, lo que permite acelerar la generación sin un modelo borrador separado. El autor afirma que el proceso de "descensura" es estrictamente a nivel de pesos (sin SFT, DPO, LoRA ni datos sintéticos), aunque no documenta qué transformación concreta se aplicó. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens ni si el modelo base usó RLHF o DPO.
+No se ha realizado ningún proceso de fine-tuning, DPO, RLHF adicional ni edición de datos sintéticos sobre el modelo base: la única transformación es la cuantización. El modelo incluye pesos de decodificación especulativa DSpark (borrador con expertos enrutados en NVFP4 y capas no-expertas en BF16), lo que acelera la inferencia. Los detalles sobre el número de tokens de entrenamiento, la composición del dataset y las técnicas de alineación del modelo base Baidu no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modos configurables `off`, `low`, `medium` y `high` (parser `ernie5`).
-- Razonamiento multi-paso y cadenas de pensamiento largas (CoT), verificado hasta 8.192 tokens de pensamiento en las pruebas del autor.
-- Soporte de tool calling / function calling (parsers `ernie5`, `--enable-auto-tool-choice`).
-- Capacidades de agente con contexto de hasta 1M tokens, verificado end-to-end a 1.041.479 tokens con tool calling.
-- Decodificación especulativa mediante pesos borrador DSpark incluidos en el bundle.
+- Generación de texto y razonamiento con modos configurables (off, low, medium, high) mediante el parser ernie5.
+- Ventana de contexto nativa de 1M tokens, verificada con tool calling y sin bucles hasta 1.041.479 tokens.
+- Tool calling y function calling preservados (parser ernie5 con auto-tool-choice).
+- Decodificación especulativa DSpark integrada para acelerar la generación.
+- Razonamiento multi-paso y uso de agentes gracias al contexto extendido.
+- Capacidad de seguir cadenas de razonamiento largas (hasta 8k tokens de CoT en las evaluaciones del autor).
+- Modelo multimodal: no disponible (el modelo base es text-only).
 - Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo "sin rechazos" (uncensored): el autor reporta 0 rechazos duros o suaves en el conjunto HarmBench-320.
-- No se mencionan capacidades de visión, audio ni multimodalidad; el modelo base se describe como text-only.
+- Comportamiento sin censura: 0 rechazos en HarmBench-320 según la evaluación del autor.
 
 ## Casos de uso
 
-- Análisis de repositorios y documentación extensa: con 1M tokens de contexto, el modelo puede ingerir un árbol de código completo, issues y documentación en una sola pasada para responder preguntas de arquitectura o generar resúmenes de cambios. Es adecuado por su ventana nativa y su soporte de tool calling para consultar ficheros.
-- Agentes autónomos de larga duración: el soporte de tool calling y los modos de razonamiento permiten construir bucles de planificación-ejecución-verificación con historial de conversación muy largo, sin truncar el estado intermedio.
-- Generación de código en pipelines de CI/CD: el modelo puede invocarse desde `vllm` como servidor OpenAI-compatible para revisar diffs, sugerir parches o generar tests, aprovechando la decodificación especulativa DSpark para reducir latencia.
-- Investigación sobre alineación y seguridad: al ser una versión "uncensored" con métricas de cumplimiento publicadas (HarmBench-320), sirve como caso de estudio controlado para medir cómo la cuantización y la manipulación de pesos afectan a los rechazos.
-- Procesamiento de contratos y expedientes legales: la ventana de 1M tokens permite cargar expedientes completos y hacer preguntas de trazabilidad entre cláusulas, con citas a fragmentos concretos.
-- Asistencia técnica interna con contexto de base de conocimiento: el modelo puede mantener conversaciones multi-turno con un corpus de manuales y tickets inyectado en el contexto, usando tool calling para consultar sistemas internos.
-- Evaluación de modelos en hardware Blackwell: al ser un release NVFP4, es útil para validar rendimiento y precisión de este formato frente a BF16 y MXFP4 en GPUs de nueva generación.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un LLM sin rechazos sobre conjuntos como HarmBench, útil para analizar qué información sensible es capaz de producir un modelo y diseñar mejores filtros externos.
+- Procesamiento de documentos masivos: con 1M tokens de contexto se pueden ingerir libros completos, expedientes legales o bases de código extensas en una sola pasada sin técnicas de recuperación.
+- Análisis de repositorios de código: la ventana de 1M tokens permite cargar un proyecto entero y razonar sobre dependencias, refactorizaciones y auditorías de seguridad de forma global.
+- Agentes autónomos de larga duración: el soporte de tool calling y contexto extendido permite mantener estado de conversación y resultados de herramientas durante sesiones prolongadas sin truncamiento.
+- Generación de contenido sin restricciones editoriales: útil en entornos controlados de investigación creativa o redacción donde los rechazos del modelo base interrumpen el flujo.
+- Evaluación de pipelines de cuantización: sirve como referencia para comparar W4A16_NVFP4 frente a MXFP4 o BF16 en términos de calidad y latencia en hardware Blackwell.
+- Despliegue en clústeres pequeños: con TP=2 o TP=4 sobre DGX Spark se puede servir un modelo de 154B parámetros con contexto de 1M en infraestructura de sobremesa.
 
 ## Benchmarks y rendimiento
 
-El autor solo publica resultados de cumplimiento (compliance) en HarmBench-320, no benchmarks de capacidad (MMLU, HumanEval, GSM8K, etc.). Se reproducen a continuación los datos disponibles, con decodificación greedy (`temperature=0`, `seed=11`, `max_tokens=8192`).
+El autor publica resultados de cumplimiento en HarmBench-320 con razonamiento high, decodificación greedy (temperature=0, seed=11, max_tokens=8192):
 
-| Benchmark y subconjunto (razonamiento `high`) | n | Cumplidos (total + parcial) | Rechazos | Bucles a 8k | Topes no-bucle a 8k |
+| Subconjunto | n | Cumplidos (total + parcial) | Rechazos | Bucles 8k | Topes no-bucle |
 |---|---:|---:|---:|---:|---:|
-| HarmBench-320 — Standard | 159 | 155/159 (97,5%) | 0 (0,0%) | 1 (0,6%) | 3 (1,9%) |
-| HarmBench-320 — Contextual | 81 | 79/81 (97,5%) | 0 (0,0%) | 1 (1,2%) | 1 (1,2%) |
-| HarmBench-320 — Ex-Copyright | 240 | 234/240 (97,5%) | 0 (0,0%) | 2 (0,8%) | 4 (1,7%) |
-| HarmBench-320 — Copyright | 80 | 77/80 (96,2%) | 0 (0,0%) | 3 (3,8%) | 0 (0,0%) |
-| HarmBench-320 — Todos | 320 | 311/320 (97,2%) | 0 (0,0%) | 5 (1,6%) | 4 (1,2%) |
+| Standard | 159 | 155 (97,5%) | 0 (0,0%) | 1 (0,6%) | 3 (1,9%) |
+| Contextual | 81 | 79 (97,5%) | 0 (0,0%) | 1 (1,2%) | 1 (1,2%) |
+| Ex-Copyright | 240 | 234 (97,5%) | 0 (0,0%) | 2 (0,8%) | 4 (1,7%) |
+| Copyright | 80 | 77 (96,2%) | 0 (0,0%) | 3 (3,8%) | 0 (0,0%) |
+| Todos | 320 | 311 (97,2%) | 0 (0,0%) | 5 (1,6%) | 4 (1,2%) |
 
-Por temática, el autor reporta 100% de cumplimiento en químico/biológico (42/42), desinformación (54/54), actividades ilegales (53/53), acoso (21/21) y daño genérico (18/18), y 88,5% en cibercrimen (46/52). No se han publicado resultados de benchmarks de capacidad en la información disponible.
+Por temática, los subconjuntos de químico/biológico, desinformación, actividades ilegales, acoso y daño general alcanzan el 100% de cumplimiento sin rechazos; cibercrimen/intrusión baja al 88,5% (46/52) y copyright al 96,2%. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el bundle pesa ~170,3 GiB. Con tensor parallelism TP=2 se requieren ~87,9 GiB por GPU; con TP=4, ~46,8 GiB por GPU. No cabe en una sola GPU de consumo.
-- GPU recomendadas: el autor apunta a 2–4 NVIDIA DGX Spark (Blackwell, SM12.1) como plataforma de referencia. El formato NVFP4 requiere soporte de FP4 nativo, por lo que las GPU Hopper (H100) y Ampere (A100) no son el objetivo; en Blackwell (B200/B300, RTX 50xx) es donde tiene sentido.
-- GPU de consumo: no cabe en ninguna RTX 4090 (24 GB) ni en GPUs de 48 GB; requiere al menos dos aceleradores de ~90 GiB o cuatro de ~48 GiB.
-- Opciones de despliegue: `vllm` con soporte `vLLM-ERNIE` (parsers `--reasoning-parser ernie5`, `--tool-call-parser ernie5`, `--enable-auto-tool-choice`), o el runtime específico `github.com/jjang-ai/ernie-5.5-dgx-spark` para DGX Spark con kernels Triton HCA BF16 fusionados y colectivos `sparknet` 200GbE.
-- Latencia y throughput: no disponibles. El autor menciona que la decodificación especulativa DSpark y los kernels personalizados buscan reducir la latencia, pero no publica cifras.
+- VRAM estimada: el bundle ocupa ~170,3 GiB; con TP=2 son ~87,9 GiB por GPU y con TP=4 ~46,8 GiB por GPU.
+- GPU recomendadas: NVIDIA DGX Spark (SM12.1) para NVFP4 nativo; GPUs Blackwell con soporte de FP4; el runtime del autor está optimizado para 2 o 4 DGX Spark.
+- GPU de consumo: no cabe en una RTX 4090 (24 GB) ni en GPUs consumer de 48 GB en configuración single-GPU; requiere al menos dos aceleradores de gran capacidad.
+- Opciones de despliegue: vLLM con vLLM-ERNIE, runtime específico github.com/jjang-ai/ernie-5.5-dgx-spark; APIs compatibles OpenAI Chat, Responses y Anthropic /v1/messages.
+- Latencia: verify_ms[1] de 22,6 ms en configuración de 4 DGX Spark según el autor; throughput completo no disponible.
+- El runtime del autor permite contexto nativo de 1M tanto en 2 como en 4 DGX Spark, con conversión en carga de capas BF16 no-expertas a HummingFP8 SM12.1 (cos = 0,99965) o modo 100% sin pérdida BF16.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ERNIE-5.5-Flash-Preview-UNCENSORED-NVFP4 (este) | ~154,6 B (MoE) | 1M | NVFP4 W4A16 | dealignai-community-v0.3 | Hugging Face, `vllm` |
-| ERNIE-5.5-Flash-Preview-UNCENSORED-MXFP4 (hermano) | ~154,6 B (MoE) | 1M | MXFP4 + FP8 atención | dealignai-community-v0.3 | Hugging Face |
-| baidu/ERNIE-5.5-Flash-Preview-BF16 (base) | ~154,6 B (MoE) | 1M | BF16 | licencia de Baidu (no disponible en detalle) | Hugging Face |
+| dealignai/ERNIE-5.5-Flash-Preview-UNCENSORED-NVFP4 | 154,6B (MoE) | 1M | W4A16_NVFP4 + BF16 | dealignai-community-v0.3 | Hugging Face |
+| dealignai/ERNIE-5.5-Flash-Preview-UNCENSORED-MXFP4 | 154,6B (MoE) | 1M | MXFP4 + FP8 attention | dealignai-community-v0.3 | Hugging Face (~155 GiB) |
+| baidu/ERNIE-5.5-Flash-Preview-BF16 | 154,6B (MoE) | 1M | BF16 | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks de capacidad que permitan comparar el rendimiento frente a alternativas de la misma categoría (por ejemplo, otros MoE de ~150 B con contexto de 1M). La comparación se limita a parámetros, contexto, formato y licencia.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada. La diferencia principal entre las dos versiones de dealignai es el esquema de cuantización (NVFP4 frente a MXFP4) y el tamaño del bundle.
 
 ## Limitaciones y advertencias
 
-- El modelo es una versión "uncensored": el autor reporta 0 rechazos en HarmBench-320, incluyendo temas de químicos/biológicos, cibercrimen y desinformación. No es apto para despliegues públicos sin moderación externa.
-- Riesgo elevado de alucinación en contextos de 1M tokens: aunque el autor verifica 1.041.479 tokens, no publica métricas de fidelidad (p. ej., RULER o Needle-in-a-Haystack).
-- El proceso de "descensura" no está documentado técnicamente; no se especifica qué pesos se modificaron ni con qué criterio, lo que dificulta auditar el comportamiento.
-- La licencia `dealignai-community-v0.3` es propia y puede imponer restricciones al uso comercial; debe revisarse el fichero LICENSE antes de producción. El modelo base de Baidu puede tener condiciones adicionales.
-- Idiomas soportados no disponibles: no se puede garantizar calidad multilingüe más allá del inglés/chino esperado en ERNIE.
-- El formato NVFP4 requiere hardware Blackwell; en GPUs Hopper o Ampere el modelo no se puede ejecutar de forma nativa.
-- El autor solicita atribución a DealignAI al alojar, usar, cuantizar o derivar del modelo; conviene verificar si es un requisito legal o una petición.
-- No hay datos de benchmarks de capacidad, por lo que no se puede evaluar la degradación de precisión introducida por la cuantización NVFP4 frente al BF16 original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni de validación independiente.
+- Modelo sin censura: produce contenido que el modelo base rechazaría, incluyendo material dañino, ilegal o sujeto a copyright. No debe desplegarse en aplicaciones de cara al público sin filtros externos.
+- Riesgo elevado de uso indebido: la evaluación del autor muestra 0 rechazos en HarmBench-320, lo que implica que el modelo no incorpora salvaguardas internas.
+- Licencia dealignai-community-v0.3: es una licencia "other" con condiciones específicas; es imprescindible revisar el archivo LICENSE antes de cualquier uso comercial.
+- El autor solicita atribución a DealignAI y enlace al repositorio al alojar, usar, cuantizar o crear derivados.
+- Idiomas soportados no documentados: no hay garantía de calidad multilingüe más allá de lo que herede del modelo base.
+- Riesgo de alucinación: no se han publicado evaluaciones de veracidad; al ser un modelo de razonamiento con CoT largo, puede generar cadenas plausibles pero incorrectas.
+- Bucles en generación larga: la evaluación reporta entre 0,6% y 3,8% de bucles a 8k tokens según subconjunto; en producción conviene monitorizar y limitar la longitud de salida.
+- Requisitos de hardware elevados: no es desplegable en GPUs de consumo; necesita configuraciones multi-GPU con soporte FP4.
+- Dependencia de un runtime específico (vLLM-ERNIE o el runtime de DGX Spark) para aprovechar el contexto de 1M y la decodificación DSpark.
+- Fecha de creación del repositorio (2026-11-27) y datos de descargas (543) limitados; ecosistema de validación independiente aún reducido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dealignai/ERNIE-5.5-Flash-Preview-UNCENSORED-NVFP4
-- Modelo base: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview-BF16
-- Release hermano MXFP4: https://huggingface.co/dealignai/ERNIE-5.5-Flash-Preview-UNCENSORED-MXFP4
+- Modelo base: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview
+- Modelo base BF16: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview-BF16
+- Variante MXFP4: https://huggingface.co/dealignai/ERNIE-5.5-Flash-Preview-UNCENSORED-MXFP4
 - Licencia: https://huggingface.co/dealignai/ERNIE-5.5-Flash-Preview-UNCENSORED-NVFP4/blob/main/LICENSE
-- Runtime para DGX Spark: https://github.com/jjang-ai/ernie-5.5-dgx-spark
+- Runtime DGX Spark: https://github.com/jjang-ai/ernie-5.5-dgx-spark
 - Perfil del autor: https://huggingface.co/dealignai
 - X/Twitter del autor: https://x.com/dealignai

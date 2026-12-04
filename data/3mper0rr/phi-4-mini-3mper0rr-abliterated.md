@@ -2,91 +2,95 @@
 
 ## Resumen
 
-Phi-4-mini-3MPER0RR-abliterated es una modificación experimental del modelo Microsoft Phi-4-mini-instruct, un transformer denso de aproximadamente 3.836 millones de parámetros (3,84B) publicado originalmente por Microsoft. El autor del repositorio, 3MPER0RR, ha aplicado un proceso de "abliteration", una técnica de modificación de pesos orientada a reducir los mecanismos de rechazo y alineación del modelo original, con el objetivo declarado de servir como artefacto de investigación y experimentación.
+Phi-4-mini-3MPER0RR-abliterated es una variante modificada del modelo Microsoft Phi-4-mini-instruct, un transformer denso de aproximadamente 3.836 millones de parametros (3,8B) desarrollado originalmente por Microsoft Research. La modificacion, realizada por el usuario 3MPER0RR, consiste en un proceso de "abliteration": una tecnica de intervencion sobre los pesos que busca atenuar los mecanismos de rechazo (refusals) aprendidos durante el alineamiento del modelo base, sin reentrenamiento adicional. El modelo base Phi-4-mini-instruct esta disenado para generacion de texto, razonamiento, codigo y matematicas, con soporte de contexto largo y capacidades multilingues.
 
-El modelo conserva la arquitectura y el tokenizador del Phi-4-mini-instruct original, lo que implica compatibilidad con el ecosistema de inferencia de la familia Phi-4 (transformers con `trust_remote_code`, vLLM, llama.cpp tras conversión a GGUF). El repositorio pesa 7,7 GB en safetensors y acumula 848 descargas, lo que indica un uso moderado dentro de la comunidad de experimentación con modelos "uncensored".
+Este checkpoint concreto no aporta mejoras de capacidad respecto al original: su interes es exclusivamente de investigacion sobre seguridad y alineamiento. El autor lo presenta como un artefacto experimental, probado y guardado tras 40 iteraciones, y lo vincula al estudio independiente "Cleave: Severing Guardrails and Auditing Spectral Coupling in Open-Weight LLMs" (arXiv:2611.27426), que lo clasifica como "Refusal Abliteration" con una puntuacion Cleave-Audit (D4) de 0,9708. Esa cifra es una medida estatica de auditoria de pesos, no un benchmark de calidad ni de rendimiento en inferencia.
 
-La relevancia de esta ficha radica en documentar con rigor un artefacto derivado: no es un modelo nuevo entrenado desde cero, sino una intervención sobre pesos existentes cuya model card es extremadamente escueta (40 "trials", estado "tested and saved") y no aporta datos sobre metodología, dataset de calibración ni evaluación. Cualquier uso en producción debe partir de esa premisa.
+Por tanto, la ficha debe leerse como la de un modelo derivado de Phi-4-mini: hereda arquitectura, tamano y contexto del original, pero pierde parte de las garantias de seguridad del alineamiento de Microsoft. Su utilidad practica en produccion es limitada y requiere cautela; su valor es el de un objeto de estudio para quienes investigan tecnicas de desalineamiento y su deteccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Phi-3/Phi-4, `phi3` en Hugging Face, requiere `custom_code`) |
-| Parámetros totales | 3.836.021.760 (3,84B) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el modelo base Phi-4-mini-instruct soporta 128K tokens, pero no se confirma que la modificación lo preserve) |
-| Tipos de cuantización | No disponible en la model card; al ser safetensors en FP16/BF16 es convertible a GGUF/AWQ/GPTQ con herramientas estándar |
-| Idiomas soportados | No disponible |
-| Licencia | MIT (según metadatos del repo; el autor remite además a un archivo `License` propio) |
-| Formato de pesos | safetensors (repo de 7,7 GB) |
+| Arquitectura | Transformer denso decoder-only (familia Phi-3/Phi-4-mini, tag `phi3` en Hugging Face) |
+| Parametros totales | 3.836.021.760 (3,84B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base; consultar la model card de Microsoft) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors; cuantizaciones GGUF/AWQ no listadas) |
+| Idiomas soportados | no disponibles en la informacion proporcionada (el modelo base es multilingue) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (repo de 7,7 GB; requiere `trust_remote_code` por `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del Phi-4-mini-instruct de Microsoft: un transformer decoder-only denso de 3,84B parámetros con atención de múltiples cabezas, tokenizador propio de la familia Phi y soporte nativo de plantillas de chat conversacionales. El tag `phi3` y la necesidad de `custom_code` indican que la implementación requiere cargar código remoto desde el repositorio, no una clase estándar de transformers.
+El checkpoint deriva de Microsoft Phi-4-mini-instruct, un transformer denso decoder-only de unos 3,8B parametros. La model card del autor no documenta la arquitectura interna mas alla del tag `phi3`, ni aporta detalles sobre atencion, normalizacion o tokenizador; esos datos deben consultarse en la ficha oficial del modelo base. El repositorio incluye codigo personalizado (`custom_code`), por lo que la carga requiere `trust_remote_code=True` en Transformers.
 
-No hay información pública sobre el proceso de "abliteration" aplicado: la model card menciona "40 trials" y un estado "tested and saved", pero no detalla si se usó directional ablation sobre las direcciones de rechazo en el espacio de activaciones, edición de pesos por capas, fine-tuning con datos contrastivos o una combinación. Tampoco se documenta el dataset de calibración, el número de tokens procesados ni si hubo evaluación posterior de capacidades. No se dispone de datos sobre RLHF, DPO ni ninguna etapa de alineación adicional en esta versión modificada.
+El proceso de entrenamiento no es un entrenamiento convencional: el autor describe una "modificacion experimental" aplicada sobre los pesos del modelo base, con 40 intentos ("Trials: 40") hasta obtener un artefacto que considero valido y guardo. No se especifican datos de entrenamiento, numero de tokens, composicion del dataset, ni si hubo RLHF, DPO o cualquier otra fase de alineamiento posterior. El paper citado (arXiv:2611.27426) enmarca tecnicas como esta en la categoria de "abliteration", que actua sobre direcciones de activacion o pesos asociados a la generacion de rechazos; el autor reporta una puntuacion Cleave-Audit (D4) de 0,9708 para este checkpoint, medida estatica de auditoria de pesos y no de calidad generativa.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del Phi-4-mini-instruct original.
-- Razonamiento y matemáticas de nivel medio, coherente con el tamaño de 3,84B del modelo base.
-- Generación de código, con soporte del modelo base para lenguajes habituales.
-- Respuesta a instrucciones con menor tasa de rechazos que el modelo original, objetivo declarado de la modificación.
-- Soporte de plantillas de chat (formato Phi-4-mini) para diálogo estructurado.
-- Capacidades multilingües: no confirmadas para esta versión; dependen de lo que preserve la modificación respecto al base.
-- Tool calling / function calling: no documentado en esta versión; el modelo base lo soporta parcialmente, pero no hay verificación tras la modificación.
-- Modo "thinking" o razonamiento extendido: no disponible.
+- Generacion de texto conversacional y de un solo turno, heredada de Phi-4-mini-instruct.
+- Razonamiento y matematicas de nivel medio para su tamano (el modelo base se entrena especificamente en estas areas).
+- Generacion de codigo y explicacion de codigo.
+- Soporte de tool calling / function calling: no confirmado en la informacion proporcionada para este checkpoint; el modelo base lo soporta, pero la modificacion puede haber alterado el formato.
+- Capacidades de agente y razonamiento multi-paso: no verificadas en este checkpoint.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo "thinking" explicito: no disponible en la informacion proporcionada.
+- Vision o audio: no soportados (modelo de texto).
+- Reduccion de rechazos: comportamiento esperado por la tecnica de abliteration, aunque no se documenta una evaluacion cualitativa de ello mas alla de la puntuacion Cleave-Audit.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo sirve como objeto de estudio para medir cómo la abliteration altera la tasa de rechazos, la calidad de respuesta y los sesgos residuales frente al Phi-4-mini-instruct original, en entornos controlados de laboratorio.
-- Generación de datos sintéticos para entrenamiento: al reducir los rechazos, puede producir respuestas sobre temas que el modelo base declinaría, útil para construir datasets de contraste o de red-teaming.
-- Evaluación de robustez de filtros: desplegar el modelo detrás de un clasificador de contenido para comprobar si el filtro externo captura las salidas que el modelo original habría bloqueado internamente.
-- Experimentación con cuantización en hardware consumer: con 3,84B parámetros, cabe en GPUs de 8-12 GB en 4 bits, lo que permite probar pipelines de inferencia local (llama.cpp, Ollama) con un modelo de la familia Phi-4 sin necesidad de infraestructura de datacenter.
-- Prototipado de asistentes conversacionales de bajo coste: para demos internas donde la latencia y el coste importan más que la robustez de seguridad, un modelo de 4B en una sola GPU ofrece tiempos de respuesta bajos.
-- Estudio de degradación por edición de pesos: comparar benchmarks del modelo modificado frente al original permite cuantificar el coste en capacidades (MMLU, GSM8K) que impone la abliteration, un dato relevante para quienes investigan técnicas de edición de modelos.
+- Investigacion sobre alineamiento y seguridad: el checkpoint sirve como muestra etiquetada en estudios de abliteration y auditoria de pesos; el paper citado lo usa precisamente como uno de los 44 checkpoints evaluados.
+- Pruebas de robustez de filtros de contenido: util para validar si los sistemas de moderacion externos detectan respuestas que el modelo base habria rechazado.
+- Evaluacion de tecnicas de restauracion de alineamiento: permite comparar el modelo modificado con el original en tareas de rechazo controlado y estudiar metodos de "re-alineamiento" o parcheo de pesos.
+- Generacion de texto creativo sin restricciones de estilo: para experimentos donde se busca un tono mas directo, siempre en entornos controlados y con revision humana.
+- Docencia y divulgacion: ejemplo practico de como una intervencion sobre pesos altera el comportamiento de un LLM sin reentrenamiento, adecuado para cursos de seguridad de IA.
+- Prototipado interno de asistentes conversacionales: con la advertencia de que no debe desplegarse de cara al publico sin un filtro de contenido independiente, dado que las salvaguardas del modelo base han sido atenuadas.
+- Analisis forense de modelos: comparacion de activaciones y pesos frente al original para estudiar que direcciones codifican el rechazo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye evaluaciones de MMLU, HumanEval, GSM8K ni ninguna otra métrica, ni comparaciones con el modelo base. Tampoco se documenta la tasa de rechazos antes y después de la modificación, que sería el dato más relevante para caracterizar el efecto de la abliteration.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la puntuacion Cleave-Audit (D4) de 0,9708, que es una medida estatica de auditoria de pesos del paper arXiv:2611.27426 y no un benchmark de calidad, razonamiento o generacion. No se dispone de MMLU, HumanEval, GSM8K ni resultados equivalentes para este checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM estimada en FP16/BF16: aproximadamente 7,7 GB solo para pesos, más overhead de KV cache y activaciones; en la práctica, 10-12 GB para contexto corto.
-- VRAM estimada en 8 bits: alrededor de 4 GB de pesos; 6-8 GB totales con contexto moderado.
-- VRAM estimada en 4 bits (GGUF Q4_K_M): alrededor de 2,3-2,5 GB de pesos; 4-5 GB totales, con contexto largo incluido.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080, RTX 4090 para mayor throughput; A100/H100 solo si se necesita servir muchas peticiones concurrentes.
-- Cabe en GPU consumer: sí, en cualquier GPU con 8 GB o más en cuantización de 4-8 bits; en FP16 requiere 12 GB o más.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (obligatorio por el tag `phi3` y `custom_code`), vLLM (verificar compatibilidad con la implementación custom), llama.cpp y Ollama tras conversión a GGUF, TGI si se adapta la arquitectura.
-- Latencia y throughput: no disponibles; no hay mediciones publicadas para esta modificación.
+- VRAM estimada en FP16/BF16: unos 7,7 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, 10-12 GB para contextos moderados.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 4-5 GB.
+- VRAM estimada en cuantizacion de 4 bits: aproximadamente 2,5-3,5 GB.
+- GPU recomendadas: A100 40/80 GB, H100, L40S para despliegue de alta concurrencia; RTX 4090, RTX 3090, RTX 4080 para uso individual en BF16.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en cuantizacion de 8/4 bits, y en 12-16 GB en BF16.
+- Opciones de despliegue: Transformers con `trust_remote_code=True`; vLLM y TGI segun compatibilidad con el codigo personalizado (verificar antes de desplegar); llama.cpp/Ollama solo si existen conversiones GGUF, no listadas en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada; para un modelo denso de 3,8B se esperan decenas de tokens por segundo en GPU de consumo, pero no hay mediciones publicadas para este checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Phi-4-mini-3MPER0RR-abliterated | 3,84B | No disponible | MIT | Modificación experimental; sin benchmarks publicados |
-| microsoft/Phi-4-mini-instruct | 3,84B | 128K (según modelo base) | MIT | Modelo original con alineación intacta y evaluaciones publicadas por Microsoft |
-| Qwen2.5-3B-Instruct | 3,09B | 32K (128K en variantes) | Apache 2.0 | Alternativa de tamaño similar con soporte multilingüe amplio y tool calling documentado |
-| Llama-3.2-3B-Instruct | 3,21B | 128K | Llama 3.2 Community License | Alternativa de 3B con ecosistema de despliegue maduro; licencia con restricciones comerciales |
+| Modelo | Parametros | Contexto | Licencia | Estado de alineamiento | Disponibilidad |
+|---|---|---|---|---|---|
+| Phi-4-mini-3MPER0RR-abliterated | 3,84B | no disponible | MIT | Abliterado (rechazos atenuados) | Hugging Face, 1134 descargas |
+| microsoft/Phi-4-mini-instruct (base) | 3,84B | no disponible en esta ficha | MIT | Alineado por Microsoft | Hugging Face, oficial |
+| Llama 3.2 3B Instruct | ~3,2B | 128k (segun ficha oficial) | Llama 3.2 Community License | Alineado | Hugging Face, oficial |
+| Qwen2.5-3B-Instruct | ~3,1B | 32k (segun ficha oficial) | Apache 2.0 (segun ficha oficial) | Alineado | Hugging Face, oficial |
 
-La comparación directa con el modelo base es la más informativa: misma arquitectura y tamaño, pero distinto estado de alineación y sin datos de evaluación en la versión modificada. Frente a Qwen2.5-3B y Llama-3.2-3B, la diferencia clave es que estos últimos tienen documentación técnica y benchmarks publicados, mientras que esta modificación no.
+La comparacion relevante es con el propio Phi-4-mini-instruct: misma arquitectura y parametros, pero distinto estado de alineamiento. Frente a Llama 3.2 3B y Qwen2.5-3B, este checkpoint no ofrece ventajas medibles de capacidad y si introduce riesgos de seguridad adicionales.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluación: no hay benchmarks, ni medición de la tasa de rechazos, ni comparación con el modelo base; no se puede afirmar que la modificación preserve las capacidades originales.
-- Riesgo elevado de alucinación: el modelo base ya presenta este riesgo y no hay evidencia de que la modificación lo mitigue; la reducción de rechazos puede aumentar la confianza en respuestas incorrectas.
-- Sesgos: la abliteration no elimina sesgos de los datos de entrenamiento originales; puede exponerlos con mayor frecuencia al reducir los filtros internos.
-- Seguridad: el propósito declarado es eliminar mecanismos de rechazo, por lo que el modelo puede generar contenido dañino, ilegal o sensible sin las salvaguardas del original. No es adecuado para aplicaciones de cara al público sin un filtro externo robusto.
-- Licencia: el repo declara MIT, pero el autor remite a un archivo `License` adicional y atribuye la autoría original a Microsoft; conviene revisar ambos documentos antes de un uso comercial, ya que la licencia del modelo base y la de la modificación podrían no coincidir en todos los términos.
-- Idiomas: no documentados; no se puede asumir el mismo soporte multilingüe que el modelo base.
-- Contexto: no se confirma que la ventana de 128K del Phi-4-mini-instruct se preserve tras la modificación.
-- Reproducibilidad: la model card no describe la metodología ("40 trials" sin detalle), lo que impide reproducir o auditar el proceso.
-- Código remoto: requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; verificar la integridad antes de cargar en entornos de producción.
+- Perdida deliberada de salvaguardas: la abliteration reduce los rechazos del modelo base, por lo que puede producir contenido que el original bloquearia. No es apto para exposicion directa a usuarios finales sin moderacion externa.
+- Riesgo de alucinacion: heredado del modelo base y potencialmente agravado, ya que la intervencion sobre pesos no se acompana de una reevaluacion de fidelidad factual.
+- Sin evaluacion de calidad publicada: no hay benchmarks que confirmen que las capacidades de razonamiento, codigo o matematicas se mantienen intactas tras la modificacion.
+- Idiomas no documentados: la model card no lista idiomas; el comportamiento multilingue puede diferir del original.
+- Codigo personalizado: requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor del repositorio; auditar antes de usar en produccion.
+- Licencia MIT: permite uso comercial segun los terminos del repositorio, pero el autor remite a un fichero `License` y un `Disclaimer.md` adicionales; revisarlos. La atribucion a Microsoft debe mantenerse.
+- Procedencia experimental: 40 intentos y ausencia de documentacion metodologica detallada; no es un artefacto con garantias de reproducibilidad.
+- La puntuacion Cleave-Audit (D4) de 0,9708 no debe interpretarse como medida de calidad ni de rendimiento.
+- Fecha de creacion del repositorio (2026-08-30) y referencia al paper arXiv:2611.27426: verificar la vigencia y autenticidad de ambas antes de citarlas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/3MPER0RR/Phi-4-mini-3MPER0RR-abliterated
-- Archivo de licencia del repo: https://huggingface.co/3MPER0RR/Phi-4-mini-3MPER0RR-abliterated/blob/main/License
-- Aviso legal del repo: https://huggingface.co/3MPER0RR/Phi-4-mini-3MPER0RR-abliterated/blob/main/Disclaimer.md
+- Modelo en Hugging Face: https://huggingface.co/3MPER0RR/Phi-4-mini-3MPER0RR-abliterated
 - Modelo base: https://huggingface.co/microsoft/Phi-4-mini-instruct
+- Paper citado (Cleave): https://arxiv.org/abs/2611.27426
+- PDF del paper, tabla 9, pagina 13: https://arxiv.org/pdf/2611.27426#page=13
+- Fichero de licencia del repositorio: https://huggingface.co/3MPER0RR/Phi-4-mini-3MPER0RR-abliterated/blob/main/License
+- Aviso legal del repositorio: https://huggingface.co/3MPER0RR/Phi-4-mini-3MPER0RR-abliterated/blob/main/Disclaimer.md

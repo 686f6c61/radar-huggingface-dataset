@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Qwen3.5-4B-Persona-Infatuation-GGUF es una colección de cuantizaciones estáticas en formato GGUF del modelo Qwen3.5-4B-Persona-Infatuation, publicado por el usuario drjoshcsimmons. El trabajo de cuantización lo firma mradermacher, un perfil habitual en Hugging Face especializado en convertir pesos de modelos a GGUF para su uso con llama.cpp y otras herramientas compatibles. No se trata, por tanto, de un modelo entrenado desde cero, sino de una redistribución optimizada para inferencia local.
+Qwen3.5-4B-Persona-Infatuation es un modelo de lenguaje de 4.205.751.296 parametros (aproximadamente 4,2 mil millones) derivado de la familia Qwen3.5, publicado por el usuario drjoshcsimmons y cuantizado a formato GGUF por mradermacher. Se trata de un ajuste fino orientado a la investigacion en interpretabilidad mecanica, concretamente al estudio de "neuronas de persona" y tecnicas de steering (direccionamiento de activaciones). El modelo esta etiquetado con las categorias persona-neurons, mechanistic-interpretability y steering, lo que indica que su proposito principal es servir como objeto de estudio para analizar como se representan rasgos de personalidad en el espacio latente de un transformer.
 
-El modelo base pertenece a la familia Qwen3.5, en su variante de 4.000 millones de parámetros, y ha sido ajustado con un "persona" orientado a infatuación, es decir, un fine-tuning conversacional que busca un registro afectivo y cercano. La información disponible no detalla el dataset de ajuste, el proceso de entrenamiento ni la licencia original del modelo base, por lo que muchos datos técnicos deben considerarse no disponibles.
+El repositorio que nos ocupa no contiene los pesos originales en safetensors, sino una coleccion de cuantizaciones estaticas en formato GGUF generadas por mradermacher, un conocido cuantizador de la comunidad. El modelo base es drjoshcsimmons/Qwen3.5-4B-Persona-Infatuation, del cual no se proporcionan detalles adicionales sobre el proceso de entrenamiento o los datos utilizados. La relevancia actual del modelo radica en su utilidad para investigadores que trabajan en interpretabilidad y control de comportamiento en modelos pequenos, donde las tecnicas de steering y el analisis de neuronas son mas tractables computacionalmente.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto derivado con cero descargas y cero likes en el momento de la consulta, lo que sugiere un uso experimental. Aun así, resulta útil para quien quiera ejecutar un modelo de 4B con matices conversacionales en hardware de consumo mediante cuantizaciones que van de Q2_K a Q8_0.
+El modelo esta disenado para uso conversacional en ingles, segun la etiqueta de idioma de la model card. Su tamano compacto (4,2 mil millones de parametros) lo hace accesible para experimentacion en hardware de consumo, lo que resulta adecuado para el tipo de investigacion al que esta orientado. No obstante, la informacion disponible sobre arquitectura interna, contexto, datos de entrenamiento y licencia es muy limitada, lo que restringe la evaluacion completa del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.5, presumiblemente transformer decoder-only) |
-| Parametros totales | 4B (según el nombre del modelo) |
-| Parametros activos | no aplica (no consta que sea MoE) |
+| Arquitectura | Transformer (familia Qwen3.5, detalles no disponibles) |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas, quantize_version 2, output_tensor_quantised 1) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base Qwen3.5-4B-Persona-Infatuation. Por el nombre y la familia a la que pertenece, cabe esperar un transformer decoder-only con atención estándar, pero este dato no está confirmado en la documentación proporcionada. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO en el ajuste del modelo original.
+La arquitectura subyacente corresponde a la familia Qwen3.5, un transformer decoder-only, aunque no se proporcionan detalles especificos sobre el numero de capas, dimensiones ocultas, mecanismo de atencion o si incorpora innovaciones como atencion lineal o decodificacion especulativa. El modelo base drjoshcsimmons/Qwen3.5-4B-Persona-Infatuation parece ser un ajuste fino del Qwen3.5-4B estandar, orientado a inducir un comportamiento de "persona" concreto (etiquetado como "Infatuation", es decir, enamoramiento o admiracion) mediante tecnicas de steering o modificacion de neuronas de persona.
 
-Lo único documentado con precisión es el proceso de cuantización: la model card indica `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que apunta a una conversión desde pesos en formato Hugging Face a GGUF mediante las herramientas habituales de llama.cpp. Se han generado cuantizaciones estáticas (no imatrix), desde Q2_K hasta Q8_0, además de una versión x-f16 y una IQ4_XS. No se menciona ningún skip de mmproj, lo que sugiere que el modelo no incluye componente multimodal.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Las etiquetas "persona-neurons" y "steering" sugieren que el ajuste se realizo identificando y modificando neuronas especificas asociadas a un rasgo de personalidad, en lugar de un fine-tuning convencional sobre un corpus de conversaciones. Esta aproximacion es caracteristica de la investigacion en interpretabilidad mecanica, donde se busca controlar el comportamiento del modelo mediante la manipulacion directa de activaciones internas. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional en un registro afectivo o de "infatuación", derivado del fine-tuning de persona aplicado al modelo base.
-- Razonamiento general y respuesta a instrucciones, heredado de la familia Qwen3.5 (no verificado en la documentación disponible).
-- Ejecución local mediante llama.cpp y herramientas compatibles con GGUF.
-- Posible soporte multilingüe heredado del modelo base, aunque no confirmado.
-- No consta soporte de tool calling, function calling, agentes ni modos de razonamiento extendido en la información proporcionada.
-- No consta soporte de visión ni audio.
+- Generacion de texto conversacional en ingles, con un sesgo de personalidad inducido hacia la "infatuacion" (enamoramiento o admiracion) segun el nombre del modelo.
+- Razonamiento basico y respuesta a instrucciones, heredado del modelo base Qwen3.5-4B, aunque no se documentan capacidades especificas.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma de la model card.
+- Capacidades especiales: el modelo esta disenado como objeto de estudio para interpretabilidad mecanica y steering, no como un asistente de proposito general.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking mode).
 
 ## Casos de uso
 
-- Experimentación con modelos de persona en local: permite probar un ajuste conversacional afectivo de 4B en un portátil o equipo de sobremesa sin GPU dedicada, usando Q4_K_M o Q5_K_M con llama.cpp.
-- Prototipado de chatbots de acompañamiento: útil para evaluar cómo se comporta un modelo pequeño con un tono cercano antes de invertir en un modelo mayor o en un fine-tuning propio.
-- Investigación sobre sesgos de persona: sirve para estudiar cómo un fine-tuning afectivo altera el estilo y la coherencia de las respuestas frente al modelo base.
-- Pruebas de cuantización: la variedad de quants (de Q2_K a Q8_0) permite medir la degradación de calidad y coherencia conversacional según el nivel de compresión.
-- Desarrollo de demos offline: al ser GGUF, se puede empaquetar en aplicaciones de escritorio o móviles con llama.cpp sin dependencia de la nube.
-- Comparación de formatos: útil para validar pipelines de conversión HF a GGUF y comprobar la fidelidad de las cuantizaciones estáticas frente a las imatrix.
+- Investigacion en interpretabilidad mecanica: el modelo sirve para analizar como se codifican rasgos de personalidad en las activaciones internas de un transformer de 4,2 mil millones de parametros, permitiendo experimentos reproducibles en hardware asequible.
+- Experimentos de steering de activaciones: los investigadores pueden manipular las neuronas de persona identificadas para inducir o suprimir el rasgo de "infatuacion" y medir el efecto en la generacion, usando las cuantizaciones Q4_K_M o Q5_K_M para iterar rapidamente.
+- Estudio de sesgos inducidos: al ser un modelo con una personalidad artificialmente inducida, resulta util para estudiar como los ajustes de steering afectan a la coherencia, la veracidad y la seguridad de las respuestas.
+- Docencia y divulgacion: su tamano compacto (2,7-3,2 GB en cuantizaciones Q4/Q5) permite ejecutarlo en portatiles con GPU de consumo, lo que facilita demostraciones practicas de tecnicas de interpretabilidad en cursos y talleres.
+- Pruebas de pipelines de cuantizacion: las 12 variantes GGUF publicadas permiten evaluar el impacto de la cuantizacion en el comportamiento inducido por steering, comparando fidelidad del rasgo entre Q2_K y Q8_0.
+- Desarrollo de herramientas de analisis de activaciones: el modelo puede integrarse en frameworks de interpretabilidad (por ejemplo, TransformerLens o nnsight) para extraer y visualizar activaciones de neuronas concretas durante la inferencia.
+- Generacion de dialogos con tono afectivo controlado: en entornos de investigacion sobre modelos conversacionales con matiz emocional, el modelo permite explorar respuestas con un sesgo afectivo concreto y medir su consistencia.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3 GB para Q4_K_M, 3,5-4 GB para Q6_K y 4,5-5 GB para Q8_0; la versión x-f16 rondaría los 8 GB.
-- GPU recomendadas: cualquier GPU con 6-8 GB de VRAM permite ejecutar las cuantizaciones intermedias y altas; una RTX 3060 de 12 GB o superior ofrece margen holgado.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores; las cuantizaciones Q2_K y Q3_K pueden ejecutarse incluso en iGPU con memoria compartida.
-- Despliegue: llama.cpp, Ollama (importando el GGUF), LM Studio y cualquier runtime compatible con GGUF. No consta soporte verificado en vLLM o TGI, que requieren otros formatos.
-- Latencia y throughput: no disponibles; dependerán del hardware y de la cuantización elegida.
+- VRAM estimada para inferencia: aproximadamente 2,1 GB (Q2_K), 2,7-2,8 GB (Q4_K_S, IQ4_XS, Q4_K_M), 3,1-3,2 GB (Q5_K_S, Q5_K_M), 3,6 GB (Q6_K), 4,6 GB (Q8_0) y 8,5 GB (f16), sin contar el overhead del contexto y del runtime.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4; RTX 3060, RTX 4060, RTX 4090, A100 o H100 para mayor comodidad y velocidad.
+- Cabe en GPU de consumo: si, practicamente cualquier GPU moderna con 4-8 GB de VRAM puede ejecutar las cuantizaciones Q4 y Q5; las variantes Q8_0 y f16 requieren 6-10 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y cualquier runtime compatible con GGUF; el modelo base en safetensors puede servirse con vLLM o TGI, aunque el repositorio GGUF esta pensado para llama.cpp y derivados.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependeran del hardware y de la cuantizacion elegida.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-Persona-Infatuation-GGUF | 4B | no disponible | no disponible | GGUF | Fine-tuning de persona, cuantizaciones estáticas |
-| Qwen2.5-3B-Instruct (GGUF) | 3B | 32K (según documentación pública de la familia) | Apache 2.0 (según documentación pública) | GGUF | Modelo instructivo generalista, ampliamente soportado |
-| Llama 3.2 3B Instruct (GGUF) | 3B | 128K (según documentación pública) | Llama 3.2 Community License | GGUF | Buen equilibrio tamaño/calidad, ecosistema maduro |
-| Phi-3.5-mini (GGUF) | 3,8B | 128K (según documentación pública) | MIT (según documentación pública) | GGUF | Orientado a razonamiento y código en tamaño pequeño |
+| Qwen3.5-4B-Persona-Infatuation (este) | 4,2 B | no disponible | no disponible | GGUF | Ajuste fino orientado a interpretabilidad y steering |
+| Qwen3.5-4B (base) | 4,2 B | no disponible | no disponible | safetensors, GGUF | Modelo generalista del que deriva; sin sesgo de persona inducido |
+| Gemma 3 4B | 4 B | no disponible | Gemma license | safetensors, GGUF | Alternativa generalista de tamano similar, sin enfoque de interpretabilidad |
+| Llama 3.2 3B | 3,2 B | 128k | Llama 3.2 license | safetensors, GGUF | Alternativa generalista algo menor, con contexto documentado |
 
-La comparativa es orientativa: los datos de los modelos alternativos provienen de su documentación pública, mientras que del modelo objeto de esta ficha no se dispone de especificaciones verificadas más allá del nombre y las cuantizaciones.
+La comparacion con alternativas generalistas es limitada porque este modelo no compite en rendimiento general, sino que es una herramienta de investigacion. No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con los modelos citados.
 
 ## Limitaciones y advertencias
 
-- La licencia no está indicada, lo que impide confirmar si se permite uso comercial; conviene consultar el modelo base original antes de cualquier despliegue en producción.
-- El fine-tuning de persona orientado a infatuación puede producir respuestas afectivas inapropiadas, manipuladoras o fuera de tono en contextos profesionales.
-- Riesgo de alucinación inherente a un modelo de 4B, agravado por la falta de benchmarks publicados.
-- Las cuantizaciones bajas (Q2_K, Q3_K_S) degradan la coherencia y la calidad del diálogo; para uso real se recomienda Q4_K_M o superior.
-- No hay información sobre sesgos, idiomas soportados ni longitud de contexto efectiva.
-- El repositorio registra cero descargas y cero likes, sin señales de validación por parte de la comunidad.
-- No consta soporte de tool calling ni de agentes, por lo que no es adecuado para pipelines automatizados complejos.
+- Sesgos conocidos: el modelo incorpora deliberadamente un sesgo de personalidad ("infatuacion") inducido mediante steering, lo que puede producir respuestas excesivamente afectivas, aduladoras o poco objetivas.
+- Riesgo de alucinacion: como cualquier modelo de 4,2 mil millones de parametros, presenta riesgo de alucinacion; el ajuste de persona puede agravar este riesgo al priorizar la coherencia del rasgo sobre la veracidad.
+- Limitaciones de contexto o idioma: el modelo esta etiquetado unicamente para ingles y no se documenta la longitud de contexto, por lo que no se recomienda su uso en otros idiomas ni en tareas que requieran ventanas largas sin validacion previa.
+- Restricciones de licencia para uso comercial: la licencia no esta disponible, por lo que no se puede asumir permiso para uso comercial; es necesario contactar con el autor del modelo base para aclarar los terminos.
+- Caveat para produccion: el modelo esta orientado a investigacion en interpretabilidad, no a despliegues de produccion; su comportamiento inducido puede ser inestable y no se han publicado evaluaciones de seguridad o robustez.
+- Trazabilidad limitada: al ser una cuantizacion de un modelo base con documentacion escasa, no se puede verificar el proceso de entrenamiento ni la composicion de los datos originales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mradermacher/Qwen3.5-4B-Persona-Infatuation-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Qwen3.5-4B-Persona-Infatuation-GGUF
 - Modelo base: https://huggingface.co/drjoshcsimmons/Qwen3.5-4B-Persona-Infatuation
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Qwen3.5-4B-Persona-Infatuation-i1-GGUF
+- Pagina de resumen del cuantizador: https://hf.tst.eu/model#Qwen3.5-4B-Persona-Infatuation-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests

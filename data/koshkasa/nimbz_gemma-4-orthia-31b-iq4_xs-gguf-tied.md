@@ -2,92 +2,83 @@
 
 ## Resumen
 
-Nimbz_Gemma-4-Orthia-31B-IQ4_XS-GGUF-tied es una cuantización GGUF en formato IQ4_XS de un modelo de lenguaje de 30.697.345.596 parámetros (aproximadamente 30,7 mil millones) derivado de la familia Gemma 4 de Google. El modelo original, Gemma-4-Orthia-31B, es un merge creado por el usuario Nimbz a partir de la arquitectura Gemma 4, y esta versión concreta ha sido publicada por Koshkasa como una edición del GGUF cuantizado previamente por mkzz127. El problema que resuelve esta variante es muy específico: elimina la duplicación de datos que suponía mantener la cabeza de salida (head) desatada del embedding de tokens, reduciendo el tamaño del fichero y el consumo de VRAM a costa de anular el ajuste de las filas del guion largo (em-dash) que el merge original aplicaba.
+Nimbz_Gemma-4-Orthia-31B-IQ4_XS-GGUF-tied es una cuantizacion GGUF en formato IQ4_XS del modelo Nimbz/Gemma-4-Orthia-31B, un merge de la familia Gemma 4 con 30.697.345.596 parametros (aproximadamente 30,7 mil millones). El modelo original lo desarrollo Nimbz, la cuantizacion con imatrix la genero mkzz127 y este repositorio es una edicion de Koshkasa que vuelve a atar (tie) la cabeza de salida a la matriz de embeddings.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso práctico de ingeniería de cuantizaciones: cómo una decisión de diseño del merge (desatar la cabeza y escalar 25 filas del em-dash por 0,60) impacta en el tamaño del GGUF y en el despliegue real, y cómo un tercero puede revertir esa decisión mediante "tied embeddings" para adaptar el modelo a su caso de uso. Por otro, sirve como ejemplo de las limitaciones de trazabilidad en la cadena de derivados: el modelo base es a su vez un merge de un modelo propietario de Google, y la información disponible sobre datos de entrenamiento, benchmarks o idiomas es prácticamente nula.
+La particularidad tecnica de esta variante es que elimina la modificacion del modelo original, que desataba la cabeza de salida y escalaba por 0,60 las 25 filas correspondientes al caracter em-dash. Segun el autor, esa correccion ocupaba 1,16 GB de datos casi duplicados en el archivo IQ4_XS para representar una diferencia de solo 10,74 KB, por lo que atar de nuevo la cabeza reduce el peso del archivo y el consumo de VRAM a costa de anular ese ajuste concreto sobre los em-dashes.
 
-El modelo se distribuye bajo licencia Apache 2.0 según los metadatos del repositorio, aunque conviene advertir que la licencia del Gemma 4 subyacente es la Gemma Terms of Use, no Apache 2.0, lo que genera una ambigüedad legal relevante para uso comercial. No hay pipeline declarado, no hay idiomas declarados y el repositorio no registra descargas ni likes en el momento de la consulta.
+El resultado es un GGUF de 16,7 GB, compatible con endpoints, con licencia Apache 2.0 y pensado para despliegue conversacional en llama.cpp y derivados. Es relevante para quienes quieran ejecutar un modelo de 31B en cuantizacion de 4 bits con el resto del merge intacto, pero sin el coste de memoria que supone mantener dos tensores de embeddings practicamente identicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 4), merge de modelos; sin confirmación oficial de detalles internos |
-| Parametros totales | 30.697.345.596 (30,7 B) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Arquitectura | Transformer (familia Gemma 4, segun el modelo base) |
+| Parametros totales | 30.697.345.596 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_XS (esta versión); el modelo base admite otras cuantizaciones GGUF no documentadas aquí |
+| Tipos de cuantizacion | IQ4_XS (con imatrix); embeddings y cabeza en Q6_K |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (metadatos del repo); el modelo base Gemma 4 subyacente se rige por Gemma Terms of Use |
-| Formato de pesos | GGUF (IQ4_XS, con embeddings atados) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de la familia Gemma 4, con 30,7 mil millones de parámetros. El modelo no ha sido entrenado desde cero por el autor de esta ficha: es un merge (fusión de pesos) realizado por Nimbz sobre el que se aplicó una cuantización IQ4_XS con imatrix generada por mkzz127, y posteriormente una edición por parte de Koshkasa para atar la cabeza de salida al embedding de tokens. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por preferencias en el merge original.
+El repositorio no documenta la arquitectura interna ni el proceso de entrenamiento; solo indica que se trata de una cuantizacion del modelo base Nimbz/Gemma-4-Orthia-31B, que a su vez pertenece a la familia Gemma 4. Por la nomenclatura y el tamano (30,7B parametros) se trata de un transformer denso, no de un modelo de mezcla de expertos, aunque esta afirmacion no se confirma de forma explicita en la informacion disponible.
 
-La innovación técnica destacable de esta versión es precisamente la operación de "tied embeddings". En el modelo original, la cabeza de salida (output.weight) estaba desatada y era igual al embedding de tokens (token_embd.weight) salvo en 25 filas correspondientes al em-dash, que habían sido escaladas por 0,60. La verificación con la librería gguf muestra que ambos tensores tienen forma (5376, 262144) y tipo Q6_K, con 1.156.055.040 bytes cada uno, y difieren en solo 11.005 bytes. Dado que mantener ambos tensores duplica aproximadamente 1,16 GB de datos en el fichero IQ4_XS, Koshkasa optó por atar la cabeza al embedding, eliminando la duplicación y anulando el ajuste del em-dash. El resto del merge se mantiene intacto. No hay información sobre técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido en la documentación disponible.
+La innovacion concreta de esta ficha es la manipulacion de los tensores de embeddings. En el modelo original, la cabeza de salida estaba desatada y era igual a la matriz de embeddings salvo 25 filas (las del em-dash) escaladas por 0,60. El autor de esta variante verifico mediante un script de `gguf` y `numpy` que ambos tensores diferian en solo 11.005 bytes, y volvio a atar la cabeza (`token_embd.weight` y `output.weight` comparten datos), eliminando el ajuste del em-dash. No hay informacion sobre tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion como RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag "conversational" del repositorio indica que el modelo está orientado a diálogo multi-turno.
-- Razonamiento y conocimiento general: heredado de la familia Gemma 4, aunque sin benchmarks publicados que lo cuantifiquen en esta variante.
-- Generación de código: capacidad esperable en modelos Gemma 4 de este tamaño, no verificada en la información disponible.
-- Matemáticas: capacidad esperable, no verificada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles; el repositorio no declara idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información proporcionada.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que el GGUF puede servirse mediante infraestructura compatible con la API de Hugging Face.
+- Generacion de texto conversacional, segun la etiqueta `conversational` del repositorio.
+- Compatibilidad con endpoints de inferencia (etiqueta `endpoints_compatible`).
+- Razonamiento y codigo: no confirmado de forma explicita en la informacion disponible, aunque es esperable en un modelo de la familia Gemma 4.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Despliegue en GPU de consumo con VRAM limitada: la versión atada reduce el peso del fichero en aproximadamente 1,16 GB respecto al GGUF original, lo que permite cargar el modelo IQ4_XS en tarjetas con 16-24 GB de VRAM usando llama.cpp u Ollama, a costa de renunciar al ajuste del em-dash.
-- Chat conversacional autoalojado: el tag "conversational" y el formato GGUF lo hacen adecuado para asistentes de diálogo multi-turno en local, sin dependencia de APIs externas, siempre que se acepte la licencia y la falta de documentación sobre contexto.
-- Experimentación con merges y cuantizaciones: este repositorio es un caso de estudio para investigadores que quieran reproducir la verificación de tensores atados/desatados con la librería gguf y evaluar el impacto en tamaño y calidad.
-- Evaluación comparativa de variantes Orthia: útil para quienes quieran medir empíricamente si la eliminación del ajuste del em-dash afecta a la generación de guiones largos en textos en inglés o castellano.
-- Prototipado de pipelines de inferencia con llama.cpp: el formato GGUF IQ4_XS es directamente consumible por llama.cpp, lo que permite integrarlo en scripts de generación por lotes para pruebas de concepto.
-- Base para fine-tuning ligero o adaptadores: al ser un modelo de 30,7 B en cuantización agresiva, puede servir como base para LoRA o QLoRA en entornos con recursos moderados, aunque la cuantización IQ4_XS no es el formato ideal para entrenamiento.
-- Docencia y divulgación sobre licencias de modelos derivados: el caso ilustra la diferencia entre la licencia declarada en el repo (Apache 2.0) y la del modelo fundacional (Gemma Terms of Use), un aspecto crítico en la formación de equipos de IA.
+- Despliegue conversacional local: el GGUF IQ4_XS de 16,7 GB permite ejecutar un modelo de 31B en una GPU de consumo de 24 GB (por ejemplo, RTX 4090) o en configuracion parcial con offload a CPU, gracias a la reduccion de memoria que supone atar la cabeza de salida.
+- Servicio de chat en produccion con llama.cpp: al ser compatible con endpoints, puede exponerse mediante el servidor de llama.cpp para integrarse en aplicaciones de atencion al cliente o asistentes internos.
+- Experimentacion con merges de la familia Gemma: util para investigadores que quieran comparar el efecto de la correccion del em-dash frente al merge original, ya que el resto de la fusion se mantiene intacta.
+- Evaluacion de cuantizaciones con imatrix: sirve como referencia para medir la perdida de calidad de IQ4_XS frente a otros niveles de cuantizacion del mismo modelo base.
+- Prototipado de pipelines RAG: un modelo de 31B en 4 bits es adecuado para tareas de generacion aumentada con recuperacion en entornos con VRAM limitada.
+- Fine-tuning ligero o evaluacion de adaptadores: el formato GGUF no es el ideal para entrenamiento, pero puede usarse para validar respuestas antes de invertir en el modelo completo en safetensors.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos, y la model card se limita a describir la operación de atado de embeddings y a remitir al modelo base para detalles.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 16,7 GB, por lo que la inferencia en IQ4_XS requiere aproximadamente 17-18 GB de VRAM considerando overhead de contexto y caché KV, dependiendo de la longitud de contexto configurada.
-- GPU recomendadas: NVIDIA RTX 4090 (24 GB), RTX 3090 (24 GB), A100 40 GB, H100 80 GB. En GPUs de 16 GB (RTX 4080, 4060 Ti 16 GB) podría no caber con contexto amplio.
-- ¿Cabe en GPU de consumo? Sí, en tarjetas de 24 GB como la RTX 4090 o la RTX 3090, y probablemente en 16 GB con contexto reducido y offloading parcial a CPU.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el tag "endpoints_compatible" sugiere compatibilidad con endpoints de Hugging Face. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requerirían conversión a safetensors.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: el archivo pesa 16,7 GB; se recomienda al menos 18-20 GB de VRAM para cargar el modelo completo en GPU con margen para el contexto.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A100 40 GB, H100; en GPUs de 16 GB seria necesario offload parcial a CPU.
+- Cabe en GPU de consumo: si, en tarjetas de 24 GB como la RTX 4090 o la RTX 3090.
+- Opciones de despliegue: llama.cpp (incluido el servidor compatible con endpoints), Ollama y otros runners que acepten GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Nimbz_Gemma-4-Orthia-31B-IQ4_XS-GGUF-tied (este) | 30,7 B | no disponible | apache-2.0 (metadatos) | GGUF IQ4_XS | Hugging Face, 0 descargas |
-| Nimbz/Gemma-4-Orthia-31B (base) | 30,7 B | no disponible | no disponible | safetensors (presumible) | Hugging Face |
-| mkzz127/Gemma-4-Orthia-31B-IQ4_XS-GGUF (cuantización original) | 30,7 B | no disponible | no disponible | GGUF IQ4_XS | Hugging Face |
-
-La comparativa se limita a las variantes de la misma familia Orthia porque no se dispone de información sobre modelos alternativos de la misma categoría en la documentación proporcionada. La diferencia clave entre las tres es el atado de embeddings: la versión de mkzz127 mantiene la cabeza desatada con el ajuste del em-dash, mientras que esta versión la ata, reduciendo el tamaño del fichero en aproximadamente 1,16 GB.
+| Nimbz_Gemma-4-Orthia-31B-IQ4_XS-GGUF-tied (este) | 30,7B | no disponible | GGUF IQ4_XS | Apache 2.0 | Cabeza atada, sin ajuste em-dash |
+| mkzz127/Gemma-4-Orthia-31B-IQ4_XS-GGUF | 30,7B | no disponible | GGUF IQ4_XS | Apache 2.0 | Cabeza desatada, conserva ajuste em-dash, ~1,16 GB mas |
+| Nimbz/Gemma-4-Orthia-31B | 30,7B | no disponible | safetensors | Apache 2.0 | Modelo base original en precision completa |
 
 ## Limitaciones y advertencias
 
-- Ambigüedad de licencia: el repositorio declara Apache 2.0, pero el modelo base es un merge de Gemma 4, cuya licencia es Gemma Terms of Use. El uso comercial debe revisarse con cuidado, ya que la licencia Apache 2.0 podría no ser aplicable a los pesos derivados del modelo fundacional.
-- Pérdida del ajuste del em-dash: esta versión anula el escalado de 0,60 aplicado a 25 filas del em-dash en el merge original. Si el caso de uso depende de la generación controlada de guiones largos, esta variante puede comportarse de forma distinta al modelo base.
-- Falta de documentación: no hay información sobre datos de entrenamiento, idiomas, contexto, benchmarks ni sesgos conocidos. La model card es puramente técnica sobre la operación de cuantización.
-- Riesgo de alucinación: inherente a los modelos de lenguaje de esta escala, no cuantificado en la información disponible.
-- Sesgos conocidos: no documentados; al ser un merge sin model card detallada, no hay evaluación de sesgos publicada.
-- Limitaciones de contexto e idioma: no disponibles; el repositorio no declara ventana de contexto ni idiomas soportados.
-- Trazabilidad de la cadena de derivados: el modelo pasa por al menos tres manos (Nimbz, mkzz127, Koshkasa), lo que dificulta la reproducibilidad y la atribución de cambios de comportamiento.
-- Cero tracción: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria.
-- Cuantización agresiva: IQ4_XS puede degradar la calidad en tareas de razonamiento complejo o código respecto a los pesos originales en safetensors.
+- La correccion del em-dash del modelo original queda anulada; si esa correccion era relevante para el caso de uso, esta variante no la incluye.
+- El autor reconoce que se trata de una cuestion de preferencia y que el ajuste original respondia a un comportamiento peculiar de Gemma 4.
+- Riesgo de alucinacion: no documentado, pero inherente a los modelos generativos de este tamano.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Limitaciones de contexto e idioma: no disponibles.
+- Licencia Apache 2.0, que permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento originales.
+- Al ser una cuantizacion IQ4_XS, puede haber una perdida de calidad respecto al modelo en precision completa, no cuantificada en la informacion disponible.
+- El repositorio no incluye pipeline declarado ni idiomas soportados, lo que limita la evaluacion previa.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Koshkasa/Nimbz_Gemma-4-Orthia-31B-IQ4_XS-GGUF-tied
 - Modelo base: https://huggingface.co/Nimbz/Gemma-4-Orthia-31B
-- Cuantización original de mkzz127: https://huggingface.co/mkzz127/Gemma-4-Orthia-31B-IQ4_XS-GGUF
-- Librería gguf (verificación de tensores): https://github.com/ggerganov/ggml/tree/master/gguf-py
-- llama.cpp: https://github.com/ggerganov/llama.cpp
-- Ollama: https://ollama.com
+- Cuantizacion original de mkzz127: https://huggingface.co/mkzz127/Gemma-4-Orthia-31B-IQ4_XS-GGUF

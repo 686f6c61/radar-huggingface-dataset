@@ -2,110 +2,96 @@
 
 ## Resumen
 
-Este repositorio contiene una versión cuantizada del modelo Qwen2.5-0.5B, desarrollada por el usuario ahrazzle, que aplica una técnica de cuantización reticular denominada Siliquant en formato `siliquant-hf-v1`. El objetivo es reducir el peso del checkpoint de 942,24 MiB en bfloat16 a 483,99 MiB (una reducción de 1,95x) manteniendo la fidelidad de los pesos mediante una codificación algebraica sin pérdida sobre una retícula de Hamming extendida `[16, 11, 4]`. El modelo base es el Qwen2.5-0.5B de Alibaba Qwen, un transformer decoder-only de 360.454.824 parámetros reales según los safetensors.
+Qwen2.5-0.5B-Siliquant-A16-BlockH4-QuadLPT-4.5bpw es una versión cuantizada del modelo Qwen2.5-0.5B de Alibaba Qwen, publicada por ahrazzle (Moissanite Labs / Foundation-0). No se trata de un modelo nuevo entrenado desde cero, sino de una compresión post-entrenamiento que aplica una técnica propietaria denominada SiliQuant, basada en retículos algebraicos Extended Hamming [16, 11, 4] combinados con una rotación de Hadamard Block-H4 y una permutación de columnas QuadLPT. El objetivo es reducir el peso del checkpoint manteniendo la fidelidad de la distribución de tokens respecto al modelo original en BF16.
 
-La relevancia de esta ficha es doble: por un lado, documenta un método de compresión poco habitual basado en códigos correctores de errores y transformadas de Hadamard por bloques, en lugar de las técnicas escalar o de grupo más comunes (GPTQ, AWQ, bitsandbytes); por otro lado, permite evaluar si merece la pena adoptar este formato frente a alternativas estándar de cuantización de 4-5 bits. El checkpoint se carga con `transformers` estándar mediante `trust_remote_code=True`, sin necesidad de compilaciones CUDA personalizadas, lo que rebaja la barrera de entrada.
+El modelo conserva la arquitectura Qwen2 del original (transformer decoder-only con 0,5 mil millones de parámetros y embeddings atados), pero sustituye los pesos lineales por una representación bit-packed de 4,5 bits por peso objetivo, con un bpw efectivo de 5,2523. El checkpoint resultante ocupa 484 MiB (507,5 MB) frente al tamaño en BF16 del modelo base, lo que supone una compresión total de 1,9468x y de 3,0463x sobre los pesos cuantizados.
 
-El modelo está pensado para generación de texto conversacional en el rango de 0,5 mil millones de parámetros, por lo que su uso realista es prototipado, entornos con recursos limitados y experimentación con técnicas de cuantización. No se dispone de información sobre idiomas soportados más allá de los del modelo base, ni de datos de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la documentación proporcionada.
+Su relevancia radica en que demuestra que es posible aplicar esquemas de cuantización basados en retículos con verificación SECDED (corrección de errores) sobre modelos pequeños, manteniendo más del 91% de coincidencia top-1 en WikiText-2 y más del 92% en CPython, sin necesidad de compilación CUDA personalizada: funciona directamente con `transformers` y `from_pretrained`. Es un experimento técnico orientado a la investigación en cuantización más que a un modelo de producción listo para uso general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-0.5B); cuantización reticular Siliquant `A_16` Extended Hamming `[16, 11, 4]` con Block-Hadamard H4 y LPT |
-| Parametros totales | 360.454.824 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (heredada del modelo base Qwen2.5-0.5B) |
-| Tipos de cuantizacion | `siliquant-hf-v1`, receta `hA16_BlockH4_quad_lpt_real`, grupo `g=128`, objetivo 4,5 bpw; bits efectivos empaquetados 5,2523 bpw; capas lineales cuantizadas: 168 (357.826.560 pesos) |
-| Idiomas soportados | no disponible (los del modelo base Qwen2.5-0.5B) |
-| Licencia | Apache 2.0 (heredada de Qwen/Qwen2.5-0.5B) |
-| Formato de pesos | safetensors (`model.safetensors`, 483,99 MiB), con código personalizado de descompresión (`trust_remote_code=True`) |
+| Arquitectura | Transformer decoder-only (Qwen2), pesos lineales cuantizados con retículo A16 Extended Hamming [16, 11, 4] |
+| Parametros totales | 360.454.824 (según safetensors); 357.826.560 pesos en 168 capas lineales cuantizadas |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (heredada de Qwen2.5-0.5B, no especificada) |
+| Tipos de cuantizacion | SiliQuant A16 lattice, group size g=128, objetivo 4,5 bpw, bpw efectivo 5,2523; cuantización por bloques con escalas FP16/FP32 en bits IEEE-754 exactos; embeddings, lm_head, RMSNorm y biases en bfloat16 |
+| Idiomas soportados | Inglés (etiqueta `en` en la model card); resto no disponible |
+| Licencia | Apache 2.0 (heredada de Qwen2.5-0.5B) |
+| Formato de pesos | safetensors (`model.safetensors`, 507.502.032 bytes), formato `siliquant-hf-v1`, requiere `custom_code` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen2.5-0.5B es un transformer decoder-only de 0,5 mil millones de parámetros. Sobre él, este repositorio aplica una cuantización post-entrenamiento sin fine-tuning: no hay datos de entrenamiento nuevos, sino una transformación de los pesos existentes. La receta `hA16_BlockH4_quad_lpt_real` combina tres piezas: una retícula `A_16 = 2Z^16 + C_[16,11,4]` donde cada vector de 16 pesos se codifica algebraicamente mediante 11 bits de información sistemática (`qham11`, 0,6875 bpw) y 5 bits de paridad reconstruibles; un cociente entero empaquetado por capa (`qquot`, con `k_bits` en {2, 3, 4}) más un desbordamiento CSR compacto; y escalas almacenadas como patrones de bits IEEE-754 exactos (`scales_fp16_bits` y opcionalmente `colscale_fp32_bits`) para evitar la truncación de mantisa al convertir a bfloat16.
+La arquitectura subyacente es Qwen2, un transformer decoder-only con atención causal estándar, embeddings atados (`tie_word_embeddings=True`) y 0,5 mil millones de parámetros. Sobre esa base, el autor aplica un pipeline de cuantización post-entrenamiento: cada vector de pesos se codifica en el retículo A16 = 2Z^16 + C_[16,11,4], donde los 11 bits sistemáticos del código Extended Hamming reconstruyen las 5 coordenadas de paridad {0, 1, 2, 4, 8}. Los cocientes se empaquetan en bytes mínimos con `k_bits` adaptativo por capa en {2, 3, 4}, y los desbordamientos se almacenan en tuplas CSR dispersas (`qov_rowptr`, `qov_col`, `qov_val`). Las escalas de bloque se guardan como patrones de bits enteros IEEE-754 exactos (`scales_fp16_bits`, `colscale_fp32_bits`) para evitar la truncación de mantisa de BF16.
 
-La innovación técnica destacable es la verificación algebraica: el autor reporta 0 errores de síndrome en 22.364.160 bloques y una diferencia máxima de ida y vuelta de 0,0e+00 (bit a bit exacta). Además, se incluyen kernels de referencia independientes: uno CUDA `sm_86` (Ampere) con GEMV fusionado de 4 bits empaquetado y `dp4a.s32.s32`, y otro AVX-512 para CPU (`vpermb`, `vpopcntq`, `vpdpbusd`). Las capas `embed_tokens`, `lm_head`, RMSNorms y sesgos se conservan en bfloat16 sin cuantizar. El proceso de calibración usó 6.144 tokens disjuntos de validación de WikiText-2 (12x512).
+Antes de cuantizar, los pesos se rotan con una transformada de Hadamard de 4 puntos (Block-H4) y se permutan las columnas mediante QuadLPT para equilibrar los sub-bloques. La calibración se realizó con 6.144 tokens disjuntos de validación de WikiText-2 (12 fragmentos de 512 tokens). No hay entrenamiento adicional, RLHF ni DPO: es puramente una receta de compresión. La verificación SECDED reporta 0 errores de síndrome en los 22.364.160 bloques A16, con `max_abs_roundtrip_diff=0.0`.
 
 ## Capacidades
 
-- Generación de texto autoregresiva y conversacional, heredada del modelo base Qwen2.5-0.5B.
-- Carga directa con `transformers` (`AutoModelForCausalLM`) sin compilación de kernels personalizados; el descomprimidor se ejecuta en Python/PyTorch.
-- Exportación a pesos densos bfloat16 mediante `python siliquant_dequant.py unpack . --out unpacked.safetensors --dtype bfloat16`, lo que permite reutilizar el modelo en otros motores de inferencia.
-- Verificación de integridad end-to-end mediante `siliquant_verification_receipt.json` con hashes SHA-256 y comprobación del códec `A_16` en el 100 % de los bloques.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito en la información proporcionada; deben asumirse las del modelo base, sin garantía.
-- Capacidades multilingües: no disponibles en la documentación de este repositorio.
+- Generación de texto conversacional en inglés, heredada de Qwen2.5-0.5B.
+- Razonamiento básico y respuesta a instrucciones propias del modelo base de 0,5B.
+- Generación de código: el autor reporta retención sobre CPython con PPL 4,972443 frente a 4,860631 en BF16.
+- Soporte de tool calling y function calling: no confirmado explícitamente en la información proporcionada; depende del modelo base.
+- Capacidades de agente y razonamiento multi-paso: no documentadas para esta variante.
+- Capacidades multilingües: la model card solo declara inglés; no se detallan otros idiomas.
+- Modo thinking, visión o audio: no disponibles en esta variante.
+- Inferencia estándar con `transformers` sin compilación CUDA/C++ adicional (requiere `custom_code`).
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en hardware modesto: el checkpoint de 484 MiB y 360 M de parámetros permite ejecutar un chatbot básico en CPU o en GPUs de gama baja, útil para validar flujos de producto antes de escalar a modelos mayores.
-- Investigación en cuantización reticular: sirve como caso de estudio reproducible para comparar la receta `hA16_BlockH4_quad_lpt_real` frente a GPTQ, AWQ o bitsandbytes en términos de perplejidad y KL, usando las métricas publicadas (WikiText-2 PPL 18,31; KL 0,025955) como línea base.
-- Despliegue en entornos con restricciones de almacenamiento: la reducción de 942,24 MiB a 483,99 MiB facilita distribuir el modelo en contenedores, imágenes de dispositivos edge o artefactos de CI con límites de tamaño.
-- Verificación de integridad de artefactos ML: el recibo SHA-256 y el chequeo de síndrome permiten auditar que un checkpoint no ha sido manipulado, un caso útil en pipelines de suministro de software con requisitos de procedencia.
-- Generación de texto de bajo coste en lotes: para tareas de etiquetado, resumen corto o clasificación generativa donde la latencia no es crítica y el presupuesto de cómputo es mínimo.
-- Base para experimentos de decodificación y kernels: los kernels de referencia CUDA `sm_86` y AVX-512 incluidos permiten comparar implementaciones de GEMV de 4 bits frente a rutas estándar de PyTorch.
-- Educación y reproducción de resultados: el script `siliquant_dequant.py` y los receipts permiten reproducir paso a paso la descompresión y verificar la afirmación de exactitud bit a bit.
+- Investigación en cuantización de modelos: sirve como referencia reproducible para comparar esquemas de retículos (A16, Block-H4, QuadLPT) frente a cuantizaciones convencionales, gracias a sus métricas de KL y coincidencia top-1 publicadas.
+- Despliegue en entornos con memoria muy limitada: el checkpoint de 484 MiB permite ejecutar el modelo en GPUs de gama baja o incluso en CPU, útil para prototipos y demos.
+- Generación de texto en inglés para asistentes ligeros: al conservar más del 91% de coincidencia top-1 en WikiText-2, es adecuado para tareas de completado y chat simple donde no se requiere máxima fidelidad.
+- Autocompletado de código en entornos de desarrollo con recursos restringidos: la retención sobre CPython (PPL 4,97) lo hace viable para sugerencias básicas en editores o scripts.
+- Evaluación comparativa de pipelines de compresión: útil para medir el impacto de la rotación Hadamard y la permutación de columnas en la fidelidad de la distribución de salida.
+- Experimentación educativa: permite estudiar en la práctica conceptos de códigos correctores de errores (Hamming extendido), retículos y empaquetado bit a bit sobre un transformer real.
+- Pruebas de integración con `transformers` y `custom_code`: sirve para validar flujos de carga de modelos con código personalizado en pipelines de CI.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son métricas de calidad de la cuantización (perplejidad y KL sobre WikiText-2 y CPython), no benchmarks de tareas estándar como MMLU, HumanEval o GSM8K.
+| Metrica | BF16 referencia | Esta version | Comparativa |
+|---|---|---|---|
+| WikiText-2 validation PPL | 17,950473 | 18,312281 | KL 0,025955; -3,76% vs Block-H2, -11,76% vs unperm, -20,15% vs global sort |
+| WikiText-2 top-1 agreement | 100,0% | 91,0470% | Bajo compresión 3,0463x |
+| CPython held-out PPL | 4,860631 | 4,972443 | KL 0,023575 (+0,112 PPL sobre BF16) |
+| CPython top-1 agreement | 100,0% | 92,7838% | bpw cuantizado 5,2523 |
 
-| Corpus / métrica | Valor |
-|---|---|
-| `bf16_cpython_ppl` | 4,860631 |
-| `bf16_wikitext2_ppl` | 17,950473 |
-| `cpython_ppl` (cuantizado) | 4,972443 |
-| `cpython_mean_kl` | 0,023575 |
-| `cpython_top1_match_pct` | 92,7838 |
-| `wikitext2_ppl` (cuantizado) | 18,312281 |
-| `wikitext2_mean_kl` | 0,025955 |
-| `wikitext2_top1_match_pct` | 91,047 |
-| `wikitext2_vs_blockh2_kl_delta` | -3,76 % (0,025955 vs 0,026970) |
-| `wikitext2_vs_global_sort_kl_delta` | -20,15 % (0,025955 vs 0,032504) |
-| `wikitext2_vs_unperm_blockh4_kl_delta` | -11,76 % (0,025955 vs 0,029413) |
-| Errores de síndrome Hamming `[16,11,4]` | 0 / 22.364.160 bloques |
-| Diferencia máxima de ida y vuelta | 0,0e+00 (exacta bit a bit) |
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos de eficiencia energética de la model card corresponden a la campaña de cuantización, no a inferencia de servicio, y el propio autor advierte que no son consistentes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint pesa 483,99 MiB en disco; en memoria, los pesos cuantizados más el descompresor y las capas en bfloat16 requieren del orden de 1-2 GB de VRAM, aunque no se publica una cifra oficial.
-- GPU recomendadas: cualquier GPU con soporte CUDA y al menos 2 GB de VRAM; los kernels de referencia cubren `sm_86` (Ampere: RTX 30xx, A10, A40) y AVX-512 en CPU. No se documentan requisitos para Hopper o Blackwell.
-- Cabe en GPU de consumo: sí, en RTX 3050/3060, RTX 4060/4070 y superiores; también en CPU con AVX-512.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (ruta oficial); exportación a safetensors densos en bfloat16 para usar con vLLM, llama.cpp, Ollama o TGI tras el `unpack`. No se garantiza compatibilidad directa con esos motores sin la conversión previa.
-- Latencia y throughput: no disponibles; el autor no publica mediciones de tokens por segundo.
+- VRAM estimada para inferencia: el checkpoint ocupa 484 MiB; con overhead de runtime y caché KV, cabe holgadamente en GPUs con 2-4 GiB.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GiB de VRAM; el autor reporta pruebas en una RTX 3080 Laptop (8 GiB).
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (RTX 3060, 4060, etc.) e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: `transformers` con `from_pretrained` (requiere `custom_code`); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, y el formato `siliquant-hf-v1` probablemente no sea compatible con esos motores sin conversión.
+- Latencia y throughput: no disponibles. La model card solo reporta telemetría de la campaña de cuantización (20,35 W a 27,50 W en RTX 3080 Laptop, 56-67 °C, 0 throttles), no métricas de servicio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / compresión | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ahrazzle/Qwen2.5-0.5B-Siliquant-A16-BlockH4-QuadLPT-4.5bpw | 360.454.824 | no disponible | Siliquant 4,5 bpw (5,2523 bpw efectivos), 484 MiB | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen2.5-0.5B (base) | 0,5 B | no disponible en esta ficha | bfloat16, 942,24 MiB | Apache 2.0 | Hugging Face, ampliamente usado |
-| Qwen2.5-0.5B-Instruct (GPTQ/AWQ de la comunidad) | 0,5 B | no disponible en esta ficha | 4 bits grupo 128, ~300-400 MiB | Apache 2.0 | Hugging Face, múltiples variantes |
+| Qwen2.5-0.5B-Siliquant (este) | 360M | No disponible | safetensors `siliquant-hf-v1` | Apache 2.0 | Hugging Face, 626 descargas |
+| Qwen/Qwen2.5-0.5B (base) | 494M | 32.768 tokens (según Qwen2.5) | safetensors BF16 | Apache 2.0 | Hugging Face, ampliamente usado |
+| Otras cuantizaciones de Qwen2.5-0.5B (GPTQ/AWQ/GGUF) | ~494M | 32.768 tokens | GGUF, GPTQ, AWQ | Apache 2.0 | Hugging Face, ecosistema amplio |
 
-La comparación con alternativas cuantizadas de la comunidad (GPTQ, AWQ, bitsandbytes) no puede completarse con datos de rendimiento porque este repositorio no publica benchmarks de tareas y las variantes alternativas no se han consultado en la información proporcionada. La ventaja declarada frente a Block-H2 y a la ordenación global es de -3,76 % y -20,15 % en KL sobre WikiText-2, respectivamente, pero son comparaciones internas de la propia receta, no frente a GPTQ o AWQ.
+No se dispone de datos de benchmarks comparativos con otras cuantizaciones del mismo modelo base en la información proporcionada. La ventaja declarada de esta variante es su bpw efectivo de 5,2523 y la verificación SECDED sin errores, pero no hay comparación directa con GPTQ o AWQ publicada.
 
 ## Limitaciones y advertencias
 
-- Modelo de 0,5 mil millones de parámetros: capacidad de razonamiento, código y matemáticas muy limitada en comparación con modelos de 7 B o superiores; no apto para tareas de producción exigentes.
-- Riesgo de alucinación inherente al modelo base Qwen2.5-0.5B, agravado por la cuantización: la coincidencia top-1 cae al 91-92 % frente al modelo en bfloat16, lo que implica que aproximadamente 1 de cada 11 tokens predichos difiere del original.
-- Requiere `trust_remote_code=True`: ejecuta código Python del autor del repositorio, lo que supone un riesgo de seguridad en entornos no auditados; conviene revisar `siliquant_dequant.py` antes de usarlo.
-- Compatibilidad limitada: no funciona de forma nativa en vLLM, llama.cpp, Ollama o TGI sin exportar previamente a safetensors densos; el rendimiento tras la exportación vuelve a bfloat16 y se pierde la compresión en memoria.
-- Idiomas soportados no documentados en este repositorio; deben consultarse en la model card del modelo base.
-- Longitud de contexto no documentada en esta ficha; se desconoce si la cuantización afecta al comportamiento en contextos largos.
-- Licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base; conviene revisar la licencia upstream de Qwen por si hubiera condiciones adicionales.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria ni reportes independientes de calidad.
-- Los kernels CUDA y AVX-512 son de referencia y "standalone"; no se integran automáticamente en el flujo de `transformers`, por lo que el usuario debe evaluar su corrección antes de usarlos en producción.
+- Modelo de 0,5B: capacidad de razonamiento y conocimiento factual muy limitada en comparación con modelos de mayor tamaño; riesgo alto de alucinación en preguntas abiertas.
+- Solo declara inglés; el rendimiento en otros idiomas no está documentado y probablemente sea deficiente.
+- La cuantización introduce una divergencia medible: 8,95% de tokens con top-1 distinto en WikiText-2 y 7,22% en CPython respecto a BF16.
+- Requiere `custom_code` y el formato `siliquant-hf-v1`; la compatibilidad con motores de inferencia populares (vLLM, llama.cpp, TGI) no está garantizada.
+- La licencia Apache 2.0 se hereda del modelo base, por lo que se permite uso comercial, pero conviene verificar los términos del modelo Qwen2.5-0.5B original.
+- Las métricas de eficiencia energética de la model card no son fiables según el propio autor y no deben usarse para planificación de capacidad.
+- Proyecto de investigación con 0 likes y 626 descargas; sin garantías de mantenimiento ni soporte.
+- No se especifica la longitud de contexto efectiva tras la cuantización; podría diferir del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ahrazzle/Qwen2.5-0.5B-Siliquant-A16-BlockH4-QuadLPT-4.5bpw
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Licencia upstream: https://huggingface.co/Qwen/Qwen2.5-0.5B/blob/main/LICENSE
-- Repositorio de investigación Siliquant: https://github.com/Moissanite-Labs/siliquant
-- PR #83: https://github.com/Moissanite-Labs/siliquant/pull/83
-- PR #85: https://github.com/Moissanite-Labs/siliquant/pull/85
-- PR #91: https://github.com/Moissanite-Labs/siliquant/pull/91
-- PR #93: https://github.com/Moissanite-Labs/siliquant/pull/93
-- PR #95: https://github.com/Moissanite-Labs/siliquant/pull/95
+- Modelo en Hugging Face: https://huggingface.co/ahrazzle/Qwen2.5-0.5B-Siliquant-A16-BlockH4-QuadLPT-4.5bpw
+- Colección SiliQuant: https://huggingface.co/collections/ahrazzle/siliquant-stratified-lattice-quantized-llms-6b060e6988afd65942cd7768
+- Repositorio GitHub: https://github.com/Moissanite-Labs/siliquant
+- Modelo base Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B/blob/main/LICENSE

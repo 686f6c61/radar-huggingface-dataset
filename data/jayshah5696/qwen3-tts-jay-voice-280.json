@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "jayshah5696/qwen3-tts-jay-voice-280",
+  "slug": "jayshah5696-qwen3-tts-jay-voice-280",
+  "author": "jayshah5696",
+  "url": "https://huggingface.co/jayshah5696/qwen3-tts-jay-voice-280",
+  "created_at": "2026-12-04T19:46:23.000Z",
+  "updated_at": "2026-12-04T19:47:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "qwen3-tts",
+    "lora",
+    "voice-cloning",
+    "rocm",
+    "text-to-speech",
+    "en",
+    "base_model:Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+    "base_model:adapter:Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 11553288,
+  "storage_human": "12 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

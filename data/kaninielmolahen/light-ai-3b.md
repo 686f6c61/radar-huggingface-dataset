@@ -2,50 +2,52 @@
 
 ## Resumen
 
-LIGHT-AI-3B es un ajuste fino (fine-tune) del modelo Qwen2.5-Coder-3B-Instruct, publicado por el usuario kaninielmolahen en Hugging Face. Se trata de un modelo de 3.085.938.688 parámetros (aproximadamente 3,09 mil millones) entrenado mediante LoRA y posteriormente fusionado (merged), con el objetivo de incorporar una identidad propia (nombre "LIGHT AI", creador "LIGHT", contacto de Telegram) directamente en los pesos, además de reforzar capacidades de programación y escritura creativa. El autor indica que no requiere system prompt para activar esa identidad.
+LIGHT-AI-3B es un ajuste fino (fine-tune) del modelo Qwen2.5-Coder-3B-Instruct de Alibaba Cloud, publicado por el desarrollador independiente identificado como LIGHT (Telegram: @X_I8_6). El modelo conserva la arquitectura transformer decoder-only de Qwen2 y sus 3.085.938.688 parámetros, pero incorpora una LoRA fusionada en los pesos para dotar al modelo de una identidad propia ("LIGHT AI") sin necesidad de system prompt, además de reforzar el estilo de código, el manejo de errores y la escritura creativa.
 
-El modelo parte de la arquitectura Qwen2 propia de la familia Qwen2.5-Coder, por lo que hereda las características técnicas del modelo base: un transformer decoder-only con atención de tipo causal, orientado a tareas de código y conversación. El contexto, la tokenización y el resto de especificaciones derivan del modelo base, si bien la model card no las detalla explícitamente.
+El modelo se distribuye en safetensors y GGUF, con licencia qwen-research (uso exclusivamente no comercial o de investigación). Su relevancia es limitada: se trata de un fine-tune comunitario de un modelo base pequeño (3B) orientado a generación de texto, código y escritura creativa, con 341 descargas y sin métricas de rendimiento publicadas.
 
-La relevancia de esta ficha es limitada desde el punto de vista de producción: el repositorio no presenta descargas ni interacciones, la licencia es "other" sin términos propios publicados, no se documentan idiomas soportados ni resultados de evaluación, y la información disponible sobre el proceso de entrenamiento es mínima. Se trata, por tanto, de un experimento de personalización de un modelo base conocido, no de un modelo con garantías documentadas para uso industrial.
+No hay información sobre idiomas soportados más allá de los heredados del modelo base, ni sobre el volumen o composición exacta del dataset de ajuste.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), derivada de Qwen2.5-Coder-3B-Instruct |
-| Parametros totales | 3.085.938.688 (aproximadamente 3,09 mil millones) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-Coder-3B-Instruct) |
-| Tipos de cuantizacion | No disponible (el repositorio solo contiene safetensors; no se publican versiones GGUF ni cuantizadas) |
-| Idiomas soportados | No disponible |
-| Licencia | other (remite a la licencia y terminos de Qwen/Qwen2.5-Coder-3B-Instruct) |
-| Formato de pesos | safetensors (tamano del repositorio: 6,2 GB) |
+| Arquitectura | Transformer decoder-only (Qwen2) |
+| Parametros totales | 3.085.938.688 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen2.5-Coder-3B-Instruct) |
+| Tipos de cuantizacion | GGUF (disponible en el repo); el base soporta cuantizaciones estandar de llama.cpp |
+| Idiomas soportados | no disponible |
+| Licencia | qwen-research (Qwen Research License Agreement), solo uso no comercial |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la del modelo base Qwen2.5-Coder-3B-Instruct: un transformer decoder-only de la familia Qwen2, con atención causal estándar y aproximadamente 3,09 mil millones de parámetros. El autor no documenta modificaciones estructurales sobre esa arquitectura; el ajuste se realizó mediante LoRA y los adaptadores se fusionaron posteriormente en los pesos finales, de modo que el resultado es un checkpoint denso estándar en safetensors.
+El modelo es un transformer decoder-only de la familia Qwen2, con 3.085.938.688 parámetros totales, heredado íntegramente de Qwen2.5-Coder-3B-Instruct. Sobre esa base se aplicó un ajuste fino con LoRA que posteriormente se fusionó en los pesos, de modo que la inferencia no requiere adaptadores adicionales.
 
-En cuanto al entrenamiento, la model card solo indica que se añadieron datos de programación y escritura creativa, además de un conjunto destinado a fijar la identidad del asistente en los pesos. No se especifica el número de tokens de entrenamiento, la composición del dataset, si hubo RLHF, DPO u otra fase de alineamiento posterior, ni hiperparámetros del ajuste LoRA. Tampoco se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal u otras). Toda esta información debe considerarse no disponible.
+Según la model card, el ajuste se realizó con un "small custom dataset" combinado con datasets públicos de código y escritura. No se especifica el número de tokens de entrenamiento, la composición exacta del dataset, ni si se emplearon técnicas de RLHF o DPO. Los objetivos declarados del fine-tune son tres: dar identidad propia al modelo sin system prompt, mejorar el estilo de código, el diseño y el manejo de errores, y reforzar la escritura creativa. No se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.).
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat, heredada de Qwen2.5-Coder-3B-Instruct.
-- Generación y asistencia en código: el modelo base está especializado en programación, y el autor declara entrenamiento adicional en esta área.
-- Escritura creativa: el autor indica entrenamiento adicional específico en esta tarea.
-- Identidad integrada en los pesos: el modelo se presenta como "LIGHT AI" sin necesidad de system prompt, según la model card.
-- Soporte de tool calling / function calling: no documentado explícitamente para este fine-tune; el modelo base Qwen2.5-Coder-Instruct lo soporta, pero no se confirma su preservación.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentadas (los idiomas soportados figuran como no disponibles).
-- Capacidades especiales (modo thinking, visión, audio): no documentadas; no se declaran.
+- Generación de texto general y conversación multi-turno (pipeline text-generation, chat template de Qwen).
+- Generación y asistencia en código, con énfasis declarado en estilo, diseño y manejo de errores.
+- Escritura creativa.
+- Identidad propia integrada en los pesos ("LIGHT AI"), sin necesidad de system prompt.
+- Herencia del comportamiento de seguridad del modelo base.
+- Soporte de tool calling / function calling: no documentado explícitamente en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades multilingües: no disponibles.
+- Modo thinking, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente de programación en local: con 3,09 mil millones de parámetros, el modelo puede ejecutarse en una GPU de consumo para autocompletado y explicación de código, aprovechando la base Qwen2.5-Coder. Adecuado cuando se prioriza despliegue ligero sobre máxima calidad.
-- Prototipado de chatbots con identidad fija: al llevar la identidad integrada en los pesos, puede usarse para demostraciones de asistentes con personalidad predefinida sin configurar un system prompt, útil en pruebas de concepto.
-- Generación de texto creativo en entornos de experimentación: relatos, borradores y variaciones textuales, aprovechando el entrenamiento adicional declarado en escritura creativa.
-- Fine-tuning posterior como base de partida: su tamaño reducido y formato safetensors estándar permiten usarlo como punto de partida para nuevos ajustes LoRA en proyectos personales o de investigación.
-- Evaluación comparativa de técnicas de personalización: sirve como caso de estudio de cómo un LoRA fusionado altera el comportamiento de identidad de un modelo base, útil en investigación sobre alineamiento e identidad.
-- Inferencia en hardware modesto para tareas de código: tareas de generación de snippets, documentación o tests en flujos de desarrollo individuales, donde el coste de cómputo es un factor limitante.
+- Asistente de código en local: al derivar de Qwen2.5-Coder-3B-Instruct y estar disponible en GGUF, puede ejecutarse en estaciones de trabajo sin GPU dedicada para autocompletado, revisión de estilo y sugerencias de manejo de errores en proyectos pequeños.
+- Generación de borradores de escritura creativa: el fine-tune refuerza este dominio, por lo que resulta adecuado para prototipos de relatos, descripciones o textos de ficción en entornos de investigación.
+- Chat conversacional experimental: la identidad integrada permite desplegar un asistente con personalidad definida sin depender de un system prompt, útil en demos y pruebas de concepto.
+- Evaluación comparativa de fine-tunes: sirve como caso de estudio para investigadores que analizan el efecto de fusionar LoRA en modelos de 3B sobre estilo y comportamiento.
+- Educación y experimentación: su tamaño reducido y licencia de investigación lo hacen apropiado para aulas y laboratorios que exploran ajuste fino y cuantización.
+- Prototipado rápido en pipelines de transformers o TGI: la compatibilidad con text-generation-inference y endpoints permite integrarlo en entornos de prueba sin infraestructura pesada.
+- No se recomienda para producción comercial: la licencia qwen-research restringe el uso a fines no comerciales.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +55,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en precisión completa (FP16/BF16) los 3,09 mil millones de parámetros requieren aproximadamente 6,2 GB solo para los pesos, más overhead de activaciones y caché KV; en cuantización de 8 bits se estiman unos 3,5 GB y en 4 bits alrededor de 2 GB (estimaciones teóricas, no publicadas por el autor).
-- GPU recomendadas: para FP16, GPU con 8-12 GB de VRAM como RTX 3060 Ti, RTX 4060 Ti o superiores; para cuantización, GPU de 4-6 GB pueden ser suficientes.
-- Cabe en GPU de consumo: sí, en principio cualquier GPU con al menos 8 GB de VRAM en FP16 o 4-6 GB en cuantización, aunque el repositorio solo publica safetensors y no versiones GGUF.
-- Opciones de despliegue: vLLM, TGI o transformers para safetensors; llama.cpp u Ollama requerirían convertir los pesos a GGUF, tarea no facilitada por el autor.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 6-7 GB en FP16/BF16 (3,09B parámetros); alrededor de 2-3 GB en cuantización GGUF Q4.
+- GPU recomendadas: A100, H100 o L40S para despliegue en FP16 con concurrencia; RTX 4090 o RTX 3090 para FP16 en una sola GPU.
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores en FP16; en GPUs de 8 GB mediante GGUF cuantizado.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), llama.cpp y Ollama (vía GGUF), vLLM (compatible con arquitectura Qwen2).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| LIGHT-AI-3B | 3,09 mil millones | No disponible | other (remite al modelo base) | Hugging Face, 0 descargas |
-| Qwen2.5-Coder-3B-Instruct | 3,09 mil millones | No disponible en la informacion proporcionada | Licencia de Qwen (consultar repositorio oficial) | Hugging Face, ampliamente utilizado |
-| Qwen2.5-Coder-1.5B-Instruct | Aproximadamente 1,5 mil millones | No disponible en la informacion proporcionada | Licencia de Qwen (consultar repositorio oficial) | Hugging Face, ampliamente utilizado |
+| LIGHT-AI-3B | 3,09B | no disponible | qwen-research (no comercial) | Hugging Face, safetensors y GGUF |
+| Qwen2.5-Coder-3B-Instruct | 3,09B | 32.768 tokens (modelo base) | Apache 2.0 | Hugging Face, amplia adopción |
+| Qwen2.5-Coder-1.5B-Instruct | 1,54B | 32.768 tokens (modelo base) | Apache 2.0 | Hugging Face |
+| Llama 3.2 3B Instruct | 3,21B | 128.000 tokens | Llama 3.2 Community License | Hugging Face, amplia adopción |
 
-El modelo comparativo más directo es su propio base, Qwen2.5-Coder-3B-Instruct, del que hereda arquitectura y tamaño pero del que se diferencia por el ajuste LoRA fusionado y la identidad integrada. Frente al base, LIGHT-AI-3B no aporta documentación de evaluación que permita afirmar mejoras en código o escritura creativa. No se dispone de datos de benchmarks para establecer una comparación de rendimiento con alternativas.
+Nota: los datos de contexto y licencia de los modelos comparados corresponden a sus especificaciones oficiales; el contexto de LIGHT-AI-3B no se documenta en la información proporcionada y se asume heredado del base.
 
 ## Limitaciones y advertencias
 
-- Licencia "other" sin texto propio: los términos de uso remiten a los del modelo base Qwen2.5-Coder-3B-Instruct; es imprescindible revisar esa licencia antes de cualquier uso comercial.
-- Ausencia total de evaluación: no hay benchmarks, ni datos de idiomas, ni documentación de sesgos; no es posible verificar las mejoras declaradas en código y escritura creativa.
-- Riesgo de alucinación: inherente a los modelos de este tamaño y no mitigado ni documentado por el autor.
-- Sesgos conocidos: no documentados; se heredan los del modelo base y los de los datos adicionales, que no se especifican.
-- Limitaciones de contexto e idioma: no disponibles; no se confirma la ventana de contexto efectiva tras el ajuste.
-- Identidad fijada en los pesos: la inclusión de una identidad concreta (nombre, creador y contacto de Telegram) puede interferir en aplicaciones donde se requiera neutralidad o una persona distinta.
-- Madurez del repositorio: 0 descargas y 0 interacciones en el momento de la consulta, lo que reduce la validación comunitaria y el soporte disponible.
-- Formato único: solo safetensors, sin GGUF ni cuantizaciones publicadas, lo que complica el despliegue en entornos de bajo consumo sin conversión manual.
+- Licencia qwen-research: uso exclusivamente no comercial (investigación o evaluación); el uso comercial requiere licencia de Alibaba Cloud.
+- Modelo de 3B parámetros: puede cometer errores; el propio autor recomienda revisar el código generado antes de ejecutarlo.
+- Riesgo de alucinación inherente a modelos de este tamaño, especialmente en razonamiento complejo y matemáticas.
+- Dataset de ajuste no documentado en detalle: no se conoce su composición ni el volumen de tokens, lo que dificulta evaluar sesgos introducidos.
+- Idiomas soportados no especificados; el comportamiento multilingüe depende del base y no está verificado.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de mejora frente al modelo base.
+- Adopción muy baja (341 descargas, 0 likes) y autor individual: menor garantía de mantenimiento o soporte.
+- Sesgos conocidos: no documentados en la información proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kaninielmolahen/LIGHT-AI-3B
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
+- Modelo base Qwen2.5-Coder-3B-Instruct: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct/blob/main/LICENSE

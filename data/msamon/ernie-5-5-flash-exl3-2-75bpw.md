@@ -2,139 +2,130 @@
 
 ## Resumen
 
-ERNIE-5.5-Flash-exl3-2.75bpw es una cuantización EXL3 (exllamav3 v1.6.7) del modelo ERNIE-5.5-Flash-Preview, desarrollado originalmente por Baidu. El repositorio lo publica el usuario msamon y su propósito es ofrecer una versión comprimida a 2,75 bits por peso (bpw) que pueda ejecutarse en hardware con memoria limitada, en concreto una NVIDIA DGX Spark (GB10, SM121), manteniendo una calidad razonable respecto al modelo original sin cuantizar.
+ERNIE-5.5-Flash-exl3-2.75bpw es una cuantización de 3 bits del modelo ERNIE-5.5-Flash-Preview de Baidu, publicada por el usuario msamon. Se trata de un build EXL3 (exllamav3 v1.6.7) que comprime los pesos originales a 2,77 bits por peso de media, reduciendo el repositorio a 98 GiB distribuidos en 13 shards, e incluye la cabeza drafter DSpark para decodificación especulativa. El modelo base es un transformer de tipo Mixture of Experts (MoE) con 52.045 millones de parámetros totales, orientado a generación de texto, razonamiento agéntico y código.
 
-El modelo base es un transformer de arquitectura MoE (mixture of experts) orientado a generación de texto, agentes y tool calling, con soporte nativo para inglés y chino. Esta build incluye el cabezal de borrador DSpark (decodificación especulativa) integrado, lo que permite acelerar la inferencia entre 1,57x y 3,61x según el tipo de carga de trabajo.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de 52B parámetros en hardware de gama alta para consumidor o estaciones de trabajo compactas (el autor lo valida en una DGX Spark con GB10), manteniendo una perplejidad de 2,966 frente a 2,379 del modelo sin cuantizar y un 83,5% de acuerdo top-1. La cuantización está calibrada específicamente con datos agénticos y de razonamiento, lo que la hace especialmente adecuada para pipelines de agentes y generación de código.
 
-La relevancia de esta ficha radica en que demuestra un flujo completo de cuantización agresiva con validación cuantitativa (perplejidad, KLD, acuerdo top-1) y despliegue en producción mediante un servidor compatible con la API de OpenAI, con métricas de prefill y decode medidas sobre hardware real. Es un caso práctico de cómo llevar un MoE grande a un dispositivo de 128 GB de memoria unificada.
+El modelo soporta únicamente inglés y chino, tiene licencia Apache 2.0 y se distribuye en formato safetensors con la librería transformers, aunque su despliegue real requiere el port de ERNIE 5.5 para exllamav3 incluido en el repositorio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (ERNIE 5.5) con atención HCA y DSA, más cabezal de borrador DSpark (MTP) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (caché de prefijo del servidor incluido); contexto nativo del modelo base no disponible |
-| Tipos de cuantización | EXL3 2,75 bpw (2,77 bpw globales); expertos enrutados a 3,00 bpw (capas 1-10 y 33-42) y 2,50 bpw (capas 11-32); MLP densa capa 0 a 3,5 bpw; módulos promocionados a 4,00 bpw; `lm_head` a 6 bpw; `embed_tokens` en trellis de 8 bits; DSpark a ~2,08 bpw |
-| Idiomas soportados | inglés (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | EXL3 (exllamav3), 13 shards, 98 GiB totales |
-| Modelo base | baidu/ERNIE-5.5-Flash-Base (finetune) |
-| Herramienta de cuantización | exllamav3 v1.6.7 |
-| Hardware de conversión | NVIDIA DGX Spark (GB10, SM121) |
+| Arquitectura | Transformer MoE (Mixture of Experts) con atención HCA y DSA, cabeza drafter DSpark |
+| Parametros totales | 52.045.101.894 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el servidor incluido usa caché de prefijo de 262.144 tokens) |
+| Tipos de cuantizacion | EXL3 2,75 bpw (media 2,77 bpw); expertos enrutados a 3,00 bpw (capas 1-10 y 33-42) y 2,50 bpw (capas 11-32); MLP densa capa 0 a 3,5 bpw; módulos promovidos a 4,00 bpw; lm_head a 6 bpw; embed_tokens a 8 bits trellis; drafter DSpark a ~2,08 bpw |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (EXL3, 13 shards, 98 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base ERNIE-5.5-Flash es un transformer de mezcla de expertos (MoE) con mecanismos de atención propietarios de Baidu: HCA (atención con compresor) y DSA, según se deduce de los nombres de módulos cuantizados (`wo_a`, `compressor`, `q_a`, `q_b`, `kv_a_proj`, `indexer.wq_b`). Incluye un cabezal de predicción multi-token (MTP) denominado DSpark, que actúa como borrador para decodificación especulativa. Los detalles sobre número de tokens de entrenamiento, composición del dataset y si hubo RLHF o DPO no están disponibles en la información proporcionada.
+El modelo base ERNIE-5.5-Flash-Preview es un transformer MoE que incorpora mecanismos de atención HCA (atención con compresor) y DSA (atención dispersa), además de proyecciones latentes en los expertos compartidos (`fc1/fc2_latent_proj`) y módulos de indexación (`indexer.wq_b`). La cuantización EXL3 preserva estos componentes con precisión superior (4,00 bpw) mientras comprime los expertos enrutados a 2,5-3,0 bpw, aplicando Hessians por experto con `-mae 0,01` y 262.144 filas muestreadas por capa.
 
-La cuantización se realizó con exllamav3 aplicando una estrategia por capas: los expertos enrutados de las capas centrales (11-32) se comprimen a 2,50 bpw, mientras que las capas iniciales y finales (1-10 y 33-42) se mantienen a 3,00 bpw. Los módulos críticos (expertos compartidos, proyecciones de atención, compresor HCA, indexer DSA y `lm_head`) se promocionan a 4,00 o 6 bpw para preservar calidad. La calibración usó 256 filas de 2.048 tokens (524.288 tokens) con plantilla de chat nativa y tool calls, con mayoría de datos agénticos y de razonamiento (200 filas) más la mezcla incluida de exllamav3 (56 filas). Se aplicaron Hessianos por experto con `-mae 0.01` y 262.144 filas muestreadas por capa.
+El proceso de calibración emplea 256 filas de 2.048 tokens (524.288 tokens) renderizadas con la plantilla de chat nativa de ERNIE y tool calls nativos. La mezcla es mayoritariamente agéntica y de razonamiento (200 filas), con fuentes como swe_nebius (60), swe_smith (30), apigen_mt (25), toolace (15), hermes_fc (10), codefeedback (20), math_reason (15), sharegpt_zh (15) y sharegpt_en (10), más 56 filas del mix incluido en exllamav3. La validación se realizó contra una referencia FP32 en PyTorch, capa por capa, sobre 40 filas de wikitext de 2.048 tokens.
 
 ## Capacidades
 
 - Generación de texto en inglés y chino.
-- Razonamiento multi-paso y modo de razonamiento (las cargas "creative (reasoning)" y "translation (reasoning)" del benchmark lo confirman).
-- Tool calling / function calling nativo: la calibración usa la plantilla de tool calls de ERNIE y las cargas agénticas con `curl` lo ejercitan.
-- Uso como agente de código: validado con el agente de programación `pi` contra el servidor incluido.
-- Generación de código y tareas de programación (cargas "agentic, code" y "coding" medidas).
-- Traducción (cargas de traducción con y sin razonamiento).
-- Decodificación especulativa integrada mediante el cabezal DSpark, con aceptación de 1,5 a 6,6 borradores por ronda según carga.
-- Solo texto: el autor indica explícitamente "Text only"; no hay visión ni audio.
-- Servidor compatible con la API de OpenAI incluido en `serving/`, con batching continuo y caché de prefijo de 262.144 tokens.
+- Razonamiento multi-paso y modo de razonamiento (reasoning), según los workloads de evaluación del autor (creative reasoning, translation reasoning).
+- Generación de código y tareas agénticas de código (workloads "agentic, code" y "coding" en los benchmarks de decodificación).
+- Tool calling y function calling nativos, usados en la calibración (toolace, hermes_fc, apigen_mt).
+- Capacidades agénticas con el agente de código pi, validado con prompts de hasta 55.247 tokens.
+- Decodificación especulativa mediante la cabeza drafter DSpark incluida (hasta 3,61x de aceleración en repetición trivial).
+- Traducción (workload de traducción con y sin razonamiento).
+- No se documentan capacidades de visión ni audio: el autor indica explícitamente "Text only".
 
 ## Casos de uso
 
-- Agente de programación en local: el modelo se ha probado con el agente `pi` sobre prompts de 20.000 a 55.000 tokens, con decodificación de 33-59 t/s y caché de prefijo que reduce los seguimientos a 0,68-1,99 s de prefill. Adecuado para asistentes de código que operan sobre repositorios grandes en una sola máquina.
-- Automatización de tareas con tool calling: la calibración con `toolace`, `hermes_fc` y `apigen_mt` y las cargas agénticas con `curl` indican buen soporte de llamadas a herramientas encadenadas, útil para orquestadores de agentes que consultan APIs HTTP.
-- Servicio de chat multi-turno con contexto largo: la caché de prefijo de 262.144 tokens permite conversaciones con documentos extensos adjuntos, con prefills de 810 t/s en primera petición y tiempos de seguimiento por debajo de 2 s.
-- Traducción EN-ZH asistida: con 43,8 t/s en modo directo y 42,2 t/s en modo razonamiento, es viable para pipelines de traducción por lotes o interactivos entre inglés y chino.
-- Generación de código en CI/CD: el servidor OpenAI-compatible permite integrarlo como backend de herramientas tipo Copilot o revisores automáticos de PR, con batching continuo (`--max-batch-size 4`) para varios desarrolladores concurrentes.
-- Despliegue en estación de trabajo con memoria unificada: al ocupar 98 GiB de pesos y dejar 5-9 GiB libres en una GB10, encaja en equipos de 128 GB de memoria unificada sin GPU discreta de gran VRAM, lo que facilita prototipado de agentes en escritorio.
-- Investigación sobre cuantización: el repositorio incluye métricas de KLD, perplejidad y acuerdo top-1 que sirven como referencia reproducible para estudiar el impacto de EXL3 a 2,75 bpw en modelos MoE.
+- Agentes de código en producción: el modelo está calibrado con datos de SWE (swe_nebius, swe_smith) y validado con el agente pi, con decodificación de 44,9 t/s en workloads agénticos de código y 47,3 t/s en coding, lo que permite integrarlo en pipelines de CI/CD y asistentes de programación.
+- Servidor OpenAI-compatible para equipos pequeños: el repositorio incluye un servidor con batching continuo, caché de prefijo de 262.144 tokens y DSpark siempre activo, adecuado para desplegar un endpoint interno compatible con la API de OpenAI.
+- Automatización de tareas con tool calling: la calibración con toolace y hermes_fc y el soporte nativo de function calling permiten construir flujos que invocan APIs externas (por ejemplo, el workload "agentic, curl" a 38,1 t/s).
+- Razonamiento matemático y análisis: la inclusión de math_reason en la calibración y el modo de razonamiento permiten usarlo para resolución de problemas paso a paso en entornos de investigación.
+- Traducción inglés-chino: el modelo soporta ambos idiomas y el workload de traducción alcanza 43,8 t/s con DSpark, adecuado para pipelines de localización.
+- Asistencia conversacional multi-turno con contexto largo: la caché de prefijo de 262.144 tokens y los tiempos de prefill medidos (0,68 s para 47.872 tokens cacheados) permiten conversaciones largas con historial extenso.
+- Generación creativa y de contenido: el workload creativo rinde 33,4 t/s con DSpark, suficiente para generación de borradores y textos largos en inglés o chino.
 
 ## Benchmarks y rendimiento
 
-Calidad de la cuantización frente al modelo sin cuantizar (40 filas de wikitext × 2.048 tokens, `eval/model_diff.py`):
+Calidad de la cuantización frente al modelo sin cuantizar (40 filas de wikitext x 2.048 tokens):
 
-| Medida | EXL3 2,75 bpw | Fuente (sin cuantizar) |
+| Medida | 2,75 bpw EXL3 | Fuente (sin cuantizar) |
 |---|---|---|
 | Perplejidad | 2,966 | 2,379 |
 | Acuerdo top-1 | 83,5% | -- |
-| KLD (A‖B), media | 0,338 | -- |
-| KLD (A‖B), mediana | 0,040 | -- |
-| KLD (A‖B), p90 | 1,04 | -- |
-| KLD en tokens con confianza ≥95% (58% del total), media | 0,110 | -- |
-| KLD en tokens con confianza ≥95%, mediana | 0,003 | -- |
+| KLD (A||B) media | 0,338 | -- |
+| KLD (A||B) mediana | 0,040 | -- |
+| KLD (A||B) p90 | 1,04 | -- |
+| KLD en tokens con confianza >=95% (58% de tokens) | media 0,110; mediana 0,003 | -- |
+| KLD con `-kb 60` (error por módulo aislado) | 0,00049 en ambas direcciones; top-1 99,3%; top-5 82,2% | -- |
 
-Con `-kb 60` (estado de la fuente alimentado a cada módulo, aísla el error por módulo): KLD 0,00049 en ambas direcciones, mediana 2,6e-5, acuerdo top-1 del 99,3% y top-5 del 82,2%. El error relativo por capa es de 0,014-0,12, peor en las capas a 2,5 bpw (11, 15, 24, 28, 31, 32). El `lm_head` de 6 bits por sí solo da KLD 0,0005 y 99,3% top-1. El autor atribuye el KLD acumulado al ruido de 2,5-3,0 bpw en 43 capas, no a un componente roto.
+Velocidad de decodificación especulativa (DSpark, greedy, 512 tokens nuevos, batch 1, GB10):
 
-Velocidad de decodificación (greedy, 512 tokens nuevos, batch 1, decodificación especulativa DSpark con caché de 49K tokens):
-
-| Carga | Baseline | DSpark | Aceptados / borradores por ronda |
+| Workload | Baseline | DSpark | Aceptados / borrador por ronda |
 |---|---|---|---|
-| Agéntica, código | 20,4 t/s | 44,9 t/s (2,20x) | 3,66 / 5,07 |
-| Agéntica, curl | 20,4 t/s | 38,1 t/s (1,87x) | 2,54 / 4,16 |
-| Programación | 20,8 t/s | 47,3 t/s (2,27x) | 3,24 / 4,70 |
-| Creativa | 21,3 t/s | 33,4 t/s (1,57x) | 1,51 / 2,56 |
-| Creativa (razonamiento) | 21,2 t/s | 34,5 t/s (1,63x) | 1,64 / 2,66 |
+| Agéntico, código | 20,4 t/s | 44,9 t/s (2,20x) | 3,66 / 5,07 |
+| Agéntico, curl | 20,4 t/s | 38,1 t/s (1,87x) | 2,54 / 4,16 |
+| Coding | 20,8 t/s | 47,3 t/s (2,27x) | 3,24 / 4,70 |
+| Creativo | 21,3 t/s | 33,4 t/s (1,57x) | 1,51 / 2,56 |
+| Creativo (razonamiento) | 21,2 t/s | 34,5 t/s (1,63x) | 1,64 / 2,66 |
 | Traducción | 21,0 t/s | 43,8 t/s (2,09x) | 2,70 / 4,74 |
 | Traducción (razonamiento) | 20,9 t/s | 42,2 t/s (2,01x) | 2,51 / 4,34 |
 | Repetición trivial | 18,9 t/s | 68,1 t/s (3,61x) | 6,64 / 6,85 |
 
-Servidor OpenAI-compatible (batching continuo, `--max-batch-size 4`, caché de prefijo de 262.144 tokens, DSpark activo), sobre GB10:
+Rendimiento del servidor OpenAI-compatible con agente pi (GB10, `--max-batch-size 4`, caché de prefijo de 262.144 tokens):
 
 | Forma de petición | Prefill | Decode | Aceptados / ronda |
 |---|---|---|---|
 | Prompt de 20.751 tokens, sin caché | 25,61 s (~810 t/s) | 53,2 t/s | 4,26 |
-| Seguimiento de 21.783 tokens (21.504 en caché) | 1,76 s | 46,0 t/s | 3,15 |
-| Seguimiento de 22.027 tokens (21.760 en caché) | 1,55 s | 35,1 t/s | 2,00 |
-| Seguimiento de 48.121 tokens (47.872 en caché) | 0,68 s | 59,1 t/s | 5,25 |
-| Prompt de 55.247 tokens (54.272 en caché), 1.572 nuevos | 1,99 s | 33,8 t/s | 1,79 |
+| Seguimiento de 21.783 tokens (21.504 cacheados) | 1,76 s | 46,0 t/s | 3,15 |
+| Seguimiento de 22.027 tokens (21.760 cacheados) | 1,55 s | 35,1 t/s | 2,00 |
+| Seguimiento de 48.121 tokens (47.872 cacheados) | 0,68 s | 59,1 t/s | 5,25 |
+| Prompt de 55.247 tokens (54.272 cacheados), 1.572 nuevos | 1,99 s | 33,8 t/s | 1,79 |
 | Prompts cortos (35-150 tokens) | 0,17-0,51 s | 30,7-66,4 t/s | 0,5-5,3 |
 
-En 196 peticiones registradas, el decode osciló entre 5,6 y 74,3 t/s (mediana 38,3), con la variación asociada a la longitud de borrador aceptada y a la ocupación del batch, no al tamaño del prompt.
+En 196 peticiones registradas, la decodificación osciló entre 5,6 y 74,3 t/s (mediana 38,3). No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Pesos: 98 GiB en 13 shards EXL3; requiere al menos ~100 GiB de almacenamiento y ~103-107 GiB de memoria para cargar modelo y drafter juntos.
-- Hardware validado: NVIDIA DGX Spark (GB10, SM121) con memoria unificada; tras cargar el servidor quedan 5-9 GiB libres.
-- Un tronco uniforme a 3,0 bpw (~+8,8 GB) no cabe junto al drafter en una GB10, según el autor.
-- GPU discretas: no se han publicado pruebas en A100, H100 o RTX 4090; el tamaño de 98 GiB excede la VRAM de cualquier GPU consumer actual, por lo que no cabe en RTX 4090 ni similares.
-- Despliegue: exllamav3 v1.6.7 con el port de ERNIE 5.5, servidor OpenAI-compatible incluido en `serving/`, imagen Docker con CUDA 13 (build inicial de 30-60 min, carga del modelo de 3-5 min).
-- No se mencionan vLLM, llama.cpp, Ollama ni TGI como opciones para este formato EXL3.
-- Latencia y throughput: ver tablas de benchmarks; prefill de ~810 t/s en primera petición y decode mediano de 38,3 t/s con DSpark.
+- Los pesos ocupan 98 GiB en 13 shards; el servidor cargado deja entre 5 y 9 GiB de memoria libre en una DGX Spark (GB10), por lo que una variante uniforme de 3,0 bpw del tronco (unos +8,8 GB) no cabe junto al drafter.
+- Hardware de referencia: DGX Spark (GB10, SM121), donde se convirtió y validó el modelo.
+- Cabe en GPU de consumo de gama alta con 24 GB? No: el tamaño del repositorio (104,3 GB) y los 98 GiB de pesos exceden la VRAM de cualquier GPU de consumo individual; se requiere una GPU profesional o una estación con memoria unificada amplia (como la GB10) o multi-GPU.
+- Opciones de despliegue: exllamav3 v1.6.7 con el port de ERNIE 5.5 incluido en `serving/`; el repositorio incluye un servidor OpenAI-compatible con batching continuo y una definición de imagen Docker con CUDA 13 (build inicial de 30-60 min, carga del modelo de 3-5 min).
+- Throughput y latencia: ver tablas de benchmarks; prefill de ~810 t/s en un prompt de 20.751 tokens sin caché, decodificación mediana de 38,3 t/s en 196 peticiones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / despliegue | Notas |
-|---|---|---|---|---|---|
-| ERNIE-5.5-Flash-exl3-2.75bpw (esta ficha) | no disponible (MoE) | 262.144 (caché de prefijo) | Apache 2.0 | EXL3, exllamav3 | Cuantización 2,75 bpw con DSpark; validada en GB10 |
-| baidu/ERNIE-5.5-Flash-Base | no disponible (MoE) | no disponible | Apache 2.0 (según repo) | safetensors / transformers | Modelo original sin cuantizar; referencia de calidad (PPL 2,379 en wikitext) |
-| baidu/ERNIE-5.5-Flash-Preview | no disponible (MoE) | no disponible | Apache 2.0 | transformers | Variante preview del mismo modelo; origen de la cuantización |
+No se dispone de datos de benchmarks de tareas (MMLU, HumanEval, GSM8K) del modelo base ni de alternativas en la información proporcionada, por lo que la comparación se limita a parámetros, contexto, licencia y disponibilidad.
 
-No se dispone de datos de benchmarks comparativos frente a modelos de otros proveedores en la información proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Formato / disponibilidad |
+|---|---|---|---|---|
+| ERNIE-5.5-Flash-exl3-2.75bpw (esta ficha) | 52,0B totales (MoE) | no disponible (caché de prefijo de 262.144 tokens en el servidor) | Apache 2.0 | safetensors EXL3, 98 GiB, 445 descargas |
+| baidu/ERNIE-5.5-Flash-Preview | 52,0B totales (MoE) | no disponible | Apache 2.0 | safetensors sin cuantizar, disponible en Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo texto: no hay capacidades de visión ni audio.
-- Solo inglés y chino: no se declara soporte de castellano ni de otros idiomas, por lo que el rendimiento en español es incierto.
-- Calidad degradada respecto al original: perplejidad 2,966 frente a 2,379 y acuerdo top-1 del 83,5%; el KLD medio de 0,338 indica divergencia notable en la distribución de salida.
-- La evaluación de calidad se hizo únicamente sobre wikitext; el KLD en dominio conversacional y agéntico no se ha medido, según el propio autor.
-- Riesgo de alucinación: no cuantificado en la información disponible; la degradación por cuantización puede amplificarlo en tareas de razonamiento largo.
-- Restricción de memoria: en GB10 no cabe una variante uniforme a 3,0 bpw junto al drafter, lo que limita ajustes de calidad al alza.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base `baidu/ERNIE-5.5-Flash-Base` y de la variante Preview, ya que la model card enlaza a un fichero LICENSE separado.
-- Dependencia fuerte de exllamav3 v1.6.7 y del port específico de ERNIE 5.5; no es portable a otros runners sin reconversión.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
-- El servidor incluido requiere compilación de extensión CUDA (30-60 min) y una imagen con CUDA 13.
+- La cuantización introduce degradación medible: la perplejidad sube de 2,379 a 2,966 y el acuerdo top-1 es del 83,5%; el KLD medio es 0,338, con p90 de 1,04.
+- El KLD en dominio (chat y agéntico) no se ha medido: el harness de evaluación solo lee wikitext, por lo que el rendimiento real en tareas agénticas puede diferir del reportado.
+- El error por capa es mayor en las capas a 2,5 bpw (11, 15, 24, 28, 31, 32), con un error relativo de función de 0,014-0,12, aproximadamente 1,5x el error de conversión en datos de calibración.
+- Solo soporta inglés y chino; no hay soporte multilingüe adicional documentado.
+- Es un modelo solo de texto: no hay capacidades de visión ni audio.
+- Requiere exllamav3 v1.6.7 con el port específico de ERNIE 5.5; no es un checkpoint estándar de transformers ejecutable directamente con vLLM, llama.cpp u Ollama.
+- El despliegue necesita 98 GiB de pesos más el drafter; no cabe en GPUs de consumo de 24 GB ni en configuraciones de VRAM moderada.
+- Riesgo de alucinación y sesgos: no se documentan evaluaciones de sesgo ni de alucinación en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base es un "Preview" de Baidu, lo que puede implicar cambios o retirada de la versión base.
+- El repositorio tiene pocas descargas (445) y un solo like, por lo que la validación comunitaria es limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/msamon/ERNIE-5.5-Flash-exl3-2.75bpw
-- Modelo base: https://huggingface.co/baidu/ERNIE-5.5-Flash-Base
-- Modelo de origen de la cuantización: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview
+- Hugging Face: https://huggingface.co/msamon/ERNIE-5.5-Flash-exl3-2.75bpw
+- Modelo base: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview
 - Blog de ERNIE 5.5 Flash Preview: https://ernie.baidu.com/release/ernie-5-5-flash-preview/
 - Chat de ERNIE: https://ernie.baidu.com/web
 - API Qianfan: https://cloud.baidu.com/product/qianfan.html
-- Cuenta de X de Baidu ERNIE: https://x.com/Baidu_ERNIE
+- X de Baidu ERNIE: https://x.com/Baidu_ERNIE
 - Licencia del modelo base: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview/blob/main/LICENSE
-- Papers referenciados en los tags: arXiv:2610.24766, arXiv:2610.17959, arXiv:2610.40577
+- Papers referenciados en los tags: arxiv:2610.24766, arxiv:2610.17959, arxiv:2610.40577

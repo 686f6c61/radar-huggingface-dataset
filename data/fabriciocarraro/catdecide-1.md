@@ -2,89 +2,87 @@
 
 ## Resumen
 
-CatDecide-1 es un modelo de clasificación de texto desarrollado por el usuario fabriciocarraro y publicado en Hugging Face bajo el identificador `fabriciocarraro/CatDecide-1`. Está construido sobre la familia Qwen3, según indica la etiqueta `qwen3` del repositorio, y su propósito declarado es la clasificación de textos en catalán, castellano e inglés (etiquetas `ca`, `es`, `en`). Con 9.094.607.872 parámetros reales en safetensors, se trata de un modelo de aproximadamente 9.000 millones de parámetros, lo que lo sitúa en la gama media-alta de modelos densos.
+CatDecide-1 es un modelo de clasificación de texto derivado de la familia Qwen3, publicado por el usuario fabriciocarraro en Hugging Face. Con 9.094.607.872 parámetros (aproximadamente 9,1 mil millones) y pesos en formato safetensors, el modelo está orientado a tareas de clasificación con especial atención al catalán, el español y el inglés, según los idiomas declarados en su model card. El repositorio tiene un tamaño de 18,2 GB, coherente con un modelo denso de ~9B en precisión de 16 bits.
 
-El modelo resulta relevante porque aborda una tarea concreta —la clasificación multilingüe con cobertura del catalán— sobre una base arquitectónica moderna (Qwen3), y porque su acceso está restringido (gated), lo que sugiere un control deliberado de distribución por parte del autor. No obstante, la información pública disponible es muy limitada: no se especifican la licencia, el pipeline, los datos de entrenamiento ni resultados de benchmarks.
+El modelo se distribuye bajo acceso restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de poder descargar los pesos. Esta circunstancia, junto con la ausencia de una licencia declarada y de una pipeline especificada, limita su uso directo en producción sin una revisión previa de los términos de acceso. A fecha de la información disponible acumula 478 descargas y ningún "like".
 
-Esta ficha se ha redactado exclusivamente a partir de los metadatos del repositorio de Hugging Face. Cualquier dato no presente en dicha información se marca explícitamente como "no disponible", sin inferencias ni estimaciones no respaldadas.
+Su interés principal radica en la combinación de una base Qwen3 con un ajuste orientado a clasificación multilingüe en catalán, español e inglés, un nicho con relativamente pocas alternativas abiertas de este tamaño. No obstante, la información pública es escasa: no se detallan el dataset de entrenamiento, los benchmarks ni los hiperparámetros, por lo que cualquier evaluación debe hacerse empíricamente sobre el caso de uso concreto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Basada en Qwen3 (tag `qwen3`); detalles exactos no disponibles |
-| Parametros totales | 9.094.607.872 |
+| Arquitectura | Transformer derivado de Qwen3 (detalle exacto no disponible) |
+| Parametros totales | 9.094.607.872 (~9,1B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones publicadas no indicadas) |
-| Idiomas soportados | Catalán (ca), castellano (es), inglés (en) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente BF16/FP16) |
+| Idiomas soportados | ca, es, en |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Tarea | Clasificación (`classification`) |
-| Acceso | Restringido (gated); requiere aceptar condiciones en Hugging Face |
-| Tamano del repositorio | 18,2 GB |
-| Descargas | 470 |
-| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio etiqueta el modelo con `qwen3`, lo que indica que la arquitectura subyacente pertenece a la familia Qwen3 de Alibaba. Con 9.094.607.872 parámetros en safetensors, se trata de un modelo denso de ~9B parámetros (no hay indicios de que sea de mezcla de expertos, ya que no se declaran parámetros activos). La tarea declarada es clasificación, por lo que lo más probable es que se trate de un modelo base Qwen3 ajustado con una cabeza de clasificación, aunque la información pública no detalla la configuración exacta de dicha cabeza ni el número de clases de salida.
+El modelo se etiqueta como `qwen3`, lo que indica que parte de la arquitectura de la familia Qwen3 de Alibaba, un transformer decoder-only con atención por softmax y mecanismos habituales de la serie (RoPE, RMSNorm, SwiGLU). El número de parámetros (9,1B) no coincide exactamente con ningún tamaño canónico publicado de Qwen3, por lo que probablemente se trate de un ajuste fino o de una modificación sobre un checkpoint base de dicha familia; no se dispone de confirmación al respecto.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.). Tampoco se documentan procesos de ajuste fino supervisado ni metodologías de evaluación. Todos estos apartados deben considerarse "no disponibles" a partir de la información proporcionada.
+No hay información pública sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni las técnicas de ajuste empleadas para la tarea de clasificación. Tampoco se documentan innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.). La model card únicamente declara la tarea de clasificación y los tres idiomas soportados.
 
 ## Capacidades
 
-- Clasificación de texto multilingüe en catalán, castellano e inglés.
-- Procesamiento de entradas textuales para asignación de etiquetas o categorías (el conjunto exacto de clases no está documentado).
-- Cobertura del catalán, un idioma con menor representación en modelos generalistas, lo que constituye un valor diferencial para aplicaciones en ese idioma.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo "thinking".
-- No se documenta generación de texto libre; la tarea declarada es exclusivamente de clasificación.
+- Clasificación de texto en catalán, español e inglés, según la tarea declarada en el repositorio.
+- Procesamiento multilingüe en los tres idiomas indicados, con posible transferencia entre lenguas románicas.
+- Generación de texto subyacente heredada de la base Qwen3 (no confirmada explícitamente en la información disponible).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades de visión o audio: no disponible.
+- Modo thinking explícito: no disponible.
 
 ## Casos de uso
 
-- Moderación de contenido en catalán y castellano: el modelo puede clasificar comentarios o publicaciones en categorías predefinidas (tóxicos, spam, off-topic), aprovechando su cobertura del catalán, escasa en muchos modelos generalistas.
-- Enrutamiento de tickets de soporte: clasificar consultas entrantes por departamento o urgencia en entornos bilingües catalán-castellano, integrando el modelo como componente de un pipeline de atención al cliente.
-- Análisis de sentimiento o temática en redes sociales: etiquetar grandes volúmenes de publicaciones multilingües para paneles de monitorización de marca.
-- Clasificación de documentos administrativos: categorizar expedientes o correos en catalán y castellano en el sector público, donde la cobertura del catalán es un requisito legal o de servicio.
-- Filtrado previo en pipelines de datos: etiquetar corpus para seleccionar o descartar muestras antes de entrenar otros modelos, usando las tres lenguas soportadas.
-- Detección de idioma o clasificación de dominio: usar el modelo como clasificador auxiliar para enrutar textos según idioma o temática en sistemas de procesamiento documental.
+- Moderación de contenido en catalán y español: el modelo puede clasificar comentarios o publicaciones en categorías de toxicidad o spam, aprovechando su entrenamiento específico en estas lenguas para reducir falsos negativos frente a modelos entrenados solo en inglés.
+- Enrutamiento de tickets de soporte: clasificar consultas entrantes por categoría (facturación, técnico, comercial) en catalán, español o inglés, lo que permite dirigirlas al equipo adecuado con una sola pasada de inferencia.
+- Etiquetado de reseñas de producto: asignar sentimiento o temática a reseñas multilingües en comercio electrónico, con un modelo de ~9B que cabe en una GPU de 24 GB en cuantización de 8 bits.
+- Clasificación de documentos legales o administrativos: detectar el tipo de documento (contrato, factura, recurso) en entornos donde conviven catalán y español, como administraciones públicas catalanas.
+- Filtrado previo en pipelines de datos: clasificar y separar documentos por idioma o temática antes de entrenar otros modelos, usando la salida del clasificador como señal de calidad.
+- Análisis de encuestas abiertas: categorizar respuestas de texto libre en encuestas realizadas en Cataluña o España, donde la mezcla de catalán y español es habitual.
+- Detección de intención en asistentes conversacionales: clasificar la intención del usuario en un turno previo a la generación de respuesta, reduciendo el coste frente a usar un LLM generativo grande para la misma tarea.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 18 GB solo para pesos (9,09B parámetros × 2 bytes), más overhead de activaciones y contexto.
-- En cuantización de 8 bits: ~9-10 GB de VRAM para pesos.
-- En cuantización de 4 bits: ~5-6 GB de VRAM para pesos (cuantizaciones no publicadas oficialmente; requeriría conversión propia).
-- GPU recomendadas: A100 40GB, H100, L40S o RTX 6000 Ada para fp16 sin compromisos. En consumer, una RTX 4090 (24 GB) puede alojar el modelo en fp16 con margen ajustado; una RTX 3090 (24 GB) también es viable.
-- Cabe en GPU de consumo de 16 GB únicamente con cuantización a 8 bits o inferior, y en 8-12 GB solo con cuantización a 4 bits.
-- Opciones de despliegue: vLLM, TGI o transformers para fp16; llama.cpp/Ollama requerirían conversión a GGUF (no publicada). Dado que el acceso es gated, es necesario autenticarse con un token de Hugging Face.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: ~18,2 GB en FP16/BF16 (coincide con el tamaño del repo); ~9-10 GB en cuantización de 8 bits; ~5-6 GB en cuantización de 4 bits.
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para FP16 sin cuantizar; A10G 24 GB, RTX 4090 24 GB o RTX 3090 24 GB para FP16 con margen ajustado o 8 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 (24 GB) en FP16 con batch pequeño, y en GPUs de 8-12 GB si se cuantiza a 4 bits.
+- Opciones de despliegue: vLLM, TGI, llama.cpp y Ollama para cuantizaciones GGUF (a generar a partir de los safetensors), y Transformers con `accelerate` para prototipado. No se dispone de GGUF oficial en el repositorio.
+- Latencia y throughput estimados: no disponibles. Como referencia orientativa para un denso de ~9B en una RTX 4090 en FP16, cabría esperar decenas de clasificaciones por segundo con batch, pero no hay medición publicada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables directos en la documentación proporcionada. Como referencia estructural, la familia Qwen3 incluye variantes densas de tamaño similar, pero no se han facilitado datos de rendimiento ni especificaciones de CatDecide-1 que permitan una comparación rigurosa.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CatDecide-1 | ~9,1B | no disponible | ca, es, en | no disponible | gated en HF |
+| Qwen3 (base, familia) | 8B / 14B / etc. | hasta 128K en versiones publicadas | multilingüe amplio | Apache 2.0 en la mayoría de variantes | abierta en HF |
+| BSC-LT/roberta-base-ca | ~125M | 512 tokens | ca | Apache 2.0 | abierta en HF |
+| MarIA (BSC) | ~355M | 512 tokens | es | Apache 2.0 | abierta en HF |
 
-| Modelo | Parametros | Contexto | Licencia | Acceso |
-|---|---|---|---|---|
-| CatDecide-1 | 9,09B | no disponible | no disponible | Restringido (gated) |
-| Alternativas Qwen3 densas | no disponible | no disponible | no disponible | no disponible |
-| Otros clasificadores multilingües con catalán | no disponible | no disponible | no disponible | no disponible |
+La comparación con Qwen3 base es la más directa por herencia arquitectónica, pero CatDecide-1 no declara licencia ni contexto, lo que dificulta una comparación rigurosa. Frente a clasificadores encoder pequeños como RoBERTa-ca o MarIA, CatDecide-1 ofrece mucha más capacidad pero con un coste de inferencia órdenes de magnitud superior; la elección depende de si la tarea requiere comprensión profunda o basta con un encoder ligero.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: es necesario aceptar condiciones en Hugging Face y autenticarse para descargar los pesos, lo que puede complicar la integración automatizada en CI/CD.
-- Licencia no especificada: sin licencia declarada, no es posible confirmar si el uso comercial está permitido. Esto es un bloqueante para producción empresarial hasta que el autor la publique.
-- Falta de documentación: no se detallan datos de entrenamiento, clases de salida, métricas de evaluación ni limitaciones conocidas, lo que impide evaluar su fiabilidad.
-- Riesgo de sesgos y alucinación: no documentados; al ser un clasificador, el riesgo principal es la asignación errónea de etiquetas, no la generación de texto inventado.
-- Cobertura lingüística limitada a ca, es, en; el rendimiento en otras lenguas o en variantes dialectales no está evaluado.
-- Contexto máximo desconocido: no se puede planificar su uso con entradas largas sin información adicional.
-- Adopción muy baja (470 descargas, 0 likes) y sin pipeline declarado, lo que sugiere un modelo reciente o poco validado por la comunidad.
-- No se han publicado cuantizaciones oficiales, por lo que el despliegue en hardware limitado requiere trabajo adicional de conversión.
+- Licencia no declarada: no se puede asumir uso comercial libre; es imprescindible contactar con el autor o revisar las condiciones del acceso gated antes de desplegarlo en producción.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede añadir fricción en pipelines automatizados y en entornos corporativos.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad en las tareas de clasificación declaradas.
+- Riesgo de alucinación: al derivar de un modelo generativo, puede producir salidas no válidas si se usa fuera del formato de clasificación previsto.
+- Contexto desconocido: se desconoce la ventana máxima, lo que impide planificar el truncado de documentos largos.
+- Idiomas limitados a ca, es, en: el rendimiento en otras lenguas (gallego, euskera, portugués) no está garantizado.
+- Sesgos: no hay documentación sobre sesgos de género, origen o ideología en los datos de ajuste.
+- Madurez: 478 descargas y 0 likes sugieren un modelo poco validado por la comunidad; conviene evaluarlo en un conjunto de validación propio antes de confiar en él.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/fabriciocarraro/CatDecide-1
-- No se han encontrado en la información proporcionada papers, blogs, repositorios de código ni demos adicionales.
+- Modelo en Hugging Face: https://huggingface.co/fabriciocarraro/CatDecide-1
+- Familia Qwen3 (referencia de la base): https://huggingface.co/Qwen
+- Repositorio oficial de Qwen: https://github.com/QwenLM/Qwen3

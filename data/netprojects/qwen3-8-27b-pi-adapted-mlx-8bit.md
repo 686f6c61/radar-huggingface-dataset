@@ -2,118 +2,115 @@
 
 ## Resumen
 
-Qwen3.8-27B-pi-adapted-MLX-8bit es una cuantización de 8 bits en formato MLX del modelo harness-hub/Qwen3.8-27B-pi-adapted, que a su vez es un ajuste fino mediante LoRA del modelo base Qwen/Qwen3.8-27B. El adaptador original fue entrenado por harness-hub con aprendizaje por refuerzo (AsyncGRPO en TRL) para convertir al modelo en el motor del agente de programación pi, especializado en tareas de ingeniería de software y operación de terminal. Esta build concreta, publicada por netprojects, fusiona el adaptador en el modelo base y lo convierte a MLX con mlx-vlm, incluyendo el codificador de visión y la capa MTP de Qwen.
+Qwen3.8-27B-pi-adapted-MLX-8bit es una conversión a formato MLX de 8 bits del adaptador LoRA `harness-hub/Qwen3.8-27B-pi-adapted`, un fine-tuning por refuerzo (AsyncGRPO con TRL) del modelo base `Qwen/Qwen3.8-27B` orientado a tareas de ingeniería de software y uso de terminal. El adaptador se ha fusionado con el modelo base original y se ha convertido con mlx-vlm, incluyendo el codificador de visión y la capa MTP (multi-token prediction) de Qwen. Lo publica el usuario `netprojects` como parte de una familia de builds MLX y GGUF con distintos niveles de cuantización.
 
-El modelo resuelve el problema de ejecutar un agente de código capaz de resolver tareas reales de terminal y repositorio en hardware Apple Silicon, sin depender de GPUs NVIDIA ni de servicios en la nube. Con 27.781.427.952 parámetros totales y un peso de repositorio de 30,0 GB, está pensado para Macs de 64 GB o más, donde es la build de mayor fidelidad respecto a bf16 dentro de la familia de cuantizaciones publicada.
+El modelo resuelve un problema concreto: convertir un LLM generalista de 27.800 millones de parámetros en un agente de código local que pueda ejecutarse en Apple Silicon con una fidelidad casi idéntica a bf16 (99,1% de coincidencia en el siguiente token y KL de 0,0004 frente a bf16). Con 30,0 GB de pesos en disco, está pensado para Macs de 64 GB o más, y se sirve mediante `mlx_lm.server` con una API compatible con OpenAI Chat Completions.
 
-Su relevancia actual radica en la combinación de tres factores: un ajuste por RL específicamente orientado a tareas de agente (no solo a generación de código aislada), una cuantización de 8 bits que conserva el 99,1 % de coincidencia en el siguiente token respecto a bf16 con una divergencia KL de solo 0,0004, y un pipeline image-text-to-text que añade capacidades de visión. La licencia Apache 2.0 facilita su adopción comercial.
+Es relevante ahora porque demuestra que un adaptador entrenado específicamente para un harness de agentes (pi) puede mejorar sustancialmente el rendimiento en tareas de terminal y SWE sin reentrenar el modelo completo, y porque la cuantización MLX de 8 bits preserva prácticamente toda la calidad del modelo original, algo crítico cuando el modelo se usa como agente autónomo que ejecuta comandos y edita ficheros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con codificador de visión y capa MTP, según tags qwen3_5 |
-| Parametros totales | 27.781.427.952 |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text) Qwen3.8 con capa MTP, adaptada a MLX |
+| Parametros totales | 27.781.427.952 (27,8 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits afín, group size 64 (esta build); la familia incluye 2.5, 3, 4, 6 y 8 bits, bf16 y adaptador LoRA |
+| Tipos de cuantizacion | 8-bit affine, group size 64 (esta build); familia completa: 2.5-bit, 3-bit, 4-bit, 6-bit, 8-bit, bf16 y adaptador LoRA |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors en formato MLX (librería mlx) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX), librería mlx; también disponible en GGUF en otros repos del autor |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.8-27B (revisión 3756181), un transformer multimodal de 27,8 mil millones de parámetros con codificador de visión y una capa MTP (multi-token prediction) que se conserva en esta conversión. Sobre esa base, harness-hub aplicó un ajuste LoRA entrenado con aprendizaje por refuerzo mediante AsyncGRPO en TRL, con el objetivo de optimizar el comportamiento del modelo como agente de programación pi en tareas de ingeniería de software y terminal. El adaptador se fusionó en los pesos base (revisión e786f84) y el conjunto se convirtió a MLX con mlx-vlm.
+El modelo base es Qwen3.8-27B, un transformer multimodal con codificador de visión y una capa MTP (multi-token prediction) que acelera la decodificación. Sobre él se aplicó un LoRA entrenado por harness-hub con aprendizaje por refuerzo (AsyncGRPO en TRL) para convertirlo en el modelo que impulsa el agente de código pi en tareas de ingeniería de software y terminal. El adaptador se fusionó con el modelo base (revisión `e786f84` del adaptador y `3756181` del base) y se convirtió a MLX con mlx-vlm, preservando el codificador de visión y la capa MTP.
 
-La innovación principal no está en la arquitectura sino en el proceso de alineamiento: el entrenamiento por RL con recompensas basadas en resolución efectiva de tareas produjo mejoras sustanciales en benchmarks de agente y, según el autor, una reducción del 55-64 % en el número de llamadas a herramientas por tarea. Esta build de 8 bits aplica cuantización afín con group size 64 únicamente a las capas lineales, manteniendo el codificador de visión y la capa MTP. El tokenizador y la plantilla de chat son los archivos originales de harness-hub, sin modificar, por lo que conserva el vocabulario y el formato de tool calls XML de Qwen3.8-27B.
+La cuantización de esta build es affine de 8 bits con group size 64, aplicada solo a las capas lineales. Según la model card, conserva el 99,1% de coincidencia en el siguiente token respecto a bf16, con una divergencia KL de 0,0004, lo que la sitúa como la build más fiel al modelo original dentro de la familia (solo superada por bf16). El tokenizador y la plantilla de chat son los del adaptador original, sin cambios, manteniendo el mismo vocabulario y formato de tool calls que Qwen3.8.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general sobre el modelo base Qwen3.8-27B.
-- Comprensión de imágenes (pipeline image-text-to-text): capturas de pantalla, diagramas y, según los ejemplos del autor, salidas de terminal renderizadas.
-- Agente de programación: resolución de tareas de software-engineering y operación de terminal, con integración nativa en el agente pi.
-- Tool calling / function calling en formato XML de Qwen (`<tool_call><function=...`), compatible con la API Chat Completions de OpenAI.
-- Razonamiento multi-paso orientado a agentes, con reducción del número de llamadas a herramientas observada en la evaluación del adaptador.
-- Modo thinking disponible pero desaconsejado: el adaptador fue entrenado y evaluado con thinking desactivado.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto y razonamiento general, heredados del modelo base Qwen3.8-27B.
+- Comprensión de imágenes (pipeline image-text-to-text): puede analizar capturas de pantalla, errores de terminal y diagramas.
+- Agente de código y terminal: entrenado específicamente para resolver tareas de SWE y operar en shell, con reducción del 55-64% en llamadas a herramientas por tarea.
+- Tool calling / function calling con el formato de Qwen3.8, compatible con la API Chat Completions de OpenAI.
+- Razonamiento multi-paso y uso de agentes (harness pi).
+- Modo thinking desactivable mediante `enable_thinking` en la plantilla de chat; el adaptador fue entrenado y evaluado con thinking off.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Agente de terminal local en Mac: ejecutar pi contra el servidor OpenAI-compatible de mlx-lm para diagnosticar y corregir fallos en repositorios, aprovechando la mejora reportada en Terminal-Bench 2.1 (39,5 % → 55,8 %) y la reducción de llamadas a herramientas.
-- Resolución de issues de software-engineering: usar el modelo como backend de un agente que lee el repositorio, planifica cambios y aplica parches, con el rendimiento reportado en SWE-bench Pro hard 51 (29,4 % → 62,7 %).
-- Análisis de errores a partir de capturas: enviar una imagen de una terminal o un IDE con un stack trace y pedir al modelo que identifique la causa, gracias al pipeline image-text-to-text y al codificador de visión incluido.
-- Asistencia de programación en el editor: servir el modelo con mlx_lm.server y conectarlo a clientes compatibles con la API Chat Completions de OpenAI para autocompletado, explicación de código y generación de tests.
-- Automatización de tareas de CI/CD asistida: integrar el modelo como paso de revisión que interpreta logs de build y propone correcciones, manteniendo thinking desactivado para reducir latencia y coste por tarea.
-- Desarrollo y evaluación de agentes de código en local: usar esta build de 8 bits como referencia cercana a bf16 (99,1 % de coincidencia en el siguiente token, KL 0,0004) para reproducir resultados del adaptador sin necesidad de una GPU dedicada.
-- Prototipado multimodal en Apple Silicon: emplear mlx-vlm para tareas que combinan imagen y texto (descripción de diagramas, lectura de interfaces) en un Mac de 64 GB o más.
+- Agente de código local en Mac: servir el modelo con `mlx_lm.server` y conectarlo al harness pi para que resuelva tareas de reparación de bugs y edición de ficheros en el propio portátil, sin enviar código a la nube. El adaptador fue entrenado exactamente para este flujo.
+- Automatización de terminal: el modelo puede interpretar la salida de comandos, diagnosticar fallos y proponer o ejecutar correcciones, gracias al entrenamiento específico en Terminal-Bench y a la reducción de llamadas a herramientas.
+- Revisión de código asistida por visión: usar mlx-vlm para pasar capturas de pantalla de errores de CI o de terminal y pedir al modelo que identifique la causa y sugiera un parche.
+- Integración en pipelines de CI/CD locales: desplegar el servidor OpenAI-compatible en una máquina Apple Silicon y lanzar el agente sobre repositorios para tareas de mantenimiento repetitivas (actualización de dependencias, corrección de tests).
+- Asistente de desarrollo en LM Studio: cargar la build MLX directamente en LM Studio (soporte MLX) para disponer de un agente de código con tool calling en el escritorio.
+- Prototipado de agentes con mlx-lm: usar la API de Python (`mlx_lm.load` y `generate`) para experimentar con el modelo en scripts de investigación sobre agentes y razonamiento multi-paso.
+- Análisis de documentación técnica con imágenes: extraer información de diagramas de arquitectura o capturas de paneles de error combinando el codificador de visión con el razonamiento del modelo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por harness-hub para el adaptador, bajo el agente pi y con thinking desactivado, frente al modelo base:
+Resultados publicados por harness-hub para el adaptador (bajo pi, con thinking off), comparados con el modelo base:
 
 | Benchmark | Modelo base | Adaptador pi | Mejora |
 |---|---|---|---|
-| Terminal-Bench 2.1 | 39,5 % | 55,8 % | +16,3 puntos |
-| SWE-bench Pro (hard 51) | 29,4 % | 62,7 % | +33,3 puntos |
-| Llamadas a herramientas por tarea | referencia | 55-64 % menos | reducción |
+| Terminal-Bench 2.1 | 39,5% | 55,8% | +16,3 puntos |
+| SWE-bench Pro (hard 51) | 29,4% | 62,7% | +33,3 puntos |
+| Llamadas a herramientas por tarea | referencia | 55-64% menos | reducción |
 
-Fidelidad de las cuantizaciones MLX respecto a bf16:
+Fidelidad de la cuantización respecto a bf16:
 
-| Build | Tamano | Coincidencia siguiente token vs bf16 | KL vs bf16 |
+| Build | Tamano | Coincidencia siguiente token | KL vs bf16 |
 |---|---|---|---|
-| 6 bits (recomendada) | 23,1 GB | 99,0 % | 0,0015 |
-| 8 bits (esta build) | 30,0 GB | 99,1 % | 0,0004 |
-| 4 bits | 16,3 GB | 95,6 % | 0,0201 |
-| 3 bits | 13,8 GB | 91,4 % | 0,0884 |
-| 2,5 bits | 11,8 GB | 85,5 % | 0,2363 |
-| bf16 | 55,6 GB | referencia | referencia |
+| 8-bit (esta) | 30,0 GB | 99,1% | 0,0004 |
+| 6-bit | 23,1 GB | 99,0% | 0,0015 |
+| 4-bit | 16,3 GB | 95,6% | 0,0201 |
+| 3-bit | 13,8 GB | 91,4% | 0,0884 |
+| 2.5-bit | 11,8 GB | 85,5% | 0,2363 |
 
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para esta build ni para el modelo base.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 30,0 GB de pesos; el autor recomienda esta build para Macs de 64 GB o más, dejando margen para macOS y prompts largos (la descarga es como máximo el 60 % de la memoria del sistema).
-- GPU recomendadas: Apple Silicon con memoria unificada de 64 GB o superior. No está pensada para GPUs NVIDIA; para ese hardware habría que usar otras builds o el modelo base.
-- ¿Cabe en GPU de consumo? En el ecosistema Apple, sí en Macs de 64 GB o más. Para Macs de 48 GB existe la build de 6 bits (23,1 GB, recomendada por el autor); para 32 GB, la de 4 bits (16,3 GB); para 24 GB, la de 3 bits (13,8 GB); para 16 GB, la de 2,5 bits (11,8 GB) o el GGUF IQ2_M (10,2 GB).
-- Opciones de despliegue: mlx-lm (servidor OpenAI-compatible con `mlx_lm.server`), mlx-vlm (inferencia multimodal), LM Studio en modo MLX. Para llama.cpp, Ollama o LM Studio con GGUF, el autor publica una familia GGUF separada (Q3_K_M, Q4_K_M, Q6_K, Q8_0, IQ2_M).
-- Ajuste de memoria: el autor sugiere `sudo sysctl iogpu.wired_limit_mb=12800` en Macs de 16 GB como medida de emergencia.
+- VRAM/memoria unificada estimada: 30,0 GB de pesos; recomendado un Mac con 64 GB o más para dejar margen a macOS y prompts largos.
+- GPU recomendadas: Apple Silicon (M-series) con memoria unificada de 64 GB o superior. No está pensado para GPUs NVIDIA/AMD.
+- Cabe en consumer GPU: sí, en Macs de 64 GB o más. Para Macs de 48 GB existe la build de 6-bit (23,1 GB, recomendada); para 32 GB la de 4-bit (16,5 GB); para 24 GB la de 3-bit (13,1 GB); para 16 GB la de 2,5-bit (11,5 GB, con `iogpu.wired_limit_mb`).
+- Opciones de despliegue: `mlx_lm.server` (API OpenAI-compatible), mlx-lm en Python, mlx-vlm para visión, LM Studio con soporte MLX. Para llama.cpp/Ollama existe la variante GGUF del mismo autor.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-pi-adapted-MLX-8bit (esta ficha) | 27,78 B | no disponible | Agente de código y terminal, multimodal | Apache 2.0 | MLX, Apple Silicon |
-| Qwen3.8-27B-pi-adapted-MLX-6bit | 27,78 B | no disponible | Igual, cuantización 6 bits | Apache 2.0 | MLX, Apple Silicon |
-| Qwen3.8-27B-pi-adapted-MLX-4bit | 27,78 B | no disponible | Igual, cuantización 4 bits | Apache 2.0 | MLX, Apple Silicon |
-| Qwen3.8-27B-pi-adapted (adaptador original) | 27,78 B | no disponible | Agente de código y terminal | Apache 2.0 | Pesos del adaptador LoRA |
-| Qwen/Qwen3.8-27B (base) | 27,78 B | no disponible | Modelo multimodal general | no disponible | Pesos originales |
+| Qwen3.8-27B-pi-adapted-MLX-8bit (esta build) | 27,8 B | no disponible | Agente de código/terminal, multimodal, MLX 8-bit | Apache 2.0 | Hugging Face (MLX) |
+| Qwen/Qwen3.8-27B (base) | 27,8 B | no disponible | LLM multimodal generalista | Apache 2.0 (según base) | Hugging Face |
+| harness-hub/Qwen3.8-27B-pi-adapted (adaptador) | 27,8 B + LoRA | no disponible | Adaptador RL para pi | Apache 2.0 | Hugging Face |
+| netprojects/Qwen3.8-27B-pi-adapted-MLX-6bit | 27,8 B | no disponible | Misma familia, 6-bit (recomendada) | Apache 2.0 | Hugging Face (MLX) |
 
-La comparación más directa es con las otras builds de la misma familia: la de 6 bits es la recomendada por el autor por su equilibrio tamaño/fidelidad, mientras que esta de 8 bits es la más cercana a bf16 dentro de las cuantizaciones. Frente al modelo base, la diferencia está en el ajuste por RL para tareas de agente, no en el tamaño ni en la arquitectura.
+No se dispone de datos de benchmarks de modelos alternativos de otros autores en la información proporcionada para establecer una comparación cuantitativa adicional.
 
 ## Limitaciones y advertencias
 
-- El adaptador fue entrenado y evaluado con thinking desactivado; activarlo puede degradar el comportamiento esperado. El autor recomienda mantenerlo apagado y usar `enable_thinking: false` en la plantilla de chat.
-- El adaptador se entrenó con la API Chat Completions, no con la Responses API; usar la API incorrecta puede romper el formato de tool calls.
-- Sesgos conocidos: no disponibles en la información proporcionada; al derivar de Qwen3.8-27B, hereda los sesgos del modelo base, que no se documentan aquí.
-- Riesgo de alucinación: no cuantificado en la información disponible; como agente de código, las alucinaciones pueden traducirse en parches incorrectos o comandos de terminal peligrosos, por lo que conviene ejecutar en entornos aislados.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están disponibles; no se debe asumir cobertura multilingüe sin verificación.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.8-27B y del adaptador original, cuyas licencias no se detallan en la información proporcionada.
-- La cuantización de 8 bits introduce una divergencia mínima pero no nula respecto a bf16 (KL 0,0004, 99,1 % de coincidencia); para resultados de referencia exactos, usar la build bf16 (55,6 GB).
-- El tamaño de 30,0 GB limita su uso a Macs de 64 GB o más; en equipos menores hay que recurrir a builds más agresivas con pérdida de fidelidad notable (por ejemplo, 2,5 bits con 85,5 % de coincidencia).
-- El modelo está empaquetado para MLX; no es directamente utilizable en GPUs NVIDIA sin reconversión.
+- El adaptador fue entrenado y evaluado con thinking off; activar el modo thinking puede degradar el rendimiento esperado en tareas de agente.
+- Requiere usar la API Chat Completions (`"api": "openai-completions"`), no la Responses API, para reproducir el comportamiento entrenado.
+- Exclusivo para Apple Silicon con MLX; no es portable a CUDA sin recurrir a la variante GGUF o al modelo base.
+- Con 30,0 GB de pesos, necesita un Mac de 64 GB o más; en configuraciones menores hay que bajar a 6-bit, 4-bit o inferiores, con pérdida de fidelidad progresiva.
+- Riesgo de alucinación inherente a los LLM, especialmente en tareas de código donde puede proponer parches plausibles pero incorrectos; conviene validar con tests.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponibles; el modelo base Qwen3.8 es multilingüe, pero no se detalla en esta ficha.
+- Longitud de contexto: no disponible; conviene consultar la model card del modelo base antes de usarlo con prompts muy largos.
+- Licencia Apache 2.0 permite uso comercial, pero el adaptador y el modelo base pueden tener condiciones adicionales que deben verificarse en sus repositorios originales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-8bit
+- Hugging Face (esta build): https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-8bit
 - Modelo base del adaptador: https://huggingface.co/harness-hub/Qwen3.8-27B-pi-adapted
 - Modelo base original: https://huggingface.co/Qwen/Qwen3.8-27B
-- Build de 6 bits (recomendada): https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-6bit
-- Build de 4 bits: https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-4bit
-- Build de 3 bits: https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-3bit
-- Build de 2,5 bits: https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-2.5bit
-- Build bf16: https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-bf16
-- Adaptador LoRA para mlx-lm: https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-adapter
-- Familia GGUF: https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-GGUF
 - Repositorio del agente pi: https://github.com/earendil-works/pi
-- Perfil del autor de las cuantizaciones: https://huggingface.co/netprojects
+- Build 6-bit (recomendada): https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-6bit
+- Build 4-bit: https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-4bit
+- Build 3-bit: https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-3bit
+- Build 2.5-bit: https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-2.5bit
+- Build bf16: https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-bf16
+- Adaptador LoRA MLX: https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-adapter
+- Variante GGUF: https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-GGUF
+- Perfil del autor: https://huggingface.co/netprojects

@@ -57,6 +57,25 @@
   "removal_pattern": null,
   "renamed_to": "algoprog/grayling-49m",
   "renamed_at": "2026-12-01T07:00:45.335Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Word suggestions while typing",
+      "dataset": "FLORES-200 devtest (193 languages that use spaces, 20 sentences each)",
+      "metric": "Keystrokes saved (%) at 40% right, Qwen3.5-0.8B-Base alone",
+      "value": 9
+    },
+    {
+      "task": "Word suggestions while typing",
+      "dataset": "FLORES-200 devtest (193 languages that use spaces, 20 sentences each)",
+      "metric": "Keystrokes saved (%) at 40% right, Qwen3.5-0.8B-Base mixed with this model",
+      "value": 11.2
+    },
+    {
+      "task": "Word suggestions while typing",
+      "dataset": "FLORES-200 devtest (193 languages that use spaces, 20 sentences each)",
+      "metric": "Keystrokes saved (%) at 40% right, this model alone",
+      "value": 7.3
+    }
+  ],
   "sources": []
 }

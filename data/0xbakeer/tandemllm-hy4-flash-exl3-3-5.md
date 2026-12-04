@@ -2,123 +2,123 @@
 
 ## Resumen
 
-TandemLLM-Hy4-flash-EXL3-3.5 es una cuantizacion EXL3 de 3,56 bits por peso (en promedio sobre las capas cuantizadas) del modelo Hy4-flash de Tencent. Lo publica el usuario 0xBakeer bajo el paraguas del proyecto TandemLLM, que mantiene su propio motor de inferencia (TandemEngine) para servir estos pesos. El checkpoint resultante ocupa 112,4 GB y se ha convertido desde el original en BF16 (`tencent/Hy4-flash`, revision `d88c9dfd`) con exllamav3 1.6.7 y un parche que anade soporte para la arquitectura y para las tablas Engram.
+TandemLLM-Hy4-flash-EXL3-3.5 es una cuantización en formato EXL3 (librería exllamav3) del modelo Hy4-flash de Tencent, publicada por el usuario 0xBakeer bajo el paraguas del proyecto TandemLLM. El modelo base es un transformer con arquitectura de mezcla de expertos (MoE) de 42 capas, con 512 expertos enrutados por capa (16 activos por token) más un experto compartido, y una innovación denominada Engram: cuatro capas incorporan filas adicionales provenientes de tablas de búsqueda hash sobre los dos y tres últimos tokens. Según la model card, el modelo base declara 220B parámetros totales, de los cuales 63,5B residen en las tablas Engram, con 11,3B activos por token de texto. El pack cuantizado contiene 35.651.457.334 parámetros almacenados y ocupa 112,4 GB, con una media de 3,56 bits por peso sobre las capas cuantizadas.
 
-El modelo base es un transformer mixto de 42 capas: una capa densa y 41 capas mixture-of-experts con 512 expertos enrutados por capa (16 activos por token) mas un experto compartido. Segun la model card de Tencent, el modelo declara 220B parametros, de los cuales 63,5B estan en las tablas Engram y 11,3B se activan por token de texto. Incorpora ademas un drafter DFly2 de 5 capas embebido para decodificacion especulativa y lee hasta 1.048.576 tokens de contexto (TandemEngine sirve hasta 262.144).
+La relevancia de esta ficha reside en que es un artefacto de cuantización agresiva pensado para servir un modelo de gran tamaño en hardware de gama relativamente modesta: un único NVIDIA DGX Spark (GB10). El autor reporta velocidades de prefill de 1.351 tok/s a 8k y decodificación especulativa de 48,8 tok/s en un solo chat, con hasta 144 tok/s agregados en 8 chats concurrentes. El pack incluye además un drafter DFly2 de 5 capas empaquetado junto al modelo, y requiere un parche sobre exllamav3 1.6.7 (incluido en el repositorio) o bien el motor TandemEngine del propio proyecto, ya que exllamav3 estándar no carga esta arquitectura.
 
-La relevancia de esta ficha es practica: permite ejecutar un MoE de gran tamano en una unica maquina con 128 GB de memoria unificada (DGX Spark GB10) a velocidades de 22-28 tok/s, algo impensable con el checkpoint BF16 completo. Es, sin embargo, un artefacto muy especializado: requiere un motor no estandar, un parche sobre exllamav3 y una licencia propia de Tencent, por lo que su adopcion en produccion exige validacion cuidadosa.
+La revisión de diciembre de 2026 recuantizó las 42 capas con un conjunto de calibración equilibrado en cuatro dominios (360 filas, 563.786 tokens: 22,2 % prosa, 25,0 % razonamiento, 26,4 % código, 20,8 % tool calling nativo, 5,6 % aleatorio), corrigiendo la degradación en código y tool calling que presentaba la versión inicial de noviembre.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: 1 capa densa + 41 capas MoE, con tablas Engram en 4 capas y drafter DFly2 de 5 capas |
-| Parametros totales | 35.651.457.334 en el checkpoint safetensors (el modelo base declara 220B, 63,5B en tablas Engram) |
+| Arquitectura | Transformer MoE con 42 capas (1 capa MLP densa + 41 capas MoE), 512 expertos enrutados por capa con 16 activos por token, 1 experto compartido, y 4 capas con tablas Engram (lookup hash sobre los 2 y 3 ultimos tokens) |
+| Parametros totales | 220B declarados por Tencent para el modelo base; 35.651.457.334 parametros almacenados en este pack cuantizado |
 | Parametros activos | 11,3B por token de texto (modelo base) |
-| Longitud de contexto | 1.048.576 tokens en el modelo base; 262.144 servidos por TandemEngine |
-| Tipos de cuantizacion | EXL3 3,56 bits/peso promedio; expertos enrutados e indexer a 3,5 bits; atencion, expertos compartidos, proyecciones latentes y densas, cabeza de salida y torre de vision a 5 bits; MLPs del drafter a 3 bits; tablas Engram a 5 bits; embeddings, norms y proyecciones Engram en BF16; router en fp16 |
+| Longitud de contexto | 1.048.576 tokens en el modelo base; TandemEngine sirve hasta 262.144 tokens |
+| Tipos de cuantizacion | EXL3 a 3,56 bits por peso de media: expertos enrutados e indexer a 3,5 bits; atencion, expertos compartidos, proyecciones latentes y densas, output head y vision tower a 5 bits; drafter DFly2 con atencion a 5 bits y MLPs a 3 bits; tablas Engram a 5 bits por valor; embeddings, normas y proyecciones Engram en BF16; router en fp16 |
 | Idiomas soportados | no disponible |
-| Licencia | tencent-hy-license (license: other) |
-| Formato de pesos | safetensors (EXL3, libreria exllamav3) |
+| Licencia | tencent-hy-license (licencia propia de Tencent, marcada como "other" en Hugging Face) |
+| Formato de pesos | safetensors en formato EXL3, compatible con exllamav3 (con parche) y TandemEngine |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Hy4-flash de Tencent combina una capa densa inicial con 41 capas de mezcla de expertos. Cada capa MoE contiene 512 expertos enrutados, de los que se activan 16 por token, mas un experto compartido. Cuatro de las capas anaden filas provenientes de tablas Engram: una busqueda hasheada sobre los dos y tres ultimos tokens con aproximadamente 165 millones de filas de 96 valores cada una, lo que constituye una forma de memoria asociativa discreta integrada en el forward. El modelo incluye tambien una torre de vision (cuantizada a 5 bits en este pack) y un drafter DFly2 de 5 capas para decodificacion especulativa.
+El modelo base Hy4-flash de Tencent es un transformer de 42 capas que combina una capa MLP densa con 41 capas de mezcla de expertos. Cada capa MoE contiene 512 expertos enrutados, de los cuales se activan 16 por token, más un experto compartido siempre activo. La innovación estructural más destacable es Engram: cuatro capas añaden filas provenientes de tablas de búsqueda hash calculadas sobre los dos y tres últimos tokens, con aproximadamente 165 millones de filas de 96 valores cada una, lo que constituye la mayor parte de los 220B parámetros declarados (63,5B). El modelo incluye un tower de visión, lo que indica capacidades multimodales, y un drafter DFly2 de 5 capas integrado para decodificación especulativa. La ventana de contexto nativa es de 1.048.576 tokens.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. La model card del pack se centra en el proceso de cuantizacion: conversion desde BF16 con exllamav3 1.6.7 y un parche anadido en `convert/` que implementa la arquitectura y la carga de tablas Engram, pero que no incluye generador. La evaluacion de calidad se hizo contra un forward sin cache del checkpoint original con logits en fp16, sobre 16 filas de 2.048 tokens (32.768 posiciones) en dos conjuntos: wikitext-2 dentro de una plantilla de chat y conversaciones de UltraChat.
+Sobre el entrenamiento del modelo base no se proporciona información en la documentación disponible: no se detallan el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. Lo que sí está documentado es el proceso de cuantización. La conversión se realizó desde el checkpoint BF16 de Tencent (revisión `d88c9dfd`) con exllamav3 1.6.7 y un parche que añade soporte para esta arquitectura y para los ficheros de tablas Engram. La revisión de diciembre de 2026 recuantizó las 42 capas con calibración equilibrada en cuatro dominios y los parámetros `-mae 0.25 -mar 600000`, garantizando que cada experto mantenga una base de rango completo con Hessiana compartida mientras se especializa en sus tokens enrutados.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con plantilla de chat propia y modo "thinking" desactivable.
-- Razonamiento y codigo: la model card documenta su uso como agente de programacion en opencode generando paginas 3D animadas en HTML/JS.
-- Capacidades de vision por la torre de vision incluida en el checkpoint (cuantizada a 5 bits).
-- Decodificacion especulativa con el drafter DFly2 embebido, ademas de lookup en TandemEngine y seleccion de tamano de bloque mediante StairCut.
-- Memoria asociativa via tablas Engram sobre los ultimos dos y tres tokens.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo de razonamiento de esfuerzo configurable (`xhigh` en los ejemplos documentados).
+- Generación de texto y conversación multi-turno con contexto muy largo (hasta 262.144 tokens servidos por TandemEngine, 1.048.576 nativos).
+- Razonamiento y modo "thinking" (el conjunto de calibración incluye un 25 % de filas de razonamiento, lo que sugiere soporte nativo de cadenas de pensamiento).
+- Generación de código: el 26,4 % del conjunto de calibración es código, y la revisión de diciembre mejoró la perplejidad en este dominio un 2,98 %.
+- Tool calling y function calling nativo: el 20,8 % de la calibración son filas de tool calling del propio Hy4-flash; el pack alcanza 92/100 en `tool-eval-bench 2.8.0`.
+- Capacidades de visión: el pack incluye un vision tower cuantizado a 5 bits.
+- Decodificación especulativa mediante el drafter DFly2 de 5 capas incluido en el modelo.
+- Soporte de agentes y planificación multi-paso: la categoría "Autonomous Planning" de `tool-eval-bench` pasa del 67 % al 100 % en esta revisión.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un MoE de gran tamano en hardware de una sola maquina: con 112,4 GB de pesos y 128 GB de memoria unificada en un DGX Spark GB10, el pack permite servir el modelo sin cluster ni sharding, a 22,75-23,05 tok/s en modo simple y 27,70-28,08 tok/s con DFly2 mas lookup.
-- Agente de programacion autonomo: la model card documenta su uso en opencode con esfuerzo de razonamiento `xhigh` y hasta 32.768 tokens de respuesta por turno, generando paginas web 3D interactivas completas desde un prompt en lenguaje natural.
-- Generacion de codigo front-end y prototipado visual: la combinacion de torre de vision y generacion de codigo permite iterar sobre artefactos HTML/JS/CSS a partir de descripciones o referencias visuales.
-- Asistentes conversacionales de contexto largo: con 262.144 tokens servidos por TandemEngine y 1.048.576 en el modelo base, es adecuado para conversaciones con historial extenso o documentos largos insertados en el prompt (la prueba de velocidad usa un prompt de 3.565 tokens).
-- Experimentacion en cuantizacion e investigacion de inferencia: el pack incluye resultados reproducibles de KL y top-1 frente al modelo sin cuantizar (`quality/kl2-chat2048.json`, `quality/kl2-conv2048.json`), utiles para estudiar el impacto de EXL3 a 3,56 bits en arquitecturas MoE con Engram.
-- Evaluacion comparativa de cuantizaciones: el autor publica dos packs (3,56 y 3,08 bits) con metricas de calidad y tamano, lo que permite medir el compromiso entre huella de memoria (8,65 GiB de diferencia) y fidelidad al modelo original.
-- Procesamiento por lotes en local con memoria unificada: aunque no se han medido escenarios con mas de una peticion simultanea, el modelo cabe integramente en el DGX Spark y puede servir como backend de tareas batch sin GPU dedicada de gran VRAM.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo gracias a los 262.144 tokens servidos por TandemEngine, lo que permite mantener historiales extensos de cliente sin truncar.
+- Generación de código en producción: con un 26,4 % de calibración en código y perplejidad de 9,494 en el dominio, es adecuado para autocompletado, revisión y generación de parches dentro de pipelines de CI/CD, siempre que se despliegue con TandemEngine o exllamav3 parcheado.
+- Agentes con tool calling: los 92/100 en `tool-eval-bench 2.8.0` con 11 de 15 categorías al 100 % lo hacen apto para orquestación de herramientas en asistentes autónomos.
+- Procesamiento de documentos largos: la ventana de 256k tokens permite analizar contratos, informes o bases de código completas en una sola pasada, con prefill de 1.233 tok/s a 256k en un DGX Spark.
+- Razonamiento con cadena de pensamiento: el modo thinking calibrado con un 25 % de filas específicas sirve para tareas de análisis, matemáticas y planificación que requieran pasos intermedios explícitos.
+- Inferencia en hardware de borde o de gama única: al ocupar 112,4 GB y caber en un único DGX Spark (GB10), permite desplegar un modelo de 220B declarados en una sola máquina sin clúster multi-GPU.
+- Servicio multi-usuario: con 122,5 a 144,0 tok/s agregados en 8 chats concurrentes y 1.117 a 1.150 tok/s de prefill agregado a 256k, es viable para equipos pequeños o entornos de investigación compartidos.
+- Análisis multimodal de imágenes: el vision tower cuantizado a 5 bits permite tareas de descripción, extracción de información y respuesta a preguntas sobre imágenes.
 
 ## Benchmarks y rendimiento
 
-Calidad frente al modelo sin cuantizar (referencia: forward sin cache del checkpoint `d88c9dfd`, logits en fp16; 16 filas de 2.048 tokens por conjunto):
+Perplejidad en held-out (5 conjuntos disjuntos de 16 filas de 2.048 tokens, 32.752 posiciones puntuadas por dominio; menor es mejor):
 
-| Conjunto | KL media | KL mediana | top-1 | top-5 | Perplejidad referencia | Perplejidad pack |
-|---|---|---|---|---|---|---|
-| chat2048 (wikitext-2, filas 70-85, plantilla chat, thinking off) | 0,0653 | 0,0187 | 90,54 % | 99,58 % | 8,12 | 8,32 |
-| conv2048 (UltraChat test, 16 conversaciones, thinking off) | 0,0729 | 0,0033 | 93,75 % | 99,42 % | 7,42 | 7,45 |
+| Dominio | 3.56 anterior (`-mae 0.01`) | 3.56 actualizado (`-mae 0.25`) | Cambio |
+|---|---|---|---|
+| Prosa (`conv2048`, referencia BF16 7,42) | 7,452 | 7,399 | -0,71 % |
+| Chat (`chat2048`, referencia BF16 8,12) | 8,317 | 8,267 | -0,60 % |
+| Código | 9,786 | 9,494 | -2,98 % |
+| Razonamiento | 2,327 | 2,326 | -0,03 % |
+| Tool calling | 317,078 | 312,064 | -1,58 % |
 
-Suelo metodologico del autor: dos forwards correctos no coinciden exactamente; su forward frente al codigo transformers en FP32 dio KL 0,0031 y top-1 98,68 %, y el codigo en BF16 frente a si mismo en FP32 dio KL 0,0045 y top-1 97,95 %. En conv2048, la mitad de las posiciones estan por debajo de KL 0,0033 y el peor 1 % supera 1,23.
+`tool-eval-bench 2.8.0` (69 escenarios, greedy, `seed=42`): 92/100 (127/138, 62 superados) tanto en ruta directa como en ruta conductor, frente a 90/100 (121/134, 58 superados) del pack anterior. 11 de 15 categorías al 100 %; "Toolset Scale" pasa de 88 % a 100 % y "Autonomous Planning" de 67 % a 100 %.
 
-Comparativa entre packs EXL3 del mismo autor:
+Rendimiento en un NVIDIA DGX Spark (GB10) con TandemEngine v0.18.2, `--max-len 262.144`, salidas 100 % idénticas y diff de 0 bits frente a v0.18.1:
 
-| Pack | Bits | Descarga (GB) | KL chat2048 | top-1 chat2048 | KL conv2048 | top-1 conv2048 |
-|---|---|---|---|---|---|---|
-| EXL3 3.5 (este) | 3,56 | 112,4 | 0,065 | 90,5 % | 0,073 | 93,8 % |
-| EXL3 3.0 | 3,08 | 103,1 | 0,099 | 88,5 % | 0,111 | 92,1 % |
+| Métrica | Valor |
+|---|---|
+| Prefill 8k frío | 1.351 tok/s (+50 % vs v0.18.1) |
+| Prefill 8k caliente | 1.350 tok/s (+43 %) |
+| Prefill 32k | 1.354 tok/s (~+42 %) |
+| Prefill 128k | 1.300 tok/s (~5,9x; de ~10 min a 1,7 min) |
+| Prefill 256k | 1.233 tok/s (~6,0x; de ~21 min a 3,5 min) |
+| Prefill agregado, 2-8 chats a 256k | 1.117-1.150 tok/s (~2,0-2,1x) |
+| Decode 1 chat a 4k (especulativo) | 48,8 tok/s (+28 %; 3,37 tokens aceptados por ronda) |
+| Verificación directa 6 tokens | 61,9 ms (antes 80,8 ms, +31 %) |
+| Verificación directa 8 tokens | 66,1 ms (antes 92,8 ms, +40 %) |
+| Decode 2 chats a 8k | 65,2 tok/s |
+| Decode 4 chats a 8k | 97,8 tok/s |
+| Decode 8 chats (1k a 256k) | 122,5-144,0 tok/s (123,8 tok/s a 256k, ~1,9x vs v0.18.1; 92,6 % del ancho de banda sostenido de memoria del GB10) |
 
-Rendimiento en un DGX Spark (GB10, 128 GB) con TandemEngine, ruta `/v1/chat/completions` con streaming, una peticion a la vez, prompt de 3.565 tokens, 600 tokens greedy, ventana completa de 262.144 tokens:
-
-| Modo | tok/s peticion 1 | tok/s peticion 2 |
-|---|---|---|
-| Simple | 22,75 | 23,05 |
-| DFly2 + lookup | 27,70 | 28,08 |
-
-Tiempo hasta el primer token: 30,19 y 27,37 s en simple; 31,08 y 28,10 s con drafter. Arranque completo: 105,8 y 106,8 s, de los cuales 77,2 y 77,4 s corresponden a carga de pesos. Las cuatro respuestas fueron identicas token a token. No se midieron modo thinking activo, otros tipos de peticion ni concurrencia mayor que uno.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: 112,4 GB de pesos mas overhead de contexto; el autor lo sirve en un DGX Spark GB10 con 128 GB de memoria unificada y ventana de 262.144 tokens.
-- GPU recomendadas: DGX Spark (GB10, 128 GB) es el unico hardware documentado. No cabe en GPUs consumer de 24 GB (RTX 4090) ni en 48 GB; requiere al menos ~113 GB de memoria, por lo que en GPUs discretas haria falta una H100 de 80 GB en configuracion multi-GPU o una H200/B200 de 141 GB o mas.
-- Cabe en consumer GPU: no, con este pack. El pack de 3,0 bits (103,1 GB) tampoco cabe en consumer.
-- Opciones de despliegue: TandemEngine (motor del autor, unico que carga estos packs en la practica); exllamav3 1.6.7 con el parche de `convert/` permite conversion y scoring, pero no incluye generador. vLLM, llama.cpp, Ollama y TGI no soportan esta arquitectura segun la informacion disponible.
-- Latencia y throughput: 22,75-23,05 tok/s en simple y 27,70-28,08 tok/s con DFly2 mas lookup en DGX Spark, una peticion a la vez; primer token en ~27-31 s con prompt de 3.565 tokens; arranque en ~106 s (77 s de carga de pesos).
+- VRAM estimada: 112,4 GB de pesos para este pack (3,56 bits); el pack 3.0 alternativo ocupa 103,1 GB de descarga y 8,65 GiB menos en memoria.
+- GPU recomendadas: el autor valida el despliegue en un único NVIDIA DGX Spark (GB10). No se documentan pruebas en A100, H100 ni RTX 4090.
+- GPU de consumo: no cabe en GPUs de consumo convencionales (RTX 4090 con 24 GB, RTX 5090 con 32 GB) por el tamaño de los pesos; requiere hardware con al menos ~113 GB de memoria unificada o agregada.
+- Opciones de despliegue: TandemEngine (motor propio del proyecto, versión v0.18.2 validada) o exllamav3 1.6.7 con el parche incluido en `convert/` (el parche añade conversión y scoring, pero no generador). exllamav3 estándar no carga estos packs.
+- Latencia y throughput: prefill de 1.233-1.354 tok/s según longitud de contexto y decode de 48,8 tok/s en un chat hasta 144,0 tok/s en 8 chats concurrentes, medidos en un DGX Spark.
+- El drafter DFly2 se sirve como pack separado (`0xBakeer/TandemLLM-Hy4-flash-DFly2-B6-EXL3-3.5`) junto con la cabeza de draft K3.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TandemLLM-Hy4-flash-EXL3-3.5 (este) | 220B declarados / 11,3B activos | 1.048.576 (262.144 en TandemEngine) | EXL3 3,56 bpw | tencent-hy-license | Hugging Face, requiere TandemEngine |
-| TandemLLM-Hy4-flash-EXL3-3.0 | 220B declarados / 11,3B activos | 1.048.576 (262.144 en TandemEngine) | EXL3 3,08 bpw | tencent-hy-license | Hugging Face, requiere TandemEngine |
-| Qwen3.8-Flash-Next (pack EXL3 publico, rama `3.05bpw_h5_ng5`) | no disponible | no disponible | EXL3 3,05 bpw | no disponible | Hugging Face, usado en la comparativa del autor con su propia capa MTP como drafter |
+| TandemLLM-Hy4-flash-EXL3-3.5 (este) | 220B declarados, 35,65B almacenados, 11,3B activos | 1.048.576 nativo, 262.144 servido | EXL3 3,56 bpw, 112,4 GB | tencent-hy-license | Hugging Face, requiere TandemEngine o exllamav3 parcheado |
+| TandemLLM-Hy4-flash-EXL3-3.0 | 220B declarados, almacenados no disponible, 11,3B activos | 1.048.576 nativo | EXL3 3,08 bpw, 103,1 GB | tencent-hy-license | Hugging Face |
+| tencent/Hy4-flash (BF16) | 220B declarados, 11,3B activos | 1.048.576 | BF16 | tencent-hy-license | Hugging Face |
 
-No se dispone de datos de rendimiento en benchmarks estandar para ninguna de las tres opciones en la informacion proporcionada; la unica comparacion publicada es cualitativa (generacion de una pagina 3D en opencode) y de calidad frente al modelo sin cuantizar.
+No se dispone de información sobre otros modelos comparables de la misma categoría (mismo tamaño o misma tarea) en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere TandemEngine o un exllamav3 parcheado: el exllamav3 estandar no carga estos packs porque no tiene codigo para la arquitectura ni para los ficheros de tablas Engram.
-- El parche de `convert/` solo permite conversion y scoring, no generacion; el autor no lo publica como motor de inferencia.
-- El checkpoint safetensors declara 35,65B parametros, mientras que la model card del base declara 220B (63,5B en tablas Engram): la discrepancia debe tenerse en cuenta al planificar memoria y al interpretar el tamano del modelo.
-- Perdida de fidelidad medible: KL media de 0,065 y 0,073 frente al modelo sin cuantizar, con un peor 1 % de posiciones por encima de KL 1,23 en conv2048. No es un pack indistinguible del original.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplican los riesgos habituales de un LLM y los del modelo base.
-- Sesgos: no documentados en la informacion proporcionada.
-- Idiomas: no disponibles; no se puede confirmar cobertura multilingue.
-- Licencia `tencent-hy-license`: es una licencia propia de Tencent, no una licencia open source estandar. Hay que revisar `LICENSE` antes de cualquier uso comercial; el modelo base es de terceros y la cuantizacion no altera los terminos.
-- Rendimiento medido con una sola peticion concurrente: no hay datos de throughput con batching ni de latencia bajo carga.
-- No se midio el modo thinking activo, que puede alterar tanto la calidad como los tiempos.
-- El autor advierte que las metricas KL se obtuvieron con su propio forward, no con el stack de serving de Tencent, y que el suelo metodologico de la comparacion esta en KL 0,003-0,005.
-- Repositorio con muy poca traccion (6 descargas, 1 like) y creado en noviembre de 2026: no hay validacion independiente de los resultados.
-- El ejemplo comparativo con opencode se ejecuto con una build de TandemEngine anterior a la release 0.17.0 y sin conductor, memoria ni servidores MCP, por lo que no representa un entorno de agente completo.
+- La licencia `tencent-hy-license` es una licencia propia de Tencent marcada como "other"; es imprescindible revisar el fichero LICENSE antes de cualquier uso comercial.
+- El pack no carga en exllamav3 estándar: requiere el parche de `convert/` o TandemEngine, lo que limita la portabilidad y añade dependencia de un motor mantenido por un solo proyecto.
+- El parche de exllamav3 no incluye generador, solo conversión y scoring; la inferencia real pasa por TandemEngine.
+- La perplejidad en tool calling (312,064 frente a referencia BF16 no publicada) es muy superior a la de otros dominios, lo que sugiere alta sensibilidad en ese ámbito pese a la mejora del 1,58 %.
+- La cuantización a 3,56 bits introduce degradación frente al BF16: en prosa la perplejidad pasa de 7,42 a 7,399 y en chat de 8,12 a 8,267, con desviaciones que pueden amplificarse en tareas fuera de la distribución de calibración.
+- La revisión anterior (noviembre de 2026) degradaba código y tool calling por una calibración sesgada a chat; conviene verificar la revisión descargada (`quality/ppl5_new_356v2.json` corresponde a la actualizada).
+- No se documentan los idiomas soportados, los sesgos del modelo base ni las tasas de alucinación.
+- El contexto servido por TandemEngine (262.144 tokens) es cuatro veces menor que el nativo del modelo (1.048.576), lo que limita los casos de uso que dependan de ventanas extremas.
+- Las métricas de velocidad están medidas exclusivamente en un DGX Spark (GB10); el rendimiento en otras GPUs no está validado.
+- El modelo base tiene 220B parámetros declarados pero solo 35,65B almacenados en este pack; la diferencia corresponde a parámetros compartidos, embeddings y tablas Engram, no a una reducción real del modelo.
 
 ## Enlaces
 
-- Hugging Face (este pack): https://huggingface.co/0xBakeer/TandemLLM-Hy4-flash-EXL3-3.5
-- Pack EXL3 3.0 del mismo autor: https://huggingface.co/0xBakeer/TandemLLM-Hy4-flash-EXL3-3.0
+- Hugging Face del pack: https://huggingface.co/0xBakeer/TandemLLM-Hy4-flash-EXL3-3.5
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
-- TandemEngine: https://github.com/TandemLLM/TandemEngine
-- opencode (agente de codigo usado en los ejemplos): https://opencode.ai
-- Dataset de ejemplo (prompt de la gasolinera neon): https://huggingface.co/datasets (enlace incompleto en la informacion proporcionada)
-- Resultados de calidad: `quality/kl2-chat2048.json` y `quality/kl2-conv2048.json` dentro del repositorio
-- Script de calibracion del suelo metodologico: `quality/chain.txt` dentro del repositorio
-- Parche de conversion: directorio `convert/` dentro del repositorio
+- Pack alternativo 3.0: https://huggingface.co/0xBakeer/TandemLLM-Hy4-flash-EXL3-3.0
+- Drafter DFly2: https://huggingface.co/0xBakeer/TandemLLM-Hy4-flash-DFly2-B6-EXL3-3.5
+- Motor TandemEngine: https://github.com/TandemLLM/TandemEngine
+- Release TandemEngine v0.18.2: https://github.com/TandemLLM/TandemEngine/releases/tag/v0.18.2

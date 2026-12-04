@@ -2,50 +2,54 @@
 
 ## Resumen
 
-Wisp-2-0.8B es un modelo de lenguaje especializado en autocompletado de código (fill-in-the-middle, FIM) desarrollado por philipjohnbasile como segunda entrega de su serie "The Wisp Fieldbook". Se trata de un fine-tune del modelo base Qwen/Qwen3.5-0.8B-Base, con 752 millones de parámetros reales según los pesos en safetensors, y está diseñado específicamente para generar "ghost text" en editores de código con latencia muy baja en Apple Silicon.
+Wisp-2-0.8B es un modelo de lenguaje especializado en autocompletado de codigo (fill-in-the-middle, FIM) desarrollado por philipjohnbasile dentro de la serie "The Wisp Fieldbook". Se trata de un fine-tuning del modelo base Qwen/Qwen3.5-0.8B-Base, con 752 millones de parametros reales segun los pesos en safetensors, y esta disenado especificamente para predecir codigo en la posicion del cursor en editores e IDE. Su propuesta central es ofrecer completado de codigo local de baja latencia, con una edicion de 8 bits en MLX orientada a Apple Silicon.
 
-El modelo combina una arquitectura híbrida GatedDeltaNet con decodificación especulativa nativa (multi-token prediction), lo que le permite alcanzar tiempos de respuesta del orden de 27,5 ms en cuantización MLX-8bit. Su enfoque no es el chat generalista ni el razonamiento complejo, sino la predicción de fragmentos de código en contexto de repositorio, incluyendo soporte explícito para los formatos PSM (prefix-suffix-middle) y SPM (suffix-prefix-middle) que usan los motores de autocompletado.
+El modelo incorpora innovaciones orientadas a velocidad de inferencia: prediccion multi-token (multi-token prediction) y decodificacion especulativa, que segun el autor permiten generar 2,88 tokens por paso en MLX. La model card reporta una latencia de 27,5 ms por pulsacion de tecla en caliente ("warm keystroke") sobre MLX, lo que lo situa en el rango de herramientas de autocompletado interactivo. Su licencia Apache 2.0 facilita la integracion en productos comerciales.
 
-Es relevante ahora porque ocupa un nicho poco cubierto: modelos pequeños, con licencia Apache 2.0, optimizados para inferencia local en hardware de consumo (concretamente Apple Silicon vía MLX) y con un benchmark propio de FIM sobre repositorios reales posteriores a junio de 2026, lo que reduce el riesgo de contaminación por entrenamiento.
+La relevancia actual del modelo reside en la tendencia a ejecutar asistentes de codigo en local, sin depender de APIs en la nube, especialmente en equipos Apple Silicon. Con un tamano inferior a 1.000 millones de parametros y un repo de 1,6 GB, es un candidato realista para integrarse en editores de codigo de escritorio. El autor ha publicado ya una edicion posterior (Wisp-2.1-1.5B-Pro) que mejora las metricas de este modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con GatedDeltaNet (base Qwen3.5) |
+| Arquitectura | Transformer derivada de Qwen3.5 (tag `qwen3_5`), con atencion Gated DeltaNet segun tags del autor |
 | Parametros totales | 752.393.024 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (1,45 GB), MLX-8bit (854 MiB) |
-| Idiomas soportados | code (lenguajes de programación; el campo `language` de la model card solo declara `code`) |
+| Tipos de cuantizacion | 8 bits (edicion MLX-8bit); pesos BF16 en el repo principal |
+| Idiomas soportados | Codigo (tag `language: code`); idiomas naturales no especificados |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16), MLX-8bit |
+| Formato de pesos | safetensors (repo principal); edicion MLX-8bit separada |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B-Base y se ha afinado como fine-tune (`base_model_relation: finetune`). La arquitectura heredada es un transformer híbrido que incorpora capas GatedDeltaNet, un mecanismo de atención lineal con compuertas que reduce el coste computacional frente a la atención cuadrática clásica, algo especialmente relevante para un modelo pensado para inferencia de baja latencia en dispositivos locales.
+El modelo parte de Qwen/Qwen3.5-0.8B-Base y se especializa mediante fine-tuning para tareas de fill-in-the-middle. Los tags del autor mencionan `gated-deltanet` y `qwen3_5`, lo que sugiere una arquitectura hibrida con componentes de atencion lineal tipo DeltaNet junto a mecanismos transformer convencionales, aunque la model card no detalla la composicion exacta de capas ni el balance entre atencion completa y lineal.
 
-El entrenamiento se orienta a la tarea de fill-in-the-middle: el modelo aprende a completar el hueco entre un prefijo y un sufijo de código, en lugar de generar texto libre. La model card menciona explícitamente soporte para los formatos PSM y SPM, y el modelo incorpora capacidades de multi-token prediction (MTP) que habilitan decodificación especulativa nativa. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se detalla la innovación concreta del pipeline de datos más allá de la referencia a "repo-context" en el benchmark.
+El entrenamiento se orienta a completado de codigo en contexto de repositorio, con soporte para los formatos PSM (prefix-suffix-middle) y SPM (suffix-prefix-middle). La model card menciona tambien multi-token prediction y decodificacion especulativa como tecnicas integradas para acelerar la generacion. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Autocompletado de código fill-in-the-middle (FIM) en formato PSM y SPM.
-- Generación de "ghost text" para editores: completado de líneas y fragmentos en contexto de repositorio.
-- Predicción multi-token (MTP) que permite decodificación especulativa y reduce la latencia por token.
-- Completado multi-lenguaje: el benchmark del autor cubre 11 lenguajes de programación.
-- Inferencia optimizada para Apple Silicon mediante pesos MLX-8bit.
-- Compatibilidad con la librería `transformers` y con MLX-LM.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Completado de codigo fill-in-the-middle (FIM) en formatos PSM y SPM.
+- Autocompletado en la posicion del cursor, optimizado para baja latencia en editores.
+- Prediccion multi-token: genera varios tokens por paso de decodificacion.
+- Decodificacion especulativa para acelerar la inferencia.
+- Generacion de texto orientada a codigo (pipeline `text-generation`).
+- Soporte de contexto de repositorio en la evaluacion FIM del autor (30 repos, 11 lenguajes en el benchmark).
+- Ejecucion local en Apple Silicon mediante la edicion MLX-8bit.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente o razonamiento multi-paso: no disponible.
+- Capacidades multilingues en lenguaje natural: no disponible (solo se declara el idioma `code`).
+- Vision o audio: no disponible.
 
 ## Casos de uso
 
-- Autocompletado en IDE y editores de código: el modelo está diseñado para insertarse en el flujo de edición y generar ghost text a partir del prefijo y el sufijo del fichero abierto, usando el formato PSM/SPM que esperan los motores de autocompletado modernos.
-- Asistentes de código locales en Mac: gracias a los pesos MLX-8bit (854 MiB) y a la latencia de 27,5 ms en MTP, puede ejecutarse íntegramente en un portátil con Apple Silicon sin depender de la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
-- Completado consciente de repositorio: el benchmark del autor mide FIM con contexto de repositorio en 30 repositorios reales, por lo que el modelo está pensado para completar código que depende de APIs y convenciones del propio proyecto.
-- Relleno de plantillas y scaffolding: útil para completar bloques repetitivos (definiciones de tipos, serializadores, tests) donde el prefijo y el sufijo ya están escritos y solo falta el cuerpo.
-- Generación de tests unitarios a partir de firmas existentes: el modelo puede completar el cuerpo de una función de test dado el nombre y el contexto de la función bajo prueba.
-- Prototipado rápido en notebooks y scripts: al ser un modelo pequeño con licencia Apache 2.0, puede integrarse en herramientas internas de generación de snippets sin coste de licencia.
-- Migración de código entre lenguajes: el soporte de 11 lenguajes en el benchmark permite usarlo para completar traducciones parciales donde el esqueleto ya está escrito en el lenguaje destino.
+- Autocompletado en IDE de escritorio: el modelo predice el fragmento de codigo en la posicion del cursor con latencias declaradas de 27,5 ms por pulsacion en MLX, adecuado para sugerencias en tiempo real sin salir del equipo.
+- Asistente de codigo local en Apple Silicon: la edicion MLX-8bit permite desplegar el modelo en portatiles Mac sin conexion a la nube, reduciendo la exposicion de codigo propietario a servicios externos.
+- Relleno de funciones incompletas: gracias al entrenamiento FIM en formato PSM/SPM, puede completar el cuerpo de una funcion a partir del prefijo y el sufijo, util en refactorizaciones y stubs.
+- Integracion en pipelines de generacion de tests: el modelo puede proponer el cuerpo de tests unitarios a partir de la firma y el contexto del repositorio, acelerando la cobertura en proyectos con muchos ficheros.
+- Soporte en editores tipo Vim/Neovim o VS Code mediante plugins que consuman un servidor local: el tamano de 752 M de parametros y el repo de 1,6 GB permiten empaquetarlo en extensiones de escritorio.
+- Completado multi-lenguaje en repositorios poliglotas: el benchmark del autor cubre 11 lenguajes, por lo que es util en monorepos con mezcla de lenguajes.
+- Prototipado de herramientas de ensenanza de programacion: un autocompletado local y de baja latencia puede integrarse en entornos educativos sin coste de API.
 
 ## Benchmarks y rendimiento
 
@@ -53,45 +57,50 @@ Resultados declarados por el autor en el model-index (no verificados de forma in
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
-| Wisp Blind Tier-1 Repo-Context FIM (post-2026-06-01, n=566, 30 repos, 11 langs) | Exact Match (100% PSM, MLX-8bit) | 32,86 |
-| Wisp Blind Tier-1 Repo-Context FIM (post-2026-06-01, n=566, 30 repos, 11 langs) | Exact Match (100% SPM, MLX-8bit) | 30,56 |
+| Wisp Blind Tier-1 Repo-Context FIM (post-2026-06-01, n=566, 30 repos, 11 lenguajes) | Exact Match (100% PSM, MLX-8bit) | 32,86 |
+| Wisp Blind Tier-1 Repo-Context FIM (post-2026-06-01, n=566, 30 repos, 11 lenguajes) | Exact Match (100% SPM, MLX-8bit) | 30,56 |
 
-El autor reporta además una latencia de 27,5 ms en MLX-8bit con decodificación especulativa multi-token (D=3). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Datos de latencia declarados en la model card: 27,5 ms por pulsacion en caliente y 2,88 tokens por paso en MLX. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,5 GB en BF16 y unos 0,85 GB en MLX-8bit para los pesos; el consumo real depende del contexto y del runtime.
-- GPU recomendadas: el modelo está optimizado para Apple Silicon (MLX). En GPUs NVIDIA no se documenta un rendimiento específico; un modelo de 0,75B cabe holgadamente en cualquier GPU con 4 GB o más.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna de consumo (RTX 3060 en adelante) e incluso en iGPU y en Mac con memoria unificada.
-- Opciones de despliegue: `transformers` (safetensors BF16), MLX-LM (pesos MLX-8bit). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 27,5 ms por paso en MLX-8bit con MTP D=3 según el autor; no se publican cifras de throughput agregado.
+- VRAM estimada para inferencia en BF16: aproximadamente 1,5 GB solo para pesos (752 M de parametros a 2 bytes), mas overhead de activaciones y cache KV.
+- En cuantizacion de 8 bits: alrededor de 0,8 GB para pesos, lo que permite ejecucion en GPUs consumer de gama baja y en memoria unificada de Apple Silicon.
+- GPUs recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para BF16; RTX 3060/4060 o superiores son suficientes. Para lotes grandes o contexto largo se recomienda A100/H100, aunque el modelo no esta pensado para cargas de servidor.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna con 4 GB o mas en BF16, y con 2 GB en 8 bits.
+- Opciones de despliegue: transformers (libreria declarada), MLX para Apple Silicon (edicion MLX-8bit), y potencialmente llama.cpp/Ollama si se generan pesos GGUF (no confirmado en la informacion disponible). vLLM y TGI no estan confirmados.
+- Latencia y throughput: 27,5 ms por pulsacion en caliente y 2,88 tokens por paso en MLX segun el autor; no hay datos de throughput en otras plataformas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Wisp-2-0.8B | 752 M | no disponible | FIM / autocompletado, MLX | Apache 2.0 | Hugging Face |
-| wisp-coder-110m (Wisp No. 001) | 110 M (aproximado por el nombre) | no disponible | FIM / autocompletado | no disponible en la informacion | Hugging Face |
-| Qwen/Qwen3.5-0.8B-Base | 0,8 B | no disponible | Modelo base generalista | no disponible en la informacion | Hugging Face |
+| Wisp-2-0.8B | 752 M | no disponible | FIM / autocompletado local | Apache 2.0 | Hugging Face |
+| Wisp-2.1-1.5B-Pro (mismo autor) | 1,5 B (segun nombre) | no disponible | FIM / autocompletado local | no disponible en la informacion | Hugging Face |
+| Qwen/Qwen3.5-0.8B-Base (modelo base) | 0,8 B (segun nombre) | no disponible | LLM generalista | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos frente a otros modelos de autocompletado de tamaño similar en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con modelos de otros autores (por ejemplo, variantes FIM de CodeLlama o StarCoder) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especializado exclusivamente en código: el campo `language` solo declara `code`, por lo que no debe esperarse un buen rendimiento en lenguaje natural.
-- Los resultados de benchmarks son declarados por el autor y están marcados como `verified: false`; no han sido replicados de forma independiente.
-- El benchmark propio ("Wisp Blind Tier-1") está diseñado por el mismo autor, lo que introduce un posible sesgo de selección.
-- Riesgo de alucinación de APIs: como todo modelo de autocompletado, puede inventar funciones, métodos o firmas que no existen en el repositorio.
-- No se documenta la longitud de contexto soportada, lo que dificulta planificar su uso en ficheros grandes.
-- El rendimiento de 27,5 ms está medido en MLX-8bit sobre Apple Silicon; en otras plataformas no hay cifras publicadas.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, conviene revisar las condiciones del modelo base Qwen3.5-0.8B-Base, ya que el fine-tune hereda sus restricciones.
-- El modelo tiene 0 descargas y 1 like en el momento de la ficha, por lo que no hay evidencia de uso en producción ni validación comunitaria.
+- Modelo especializado exclusivamente en codigo: el tag de idioma es `code`, por lo que su rendimiento en lenguaje natural no esta documentado y probablemente sea limitado.
+- Exact Match en FIM del 32,86% (PSM) y 30,56% (SPM): alrededor de dos tercios de las predicciones no coinciden exactamente, lo que exige tolerancia a errores en el editor.
+- Resultados declarados por el autor y no verificados de forma independiente (`verified: false` en el model-index).
+- No se detallan sesgos conocidos, composicion del dataset de entrenamiento ni procesos de alineacion, lo que dificulta evaluar riesgos de sesgo en el codigo generado.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir APIs inexistentes o fragmentos sintacticamente validos pero semanticamente incorrectos.
+- Longitud de contexto no disponible: no se puede garantizar el comportamiento en repositorios grandes o ficheros muy largos.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-0.8B-Base.
+- Existe una edicion posterior (Wisp-2.1-1.5B-Pro) con mejores metricas declaradas (37,99% EM Tier-1, 90,0% ejecutable Tier-2A), por lo que este modelo puede considerarse una version anterior de la serie.
+- La optimizacion principal esta en MLX/Apple Silicon; el rendimiento en otras plataformas no esta cuantificado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/philipjohnbasile/Wisp-2-0.8B
-- Pesos MLX-8bit: https://huggingface.co/philipjohnbasile/Wisp-2-0.8B-MLX-8bit
-- Demo (playground): https://huggingface.co/spaces/philipjohnbasile/wisp-2-demo
-- Colección "The Wisp Fieldbook": https://huggingface.co/collections/philipjohnbasile/the-wisp-fieldbook-6b046d3efc921b5ab45b42f5
-- Modelo anterior de la serie: https://huggingface.co/philipjohnbasile/wisp-coder-110m
+- Edicion Apple Silicon MLX-8bit: https://huggingface.co/philipjohnbasile/Wisp-2-0.8B-MLX-8bit
+- Playground: https://huggingface.co/spaces/philipjohnbasile/wisp-2-demo
+- Coleccion The Wisp Family Fieldbook: https://huggingface.co/collections/philipjohnbasile/the-wisp-family-fieldbook-series-6b046d3efc921b5ab45b42f5
+- Edicion posterior Wisp-2.1-1.5B-Pro (MLX): https://huggingface.co/philipjohnbasile/Wisp-2.1-1.5B-Pro-MLX
+- Edicion posterior Wisp-2.1-1.5B-Pro (BF16): https://huggingface.co/philipjohnbasile/Wisp-2.1-1.5B-Pro
+- Playground de Wisp-2.1: https://huggingface.co/spaces/philipjohnbasile/wisp-2-1-demo
+- Sitio del proyecto: https://wisp.science
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base

@@ -2,102 +2,94 @@
 
 ## Resumen
 
-chaski-5050 es un adaptador LoRA (PEFT) publicado por SZL Holdings sobre el modelo base Qwen/Qwen3.5-0.8B, un transformer denso de aproximadamente 752 millones de parámetros. El repositorio se distribuye como pesos fusionados (merged) listos para cargar con `transformers`, además de contener los artefactos del adaptador y las recepciones (receipts) de entrenamiento y fusión. Su propósito declarado es servir como base de fusión 50/50 dentro de la familia chaski del autor, no como un modelo generalista de producción.
+chaski-5050 es un adaptador LoRA publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3.5-0.8B, orientado a generacion de texto conversacional en ingles. El repositorio se presenta explicitamente como un artefacto de investigacion ("proposal-only", "research-only") y no como un modelo listo para produccion: la propia model card declara `publication_eligible: false` y `autonomy_eligible: false`. El adaptador tiene 752.393.024 parametros entrenables segun el recuento de safetensors, aunque el modelo base declarado es de aproximadamente 0,8 mil millones de parametros.
 
-El modelo se ha ajustado con el dataset propietario SZLHOLDINGS/verticals-sft-v1 y presenta una pérdida de entrenamiento medida de 2,228, según la model card. La organización lo etiqueta explícitamente como `proposal-only` y `research-only`, con `publication_eligible: false` y `autonomy_eligible: false`, lo que indica que el autor no lo considera validado para despliegue autónomo ni para publicación como resultado científico. La única evaluación con puntuación publicada es una batería interna de 6 pruebas en la que obtiene 4/6.
+La relevancia de esta ficha no reside en su rendimiento, sino en su valor como caso documentado de gobernanza de artefactos de IA: la model card incluye un sistema de "evidence lattice" que marca explicitamente que evidencias existen (licencia, base, entrenamiento, GitHub) y cuales faltan o han fallado (evaluacion, firma, held-out, benchmarks estandar). Ademas, advierte de un problema tecnico concreto de carga: las claves del adaptador estan indexadas para la clase multimodal `Qwen3_5ForConditionalGeneration`, de modo que al cargarlo con `AutoModelForCausalLM` en transformers 5.18 se aplican 0 de los 192 tensores del adaptador y el resultado es el modelo base sin modificar.
 
-Su relevancia práctica es limitada pero concreta: es un ejemplo de pipeline de ajuste fino con trazabilidad de artefactos (receipts de entrenamiento, fusión y benchmark enlazados), y resulta útil para quienes quieran reproducir el flujo LoRA sobre Qwen3.5-0.8B o inspeccionar cómo se documenta un adaptador con gobernanza estricta. No obstante, la ausencia de benchmarks estándar (MMLU, HumanEval, GSM8K) y de evaluación separada impide compararlo con alternativas consolidadas.
+El repositorio contiene tanto el adaptador LoRA como un checkpoint fusionado en precision completa (`model.safetensors` + `config.json`) generado por una fusion en CPU registrada en `merge_receipt.json`. No se han ejecutado benchmarks estandar y no existe una evaluacion held-out separada del adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3.5), ajustado mediante LoRA/PEFT y fusionado |
-| Parametros totales | 752.393.024 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo publica safetensors; no se documentan GGUF ni AWQ/GPTQ) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT y pesos fusionados) |
+| Arquitectura | Transformer decoder-only (modelo base Qwen3.5-0.8B); adaptador LoRA/PEFT |
+| Parametros totales | 752.393.024 (recuento safetensors del repositorio) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el repositorio publica safetensors; el adaptador es compatible con el ecosistema PEFT, pero no se documentan cuantizaciones especificas) |
+| Idiomas soportados | Ingles (`en` en el YAML) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador LoRA + checkpoint fusionado en el directorio raiz) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B, un transformer decoder-only denso de 0,8 mil millones de parámetros. Sobre esa base se aplicó un ajuste fino con LoRA (biblioteca PEFT, con artefactos también en `adapter-unsloth/`), y posteriormente se realizó una fusión 50/50 documentada en `merge_receipt.json`. El resultado se publica como pesos fusionados cargables directamente con `AutoModelForCausalLM`, además del adaptador con hash SHA-256 verificado (`620b3488...f0df5`).
+El artefacto es un adaptador LoRA (libreria PEFT) sobre Qwen/Qwen3.5-0.8B, un transformer decoder-only de la familia Qwen3.5. Las claves de los tensores del adaptador siguen el esquema `base_model.model.model.language_model.layers.*`, correspondiente a la clase multimodal `Qwen3_5ForConditionalGeneration` / `AutoModelForImageTextToText`, lo que constituye una discrepancia relevante respecto al pipeline declarado (`text-generation`). La model card documenta que bajo transformers 5.18 la clase `AutoModelForCausalLM` instancia `Qwen3_5ForCausalLM` con claves `model.layers.*`, de modo que PEFT aplica 0 de los 192 tensores del adaptador y solo emite un aviso, devolviendo el modelo base intacto. Cualquier evaluacion que pretenda atribuir un resultado al adaptador debe reportar la cobertura de claves (192/192) y la clase de cargador empleada.
 
-Los datos de entrenamiento provienen de SZLHOLDINGS/verticals-sft-v1, un corpus propietario del que no se detalla composición, número de tokens ni proceso de filtrado. No se documenta RLHF, DPO ni ninguna etapa de alineación adicional. La pérdida final de entrenamiento reportada es 2,228136855544466, marcada como MEASURED. La model card declara `evals: HISTORICAL_TRAINING_NONE_SEPARATE_GATE_FAIL`, lo que indica que no superó una puerta de evaluación separada. No se describen innovaciones técnicas como decodificación especulativa o atención lineal.
+El entrenamiento se realizo sobre el dataset SZLHOLDINGS/verticals-sft-v1 (SFT). La perdida de entrenamiento medida es 2,228136855544466, etiquetada como `MEASURED` en el YAML. No se documentan el numero de tokens, la composicion del dataset, ni si hubo RLHF, DPO u otras etapas de alineamiento posteriores. El campo `evals` indica `HISTORICAL_TRAINING_NONE_SEPARATE_GATE_FAIL`: no existe una evaluacion separada del adaptador y la puerta de calidad correspondiente ha fallado. Tampoco se han ejecutado benchmarks estandar (`standard_benchmarks: NOT_RUN`).
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo base Qwen3.5-0.8B.
-- Ajuste orientado a dominios verticales mediante el dataset `verticals-sft-v1`, aunque la model card no detalla qué verticales cubre.
-- Soporte de tool calling y function calling: no disponible en la documentación.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el autor lo marca explícitamente como no apto para autonomía (`autonomy_eligible: false`).
-- Capacidades multilingües: limitadas al inglés según el campo `language`.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
-- Carga como adaptador PEFT sobre el modelo base o como pesos fusionados.
+- Generacion de texto conversacional en ingles, heredada del modelo base Qwen3.5-0.8B.
+- Ajuste fino supervisado (SFT) sobre un dataset de dominios verticales, segun la referencia a `SZLHOLDINGS/verticals-sft-v1`.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el YAML marca `autonomy_eligible: false`.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada. La clave del adaptador corresponde a una clase multimodal del modelo base, pero no se documenta ninguna capacidad de vision efectiva en este artefacto.
+- Checkpoint fusionado en precision completa cargable con `transformers`, generado mediante fusion en CPU registrada.
 
 ## Casos de uso
 
-- Reproducción de pipelines LoRA: sirve como referencia completa de un flujo de ajuste fino con recepciones verificables (`training_receipt.json`, `merge_receipt.json`), útil para equipos que quieran auditar cómo se documenta un adaptador de principio a fin.
-- Investigación sobre gobernanza de modelos: el etiquetado `proposal-only`, `research-only` y los campos de elegibilidad permiten estudiar esquemas de declaración de artefactos y control de publicación en modelos pequeños.
-- Experimentación académica con modelos de 0,8B: al caber en GPU de consumo, permite probar técnicas de fusión de pesos (merge 50/50) sin infraestructura dedicada.
-- Generación de texto en inglés para prototipos internos: conversación básica y tareas de texto simple donde no se requiera alta fiabilidad ni evaluación formal.
-- Base para ajustes posteriores: al estar publicado como adaptador PEFT, puede reutilizarse como punto de partida para nuevos ajustes sobre Qwen3.5-0.8B en dominios específicos.
-- Docencia y demostraciones de MLOps: el repositorio incluye gráficos de métricas, leaderboards de organización y enlaces a datasets de recepciones, lo que lo convierte en un ejemplo didáctico de trazabilidad, aunque no de rendimiento.
+- Investigacion sobre gobernanza de artefactos de IA: el repositorio sirve como ejemplo documentado de model card con lattice de evidencias, trazabilidad de fusiones y advertencias de cargador. Util para equipos que disenan procesos de publicacion de adaptadores.
+- Reproduccion de fallos de carga PEFT: el caso de las 192 claves no aplicadas bajo `AutoModelForCausalLM` permite construir pruebas de regresion en pipelines propios que verifiquen la cobertura de claves antes de evaluar un adaptador.
+- Experimentacion con LoRA sobre modelos de menos de 1B: el adaptador y su base caben en GPU de consumo, lo que facilita ciclos rapidos de prueba en entornos de investigacion con recursos limitados.
+- Generacion de texto conversacional en ingles para prototipos internos: adecuado solo como prueba de concepto, dado que no hay evaluacion separada ni benchmarks que respalden calidad.
+- Estudio de fusion de adaptadores: el `merge_receipt.json` y el checkpoint fusionado permiten analizar la reproducibilidad de la fusion LoRA en CPU y comparar salidas del adaptador frente al modelo fusionado.
+- Auditoria de afirmaciones en model cards: el contraste entre los campos `TRAIN: PRESENT`, `EVAL: UNKNOWN`, `HELD-OUT: FAIL` y `STD BENCH: NOT_RUN` constituye un material de estudio sobre como declarar (y no declarar) evidencia en artefactos publicados.
+- Base para experimentos de SFT en dominios verticales: el dataset referenciado y la perdida medida permiten reutilizar la configuracion como punto de partida, siempre que se anada una evaluacion held-out propia.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Resultado | Estado | Notas |
-|---|---|---|---|
-| mass-battery-chaski_5050_v2_trained | 4/6 | MEASURED | Batería interna de 6 pruebas sobre SZLHOLDINGS/verticals-sft-v1 |
-| MMLU | no disponible | - | No publicado |
-| HumanEval | no disponible | - | No publicado |
-| GSM8K | no disponible | - | No publicado |
-
-No se han publicado resultados de benchmarks estándar en la información disponible. La única métrica verificable es la pérdida de entrenamiento (2,228) y la batería interna de 6 pruebas, sin detalle de qué evalúa cada una.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara explicitamente `standard_benchmarks: NOT_RUN` y `evals: HISTORICAL_TRAINING_NONE_SEPARATE_GATE_FAIL`, sin resultados de MMLU, HumanEval, GSM8K ni otras pruebas. El unico dato cuantitativo de rendimiento es la perdida de entrenamiento medida (2,228136855544466), que no es comparable con benchmarks de capacidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 1,5 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, entre 2 y 4 GB según longitud de contexto.
-- VRAM estimada en cuantización de 8 bits: alrededor de 0,8-1 GB para pesos.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son sobradas para este tamaño.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas modernas con 6 GB o más.
-- Opciones de despliegue: `transformers` con `device_map="auto"` (documentado por el autor), vLLM, TGI y llama.cpp si se convierte a GGUF (no se publican pesos GGUF en el repo).
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo base de aproximadamente 0,8B parametros en precision completa (fp16) requiere del orden de 1,6 GB solo para pesos, mas overhead de activaciones y cache KV; el checkpoint fusionado del repositorio ocupa 7,7 GB en total, incluyendo adaptador, assets y ficheros auxiliares.
+- GPU recomendadas: no documentadas por el autor. Por tamano, el modelo base es apto para GPU de consumo tipo RTX 3060/4060/4090 y para GPU de datacenter (A100, H100) sin necesidad de ellas.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano del modelo base, aunque el autor no lo certifica.
+- Opciones de despliegue: PEFT + transformers para el adaptador (con la advertencia de clase de cargador), o transformers con el checkpoint fusionado. No se documenta soporte verificado en vLLM, llama.cpp, Ollama ni TGI; la condicion de adaptador LoRA y la clave multimodal complican el despliegue directo en algunos de estos motores.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Evaluacion publica | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Evaluacion publicada | Disponibilidad |
 |---|---|---|---|---|---|
-| chaski-5050 | 752 M | no disponible | apache-2.0 | 4/6 en batería interna | Hugging Face (721 descargas) |
-| Qwen/Qwen3.5-0.8B (base) | ~800 M | no disponible en esta ficha | según modelo base | benchmarks del autor original | Hugging Face |
-| Adaptadores LoRA genéricos sobre Qwen3.5-0.8B | ~800 M | depende del base | variable | habitualmente sin evaluar | Hugging Face |
+| chaski-5050 (este) | 752.393.024 (adaptador) | No disponible | Apache 2.0 | No (gate fallido, sin benchmarks) | Hugging Face, adaptador + fusion |
+| Qwen/Qwen3.5-0.8B (base) | ~0,8B | No disponible en esta ficha | Segun el modelo base (no verificada aqui) | Segun model card del base | Hugging Face |
+| SZLHOLDINGS/chaski | No disponible | No disponible | Apache 2.0 (segun YAML del autor) | No disponible | Hugging Face; el autor indica `never_overwrite` |
+| SZLHOLDINGS/chaski-r2 | No disponible | No disponible | No disponible | No disponible | Hugging Face; comparte el mismo esquema de claves de adaptador |
 
-La comparación con alternativas consolidadas no es posible con rigor: no hay benchmarks estándar publicados para chaski-5050 y el autor lo declara no elegible para publicación. Frente al modelo base, la única diferencia documentada es el ajuste con `verticals-sft-v1` y la fusión 50/50, sin evidencia de mejora medible en tareas estándar.
+La comparacion con alternativas de la misma categoria (adaptadores LoRA de menos de 1B para texto) no puede completarse con datos verificables: no se dispone de resultados de benchmarks del presente modelo ni de los artefactos hermanos citados.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente `publication_eligible: false` y `autonomy_eligible: false`: no debe usarse en sistemas autónomos ni presentarse como resultado validado.
-- La evaluación separada falló (`evals: HISTORICAL_TRAINING_NONE_SEPARATE_GATE_FAIL`), por lo que no hay garantía de calidad fuera del conjunto de entrenamiento.
-- Riesgo de alucinación y sobreajuste al corpus `verticals-sft-v1`, cuya composición y tamaño se desconocen.
-- Sesgos: no documentados; al ser un ajuste sobre un modelo base pequeño y con datos propietarios, los sesgos del corpus de ajuste no son auditables.
-- Idiomas: solo inglés declarado; el rendimiento en castellano u otros idiomas no está evaluado.
-- Longitud de contexto: no documentada; no se debe asumir la del modelo base sin verificación.
-- Licencia apache-2.0 permite uso comercial, pero las etiquetas `research-only` y `proposal-only` de la model card expresan una restricción de intención del autor que conviene respetar.
-- El repositorio incluye artefactos de gobernanza y gráficos generados automáticamente; parte de la información de la card (leaderboards, badges) es promocional y no constituye evidencia de rendimiento.
-- No se publican pesos cuantizados ni formato GGUF, lo que limita el despliegue en entornos con `llama.cpp` sin conversión previa.
+- El autor declara el artefacto como "proposal-only" y "research-only"; `publication_eligible: false` y `autonomy_eligible: false`. No esta pensado para uso en produccion ni para operar de forma autonoma.
+- No existe evaluacion separada del adaptador ni evaluacion held-out: el campo `evals` es `HISTORICAL_TRAINING_NONE_SEPARATE_GATE_FAIL` y `HELD-OUT: FAIL`.
+- No se han ejecutado benchmarks estandar (`STD BENCH: NOT_RUN`), por lo que no hay evidencia publica de calidad, razonamiento, codigo o matematicas.
+- Riesgo de carga silenciosa incorrecta: bajo transformers 5.18 con `AutoModelForCausalLM`, se aplican 0 de 192 tensores del adaptador y el modelo devuelve salidas del base. Cualquier resultado sin cobertura de claves 192/192 y clase de cargador declarada no demuestra que el adaptador se haya aplicado.
+- El checkpoint fusionado en el directorio raiz no dispone de recibo held-out separado y no anade ninguna afirmacion de calidad; es un artefacto derivado del adaptador.
+- Idiomas: solo ingles declarado; no hay soporte multilingue documentado, incluido el espanol.
+- Longitud de contexto: no documentada; no debe asumirse la del modelo base sin verificacion.
+- Sesgos y alucinaciones: no documentados por el autor; al ser un SFT sobre un dataset vertical no descrito en detalle, se desconocen la composicion, los sesgos y la tasa de alucinacion.
+- Licencia Apache 2.0 declarada en el YAML, pero la model card no aclara las condiciones de uso comercial mas alla de la licencia; dado el caracter research-only del artefacto, conviene tratar el uso comercial como no recomendado sin una revision legal adicional.
+- El repositorio incluye referencias a un sistema de gobernanza propietario (`doctrine: v11-LOCKED`, `lambda: Conjecture 1 — advisory, never a theorem`) que no constituye evidencia tecnica verificable.
+- El estado del borrador es `HUB_PR_UNMERGED` y la evidencia de firma figura como `GAP`; la integridad criptografica del artefacto no esta completamente cubierta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/chaski-5050
-- Organización en Hugging Face: https://huggingface.co/SZLHOLDINGS
-- Repositorio GitHub del autor: https://github.com/szl-holdings
-- Dataset de ajuste: https://huggingface.co/datasets/SZLHOLDINGS/verticals-sft-v1
-- Recepción de entrenamiento: https://huggingface.co/SZLHOLDINGS/chaski-5050/blob/main/training_receipt.json
-- Recepción de fusión: https://huggingface.co/SZLHOLDINGS/chaski-5050/blob/main/merge_receipt.json
-- Recepción de entrenamiento (Unsloth): https://huggingface.co/SZLHOLDINGS/chaski-5050/blob/main/adapter-unsloth/training_receipt.json
-- Benchmark interno: https://huggingface.co/datasets/SZLHOLDINGS/frontier-54-runs/blob/main/benchmark/mass-battery-chaski_5050_v2_trained.json
-- Recepción de batería (laptop LoRA): https://huggingface.co/datasets/SZLHOLDINGS/frontier-54-runs/blob/main/receipts/estate-battery-chaski_5050_laptop_lora.json
-- Recepción de batería (estate SFT): https://huggingface.co/datasets/SZLHOLDINGS/frontier-54-runs/blob/main/receipts/estate-battery-chaski_5050_estate_sft_v1.json
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Dataset de entrenamiento: https://huggingface.co/datasets/SZLHOLDINGS/verticals-sft-v1
+- Artefacto hermano citado: https://huggingface.co/SZLHOLDINGS/chaski-r2
+- Artefacto hermano citado: https://huggingface.co/SZLHOLDINGS/chaski
+- Repositorio de codigo referenciado (szl-forge): no disponible como URL directa en la informacion proporcionada; la model card lo menciona como `szl-holdings/szl-forge` con commit fijado y la ruta `tools/geh_v8/evidence_sandbox/chaski_probe/`
+- Banner del repositorio: https://huggingface.co/SZLHOLDINGS/chaski-5050/resolve/main/assets/banner.svg

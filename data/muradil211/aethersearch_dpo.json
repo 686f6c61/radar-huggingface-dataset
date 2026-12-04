@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "muradil211/AetherSearch · Hugging Face",
-      "url": "https://huggingface.co/muradil211/AetherSearch",
-      "snippet": "AetherSearch AetherSearch is a search-augmented language model release trained through a multi-stage post-training pipeline with SFT, DPO, and reinforcement learning. The released weights are provided in Hugging Face Transformers format and can be loaded with AutoModelForCausalLM and AutoTokenizer."
-    },
-    {
-      "title": "muradil211 (muradil·mamat) - Hugging Face",
-      "url": "https://huggingface.co/muradil211",
-      "snippet": "Sort: Recently updated muradil211/AetherSearch-Eval Viewer •Updated about 11 hours ago•51.7k"
-    },
-    {
-      "title": "AetherSearch — Enterprise AI Search & Agentic Knowledge Platform - GitHub",
-      "url": "https://github.com/vishalm/AetherSearch",
-      "snippet": "AetherSearch is the application layer for LLMs — a feature-rich, self-hostable enterprise AI platform that brings advanced capabilities like RAG, web search, code execution, file creation, deep research, and agentic workflows to your organization. Connect your applications with over 50+ indexing-based connectors provided out of the box or via MCP."
-    },
-    {
-      "title": "Network Graph · Muradil-mamat-211/AetherSearch · GitHub",
-      "url": "https://github.com/Muradil-mamat-211/AetherSearch/network",
-      "snippet": "AetherSearch is a 3B agentic search model trained through full-trajectory SFT, preference optimization with DPO, and information-gain-guided Agentic RL to learn effective multi-turn retrieval and reasoning."
-    },
-    {
-      "title": "AetherSearch API & Inference Endpoint | FriendliAI",
-      "url": "https://friendli.ai/models/muradil211/AetherSearch",
-      "snippet": "Deploy AetherSearch with low-latency inference on FriendliAI. Get scalable API serving, high throughput, and production-grade reliability for AI agents."
-    }
-  ]
+  "sources": []
 }

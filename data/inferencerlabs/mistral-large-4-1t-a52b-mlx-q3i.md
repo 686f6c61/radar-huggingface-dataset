@@ -2,99 +2,107 @@
 
 ## Resumen
 
-Mistral-Large-4-1T-A52B-MLX-Q3i es una cuantización de 3 bits del modelo Mistral-Large-4-1T-A52B, publicada por el usuario inferencerlabs en Hugging Face. El modelo base es un transformer multimodal (image-text-to-text) de tipo Mixture of Experts con 1 billón de parámetros totales y 52 mil millones de parámetros activos por token, según se deduce de la nomenclatura "1T-A52B". Esta versión concreta está cuantizada con el método INF (data-agnostic) para ajustarse a un presupuesto de memoria de 512 GiB y se distribuye en formato MLX, lo que la orienta a inferencia en hardware Apple Silicon.
+Mistral-Large-4-1T-A52B-MLX-Q3i es una cuantizacion de 3 bits (metodo INF, etiquetada como Q3i) del modelo Mistral Large 4 1T-A52B, publicada por el usuario inferencerlabs. El modelo base lo desarrolla Mistral AI y, segun su denominacion, es un modelo Mixture-of-Experts con aproximadamente 1 billon (1T) de parametros totales y unos 52B de parametros activos por token. La cuantizacion esta pensada especificamente para el framework MLX de Apple, de modo que pueda ejecutarse en hardware Apple Silicon con memoria unificada de gran capacidad.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de escala frontera (1T de parámetros) en una estación de trabajo con memoria unificada de gama alta, algo impensable con los pesos completos. El autor reporta una velocidad de aproximadamente 14,5 tokens/s con una ocupación de unos 427 GiB en un Apple M3 Ultra, usando su propio runtime Inferencer v2.5.1. El repositorio ocupa 49 GB, aunque la memoria necesaria en ejecución es muy superior debido a la arquitectura MoE y al contexto.
+El objetivo de esta publicacion es hacer viable la inferencia de un modelo de escala frontera en un Mac Studio M3 Ultra con 512 GiB de memoria unificada, un escenario en el que los pesos en precision original no caberian. El repositorio ocupa 460,3 GB y el autor reporta un rendimiento de en torno a 14,6 tokens/s en generacion de 500 tokens, que sube a 22,7 tokens/s en tareas de codigo al activar el motor DSpark.
 
-No obstante, la información disponible es muy limitada: no se publican detalles sobre datos de entrenamiento, benchmarks del modelo base, licencia ni idiomas más allá del inglés. La model card incluye una tabla de métricas de cuantización que, según el propio autor, proviene de la conversión de otro modelo (GLM 5.1) por limitaciones de memoria y tiempo, por lo que no debe interpretarse como una evaluación de este modelo concreto.
+Es relevante ahora porque demuestra que la cuantizacion agresiva (3 bits) combinada con tecnicas de calibracion "data-agnostic" permite acercar modelos de clase 1T a equipos de sobremesa de gama alta, a costa de una perdida de fidelidad que el propio autor documenta en su tabla de perplexity y precision de tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) multimodal image-text-to-text, según nomenclatura del modelo base; detalles internos no disponibles |
-| Parametros totales | 1 billón (1T), según nomenclatura "1T" |
-| Parametros activos | 52 mil millones (52B), según nomenclatura "A52B" |
+| Arquitectura | Mixture-of-Experts (MoE) tipo transformer, segun denominacion del modelo base |
+| Parametros totales | ~1 billon (1T) |
+| Parametros activos | ~52B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q3i (3 bits, método INF data-agnostic); otras variantes del modelo base no disponibles |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | Q3i (3 bits, metodo INF data-agnostic) |
+| Idiomas soportados | en |
 | Licencia | no disponible |
-| Formato de pesos | MLX (cuantizado con versión modificada de MLX) |
+| Formato de pesos | safetensors (MLX, cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base más allá de su naturaleza MoE y multimodal. La nomenclatura "1T-A52B" indica 1 billón de parámetros totales con 52 mil millones activos por token, un ratio de activación de aproximadamente el 5,2 %, típico de diseños MoE de gran escala que buscan reducir el coste computacional por token manteniendo una capacidad de parámetros elevada. El pipeline declarado es image-text-to-text, lo que confirma capacidades de entrada multimodal (imagen y texto).
+El modelo base es un Mixture-of-Experts de Mistral AI con 1T de parametros totales y 52B activos, lo que implica un enrutamiento por token que activa solo una fraccion de los expertos en cada paso. La model card de esta cuantizacion no aporta detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esa informacion corresponderia a la model card del modelo original.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineación. La cuantización Q3i emplea el método INF (data-agnostic) del autor, ajustado para maximizar la precisión general dentro de un presupuesto de 512 GiB de memoria. Según la model card, la cuantización se realizó con una versión modificada de MLX.
+La innovacion tecnica de esta publicacion es el metodo de cuantizacion INF, descrito como "data-agnostic" y ajustado para maximizar la precision general dentro de un presupuesto de memoria de 512 GiB. Se aplico con una version modificada de MLX. El autor documenta el impacto del metodo con metricas de perplexity, precision de tokens y "missed divergence" (aunque las cifras de la tabla proceden, segun el propio autor, de la conversion de GLM 5.1 por limitaciones de memoria y tiempo). En esa tabla, Q4i alcanza 1,21093 de perplexity y 97,70% de precision de tokens frente al 1,20312 y 100% del modelo base, mientras que Q4 sin calibrar cae a 1,35937 y 89,75%.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, según el tag "conversational".
-- Procesamiento de entrada multimodal imagen-texto (pipeline image-text-to-text), lo que permite describir imágenes, responder preguntas sobre ellas o combinarlas con instrucciones textuales.
-- Razonamiento y generación de contenido de propósito general, inferido de su categoría de modelo frontera; no se detallan capacidades específicas de código o matemáticas en la información disponible.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según el tag de idioma; no se confirman otros idiomas.
-- Modo "thinking" u otras capacidades especiales: no disponible.
+- Generacion de texto y conversacion multi-turno (pipeline image-text-to-text).
+- Procesamiento de imagenes junto a texto, segun el pipeline declarado.
+- Razonamiento y tareas de codigo: el autor reporta mejor throughput en generacion de codigo con DSpark (22,7 tokens/s frente a 17,5 en escritura).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo de idiomas.
+- Modo thinking u otras capacidades especiales: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia conversacional de largo alcance en inglés: el modelo puede mantener diálogos multi-turno complejos gracias a su escala de 1T parámetros, adecuado para entornos donde la precisión del razonamiento prima sobre la latencia.
-- Análisis de documentos e imágenes en estaciones de trabajo Apple Silicon: al ser un modelo image-text-to-text en formato MLX, permite flujos de trabajo locales de descripción de imágenes, extracción de información visual y respuesta a preguntas sobre capturas o diagramas sin depender de la nube.
-- Prototipado e investigación en hardware de memoria unificada: sirve para estudiar el comportamiento de modelos MoE de escala frontera cuantizados a 3 bits en un M3 Ultra con ~427 GiB de memoria, evaluando degradación por cuantización y throughput real.
-- Generación de contenido técnico en inglés: redacción de documentación, resúmenes y explicaciones donde se requiere un modelo de gran capacidad, ejecutado localmente por motivos de privacidad.
-- Evaluación comparativa de cuantizaciones: útil para contrastar la calidad de Q3i frente a otras variantes del mismo modelo base (Q4, Q5, Q6, Q8) en tareas de perplejidad y precisión de tokens.
-- Entornos con requisitos estrictos de soberanía del dato: al ejecutarse en local sobre MLX, evita el envío de información sensible a APIs externas, siempre que se cumplan los términos de licencia del modelo base (no disponibles en esta ficha).
+- Prototipado local de modelos frontera en Apple Silicon: un equipo con M3 Ultra y 512 GiB puede cargar los 460 GB de pesos cuantizados y servir el modelo sin infraestructura de GPU dedicada, util para evaluar comportamiento antes de invertir en clúster.
+- Generacion de codigo en estación de trabajo: con DSpark activado se alcanzan ~22,7 tokens/s en tareas de codigo, suficiente para autocompletado interactivo y generacion de funciones en un entorno de desarrollo local.
+- Asistentes conversacionales de larga duracion: el pipeline conversacional y el tamano del modelo lo hacen adecuado para dialogos multi-turno, aunque el contexto maximo no esta documentado y debe verificarse contra el modelo base.
+- Analisis de imagenes con instrucciones en lenguaje natural: el pipeline image-text-to-text permite describir, clasificar o extraer informacion de imagenes en flujos de trabajo locales, sin enviar datos a la nube.
+- Investigacion sobre cuantizacion: el repositorio sirve como referencia practica para estudiar el impacto de Q3i frente a Q4, Q5, Q6 y Q8 en perplexity y precision de tokens.
+- Redaccion asistida en ingles: el autor mide ~17,5 tokens/s en tareas de escritura, un ritmo viable para generacion de borradores y resumenes de documentos.
+- Entornos con requisitos de privacidad: al ejecutarse en hardware local con MLX, los datos no salen del equipo, lo que encaja en escenarios con datos sensibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks del modelo (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card incluye una tabla de métricas de cuantización que, según el propio autor, corresponde a la conversión de GLM 5.1 y no a este modelo:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor solo aporta metricas de fidelidad de la cuantizacion y de velocidad de inferencia.
 
-| Cuantizacion (bpw) | Perplejidad | Precision de tokens | Divergencia perdida |
+Metricas de cuantizacion reportadas por el autor (nota: proceden de la conversion de GLM 5.1, no de este modelo):
+
+| Cuantizacion | Perplexity | Precision de tokens | Missed divergence |
 |---|---|---|---|
-| Q4 | 1,35937 | 89,75 % | 28,98 % |
-| Q4i | 1,21093 | 97,70 % | 10,65 % |
-| Q5 | 1,24218 | 94,60 % | 17,55 % |
-| Q6 | 1,21875 | 96,85 % | 16,03 % |
-| Q8 | 1,21875 | 97,65 % | 9,92 % |
-| Base | 1,20312 | 100,0 % | 0,000 % |
+| Q4 | 1,35937 | 89,75% | 28,98% |
+| Q4i | 1,21093 | 97,70% | 10,65% |
+| Q5 | 1,24218 | 94,60% | 17,55% |
+| Q6 | 1,21875 | 96,85% | 16,03% |
+| Q8 | 1,21875 | 97,65% | 9,92% |
+| Base | 1,20312 | 100,0% | 0,000% |
 
-Métrica de rendimiento reportada por el autor: ~14,5 tokens/s con contexto de ~1000 tokens y ~427 GiB de memoria en un Apple M3 Ultra con Inferencer v2.5.1.
+Rendimiento de inferencia en M3 Ultra (Inferencer v2.5.5):
+
+| Configuracion | Throughput | Memoria |
+|---|---|---|
+| 500 tokens, sin DSpark | ~14,6 tokens/s | ~427,2 GiB |
+| 500 tokens, codigo, con DSpark | ~22,7 tokens/s | ~427,9 GiB |
+| 500 tokens, escritura, con DSpark | ~17,5 tokens/s | ~427,9 GiB |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: ~427 GiB de memoria unificada en ejecución según el autor, muy por encima de los 49 GB del repositorio, debido a la arquitectura MoE y a los estados de activación.
-- GPU recomendadas: Apple Silicon de gama alta con memoria unificada masiva (M3 Ultra con 512 GiB o superior es el caso reportado). No es viable en GPUs de consumo con 24-48 GB de VRAM.
-- Cabe en consumer GPU: no. Requiere hardware con memoria unificada o agregada del orden de 400-500 GiB.
-- Opciones de despliegue: MLX (librería declarada) y el runtime propietario Inferencer v2.5.1 del autor. No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: ~14,5 tokens/s a 1000 tokens de contexto en M3 Ultra, según el autor.
+- Memoria estimada: ~427 GiB de memoria unificada en ejecucion, segun las mediciones del autor; el repositorio pesa 460,3 GB en disco.
+- GPU recomendadas: Apple Silicon de gama alta con memoria unificada grande; el autor valida explicitamente M3 Ultra con 512 GiB.
+- GPU consumer: no cabe en ninguna GPU consumer convencional (RTX 4090 con 24 GB, etc.); requiere memoria unificada de clase estación de trabajo.
+- Opciones de despliegue: MLX (libreria declarada) e Inferencer v2.5.5, con motor DSpark opcional. Otros runtimes (vLLM, llama.cpp, Ollama, TGI) no estan documentados para este formato MLX.
+- Latencia y throughput: ~14,6 tokens/s base; hasta ~22,7 tokens/s en codigo con DSpark; ~17,5 tokens/s en escritura con DSpark.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones completas de alternativas comparables en la información proporcionada. A continuación se indican comparaciones estructurales básicas:
+| Modelo | Parametros | Contexto | Throughput | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mistral-Large-4-1T-A52B-MLX-Q3i | ~1T totales / ~52B activos | no disponible | ~14,6-22,7 tokens/s (M3 Ultra) | no disponible | Hugging Face (MLX) |
+| Mistral-Large-4-1T-A52B (base) | ~1T totales / ~52B activos | no disponible | no disponible | no disponible | Hugging Face |
+| Otras cuantizaciones del mismo modelo (Q4, Q4i, Q5, Q6, Q8) | ~1T totales / ~52B activos | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Mistral-Large-4-1T-A52B-MLX-Q3i | 1T totales / 52B activos | no disponible | no disponible | MLX Q3i |
-| Mistral-Large-4-1T-A52B (base) | 1T totales / 52B activos | no disponible | no disponible | safetensors (presumible) |
-| Alternativas de escala similar | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de modelos alternativos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia no está disponible en la información proporcionada; no se puede confirmar si el uso comercial está permitido. Verificar la licencia del modelo base antes de cualquier despliegue en producción.
-- La model card incluye un descargo de responsabilidad explícito: el publicador no es el creador ni propietario del modelo y no garantiza su precisión ni adecuación contextual.
-- La tabla de métricas de cuantización corresponde a otro modelo (GLM 5.1) según el propio autor, por lo que no es una evaluación válida de este modelo.
-- Cuantización agresiva a 3 bits: es esperable una degradación de calidad frente a los pesos completos, aunque no se han publicado métricas específicas para este modelo.
-- Idioma limitado al inglés según los tags; no se confirman capacidades multilingües.
-- Riesgo de alucinación inherente a los modelos de lenguaje de gran escala; el descargo del autor menciona explícitamente posibles inexactitudes en el contenido generado.
-- Requisitos de hardware extremos (~427 GiB de memoria) que restringen su uso a estaciones de trabajo Apple Silicon de gama muy alta.
-- Dependencia del runtime Inferencer del autor para el rendimiento reportado; no se confirma compatibilidad con otras herramientas de inferencia.
-- Sin descargas ni likes en el momento de la consulta, lo que indica una adopción nula y ausencia de validación comunitaria.
+- La cuantizacion a 3 bits introduce perdida de fidelidad: el autor no publica la tabla de perplexity especifica de este modelo, y las cifras mostradas corresponden a otra conversion, por lo que no deben extrapolarse directamente.
+- Solo soporta ingles segun el campo de idiomas; el rendimiento en castellano no esta verificado.
+- La longitud de contexto no esta documentada; debe consultarse la model card del modelo base antes de usarlo en tareas de contexto largo.
+- La licencia no esta disponible en la informacion proporcionada; no puede asumirse uso comercial sin verificar los terminos del modelo base de Mistral AI.
+- El autor declina responsabilidad sobre exactitud o adecuacion contextual y advierte de posibles errores y alucinaciones; se recomienda verificacion humana en decisiones importantes.
+- Requiere hardware muy especifico (Apple Silicon con ~512 GiB de memoria unificada); no es desplegable en infraestructura GPU convencional sin reconversion de formato.
+- El formato MLX limita la portabilidad a otros runtimes de inferencia.
+- El rendimiento medido corresponde a generaciones de 500 tokens; el throughput puede degradarse con contextos mas largos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/inferencerlabs/Mistral-Large-4-1T-A52B-MLX-Q3i
+- Repositorio Hugging Face: https://huggingface.co/inferencerlabs/Mistral-Large-4-1T-A52B-MLX-Q3i
 - Modelo base: https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B
-- Vídeos de demostración: https://youtube.com/xcreate
-- Runtime Inferencer: https://inferencer.com
-- MLX (librería de Apple): https://github.com/ml-explore/mlx
+- MLX (framework de Apple): https://github.com/ml-explore/mlx
+- Inferencer: https://inferencer.com
+- Videos de demostracion: https://youtube.com/xcreate

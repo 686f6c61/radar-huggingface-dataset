@@ -2,120 +2,120 @@
 
 ## Resumen
 
-mdbr-leaf-mt-GGUF es una colección de builds en formato GGUF del modelo de embeddings en inglés `MongoDB/mdbr-leaf-mt`, publicado por el usuario tulioranjos. El modelo original lo desarrolla MongoDB Research y está diseñado para tareas de similitud semántica, recuperación de información (retrieval) y extracción de características. Esta variante GGUF no modifica el modelo: lo empaqueta en distintos niveles de cuantización para su uso con motores de inferencia compatibles con GGUF (llama.cpp, entre otros).
+mdbr-leaf-mt-GGUF es la distribucion en formato GGUF del modelo de embeddings `MongoDB/mdbr-leaf-mt`, desarrollado por MongoDB Research. Se trata de un encoder BERT de tipo LEAF (Lightweight Embedding And Fusion) orientado a similitud semantica y recuperacion de informacion, con una salida de 1.024 dimensiones. El autor de esta build cuantizada es el usuario de Hugging Face `tulioranjos`, que publica seis variantes de cuantizacion con evaluaciones detalladas de divergencia KL y metricas de tarea frente a la referencia FP32.
 
-El modelo es un encoder BERT de pequeno tamano, con 22.958.592 parámetros totales (aproximadamente 23 M), y produce embeddings de 1.024 dimensiones. Su ventana de entrada está limitada a 512 tokens, incluyendo el prefijo de retrieval y los tokens especiales. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales relevantes.
+El modelo resuelve el problema de generar embeddings de frases y pasajes para busqueda semantica, recuperacion aumentada por generacion (RAG) y clasificacion por vecino mas cercano. Su principal atractivo es el tamano: con 22.958.592 parametros (unos 23 millones), cabe en cualquier GPU de consumo e incluso en CPU, lo que lo hace adecuado para despliegues de bajo coste y alta concurrencia.
 
-La relevancia de esta publicación reside en la evaluación sistemática de la degradación por cuantización: el autor compara seis builds (F16, Q8_0, Q5_0, Q4_1, Q4_0 e IQ4_NL) frente a una referencia FP32 mediante divergencia KL, nDCG@10, correlación de Spearman y precisión 1-NN, lo que permite elegir el nivel de compresión con datos objetivos en lugar de estimaciones.
+La relevancia de esta ficha radica en que las builds GGUF permiten ejecutar el modelo con llama.cpp y herramientas compatibles sin necesidad de un stack de PyTorch, manteniendo una degradacion de calidad medible y documentada. El contexto de entrada esta limitado a 512 tokens, incluyendo el prefijo de recuperacion y los tokens especiales, lo que condiciona los casos de uso.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (encoder transformer), según tag `bert`; detalles internos de capas no disponibles |
-| Parámetros totales | 22.958.592 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (incluye prefijo de retrieval y tokens especiales) |
-| Tipos de cuantización | F16, Q8_0, Q5_0, Q4_1, Q4_0, IQ4_NL |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | BERT (encoder transformer, base_model MongoDB/mdbr-leaf-mt) |
+| Parametros totales | 22.958.592 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (incluye prefijo de recuperacion y tokens especiales) |
+| Tipos de cuantizacion | F16, Q8_0, Q5_0, Q4_1, Q4_0, IQ4_NL |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 0,1 GB); el modelo base usa safetensors |
-| Dimensión de embedding | 1.024 |
-| Pipeline | feature-extraction / sentence-similarity / information-retrieval |
-| Modelo base | MongoDB/mdbr-leaf-mt (relación: quantized) |
+| Formato de pesos | GGUF |
+| Dimension de embedding | 1.024 |
+| Tamano del repo | 0,1 GB |
+| Pipeline | feature-extraction |
 
 ## Arquitectura y entrenamiento
 
-La información disponible identifica el modelo como un encoder BERT (tag `bert`), con embeddings de palabras, matrices de atención, matrices feed-forward, embeddings de posición y de tipo de token, y una proyección de 384 a 1.024 dimensiones. El pipeline declarado es `feature-extraction` con uso previsto en `sentence-similarity` e `information-retrieval`. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF/DPO; el modelo original se documenta en el paper LEAF (Vujanic y Rückstieß), pero los detalles de entrenamiento no se recogen en la información proporcionada.
+El modelo base es un encoder BERT de tipo LEAF, una familia de embeddings ligeros desarrollada por MongoDB Research. La arquitectura incluye una proyeccion de 384 a 1.024 dimensiones que transforma las representaciones internas del encoder en el vector final de embedding. En las builds GGUF, todas las variantes almacenan las position embeddings y la proyeccion 384-to-1.024 en F16, mientras que los token-type embeddings, los pesos de LayerNorm y los sesgos se guardan en F32. Las word embeddings, matrices de atencion y matrices feed-forward usan el formato de cuantizacion especifico de cada fichero.
 
-En cuanto a la cuantización, los seis builds GGUF aplican el formato indicado a embeddings de palabras, matrices de atención y matrices feed-forward, mientras que los embeddings de posición y de tipo de token y la proyección 384→1.024 se almacenan en F16, y los pesos y sesgos de LayerNorm en F32. No se utilizó matriz de importancia (importance matrix). El autor reporta que, a igual tamaño de fichero, IQ4_NL presenta un KL medio un 35 % inferior al de Q4_0.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. La model card referencia el paper LEAF (Vujanic y Rückstieß, ACL 2026) como fuente de la metodologia, pero no se detallan los hiperparametros de entrenamiento. La evaluacion publicada se centra en el impacto de la cuantizacion, no en el proceso de entrenamiento.
 
 ## Capacidades
 
-- Generación de embeddings de frases de 1.024 dimensiones mediante mean pooling y proyección, aptos para similitud semántica.
-- Recuperación de información (retrieval) con prefijo de consulta específico: `"Represent this sentence for searching relevant passages: "` (con espacio final).
-- Clasificación de textos mediante embeddings (evaluada con 1-NN leave-one-out).
-- Comparación de pares de frases (sentence-pair similarity).
-- Extracción de características para pipelines de búsqueda semántica y clustering.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un encoder, no un modelo generativo.
-- Capacidad multilingüe limitada: solo inglés declarado.
-- No dispone de modo thinking, visión ni audio.
+- Generacion de embeddings de frases y pasajes con salida de 1.024 dimensiones, tras mean pooling y proyeccion.
+- Similitud semantica entre pares de textos mediante coseno sobre los embeddings.
+- Recuperacion de informacion (information retrieval) con prefijo de consulta especifico.
+- Busqueda semantica sobre corpus documentales.
+- Clasificacion de texto por vecino mas cercano (1-NN) usando los embeddings.
+- Extraccion de caracteristicas (feature extraction) para pipelines downstream.
+- Soporte de prefijo de recuperacion: `"Represent this sentence for searching relevant passages: "` (con espacio final) para consultas; texto sin prefijo para documentos y pares de frases.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo de embeddings, no generativo.
 
 ## Casos de uso
 
-- Búsqueda semántica en documentación técnica: indexar pasajes con embeddings de 1.024 dimensiones y consultar con el prefijo de retrieval; el límite de 512 tokens obliga a fragmentar documentos en trozos de tamaño adecuado.
-- Motor de preguntas y respuestas sobre corpus en inglés (por ejemplo, soporte interno): recuperar los pasajes más relevantes con nDCG@10 cercano a 0,66 en MS MARCO y alimentar un modelo generativo aparte.
-- Deduplicación y clustering de tickets o artículos: calcular similitud coseno entre embeddings y agrupar por umbral; el tamaño reducido (23 M de parámetros) permite procesar grandes volúmenes en CPU.
-- Filtrado de contenido y clasificación de reseñas: usar la precisión 1-NN observada (0,891 en Amazon Polarity, 0,856 en AG News) como clasificador ligero por vecino más cercano.
-- Detección de similitud entre frases para control de calidad de traducciones o paráfrasis: la correlación de Spearman de 0,872 en STSBenchmark y 0,801 en SICK-R es adecuada para umbrales de similitud.
-- Despliegue en entornos con recursos limitados: los builds Q4_0 e IQ4_NL ocupan 14,51 MB, lo que permite ejecutar el modelo en CPU o dispositivos de borde para búsqueda local.
-- Recuperación científica: con nDCG@10 de 0,711 en SciFact, sirve para indexar resúmenes y artículos y localizar evidencia.
+- Busqueda semantica en documentacion tecnica: indexar pasajes de documentacion como embeddings de 1.024 dimensiones y recuperar los mas relevantes para una consulta en ingles, usando el prefijo de recuperacion en las queries y texto sin prefijo en los documentos.
+- RAG sobre bases de conocimiento de hasta 512 tokens por fragmento: generar embeddings de chunks de documentacion y recuperar contexto para un LLM generativo, con la ventaja de que el encoder cabe en CPU y permite indexacion masiva a bajo coste.
+- Deduplicacion y clustering de textos: calcular similitud coseno entre embeddings de articulos, tickets o resenas para agrupar contenido semanticamente equivalente, aprovechando la precision mantenida incluso en Q4_0 (Spearman 0,8675 en STSBenchmark).
+- Clasificacion de resenas y noticias por 1-NN: usar los embeddings como representacion para clasificar sentimiento (Amazon Polarity, 0,8910 de accuracy en FP32) o categoria de noticia (AG News, 0,8560), sin entrenar un clasificador dedicado.
+- Filtrado de candidatos en pipelines de moderacion o compliance: precalcular embeddings de un corpus de referencia y comparar consultas nuevas por similitud para detectar contenido proximo a casos conocidos.
+- Sistemas de recomendacion basados en contenido: representar items (titulos, descripciones) como vectores y recomendar por proximidad semantica, con latencia baja gracias al reducido tamano del modelo.
+- Evaluacion de similitud de frases en control de calidad de traducciones o parafrasis: comparar pares de frases con la metrica Spearman documentada (0,8721 en STSBenchmark, 0,8007 en SICK-R) para validar consistencia semantica.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor de los builds GGUF. La referencia es FP32; la evaluación usa embeddings de 1.024 dimensiones con prefijo en consultas y sin prefijo en documentos. KL se calcula a T=0,05 (nats).
+La model card publica evaluaciones de las builds GGUF frente a la referencia FP32. La tabla siguiente resume las metricas principales por build.
 
-| Build | Tamaño (MB) | KL medio (nats) | nDCG@10 medio | SQNR de pesos (dB) |
-|---|---:|---:|---:|---:|
-| FP32 (referencia) | 92,47 | 0 | 0,6326 | ∞ |
-| F16 | 46,62 | 2,326e-6 | 0,6327 | 73,80 |
-| Q8_0 | 25,67 | 2,500e-4 | 0,6353 | 45,38 |
-| Q5_0 | 17,30 | 0,005132 | 0,6342 | 27,35 |
-| Q4_1 | 15,90 | 0,01712 | 0,6284 | 22,21 |
-| Q4_0 | 14,51 | 0,02347 | 0,6244 | 21,29 |
-| IQ4_NL | 14,51 | 0,01530 | 0,6256 | 22,43 |
+| Build | Tamano (MB) | BPW | KL media T=0,05 (nats) | nDCG@10 media | SQNR de pesos (dB) |
+|---|---:|---:|---:|---:|---:|
+| FP32 referencia | 92,47 | 32,00 | 0 | 0,6326 | infinito |
+| F16 | 46,62 | 16,02 | 2,326e-6 | 0,6327 | 73,80 |
+| Q8_0 | 25,68 | 8,72 | 2,500e-4 | 0,6353 | 45,38 |
+| Q5_0 | 17,30 | 5,81 | 0,005132 | 0,6342 | 27,35 |
+| Q4_1 | 15,90 | 5,32 | 0,01712 | 0,6284 | 22,21 |
+| Q4_0 | 14,51 | 4,83 | 0,02347 | 0,6244 | 21,29 |
+| IQ4_NL | 14,51 | 4,83 | 0,01530 | 0,6256 | 22,43 |
 
-Puntuaciones por tarea (selección):
+Metricas de tarea por dataset (FP32 frente a builds seleccionadas):
 
-| Dataset | Métrica | FP32 | F16 | Q8_0 | Q5_0 | Q4_1 | Q4_0 | IQ4_NL |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| MS MARCO v1.1 QA validation | nDCG@10 | 0,6595 | 0,6599 | 0,6613 | 0,6620 | 0,6603 | 0,6627 | 0,6598 |
-| FiQA2018 test | nDCG@10 | 0,5271 | 0,5272 | 0,5273 | 0,5259 | 0,5211 | 0,5129 | 0,5185 |
-| SciFact test | nDCG@10 | 0,7111 | 0,7111 | 0,7172 | 0,7146 | 0,7037 | 0,6978 | 0,6986 |
-| STSBenchmark test | Spearman | 0,8721 | 0,8721 | 0,8718 | 0,8715 | 0,8676 | 0,8675 | 0,8667 |
-| SICK-R test | Spearman | 0,8007 | 0,8007 | 0,8004 | 0,8002 | 0,7991 | 0,7997 | 0,7963 |
-| AG News test | 1-NN accuracy | 0,8560 | 0,8565 | 0,8550 | 0,8585 | 0,8580 | 0,8500 | 0,8615 |
-| Amazon Polarity test | 1-NN accuracy | 0,8910 | 0,8910 | 0,8880 | 0,8850 | 0,8815 | 0,8850 | 0,8815 |
+| Dataset | Metrica | FP32 | F16 | Q8_0 | Q4_0 | IQ4_NL |
+|---|---|---:|---:|---:|---:|---:|
+| MS MARCO v1.1 QA validation | nDCG@10 | 0,6595 | 0,6599 | 0,6613 | 0,6627 | 0,6598 |
+| FiQA2018 test | nDCG@10 | 0,5271 | 0,5272 | 0,5273 | 0,5129 | 0,5185 |
+| SciFact test | nDCG@10 | 0,7111 | 0,7111 | 0,7172 | 0,6978 | 0,6986 |
+| STSBenchmark test | Spearman | 0,8721 | 0,8721 | 0,8718 | 0,8675 | 0,8667 |
+| SICK-R test | Spearman | 0,8007 | 0,8007 | 0,8004 | 0,7997 | 0,7963 |
+| AG News test | 1-NN accuracy | 0,8560 | 0,8565 | 0,8550 | 0,8500 | 0,8615 |
+| Amazon Polarity test | 1-NN accuracy | 0,8910 | 0,8910 | 0,8880 | 0,8850 | 0,8815 |
 
-No se han publicado en la información disponible comparaciones con otros modelos de embeddings (por ejemplo, modelos de la familia MiniLM o E5); los benchmarks anteriores comparan únicamente builds del propio modelo frente a su referencia FP32.
+A igual tamano de fichero, IQ4_NL presenta un 35 % menos de KL media que Q4_0. La evaluacion cubre 1.000 queries y 10.000 pasajes en MS MARCO, 648 queries y 5.000 documentos en FiQA2018, y el corpus completo de 5.183 documentos en SciFact.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB en cualquier build (14,51 MB para Q4_0 e IQ4_NL; 46,62 MB para F16), sin contar overhead del runtime.
-- Cabe en cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) y también en CPU; no requiere GPU dedicada.
-- GPU recomendadas para alto throughput: A100, H100 o L4 si se procesan millones de documentos por lote; el cuello de botella será el ancho de banda y el tamaño de lote, no la VRAM.
-- Opciones de despliegue: llama.cpp y bindings GGUF (por ejemplo, `llama-embedding`); el tag `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face. vLLM, TGI y Ollama no están confirmados en la información disponible para este formato concreto.
-- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño (23 M de parámetros) se espera latencia de milisegundos por frase en CPU, pero es una estimación no verificada.
+- VRAM estimada: entre 15 MB (Q4_0) y 47 MB (F16) para los pesos, mas overhead de contexto y activaciones; en la practica, menos de 1 GB en cualquier configuracion.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el modelo es viable en GTX 1050, RTX 3060, RTX 4090, A100 y H100 sin problemas de capacidad.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas e integradas.
+- Ejecucion en CPU: viable y recomendable para indexacion masiva; el modelo de 23 millones de parametros procesa lotes grandes en CPU con latencia aceptable.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, servidores compatibles con GGUF; el modelo base en safetensors puede servirse con sentence-transformers, vLLM (soporte de embeddings) o TGI.
+- Latencia y throughput: no se han publicado cifras concretas en la informacion disponible; por el tamano del modelo, se espera throughput alto en lotes y latencia de milisegundos por frase en GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de rendimiento de modelos alternativos de embeddings comparables, por lo que la comparación cuantitativa no está disponible. A continuación se comparan los propios builds entre sí:
+| Modelo | Parametros | Contexto | Dimension | Licencia | Formato |
+|---|---:|---:|---:|---|---|
+| mdbr-leaf-mt-GGUF | 22,96 M | 512 | 1.024 | Apache 2.0 | GGUF |
+| all-MiniLM-L6-v2 | 22,7 M | 256 | 384 | Apache 2.0 | safetensors, GGUF |
+| bge-small-en-v1.5 | 33,4 M | 512 | 384 | MIT | safetensors, GGUF |
+| e5-small-v2 | 33,4 M | 512 | 384 | MIT | safetensors, GGUF |
 
-| Criterio | F16 | Q8_0 | Q5_0 | Q4_1 | Q4_0 | IQ4_NL |
-|---|---|---|---|---|---|---|
-| Tamaño (MB) | 46,62 | 25,67 | 17,30 | 15,90 | 14,51 | 14,51 |
-| KL medio (nats) | 2,326e-6 | 2,500e-4 | 0,005132 | 0,01712 | 0,02347 | 0,01530 |
-| nDCG@10 medio | 0,6327 | 0,6353 | 0,6342 | 0,6284 | 0,6244 | 0,6256 |
-| Uso recomendado | Máxima fidelidad | Equilibrio tamaño/calidad | Compresión moderada | Compresión alta | Menor tamaño, mayor pérdida | Mejor relación calidad/tamaño a 4 bits |
-
-Comparación con modelos de la misma categoría (parámetros, contexto, licencia): no disponible en la información proporcionada.
+La comparativa se basa en caracteristicas publicas de modelos de embeddings ligeros en ingles; no se dispone de una evaluacion cruzada directa en la informacion proporcionada. Frente a all-MiniLM-L6-v2, mdbr-leaf-mt ofrece mayor dimension de embedding (1.024 frente a 384) y contexto de 512 tokens frente a 256. Frente a bge-small-en-v1.5 y e5-small-v2, el tamano es menor (23 M frente a 33 M) manteniendo contexto de 512 y una dimension de salida superior. La licencia Apache 2.0 es permisiva para uso comercial.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: los tags y la model card declaran únicamente `en`; el rendimiento en otros idiomas no está evaluado y probablemente sea deficiente.
-- Límite estricto de 512 tokens por entrada, incluyendo el prefijo de retrieval y los tokens especiales; los documentos largos deben fragmentarse.
-- El prefijo de consulta es obligatorio para retrieval (`"Represent this sentence for searching relevant passages: "`, con espacio final); omitirlo degrada la recuperación.
-- La cuantización introduce pérdida medible: Q4_0 tiene un KL medio de 0,02347 nats frente a 2,326e-6 de F16, con caída de nDCG@10 en FiQA2018 (0,5129 frente a 0,5271).
-- Riesgo de alucinación no aplica en el sentido generativo (es un encoder), pero los embeddings pueden producir similitudes engañosas en dominios fuera de distribución.
-- Sesgos conocidos: no documentados en la información disponible; al entrenarse con datos en inglés, puede reflejar sesgos de ese corpus.
-- Licencia Apache 2.0: permite uso comercial y modificación; no se identifican restricciones adicionales en la información disponible.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria independiente de los resultados reportados.
-- El autor de los builds (tulioranjos) no es MongoDB Research; la calidad del empaquetado GGUF depende de terceros, aunque el autor documenta el proceso de evaluación.
+- Solo soporta ingles; no se ha validado su rendimiento en otros idiomas.
+- Contexto limitado a 512 tokens, incluyendo el prefijo de recuperacion y los tokens especiales; los documentos mas largos deben fragmentarse.
+- El prefijo de recuperacion debe aplicarse exactamente, con espacio final incluido, a las consultas; omitirlo o aplicarlo a documentos degrada la recuperacion.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Riesgo de alucinacion no aplicable en sentido estricto, pero la similitud semantica puede producir falsos positivos en corpus con vocabulario ambiguo.
+- Las builds de baja precision (Q4_0, IQ4_NL) muestran degradacion medible: KL media de 0,02347 y 0,01530 nats respectivamente frente a 0 en FP32; para retrieval sensible a ranking se recomienda Q8_0 o superior.
+- No se uso importance matrix en la cuantizacion, segun la model card.
+- Sesgos conocidos: no documentados en la informacion proporcionada; al entrenarse sobre datos en ingles, puede heredar sesgos de ese corpus.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar los terminos del modelo base MongoDB/mdbr-leaf-mt y citar el paper LEAF.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/tulioranjos/mdbr-leaf-mt-GGUF
 - Modelo base: https://huggingface.co/MongoDB/mdbr-leaf-mt
-- Configuración del prompt de retrieval (upstream): https://huggingface.co/MongoDB/mdbr-leaf-mt/blob/1ed41b22ce166d66c24f88ebfc340e1f03adb20f/config_sentence_transformers.json
-- Checkpoint fijado del modelo base: https://huggingface.co/MongoDB/mdbr-leaf-mt/tree/1ed41b22ce166d66c24f88ebfc340e1f03adb20f
-- Paper LEAF (Vujanic y Rückstieß): https://aclanthology.org/2026.acl-long.2008/
+- Checkpoint fijado para evaluacion: https://huggingface.co/MongoDB/mdbr-leaf-mt/tree/1ed41b22ce166d66c24f88ebfc340e1f03adb20f
+- Configuracion del prompt de recuperacion: https://huggingface.co/MongoDB/mdbr-leaf-mt/blob/1ed41b22ce166d66c24f88ebfc340e1f03adb20f/config_sentence_transformers.json
+- Paper LEAF (ACL 2026): https://aclanthology.org/2026.acl-long.2008/

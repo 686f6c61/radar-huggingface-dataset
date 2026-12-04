@@ -2,105 +2,106 @@
 
 ## Resumen
 
-Qwen-Image-2.1-TailSteer es un ajuste fino (finetune) del modelo de difusion Qwen-Image-2.1 de Alibaba Qwen, publicado por el usuario Lyricccco. Su proposito es mitigar la deriva acumulativa (drift) que se produce en edicion de imagenes iterativa multi-turno: cuando la salida de cada edicion se convierte en la entrada de la siguiente, los detalles de identidad, ropa y fondo tienden a degradarse. TailSteer es una etapa final de entrenamiento que conserva en gran medida las capacidades del modelo base mientras reduce esa degradacion.
+Qwen-Image-2.1-TailSteer es un checkpoint de ajuste fino (finetune) del modelo generativo de imagenes Qwen-Image-2.1 de Alibaba Qwen, publicado por el usuario independiente Lyricccco. Su proposito concreto es reducir la deriva (drift) acumulada que se produce al encadenar multiples ediciones de imagen sucesivas sobre una misma escena, manteniendo intactas tanto la generacion texto-a-imagen como la edicion de un solo turno del modelo base.
 
-El modelo mantiene la misma arquitectura y el mismo formato de pesos que Qwen-Image-2.1, con 7.115.124.736 parametros en safetensors y un repositorio de 47,4 GB. Se carga con la misma API de `diffusers` (`QwenImage21Pipeline`) y los mismos nodos nativos de ComfyUI, sin adaptadores ni modulos de inferencia adicionales. Segun la model card, mejora en +1,22 dB de PSNR y un 11,5 % menos de LPIPS fuera de la region editada en el turno 10 del benchmark Add & Preserve.
+El modelo forma parte de la familia TailSteer, un conjunto de checkpoints "drop-in" (intercambiables directamente) para distintos backbones generativos: FLUX.2 klein Base 9B, SenseNova-U1.5-8B-MoT y el propio Qwen-Image-2.1. La tecnica TailSteer se documenta en el articulo arXiv:2611.06741 y esta pensada para flujos creativos de edicion multi-turno y multi-entrada, donde el usuario refina iterativamente una imagen durante decenas de pasos.
 
-Es relevante para flujos de edicion de imagen en produccion donde se encadenan varias ediciones sobre la misma escena, ya que permite mantener la identidad de personas y objetos sin cambiar el stack tecnico existente. La licencia es `qwen-research` (etiquetada como `other`), lo que condiciona su uso comercial.
+Con 7.115.124.736 parametros (aproximadamente 7,1 mil millones) en formato safetensors y un repositorio de 47,4 GB, se distribuye bajo la licencia qwen-research heredada del modelo base y se integra en el ecosistema Diffusers mediante la clase QwenImage21Pipeline. Es relevante ahora porque ataca un problema practico poco cubierto por los modelos de edicion de imagen convencionales: la degradacion acumulativa de la fidelidad en cadenas largas de ediciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion basado en transformer (Qwen-Image-2.1); no se detalla la variante exacta en la informacion disponible |
-| Parametros totales | 7.115.124.736 |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo de difusion para generacion y edicion de imagen; hereda la arquitectura del backbone Qwen-Image-2.1) |
+| Parametros totales | 7.115.124.736 (aprox. 7,1B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; la release actual es BF16 y no se han validado configuraciones cuantizadas |
-| Idiomas soportados | no disponible (los benchmarks reportan resultados en EN y ZH) |
-| Licencia | qwen-research (`other`) |
-| Formato de pesos | safetensors (BF16); incluye transformer BF16 para ComfyUI |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el ejemplo de uso emplea bfloat16) |
+| Idiomas soportados | no disponible |
+| Licencia | qwen-research (campo license: other, license_name: qwen-research) |
+| Formato de pesos | safetensors (libreria diffusers) |
 
 ## Arquitectura y entrenamiento
 
-TailSteer es una etapa final de entrenamiento sobre los pesos completos de Qwen-Image-2.1, un modelo de difusion para generacion y edicion de imagenes. La model card indica que se conservan la misma arquitectura, el mismo layout oficial y la misma API de carga, por lo que se trata de un finetune de pesos completos y no de un adaptador LoRA ni de un merge. El objetivo del entrenamiento es reducir la deriva acumulativa cuando cada edicion se realimenta como entrada de la siguiente, sin sacrificar las capacidades de generacion texto-a-imagen ni de edicion de un solo turno.
+El modelo es un ajuste fino del checkpoint Qwen-Image-2.1, por lo que conserva la arquitectura del backbone original (un modelo de difusion para tareas texto-a-imagen y edicion de imagen, integrado en Diffusers como `QwenImage21Pipeline`). El autor no detalla en la model card la arquitectura interna del backbone ni la composicion exacta del dataset de entrenamiento; solo indica que se trata de un finetune sobre el modelo base y remite a la pagina del proyecto y al articulo arXiv:2611.06741 para los detalles tecnicos de la tecnica TailSteer.
 
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO; al tratarse de un modelo de difusion, estos conceptos no aplican del mismo modo. Se enlazan dos datasets: TailSteer-Source (datos de entrenamiento) y Add-and-Preserve (benchmark de evaluacion con 100 imagenes y diez turnos). La innovacion destacable es el uso de TailSteer a lo largo de la trayectoria de denoising original, sin necesidad de mascaras de preservacion ni de conmutacion de modelos en inferencia.
+La innovacion principal es el mecanismo TailSteer, orientado a controlar la acumulacion de errores en cadenas de edicion multi-turno. Segun los datos publicados, el entrenamiento busca preservar la capacidad de generacion texto-a-imagen y de edicion de un solo turno del modelo base mientras se mejora la consistencia en secuencias largas de ediciones. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO (no aplicables de forma convencional a un modelo de difusion de imagen).
 
 ## Capacidades
 
-- Generacion de texto a imagen (text-to-image) con el mismo checkpoint.
-- Edicion de imagen de un solo turno mediante instrucciones en lenguaje natural.
-- Edicion iterativa multi-turno con menor deriva acumulativa; se ha probado una cadena de 20 ediciones sucesivas.
-- Edicion multi-imagen con referencias (por ejemplo, una persona y una guia de pose como entradas ordinarias).
-- Compatibilidad con la interfaz oficial de Qwen para multiples imagenes de referencia.
-- Integracion nativa en ComfyUI mediante los nodos de Qwen-Image-2.1 (single-turn, multi-turn, multi-imagen y text-to-image).
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, audio ni modos de razonamiento explicito.
+- Generacion texto-a-imagen: mantiene la capacidad del modelo base; en once pares con el mismo prompt, semilla y esquema de muestreo, TailSteer conserva en gran medida composicion, color y estilo del original.
+- Edicion de imagen de un solo turno: soporta ediciones globales y locales (se mencionan ejemplos de GEdit-Bench), con mejora de PSNR enmascarado en edicion local de 13,73 a 14,31 dB.
+- Edicion multi-turno con reduccion de deriva: capacidad central del modelo; en secuencias de hasta 20 turnos mantiene mejor la coherencia de la escena que el modelo base.
+- Flujos multi-entrada (multi-input): la model card muestra flujos creativos con multiples objetos y entradas intercambiandose a lo largo de veinte ediciones.
+- Integracion con ComfyUI: se documenta configuracion para ComfyUI ademas del uso via Diffusers.
+- Compatibilidad drop-in: sustituye directamente al checkpoint base en el pipeline `QwenImage21Pipeline` sin cambios de codigo.
+- Tool calling / function calling: no disponible (no es una capacidad propia de un modelo de difusion de imagen).
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Edicion iterativa de escenas en produccion audiovisual: encadenar decenas de ediciones sobre el mismo fotograma manteniendo la identidad de los personajes y el fondo, gracias a la reduccion de drift medida en Add & Preserve.
-- Retoque fotografico por lotes: aplicar cambios de vestuario, iluminacion o color sobre un catalogo de imagenes pasando cada resultado como entrada de la siguiente edicion sin degradar texturas.
-- Diseno de producto y variaciones: generar una imagen base con texto-a-imagen y aplicar variaciones sucesivas (materiales, colores, accesorios) conservando la forma y el contexto del objeto.
-- Previsualizacion creativa en navegador: usar la demo comunitaria de Hugging Face Spaces para probar ediciones sin instalacion local, util para evaluacion rapida antes de integrar el modelo.
-- Flujos de trabajo en ComfyUI: sustituir el transformer BF16 de Qwen-Image-2.1 por el de TailSteer en grafos existentes, sin nodos personalizados ni merge de LoRA, para pipelines de edicion ya desplegados.
-- Edicion guiada por referencias multiples: mantener una persona y una guia de pose como entradas para generar variaciones consistentes en sesiones de fotografia o moda.
-- Investigacion en edicion de imagenes: usar Add & Preserve y los datasets enlazados para medir preservacion de fondo y completado de objetos en cadenas de diez turnos.
+- Refinamiento iterativo de ilustracion: un ilustrador parte de una composicion generada por texto y aplica veinte o mas ediciones sucesivas (cambiar ropa, anadir objetos, ajustar poses); TailSteer evita que los elementos ya colocados se degraden o desaparezcan, como muestra el ejemplo de los tres artesanos del cuero.
+- Edicion de producto en catalogo de e-commerce: aplicar cambios incrementales sobre la foto de un producto (fondo, color, accesorios) manteniendo intacto el resto de la imagen; la mejora de PSNR en la zona no editada (de 16,87 a 18,10 dB en el benchmark Add & Preserve) reduce el retrabajo manual.
+- Diseno de escenas con multiples sujetos: flujos donde varios personajes u objetos intercambian atributos a lo largo de turnos; el modelo conserva la identidad y posicion de cada elemento entre ediciones.
+- Postproduccion y retoque por lotes: pipelines que aplican una secuencia fija de ediciones sobre muchas imagenes, donde la deriva acumulada degradaria el resultado final; la preservacion fuera de la region editada es critica.
+- Prototipado rapido en ComfyUI: estudio de diseno que encadena nodos de edicion en ComfyUI para explorar variantes de una misma escena sin perder el estado previo.
+- Generacion texto-a-imagen directa: sustitucion del modelo base en pipelines existentes de sintesis de imagenes sin perdida apreciable de calidad, segun los pares emparejados publicados.
+- Investigacion en edicion multi-turno: banco de pruebas para estudiar la acumulacion de errores en modelos de difusion, con curvas PSNR, SSIM y LPIPS publicadas sobre 97 secuencias de diez turnos.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (modelo base frente a TailSteer):
+Los unicos datos publicados en la informacion disponible corresponden al benchmark Add & Preserve (97 secuencias emparejadas de diez turnos) y a un ejemplo de edicion local de GEdit-Bench. No se publican resultados de MMLU, HumanEval, GSM8K ni benchmarks de texto, por no ser aplicables a un modelo de imagen.
 
-| Benchmark | Modelo base | Tras TailSteer |
-|---|---:|---:|
-| Qwen-IB EN ↑ | 53,39 | 53,06 |
-| Qwen-IB ZH ↑ | 53,34 | 53,20 |
-| BizGen ES (%) ↑ | 57,03 | 57,38 |
-| GEdit EN ↑ | 8,11 | 8,04 |
-| GEdit ZH ↑ | 7,80 | 7,72 |
-| RISE accuracy (%) ↑ | 20,56 | 18,06 |
-| ImgEdit ↑ | 4,40 | 4,42 |
+| Benchmark | Metrica | Modelo base | TailSteer | Turno |
+|---|---|---|---|---|
+| Add & Preserve | PSNR | 16,87 dB | 18,10 dB | 10 |
+| Add & Preserve | SSIM | mejora (valor no disponible) | mejora (valor no disponible) | 10 |
+| Add & Preserve | LPIPS | mejora (valor no disponible) | mejora (valor no disponible) | 10 |
+| GEdit-Bench (edicion local) | PSNR enmascarado | 13,73 dB | 14,31 dB | 1 |
 
-En preservacion fuera de la region editada, en el turno 10 de Add & Preserve: +1,22 dB de PSNR y un 11,5 % menos de LPIPS. El rendimiento en RISE es inferior al del modelo base en esta configuracion.
+La model card menciona comparaciones graficas con GPT-Image-2.5 Sunburst en las curvas de preservacion, pero no se proporcionan los valores numericos de ese modelo en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 7,1 mil millones de parametros en BF16, el peso del transformer ronda los 14 GB, a lo que hay que sumar el text encoder y el VAE del modelo base.
-- GPU recomendadas: no especificadas en la informacion disponible; por tamano, se requiere al menos una GPU con suficiente VRAM para BF16 (A100, H100 o equivalentes).
-- Cabe en GPU de consumo: no validado; la model card indica explicitamente que las configuraciones cuantizadas y para GPU de consumo no se han validado.
-- Opciones de despliegue: `diffusers` con `QwenImage21Pipeline` (BF16) y ComfyUI con los nodos nativos de Qwen-Image-2.1; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles; la model card menciona un schedule de muestreo de 40 pasos.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 7,1B parametros en bfloat16 los pesos ocupan aproximadamente 14,2 GB, a lo que hay que sumar el resto de componentes del pipeline de difusion (codificadores de texto, VAE y activaciones), por lo que se recomienda contar con margen adicional.
+- GPU recomendadas: no especificadas por el autor; por tamano, GPUs de datacenter como A100 o H100 son adecuadas, y tarjetas consumer de gama alta con 24 GB (RTX 4090) deberian poder alojar el modelo en bfloat16 con gestion cuidadosa de memoria.
+- Cabe en GPU consumer: probable en GPUs de 24 GB o mas; no confirmado por el autor en la informacion disponible.
+- Opciones de despliegue: Diffusers (`QwenImage21Pipeline`) y ComfyUI son las dos vias documentadas. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion de imagen de este tipo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen-Image-2.1-TailSteer | 7.115.124.736 | no disponible | Mejora preservacion multi-turno (+1,22 dB PSNR, -11,5 % LPIPS en turno 10); puntuaciones cercanas al base en Qwen-IB, GEdit, ImgEdit | qwen-research | Hugging Face, ComfyUI, demo en Spaces |
-| Qwen-Image-2.1 (base) | no disponible | no disponible | Referencia de los benchmarks anteriores | qwen-research | Hugging Face |
-| Otros modelos de edicion de imagen | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen-Image-2.1-TailSteer | 7,1B | Edicion multi-turno con reduccion de deriva | qwen-research | Hugging Face (Lyricccco) |
+| Qwen-Image-2.1 (base) | no disponible en la informacion | Texto-a-imagen y edicion | qwen-research | Hugging Face (Qwen) |
+| FLUX.2 klein Base 9B - TailSteer | 9B (segun nombre) | Edicion multi-turno con reduccion de deriva | no disponible | Hugging Face (Lyricccco) |
+| SenseNova-U1.5-8B-MoT - TailSteer | 8B (segun nombre) | Edicion multi-turno con reduccion de deriva | no disponible | Hugging Face (sensenova) |
+| GPT-Image-2.5 Sunburst | no disponible | Edicion de imagen (comparado en la model card) | propietaria | no disponible |
 
-No se dispone en la informacion proporcionada de datos suficientes para comparar con alternativas de terceros de la misma categoria.
+La comparativa directa mas relevante es contra el modelo base Qwen-Image-2.1, del que TailSteer es un finetune: misma arquitectura y mismo pipeline, con mejora medida en preservacion multi-turno. Las otras dos variantes TailSteer (FLUX.2 klein y SenseNova) cubren el mismo objetivo sobre backbones distintos.
 
 ## Limitaciones y advertencias
 
-- La licencia `qwen-research` (etiquetada como `other`) restringe el uso comercial; es necesario revisar el archivo LICENSE antes de desplegar en produccion.
-- El rendimiento en RISE accuracy cae respecto al modelo base (20,56 a 18,06), por lo que no es adecuado para tareas evaluadas con esa metrica.
-- La release actual es solo BF16; no se han validado configuraciones cuantizadas ni GPU de consumo, lo que limita el despliegue en hardware modesto.
-- Riesgo de alucinacion y de cambios no solicitados inherente a los modelos de difusion de edicion; la preservacion mejora pero no es perfecta.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Idiomas soportados: no disponibles; los benchmarks solo cubren EN y ZH.
-- La model card advierte de que una version mas fuerte (el doble de capacidad de preservacion) esta en camino, lo que puede implicar cambios de version.
-- El autor es un usuario individual (Lyricccco), no el equipo oficial de Qwen; el soporte y la garantia de mantenimiento no estan respaldados por Alibaba.
+- Licencia qwen-research: es una licencia de investigacion heredada del modelo base; el uso comercial puede estar restringido y debe revisarse el archivo LICENSE antes de desplegar en produccion.
+- Deriva no eliminada por completo: el modelo reduce la acumulacion de errores pero no la suprime; en cadenas muy largas la fidelidad sigue degradandose, como muestran las curvas publicadas.
+- Sesgos: no se documentan sesgos conocidos en la informacion disponible; al heredar el backbone Qwen-Image-2.1, arrastra los sesgos de sus datos de entrenamiento originales.
+- Alucinacion visual: no se documenta una evaluacion especifica de fidelidad semantica al prompt en cadenas largas; los ejemplos publicados son cualitativos salvo en las metricas de preservacion.
+- Idiomas: no se especifican los idiomas soportados en prompts; no disponible.
+- Dependencia del modelo base: requiere el pipeline `QwenImage21Pipeline` de Diffusers y es un drop-in, por lo que las limitaciones del backbone original (resolucion, tipos de edicion soportados) se mantienen.
+- Repositorio de gran tamano: 47,4 GB, lo que condiciona el almacenamiento y la descarga.
+- Resultados de benchmark limitados: solo se publican PSNR/SSIM/LPIPS del benchmark Add & Preserve y dos valores de PSNR; no hay evaluacion exhaustiva en benchmarks estandar de edicion de imagen en la informacion disponible.
+- Modelo de comunidad: publicado por un autor individual, no por el equipo oficial de Qwen; el soporte y las actualizaciones dependen del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lyricccco/Qwen-Image-2.1-TailSteer
-- Repositorio GitHub: https://github.com/Lyricccco/tailsteer
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/akhaliq/endless-edit-tailsteer
-- Dataset de entrenamiento: https://huggingface.co/datasets/Lyricccco/TailSteer-Source
-- Dataset de evaluacion Add & Preserve: https://huggingface.co/datasets/Lyricccco/Add-and-Preserve
-- Transformer BF16 para ComfyUI: https://huggingface.co/Lyricccco/Qwen-Image-2.1-TailSteer/resolve/main/comfyui/qwen_image_2.1_tailsteer_bf16.safetensors
-- Guia de ComfyUI: https://huggingface.co/Lyricccco/Qwen-Image-2.1-TailSteer/blob/main/comfyui/README.md
-- Workflows de ComfyUI: https://huggingface.co/Lyricccco/Qwen-Image-2.1-TailSteer/tree/main/comfyui/workflows
-- Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1
-- Paper referenciado (arXiv:2611.06741): no disponible como enlace directo en la informacion proporcionada
+- Modelo base Qwen-Image-2.1: https://huggingface.co/Qwen/Qwen-Image-2.1
+- Pagina del proyecto TailSteer: https://lyricccco.github.io/tailsteer/
+- Repositorio GitHub de TailSteer: https://github.com/Lyricccco/tailsteer
+- Demo de la comunidad: https://huggingface.co/spaces/akhaliq/endless-edit-tailsteer
+- Variante FLUX.2 klein Base 9B - TailSteer: https://huggingface.co/Lyricccco/FLUX.2-klein-base-9B-TailSteer
+- Variante SenseNova-U1.5-8B-MoT - TailSteer: https://huggingface.co/sensenova/SenseNova-U1.5-8B-MoT-TailSteer
+- Dataset GEdit-Bench: https://huggingface.co/datasets/stepfun-ai/GEdit-Bench
+- Articulo de referencia: arXiv:2611.06741
+- Archivos del checkpoint: https://huggingface.co/Lyricccco/Qwen-Image-2.1-TailSteer/tree/main

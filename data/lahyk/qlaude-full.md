@@ -2,89 +2,87 @@
 
 ## Resumen
 
-Qlaude-full es un ajuste fino (fine-tuning) del modelo multimodal google/gemma-4-31B-it, desarrollado por el usuario lahyk y publicado en Hugging Face. El modelo se presenta como un asistente especializado en conversacion breve y en respuestas completas de desarrollo frontend, depuracion (debugging) y tareas agenticas. Se distribuye con licencia Apache 2.0 y pesos en formato safetensors, con un total de 31.273.086.512 parametros.
+Qlaude 31B es un ajuste fino mediante LoRA sobre el modelo multimodal Gemma 4 31B de Google, desarrollado por el usuario lahyk. El modelo se presenta como un asistente de programación que responde en un tono calmado, educado y práctico, con una identidad propia: cuando se le pregunta quién es, responde que es Qlaude 31B y no Gemma ni Claude. La versión publicada en este repositorio (`Qlaude-full`) es el modelo completamente fusionado (merged), distribuido en safetensors, y existe un repositorio paralelo con cuantizaciones GGUF.
 
-La relevancia de este modelo radica en su especializacion: parte de una base multimodal de 31B (entrada imagen-texto a texto) y la adapta mediante QLoRA hacia casos de uso de asistencia a la programacion, con enfasis en frontend y en flujos de agente. Al derivar de Gemma 4, hereda la arquitectura transformer densa del modelo base, aunque la model card no detalla innovaciones arquitectonicas propias.
+El objetivo principal del ajuste es mejorar el comportamiento en tareas de generación de código: en lugar de dar fragmentos o placeholders, el modelo tiende a entregar archivos completos y ejecutables (imports, componentes, estilos, estado y una breve explicación de la causa del problema). El conjunto de datos de entrenamiento de la versión v6 prioriza tareas de diseño frontend (landings, modales, navegación, animaciones) junto con ejemplos de identidad, estilo de código y escenarios agénticos.
 
-El modelo es muy reciente (creado en noviembre de 2026) y cuenta con cero descargas y cero likes en el momento de la consulta, por lo que no existen datos publicos de benchmarks ni evaluaciones independientes. Toda la informacion tecnica adicional procede de la model card del autor, que es escueta.
+Con 31.273.086.512 parámetros y una ventana de contexto de entrenamiento de 4096 tokens, es un modelo de tamaño medio-grande pensado para despliegue en servidores con GPU de gama alta o mediante cuantización en hardware más modesto. Su relevancia actual radica en ser un ejemplo de personalización ligera (LoRA de rango 32) sobre un modelo base reciente, con licencia "other" que conviene revisar antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), derivada de google/gemma-4-31B-it |
-| Parametros totales | 31.273.086.512 (31,27B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor no documenta cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer multimodal (image-text-to-text) basado en Gemma 4; ajuste LoRA fusionado |
+| Parametros totales | 31.273.086.512 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4096 tokens (longitud de entrenamiento del ajuste); contexto nativo del modelo base no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (~18.7 GB), GGUF Q8_0 (~32.6 GB), mmproj Q8_0 (~0.81 GB); safetensors en bf16 |
+| Idiomas soportados | Ruso (principal), inglés y chino |
+| Licencia | other |
+| Formato de pesos | safetensors (modelo fusionado), GGUF (repositorio separado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre google/gemma-4-31B-it, un transformer denso multimodal de aproximadamente 31,27B parametros que acepta entradas de imagen y texto y genera texto. El ajuste se realizo mediante QLoRA (cuantizacion de bajo rango), segun indican las etiquetas del repositorio, lo que implica que se entrenaron adaptadores de bajo rango sobre los pesos base cuantizados en lugar de reentrenar todos los parametros.
+El modelo parte de Gemma 4 31B, un transformer multimodal de Google que procesa texto e imágenes (pipeline image-text-to-text). Sobre esta base se aplicó un ajuste LoRA con rango 32 y alpha 64, dirigido a las proyecciones de atención y MLP de Gemma 4. El entrenamiento usó precisión bf16, optimizador paged_adamw_8bit, scheduler coseno, 2 épocas, batch de 1 con acumulación de 8 y una longitud de contexto de 4096 tokens. El tiempo de entrenamiento reportado es de 2708 segundos.
 
-La model card especifica tres fuentes de datos de entrenamiento: conversaciones sinteticas cortas, el dataset glyphsoftware/opus-4.6-frontend-development y el dataset armand0e/claude-fable-5-claude-code, combinados con un muestreo ponderado por conteo. No se documentan el numero de tokens de entrenamiento, la composicion exacta del dataset, la existencia de fases de RLHF o DPO, ni innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El conjunto de datos de la versión v6 contiene 600 ejemplos distribuidos en ocho grupos: `design_v6` (258 ejemplos, 43%), `frontend` (90, 15%), `identity` (60, 10%), `code_style` (60, 10%), `design` (60, 10%), `agent` (30, 5%), `claude` (30, 5%) y `mini` (12, 2%). La innovación principal no es arquitectónica sino de estilo: los ejemplos de `code_style` se reescribieron para que el modelo produzca directamente código completo en lugar de prometer que lo hará, y los ejemplos de identidad enseñan una respuesta directa sobre su nombre y origen. Las métricas reportadas para v6 son train loss 0.6208, eval loss 0.4077 en la segunda época y precisión media de token de 0.8947.
 
 ## Capacidades
 
-- Generacion de texto conversacional, orientada a intercambios breves segun la descripcion del autor.
-- Generacion de codigo frontend completo (HTML, CSS, JavaScript y frameworks asociados), apoyada por el dataset de desarrollo frontend empleado en el entrenamiento.
-- Depuracion y correccion de errores de codigo (debugging), segun la model card.
-- Respuestas de tipo agentico (agentic answers), orientadas a tareas de multiples pasos.
-- Entrada multimodal imagen-texto a texto, heredada del modelo base Gemma 4.
-- Soporte de tool calling / function calling: no disponible (no documentado por el autor).
-- Capacidades multilingues: no disponible (idiomas no declarados).
-- Modo de razonamiento explicito (thinking mode): no disponible.
+- Generación de texto conversacional en ruso, inglés y chino, con un tono calmado y educado.
+- Generación de código completo y ejecutable: archivos con imports, componentes, estilos y uso, en lugar de fragmentos o placeholders.
+- Desarrollo frontend: React, TypeScript, CSS, gestión de estado y depuración de mutaciones de estado (por ejemplo, el patrón `arr.push(x)` seguido de `setState(arr)`).
+- Tareas de diseño y maquetación: landings HTML, interfaces de una sola página, CSS variables, layout responsive, sticky header, modales accesibles, estados hover/focus y animaciones sutiles.
+- Escenarios agénticos: uso de herramientas, cadenas de llamadas e instrucciones paso a paso (grupo `agent` del dataset).
+- Identidad propia definida: responde que es Qlaude 31B, no Gemma ni Claude.
+- Capacidad multimodal heredada del modelo base (image-text-to-text), aunque el ajuste se centra en texto y código.
+- Soporte de tool calling / function calling: no se detalla explícitamente en la información disponible más allá del grupo de datos `agent`.
 
 ## Casos de uso
 
-- Asistencia a desarrolladores frontend: el modelo puede generar componentes completos (formularios, layouts, componentes de interfaz) a partir de una descripcion breve, aprovechando su entrenamiento sobre el dataset opus-4.6-frontend-development.
-- Depuracion de codigo en el editor: dado un fragmento de codigo con errores, el modelo puede proponer correcciones y explicaciones, adecuado por su especializacion en debugging descrita en la model card.
-- Automatizacion de tareas agenticas de desarrollo: puede integrarse en flujos de agente que encadenan lectura de codigo, propuesta de cambios y verificacion, gracias a su orientacion a respuestas agenticas.
-- Chat de soporte tecnico breve: su ajuste sobre conversaciones sinteticas cortas lo hace adecuado para interacciones de pocos turnos con respuestas concisas.
-- Generacion de documentacion tecnica de interfaces: puede redactar descripciones de componentes y APIs a partir de codigo o capturas de pantalla, aprovechando la entrada de imagen del modelo base.
-- Prototipado rapido de interfaces a partir de bocetos: al aceptar entrada de imagen, puede convertir maquetas o capturas en codigo frontend inicial.
-- Reescritura y refactorizacion de fragmentos de codigo: util en pipelines de revision donde se requiere transformar codigo existente manteniendo la funcionalidad.
+- Asistente de programación en producción: el modelo entrega archivos completos con imports y estilos, lo que reduce el trabajo de ensamblaje manual y encaja en flujos donde se espera código listo para pegar en el repositorio.
+- Generación de componentes React/TSX: útil para crear componentes con estado, estilos y manejo de eventos a partir de una descripción, gracias al entrenamiento específico en frontend y al estilo de archivo completo.
+- Maquetación de landings y páginas de marketing: el grupo `design_v6` (43% del dataset) entrena al modelo para producir HTML con CSS variables, layout responsive, cabecera fija y animaciones sutiles en una sola respuesta.
+- Depuración de mutaciones de estado en React: el modelo está entrenado para explicar la causa del problema (por ejemplo, mutar un array antes de llamar a `setState`) y proporcionar el componente corregido completo.
+- Soporte técnico multilingüe en ruso, inglés y chino: puede gestionar consultas de desarrollo en estos tres idiomas, lo que resulta adecuado para equipos distribuidos en esas regiones.
+- Automatización de tareas agénticas: los ejemplos del grupo `agent` permiten usar el modelo en cadenas de llamadas a herramientas con instrucciones secuenciales, aunque conviene validar el comportamiento en producción.
+- Generación de documentación y explicaciones de código: su estilo "primero la causa, luego la solución" sirve para redactar notas técnicas y guías de resolución de errores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de entrenamiento: train loss 0.6208, eval loss 0.4077 (época 2) y precisión media de token 0.8947 en evaluación, además de un tiempo de entrenamiento de 2708 segundos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (BF16/FP16): aproximadamente 62 GB solo para pesos, por lo que requiere multiples GPU o GPU de gran memoria.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 31-35 GB, viable en una A100 40GB o H100 80GB.
-- VRAM estimada en cuantizacion de 4 bits: en torno a 16-20 GB, potencialmente viable en una RTX 4090 (24 GB) o RTX A6000 (48 GB).
-- GPU recomendadas: A100 80GB, H100 80GB o configuraciones multi-GPU para precision completa; RTX 4090 para cuantizacion de 4 bits.
-- Cabe en GPU de consumo: previsiblemente si, en cuantizacion de 4 bits en una RTX 4090 (24 GB), aunque el autor no publica pesos cuantizados.
-- Opciones de despliegue: transformers (libreria declarada); vLLM, llama.cpp, Ollama o TGI no estan documentados por el autor y requeririan conversion manual de pesos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 63 GB en bf16 para los 31.273 millones de parámetros; unos 32.6 GB con la cuantización GGUF Q8_0; unos 18.7 GB con Q4_K_M, más ~0.81 GB del proyector visual si se usa la modalidad de imagen.
+- GPU recomendadas: A100 80 GB o H100 para bf16 sin cuantizar; A100 40 GB o dos GPU de 24 GB en paralelo para Q8_0; RTX 4090 (24 GB) puede ejecutar Q4_K_M con holgura y Q8_0 solo con offloading parcial.
+- Cabe en GPU de consumo: sí, con la cuantización Q4_K_M en tarjetas de 24 GB (RTX 3090, RTX 4090) o incluso en 16 GB con cuantizaciones más agresivas no publicadas en el repositorio.
+- Opciones de despliegue: llama.cpp (con los GGUF y el `mmproj` para visión), transformers con safetensors, vLLM y TGI para el modelo fusionado; Ollama si se importa el GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qlaude-full (lahyk) | 31,27B | no disponible | Apache 2.0 | Ajuste QLoRA de Gemma 4 31B-it, especializado en frontend y agentes |
-| google/gemma-4-31B-it | ~31B | no disponible | Gemma (terminos propios) | Modelo base multimodal; Qlaude hereda su arquitectura |
-| Alternativas de codigo de ~30B | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qlaude 31B (este) | 31.273 M | 4096 (entrenamiento) | other | safetensors, GGUF | Ajuste LoRA de Gemma 4 31B orientado a código y diseño |
+| Gemma 4 31B (base) | ~31.000 M | no disponible | licencia de Google (no disponible en detalle) | safetensors, GGUF | Modelo base multimodal sin el ajuste de estilo ni identidad |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se han proporcionado datos de otros modelos comparables en la información disponible |
 
 ## Limitaciones y advertencias
 
-- No existen evaluaciones independientes ni benchmarks publicados; el rendimiento real es desconocido.
-- El modelo tiene cero descargas y cero likes, lo que sugiere ausencia de validacion por la comunidad.
-- El ajuste con QLoRA sobre un dataset sintetico y dos datasets especificos puede provocar sobreajuste a esos dominios y degradar capacidades generales del modelo base.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mitigaciones.
-- Idiomas soportados no declarados: no se garantiza un rendimiento adecuado en castellano ni en otros idiomas distintos del ingles.
-- Longitud de contexto no documentada, lo que dificulta planificar su uso en tareas con contextos largos.
-- Aunque la licencia del repositorio es Apache 2.0, el modelo base Gemma 4 puede estar sujeto a los terminos de uso de Google; conviene verificar la compatibilidad antes de un uso comercial.
-- No se publican pesos cuantizados, por lo que el despliegue eficiente requiere conversion manual.
-- La model card es muy escueta y no documenta sesgos conocidos, datos de entrenamiento detallados ni limitaciones especificas.
+- El ajuste se entrenó con solo 600 ejemplos y 2 épocas, por lo que el estilo aprendido puede ser frágil fuera de las distribuciones cubiertas (frontend, diseño, identidad).
+- La ventana de contexto de entrenamiento es de 4096 tokens; no se garantiza un comportamiento correcto con contextos más largos aunque el modelo base los soporte.
+- Los idiomas principales son ruso, inglés y chino; el rendimiento en castellano no está documentado y probablemente sea inferior al del modelo base sin ajustar.
+- Riesgo de alucinación en código: aunque el modelo tiende a dar archivos completos, no hay benchmarks que verifiquen la corrección funcional de lo generado; es imprescindible revisar y ejecutar el código antes de usarlo en producción.
+- La licencia es "other" y no se detallan sus términos en la información disponible; es necesario consultar el repositorio y la licencia de Gemma 4 antes de cualquier uso comercial.
+- La identidad inducida por el ajuste ("Qlaude 31B") puede entrar en conflicto con expectativas de atribución al modelo base; conviene documentarlo en aplicaciones de cara al usuario.
+- No se han publicado evaluaciones de sesgo ni de seguridad; se desconoce el comportamiento en dominios sensibles.
+- El repositorio ocupa 312.8 GB, lo que implica requisitos de almacenamiento considerables para descargar el modelo completo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lahyk/Qlaude-full
+- Modelo fusionado en Hugging Face: https://huggingface.co/lahyk/Qlaude-full
+- Adaptador LoRA: https://huggingface.co/lahyk/Qlaude
+- Cuantizaciones GGUF: https://huggingface.co/lahyk/Qlaude-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Dataset de frontend: https://huggingface.co/datasets/glyphsoftware/opus-4.6-frontend-development
-- Dataset de codigo/agente: https://huggingface.co/datasets/armand0e/claude-fable-5-claude-code
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

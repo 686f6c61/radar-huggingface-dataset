@@ -2,52 +2,54 @@
 
 ## Resumen
 
-Typhoon OCR V2 0.8B es un modelo de visión-lenguaje especializado en el análisis y extracción de documentos (document parsing), desarrollado por el equipo de OpenTyphoon (SCB 10X) y publicado en Hugging Face bajo el identificador `Suraponn/typhoon-ocr2-0.8b`. Su función es recibir la imagen de una página y devolver, en orden de lectura, cada elemento de maquetación con su categoría (13 tipos: título, texto, tabla, fórmula, encabezado, pie de página, etc.), su caja delimitadora (bounding box) y su contenido textual: las tablas en HTML, las fórmulas en LaTeX y el texto plano en Markdown.
+Typhoon OCR V2 0.8B es un modelo de análisis de documentos (document parsing) especializado en tailandés e inglés, desarrollado por Opentyphoon (equipo detrás de la familia Typhoon). Dado una imagen de una página, devuelve una lista JSON de elementos de maquetación en orden de lectura, donde cada elemento incluye una categoría (13 tipos posibles: título, texto, tabla, fórmula, encabezado, pie de página, etc.), un cuadro delimitador (bounding box) y el texto reconocido. Las tablas se emiten como HTML, las fórmulas como LaTeX y el resto del texto en Markdown.
 
-El modelo es un fine-tune del parser `ATH-MaaS/OvisOCR2`, construido sobre la arquitectura Qwen3.5 (`Qwen3_5ForConditionalGeneration`) con un tamaño total de 852.985.920 parámetros (0,8B) y pesos en bf16. Está entrenado específicamente para tailandés e inglés, con datos de entrenamiento que también incluyen chino. Su relevancia radica en que mejora de forma muy notable la precisión en páginas tailandesas respecto a su modelo base (MDPBench tailandés de 14,7 a 77,2) manteniendo un rendimiento competitivo en inglés (81,7 en olmOCR-bench), y todo ello con un tamaño reducido que permite despliegues ligeros.
+El modelo es un fine-tune de OvisOCR2 (ATH-MaaS/OvisOCR2), sobre una arquitectura Qwen3.5 (`Qwen3_5ForConditionalGeneration`) con hidden size de 1.024 y 852.985.920 parámetros reales en BF16. Se entrenó con supervisión fina (SFT) sobre datos tailandeses curados y datos públicos en inglés y chino, seguido de una fase de GRPO con un adaptador LoRA que se fusionó en los pesos en fp32 y se almacenó en bf16.
 
-La versión 0.8B está pensada exclusivamente como parser de página completa: el propio autor advierte que es "mucho más débil fuera del análisis de página completa" y que para tareas de pregunta-respuesta sobre documentos debe usarse la variante Typhoon OCR V2 2B. La licencia es Apache 2.0, aunque el uso está sujeto a los Términos y Condiciones de OpenTyphoon.
+Su relevancia radica en que ofrece un análisis de página completo con posiciones (a diferencia de Typhoon OCR 1.5, que solo devolvía Markdown) en un tamaño reducido de 0,8B, lo que permite despliegue en hardware modesto. Mejora sustancialmente a su modelo base en tailandés (MDPBench tailandés de 14,7 a 77,2) y en páginas fotografiadas (de 45,5 a 75,9), aunque pierde algo de precisión en inglés y chino respecto al base. Está pensado exclusivamente como parser de página completa; para tareas de pregunta-respuesta sobre documentos se recomienda la variante de 2B.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | Qwen3.5 (`Qwen3_5ForConditionalGeneration`), hidden size 1.024 |
-| Parametros totales | 852.985.920 (0,8B) |
-| Parametros activos | no disponible (no es MoE) |
+| Parámetros totales | 852.985.920 (0,8B) en BF16 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16, int8 e int4 (tags de Ollama); MLX 8-bit y MLX 4-bit; GGUF para llama.cpp |
-| Idiomas soportados | tailandés (th) e inglés (en); los datos de entrenamiento incluyen chino, no evaluado por separado |
-| Licencia | Apache 2.0 (sujeta a los Términos y Condiciones de OpenTyphoon) |
-| Formato de pesos | safetensors (transformers); GGUF y MLX disponibles en repositorios derivados |
+| Tipos de cuantización | BF16, int8, int4 (tags de Ollama); GGUF (llama.cpp); MLX 8-bit, MLX 4-bit y MLX bf16 |
+| Idiomas soportados | Tailandés (th) e inglés (en); los datos de entrenamiento incluyen chino, no evaluado por separado |
+| Licencia | Apache 2.0 (sujeto a los Términos y Condiciones de OpenTyphoon) |
+| Formato de pesos | safetensors (transformers); GGUF; MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `ATH-MaaS/OvisOCR2` y emplea la arquitectura Qwen3.5 para generación condicional multimodal (`Qwen3_5ForConditionalGeneration`), con un tamaño oculto de 1.024. El entrenamiento se realizó en dos fases: primero un ajuste supervisado (SFT) sobre los mismos datos tailandeses curados y datos públicos en inglés y chino que la variante de 2B, y después un entrenamiento con GRPO usando recompensas que asignan cero a las salidas que alcanzan el límite de tokens. El adaptador LoRA resultante se fusionó en los pesos en fp32 y se almacenó en bf16.
+El modelo parte de OvisOCR2, un modelo multimodal de imagen a texto construido sobre la arquitectura Qwen3.5 (`Qwen3_5ForConditionalGeneration`) con un tamaño oculto de 1.024 y 0,8B parámetros. La entrada es una única imagen de página (entrenado con imágenes de hasta 4 MP, aunque los benchmarks emplean hasta 16,7 MP) y la salida es una lista JSON de elementos de maquetación dentro de un bloque de código `json`. Cada elemento contiene categoría, bounding box y texto; las tablas se serializan como HTML y las fórmulas como LaTeX.
 
-La innovación principal es la combinación de SFT con GRPO para penalizar el "looping" (repetición de texto hasta agotar el límite de tokens), un fallo típico en modelos OCR pequeños. Según el autor, GRPO redujo las páginas con bucle en MDPBench de 12 a 6 y elevó la puntuación de 75,8 a 77,4. El modelo se entrenó con imágenes de hasta 4 MP, aunque los resultados de benchmark se obtuvieron con imágenes de hasta 16,7 MP. El output es una lista JSON de elementos de maquetación dentro de un bloque de código `json`.
+El entrenamiento consistió en un ajuste supervisado (SFT) sobre los mismos datos tailandeses curados y datos públicos en inglés y chino que el modelo de 2B, seguido de una fase de GRPO con un adaptador LoRA que posteriormente se fusionó en los pesos en fp32 y se almacenó en bf16. La recompensa de GRPO asigna cero a las salidas que alcanzan el límite de tokens, lo que redujo las páginas con bucles (looping) de 12 a 6 y elevó la puntuación en MDPBench de 75,8 a 77,4. El objetivo declarado fue partir de un parser ya fuerte en inglés, elevar la precisión en tailandés y conservar el conocimiento previo en inglés, aunque se produjo cierta pérdida en inglés y chino respecto al modelo base.
 
 ## Capacidades
 
-- Análisis de maquetación de página completa: devuelve los elementos en orden de lectura con 13 categorías (título, texto, tabla, fórmula, encabezado, pie de página, etc.) y bounding boxes.
+- Análisis de maquetación de página completa con bounding boxes: devuelve 13 categorías de elementos (título, texto, tabla, fórmula, encabezado, pie de página, etc.) en orden de lectura.
 - Reconocimiento de tablas con salida en HTML.
 - Reconocimiento de fórmulas matemáticas con salida en LaTeX.
-- Extracción de texto plano con salida en Markdown.
-- Conversión de la salida JSON a Markdown (con o sin encabezados y pies de página) mediante código auxiliar.
-- Procesamiento de páginas fotografiadas (no solo digitales): 75,9 en MDPBench de páginas fotografiadas.
-- Capacidades conversacionales básicas y de pregunta-respuesta sobre documentos, aunque en esta variante de 0,8B son limitadas (ThaiOCRBench 36,4 frente a 40,5 de Typhoon OCR 1.5).
-- Soporte multilingüe tailandés-inglés; el chino aparece en entrenamiento pero no se evalúa de forma separada.
-- No se documenta soporte de tool calling ni de razonamiento multi-paso.
+- Extracción de texto en Markdown (conversión desde JSON, con o sin encabezados y pies de página, mediante unas pocas líneas de código).
+- Procesamiento de páginas digitales y de páginas fotografiadas (mejora notable en estas últimas: MDPBench fotografiadas de 45,5 a 75,9 frente al base).
+- Capacidades multilingües limitadas a tailandés e inglés (con presencia de chino en entrenamiento no evaluada).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo está diseñado como parser de página, no como agente.
+- Modo thinking: no disponible.
+- Visión: sí, como entrada de imagen de página (image-text-to-text).
+- Audio: no disponible.
 
 ## Casos de uso
 
-- Digitalización de archivos administrativos tailandeses: el modelo extrae texto, tablas y fórmulas de páginas escaneadas con alta precisión en tailandés (77,2 en MDPBench tailandés), lo que lo hace adecuado para pipelines de conversión de documentos físicos a formatos estructurados.
-- Procesamiento de facturas y formularios: la salida JSON con bounding boxes y categorías permite mapear campos (encabezados, tablas de importes) a esquemas de base de datos sin post-procesado manual complejo.
-- Extracción de tablas financieras a HTML: las tablas se devuelven directamente en HTML, lo que facilita su integración en visores web o en hojas de cálculo mediante conversión posterior.
-- Conversión de artículos científicos y técnicos: las fórmulas se emiten en LaTeX y el texto en Markdown, lo que permite reconstruir documentos académicos listos para publicar o indexar.
-- OCR de documentos fotografiados con el móvil: el modelo mantiene 75,9 en MDPBench de páginas fotografiadas, por lo que sirve para aplicaciones de captura con cámara en entornos con iluminación y perspectiva variables.
-- Despliegue en local o en el borde: con 0,8B de parámetros y versiones GGUF, MLX y Ollama (tags bf16, int8, int4), puede ejecutarse en estaciones de trabajo o portátiles sin GPU de datacenter para tareas de digitalización por lotes.
-- Integración vía API OpenAI-compatible: disponible como `typhoon-ocr-v2` en la Typhoon API, útil para prototipos rápidos sin infraestructura propia.
+- Digitalización de archivos administrativos tailandeses: el modelo convierte imágenes de páginas escaneadas en JSON estructurado con posiciones, lo que permite reconstruir el documento y alimentar sistemas de gestión documental; su alta puntuación en MDPBench tailandés (77,2) lo hace adecuado para este escenario.
+- Extracción de tablas financieras: al emitir tablas en HTML, se puede integrar en pipelines que parsean estados de cuenta, facturas o informes y las convierten a dataframes; útil en back-office contable.
+- Procesamiento de documentos fotografiados con móvil: gracias a su mejora en páginas fotografiadas (MDPBench fotografiadas 75,9), sirve para aplicaciones de captura de documentos en campo, como inspecciones o recepción de facturas.
+- Conversión de PDFs a Markdown para RAG: el JSON de salida se transforma en Markdown (con o sin encabezados y pies), lo que facilita la indexación de documentos en sistemas de recuperación aumentada.
+- Reconocimiento de fórmulas en material académico: la salida en LaTeX permite extraer ecuaciones de apuntes o artículos escaneados para su uso en editores científicos.
+- Despliegue en dispositivos con recursos limitados: con 0,8B parámetros y versiones GGUF, int8 e int4, cabe en GPUs de consumo y en entornos edge; útil para OCR local sin enviar documentos a la nube.
+- Análisis de maquetación para preservar estructura: al devolver bounding boxes y categorías, permite reconstruir el layout de periódicos, revistas o formularios y alimentar visores o sistemas de accesibilidad.
 
 ## Benchmarks y rendimiento
 
@@ -59,58 +61,59 @@ La innovación principal es la combinación de SFT con GRPO para penalizar el "l
 | MDPBench, páginas digitales ↑ | 54,3 | 82,0 | +27,7 |
 | MDPBench, global ↑ | 47,7 | 77,4 | +29,7 |
 | ThaiOCRBench ↑ | 10,2 | 36,4 | +26,2 |
-| SEA-DocBench, NED tailandés ↓ | 0,6683 | 0,1081 | mejora (menor es mejor) |
+| SEA-DocBench, tailandés NED ↓ | 0,6683 | 0,1081 | mejora (menor es mejor) |
+| olmOCR-bench (solo inglés) ↑ | no disponible | 81,7 | — |
+| OmniDocBench v1.6 ↑ | no disponible | 89,37 | — |
 
-Datos adicionales aportados por el autor: olmOCR-bench (solo inglés) 81,7 para la variante 0,8B frente a 84,7 de la 2B; OmniDocBench v1.6 89,37; MDPBench global 77,4 (frente a 66,0 de Typhoon OCR 1.5 y 68,9 en tailandés). En ThaiOCRBench la variante 0,8B obtiene 36,4, por debajo de los 40,5 de Typhoon OCR 1.5.
+Datos adicionales de la model card: frente a Typhoon OCR 1.5, MDPBench pasa de 66,0 a 77,4 (páginas tailandesas de 68,9 a 77,2), olmOCR-bench de 62,0 a 81,7 y OmniDocBench v1.6 de 70,97 a 89,37. En el modelo de 2B, olmOCR-bench alcanza 84,7 frente a 81,7 de esta variante de 0,8B. En tareas de pregunta-respuesta sobre documentos, el 0,8B obtiene 36,4 en ThaiOCRBench frente a 40,5 de Typhoon OCR 1.5, por lo que se recomienda el 2B para esos casos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bf16, aproximadamente 1,7 GB de pesos más overhead de activaciones y del encoder visual; en int8 en torno a 1 GB y en int4 por debajo de 1 GB, aunque estas cifras son estimaciones a partir del tamaño del repositorio (1,7 GB) y no datos publicados.
-- GPU recomendadas: no se especifican en la información disponible; por tamaño, cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores, así como en A100/H100 para despliegues de alto throughput.
-- Cabe en GPU de consumo: sí, dado el tamaño de 0,8B y la existencia de versiones GGUF, MLX y Ollama (bf16, int8, int4).
-- Opciones de despliegue: vLLM 0.30.0 o superior (requisito explícito del autor; los benchmarks se ejecutaron con vLLM 0.27.1 en modo eager), llama.cpp mediante GGUF, Ollama (`ollama run SuraponOCR/typhoon-ocr2-0.8b`), MLX (8-bit, 4-bit y bf16) y el paquete Python `typhoon-ocr2`.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Requisito de preprocesado: toda imagen cuyo lado largo sea inferior a 1.600 px debe ampliarse a 1.600 px antes de enviarla; el paquete `typhoon-ocr2` lo hace automáticamente.
+- VRAM estimada para inferencia: en BF16, aproximadamente 1,7 GB de pesos más overhead de activaciones y visión; en int8 alrededor de 0,9 GB y en int4 alrededor de 0,5 GB, sin contar el coste de procesar imágenes de hasta 16,7 MP.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para BF16 con imágenes moderadas; A100, H100 o L40S para lotes grandes y páginas de alta resolución.
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y similares, especialmente con cuantización int8 o int4.
+- Opciones de despliegue: vLLM 0.30.0 o superior (requisito explícito de la model card), llama.cpp (GGUF), Ollama (`ollama run SuraponOCR/typhoon-ocr2-0.8b`, con tags `bf16`, `int8` e `int4`), MLX (8-bit, 4-bit y bf16) y el paquete Python `typhoon-ocr2`.
+- Latencia y throughput: no disponible en la información proporcionada.
+- Nota operativa: es obligatorio ampliar toda imagen cuyo lado largo sea inferior a 1.600 px hasta 1.600 px antes de enviarla; el paquete `typhoon-ocr2` lo hace automáticamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | MDPBench global | olmOCR-bench | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | MDPBench (global) | olmOCR-bench | Licencia | Disponibilidad |
 |---|---:|---|---:|---:|---|---|
-| Typhoon OCR V2 0.8B | 0,8B | th, en | 77,4 | 81,7 | Apache 2.0 | HF, GGUF, MLX, Ollama, API |
-| Typhoon OCR V2 2B | 2B | th, en | no disponible en la información | 84,7 | Apache 2.0 | HF, GGUF, MLX, API |
-| Typhoon OCR 1.5 2B | 2B | th, en | 66,0 | 62,0 | no disponible en la información | HF |
-| OvisOCR2 (base) | no disponible | en, zh (según card del base) | 47,7 | no disponible en la información | no disponible en la información | HF |
+| Typhoon OCR V2 0.8B | 0,8B | no disponible | 77,4 | 81,7 | Apache 2.0 | HF, GGUF, MLX, Ollama, API |
+| Typhoon OCR V2 2B | 2B | no disponible | no disponible | 84,7 | Apache 2.0 (según model card del 2B) | HF, API |
+| OvisOCR2 (base) | 0,8B | no disponible | 47,7 | no disponible | no disponible | HF |
+| Typhoon OCR 1.5 2B | 2B | no disponible | 66,0 | 62,0 | no disponible | HF |
 
-La variante 0,8B sacrifica algo de precisión en inglés y en tareas de pregunta-respuesta frente a la 2B, pero ofrece un tamaño cuatro veces menor con una puntuación en MDPBench global muy próxima y mejor en eficiencia de despliegue.
+El modelo de 0,8B sacrifica precisión frente al de 2B (olmOCR-bench 81,7 frente a 84,7) y frente a Typhoon OCR 1.5 en tareas de pregunta-respuesta (ThaiOCRBench 36,4 frente a 40,5), pero supera ampliamente a ambos en tareas de parsing de página y ofrece un tamaño mucho menor para despliegue.
 
 ## Limitaciones y advertencias
 
-- El autor indica explícitamente que el modelo es "mucho más débil fuera del análisis de página completa" y recomienda usarlo solo como parser de página; para preguntas sobre documentos debe emplearse la variante 2B.
-- Pérdida de precisión en inglés y chino respecto al modelo base: MDPBench inglés cae de 79,9 a 77,7.
-- Rendimiento inferior a Typhoon OCR 1.5 en ThaiOCRBench (36,4 frente a 40,5), lo que limita su uso en tareas de QA sobre documentos.
-- Riesgo de bucles y repeticiones en salidas largas; el GRPO los redujo (de 12 a 6 páginas en MDPBench) pero no los elimina por completo.
-- Requiere ampliar imágenes con lado largo inferior a 1.600 px; si no se hace, la calidad se degrada.
-- El modelo se entrenó con imágenes de hasta 4 MP, aunque se evaluó con hasta 16,7 MP; el comportamiento fuera de ese rango no está documentado.
-- Idiomas limitados a tailandés e inglés; el chino está en entrenamiento pero no se evaluó, y no se documenta soporte de otros idiomas.
-- Licencia Apache 2.0, pero el uso está sujeto a los Términos y Condiciones de OpenTyphoon, que pueden imponer restricciones adicionales al uso comercial.
-- No se documentan sesgos específicos ni tasas de alucinación medidas; al ser un modelo OCR, el riesgo principal es la omisión o mal reconocimiento de texto en páginas densas o de baja calidad.
+- Diseñado exclusivamente como parser de página completa; es mucho más débil en otras tareas (pregunta-respuesta sobre documentos, etc.) que el modelo de 2B.
+- Pérdida de precisión en inglés y chino respecto al modelo base OvisOCR2 (MDPBench inglés baja de 79,9 a 77,7).
+- Idiomas limitados a tailandés e inglés; el chino está presente en entrenamiento pero no se evaluó por separado.
+- Riesgo de bucles (looping) en páginas largas: GRPO lo redujo de 12 a 6 páginas en MDPBench, pero no lo elimina por completo; conviene monitorizar la longitud de salida.
+- Requiere ampliar imágenes con lado largo inferior a 1.600 px; omitir este paso degrada los resultados.
 - Requiere vLLM 0.30.0 o superior; versiones anteriores pueden no funcionar correctamente.
+- Licencia Apache 2.0, pero el uso está sujeto a los Términos y Condiciones de OpenTyphoon; conviene revisarlos antes de un despliegue comercial.
+- Riesgo de alucinación en texto poco legible o imágenes de baja calidad: no disponible en la información proporcionada, aunque es un riesgo inherente a los modelos OCR.
+- Sesgos conocidos: no disponible en la información proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Suraponn/typhoon-ocr2-0.8b
-- Modelo base: https://huggingface.co/ATH-MaaS/OvisOCR2
-- Variante 2B: https://huggingface.co/typhoon-ai/typhoon-ocr2-2b
-- Versión anterior: https://huggingface.co/typhoon-ai/typhoon-ocr1.5-2b
-- GGUF: https://huggingface.co/typhoon-ai/typhoon-ocr2-0.8b-GGUF
+- Modelo de 2B: https://huggingface.co/typhoon-ai/typhoon-ocr2-2b
+- Modelo base OvisOCR2: https://huggingface.co/ATH-MaaS/OvisOCR2
+- GGUF (llama.cpp): https://huggingface.co/typhoon-ai/typhoon-ocr2-0.8b-GGUF
 - MLX 8-bit: https://huggingface.co/typhoon-ai/typhoon-ocr2-0.8b-MLX-8bit
 - Ollama: https://ollama.com/SuraponOCR/typhoon-ocr2-0.8b
 - Paquete Python: https://pypi.org/project/typhoon-ocr2/
 - Código del paquete: https://github.com/srn-source/typhoon-ocr2
 - Código de evaluación: https://github.com/srn-source/evaluation_thai_ocr
 - Informe técnico: https://arxiv.org/abs/2611.27494
-- Paper adicional citado en tags: https://arxiv.org/abs/2601.14722
-- Demo (Typhoon OCR Playground): https://playground.opentyphoon.ai/ocr
-- Documentación de la API: https://docs.opentyphoon.ai/
-- Sitio web: https://opentyphoon.ai
+- Paper adicional: https://arxiv.org/abs/2601.14722
+- Demo: https://playground.opentyphoon.ai/ocr
+- API: https://docs.opentyphoon.ai/
+- Web oficial: https://opentyphoon.ai
 - Términos y condiciones: https://opentyphoon.ai/tac
+- Versión anterior: https://huggingface.co/typhoon-ai/typhoon-ocr1.5-2b

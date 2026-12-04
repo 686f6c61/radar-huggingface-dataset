@@ -2,106 +2,99 @@
 
 ## Resumen
 
-Ornith-1.5-122B-ROCmFPX es una cuantizacion de 4 bits del modelo Ornith-1.5-122B, publicada por el usuario Harsha001 sobre los pesos originales de ornith-ai. No es un modelo nuevo, sino una distribucion empaquetada en formato GGUF con tipos de peso de baja precision especificos para hardware AMD, desarrollados dentro del fork ROCmFPX de llama.cpp. El objetivo es hacer viable la inferencia de un modelo de 122.111.526.912 parametros en una unica maquina AMD Strix Halo (Ryzen AI Max, arquitectura gfx1151) con memoria unificada, algo imposible con los pesos BF16 originales de 228 GB.
+Ornith-1.5-122B-ROCmFPX es una cuantizacion de 4 bits del modelo base ornith-ai/Ornith-1.5-122B, publicada por el usuario Harsha001. No es un modelo nuevo, sino una distribucion en formato GGUF pensada especificamente para hardware AMD, empleando los tipos de peso de baja precision Q4_0_ROCMFP4 y Q4_0_ROCMFP4_STRIX definidos por el fork ROCmFPX de llama.cpp, orientado a Vulkan y HIP/ROCm. El modelo base es un transformer de tipo MoE con 122.111.526.912 parametros totales y capacidad multimodal de imagen, segun se deduce de la presencia de un proyector de vision incluido.
 
-El paquete ofrece dos variantes: una "balanced" de 80 GB, mas fiel al modelo original, y una "Strix" de 65 GB, optimizada por velocidad en ese SoC concreto. Ambas se reparten en ficheros por debajo de 50 GB e incluyen un proyector de vision F16 de 0,9 GB que habilita entrada de imagen mediante `--mmproj`. La relevancia actual reside en que demuestra la viabilidad de servir un modelo MoE de gran tamano en hardware de consumo profesional AMD, aunque con la restriccion severa de requerir un fork concreto del runtime.
+La relevancia de esta publicacion es practica: permite ejecutar un modelo de 122B en una maquina con memoria unificada de 128 GB, concretamente un AMD Strix Halo (Ryzen AI Max, gfx1151), algo inviable con los pesos BF16 originales de 228 GB. Se ofrecen dos variantes: una equilibrada de 80 GB, mas fiel al modelo original, y otra optimizada para velocidad en Strix Halo de 65 GB, algo menos exacta.
 
-La model card no aporta informacion sobre la arquitectura interna del modelo base (numero de expertos, atencion, contexto nativo), los idiomas soportados ni el proceso de entrenamiento. Toda la documentacion disponible se centra en el proceso de cuantizacion, las metricas de degradacion y las instrucciones de despliegue.
+La licencia es MIT, heredada del modelo base. El repositorio ocupa 146,1 GB porque contiene ambas variantes, pero el autor indica que solo debe descargarse una. La cuantizacion resulta especialmente sensible: incluso el Q4_K_M de referencia se aleja del BF16 mas de lo habitual en este modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el modelo base se etiqueta como MoE; el detalle de capas y expertos no se especifica) |
+| Arquitectura | Transformer MoE (segun tag `moe`; detalles internos no disponibles) |
 | Parametros totales | 122.111.526.912 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_0_ROCMFP4 (balanced) y Q4_0_ROCMFP4_STRIX (Strix), ambas de 4 bits |
+| Longitud de contexto | no disponible (el autor menciona que ambas variantes caben "con espacio para contexto" con 96 GB asignados) |
+| Tipos de cuantizacion | Q4_0_ROCMFP4 (balanced) y Q4_0_ROCMFP4_STRIX (Strix Halo); proyector de vision en F16 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (dividido en dos partes por variante) mas proyector de vision F16 en GGUF |
-| Tamano de los pesos | 80 GB (balanced) y 65 GB (Strix); 0,9 GB adicionales de proyector visual |
-| Tamano del repositorio | 146,1 GB (incluye ambas variantes) |
-| Modelo base | ornith-ai/Ornith-1.5-122B (BF16, 228 GB) |
-| Runtime requerido | fork ROCmFPX de llama.cpp (commit fb08d7c); incompatible con llama.cpp estandar, LM Studio y Ollama |
-| Backends soportados | Vulkan y HIP/ROCm (gfx1151); los kernels CUDA del fork no son correctos en NVIDIA segun el autor |
+| Formato de pesos | GGUF (dividido en partes de menos de 50 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo mixture-of-experts segun la etiqueta `moe` del repositorio, con 122.111.526.912 parametros totales. La model card no detalla el numero de expertos, la proporcion de parametros activos por token, el mecanismo de atencion ni la ventana de contexto nativa. Tampoco se documentan los datos de entrenamiento, el volumen de tokens, la composicion del corpus ni si hubo fases de RLHF o DPO; esa informacion corresponderia a la model card del modelo original de ornith-ai, que no forma parte de la informacion disponible.
+El modelo base es un transformer con mezcla de expertos (MoE) de 122B parametros, con capacidad de entrada de imagen mediante un proyector de vision independiente. No se dispone de informacion sobre el numero de parametros activos, la composicion del dataset de entrenamiento, el numero de tokens procesados ni si se aplicaron tecnicas de RLHF o DPO.
 
-El proceso de cuantizacion si esta documentado con precision. Se parte de los pesos BF16 mediante `convert_hf_to_gguf.py --no-mtp --outtype bf16` del fork ROCmFPX, descartando la cabeza de prediccion multi-token porque el fork no la emplea en decodificacion. La matriz de importancia utilizada es la de bartowski (`Ornith-1.5-122B-imatrix.gguf`, 573 chunks de 512 tokens de su conjunto de calibracion v6), reutilizada para evitar las aproximadamente 12 horas de calculo que habria supuesto generarla desde los 228 GB de BF16 en una CPU con 121 GB de RAM. La cuantizacion se ejecuta con `llama-quantize --imatrix`, una pasada por tipo. Las metricas de perplejidad y divergencia KL se midieron en backend CPU, no en GPU.
+El proceso de cuantizacion esta documentado con detalle. Se convirtio el modelo a GGUF BF16 con `convert_hf_to_gguf.py --no-mtp`, descartando la cabeza de prediccion multi-token porque el fork ROCmFPX no la usa para decodificacion. Se empleo la importance matrix de bartowski (573 fragmentos de 512 tokens de su set de calibracion v6) y se cuantizo con `llama-quantize --imatrix` del fork (commit `fb08d7c`), una ejecucion por tipo. Las mediciones de perplejidad y divergencia KL se hicieron en backend CPU porque los kernels CUDA del fork para estos tipos no son correctos en NVIDIA. Cada archivo se valido con un prompt de chat y otro de imagen antes de subirlo.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el repositorio se etiqueta como `conversational` y `text-generation`, y el autor verifico cada fichero con un prompt de chat antes de subirlo.
-- Entrada de imagen: el proyector F16 incluido (`mmproj-Ornith-1.5-122B-f16.gguf`) habilita vision multimodal mediante el flag `--mmproj` de llama-server.
-- Razonamiento y codigo: no hay documentacion especifica en la informacion disponible; las capacidades heredadas dependen del modelo base Ornith-1.5-122B, cuyos detalles no se incluyen.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el campo de idiomas del repositorio esta vacio.
-- Modo thinking explicito: no disponible.
+- Generacion de texto conversacional multi-turno (tag `conversational`).
+- Procesamiento de imagenes de entrada mediante el proyector de vision F16 incluido (`--mmproj`).
+- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que sugiere soporte de servidor tipo API.
+- Razonamiento y codigo: presumibles por el tamano del modelo base, aunque no documentados en la informacion disponible.
+- Tool calling y function calling: no disponible.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Cobertura multilingue: no disponible.
+- Modo de razonamiento explicito (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Despliegue local de un modelo de 122B en una estacion de trabajo AMD Strix Halo: con 96 GB de memoria asignada a la GPU (configurable en BIOS en Windows o mediante los limites GTT/TTM en Linux), la variante balanced de 80 GB cabe junto con contexto util, permitiendo inferencia privada sin dependencia de la nube.
-- Procesamiento de documentos con imagen: el proyector visual F16 permite pasar capturas, diagramas o paginas escaneadas junto con instrucciones de texto, util para extraccion de datos estructurados en entornos con requisitos de confidencialidad.
-- Prototipado de asistentes conversacionales de contexto largo: al tratarse de un MoE de 122B, el modelo puede sostener conversaciones multi-turno con mayor profundidad que alternativas densas de menor tamano, siempre que la ventana de contexto configurada en llama-server sea suficiente.
-- Evaluacion comparativa de tecnicas de cuantizacion: las metricas publicadas (PPL, KLD y coincidencia de top-1 frente a BF16) convierten este repositorio en un banco de pruebas util para estudiar el impacto de tipos de 4 bits orientados a AMD frente a Q4_K_M.
-- Investigacion sobre runtimes alternativos: sirve para validar el fork ROCmFPX en cargas reales y comparar su comportamiento con llama.cpp estandar en el mismo hardware.
-- Escenarios con restricciones de licencia: la licencia MIT del modelo base y de la cuantizacion facilita su incorporacion en productos comerciales internos, siempre que se respeten las condiciones del fork utilizado.
+- Inferencia local en estaciones AMD Strix Halo: con 96 GB de memoria unificada asignada a la GPU, cualquiera de las dos variantes se carga con contexto util, lo que permite desplegar un modelo de 122B en un equipo de escritorio sin GPU discreta.
+- Asistente conversacional con vision: el proyector F16 permite pasar imagenes junto al texto, util para tareas de descripcion de capturas, extraccion de datos de documentos escaneados o soporte tecnico con imagenes.
+- Prototipado de aplicaciones sobre llama-server: el binario `llama-server` del fork expone una API compatible con el ecosistema OpenAI, lo que facilita integrar el modelo en aplicaciones existentes sin reescribir clientes.
+- Evaluacion comparativa de cuantizaciones: las metricas publicadas (PPL, KLD, same top) permiten medir el coste de precision de cada variante y elegir la adecuada segun el presupuesto de memoria.
+- Investigacion sobre cuantizacion de baja precision en AMD: el repositorio sirve como referencia reproducible del pipeline completo (conversion, importance matrix, cuantizacion, validacion) para estudiar el comportamiento de tipos de 4 bits en hardware ROCm.
+- Despliegue en entornos con requisitos de soberania de datos: al ejecutarse en local con licencia MIT, encaja en escenarios donde no se permite enviar datos a APIs externas.
 
 ## Benchmarks y rendimiento
 
-Las unicas metricas publicadas corresponden a calidad de cuantizacion sobre WikiText-2 test, 12 chunks de 512 tokens, backend CPU, comparando contra el modelo BF16 original.
+Mediciones del autor sobre WikiText-2 test, 12 fragmentos de 512 tokens, backend CPU. KLD es la divergencia KL media respecto a BF16 (menor es mejor); "same top" es la frecuencia con la que la cuantizacion elige el mismo siguiente token que BF16.
 
 | Modelo | PPL | KLD | Same top |
 |---|---:|---:|---:|
-| BF16 (original, 228 GB) | 4,8585 | 0 | 100 % |
-| Q4_0_ROCMFP4 balanced (80 GB) | 5,2165 | 0,1769 | 84,41 % |
-| Q4_0_ROCMFP4_STRIX (65 GB) | 5,3642 | 0,2406 | 81,57 % |
-| Q4_K_M (referencia, 70 GB, no publicado en este repo) | 5,1149 | 0,1564 | 84,58 % |
+| BF16 (original, 228 GB) | 4,8585 | 0 | 100% |
+| Q4_0_ROCMFP4 (balanced, 80 GB) | 5,2165 | 0,1769 | 84,41% |
+| Q4_0_ROCMFP4_STRIX (Strix, 65 GB) | 5,3642 | 0,2406 | 81,57% |
+| Q4_K_M (referencia, 70 GB) | 5,1149 | 0,1564 | 84,58% |
 
-El autor advierte que el modelo es mas sensible a la cuantizacion de 4 bits de lo habitual: incluso Q4_K_M, generado desde los mismos pesos BF16 y la misma matriz de importancia, se aleja de forma clara del original. La muestra de 12 chunks es pequena y el margen estimado de error en KLD es de aproximadamente ±0,01. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+El autor advierte que doce fragmentos son una muestra pequena y que el margen de error en KLD es de aproximadamente ±0,01. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada: 80 GB para la variante balanced y 65 GB para la Strix, mas 0,9 GB del proyector visual y el espacio adicional para la cache KV segun la longitud de contexto.
-- Hardware objetivo: AMD Strix Halo (Ryzen AI Max, gfx1151) con 128 GB de memoria unificada. Es necesario asignar 96 GB a la GPU; con un reparto 64/64 ninguna de las dos variantes deja contexto util (la Strix dejaria unos 3 GB).
-- GPU discretas: no se documentan requisitos ni resultados en A100, H100 o RTX 4090. El autor indica que los kernels CUDA del fork para estos tipos no son correctos en NVIDIA, por lo que no se ofrecen cifras en GPU NVIDIA.
-- GPU de consumo: la viabilidad en tarjetas consumer convencionales no esta documentada; el diseno apunta a memoria unificada de gran capacidad, no a VRAM dedicada.
-- Opciones de despliegue: exclusivamente el fork ROCmFPX de llama.cpp, compilado con `-DGGML_VULKAN=ON` o con `-DGGML_HIP=ON -DAMDGPU_TARGETS=gfx1151`, y lanzado con `llama-server -m <primera-parte>.gguf --mmproj mmproj-Ornith-1.5-122B-f16.gguf -ngl 999 -fa on --jinja`. No funciona en llama.cpp estandar, LM Studio ni Ollama.
-- Latencia y throughput: no disponibles; no se publican mediciones de tokens por segundo.
+- VRAM/memoria: 80 GB para la variante balanced y 65 GB para la Strix, mas 0,9 GB del proyector de vision.
+- En un Strix Halo de 128 GB hay que asignar 96 GB a la GPU (BIOS en Windows o limite GTT/TTM en Linux); con un reparto 64/64 ninguna variante cabe con contexto util (la Strix dejaria unos 3 GB).
+- GPU recomendadas: AMD Strix Halo (Ryzen AI Max, gfx1151) es el objetivo declarado. No hay datos de rendimiento en otras GPU AMD ni NVIDIA.
+- GPU de consumo: no cabe en tarjetas con 24 GB o menos; requiere memoria unificada de gran capacidad o multi-GPU.
+- Despliegue: exclusivamente el fork ROCmFPX de llama.cpp, compilado con `-DGGML_VULKAN=ON` o `-DGGML_HIP=ON -DAMDGPU_TARGETS=gfx1151`. Stock llama.cpp, LM Studio y Ollama no reconocen estos tipos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Runtime |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ornith-1.5-122B-ROCmFPX (balanced) | 122,1 B (MoE) | no disponible | Q4_0_ROCMFP4, 80 GB | MIT | ROCmFPX (fork de llama.cpp) |
-| Ornith-1.5-122B-ROCmFPX (Strix) | 122,1 B (MoE) | no disponible | Q4_0_ROCMFP4_STRIX, 65 GB | MIT | ROCmFPX (fork de llama.cpp) |
-| Ornith-1.5-122B (BF16 original) | 122,1 B (MoE) | no disponible | BF16, 228 GB | MIT | llama.cpp y otros runtimes estandar |
-| Ornith-1.5-122B-GGUF de bartowski | 122,1 B (MoE) | no disponible | Q4_K_M, 70 GB | MIT | llama.cpp estandar |
-| DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-StrixHalo-GGUF | no disponible | no disponible | GSQ/RCO, optimizado para Strix Halo | no disponible | ROCmFPX |
+| Ornith-1.5-122B-ROCmFPX (balanced) | 122B | no disponible | GGUF 4 bits ROCmFPX | MIT | Hugging Face, requiere fork |
+| Ornith-1.5-122B-ROCmFPX (Strix) | 122B | no disponible | GGUF 4 bits ROCmFPX | MIT | Hugging Face, requiere fork |
+| Ornith-1.5-122B GGUF de bartowski (Q4_K_M) | 122B | no disponible | GGUF Q4_K_M | MIT | Hugging Face, llama.cpp estandar |
+| Ornith-1.5-122B BF16 | 122B | no disponible | safetensors BF16 | MIT | Hugging Face |
 
-La comparacion directa de rendimiento entre estas opciones no es posible con los datos disponibles: solo se publican metricas de fidelidad a BF16 para las cuantizaciones de este repositorio y para Q4_K_M, no resultados de tareas.
+La diferencia clave frente a las alternativas es la compatibilidad de hardware: los GGUF convencionales funcionan en llama.cpp estandar y en NVIDIA, mientras que estas variantes solo cargan en el fork ROCmFPX y estan pensadas para AMD. No se dispone de datos de modelos comparables de otros desarrolladores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: los tipos Q4_0_ROCMFP4 y Q4_0_ROCMFP4_STRIX solo se cargan en el fork ROCmFPX. Cualquier intento de usarlos en llama.cpp estandar, LM Studio u Ollama fallara.
-- Degradacion medible frente a BF16: la variante balanced pierde aproximadamente 0,36 puntos de perplejidad y coincide con el token top-1 del original en el 84,41 % de los casos; la Strix baja al 81,57 %. El propio autor califica el modelo como especialmente sensible a la cuantizacion de 4 bits.
-- Muestra de evaluacion reducida: las metricas provienen de 12 chunks de 512 tokens, con un margen de ±0,01 en KLD, por lo que no deben tomarse como una caracterizacion exhaustiva.
-- Ausencia de datos en GPU: no hay mediciones de rendimiento ni de calidad en backend GPU para estos tipos; las cifras publicadas son de CPU.
-- Kernels CUDA incorrectos: el autor declara que los kernels CUDA del fork para estos tipos no funcionan correctamente en NVIDIA, lo que descarta ese hardware para esta distribucion.
-- Requisito de memoria estricto: en un Strix Halo de 128 GB hay que reservar 96 GB a la GPU; con repartos menores el modelo no cabe con contexto util.
-- Falta de informacion sobre sesgos y alucinacion: la model card no documenta sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad del modelo base.
-- Idiomas no declarados: el campo de idiomas esta vacio, por lo que no se puede garantizar un comportamiento multilingue concreto.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo ni sobre la cadena de responsabilidad respecto al modelo base.
-- Descargas limitadas: 226 descargas y 1 like en el momento de la consulta, lo que indica una validacion comunitaria escasa.
+- Solo funciona con el fork ROCmFPX; no carga en llama.cpp estandar, LM Studio ni Ollama.
+- Los kernels CUDA del fork para estos tipos no son correctos en NVIDIA, segun el propio autor, por lo que no hay aceleracion fiable en GPU NVIDIA.
+- Perdida de fidelidad medible: la variante balanced acierta el mismo token que BF16 el 84,41% de las veces y la Strix el 81,57%; la KLD de 0,1769 y 0,2406 respectivamente indica una desviacion apreciable de la distribucion original.
+- El modelo base es mas sensible a la cuantizacion de 4 bits de lo habitual: incluso Q4_K_M se aleja claramente del BF16.
+- Las metricas se calcularon en CPU con solo 12 fragmentos de 512 tokens (±0,01 en KLD), por lo que son orientativas y no representan el rendimiento en GPU.
+- La cabeza de prediccion multi-token se descarto en la conversion, de modo que cualquier capacidad asociada a ella no esta disponible.
+- No hay informacion sobre sesgos, riesgo de alucinacion, cobertura idiomatica ni limitaciones de contexto del modelo base en la informacion disponible.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre el modelo ni sobre la cuantizacion; el credito del modelo corresponde a Ornith AI.
+- El repositorio de 146,1 GB contiene ambas variantes; descargar el repo completo duplica el espacio necesario.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Harsha001/Ornith-1.5-122B-ROCmFPX
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-122B
 - Fork ROCmFPX: https://github.com/charlie12345/ROCmFPX
-- Cuantizaciones GGUF de bartowski (origen de la matriz de importancia): https://huggingface.co/bartowski/Ornith-1.5-122B-GGUF
-- Modelo destacado del mismo autor para Strix Halo: https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-StrixHalo-GGUF
+- GGUF de referencia de bartowski (importance matrix): https://huggingface.co/bartowski/Ornith-1.5-122B-GGUF

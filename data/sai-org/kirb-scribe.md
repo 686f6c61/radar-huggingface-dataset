@@ -2,101 +2,94 @@
 
 ## Resumen
 
-Kirb-Scribe es un modelo de lenguaje de pequeno tamano (162,8 millones de parametros) desarrollado por sai-org, orientado a la cumplimentacion estructurada de formularios de admision en flujos de trabajo legales y de seguros. Se presenta como un prototipo "on-device": el objetivo es ejecutarse localmente en un portatil o tableta para que los datos confidenciales de clientes y reclamantes no abandonen la maquina del profesional.
+Kirb-Scribe es un modelo de lenguaje causal de tipo Llama publicado por sai-org, con 134,5 millones de parámetros (162,8 millones contabilizando embeddings y cabecera según safetensors) y una ventana de contexto de 8192 tokens. Se presenta como un prototipo de la familia Kirb orientado a la asistencia estructurada en la toma de datos de formularios legales y de seguros, es decir, la sugerencia de valores de campo a partir de notas de especialistas. No es un modelo de propósito general ni un asesor legal: su alcance declarado es la sugerencia guiada por esquema en entornos locales.
 
-El modelo deriva de sai-org/Kirb_Speck, que a su vez es un finetune de HuggingFaceTB/SmolLM-135M bajo licencia Apache 2.0. La intervencion sobre Kirb_Speck consiste en una edicion del cabezal de salida (`lm_head.weight`) de rango 1 y sin gradientes, calibrada sobre prompts de estilo legal/intake disjuntos del conjunto de evaluacion. Las capas transformer y los embeddings de entrada permanecen inalterados.
+El modelo deriva de la línea Kirb_Speck y, de forma transitiva, de SmolLM-135M (Apache-2.0). Su particularidad técnica es que no se ha reentrenado: se ha aplicado una edición de rango 1 sobre la cabecera de salida (la matriz que proyecta los estados ocultos al vocabulario) para corregir un sesgo sistemático de calibración entre dos tokens concretos, dejando intactas las capas del transformer y los embeddings de entrada. Afecta a 3.933 de los 49.152 tokens del vocabulario y supone aproximadamente el 0,393 % de la norma de la cabecera.
 
-Su relevancia actual es acotada pero concreta: demuestra una via de bajo coste (sin entrenamiento supervisado ni datos etiquetados de usuario) para adaptar un modelo diminuto a una tarea de extraccion de campos estructurados en un dominio regulado, con la promesa de privacidad que implica la inferencia local. El autor lo describe explicitamente como prototipo no apto para produccion.
+Es relevante ahora por dos motivos: por un lado, ejemplifica una técnica de ajuste sin gradientes y de coste muy bajo para especializar modelos pequeños en dominios concretos; por otro, su propio autor advierte de que la evaluación es provisional y de que los hiperparámetros se seleccionaron sobre el mismo conjunto de evaluación, por lo que las cifras deben tomarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de SmolLM-135M via Kirb_Speck) |
-| Parametros totales | 162.826.560 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 0,7 GB |
-| Modelo base | sai-org/Kirb_Speck (finetune de HuggingFaceTB/SmolLM-135M) |
-| Libreria | transformers |
-| Pipeline | text-generation |
+| Arquitectura | Transformer causal (tipo Llama), capas sin modificar respecto al modelo base |
+| Parametros totales | 162.826.560 (safetensors); ~134,5 M según la model card |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8192 tokens |
+| Tipos de cuantizacion | No disponible (pesos publicados en float32; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (float32) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de SmolLM-135M, un transformer decoder-only de 135 millones de parametros, heredada sin cambios a traves de Kirb_Speck. El modelo resultante suma 162,8 millones de parametros en safetensors, presumiblemente por el vocabulario ampliado o la configuracion concreta del checkpoint base. Las capas transformer y los embeddings de entrada son identicos a los de Kirb_Speck.
+La arquitectura es un transformer causal con atención completa de estilo Llama, heredada sin cambios de Kirb_Speck y, en última instancia, de SmolLM-135M. No hay datos públicos sobre el volumen de tokens de preentrenamiento ni sobre la composición del corpus, más allá de la procedencia declarada. Tampoco se documenta un proceso de RLHF o DPO en esta variante.
 
-El ajuste no emplea entrenamiento convencional. Segun la model card, se aplico una segunda edicion del cabezal de salida (`lm_head.weight`) de rango 1 y libre de gradientes, calibrada sobre prompts de estilo legal e intake disjuntos del conjunto de evaluacion. No se usaron gradientes, ni entrenamiento, ni datos de usuario etiquetados. Unicamente difiere el tensor del cabezal de salida respecto a Kirb_Speck. No se documentan datos de entrenamiento (numero de tokens, composicion del dataset) ni fases de RLHF o DPO.
+La modificación respecto al modelo base es una edición de rango 1 sobre la matriz de salida `W_lm`, aplicada sin gradientes. El sesgo se calcula como `b = b_definition - b_date`, con conjuntos de calibración disjuntos del de evaluación. La máscara `b_M` se limita a los tokens por encima del percentil 92 y se aplica con `gamma = 0.575` mediante la actualización `W_lm <- W_lm - (gamma / s̄) * b_M * u^T`. El resultado toca 3.933 de 49.152 tokens y alrededor del 0,393 % de la norma de la cabecera. Las capas del transformer y los embeddings de entrada permanecen sin tocar, de modo que el cambio es de calibración de la distribución de salida, no de conocimiento adquirido.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles.
-- Sugerencia de valores para campos estandar de formularios de admision: tipo de reclamacion, fecha del evento, partes implicadas, numero de poliza o expediente, cobertura o causa, jurisdiccion y resultado solicitado.
-- Extraccion de informacion a partir de notas redactadas por un especialista de intake.
-- Inferencia local en portatil o tableta (orientacion on-device declarada por el autor).
-- Compatibilidad con text-generation-inference y endpoints (segun tags del repositorio).
-- No soporta tool calling, function calling, vision, audio ni modo de razonamiento explicito segun la informacion disponible.
-- Capacidad multilingue limitada al ingles.
+- Generación de texto causal en inglés con decodificación greedy o por muestreo.
+- Sugerencia de valores para campos de formularios de admisión (intake) a partir de notas textuales, con prompts guiados por esquema.
+- Extracción de entidades simples del tipo «tipo de siniestro», «fecha del incidente» o «descripción del daño» cuando se formulan como completaciones.
+- Reducción de un sesgo sistemático entre los tokens asociados a «definición» y «fecha» en el dominio legal/seguros.
+- Ejecución local en CPU o GPU de gama baja por su tamaño reducido.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Cumplimentacion asistida de formularios de admision en despachos legales: el modelo recibe la nota libre del especialista y propone valores para los campos estandar, reduciendo el tiempo de tecleo y los errores de transcripcion.
-- Admision de reclamaciones en aseguradoras: a partir de la descripcion inicial del siniestro, sugiere tipo de reclamacion, fecha del evento y numero de poliza, dejando la validacion final al gestor humano.
-- Despliegue en entornos con requisitos estrictos de privacidad: al ejecutarse localmente en el dispositivo del profesional, los datos del cliente no se envian a servicios en la nube, lo que facilita el cumplimiento de politicas internas de confidencialidad.
-- Prototipado rapido de asistentes de captura de datos en dominios regulados: sirve como base para validar flujos de extraccion de campos antes de invertir en modelos mayores o en anotacion de datos reales.
-- Prellenado de expedientes en bufetes pequenos con hardware modesto: el tamano de 162,8 millones de parametros y el repositorio de 0,7 GB permiten ejecutarlo en equipos sin GPU dedicada.
-- Investigacion sobre edicion de cabezales de salida: el metodo de edicion de rango 1 sin gradientes constituye un caso de estudio reproducible para adaptar modelos diminutos a vocabulario de dominio sin reentrenamiento.
-- Filtrado y normalizacion de vocabulario legal/asegurador en pipelines de ingesta documental: puede ayudar a mapear terminos libres a las categorias fijas del esquema del formulario.
+- Prototipado de asistentes de intake en despachos pequeños: el modelo sugiere valores de campo a partir de notas libres del especialista, con revisión humana obligatoria antes de consolidar el formulario.
+- Extracción de campos en flujos de siniestros: dada una nota como «colisión trasera el 2026-05-10», el modelo completa la etiqueta de tipo de reclamación, aprovechando la calibración específica introducida por la edición de la cabecera.
+- Despliegue en dispositivo para datos confidenciales: con 134,5 M de parámetros y pesos en float32 (unos 0,65 GB), cabe en un portátil o en una estación de trabajo sin GPU dedicada, lo que permite procesar notas sensibles sin salir de la red local.
+- Investigación sobre edición de modelos sin gradientes: sirve como caso reproducible para estudiar cómo una intervención de rango 1 en la cabecera de salida altera la distribución de tokens en un dominio concreto sin reentrenar.
+- Evaluación de pipelines de extracción guiada por esquema: útil como baseline barato para comparar frente a modelos mayores en tareas de completado de campos estructurados.
+- Filtrado previo en herramientas de gestión de expedientes: el modelo puede proponer etiquetas iniciales que un humano valida, reduciendo el tiempo de clasificación manual en lotes pequeños.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (evaluacion provisional):
+| Evaluación | Kirb_Speck | Kirb-Scribe | Delta |
+|---|---:|---:|---:|
+| Cloze legal/seguros provisional (30 ítems) | 11/30 (36,7 %) | 16/30 (53,3 %) | +5 ítems |
+| Validación cruzada 5-fold sobre esa evaluación | 36,7 % | 53,3 % | — |
+| Cloze general original (54 ítems) | 39/54 (72,2 %) | 38/54 (70,4 %) | -1 ítem |
+| Perplejidad genérica (5 frases) | 58,1 | 58,0 | ~0 |
 
-| Evaluacion | Kirb_Speck | Kirb-Scribe |
-|---|---|---|
-| Cloze legal/seguros provisional (30 items) | 36,7% (11/30) | 53,3% (16/30) |
-| Cloze general original (54 items) | 72,2% | 70,4% |
-| Perplejidad en frases genericas | 58,1 | 58,0 |
-
-El autor advierte que la evaluacion legal es un proxy pequeno y escrito a mano a partir de vocabulario publico, no datos reales de intake, y que los hiperparametros de la edicion se seleccionaron buscando sobre esa misma evaluacion; la cifra del 53,3% es por tanto probablemente optimista. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 0,65 GB solo para pesos; en fp16/bf16, alrededor de 0,33 GB.
-- Al tratarse de un modelo de 162,8 millones de parametros, cabe holgadamente en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU.
-- Despliegue posible con transformers (referencia de la model card), text-generation-inference (tag del repositorio) y, previsiblemente, llama.cpp u Ollama mediante conversion a GGUF, aunque no se documentan conversiones oficiales.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- El enfasis del autor en ejecucion "on-device" sugiere viabilidad en portatiles y tabletas sin acelerador dedicado, aunque no se aportan mediciones.
+- VRAM estimada para inferencia en float32: en torno a 0,65 GB solo para pesos, más activaciones y caché KV; con 8192 tokens de contexto la caché KV añade una cantidad modesta pero no despreciable.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 3060, RTX 4060 o superior es más que suficiente. También funciona en CPU.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU discreta moderna e incluso en iGPU con memoria compartida suficiente.
+- Opciones de despliegue: transformers (referencia), text-generation-inference (el repo incluye la etiqueta), y previsiblemente llama.cpp u Ollama si se convierte a GGUF, aunque no se distribuyen pesos cuantizados oficiales.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Kirb-Scribe | 162,8 M | no disponible | Apache 2.0 | Extraccion de campos en intake legal/seguros, on-device |
-| HuggingFaceTB/SmolLM-135M | 135 M | no disponible | Apache 2.0 | Modelo base generalista de texto en ingles |
-| sai-org/Kirb_Speck | no disponible | no disponible | Apache 2.0 | Finetune intermedio de SmolLM-135M del que deriva Kirb-Scribe |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| Kirb-Scribe | ~134,5 M | 8192 | Intake legal/seguros, edición de cabecera | Apache-2.0 | Hugging Face |
+| SmolLM-135M | 135 M | 2048 (versión original) | Propósito general | Apache-2.0 | Hugging Face |
+| Qwen2.5-0.5B | 494 M | 32 768 | Propósito general multilingüe | Apache-2.0 | Hugging Face |
+| TinyLlama-1.1B | 1,1 B | 2048 | Propósito general | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativos con alternativas de la misma categoria mas alla de las cifras internas frente a Kirb_Speck recogidas en la seccion de benchmarks.
+La comparación con SmolLM-135M es la más directa por linaje, aunque Kirb-Scribe declara 8192 tokens de contexto frente a los 2048 de la versión original de SmolLM-135M. Frente a Qwen2.5-0.5B y TinyLlama-1.1B, Kirb-Scribe es mucho más pequeño y especializado, sin datos de benchmarks generales que permitan una comparación de rendimiento fiable.
 
 ## Limitaciones y advertencias
 
-- Modelo declarado explicitamente como prototipo no listo para trabajo legal en produccion.
-- La evaluacion legal es un proxy escrito a mano y los hiperparametros se ajustaron sobre ella; el 53,3% esta probablemente inflado.
-- No proporciona asesoramiento legal, no predice resultados de casos ni redacta argumentos juridicos; es un asistente de entrada de datos.
-- Solo soporta ingles, lo que limita su uso en entornos hispanohablantes sin trabajo adicional.
-- Riesgo de alucinacion inherente a un modelo de 162,8 millones de parametros: puede generar valores plausibles pero incorrectos en campos criticos (fechas, numeros de poliza, jurisdiccion).
-- No se documentan sesgos especificos, pero al derivar de SmolLM-135M hereda los sesgos de su corpus de entrenamiento original.
-- Longitud de contexto no documentada; conviene verificar el limite efectivo antes de usarlo con notas largas.
-- La licencia Apache 2.0 se mantiene, con obligaciones de atribucion hacia Kirb_Speck y SmolLM-135M; el uso comercial esta permitido por licencia, pero la idoneidad tecnica para produccion no esta demostrada.
-- Ausencia total de adopcion (0 descargas, 0 likes en el momento de la consulta) y creado en noviembre de 2026: sin validacion externa ni comunidad.
+- La evaluación legal/seguros es un proxy de 30 ítems escritos a mano con vocabulario público, no datos reales de intake; debe sustituirse por el esquema real y por admisiones con permisos antes de confiar en las cifras.
+- Sesgo de selección de hiperparámetros: se exploraron unas 1.650 configuraciones sobre el mismo conjunto de 30 ítems, por lo que el 53,3 % es probablemente optimista.
+- La edición es de calibración, no de conocimiento: suprime un sesgo sistemático, pero no enseña hechos legales nuevos.
+- Compromiso de especialización: el cloze general bajó de 72,2 % a 70,4 % (un ítem menos).
+- Riesgo de alucinación y de salidas incompletas; requiere siempre revisión por un profesional cualificado.
+- No es asesoramiento legal: no debe usarse para conclusiones jurídicas, predicción de resultados de casos ni redacción de argumentos.
+- No apto para despliegue en producción sin controles de cumplimiento y revisión humana.
+- Solo inglés; sin soporte multilingüe documentado.
+- Licencia Apache-2.0: permite uso comercial, pero obliga a conservar `LICENSE` y los avisos de atribución en redistribuciones y obras derivadas, incluida la cadena hasta SmolLM-135M.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sai-org/Kirb-Scribe
-- Modelo base Kirb_Speck: https://huggingface.co/sai-org/Kirb_Speck
-- Modelo original SmolLM-135M: https://huggingface.co/HuggingFaceTB/SmolLM-135M
-- Metodologia y caveats (RESULTS.md): https://huggingface.co/sai-org/Kirb-Scribe/blob/main/RESULTS.md
-- Licencia: https://huggingface.co/sai-org/Kirb-Scribe/blob/main/LICENSE
+- Modelo base declarado: https://huggingface.co/sai-org/Kirb_Speck
+- Linaje SmolLM-135M (referencia): https://huggingface.co/HuggingFaceTB/SmolLM-135M
+- Contacto del autor: sai.org.india@gmail.com

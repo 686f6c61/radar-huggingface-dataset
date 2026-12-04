@@ -2,101 +2,92 @@
 
 ## Resumen
 
-GeneLens-Qwen3-4B-Promoter es un modelo especializado en genomics que parte de Qwen3-4B-Base y se afina mediante LoRA (con Unsloth) para una tarea binaria muy concreta: determinar si una ventana de 70 pares de bases de ADN humano corresponde a un promotor core o no. Lo desarrolla OsamaAli313 en el contexto del Qwen Pakistan Local Hackathon 2026, y se distribuye como adaptador PEFT (safetensors) junto con una versión cuantizada en GGUF pensada para ejecutarse en local mediante llama.cpp, sin GPU.
+GeneLens-Qwen es un adaptador LoRA sobre el modelo base Qwen3-4B-Base, desarrollado por OsamaAli313, especializado en una tarea muy concreta de genómica computacional: la clasificación binaria de ventanas de 70 pares de bases de ADN humano para determinar si corresponden a un promotor core. El modelo no es un asistente conversacional, sino un clasificador que emite un único token (`0` o `1`) y cuya puntuación se obtiene del softmax sobre los logits de esos dos tokens. Se distribuye tanto como adaptador PEFT (safetensors) como en formato GGUF Q5_K_M de 2,89 GB, lo que permite ejecutarlo en CPU de portátil sin GPU.
 
-La propuesta no es competir con asistentes generalistas, sino ofrecer un especialista pequeño, medible y privado: la secuencia de ADN nunca sale de la máquina del usuario. El modelo base tiene 4.022.468.096 parámetros y una ventana de contexto la del propio Qwen3-4B-Base; el entrenamiento se hizo sobre 47.072 ventanas del benchmark GUE `prom_core_all` durante 2 épocas, con un LoRA de rango 32 (66,1 M de parámetros entrenables).
+El modelo parte de Qwen3-4B-Base (4.022.468.096 parámetros totales) y se entrena con LoRA de rango 32 en bf16 usando Unsloth sobre 47.072 ventanas del conjunto GUE `prom_core_all`. Ofrece dos variantes: "spaced" (recomendada, con bases separadas por espacios) y "raw" (secuencia como cadena continua). La relevancia actual reside en que demuestra que un LLM de 4B parámetros puede alcanzar el rango alto de los modelos especialistas de ADN publicados (MCC 0,711 en test) ejecutándose de forma totalmente offline en hardware de consumo.
 
-Su relevancia es acotada pero clara: demuestra que un modelo de lenguaje de 4B puede adaptarse con LoRA a una tarea de clasificación de secuencias biológicas y superar tanto a su versión zero-shot (MCC 0,092) como a un baseline clásico de k-mers (MCC 0,560), alcanzando MCC 0,711 en test. El autor lo declara explícitamente como uso de investigación, no como dispositivo médico.
+La licencia es Apache-2.0, aunque el autor advierte que la licencia de los datos GUE no está declarada y que el modelo es solo para investigación, no para uso clínico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-4B-Base) con adaptador LoRA (PEFT); clasificación binaria sobre la salida del modelo |
+| Arquitectura | Transformer decoder-only (Qwen3-4B-Base) con adaptadores LoRA (r=32) |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen3-4B-Base); la tarea opera sobre ventanas de 70 bp |
-| Tipos de cuantizacion | GGUF Q5_K_M (2,89 GB); el adaptador se distribuye en safetensors (bf16 LoRA) |
-| Idiomas soportados | en (la tarea es sobre secuencias de ADN, no lenguaje natural) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA PEFT) y GGUF (para llama.cpp) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 tokens en la configuración de llama-server indicada; contexto nativo del base no especificado en la información |
+| Tipos de cuantizacion | Q5_K_M (GGUF subido); el manifiesto lista cinco cuantizaciones construidas, solo Q5_K_M publicada |
+| Idiomas soportados | en (la tarea es clasificación de secuencias de ADN, no generación de lenguaje natural) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT) y GGUF (Q5_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Base, un transformer decoder-only denso de 4.022 millones de parámetros, y se adapta mediante LoRA de rango 32 entrenado con Unsloth en bf16 (66,1 M de parámetros entrenables sobre 4,09 B totales). El entrenamiento consistió en 2 épocas sobre 47.072 ventanas de 70 pares de bases del dataset GUE (`prom_core_all`), con el ADN tokenizado base a base (un token por nucleótido), y se ejecutó en Google Colab sobre GPUs L4 y A100. La tarea es de clasificación binaria: el modelo responde `1` (promotor core) o `0`.
+El modelo es un ajuste fino mediante LoRA (r=32) sobre Qwen3-4B-Base, un transformer decoder-only de 4B parámetros. El entrenamiento se realizó con Unsloth en bf16 sobre Google Colab (GPUs L4 y A100), usando 47.072 ventanas de entrenamiento de 70 bp procedentes del conjunto GUE `prom_core_all`. La tarea se formula como clasificación de siguiente token: el prompt termina en `Label:` y el modelo debe emitir el token `0` (id 15) o `1` (id 16); la puntuación es el softmax sobre esos dos logits, que el autor describe explícitamente como una puntuación de preferencia, no una probabilidad calibrada.
 
-No se documentan en la información disponible detalles sobre RLHF, DPO ni otras fases de alineamiento; el ajuste es supervisado sobre la tarea de clasificación. La innovación práctica del proyecto no está en la arquitectura del modelo, sino en el pipeline de producto: un adaptador LoRA ligero, exportación a GGUF Q5_K_M (2,89 GB) para inferencia en CPU con llama.cpp, y una aplicación de escritorio Electron que añade escaneo de secuencias largas, análisis por lotes y un bucle de aprendizaje local. El motor de inferencia escucha únicamente en loopback, sin telemetría ni descargas de modelos desde la app.
+La innovación principal es la representación "spaced" del ADN, con cada base separada por un espacio, que mejora la precisión frente a la variante "raw" (cadena continua). El formato de prompt es crítico: usar el formato equivocado para una variante destruye silenciosamente la precisión, por lo que la app de escritorio almacena el formato en un manifiesto junto a cada GGUF. No se menciona RLHF ni DPO; es un ajuste supervisado sobre una tarea de clasificación.
 
 ## Capacidades
 
-- Clasificación binaria de ventanas de ADN de 70 bp como promotor core (`1`) o no promotor (`0`).
-- Tokenización base a base (un token por nucleótido) para secuencias de ADN.
-- Inferencia 100 % local y offline, sin dependencia de servicios en la nube.
-- Ejecución en CPU sin GPU gracias a la cuantización GGUF Q5_K_M.
-- Escaneo de secuencias largas mediante ventanas deslizantes (funcionalidad de la app que lo envuelve).
-- Análisis por lotes de múltiples ventanas (funcionalidad de la app).
-- Bucle de aprendizaje local (local learning loop) integrado en la aplicación de escritorio.
-- No soporta tool calling, agentes, visión, audio ni razonamiento multi-paso en el sentido de un asistente general; es un clasificador especializado.
+- Clasificación binaria de ventanas de 70 bp de ADN humano: promotor core (`1`) o no promotor (`0`).
+- Emisión de una puntuación de preferencia mediante softmax sobre dos logits (tokens 15 y 16).
+- Dos variantes de entrada: "spaced" (recomendada) y "raw".
+- Ejecución offline en CPU de portátil mediante GGUF y llama.cpp.
+- Integración con app de escritorio GeneLens para Windows (importación de GGUF con verificación SHA-256 y lectura de manifiesto).
+- No soporta tool calling, function calling, agentes, visión, audio ni generación de texto libre; es un clasificador de una sola salida.
+- Capacidades multilingües: no aplica; la tarea es sobre secuencias de ADN.
 
 ## Casos de uso
 
-- Anotación rápida de promotores en borradores de genoma: dado un conjunto de ventanas de 70 bp, el modelo devuelve una etiqueta binaria por ventana, útil como primera pasada antes de validación experimental o con herramientas especializadas.
-- Triaje privado de secuencias no publicadas: investigadores que no pueden subir ADN a servicios alojados pueden ejecutar el modelo en su propio portátil, ya que todo el procesamiento es local y sin telemetría.
-- Docencia y formación en bioinformática: el instalador de Windows y la app de escritorio permiten a estudiantes experimentar con clasificación de promotores sin configurar entornos de GPU ni servicios cloud.
-- Pre-filtrado en pipelines de secuenciación: integrado vía llama.cpp o el adaptador PEFT, puede descartar ventanas claramente no promotoras antes de pasos más costosos, reduciendo el volumen a analizar.
-- Comparación de metodologías: sirve como referencia para evaluar si un enfoque basado en LLM con LoRA supera a baselines clásicos de k-mers en una tarea concreta de genómica.
-- Prototipado de herramientas de escritorio con IA local: el proyecto demuestra un patrón replicable (adaptador LoRA + GGUF + Electron + motor en loopback) para aplicaciones científicas offline.
-- Investigación sobre adaptación de dominio: útil para estudiar cómo un modelo de lenguaje general se especializa en secuencias biológicas mediante LoRA y tokenización base a base.
+- Anotación de promotores core en genomas: dado un genoma, deslizar ventanas de 70 bp y clasificar cada una para localizar regiones promotoras candidatas, aprovechando que el modelo corre en CPU y puede procesar grandes volúmenes sin GPU.
+- Filtrado previo en pipelines de genómica: usar el modelo como primer filtro barato para reducir el espacio de búsqueda antes de análisis experimentales más costosos, dado su MCC de 0,711 en test.
+- Investigación educativa y docencia: demostrar en un portátil, sin conexión, cómo un LLM ajustado con LoRA resuelve una tarea de biología computacional concreta.
+- Validación de variantes: evaluar si una mutación en una ventana de 70 bp altera la puntuación de promotor, como señal exploratoria en estudios de regulación génica.
+- Desarrollo de herramientas locales de bioinformática: integrar el GGUF en scripts o apps de escritorio que requieran privacidad total de los datos (las secuencias no salen del equipo).
+- Reproducción de experimentos: el repositorio de GitHub incluye código, app, tests y ficheros de evidencia para replicar los resultados de MCC con tres semillas.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre el split de test publicado de GUE `prom_core_all` (5.920 ventanas), métrica principal MCC con intervalos de confianza bootstrap estratificados al 95 %:
+| Metrica | GeneLens-Qwen spaced | GeneLens-Qwen raw | Qwen3-4B-Base zero-shot |
+|---|---|---|---|
+| Test MCC (3 semillas) | 0,711 | 0,675 | 0,092 |
 
-| Modelo / enfoque | MCC en test |
-|---|---|
-| GeneLens-Qwen3-4B-Promoter (media de 3 semillas) | 0,711 |
-| Qwen3-4B-Base zero-shot (mismo modelo sin afinar) | 0,092 |
-| Mejor baseline clásico de k-mers | 0,560 |
-
-El autor sitúa el resultado en el extremo superior del rango publicado para especialistas (aproximadamente 0,64–0,73 MCC) y aclara explícitamente que no constituye una afirmación de estado del arte. No se proporcionan en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales, que además no aplicarían a esta tarea.
+El autor sitúa el resultado en el extremo superior del rango publicado de MCC 64–73 para modelos especialistas de ADN, y advierte explícitamente que no está claramente por encima de ese rango. No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de lenguaje general, que no aplican a esta tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para la versión GGUF Q5_K_M, que corre en CPU; el adaptador PEFT en bf16 requiere cargar el modelo base Qwen3-4B-Base (aproximadamente 8 GB en bf16, estimación a partir del número de parámetros).
-- GPU recomendadas: no se especifican; el entrenamiento se hizo en Google Colab con L4 y A100, pero la inferencia objetivo es en CPU.
-- Cabe en GPU de consumo: sí, el modelo base de 4B en bf16 o cuantizado cabe en GPUs de consumo con suficiente VRAM; la distribución oficial prioriza CPU.
-- Opciones de despliegue: llama.cpp con el GGUF Q5_K_M; PEFT/Transformers con el adaptador safetensors sobre Qwen3-4B-Base; aplicación de escritorio Electron incluida (instalador de Windows).
-- Latencia y throughput: aproximadamente 3–6 segundos por ventana de 70 bp en una CPU de portátil con 4–6 hilos, según el autor.
-- Tamaño en disco: 2,89 GB para el GGUF Q5_K_M; 6,3 GB para el repositorio completo.
+- VRAM estimada: no requiere GPU; el GGUF Q5_K_M (2,89 GB) se ejecuta en CPU.
+- GPU recomendadas: no necesarias; el adaptador PEFT en bf16 puede cargarse en GPU (A100, L4) para entrenamiento o inferencia por lotes, pero no es requisito.
+- Cabe en cualquier portátil consumer: aproximadamente 3–6 s por ventana en un Intel i5 de 6 hilos.
+- Opciones de despliegue: llama.cpp (`llama-server`), app de escritorio GeneLens para Windows, PEFT + transformers para el adaptador.
+- Latencia y throughput: 3–6 s por ventana en CPU de 6 hilos; no se proporcionan cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | MCC test | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| GeneLens-Qwen3-4B-Promoter | 4,02 B (LoRA r=32, 66,1 M entrenables) | No disponible (ventanas de 70 bp) | Clasificación de promotores core | MCC 0,711 en test | Apache-2.0 | Hugging Face + instalador Windows |
-| Qwen3-4B-Base zero-shot | 4,02 B | No disponible | Uso general | MCC 0,092 en la misma tarea | Apache-2.0 | Hugging Face |
-| Baseline clásico de k-mers | No aplica | No aplica | Clasificación de promotores core | MCC 0,560 en test | No disponible | No disponible |
-| Especialistas publicados en la tarea | No disponible | No disponible | Clasificación de promotores core | Rango aproximado 0,64–0,73 MCC | No disponible | No disponible |
+| GeneLens-Qwen (spaced) | 4B (LoRA) | 2.048 en config | Promotor core 70 bp | 0,711 | Apache-2.0 | HF + GGUF + app |
+| GeneLens-Qwen (raw) | 4B (LoRA) | 2.048 en config | Promotor core 70 bp | 0,675 | Apache-2.0 | HF + GGUF |
+| Qwen3-4B-Base zero-shot | 4B | no disponible | Promotor core 70 bp | 0,092 | Apache-2.0 | HF |
+| Modelos especialistas de ADN publicados | no disponible | no disponible | Promotor core | rango 0,64–0,73 | variable | no disponible |
 
-No se dispone en la información proporcionada de comparaciones detalladas con otros modelos especializados concretos (por ejemplo, DNABERT-2 u otros) más allá del rango agregado citado por el autor.
+La información disponible no identifica por nombre modelos especialistas comparables concretos; solo se cita el rango agregado de MCC 64–73 de la literatura.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigación: el autor lo declara explícitamente como no dispositivo médico; no dice nada sobre enfermedad, variantes ni actividad promotora experimental.
-- Tarea única y estrecha: solo responde si una ventana de 70 bp es promotor core o no; no es un chatbot ni un asistente general.
-- Ventana fija de 70 bp: las secuencias más largas requieren escaneo por ventanas deslizantes, con las limitaciones que ello implica en contextos de borde.
-- Rendimiento no estado del arte: el propio autor indica que MCC 0,711 está en el extremo superior del rango publicado pero no claramente por encima.
-- Riesgo de falsos positivos y negativos inherente a un clasificador binario; no se documentan en la información disponible análisis de calibración ni de sesgos por tipo de secuencia.
-- Idiomas: solo `en` declarado; irrelevante para la tarea de ADN pero limita cualquier uso colateral en lenguaje natural.
-- Plataformas: el instalador de Windows está construido y verificado; la build de macOS está definida en CI pero nunca se ha ejecutado. El instalador no está firmado.
-- Sin telemetría ni fallback a la nube: el motor escucha solo en loopback, lo que limita su uso a despliegues locales.
-- Licencia Apache-2.0: permisiva para uso comercial según la licencia, pero el autor restringe el uso a investigación; conviene revisar esa discrepancia antes de un uso en producción.
+- Solo para investigación; no es un dispositivo médico ni debe usarse para diagnóstico clínico.
+- La puntuación es una preferencia (softmax sobre dos logits), no una probabilidad calibrada; no interpretar como confianza absoluta.
+- El formato de prompt es estrictamente obligatorio: sin espacio ni salto de línea tras `Label:`, y con la variante correcta (spaced o raw); un formato incorrecto degrada la precisión de forma silenciosa.
+- La licencia de los datos GUE no está declarada, lo que introduce incertidumbre sobre la redistribución y el uso comercial del modelo derivado.
+- El modelo solo clasifica ventanas de 70 bp; no genera texto, no razona de forma general y no soporta tool calling ni agentes.
+- Riesgo de alucinación en el sentido de emitir `0` o `1` con alta confianza en secuencias fuera de distribución; no se documentan análisis de sesgo ni de robustez fuera del conjunto GUE.
+- El instalador de Windows no está firmado (SmartScreen advertirá); se debe verificar el SHA-256 en la página de releases.
+- Idioma: solo inglés en metadatos; la tarea no es lingüística.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OsamaAli313/genelens-qwen3-4b-promoter
-- Instalador de Windows (releases): https://github.com/Osamaali313/genelens-qwen/releases
-- Repositorio del proyecto: https://github.com/Osamaali313/genelens-qwen
-- Informe de comparación de benchmarks: https://github.com/Osamaali313/genelens-qwen/blob/main/benchmarks/reports/final_comparison.md
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base
+- Hugging Face: https://huggingface.co/OsamaAli313/genelens-qwen3-4b-promoter
+- GitHub (código, app, tests, benchmarks): https://github.com/Osamaali313/genelens-qwen
+- Releases (instalador Windows v0.1.0): https://github.com/Osamaali313/genelens-qwen/releases/tag/v0.1.0
 - Dataset GUE: https://huggingface.co/datasets/leannmlindsey/GUE
+- Modelo base Qwen3-4B-Base: https://huggingface.co/Qwen/Qwen3-4B-Base

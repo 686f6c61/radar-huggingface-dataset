@@ -2,49 +2,52 @@
 
 ## Resumen
 
-Azazel-24B es un modelo de lenguaje conversacional de aproximadamente 23.500 millones de parametros, publicado originalmente por el usuario c4tdr0ut en Hugging Face. La version analizada aqui es una conversion a formato GGUF realizada por mradermacher, un conocido generador de cuantizaciones para llama.cpp, que distribuye el modelo en multiples niveles de compresion para facilitar su despliegue en hardware modesto. El repositorio ocupa 41,8 GB e incluye cuantizaciones estaticas que van desde Q2_K hasta Q8_0 y F16.
+Azazel-24B-GGUF es la versión cuantizada en formato GGUF del modelo Azazel-24B, desarrollado originalmente por el usuario c4tdr0ut y convertido a GGUF por mradermacher. Se trata de un modelo de lenguaje conversacional de aproximadamente 23.570 millones de parámetros (23,57 B), orientado a tareas de diálogo en inglés. La ficha disponible no documenta la arquitectura interna, los datos de entrenamiento ni los benchmarks, por lo que la información técnica detallada es muy limitada.
 
-La informacion disponible sobre el modelo base es muy limitada: no se especifican la licencia, los idiomas soportados, el pipeline ni los detalles de arquitectura o entrenamiento. La model card del repositorio GGUF se limita a indicar que se trata de una cuantizacion estatica del modelo original y a listar los formatos generados. El dato mas fiable es el recuento de parametros obtenido de los pesos en safetensors del modelo base: 23.572.403.200 parametros.
+La relevancia de esta publicación radica en su empaquetado: mradermacher ofrece un conjunto completo de cuantizaciones estáticas (desde Q2_K hasta Q8_0) que permiten ejecutar un modelo de ~24 B en hardware de consumo mediante llama.cpp y herramientas compatibles. El repositorio ocupa 161,4 GB en total, con ficheros individuales que van desde 9,0 GB (Q2_K) hasta 25,2 GB (Q8_0).
 
-Por tanto, esta ficha describe lo que se puede verificar a partir de los metadatos y del contenido del repositorio, marcando explicitamente como "no disponible" todo aquello que no aparece en la informacion proporcionada. Es relevante ahora porque permite ejecutar un modelo de ~24B en equipos de consumo mediante cuantizaciones agresivas, aunque la falta de documentacion y de benchmarks limita seriamente su evaluacion rigurosa.
+Al no publicarse datos sobre licencia, idiomas soportados, longitud de contexto ni arquitectura, esta ficha debe tratarse como una referencia de despliegue del modelo base más que como una evaluación de capacidades. Para cualquier uso en producción es imprescindible consultar la model card del modelo original (c4tdr0ut/Azazel-24B) antes de adoptarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 23.572.403.200 (~23,6B) |
+| Arquitectura | no disponible (modelo base: c4tdr0ut/Azazel-24B) |
+| Parametros totales | 23.572.403.200 (23,57 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (estaticas); variantes imatrix en el repo Azazel-24B-i1-GGUF |
+| Idiomas soportados | en (ingles), segun la model card |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (repositorio); safetensors en el modelo base |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base se distribuye en formato transformers/safetensors |
+| Tamano del repositorio | 161,4 GB (todas las cuantizaciones) |
+| Descargas | 791 |
+| Libreria declarada | transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base. Los metadatos del repositorio GGUF indican `convert_type: hf`, lo que confirma que la conversion se realizo desde pesos de Hugging Face (safetensors) y no desde otro formato. El campo `output_tensor_quantised: 1` y `quantize_version: 2` corresponden a la herramienta de cuantizacion empleada por el autor de la conversion.
+No se dispone de informacion sobre la arquitectura del modelo base Azazel-24B en la documentacion proporcionada. El recuento de parametros (23,57 B) y el nombre sugieren un transformer denso de aproximadamente 24 B de parametros, pero no se confirma si emplea atencion completa, atencion lineal, mezcla de expertos u otra variante. Tampoco se documentan el numero de capas, la dimension oculta, el numero de cabezas de atencion ni el vocabulario.
 
-Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Cualquier afirmacion al respecto seria especulativa y no se incluye en esta ficha.
+Respecto al entrenamiento, la model card del repositorio GGUF no incluye informacion sobre el volumen de tokens, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion. La unica informacion tecnica disponible se refiere al proceso de cuantizacion: mradermacher indica que las cuantizaciones son estaticas (quantize_version 2, output_tensor_quantised 1) y que las variantes ponderadas con imatrix se publican por separado en el repositorio Azazel-24B-i1-GGUF. No se documenta ninguna innovacion arquitectonica ni tecnica de decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto de tipo conversacional: el tag `conversational` del repositorio sugiere un ajuste orientado a dialogo, aunque no se detalla el formato de prompt.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que el modelo puede servirse mediante infraestructura estandar compatible con la API de Hugging Face.
-- Inferencia local mediante llama.cpp y derivados (Ollama, LM Studio) gracias al formato GGUF.
-- Tool calling / function calling: no disponible.
+- Generacion de texto conversacional en ingles, segun la etiqueta "conversational" del repositorio.
+- No se documentan capacidades de razonamiento, codigo, matematicas o vision en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Capacidades multilingues: la model card declara unicamente ingles ("en"); no se confirman otros idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Compatibilidad declarada con "endpoints_compatible", lo que sugiere uso mediante endpoints de inferencia estandar.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU de consumo: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar un modelo de ~23,6B en GPUs con 16-24 GB de VRAM, lo que habilita prototipado sin depender de la nube.
-- Experimentacion con cuantizaciones: el repositorio ofrece trece variantes de cuantizacion, lo que permite comparar el impacto de la compresion en la calidad de las respuestas para un mismo modelo base.
-- Chat conversacional en entornos aislados: al poder ejecutarse con llama.cpp de forma offline, encaja en escenarios con requisitos de privacidad donde no se permite enviar datos a APIs externas.
-- Evaluacion comparativa de tecnicas de cuantizacion: util para investigadores que estudian la degradacion de perplexity entre Q2_K y Q8_0 sobre un mismo checkpoint.
-- Integracion en pipelines de servidores compatibles con endpoints: el tag `endpoints_compatible` facilita su despliegue detras de servicios que hablan el protocolo de Hugging Face.
-- Base para fine-tuning posterior: al existir pesos en safetensors en el modelo original, se puede partir de ellos para ajustes especificos antes de recuantizar.
+- Despliegue local en estaciones de trabajo: con la cuantizacion Q4_K_M (14,4 GB) o Q5_K_M (16,9 GB) el modelo cabe en GPUs de consumo con 16-24 GB de VRAM, lo que permite ejecutar un modelo de ~24 B en local sin depender de la nube.
+- Prototipado de asistentes conversacionales en ingles: al estar etiquetado como "conversational", puede emplearse para validar flujos de dialogo multi-turno antes de invertir en modelos mayores o con licencia comercial clara.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 11 variantes de cuantizacion, lo que permite medir el impacto de la compresion en la perplejidad y la calidad de respuesta sobre el mismo modelo base.
+- Inferencia en CPU con llama.cpp: las versiones Q2_K (9,0 GB) y Q3_K_S (10,5 GB) permiten ejecucion en equipos sin GPU dedicada, util para entornos de desarrollo o pruebas de integracion.
+- Servicio de inferencia autoalojado: mediante llama.cpp server o vLLM (con soporte GGUF) se puede exponer el modelo como API compatible con OpenAI para aplicaciones internas en ingles.
+- Experimentacion en investigacion: sirve como punto de partida para estudiar el comportamiento de un modelo de ~24 B con cuantizacion agresiva, aunque la falta de documentacion sobre entrenamiento limita la interpretabilidad de los resultados.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion y ~23,6B parametros):
-  - F16: ~47 GB.
-  - Q8_0: ~25 GB.
-  - Q6_K: ~19-20 GB.
-  - Q5_K_M: ~16-17 GB.
-  - Q4_K_M: ~14-15 GB.
-  - IQ4_XS: ~13 GB.
-  - Q3_K_M: ~11-12 GB.
-  - Q2_K: ~9 GB.
-- GPU recomendadas: A100 40/80 GB o H100 para F16 y Q8_0; RTX 4090 (24 GB) para Q5_K_M y superiores; RTX 4080/3090 (16-24 GB) para Q4_K_M e IQ4_XS.
-- Cabe en GPU de consumo: si, en modelos con 12 GB o mas usando Q3_K_M o inferiores; con 24 GB se puede usar Q5_K_M o Q6_K con comodidad.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con la API de Hugging Face (endpoints_compatible). vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requeririan los pesos originales en safetensors.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (aproximada, segun tamano del fichero GGUF mas overhead de contexto):
+  - Q2_K: ~9,0 GB de pesos; ~10-11 GB con contexto moderado.
+  - Q4_K_M: ~14,4 GB de pesos; ~16-17 GB con contexto moderado.
+  - Q5_K_M: ~16,9 GB de pesos; ~18-19 GB con contexto moderado.
+  - Q6_K: ~19,4 GB de pesos; ~21-22 GB con contexto moderado.
+  - Q8_0: ~25,2 GB de pesos; ~27-28 GB con contexto moderado.
+- GPUs recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; RTX 3090 (24 GB) para las mismas cuantizaciones; A100 40 GB o H100 para Q6_K y Q8_0 con contexto largo.
+- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas para Q4_K_S/Q4_K_M; en 24 GB para Q5_K_M y Q6_K. Las cuantizaciones Q2_K y Q3_K_S pueden ejecutarse en CPU con RAM suficiente.
+- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), llama.cpp server, y cualquier runtime compatible con GGUF. Para las variantes imatrix, usar el repositorio Azazel-24B-i1-GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente sobre Azazel-24B (arquitectura, contexto, benchmarks) para establecer una comparativa rigurosa con alternativas. Se indica "no disponible".
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones del modelo base que permitan una comparacion fiable con alternativas de tamano similar (por ejemplo, modelos densos de 24 B). Se recomienda consultar la model card de c4tdr0ut/Azazel-24B para obtener contexto adicional antes de establecer comparaciones.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta especificada, por lo que no se puede confirmar si se permite uso comercial. Es imprescindible contactar con el autor del modelo base (c4tdr0ut) antes de cualquier despliegue en produccion.
-- No hay documentacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
-- Riesgo de alucinacion desconocido al no existir benchmarks publicados.
-- El modelo base tiene muy pocas descargas y likes, lo que sugiere ausencia de validacion por parte de la comunidad.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan notablemente la calidad; para uso serio se recomienda Q4_K_M o superior.
-- No se especifican idiomas soportados; el rendimiento en castellano es incierto.
-- La fecha de creacion del repositorio (2026-11-26) es posterior a la fecha actual de referencia habitual, lo que conviene verificar antes de citar el modelo.
+- Ausencia total de documentacion sobre arquitectura, entrenamiento y alineacion: no es posible evaluar sesgos, robustez ni calidad esperada.
+- Riesgo de alucinacion: no cuantificado; al no haber benchmarks ni evaluaciones publicadas, no se puede estimar la fiabilidad factual del modelo.
+- Limitacion idiomatica: la model card declara solo ingles; el uso en castellano no esta respaldado por la documentacion.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido. Es imprescindible verificar la licencia del modelo base (c4tdr0ut/Azazel-24B) antes de cualquier despliegue en produccion.
+- Longitud de contexto desconocida: no se puede planificar el uso en tareas que requieran ventanas largas (documentos extensos, conversaciones prolongadas).
+- Cuantizaciones agresivas: Q2_K y Q3_K_M pueden degradar notablemente la calidad; la propia model card advierte "lower quality" en Q3_K_M y recomienda Q4_K_S/Q4_K_M como opciones rapidas y Q8_0 como mejor calidad.
+- Modelo de nicho con pocas descargas (791) y un solo "like": escasa validacion por parte de la comunidad.
+- Fecha de creacion futura en los metadatos (2026-11-26): conviene verificar la vigencia y procedencia del repositorio.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Azazel-24B-GGUF
 - Modelo base: https://huggingface.co/c4tdr0ut/Azazel-24B
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Azazel-24B-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Azazel-24B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Grafico de perplejidad por cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- nethype GmbH: https://www.nethype.de/

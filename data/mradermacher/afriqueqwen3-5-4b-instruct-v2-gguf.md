@@ -2,117 +2,100 @@
 
 ## Resumen
 
-Este repositorio contiene cuantizaciones GGUF del modelo McGill-NLP/AfriqueQwen3.5-4B-Instruct-v2, generadas por el usuario mradermacher (nethype GmbH). No se trata de un modelo nuevo, sino de una redistribución en formato GGUF de un modelo instruct de aproximadamente 4.000 millones de parámetros, pensada para su ejecución en llama.cpp y herramientas compatibles. El identificador del modelo sugiere una base de la familia Qwen3.5 afinada por McGill-NLP, aunque la model card no confirma ni la arquitectura ni el origen de los datos de entrenamiento.
+AfriqueQwen3.5-4B-Instruct-v2-GGUF es la distribucion en formato GGUF del modelo AfriqueQwen3.5-4B-Instruct-v1, desarrollado originalmente por el grupo McGill-NLP. Se trata de un modelo conversacional de aproximadamente 4.205 millones de parametros (4,2 mil millones) derivado de la familia Qwen3.5, ajustado para tareas de instruccion. La version que nos ocupa ha sido cuantizada y publicada por mradermacher, un conocido distribuidor de cuantizaciones GGUF para la comunidad de inferencia local.
 
-La relevancia de este repositorio es puramente práctica: los pesos en GGUF con cuantizaciones que van de Q2_K a f16 permiten desplegar un modelo de 4B en hardware de consumo, sin GPU dedicada o con GPU de gama media. Incluye además dos ficheros `mmproj` (Q8_0 y f16) etiquetados como "multi-modal supplement", un indicio de que el modelo base incorpora una torre de visión, aunque la model card no documenta esa capacidad de forma explícita.
+El modelo resuelve el problema de ejecutar un LLM de 4B parametros en hardware de consumo mediante cuantizaciones que van desde 2,0 GB (Q2_K) hasta 8,5 GB (f16), lo que permite desplegarlo en GPUs de gama media e incluso en CPU. La relevancia actual radica en su licencia permisiva CC-BY-4.0 y en la disponibilidad de un proyector multimodal (mmproj), lo que sugiere capacidades de vision integradas.
 
-El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y no incluye resultados de benchmarks, detalles de contexto ni especificaciones de arquitectura. Cualquier evaluación de rendimiento debe hacerse, por tanto, de forma empírica sobre el modelo base original.
+La informacion publica disponible es limitada: la model card del repositorio GGUF se centra exclusivamente en los aspectos de cuantizacion y no detalla la arquitectura interna, los datos de entrenamiento ni los benchmarks del modelo base. Esta ficha refleja unicamente los datos verificables proporcionados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el identificador sugiere base Qwen3.5; no confirmado en la model card) |
-| Parámetros totales | ≈4.000 millones (deducido del identificador "4B"; no declarado explícitamente) |
-| Parámetros activos | No disponible (no se declara arquitectura MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | en (inglés), según los metadatos del repositorio |
+| Arquitectura | Transformer decoder-only (familia Qwen3.5, detalles no disponibles) |
+| Parametros totales | 4.205.751.296 (4,2 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | en (segun la model card) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | GGUF (más suplementos multimodales `mmproj-f16` y `mmproj-Q8_0` en GGUF) |
-| Modelo base | McGill-NLP/AfriqueQwen3.5-4B-Instruct-v2 |
-| Cuantizado por | mradermacher (nethype GmbH) |
-| Librería declarada | transformers |
-| Etiquetas relevantes | gguf, endpoints_compatible, region:us |
-| Fecha de creación | 2026-09-19 |
-| Última actualización | 2026-09-19 |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No hay información en la model card sobre la arquitectura interna del modelo base (tipo de transformer, atención, capas, uso de MoE o de mecanismos híbridos), ni sobre el número de tokens de entrenamiento, la composición del dataset o las técnicas de alineación empleadas (RLHF, DPO, etc.). Tampoco se documenta el proceso de ajuste fino que dio lugar a la variante "Instruct-v2" ni el papel del prefijo "Afrique" en el nombre.
+El modelo base es McGill-NLP/AfriqueQwen3.5-4B-Instruct-v1, un ajuste de instruccion sobre la familia Qwen3.5 con 4,2 mil millones de parametros. La nomenclatura "Afrique" sugiere un enfoque en contextos o lenguas africanas, aunque la model card declara unicamente el idioma ingles. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o SFT en el ajuste de instruccion.
 
-Lo único verificable en este repositorio es el proceso de cuantización: se ofrecen cuantizaciones estáticas (no ponderadas ni con imatrix, según indica el propio autor) y se advierte de que las cuantizaciones ponderadas o imatrix podrían no llegar a publicarse. La conversión se realizó desde el formato de Hugging Face (`convert_type: hf`). La presencia de ficheros `mmproj` de tipo "multi-modal supplement" es el único indicio de una posible torre de visión en el modelo base, pero no se especifica su arquitectura, resolución de entrada ni datos de entrenamiento multimodal.
+La innovacion tecnica documentada en este repositorio es la cuantizacion: mradermacher proporciona tanto cuantizaciones estaticas (este repo) como cuantizaciones ponderadas con imatrix (repositorio separado -i1-GGUF). La presencia de ficheros mmproj-Q8_0 y mmproj-f16 indica que el modelo base incorpora un codificador multimodal para procesamiento de imagenes, aunque no se detalla su arquitectura.
 
 ## Capacidades
 
-- Generación de texto e instrucciones en inglés: el repositorio declara únicamente el idioma `en` en sus metadatos.
-- Formato conversacional instruct: el sufijo "Instruct-v2" del modelo base indica ajuste para seguir instrucciones.
-- Ejecución local en CPU y GPU mediante GGUF: doce variantes de cuantización permiten ajustar el equilibrio entre calidad y consumo de memoria.
-- Posible soporte multimodal (visión): los ficheros `AfriqueQwen3.5-4B-Instruct-v2.mmproj-f16.gguf` y `mmproj-Q8_0.gguf` están etiquetados como suplemento multimodal. No confirmado en la documentación.
-- Compatibilidad con endpoints: el repositorio incluye la etiqueta `endpoints_compatible`.
-- Soporte de tool calling o function calling: no disponible.
-- Capacidades de agente o razonamiento multi-paso: no disponibles.
-- Modo de razonamiento explícito (thinking): no disponible.
-- Capacidades multilingües más allá del inglés: no disponibles (a pesar del prefijo "Afrique" del nombre, los metadatos solo declaran `en`).
-- Capacidades de audio: no disponibles.
+- Generacion de texto conversacional en ingles (formato instruct).
+- Procesamiento multimodal: los ficheros mmproj confirman soporte de entrada de imagenes, aunque no se documenta el alcance exacto.
+- Ajuste para instrucciones y dialogos multi-turno (sufijo -Instruct).
+- Inferencia local eficiente gracias a las cuantizaciones GGUF.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Capacidades de tool calling, agentes o razonamiento multi-paso: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado; el nombre "Afrique" sugiere posible cobertura adicional no confirmada.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en portátil sin GPU dedicada: con las cuantizaciones Q3_K_M o Q4_K_M, un modelo de 4B puede ejecutarse enteramente en CPU mediante llama.cpp, lo que permite disponer de un asistente de texto en inglés sin conexión ni coste por token.
-- Asistente de redacción en inglés en aplicaciones de escritorio: integrado con `llama-cpp-python` o LM Studio, el modelo puede gestionar tareas de reescritura, resumen y generación de borradores en inglés con una huella de memoria inferior a 4 GB en cuantización Q5_K_M.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece doce variantes del mismo modelo, lo que permite medir empíricamente la degradación de perplejidad y calidad entre Q2_K y f16 sobre un conjunto de prompts propio, sin necesidad de descargar varios modelos distintos.
-- Prototipado rápido en pipelines de CI: al ser un GGUF pequeño (por debajo de 3 GB en Q4_K_M) se puede cachear en imágenes de contenedor y usarse para pruebas de integración de un sistema de generación de texto sin depender de APIs externas.
-- Despliegue en dispositivos de borde: la variante Q2_K o Q3_K_S permite ejecutar el modelo en equipos con 4-6 GB de RAM (mini-PC, SBC de gama alta), útil para tareas de clasificación, extracción o generación corta en inglés.
-- Experimentación académica con modelos africanos o de bajo资源: dado el nombre "AfriqueQwen", el repositorio puede servir para reproducir o inspeccionar el comportamiento del modelo base de McGill-NLP en entornos con recursos limitados, siempre que se verifique antes el alcance real de su cobertura lingüística.
-- Pruebas de capacidades multimodales: si se confirma que el modelo base incorpora visión, los ficheros `mmproj` permiten cargarlo en llama.cpp con soporte de imagen; conviene validar antes esta capacidad, ya que no está documentada.
-- Generación de texto a escala moderada con GPU de consumo: en una RTX 3060 de 12 GB se pueden servir varias instancias del modelo en Q4_K_M o Q5_K_M para tareas de baja concurrencia.
+- Asistentes conversacionales locales: el modelo puede ejecutarse en una GPU de consumo con cuantizacion Q4_K_M (2,8 GB), permitiendo chatbots privados sin conexion a la nube.
+- Procesamiento de documentos con imagenes: gracias al proyector mmproj, puede integrarse en pipelines de extraccion de informacion de capturas, formularios o figuras.
+- Prototipado rapido de aplicaciones LLM: su tamano de 4B y su licencia CC-BY-4.0 lo hacen adecuado para pruebas de concepto antes de escalar a modelos mayores.
+- Despliegue en dispositivos de borde: las cuantizaciones Q2_K y Q3 permiten ejecucion en CPU o GPUs integradas con poca VRAM.
+- Generacion de texto asistida en ingles: redaccion, resumen y reescritura en entornos donde no se requiere multilingue.
+- Educacion e investigacion: modelo ligero para experimentos academicos sobre ajuste fino o evaluacion de cuantizaciones, dado su reducido coste computacional.
+- Filtrado y clasificacion de contenido: con contexto suficiente (no documentado) podria usarse para moderacion o etiquetado en lotes mediante llama.cpp.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del repositorio GGUF no incluye métricas de MMLU, HumanEval, GSM8K ni de ningún otro conjunto de evaluación, y tampoco se han recuperado datos de benchmarks del modelo base en la búsqueda web realizada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia (estimación propia a partir de un modelo de ≈4.000 millones de parámetros; no verificada en la documentación):
-  - Q2_K: ≈1,8-2,2 GB
-  - Q3_K_S / Q3_K_M / Q3_K_L: ≈2,0-2,6 GB
-  - IQ4_XS / Q4_K_S / Q4_K_M: ≈2,4-3,0 GB
-  - Q5_K_S / Q5_K_M: ≈2,9-3,5 GB
-  - Q6_K: ≈3,3-3,9 GB
-  - Q8_0: ≈4,3-4,7 GB
-  - f16: ≈8,1-8,6 GB
-  - A estas cifras hay que sumar el caché KV, cuyo tamaño depende de la longitud de contexto real del modelo (no disponible) y del número de secuencias simultáneas.
-- GPU recomendadas: cualquier GPU con 6 GB o más de VRAM para cuantizaciones Q4_K_M y superiores (RTX 3060, RTX 4060, RTX 2070). Para f16 y para servir varias peticiones concurrentes, se recomienda RTX 4090, A100 o H100.
-- Cabe en GPU de consumo: sí. Todas las cuantizaciones hasta Q5_K_M deberían caber en una GPU de 8 GB; Q8_0 requiere 8 GB o más; f16 requiere 10-12 GB o bien descarga parcial a RAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, KoboldCpp, llama-cpp-python, text-generation-webui y servidores compatibles con GGUF. El soporte de GGUF en vLLM y TGI es más limitado que en llama.cpp y debe validarse en la versión concreta.
-- Suplementos multimodales: los ficheros `mmproj-f16.gguf` y `mmproj-Q8_0.gguf` ocupan 0,1 GB cada uno y se cargan junto al modelo en llama.cpp si se activa el soporte de visión.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de tokens por segundo para ninguna de las cuantizaciones.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - Q2_K: ~2,0 GB
+  - Q3_K_M: ~2,4 GB
+  - Q4_K_M: ~2,8 GB
+  - Q5_K_M: ~3,2 GB
+  - Q6_K: ~3,6 GB
+  - Q8_0: ~4,6 GB
+  - f16: ~8,5 GB
+- Sumar aproximadamente 0,1 GB adicionales si se usa el proyector multimodal (mmproj).
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM para cuantizaciones Q4/Q5 (GTX 1650, RTX 3050, RTX 4060); 6-8 GB para Q6/Q8 (RTX 3060, RTX 4060 Ti); f16 requiere 10-12 GB (RTX 3080, RTX 4070). Para servidores, A100 o H100 no son necesarias dado el tamano.
+- Cabe en GPU de consumo: si, en practicamente todas las GPUs modernas con 4 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa, por lo que requeririan el modelo base en safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificados de benchmarks, contexto o rendimiento del modelo base AfriqueQwen3.5-4B-Instruct-v2, por lo que no es posible establecer una comparación cuantitativa fiable con alternativas de la misma categoría. La tabla siguiente recoge únicamente los datos confirmados en la información proporcionada.
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Datos comparativos |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| AfriqueQwen3.5-4B-Instruct-v2-GGUF (este repositorio) | ≈4B (según identificador) | No disponible | CC-BY-4.0 | GGUF + mmproj | No disponibles |
-| McGill-NLP/AfriqueQwen3.5-4B-Instruct-v2 (modelo base) | ≈4B (según identificador) | No disponible | CC-BY-4.0 | Safetensors / transformers | No disponibles |
-| Alternativas del segmento ~4B (por ejemplo, Qwen3-4B, Llama 3.2 3B, Gemma 3 4B) | No disponible en la información proporcionada | No disponible | No disponible | No disponible | No disponibles |
+| AfriqueQwen3.5-4B-Instruct-v2 (este) | 4,2 B | no disponible | CC-BY-4.0 | GGUF | Hugging Face |
+| Qwen2.5-3B-Instruct | 3,1 B | 32.768 tokens (segun documentacion publica de Qwen) | Apache 2.0 | safetensors, GGUF | Hugging Face |
+| Llama-3.2-3B-Instruct | 3,2 B | 128.000 tokens (segun documentacion publica de Meta) | Llama 3.2 Community License | safetensors, GGUF | Hugging Face |
+| Phi-3.5-mini-instruct | 3,8 B | 128.000 tokens (segun documentacion publica de Microsoft) | MIT | safetensors, GGUF | Hugging Face |
 
-Para una comparación válida habría que consultar las model cards de los modelos base candidatos y ejecutar una evaluación homogénea sobre el mismo conjunto de pruebas. Este repositorio, al ser una cuantización, no es comparable en calidad con los pesos originales en f16 o bfloat16, sino solo en coste de memoria y velocidad.
+Nota: los datos de contexto y licencia de los modelos comparativos provienen de su documentacion publica habitual; el modelo objeto de esta ficha no publica su ventana de contexto, lo que impide una comparacion directa en ese aspecto.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay métricas publicadas que respalden la calidad del modelo en ninguna tarea.
-- Idiomas: los metadatos declaran únicamente inglés (`en`), pese al prefijo "Afrique" del nombre. No debe asumirse cobertura de lenguas africanas sin verificarla.
-- Riesgo de alucinación: inherente a los modelos de 4B y no evaluado en este repositorio.
-- Sesgos: no documentados. Al no describirse el dataset de entrenamiento, no es posible conocer los sesgos potenciales del modelo base.
-- Contexto: se desconoce la longitud máxima de contexto, lo que impide planificar despliegues con ventanas largas o caché KV dimensionado.
-- Cuantizaciones de baja precisión: Q2_K y Q3_K_S implican pérdidas de calidad notables. El propio autor advierte de que las cuantizaciones ponderadas o con imatrix ("weighted/imatrix") no están disponibles en el momento de la publicación.
-- Multimodalidad no confirmada: los ficheros `mmproj` sugieren capacidad de visión, pero la model card no la documenta ni especifica resolución, formato de imagen o calidad esperada.
-- Licencia CC-BY-4.0: permite uso comercial, incluida la redistribución, siempre que se atribuya la autoría. Conviene revisar también la licencia del modelo base en su repositorio original, ya que los términos pueden variar respecto a los del repositorio cuantizado.
-- Madurez del repositorio: 0 descargas y 0 likes, publicado y actualizado el mismo día. No hay comunidad, issues ni validación externa que permitan detectar errores de conversión.
-- Verificación recomendada en producción: antes de usar el modelo, conviene comprobar que el tokenizador, la plantilla de chat y el prompt de sistema del modelo base se reproducen correctamente en llama.cpp, algo que la model card no detalla.
+- La model card solo declara soporte de ingles; el uso en castellano u otros idiomas no esta garantizado y probablemente degrade la calidad.
+- No se documentan sesgos conocidos, pero al ser un ajuste sobre Qwen3.5 hereda los sesgos del corpus de entrenamiento original, no auditados en esta publicacion.
+- Riesgo de alucinacion inherente a modelos de 4B parametros; no se han publicado evaluaciones de factualidad.
+- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero conviene verificar la licencia del modelo base (Qwen3.5) por posibles restricciones adicionales no reflejadas en este repo.
+- La ausencia de datos sobre contexto, benchmarks y composicion del entrenamiento dificulta evaluar su idoneidad para produccion.
+- Las cuantizaciones de baja calidad (Q2_K, Q3_K_S, Q3_K_M) pueden degradar notablemente la coherencia; se recomienda Q4_K_M o superior para uso real.
+- El repositorio ocupa 38,9 GB por incluir todas las variantes; descargar solo el fichero necesario.
+- No hay informacion sobre el modo thinking ni sobre tool calling, por lo que no debe asumirse su soporte.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/mradermacher/AfriqueQwen3.5-4B-Instruct-v2-GGUF
-- Modelo base: https://huggingface.co/McGill-NLP/AfriqueQwen3.5-4B-Instruct-v2
-- Página de descargas del autor para este modelo: https://hf.tst.eu/model#AfriqueQwen3.5-4B-Instruct-v2-GGUF
-- Solicitudes de cuantización del autor: https://huggingface.co/mradermacher/model_requests
-- Fichero multimodal `mmproj-Q8_0`: https://huggingface.co/mradermacher/AfriqueQwen3.5-4B-Instruct-v2-GGUF/resolve/main/AfriqueQwen3.5-4B-Instruct-v2.mmproj-Q8_0.gguf
-- Fichero multimodal `mmproj-f16`: https://huggingface.co/mradermacher/AfriqueQwen3.5-4B-Instruct-v2-GGUF/resolve/main/AfriqueQwen3.5-4B-Instruct-v2.mmproj-f16.gguf
-- Guía de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfico comparativo de tipos de cuantización (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa del autor de la cuantización: https://www.nethype.de/
+- Repositorio GGUF: https://huggingface.co/mradermacher/AfriqueQwen3.5-4B-Instruct-v2-GGUF
+- Modelo base: https://huggingface.co/McGill-NLP/AfriqueQwen3.5-4B-Instruct-v1
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/AfriqueQwen3.5-4B-Instruct-v2-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#AfriqueQwen3.5-4B-Instruct-v2-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

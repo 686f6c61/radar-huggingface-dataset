@@ -2,97 +2,98 @@
 
 ## Resumen
 
-WeVisOne-VL-2B es un modelo vision-language de 2.034.787.328 parámetros orientado a *visual grounding*, es decir, a localizar mediante cajas delimitadoras los objetos descritos en lenguaje natural dentro de una imagen. El modelo original lo desarrolla Tencent bajo licencia Apache 2.0 y esta ficha documenta la versión cuantizada en GGUF publicada por el usuario q81801, pensada para ejecutarse localmente con llama.cpp y llama-server.
+WeVisOne-VL-2B es un modelo de visión-lenguaje de 2.034.787.328 parámetros (aproximadamente 2B) desarrollado originalmente por Tencent y especializado en visual grounding, es decir, en localizar objetos en imágenes a partir de una descripción textual y devolver sus coordenadas como cajas delimitadoras. El repositorio que nos ocupa, publicado por el usuario q81801, es una cuantización GGUF del modelo base pensada para su ejecución local con llama.cpp y llama-server.
 
-El repositorio incluye dos recetas de cuantización del cuerpo del modelo (UD-IQ4_XS y UD-Q4_K_XL) más un proyector visual independiente en Q8_0. La cuantización se ha realizado con imatrix calibrada sobre COCO val2017, protegiendo los embeddings de tokens y la capa de salida en q6_k, ya que el modelo original no comparte pesos entre ambas.
+La relevancia de esta ficha radica en que permite desplegar un modelo de grounding visual en hardware modesto: el archivo principal IQ4_XS ocupa aproximadamente 1,27 GB y el proyector visual Q8_0 unos 442 MB, lo que lo hace viable en GPUs de consumo. La cuantización se ha realizado con imatrix calibrado sobre COCO val2017 y protege las capas de embedding y salida en q6_k.
 
-Su relevancia práctica es que permite desplegar un detector guiado por texto en hardware modesto: el fichero principal ocupa 1,27 GB en IQ4_XS y 1,39 GB en Q4_K_XL, con un proyector visual de 442 MB. La model card reporta una IoU emparejada de 0,872 (IQ4_XS) y 0,929 (Q4_K_XL) frente al original en F16 sobre 50 imágenes de COCO, con 10/10 aciertos en el conjunto de rechazo.
+El modelo trabaja únicamente en inglés, tiene licencia Apache 2.0 y está orientado a tareas de detección y localización, no a segmentación. Su formato GGUF y su integración con llama.cpp lo convierten en una opción práctica para pipelines de visión por computador que necesiten un componente de grounding ligero y ejecutable en local.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language para grounding (detalle del backbone no disponible) |
-| Parámetros totales | 2.034.787.328 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | UD-IQ4_XS, UD-Q4_K_XL (cuerpo); Q8_0 (proyector visual mmproj) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Arquitectura | Vision-lenguaje (image-text-to-text) con codificador visual y proyector; no se detalla la arquitectura interna en la informacion disponible |
+| Parametros totales | 2.034.787.328 |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF: UD-IQ4_XS, UD-Q4_K_XL (modelo principal); Q8_0 (proyector visual mmproj) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); el modelo base original se distribuye en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo original (tencent/WeVisOne-VL-2B) en la información proporcionada. Por el pipeline declarado (image-text-to-text) y por la presencia de un proyector visual separado (mmproj), se trata de un modelo multimodal con un codificador de imagen conectado a un modelo de lenguaje mediante una proyección, y con una cabeza específica de predicción de cajas delimitadoras.
+El modelo base tencent/WeVisOne-VL-2B es un modelo de visión-lenguaje orientado a visual grounding. La información disponible no detalla la arquitectura interna (tipo de transformer, composición exacta del codificador visual o del proyector), ni los datos de entrenamiento, número de tokens o si se aplicaron técnicas de RLHF o DPO. Lo que sí se conoce es que el modelo original incorpora un decodificador de píxeles (mask_decoder) que permite segmentación, pero ese componente no está incluido en esta cuantización GGUF.
 
-El detalle técnico más relevante documentado es el proceso de cuantización: se empleó una matriz de importancia (imatrix) calibrada con COCO val2017, se protegieron los embeddings de tokens y la capa de salida en q6_k (el original no ata los pesos de embedding y salida, por lo que ambas capas requieren protección) y la receta por tensor de UD-Q4_K_XL se alineó con la variante XL oficial de Unsloth para la misma arquitectura. El proyector visual se cuantizó por separado en Q8_0 y es compartido por ambas recetas. No se han publicado datos sobre volumen de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
-
-Una limitación estructural importante: el decodificador de píxeles (mask_decoder) del modelo original no está incluido en el GGUF, por lo que esta versión solo puede producir cajas, no máscaras de segmentación.
+La innovación técnica destacable de este repositorio es el proceso de cuantización: se empleó imatrix con calibración sobre COCO val2017 para la ponderación por importancia, se protegieron las capas de token embedding y output en q6_k (el modelo original no tiene embeddings atados, por lo que ambas capas requieren protección), y el proyector visual se cuantizó por separado en Q8_0. La receta UD-Q4_K_XL alinea su configuración por tensor con la variante XL oficial de Unsloth para la misma arquitectura.
 
 ## Capacidades
 
-- Localización visual guiada por texto (*visual grounding*): devuelve cajas delimitadoras para los objetos descritos en una instrucción en inglés.
-- Detección de múltiples instancias de una misma categoría en una imagen.
-- Rechazo explícito: cuando el objeto descrito no existe en la imagen, el modelo debe emitir `<box>none</box>`.
-- Conversación multimodal de un turno con imagen y texto (pipeline image-text-to-text).
-- Inferencia local mediante llama.cpp y llama-server con decodificación greedy.
-- No soporta segmentación ni generación de máscaras (el mask_decoder no está en el GGUF).
-- No hay información disponible sobre tool calling, razonamiento multi-paso, agentes ni otras capacidades adicionales.
+- Visual grounding: localiza instancias en una imagen según una descripción textual y devuelve cajas delimitadoras con el formato de etiquetas box.
+- Detección de objetos guiada por lenguaje natural mediante el prompt `Locate all the instances that match the following description: <clase>.`
+- Capacidad de rechazo: cuando el objeto descrito no existe en la imagen, el modelo debe responder con la etiqueta box con el valor none.
+- Generación de texto conversacional en inglés como parte del pipeline image-text-to-text.
+- No soporta segmentación ni generación de máscaras de píxeles en esta versión GGUF, al no incluirse el mask_decoder.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés.
+- Modo thinking, visión adicional, audio: no disponible.
 
 ## Casos de uso
 
-- Anotación semiautomática de datasets: dado un conjunto de imágenes y una lista de categorías, el modelo genera cajas candidatas que un humano revisa, reduciendo el coste de etiquetado frente a la anotación manual desde cero.
-- Búsqueda visual por descripción en catálogos: integrar el modelo en un pipeline que, dada una consulta textual en inglés, localice el producto o elemento correspondiente en la imagen y devuelva su región para recorte o inspección posterior.
-- Verificación de presencia de objetos: usar la salida `<box>none</box>` como señal de rechazo en controles de calidad (por ejemplo, comprobar que un artículo esperado aparece en una foto de inventario) sin necesidad de un clasificador adicional.
-- Preprocesado para OCR o pipelines downstream: localizar primero la región de interés (un cartel, una matrícula, un documento) y pasar el recorte a un modelo especializado, aprovechando el bajo coste de ejecución del modelo de 2B.
-- Prototipado en estaciones de trabajo sin GPU de datacenter: al ocupar 1,27-1,39 GB en GGUF, cabe en equipos de consumo y permite iterar sobre prompts de localización sin coste de API.
-- Robótica educativa y experimentación: generar coordenadas de objetos en la escena para tareas de manipulación simple, aceptando la limitación de que solo se obtienen cajas y no máscaras.
-- Filtrado previo en moderación de imágenes: localizar regiones que coincidan con una descripción para su revisión humana, con la ventaja de que el rechazo explícito evita falsos positivos cuando el objeto no está presente.
+- Anotación automática de datasets de detección: el modelo puede generar cajas delimitadoras preliminares sobre imágenes etiquetadas con descripciones textuales, acelerando la creación de datasets de object detection antes de la revisión humana.
+- Búsqueda visual por descripción: integrar el modelo en un sistema que reciba una consulta en lenguaje natural y devuelva las regiones de la imagen que coinciden, útil en catálogos de producto o archivos fotográficos.
+- Verificación de inventario en imágenes: dado un listado de clases esperadas, el modelo comprueba la presencia y localización de cada objeto en una fotografía, adecuado para control de stock o auditoría visual.
+- Moderación y filtrado de contenido visual: localizar elementos concretos (por ejemplo, determinadas categorías de objetos) en imágenes subidas por usuarios antes de su publicación.
+- Robótica y percepción asistida: como componente de grounding ligero que, ejecutándose en local con llama.cpp, identifica la posición de objetos referidos por instrucciones textuales en el flujo de un agente físico.
+- Prototipado rápido en hardware de consumo: gracias a su tamaño reducido (1,27 GB en IQ4_XS más 442 MB de proyector), permite validar pipelines de grounding en una GPU de gama media sin infraestructura en la nube.
+- Preprocesado en pipelines de visión documental: localizar regiones de interés (sellos, firmas, tablas) descritas textualmente en documentos escaneados antes de pasarlos a un OCR o a un modelo de comprensión.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor del repositorio GGUF, medidos sobre 50 imágenes de COCO más 10 imágenes de rechazo, con el mismo protocolo y comparados contra el original en F16. Prompt oficial: `Locate all the instances that match the following description: <categoría>.`, decodificación greedy y repeat penalty 1.05.
+Los datos disponibles corresponden a una evaluación propia del autor sobre 50 imágenes de COCO más 10 imágenes de rechazo, comparando con el modelo original en F16 bajo el mismo protocolo:
 
-| Modelo / receta | IoU emparejada | Rechazo correcto | Tamaño del fichero |
+| Variante | IoU emparejado | Rechazo correcto | Tamaño relativo |
 |---|---|---|---|
-| UD-IQ4_XS | 0,872 | 10/10 | 1.268.147.840 bytes |
-| UD-Q4_K_XL | 0,929 | 10/10 | 1.387.472.512 bytes |
-| Original F16 (referencia) | Base de comparación | No disponible | No disponible |
+| UD-IQ4_XS | 0,872 | 10/10 | referencia |
+| UD-Q4_K_XL | 0,929 | 10/10 | +9,4 % respecto a IQ4_XS |
+| Original F16 | referencia de comparación (valor no disponible) | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 1,7-1,9 GB con UD-IQ4_XS (1,27 GB de cuerpo + 442 MB de proyector visual) y en torno a 1,8-2,0 GB con UD-Q4_K_XL, más el overhead del contexto y de llama.cpp.
-- Cabe holgadamente en GPU de consumo: RTX 3060 12 GB, RTX 4060 8 GB, RTX 4070, RTX 4090, así como en iGPU con memoria unificada suficiente.
-- GPU de datacenter (A100, H100) no necesarias para este tamaño; su uso solo se justificaría por volumen de peticiones.
-- Despliegue mediante llama.cpp y llama-server; requiere cargar el fichero GGUF del cuerpo y el mmproj Q8_0 por separado. Otros runners (vLLM, TGI, Ollama) no están documentados en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: en torno a 1,7-2 GB para la variante UD-IQ4_XS (1,27 GB de modelo más 442 MB de proyector) y aproximadamente 1,9-2,2 GB para UD-Q4_K_XL, sin contar el overhead del runtime.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para las variantes cuantizadas; tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores son suficientes. Para el modelo original en F16 se requiere más memoria, no cuantificada en la información disponible.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 4 GB o más de VRAM.
+- Opciones de despliegue: llama.cpp y llama-server (soporte nativo del formato GGUF); también puede usarse con frontends compatibles con llama.cpp como Ollama, aunque no se confirma en la información disponible.
+- Parámetros de inferencia recomendados: decodificación greedy con repeat penalty 1.05; para UD-IQ4_XS limitar los tokens visuales a unos 1400 (redimensionar a 1440×810 o usar `--image-max-tokens 1024`).
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Formato |
 |---|---|---|---|---|---|
-| WeVisOne-VL-2B (este GGUF) | 2,03 B | No disponible | Visual grounding (cajas) | Apache 2.0 | GGUF |
-| tencent/WeVisOne-VL-2B (original) | 2,03 B | No disponible | Visual grounding + segmentación | Apache 2.0 | Safetensors |
-| Otros modelos de grounding de ~2B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| WeVisOne-VL-2B (esta cuantización) | 2,03B | no disponible | Visual grounding | Apache 2.0 | GGUF |
+| tencent/WeVisOne-VL-2B (original) | 2,03B | no disponible | Visual grounding + segmentación | Apache 2.0 | Safetensors |
+| Alternativas de grounding de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación más directa es con el modelo original, del que esta versión es una cuantización: el original incluye el mask_decoder y por tanto soporta segmentación, mientras que el GGUF solo produce cajas. No se dispone de datos sobre alternativas de la misma categoría en la información proporcionada.
+No se dispone de información sobre otros modelos comparables de la misma categoría y tamaño en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- No realiza segmentación ni generación de máscaras: el mask_decoder del modelo original no está incluido en el GGUF.
-- Solo soporta inglés; el prompt de localización debe formularse en ese idioma.
-- El rechazo depende de que el modelo emita exactamente `<box>none</box>`; conviene validar el formato en producción.
-- UD-Q4_K_XL obtiene mejor IoU (0,929 frente a 0,872), pero el autor señala una consistencia ligeramente menor en el número de cajas emitidas respecto a IQ4_XS.
-- La cuantización introduce degradación respecto al F16 original; los valores de IoU reportados son del autor y no han sido verificados de forma independiente.
-- Riesgo de alucinación de cajas en imágenes ambiguas o con categorías poco representadas en COCO, el conjunto de calibración.
-- No se han publicado datos sobre sesgos del modelo base ni sobre su comportamiento fuera del dominio de COCO.
-- Licencia Apache 2.0 en el modelo base y en esta cuantización, lo que permite uso comercial; aun así, conviene revisar las condiciones del modelo original de Tencent por si hubiera términos adicionales.
-- Longitud de contexto no documentada: no se debe asumir una ventana amplia para prompts largos o múltiples imágenes.
+- No realiza segmentación ni generación de máscaras: el decodificador de píxeles del modelo original no está incluido en el GGUF; solo produce cajas delimitadoras.
+- Límite de tokens visuales en UD-IQ4_XS: con imágenes de alta resolución (más de aproximadamente 1400 tokens visuales) la generación greedy puede degradarse; se observó funcionamiento correcto con 1479 tokens y fallo con 1914. UD-Q4_K_XL no presenta esta limitación.
+- Menor consistencia en el número de cajas: UD-Q4_K_XL tiene mayor precisión de caja (IoU 0,929) pero una consistencia ligeramente inferior en el recuento de cajas respecto a IQ4_XS.
+- Idioma: solo inglés; las descripciones en otros idiomas pueden degradar el rendimiento.
+- Riesgo de alucinación: aunque el modelo está entrenado para responder none cuando el objeto no existe, no se garantiza en todos los casos; conviene validar las salidas en producción.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia y atribución correspondiente.
+- Sesgos: no se documentan sesgos específicos en la información disponible, pero al estar calibrado sobre COCO puede heredar los sesgos de ese dataset.
+- Caveat de producción: la cuantización introduce pérdida de precisión respecto al original F16; para tareas de alta exigencia conviene evaluar la variante Q4_K_XL o el modelo base sin cuantizar.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/q81801/WeVisOne-VL-2B-GGUF
-- Modelo base: https://huggingface.co/tencent/WeVisOne-VL-2B
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio Hugging Face de esta cuantización: https://huggingface.co/q81801/WeVisOne-VL-2B-GGUF
+- Modelo base original: https://huggingface.co/tencent/WeVisOne-VL-2B
+- llama.cpp (runtime recomendado): no incluido en la información proporcionada
+- Paper, blog o demo del modelo original: no disponible en la información proporcionada

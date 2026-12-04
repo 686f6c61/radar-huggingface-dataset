@@ -2,52 +2,59 @@
 
 ## Resumen
 
-Omni-Edu-Pro-27B-GGUF es la distribucion en formato GGUF de un modelo de lenguaje de 27.000 millones de parametros desarrollado por OpenDCAI, una organizacion cuyo nombre sugiere un enfoque en aplicaciones educativas ("Edu") y capacidades multimodales ("Omni"). El modelo se publica bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales, y se distribuye exclusivamente en formato GGUF, orientado a inferencia eficiente en CPU y GPU de consumo mediante herramientas como llama.cpp u Ollama.
+Omni-Edu-Pro-27B es un modelo multimodal (image-text-to-text) orientado al ambito educativo, desarrollado por OpenDCAI. Esta ficha cubre la version GGUF publicada por el mismo autor, convertida y cuantizada con llama.cpp a partir del modelo base OpenDCAI/Omni-Edu-Pro-27B. El modelo combina un backbone de lenguaje de aproximadamente 26.900 millones de parametros con un proyector visual (mmproj) que le permite procesar imagenes junto a texto, lo que lo hace adecuado para tareas como resolucion de problemas sobre enunciados escaneados, analisis de diagramas o asistencia educativa multimodal.
 
-La informacion publica disponible es extremadamente limitada: la model card no incluye descripcion, arquitectura, datos de entrenamiento, benchmarks ni idiomas soportados. El repositorio registra cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado en la misma fecha (23 de noviembre de 2026), lo que indica una publicacion reciente y sin validacion comunitaria.
+La relevancia de esta publicacion radica en su empaquetado: al distribuirse en GGUF con cuatro niveles de cuantizacion (BF16, Q8_0, Q6_K y Q4_K_M), permite ejecutar un modelo de ~27B con vision en hardware de consumo mediante llama.cpp, algo que con pesos safetensors en BF16 requeriria bastante mas VRAM. La licencia Apache 2.0 facilita su adopcion comercial y academica sin restricciones adicionales.
 
-Por tanto, esta ficha se limita a documentar los datos verificables (tamano, licencia, formato y autoria) y marca explicitamente como "no disponible" cualquier especificacion que no pueda confirmarse. Se recomienda precaucion antes de adoptarlo en produccion, dado que no existen evaluaciones independientes ni documentacion tecnica publicada.
+No obstante, la informacion publica disponible es escasa: la model card del repositorio GGUF se limita a instrucciones de descarga y ejecucion, sin detallar arquitectura interna, datos de entrenamiento, idiomas soportados ni resultados de benchmarks. Los datos tecnicos que se ofrecen a continuacion provienen de los metadatos del repositorio y de la propia model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 27B (segun el nombre del modelo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variantes concretas no especificadas en la model card) |
+| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
+| Parametros totales | 26.895.998.464 (~26,9B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible; el ejemplo de la model card usa `-c 8192` |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q4_K_M (GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (llama.cpp); proyector visual en `mmproj-OmniEdu-Pro-27B-F16.gguf` |
+
+Detalle de los ficheros publicados:
+
+| Fichero | Tamano | Tipo |
+|---|---|---|
+| OmniEdu-Pro-27B-BF16.gguf | 50,11 GiB | Sin cuantizar |
+| OmniEdu-Pro-27B-Q8_0.gguf | 26,63 GiB | 8 bits |
+| OmniEdu-Pro-27B-Q6_K.gguf | 20,57 GiB | 6 bits |
+| OmniEdu-Pro-27B-Q4_K_M.gguf | 15,41 GiB | 4 bits mixta |
+| mmproj-OmniEdu-Pro-27B-F16.gguf | no disponible | Proyector visual (compartido) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer denso, MoE, hibrido u otra), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card del repositorio no contiene mas que la declaracion de licencia.
+La informacion disponible no detalla la arquitectura interna del modelo base OpenDCAI/Omni-Edu-Pro-27B. Por el pipeline declarado (image-text-to-text) y por la presencia de un fichero `mmproj` separado, se deduce una arquitectura multimodal compuesta por un modelo de lenguaje transformer y un proyector visual que inyecta representaciones de imagen en el espacio del lenguaje, siguiendo el patron habitual de llama.cpp para modelos con vision. El conteo real de parametros en safetensors (~26,9B) corresponde al backbone de lenguaje.
 
-El unico dato estructural inferible es el formato GGUF, que implica que los pesos han sido convertidos para su uso con el ecosistema llama.cpp. No se especifica el modelo base del que deriva esta conversion, ni si existen versiones en safetensors u otros formatos.
+No se han publicado en la informacion disponible datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas especificas. La model card del repositorio GGUF unicamente documenta el proceso de conversion y cuantizacion con llama.cpp a partir del modelo base, sin describir el entrenamiento original.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de 27B, pero no documentada por el autor.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades multimodales (vision, audio): el nombre "Omni" sugiere multimodalidad, pero no se confirma en la model card; tratar como no disponible.
-- Modo de razonamiento explicito (thinking mode): no disponible.
+- Generacion de texto conversacional en formato chat (pipeline `conversational`).
+- Comprension de imagenes combinadas con texto (image-text-to-text): el modelo acepta entradas visuales a traves del proyector `mmproj`.
+- Orientacion educativa: por nombre y etiquetas, el modelo esta especializado en tareas del ambito educativo (explicaciones, resolucion de problemas, apoyo al estudio), aunque no se detallan capacidades concretas en la model card.
+- Modo de razonamiento configurable: el ejemplo de ejecucion incluye el flag `--reasoning off`, lo que indica que el modelo soporta un modo de razonamiento que puede activarse o desactivarse.
+- Compatible con endpoints estilo OpenAI (`endpoints_compatible`), lo que permite integrarlo con clientes como Cherry Studio apuntando a `http://127.0.0.1:8080/v1`.
+- Soporte de tool calling, function calling, agentes multi-paso, audio o multilingueismo: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-Dado que no se documentan capacidades especificas, los casos de uso se plantean como escenarios plausibles para un modelo denso de 27B en formato GGUF, sujetos a validacion previa:
-
-- Despliegue en hardware de consumo: al estar en GGUF, puede ejecutarse con llama.cpp u Ollama en equipos con GPU de gama alta o incluso solo CPU con cuantizaciones agresivas, lo que facilita prototipado local sin infraestructura cloud.
-- Procesamiento por lotes en servidores sin GPU dedicada: el formato GGUF permite inferencia en CPU con cuantizaciones Q4_K_M o Q5_K_M, adecuado para tareas de clasificacion, resumen o extraccion de informacion en volumen.
-- Aplicaciones educativas: dado el nombre del proyecto ("Edu"), es razonable evaluarlo para tutoria automatizada, generacion de ejercicios o explicaciones, aunque requiere validacion de calidad y sesgos antes de su uso real.
-- Asistencia a la redaccion y documentacion tecnica: un modelo de 27B suele manejar tareas de redaccion y reescritura con calidad aceptable, pero debe confirmarse con pruebas propias.
-- Investigacion y experimentacion: util como base para estudiar tecnicas de cuantizacion o para comparar con otros modelos de tamano similar, dado que su licencia Apache 2.0 permite modificaciones y redistribucion.
-- Integracion en pipelines internos con requisitos de soberania del dato: al poder ejecutarse en local, permite procesar informacion sensible sin enviarla a APIs externas.
+- Tutoria educativa multimodal: el modelo puede recibir la foto de un ejercicio (ecuacion, problema de fisica, diagrama) y generar una explicacion paso a paso, gracias a su pipeline image-text-to-text y al proyector visual incluido.
+- Correccion automatica de deberes: integrado en una plataforma de aprendizaje, puede analizar imagenes de respuestas manuscritas o impresas y compararlas con la solucion esperada, ofreciendo retroalimentacion textual.
+- Asistente de estudio conversacional en local: con la cuantizacion Q4_K_M (15,41 GiB) puede desplegarse en un equipo con GPU de consumo y ofrecer conversaciones multi-turno sin enviar datos de estudiantes a servicios externos.
+- Generacion de material didactico: a partir de una imagen de referencia (grafico, mapa, esquema), el modelo puede redactar descripciones, preguntas de comprension o resumenes para materiales de clase.
+- Soporte a docentes en la creacion de examenes: dado un temario o una imagen de apuntes, puede proponer preguntas y soluciones, reduciendo el tiempo de preparacion.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse con llama.cpp en infraestructura propia y bajo licencia Apache 2.0, encaja en instituciones educativas que necesitan confidencialidad y libertad de uso comercial.
+- Prototipado rapido de aplicaciones de vision-lenguaje: el formato GGUF y la compatibilidad con la API de OpenAI facilitan integrar el modelo en demos y pipelines existentes sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
@@ -55,38 +62,46 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no confirmada por el autor. Como referencia orientativa para un modelo de 27B en GGUF, una cuantizacion Q4_K_M ocuparia aproximadamente 16-17 GB y Q8_0 en torno a 28-29 GB; estas cifras son estimaciones genericas del formato y no datos publicados del modelo.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar viabilidad en RTX 4090 (24 GB) con cuantizaciones Q4/Q5, y en A100/H100 para precisiones mayores.
-- Cabe en GPU de consumo: probablemente en RTX 3090/4090 con cuantizacion Q4, sujeto a verificacion.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF. vLLM y TGI no son compatibles directamente con GGUF sin conversion.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (pesos + overhead de contexto y proyector visual):
+  - Q4_K_M: ~15,4 GiB de pesos; en la practica, ~17-19 GiB con contexto de 8K.
+  - Q6_K: ~20,6 GiB de pesos; ~22-24 GiB con contexto.
+  - Q8_0: ~26,6 GiB de pesos; ~29-31 GiB con contexto.
+  - BF16: ~50,1 GiB de pesos; requiere ~52-55 GiB.
+- GPU recomendadas:
+  - Q4_K_M: RTX 4090 (24 GB), RTX 3090 (24 GB) o A6000 (48 GB).
+  - Q6_K: A6000, L40S (48 GB) o RTX 4090 con offload parcial a CPU.
+  - Q8_0 y BF16: A100 40/80 GB, H100 o configuraciones multi-GPU.
+- Cabe en GPU de consumo: si, en Q4_K_M con 24 GB de VRAM; en Q6_K es ajustado y puede requerir offload parcial.
+- Opciones de despliegue: llama.cpp (`llama-server`), con soporte de API compatible con OpenAI; clientes como Cherry Studio. No se documenta soporte de vLLM o TGI para esta version GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento publicados para este modelo, por lo que la comparativa se limita a parametros estructurales. Los modelos alternativos citados son referencias genericas de la misma categoria y sus datos deben verificarse en sus propias fichas.
+No se dispone de datos de rendimiento del modelo ni de alternativas directamente comparables en la informacion proporcionada. A modo orientativo, se comparan caracteristicas estructurales conocidas:
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato |
 |---|---|---|---|---|---|
-| Omni-Edu-Pro-27B-GGUF | 27B | no disponible | Apache 2.0 | GGUF | no disponible |
-| Qwen2.5-32B-Instruct | 32B | 128K (segun su model card) | Apache 2.0 (mayoritariamente) | safetensors, GGUF | benchmarks publicos disponibles |
-| Gemma 2 27B | 27B | 8K (segun su model card) | Gemma Terms | safetensors, GGUF | benchmarks publicos disponibles |
-| Mistral Small 24B | 24B | 128K (segun su model card) | Apache 2.0 | safetensors, GGUF | benchmarks publicos disponibles |
+| Omni-Edu-Pro-27B (GGUF) | ~26,9B | no disponible | Si (image-text-to-text) | Apache 2.0 | GGUF |
+| Qwen2.5-VL-32B | ~32B | no disponible en esta ficha | Si | Apache 2.0 (segun publicacion del autor) | safetensors, GGUF |
+| Gemma 3 27B | ~27B | no disponible en esta ficha | Si | Terminos propios de Google | safetensors, GGUF |
+
+La comparacion de rendimiento entre estos modelos no puede establecerse con la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay model card descriptiva, ni arquitectura, ni datos de entrenamiento, lo que impide evaluar su calidad de forma informada.
-- Sin validacion comunitaria: cero descargas y cero likes en el momento de la consulta; no existen evaluaciones independientes.
-- Riesgo de alucinacion: desconocido, pero no evaluado por terceros.
-- Sesgos: no documentados ni auditados.
-- Idiomas soportados: no confirmados; no asumir un buen rendimiento en castellano sin pruebas.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte.
-- Nombre potencialmente enganoso: "Omni" sugiere multimodalidad no confirmada; verificar antes de asumir capacidades de vision o audio.
-- Formato exclusivamente GGUF: requiere conversion si se necesita desplegar en vLLM u otros servidores de alto rendimiento.
-- Fecha de publicacion reciente y sin historial: posible modelo en fase temprana o experimental.
+- La model card no documenta sesgos conocidos, pero al ser un modelo entrenado sobre datos web es probable que herede sesgos presentes en ellos; no hay evaluacion publicada al respecto.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo LLM, puede generar contenido incorrecto, especialmente en dominios especializados.
+- Idiomas soportados: no declarados; el uso en castellano no esta garantizado ni evaluado.
+- Longitud de contexto: no declarada; el ejemplo oficial usa 8192 tokens, por lo que no debe asumirse una ventana mayor sin verificacion.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar los ficheros LICENSE y NOTICE del repositorio, asi como la licencia del modelo base.
+- Al ser una cuantizacion GGUF, puede haber perdida de calidad respecto al modelo original, especialmente en Q4_K_M; no se han publicado evaluaciones comparativas de las distintas cuantizaciones.
+- El modo de razonamiento debe gestionarse explicitamente (`--reasoning off` en el ejemplo); un mal uso del flag puede alterar el formato de las respuestas en produccion.
+- La informacion publica es muy limitada (sin benchmarks ni datos de entrenamiento), lo que dificulta una evaluacion rigurosa antes de adoptarlo en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OpenDCAI/Omni-Edu-Pro-27B-GGUF
-- Repositorio de OpenDCAI en Hugging Face: https://huggingface.co/OpenDCAI
-- Documentacion de llama.cpp (runner compatible con GGUF): https://github.com/ggml-org/llama.cpp
-- Ollama (runner compatible con GGUF): https://ollama.com
+- Repositorio GGUF en Hugging Face: https://huggingface.co/OpenDCAI/Omni-Edu-Pro-27B-GGUF
+- Modelo base: https://huggingface.co/OpenDCAI/Omni-Edu-Pro-27B
+- llama.cpp (herramienta de conversion y cuantizacion): https://github.com/ggml-org/llama.cpp
+- Cherry Studio (cliente compatible con la API): https://cherry-ai.com
+- Paper, blog o demo oficiales: no disponibles en la informacion proporcionada.

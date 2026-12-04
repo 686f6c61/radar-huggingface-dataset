@@ -45,11 +45,5 @@
   "renamed_to": "JackHsieh/standard-CPT.Qwen3-4B-Base.40M.statML-arxiv.best",
   "renamed_at": "2026-12-04T03:43:20.932Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Quora - A place to share knowledge and better understand the world",
-      "url": "https://www.quora.com/What-is-the-best-python-web-framework-to-learn-in-2023",
-      "snippet": "Nous voudrions effectuer une description ici mais le site que vous consultez ne nous en laisse pas la possibilité."
-    }
-  ]
+  "sources": []
 }

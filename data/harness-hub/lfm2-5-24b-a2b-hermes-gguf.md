@@ -2,77 +2,84 @@
 
 ## Resumen
 
-LFM2.5-24B-A2B-hermes-GGUF es la distribucion en formato GGUF de un adaptador LoRA sobre el modelo base LiquidAI/LFM2.5-24B-A2B, un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por Liquid AI. El adaptador ha sido entrenado mediante aprendizaje por refuerzo dentro del entorno Hermes Agent de Nous Research, con el objetivo de mejorar la eficiencia en el uso de herramientas (tool calling) en flujos de trabajo agénticos. El resultado, segun el autor, mantiene una precision practicamente identica a la del modelo base pero reduce en un 20% el numero de llamadas a herramientas en las tareas que ambos resuelven.
+El repositorio `harness-hub/LFM2.5-24B-A2B-hermes-GGUF` contiene la version en formato GGUF de un adaptador LoRA denominado Harbor, entrenado sobre el modelo base `LiquidAI/LFM2.5-24B-A2B`. El adaptador se ha entrenado con aprendizaje por refuerzo dentro del agente Hermes (NousResearch) y su objetivo es reducir el numero de llamadas a herramientas en tareas de analisis de datos, manteniendo una precision practicamente identica a la del modelo base. El autor del repositorio es harness-hub y la libreria declarada es hermes.
 
-Este repositorio concreto, publicado por el usuario harness-hub, no contiene los pesos completos del modelo sino unicamente el adaptador convertido a GGUF en precision F16 (aproximadamente 37 MB), pensado para ejecutarse sobre el GGUF base de LiquidAI mediante llama.cpp. La nomenclatura del identificador sugiere 24B de parametros totales y A2B (2B activos), aunque el dato de parametros reportado en safetensors para este repo es de 18.710.528, correspondiente al tamano del adaptador y no al del modelo completo.
+El artefacto publicado no es un modelo completo, sino un adaptador LoRA en F16 de aproximadamente 37 MB que debe aplicarse sobre los pesos GGUF del modelo base de LiquidAI. El modelo subyacente pertenece a la familia LFM2.5, con una nomenclatura que sugiere una arquitectura MoE de 24B de parametros totales y 2B activos (A2B), aunque la model card no detalla la arquitectura ni los datos de entrenamiento del modelo base.
 
-La relevancia de esta publicacion radica en que permite desplegar localmente un modelo MoE de gran tamano con un adaptador especializado en agentes, usando llama.cpp y un contexto minimo de 65.536 tokens exigido por Hermes. No obstante, el propio autor advierte que el adaptador no ha sido re-evaluado en GGUF y que los resultados publicados provienen de vLLM en BF16.
+La relevancia de esta publicacion es eminentemente practica: permite ejecutar el adaptador en llama.cpp, con soporte para contextos de 65.536 tokens (requisito minimo del agente Hermes), y ofrece una alternativa cuantizada para despliegues locales de agentes que necesitan reducir el coste de tool calling. La licencia es lfm1.0, heredada del modelo base, y conviene revisarla antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) sobre transformer; adaptador LoRA sobre LFM2.5-24B-A2B |
-| Parametros totales | 24B (modelo base, segun nomenclatura); 18.710.528 en safetensors de este repo (adaptador) |
-| Parametros activos | 2B (segun nomenclatura A2B del modelo base) |
-| Longitud de contexto | 65.536 tokens minimo recomendado para Hermes (configurable con `-c`) |
-| Tipos de cuantizacion | Adaptador en F16; base disponible en Q8_0 y Q4_K_M (recomendado Q8_0) |
+| Arquitectura | no disponible (adaptador LoRA sobre LFM2.5-24B-A2B; el modelo base se presume MoE por la nomenclatura A2B) |
+| Parametros totales | 18.710.528 (dato de safetensors del repositorio; corresponde al adaptador, no al modelo completo) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 65.536 tokens como minimo recomendado (requisito del agente Hermes; configurable con `-c`) |
+| Tipos de cuantizacion | adaptador en F16; el modelo base se distribuye en Q8_0 (recomendado) y Q4_K_M |
 | Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (license: other) |
-| Formato de pesos | GGUF (adaptador LoRA F16, ~37 MB) |
+| Licencia | lfm1.0 (enlazada en la model card como `license: other`, `license_name: lfm1.0`) |
+| Formato de pesos | GGUF (adaptador LoRA F16, aproximadamente 37 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LFM2.5-24B-A2B es un transformer con arquitectura Mixture of Experts de 24B parametros totales y 2B activos por token, desarrollado por Liquid AI. Sobre el se aplica un adaptador LoRA entrenado con aprendizaje por refuerzo dentro de Hermes Agent (Nous Research), un entorno orientado a tareas agenticas con uso intensivo de herramientas. El adaptador fue entrenado sobre los pesos en BF16 del modelo base.
+La model card describe el adaptador como un LoRA entrenado mediante aprendizaje por refuerzo dentro de Hermes Agent (NousResearch), sobre los pesos BF16 del modelo base `LiquidAI/LFM2.5-24B-A2B`. No se especifican en la informacion disponible ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni los hiperparametros del RL, ni la arquitectura interna del modelo base (transformer denso, MoE, hibrida u otra). La nomenclatura del modelo base (24B-A2B) sugiere una mezcla de expertos con 24.000 millones de parametros totales y 2.000 millones activos, pero este dato no se confirma en la model card.
 
-La conversion a GGUF se realizo con `convert_lora_to_gguf.py` de llama.cpp en precision F16. El autor recomienda usar el base en Q8_0 como opcion por defecto, ya que cuanto mas cerca este la cuantizacion del base de los pesos BF16 originales, mas fiel sera el comportamiento aprendido por el adaptador; Q4_K_M es mas pequeno pero se aleja mas de las condiciones de entrenamiento. La evaluacion original se realizo con vLLM en BF16 sobre 100 tareas de analisis de datos, con un margen de ruido de aproximadamente ±8 puntos en la diferencia de pass@1 emparejado.
+El adaptador se ha convertido a GGUF mediante `convert_lora_to_gguf.py` de llama.cpp, en tipo F16, partiendo del adaptador PEFT original. La model card advierte que el adaptador se entreno contra los pesos BF16 y que, cuanto mas se aleje la base cuantizada de esos pesos, mas se desviara el comportamiento respecto al entrenado; por ello recomienda Q8_0 como opcion por defecto y senala Q4_K_M como alternativa mas pequena pero con mayor deriva. No se mencionan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en el marco del modelo base LFM2.5-24B-A2B.
-- Tool calling y function calling optimizados: el adaptador reduce un 20% las llamadas a herramientas manteniendo precision similar.
-- Soporte de agentes multi-paso dentro de Hermes Agent, con sesiones de al menos 65.536 tokens.
-- Ejecucion local mediante llama.cpp con carga de adaptador LoRA.
-- Capacidades multilingues: no disponible.
-- Capacidades de vision o audio: no disponible.
-- Modo thinking explicito: no disponible.
+- Razonamiento agente y tool calling: el adaptador esta entrenado con RL dentro de Hermes Agent, por lo que su capacidad principal es la ejecucion de tareas multi-paso con llamadas a herramientas.
+- Reduccion de tool calls: segun la model card, mantiene una precision similar al modelo base con un 20 % menos de llamadas a herramientas en las tareas que ambos resuelven.
+- Analisis de datos: la evaluacion del adaptador original se realizo sobre 100 tareas de analisis de datos.
+- Conversaciones de contexto largo: el agente Hermes requiere al menos 64.000 tokens por sesion, por lo que el modelo se sirve con `-c 65536` o superior.
+- Compatibilidad con llama.cpp: despliegue mediante `llama serve` con soporte de LoRA superpuesto al modelo base.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Vision, audio o modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local de agentes con llama.cpp: el adaptador se carga sobre el GGUF base con `--lora` y se sirve con `llama serve`, permitiendo un agente funcional en hardware propio sin depender de APIs externas.
-- Automatizacion de analisis de datos: el adaptador fue entrenado y evaluado en 100 tareas de analisis de datos, por lo que es adecuado para pipelines donde el agente consulta herramientas de calculo o transformacion de datos con menos llamadas redundantes.
-- Integracion con Hermes Agent: configurando el endpoint en `~/.hermes/config.yaml` como proveedor custom, el modelo actua como backend de un agente conversacional con acceso a herramientas.
-- Reduccion de coste en tool calling: al recortar un 20% las llamadas a herramientas en tareas resueltas, disminuye la latencia acumulada y el coste por sesion en flujos agénticos.
-- Servicio multi-sesion: con `-np` y contexto de 65.536 o superior por slot, puede atender varias sesiones agenticas en paralelo en un mismo servidor llama.cpp.
-- Prototipado de agentes en local: util para desarrolladores que quieran evaluar el comportamiento agentico de un MoE de 24B con 2B activos antes de pasar a produccion.
+- Agente de analisis de datos automatizado: el adaptador esta entrenado especificamente para tareas de analisis de datos con herramientas, de modo que se puede desplegar como backend de un agente que consulta bases de datos, ejecuta scripts y sintetiza resultados con menos llamadas intermedias.
+- Reduccion de coste en pipelines de agentes: al requerir un 20 % menos de tool calls en las tareas que resuelve, disminuye el numero de invocaciones a APIs externas y el coste por tarea en produccion.
+- Despliegue local con llama.cpp: al publicarse como LoRA GGUF de 37 MB sobre una base Q8_0, permite servir el agente en infraestructura propia sin depender de APIs en la nube.
+- Integracion con Hermes Agent: la configuracion documentada (`~/.hermes/config.yaml` con `provider: custom` y `base_url` apuntando al servidor local) permite levantar un agente conversacional completo con `hermes chat`.
+- Sesiones de contexto largo: con 65.536 tokens de ventana, es adecuado para tareas que acumulan historial de herramientas, trazas de ejecucion y documentos de analisis en una misma sesion.
+- Experimentacion con RL y adaptadores: util para investigadores que quieran comparar el comportamiento del adaptador frente al modelo base en tareas de agente, manteniendo el mismo backend de inferencia.
+- Prototipado de agentes en estaciones de trabajo: el tamano reducido del adaptador facilita iterar sobre la configuracion del agente sin redistribuir el modelo completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para esta version GGUF. El autor indica explicitamente que el archivo no ha sido re-evaluado a traves de llama.cpp y que los resultados de la model card original provienen de vLLM en BF16. La unica metrica reportada es cualitativa: precision aproximadamente igual al modelo base con un 20% menos de llamadas a herramientas en las tareas que ambos resuelven, sobre 100 tareas de analisis de datos con ±8 puntos de ruido en pass@1 emparejado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la evaluacion del adaptador original se realizo con vLLM en BF16 sobre 100 tareas de analisis de datos, con un margen de ruido de aproximadamente ±8 puntos en la diferencia de pass@1 emparejada, y que el fichero GGUF no ha sido reevaluado a traves de llama.cpp.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; depende de la cuantizacion del base (Q8_0 o Q4_K_M) y del contexto configurado.
-- El adaptador en si ocupa aproximadamente 37 MB en F16, por lo que el grueso del requisito recae en el modelo base.
+- VRAM estimada: no disponible de forma explicita. Depende del modelo base cuantizado (Q8_0 o Q4_K_M) y del contexto configurado; el adaptador en si ocupa aproximadamente 37 MB.
+- Contexto: se recomienda `-c 65536` como minimo, con incremento proporcional al numero de slots paralelos (`-np`).
 - GPU recomendadas: no disponible en la informacion proporcionada.
-- Encaje en GPU de consumo: no disponible; debe evaluarse segun la cuantizacion del base de 24B.
-- Despliegue: llama.cpp (`llama serve`) con `--lora`, contexto `-c 65536` o superior y `-np` para slots paralelos.
+- Cabe en GPU de consumo: no disponible; depende del modelo base y de la cuantizacion elegida.
+- Opciones de despliegue: llama.cpp mediante `llama serve` con `--lora`; el adaptador original se entreno y evaluo con vLLM en BF16.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni comparaciones con modelos alternativos de la misma categoria.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LFM2.5-24B-A2B-hermes (este adaptador) | adaptador de 18.710.528 parametros sobre base 24B-A2B | 65.536 tokens minimo | LoRA RL para agentes y tool calling | lfm1.0 | GGUF en Hugging Face |
+| LiquidAI/LFM2.5-24B-A2B (base) | 24B-A2B (segun nomenclatura) | no disponible | Modelo base sin adaptador | lfm1.0 | GGUF y pesos originales |
+| Otros adaptadores de agente | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks comparativos en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- El adaptador no ha sido re-evaluado en formato GGUF; las metricas publicadas corresponden a vLLM en BF16.
-- Una base cuantizada (especialmente Q4_K_M) se aleja de las condiciones de entrenamiento y puede degradar el comportamiento aprendido.
-- Evaluacion limitada: 100 tareas de un unico dominio (analisis de datos), con ±8 puntos de ruido en pass@1 emparejado.
-- Requiere un minimo de 65.536 tokens de contexto por sesion para Hermes; contextos menores pueden romper el flujo agentico.
-- Idiomas soportados no documentados; riesgo de comportamiento degradado fuera de los idiomas del entrenamiento del base.
-- Licencia lfm1.0 (license: other): deben revisarse las condiciones de uso comercial en el enlace de licencia del modelo base antes de desplegar en produccion.
-- Riesgo de alucinacion y sesgos: no documentado en la informacion disponible; aplican los del modelo base LFM2.5-24B-A2B.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
+- No reevaluado en GGUF: las puntuaciones de la model card original provienen de vLLM en BF16; este fichero no se ha evaluado con llama.cpp y una base cuantizada alterara los resultados.
+- Evaluacion pequena y de un solo dominio: 100 tareas de analisis de datos, con aproximadamente ±8 puntos de ruido en la diferencia de pass@1 emparejada.
+- Deriva por cuantizacion: el adaptador se entreno contra BF16; Q4_K_M se aleja mas del comportamiento aprendido que Q8_0.
+- Requisito de contexto: Hermes necesita al menos 64.000 tokens por sesion, lo que incrementa el consumo de memoria frente a despliegues con ventanas menores.
+- Licencia lfm1.0: es necesario revisar el texto completo de la licencia antes de cualquier uso comercial, ya que la model card la declara como "other".
+- Idiomas soportados no documentados: no se puede garantizar el rendimiento multilingue.
+- Riesgo de alucinacion: no se documenta en la informacion disponible, pero es inherente a los modelos generativos en tareas de agente.
+- Dependencia del modelo base: el adaptador no funciona de forma autonoma; requiere descargar y servir los pesos GGUF de LiquidAI.
 
 ## Enlaces
 

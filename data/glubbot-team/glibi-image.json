@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Glubbot-Team/Glibi-Image",
+  "slug": "glubbot-team-glibi-image",
+  "author": "Glubbot-Team",
+  "url": "https://huggingface.co/Glubbot-Team/Glibi-Image",
+  "created_at": "2026-12-03T23:53:53.000Z",
+  "updated_at": "2026-12-04T15:37:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "safetensors",
+    "image",
+    "image-to-text",
+    "image-to-image",
+    "remix-image",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 803903524,
+  "storage_human": "804 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

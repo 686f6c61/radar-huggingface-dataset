@@ -2,118 +2,94 @@
 
 ## Resumen
 
-Olmo-3-7B-Think-heretic-GGUF es una version cuantizada en formato GGUF del modelo richardyoung/Olmo-3-7B-Think-heretic, publicada por el usuario mradermacher. El modelo original es un derivado "heretic" (tambien etiquetado como uncensored, decensored y abliterated) de Olmo 3 7B Think, la familia de modelos abiertos de Ai2 (Allen Institute for AI) que incluye variantes Base, Instruct y Think en tamanos de 7B y 32B. La variante Think esta orientada a cadenas de razonamiento largas, lo que mejora tareas de matematicas y codigo.
+Olmo-3-7B-Think-heretic-GGUF es una cuantizacion en formato GGUF del modelo richardyoung/Olmo-3-7B-Think-heretic, que a su vez deriva del Olmo 3 de 7B parametros de AI2 en su variante Think. El modelo base ha sido sometido a un proceso de "abliteration" o eliminacion de rechazos (refusal-removed), una tecnica que modifica los pesos para reducir la tendencia del modelo a negarse a responder determinadas peticiones. El autor de la cuantizacion es mradermacher, conocido por publicar versiones GGUF de numerosos modelos para su uso con llama.cpp y herramientas compatibles.
 
-El repositorio aqui descrito no contiene pesos nuevos: es un conjunto de cuantizaciones estaticas generadas a partir del modelo de richardyoung, con 12 variantes que van desde Q2_K (3,0 GB) hasta f16 (14,7 GB). El objetivo es permitir la ejecucion local del modelo en hardware de consumo mediante llama.cpp y sus derivados (Ollama, LM Studio y otros), reduciendo el peso desde los aproximadamente 14,7 GB en precision completa hasta 3-4,6 GB en cuantizaciones bajas o medias.
+El modelo cuenta con 7.298.011.136 parametros totales y esta disenado para conversacion y razonamiento en ingles, con soporte para modo "thinking" (etiquetas think) heredado del entrenamiento del Olmo 3 Think. La cuantizacion permite ejecutar el modelo en hardware de consumo, desde configuraciones de 3 GB en Q2_K hasta 14,7 GB en f16.
 
-El modelo tiene 7.298.011.136 parametros, licencia Apache 2.0 y esta entrenado unicamente en ingles. Esta pensado para desarrolladores que necesitan un modelo de razonamiento de 7B ejecutable en local, sin filtros de contenido conversacional, y que priorizan la portabilidad del formato GGUF sobre la fidelidad absoluta al modelo original.
+Es relevante porque combina un modelo abierto de AI2 con licencia Apache 2.0, cuantizado para despliegue local, y con las restricciones de seguridad eliminadas, lo que lo hace util para investigacion en seguridad de IA y red-teaming, aunque tambien conlleva riesgos importantes para uso en produccion sin filtros adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Olmo 3); no se detallan mas particularidades en la informacion disponible |
-| Parametros totales | 7.298.011.136 (aproximadamente 7,3B) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
+| Arquitectura | Transformer (derivado de Olmo 3 7B, variante Think) |
+| Parametros totales | 7.298.011.136 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | Ingles (en) |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
-| Modelo base | richardyoung/Olmo-3-7B-Think-heretic |
-| Dataset declarado | allenai/Dolci-Think-RL-7B |
-| Etiquetas | heretic, uncensored, decensored, abliterated, reproducible |
-| Tamano del repositorio | 65,1 GB |
-| Fecha de creacion | 29 de septiembre de 2026 |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente pertenece a la familia Olmo 3 de Ai2, que segun la documentacion disponible se entreno con un enfoque de entrenamiento por etapas (staged training) sobre el dataset Dolma 3. La variante Think se especializa en cadenas de pensamiento largas, un esquema que incrementa el rendimiento en tareas de razonamiento matematico y de generacion de codigo. La informacion proporcionada no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO.
+El modelo base es Olmo 3 7B Think de AI2, un transformer decoder-only de 7.298 millones de parametros. La variante Think incorpora un modo de razonamiento explicito mediante etiquetas think, entrenado con el dataset allenai/Dolci-Think-RL-7B, que combina datos de razonamiento con aprendizaje por refuerzo. Sobre esta base, el autor richardyoung aplico tecnicas de abliteration (eliminacion de direcciones de rechazo en el espacio de activaciones) para producir la variante heretic, que reduce sistematicamente las negativas del modelo ante peticiones que el modelo original rechazaria.
 
-Sobre esa base, el modelo richardyoung/Olmo-3-7B-Think-heretic aplica una modificacion de tipo "abliteration" (etiquetas heretic, uncensored, decensored), una tecnica de intervencion sobre los pesos o las activaciones que reduce el rechazo ante peticiones que el modelo original filtraria. El dataset declarado en la model card, allenai/Dolci-Think-RL-7B, apunta a un ajuste orientado a razonamiento con refuerzo. Esta version de mradermacher no introduce cambios en la arquitectura ni en los pesos mas alla del proceso de cuantizacion a GGUF; se trata de cuantizaciones estaticas, sin variantes ponderadas ni con imatrix en el momento de la publicacion.
+La cuantizacion realizada por mradermacher es estatica (quantize_version 2, output_tensor_quantised 1, convert_type hf), generada con llama.cpp. El repositorio incluye tanto cuantizaciones estaticas como una variante con imatrix (i1) publicada por separado. No se dispone de informacion detallada sobre el numero total de tokens de entrenamiento del modelo original ni sobre la composicion exacta del dataset mas alla de la referencia a Dolci-Think-RL-7B.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con soporte de dialogos multi-turno.
-- Razonamiento con modo pensamiento (Think), orientado a problemas de matematicas y logica paso a paso.
-- Generacion de codigo a partir de lenguaje natural, heredada del entrenamiento de la variante Think de Olmo 3.
-- Ejecucion local en CPU y GPU mediante llama.cpp y runtimes compatibles con GGUF.
-- Comportamiento "abliterated": menor tasa de rechazos ante peticiones que el modelo base declinaria.
-- No se documenta soporte de tool calling, function calling ni uso agentico en la informacion disponible.
-- No se documenta soporte multimodal (vision, audio) en la informacion disponible.
-- Capacidad multilingue limitada al ingles segun el campo language de la model card.
+- Generacion de texto conversacional en ingles con soporte multi-turno.
+- Razonamiento explicito mediante modo thinking (etiquetas think), heredado del entrenamiento con Dolci-Think-RL-7B.
+- Razonamiento matematico y logico basico propio de un modelo de 7B.
+- Generacion de codigo en ingles (capacidad estandar de los modelos Olmo 3).
+- Respuestas sin rechazo (refusal-removed): el modelo no aplica las negativas tipicas de seguridad del modelo original.
+- Compatible con endpoints y herramientas de inferencia local (llama.cpp, Ollama, etc.).
+- No se ha documentado soporte de tool calling, function calling, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente local de razonamiento paso a paso: con la cuantizacion Q4_K_M (4,6 GB), el modelo puede ejecutarse en un portatil con GPU de gama media o en CPU, generando cadenas de pensamiento para problemas de matematicas y logica sin enviar datos a la nube.
-- Generacion de codigo en entornos air-gapped: al distribuirse en GGUF y pesar entre 3 y 8 GB, es viable desplegarlo en estaciones de trabajo sin conexion externa para autocompletado y explicacion de fragmentos de codigo.
-- Desarrollo y evaluacion de sistemas de IA sin filtros: util para investigadores que necesitan estudiar como se comporta un modelo abliterated frente a uno con alineamiento estandar, comparando tasas de rechazo y calidad de respuesta.
-- Prototipado rapido con Ollama o LM Studio: el repositorio incluye una variante publicada en Ollama, lo que permite poner el modelo en marcha con un unico comando y evaluar su utilidad antes de invertir en despliegue a mayor escala.
-- Procesamiento por lotes de texto en ingles: tareas de resumen, reescritura o extraccion sobre corpus en ingles donde la licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
-- Chatbot de soporte interno en ingles: al no requerir infraestructura dedicada, puede desplegarse como servicio interno para equipos que trabajan en ingles y necesitan respuestas con razonamiento explicito.
-- Educacion y explicacion tecnica: el modo Think permite mostrar el proceso de resolucion de un problema, aprovechable en herramientas de tutoria o generacion de material didactico.
+- Investigacion en seguridad de IA: el modelo permite estudiar como responde un LLM sin capas de rechazo ante prompts adversarios, util para analizar mecanismos de seguridad y desarrollar defensas.
+- Red-teaming y evaluacion de robustez: se puede emplear para generar ataques y contraejemplos en pruebas de sistemas de moderacion, aprovechando su ausencia de negativas.
+- Experimentacion personal en local: con cuantizaciones Q4_K_M (4,6 GB) se puede ejecutar en una GPU de consumo o incluso en CPU, ideal para pruebas de concepto sin infraestructura cloud.
+- Analisis de sesgos y alucinaciones: al no filtrar respuestas, facilita estudiar la distribucion de salidas del modelo base sin la capa de rechazo que enmascara ciertos comportamientos.
+- Docencia y cursos sobre LLMs: permite a estudiantes ejecutar un modelo de 7B cuantizado en sus propios equipos para practicar inferencia, prompting y evaluacion.
+- Generacion de texto creativo sin restricciones: util para experimentacion con narrativa o guiones donde el modelo original podria negarse a tratar ciertos temas, siempre con revision humana.
+- Pruebas de pipelines de cuantizacion: sirve como caso de estudio de como afecta la cuantizacion (Q2 a Q8) a la calidad y coherencia en un modelo de razonamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio de cuantizaciones no incluye metricas de MMLU, HumanEval, GSM8K ni de ningun otro conjunto de evaluacion, y tampoco se han facilitado datos de rendimiento del modelo base richardyoung/Olmo-3-7B-Think-heretic ni del original allenai/olmo-3-7b-think en los materiales consultados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Los tamanos de fichero son datos publicados en la model card; la VRAM estimada anade un margen aproximado de 1 a 2 GB para el runtime y la cache KV, que depende del contexto configurado (no disponible).
-
-| Cuantizacion | Tamano del fichero | VRAM estimada aproximada |
-|---|---|---|
-| Q2_K | 3,0 GB | 4-5 GB |
-| Q3_K_S | 3,4 GB | 5 GB |
-| Q3_K_M | 3,8 GB | 5-6 GB |
-| Q3_K_L | 4,1 GB | 5-6 GB |
-| IQ4_XS | 4,1 GB | 5-6 GB |
-| Q4_K_S | 4,3 GB | 6 GB |
-| Q4_K_M | 4,6 GB | 6-7 GB |
-| Q5_K_S | 5,2 GB | 7 GB |
-| Q5_K_M | 5,3 GB | 7-8 GB |
-| Q6_K | 6,1 GB | 8 GB |
-| Q8_0 | 7,9 GB | 9-10 GB |
-| f16 | 14,7 GB | 16-18 GB |
-
-- Cabe en GPU de consumo en todas las cuantizaciones hasta Q8_0 (por ejemplo, RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4070, RTX 4090). La variante f16 exige al menos 16 GB de VRAM.
-- En CPU, las cuantizaciones Q2_K a Q4_K_M son viables con 8-16 GB de RAM del sistema, con velocidad dependiente del numero de nucleos.
-- GPU de datacenter (A100, H100) no son necesarias para este tamano; solo tendrian sentido para servir muchas peticiones concurrentes.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. El repositorio se etiqueta como transformers, pero los ficheros servidos son GGUF.
-- No se han publicado datos de latencia ni de throughput en la informacion disponible.
+- VRAM estimada segun cuantizacion: Q2_K ~3,0 GB; Q4_K_M ~4,6 GB; Q5_K_M ~5,3 GB; Q6_K ~6,1 GB; Q8_0 ~7,9 GB; f16 ~14,7 GB.
+- GPU recomendadas: RTX 3060 12 GB o superior para Q4-Q8; RTX 4090 para f16 o Q8 con contexto largo; A100/H100 para despliegues concurrentes o contextos extensos.
+- Cabe en GPU de consumo: si, desde una GTX 1660 6 GB (Q4_K_S) hasta una RTX 4090 (f16).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF. Tambien es posible usar el modelo base en safetensors con vLLM o TGI si se dispone de la version sin cuantizar.
+- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del hardware y de la cuantizacion elegida.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos alternativos en la informacion proporcionada, por lo que la comparacion cuantitativa no es posible. La siguiente tabla recoge unicamente los datos verificables de las variantes relacionadas de este mismo linaje.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Olmo-3-7B-Think-heretic-GGUF (este) | 7,3B | no disponible | Apache 2.0 | GGUF | Refusal-removed, solo ingles |
+| Olmo-3-7B-Think (AI2) | 7,3B | no disponible | Apache 2.0 | safetensors | Modelo original con filtros de seguridad |
+| Mistral-7B-Instruct (v0.3) | 7,2B | 32k | Apache 2.0 | safetensors, GGUF | Multilingue, con alineamiento estandar |
+| Llama-3.1-8B-Instruct | 8,0B | 128k | Llama 3.1 Community | safetensors, GGUF | Multilingue, con filtros de seguridad |
 
-| Modelo | Parametros | Formato | Licencia | Contexto | Idiomas | Disponibilidad |
-|---|---|---|---|---|---|---|
-| mradermacher/Olmo-3-7B-Think-heretic-GGUF | 7,3B | GGUF (12 cuantizaciones) | Apache 2.0 | No disponible | Ingles | Hugging Face, Ollama |
-| richardyoung/Olmo-3-7B-Think-heretic | No disponible | Pesos originales (no disponible) | No disponible | No disponible | No disponible | Hugging Face |
-| allenai/olmo-3-7b-think | 7B (variante Think) | No disponible | No disponible | No disponible | No disponible | Hugging Face, LM Studio |
-| Modelos comparables de otros fabricantes | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+La comparativa se basa en caracteristicas generales de la categoria; no se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado y documentado unicamente en ingles; no hay evidencia de soporte fiable en castellano ni en otros idiomas.
-- La modificacion abliterated reduce los mecanismos de rechazo, lo que implica mayor probabilidad de generar contenido ofensivo, ilegal o danino si no se aplican filtros externos.
-- No se han publicado evaluaciones de sesgo, toxicidad ni tasas de alucinacion para esta version cuantizada ni para el modelo heretic del que deriva.
-- La cuantizacion degrada la calidad respecto a los pesos originales, especialmente en Q2_K y Q3_K_S; la propia model card marca Q3_K_M como "lower quality" y recomienda Q4_K_S y Q4_K_M como opciones rapidas.
-- La longitud de contexto no esta disponible, lo que impide planificar despliegues que dependan de ventanas largas o de cache KV con requisitos concretos de memoria.
-- Aunque la licencia declarada es Apache 2.0, conviene verificar la licencia del modelo base richardyoung/Olmo-3-7B-Think-heretic antes de un uso comercial, ya que no figura en la informacion disponible.
-- El repositorio no registra descargas ni "likes" en el momento de la consulta, por lo que no existe validacion de la comunidad sobre la fidelidad de las cuantizaciones.
-- No hay cuantizaciones ponderadas ni con imatrix publicadas; el autor indica que podria no llegar a generarlas.
-- El rendimiento real depende de la eleccion de cuantizacion y del backend; no hay mediciones publicadas de latencia ni de tokens por segundo.
+- Modelo refusal-removed: no aplica las negativas de seguridad del modelo original, por lo que puede generar contenido danino, ilegal o eticamente problematico. No apto para produccion sin filtros externos.
+- Riesgo elevado de alucinacion, especialmente en cuantizaciones bajas (Q2_K, Q3_K_S) y en tareas de razonamiento largo.
+- Solo soporta ingles; el rendimiento en castellano u otros idiomas sera deficiente.
+- Acceso restringido en el modelo base (gated): el autor original requiere solicitud manual y compromiso de uso licito; la cuantizacion GGUF hereda la licencia Apache 2.0 pero el uso responsable recae en el usuario.
+- La licencia Apache 2.0 permite uso comercial, pero el contenido generado puede violar normativas; se recomienda revision legal y humana.
+- No se ha documentado soporte de tool calling ni de contexto largo; verificar antes de integrar en agentes.
+- Las cuantizaciones IQ y Q2-Q3 degradan notablemente la coherencia en modelos de razonamiento; se recomienda Q5_K_M o superior para tareas exigentes.
+- El modelo deriva de Olmo 3, cuyos sesgos de entrenamiento (datos en ingles, sesgos de web) se heredan y pueden amplificarse al eliminar la capa de rechazo.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/mradermacher/Olmo-3-7B-Think-heretic-GGUF
-- Modelo base de las cuantizaciones: https://huggingface.co/richardyoung/Olmo-3-7B-Think-heretic
-- Version GGUF alternativa del mismo autor base: https://huggingface.co/richardyoung/Olmo-3-7B-Think-heretic-GGUF
-- Pagina de la familia Olmo de Ai2: https://allenai.org/olmo
-- Modelo original en LM Studio (allenai/olmo-3-7b-think): https://lmstudio.ai/models/allenai/olmo-3-7b-think
-- Version en Ollama: https://ollama.com/richardyoung/olmo-3-7b-think-heretic
-- Indice de cuantizaciones de mradermacher para este modelo: https://hf.tst.eu/model#Olmo-3-7B-Think-heretic-GGUF
-- Preguntas frecuentes y peticiones de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de ficheros GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de cuantizacion de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Hugging Face (cuantizacion GGUF): https://huggingface.co/mradermacher/Olmo-3-7B-Think-heretic-GGUF
+- Modelo base (safetensors): https://huggingface.co/richardyoung/Olmo-3-7B-Think-heretic
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/Olmo-3-7B-Think-heretic-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Olmo-3-7B-Think-heretic-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Perfil del autor del modelo base: https://huggingface.co/richardyoung
+- CV del autor del modelo base: https://cv.deepneuro.ai
+- Dataset de entrenamiento: https://huggingface.co/datasets/allenai/Dolci-Think-RL-7B
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

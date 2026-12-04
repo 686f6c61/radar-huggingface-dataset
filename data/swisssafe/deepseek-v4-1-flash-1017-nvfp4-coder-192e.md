@@ -2,118 +2,109 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-NVFP4-Coder-192E es una compilación cuantizada y podada del modelo DeepSeek V4.1 Flash 1017, publicada por el usuario swisssafe. Parte del checkpoint NVFP4 de NVIDIA y aplica una selección de expertos del conjunto GSQ-RCO Coder de ISTA-DASLab para retener 192 de los 384 expertos enrutados en cada una de las 40 capas objetivo, preservando el enrutamiento top-6. El resultado es un modelo de 393.068 millones de parámetros totales, con soporte nativo de texto e imagen (pipeline image-text-to-text), empaquetado en 276 GB de safetensors repartidos en 48 shards.
+DeepSeek V4.1 Flash 1017 NVFP4 Coder 192E es una cuantizacion y poda de expertos del modelo DeepSeek V4.1 Flash 1017, publicada por el usuario swisssafe. Parte del checkpoint NVFP4 oficial de NVIDIA y le aplica una seleccion de expertos basada en el trabajo GSQ-RCO de ISTA-DASLab, conservando solo la mitad de los expertos del modelo original (192 en lugar de los que tenga la version completa) sin anadir cuantizacion adicional. El resultado es un modelo orientado a programacion y flujos agenticos que, segun su autor, requiere aproximadamente el 55 % de la VRAM del modelo completo.
 
-La propuesta del autor es un despliegue privado de codificación asistida sobre dos GPUs NVIDIA RTX PRO 6000 Blackwell Workstation Edition (96 GB de VRAM cada una), con una ventana de contexto de 1.048.576 tokens por petición y un pool de caché KV en GPU de 3,78 millones de tokens respaldado por SSD. El modelo está pensado para equipos que quieren mantener prompts, código fuente e inferencia dentro de su propia infraestructura, con licencia MIT.
+El modelo mantiene las capacidades multimodales del original (pipeline image-text-to-text), con pesos en formato NVFP4 de 4 bits para los expertos y FP8 para el resto de componentes. El repositorio ocupa 276 GB y declara 393.068.154.834 parametros totales segun los tensores safetensors. Esta pensado para despliegue privado en infraestructura propia con vLLM, sobre dos GPU NVIDIA RTX PRO 6000 Blackwell de 96 GB cada una.
 
-La relevancia de esta ficha es doble: por un lado documenta una técnica de poda de expertos aplicada a un modelo MoE de gran tamaño; por otro, ofrece cifras de rendimiento en tareas de codificación agéntica (DeepSWE v1.1 y Terminal-Bench 2.1) medidas por el propio autor con un harness propio, lo que exige leer los resultados con cautela. No hay métricas de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
+Su relevancia radica en que, segun las mediciones del autor, iguala o supera al modelo completo en tareas de codigo (80,5 % en DeepSWE v1.1 frente al 77,0 % del original) con un coste de memoria mucho menor, lo que lo hace viable para un equipo de desarrollo con hardware de estacion de trabajo en lugar de un cluster de datacenter.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con enrutamiento top-6, poda de expertos (192 de 384 por capa en 40 capas), vision encoder y projector, pesos DSpark/MTP embebidos; runtime vLLM con pipeline parallelism de dos etapas |
+| Arquitectura | Transformer MoE (deepseek_v41) con soporte multimodal imagen-texto; pesos NVFP4 en expertos y FP8 en resto |
 | Parametros totales | 393.068.154.834 |
-| Parametros activos | no disponible (top-6 routing preservado; no se publica el recuento de activos) |
-| Longitud de contexto | 1.048.576 tokens por petición |
-| Tipos de cuantizacion | NVFP4 (checkpoint base), FP8 (KV cache), 8-bit; pesos y escalas NVFP4 retenidos |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1.000.000 tokens (1M) |
+| Tipos de cuantizacion | NVFP4 (expertos), FP8 (atencion, expertos compartidos, KV cache); pesos en 8-bit/fp8 segun tags |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (48 shards, 276,0 GB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos (MoE) derivado de DeepSeek V4.1 Flash 1017, que incorpora soporte nativo de texto e imagen. La modificación principal respecto al checkpoint de NVIDIA es la poda de expertos: se aplican los identificadores de selección del conjunto GSQ-RCO Coder de ISTA-DASLab sobre los pesos NVFP4 de NVIDIA, conservando 192 de los 384 expertos enrutados en cada una de las 40 capas objetivo y remapeando los pesos y sesgos del router. Se mantiene el enrutamiento top-6. Los tensores de pesos y escalas retenidos se preservan en formato NVFP4, mientras que la atención, los expertos compartidos, las tablas Engram, los pesos de visión y los pesos del borrador especulativo quedan en sus formatos de origen.
+El modelo es una variante podada y cuantizada del DeepSeek V4.1 Flash 1017 de DeepSeek AI. La arquitectura subyacente es un transformer con mezcla de expertos (MoE) que incorpora soporte nativo de imagen y texto, ademas de un mecanismo denominado Engram (tablas de memoria externa que pueden residir en RAM o SSD) y pesos de borrador para decodificacion especulativa (DSpark). El autor conserva los tensores de atencion, expertos compartidos, tablas Engram, pesos de vision y pesos del borrador especulativo en sus formatos originales del checkpoint de NVIDIA.
 
-El checkpoint incluye el encoder de visión y el projector, así como los pesos DSpark/MTP embebidos. De los 276 GB totales, 104,5 GB (97,3 GiB) corresponden a las tablas de búsqueda Engram y sus escalas, que pueden residir en SSD con caché parcial opcional en RAM del sistema o cargarse íntegramente en RAM. El autor no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; tampoco se documenta un proceso de entrenamiento posterior a la poda, por lo que cabe asumir que se trata de una transformación de pesos sobre el modelo base. La innovación técnica destacable es la combinación de poda de expertos con NVFP4, decodificación especulativa DSpark y un esquema de memoria jerárquico (VRAM, RAM, SSD) para las tablas Engram.
+La innovacion principal es la poda de expertos: se retiene solo la mitad de los expertos del modelo original (192), seleccionados mediante el metodo GSQ-RCO Coder de ISTA-DASLab, sin cuantizacion adicional sobre los pesos conservados. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO, ya que el autor no las detalla y el modelo hereda el entrenamiento del original de DeepSeek. El despliegue recomendado usa vLLM con paralelismo de pipeline en dos etapas, cache KV en FP8 y decodificacion especulativa DSpark.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados del modelo base DeepSeek V4.1 Flash 1017.
-- Codificación y codificación agéntica: el modelo está optimizado y evaluado para tareas de modificación multiarchivo, depuración y sesiones largas de programación.
-- Comprensión de imagen y texto (pipeline image-text-to-text), con encoder de visión y projector incluidos en el checkpoint.
-- Ventana de contexto de 1.048.576 tokens por petición, adecuada para repositorios completos o trazas largas.
-- Decodificación especulativa DSpark y pesos MTP embebidos para acelerar la generación.
-- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible, aunque el modelo base y el enfoque agéntico lo hacen plausible; debe verificarse en despliegue.
-- Razonamiento multi-paso y uso en agentes: evaluado en Terminal-Bench 2.1, un benchmark de tareas agénticas en terminal.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de codigo y programacion agentica (agentic-coding), incluyendo cambios multi-archivo y depuracion.
+- Razonamiento multi-paso orientado a tareas de terminal y entornos de linea de comandos (evaluado en Terminal-Bench 2.1).
+- Procesamiento de imagen y texto de forma nativa (pipeline image-text-to-text).
+- Ventana de contexto de hasta 1M tokens, adecuada para sesiones largas de codigo.
+- Soporte de decodificacion especulativa mediante pesos de borrador (DSpark).
+- Memoria externa Engram respaldada en RAM o SSD para ampliar la capacidad efectiva.
+- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Codificación asistida en equipo sobre infraestructura propia: dos RTX PRO 6000 Blackwell (96 GB cada una) sirven hasta 20 clientes activos con 214 tokens/s agregados en generación según el autor, manteniendo código y prompts dentro de la organización.
-- Refactorización multiarchivo: la ventana de 1M tokens permite cargar varios ficheros y el historial de cambios en una sola petición, lo que facilita cambios coherentes entre módulos.
-- Depuración de sesiones largas: el pool de caché KV de 3,78M tokens admite hasta tres contextos completos simultáneos, útil para mantener el estado de varias conversaciones de depuración abiertas.
-- Agentes de terminal y automatización de tareas de desarrollo: los resultados en Terminal-Bench 2.1 (86,5%) lo sitúan como candidato para pipelines que ejecutan comandos, interpretan salidas y corrigen errores de forma iterativa.
-- Revisión de código con capturas de pantalla: al aceptar entrada image-text-to-text, puede analizar diagramas de arquitectura, capturas de errores o interfaces junto con el código asociado.
-- Evaluación de costes frente a inferencia alojada: el autor plantea comparar el coste de un despliegue compartido en dos GPUs de estación de trabajo con APIs externas para cargas de codificación sostenidas.
-- Despliegue en entornos regulados: la licencia MIT y la ejecución on-premises permiten integrar el modelo en flujos con requisitos de confidencialidad, sin depender de terceros.
+- Desarrollo de codigo en equipo con infraestructura privada: el modelo puede servir hasta 20 solicitudes activas simultaneas con 214 tokens/s agregados en generacion, manteniendo codigo y prompts dentro de la infraestructura de la organizacion.
+- Refactorizacion multi-archivo: gracias a la ventana de 1M tokens puede cargar repositorios completos o grandes porciones de ellos y aplicar cambios coherentes entre ficheros.
+- Depuracion y resolucion de tareas de terminal: su rendimiento en Terminal-Bench 2.1 (86,5 %) lo hace adecuado para agentes que ejecutan comandos, interpretan salidas y corrigen errores en entornos de shell.
+- Asistente de CI/CD: integrado via vLLM en pipelines para revision automatica de parches, generacion de tests o analisis de fallos de build.
+- Analisis de capturas y diagramas: al ser multimodal, puede interpretar imagenes de interfaces, diagramas de arquitectura o mensajes de error en pantalla junto con el codigo.
+- Sesiones largas de programacion asistida: con contexto de 1M tokens y cache KV de 3,78M tokens respaldada en SSD, soporta conversaciones prolongadas sin perder el hilo.
+- Evaluacion de coste frente a inferencia alojada: permite a un equipo comparar el coste de dos GPU de estacion de trabajo frente a APIs externas para cargas de codigo estables.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (harness propio optimizado; no son cifras de terceros independientes):
-
 | Referencia | DeepSWE v1.1 | Terminal-Bench 2.1 |
 |---|---:|---:|
-| Swiss Safe 192-expert NVFP4 | 79,6% (90/113) | 86,5% (77/89) |
-| DeepSeek V4.1 Flash 1017 | 77,0% | no disponible |
-| DeepSeek V4.1 Flash (release anterior) | 74,2% | 90,6% |
-| OpenAI GPT-5.6 Sol (según DeepSeek) | 73,0% | 88,8% |
-| Anthropic Claude Opus 5 (según DeepSeek) | 74,0% | 89,1% |
-| NVIDIA 1017 NVFP4 con MXFP4 Engram | no disponible | 81,11% |
-| Unsloth 8-bit reference | 71,4% | 72,6% |
-| Mejor variante low-bit de Unsloth por suite | 68,1% | 74,4% |
-| Mejor variante GSQ-RCO por suite (tests de Unsloth) | 61,9% | 69,1% |
+| Swiss Safe 192-expert NVFP4 | 80,5 % (91/113) | 86,5 % (77/89) |
+| DeepSeek V4.1 Flash 1017 (original) | 77,0 % | — |
+| DeepSeek V4.1 Flash (release anterior) | 74,2 % | 90,6 % |
+| OpenAI GPT-5.6 Sol (segun DeepSeek) | 73,0 % | 88,8 % |
+| Anthropic Claude Opus 5 (segun DeepSeek) | 74,0 % | 89,1 % |
+| NVIDIA 1017 NVFP4 con MXFP4 Engram | — | 81,11 % |
+| Unsloth 8-bit de referencia | 71,4 % | 72,6 % |
+| Mejor variante Unsloth de bajo bit | 68,1 % | 74,4 % |
+| Mejor variante GSQ-RCO en tests de Unsloth | 61,9 % | 69,1 % |
 
-Throughput medido en dos RTX PRO 6000 Blackwell:
+Rendimiento medido en dos RTX PRO 6000 Blackwell (96 GB cada una):
 
-| Perfil y carga | Prefill activo | Generación activa |
+| Perfil y carga | Prefill activo | Generacion activa |
 |---|---:|---:|
 | Engram en RAM, un cliente | 12.501 tok/s | 112 tok/s |
-| Engram en RAM, hasta 20 clientes | 11.100 tok/s compartidos | 214 tok/s combinados |
+| Engram en RAM, hasta 20 clientes | 11.100 tok/s compartido | 214 tok/s combinado |
 | Engram en SSD, un cliente | 8.868 tok/s | 95 tok/s |
-| Engram en SSD, hasta 4 clientes | 7.000 tok/s compartidos | 95 tok/s combinados |
-
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
+| Engram en SSD, hasta 4 clientes | 7.000 tok/s compartido | 95 tok/s combinado |
 
 ## Requisitos de hardware
 
-- VRAM medida por el autor: aproximadamente 188 GiB combinados con Engram en SSD y 190 GiB combinados con Engram en RAM, incluyendo modelo y caché KV en GPU.
-- Configuración de referencia: dos NVIDIA RTX PRO 6000 Blackwell Workstation Edition de 96 GB cada una (192 GB totales).
-- No cabe en GPUs de consumo convencionales (RTX 4090 de 24 GB, RTX 5090 de 32 GB) por el tamaño del checkpoint (276 GB) y la VRAM medida.
-- Almacenamiento: las tablas Engram ocupan 104,5 GB (97,3 GiB) y pueden residir en SSD; se recomienda SSD de alta velocidad si no se cargan en RAM.
-- RAM del sistema: necesaria para el perfil con Engram en RAM y para el offload parcial de la caché KV; el autor no especifica el mínimo exacto.
-- Despliegue: runtime compatible con DeepSeek V4.1 basado en vLLM, con pipeline parallelism de dos etapas, caché KV en FP8 y decodificación especulativa DSpark.
-- Throughput: 95-112 tok/s por cliente en generación y hasta 214 tok/s agregados con 20 clientes; prefill de 7.000-12.501 tok/s según perfil.
+- VRAM estimada: aproximadamente el 55 % de la del modelo completo, segun el autor; comparable a la variante Unsloth UD-IQ2_XXS en consumo.
+- Configuracion probada: dos NVIDIA RTX PRO 6000 Blackwell Workstation Edition de 96 GB cada una (192 GB totales), con ventana de 1M tokens.
+- Cache KV: 3,78M tokens en GPU respaldados en SSD para el perfil de cuatro solicitudes activas; parte de la cache puede descargarse a RAM.
+- Memoria externa Engram: puede residir en RAM del sistema o en SSD, lo que reduce la VRAM necesaria.
+- No cabe en GPU de consumo convencionales (RTX 4090, 5090); el tamano del repositorio (276 GB) y los 393.000 millones de parametros lo impiden.
+- Despliegue: runtime basado en vLLM con paralelismo de pipeline en dos etapas, cache KV en FP8 y decodificacion especulativa DSpark; probado en Linux.
+- Throughput: 112 tok/s en generacion con un cliente y 214 tok/s agregados con hasta 20 clientes (Engram en RAM); 95 tok/s con Engram en SSD.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | DeepSWE v1.1 | Terminal-Bench 2.1 | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|
-| Swiss Safe 192-expert NVFP4 | 393,1B totales | 1.048.576 | 79,6% | 86,5% | MIT | Hugging Face (swisssafe) |
-| DeepSeek V4.1 Flash 1017 | no disponible | no disponible | 77,0% | no disponible | no disponible | Hugging Face (deepseek-ai) |
-| NVIDIA DeepSeek-V4.1-Flash-1017-NVFP4 | no disponible | no disponible | no disponible | 81,11% | no disponible | Hugging Face (nvidia) |
-| Unsloth 8-bit reference | no disponible | no disponible | 71,4% | 72,6% | no disponible | Documentación de Unsloth |
-| ISTA-DASLab GSQ-RCO Coder (GGUF) | no disponible | no disponible | 61,9% (mejor variante) | 69,1% (mejor variante) | no disponible | Hugging Face (ISTA-DASLab) |
-
-Las cifras de DeepSWE y Terminal-Bench del modelo Swiss Safe proceden de un harness propio del autor, por lo que la comparación directa con las referencias publicadas no es estrictamente equivalente.
+| Modelo | Parametros | Contexto | DeepSWE v1.1 | Terminal-Bench 2.1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Swiss Safe 192-expert NVFP4 | 393.068 M | 1M | 80,5 % | 86,5 % | MIT | Hugging Face (swisssafe) |
+| DeepSeek V4.1 Flash 1017 | no disponible | no disponible | 77,0 % | — | no disponible | Hugging Face (deepseek-ai) |
+| NVIDIA 1017 NVFP4 | no disponible | no disponible | — | 81,11 % | no disponible | Hugging Face (nvidia) |
+| Unsloth 8-bit | no disponible | no disponible | 71,4 % | 72,6 % | no disponible | Unsloth docs |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks los publica el propio autor con un harness optimizado; no hay validación independiente y el propio autor reconoce que su configuración de harness influyó en superar la referencia de NVIDIA.
-- El modelo es una poda de expertos sobre un checkpoint cuantizado: la retención de 192 de 384 expertos puede degradar capacidades fuera del dominio de codificación, aunque no se aportan evaluaciones generales que lo confirmen o descarten.
-- No se documentan sesgos conocidos, composición del dataset de entrenamiento ni idiomas soportados, lo que dificulta evaluar riesgos de sesgo lingüístico o cultural.
-- Riesgo de alucinación inherente a los modelos generativos; no se han publicado tasas de alucinación ni evaluaciones de fidelidad.
-- El despliegue exige hardware específico (dos RTX PRO 6000 Blackwell o equivalente, ~190 GiB de VRAM combinados) y un runtime compatible con DeepSeek V4.1; no es portable a configuraciones de consumo.
-- El rendimiento depende del perfil de memoria elegido: con Engram en SSD el throughput cae a 95 tok/s y el número de clientes activos se reduce a cuatro.
-- La licencia MIT permite uso comercial, pero el modelo base y el checkpoint de NVIDIA pueden tener condiciones propias que conviene revisar antes de producción.
-- No hay información sobre tool calling, function calling ni modo de razonamiento explícito; deben validarse empíricamente antes de integrarlos en agentes.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- Los benchmarks (DeepSWE v1.1, Terminal-Bench 2.1) son mediciones del propio autor con su harness optimizado; no hay validacion independiente publicada.
+- La poda de la mitad de los expertos puede degradar el rendimiento en tareas fuera de programacion respecto al modelo completo; el autor solo reporta resultados de codigo.
+- Los idiomas soportados no estan declarados; el comportamiento multilingue no esta verificado.
+- Riesgo de alucinacion inherente a los modelos generativos, especialmente en tareas de codigo con APIs poco documentadas.
+- Requiere hardware especializado (dos RTX PRO 6000 Blackwell); no es desplegable en GPU de consumo.
+- El rendimiento depende fuertemente de la configuracion del harness y del runtime vLLM; los numeros de throughput son especificos de la configuracion probada.
+- Licencia MIT declarada, lo que permite uso comercial, pero conviene verificar las condiciones del modelo base de DeepSeek y del checkpoint de NVIDIA del que deriva.
+- El modelo depende de memoria externa Engram (RAM o SSD), lo que anade complejidad operativa y latencia frente a un despliegue puramente en VRAM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/swisssafe/DeepSeek-V4.1-Flash-1017-NVFP4-Coder-192E
-- Modelo base en Hugging Face (NVIDIA): https://huggingface.co/nvidia/DeepSeek-V4.1-Flash-1017-NVFP4
-- Modelo original DeepSeek V4.1 Flash 1017: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- DeepSeek V4.1 Flash (release anterior): https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- ISTA-DASLab DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF
-- Documentación de Unsloth sobre DeepSeek V4.1 Flash: https://unsloth.ai/docs/models/deepseek-v4.1-flash#dynamic-v3.1-update-november-2nd-2026
+- Hugging Face: https://huggingface.co/swisssafe/DeepSeek-V4.1-Flash-1017-NVFP4-Coder-192E
+- Modelo base DeepSeek: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Modelo base DeepSeek anterior: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+- Checkpoint NVFP4 de NVIDIA: https://huggingface.co/nvidia/DeepSeek-V4.1-Flash-1017-NVFP4
+- Documentacion de Unsloth sobre DeepSeek V4.1 Flash: https://unsloth.ai/docs/models/deepseek-v4.1-flash#dynamic-v3.1-update-november-2nd-2026

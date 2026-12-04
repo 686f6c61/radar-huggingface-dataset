@@ -2,94 +2,95 @@
 
 ## Resumen
 
-EliasAI v4 es un ajuste fino (fine-tune) del modelo Qwen2.5-7B desarrollado por Elias Rickert bajo el sello ETME TECH. Se trata de un modelo de generación de texto orientado exclusivamente a la conversación en alemán, con una personalidad definida (una IA masculina con tono "terrenal") y un modo de razonamiento interno en etiquetas `<think>...</think>` antes de emitir la respuesta final. El modelo se distribuye tanto en pesos completos fusionados en bfloat16 (safetensors) como en una cuantización GGUF Q8_0 lista para llama.cpp, LM Studio y Ollama.
+EliasAIv4 es un ajuste fino (fine-tune) en aleman del modelo base Qwen2.5-7B, desarrollado por ETME-TECH (Elias Rickert). No es un modelo de proposito general: esta entrenado especificamente para mantener conversaciones naturales en aleman con una personalidad definida (una IA masculina con tono cercano y terrenal), evitando el estilo neutro y las formulas tipicas de asistente. El modelo razona primero en aleman mediante etiquetas think y despues responde en texto fluido de 3 a 6 frases, sin ofrecer consejos ni listas de recomendaciones no solicitadas.
 
-Arquitectónicamente hereda el transformer decoder-only de Qwen2.5-7B, con 7.615.616.512 parámetros totales según los safetensors del repositorio. El entrenamiento se realizó con QLoRA de 4 bits sobre aproximadamente 24.000 diálogos alemanes curados, e incorpora técnicas poco habituales como ruido NEFTune en los embeddings, ponderación diferencial de la pérdida por segmentos y una calibración convexa de la cabeza EOS para el token `<|im_end|>`.
+Tecnicamente hereda la arquitectura transformer decoder-only de Qwen2.5-7B, con 7.615.616.512 parametros totales en precision bfloat16. El ajuste se realizo con QLoRA de 4 bits sobre aproximadamente 24.000 dialogos alemanes curados, con tecnicas como NEFTune, ponderacion diferencial de perdida y calibracion del token EOS. El resultado se distribuye tanto en safetensors como en una cuantizacion GGUF Q8_0 lista para llama.cpp, LM Studio y Ollama.
 
-Su relevancia es acotada y muy específica: no compite en benchmarks generales ni pretende ser un modelo de propósito general. El propio autor advierte que el modelo no sabe matemáticas y no está pensado para conocimiento factual, programación ni cálculos. Es un modelo de nicho para conversación empática y consistencia de personaje en alemán, con licencia Apache 2.0 que facilita su uso comercial.
+Su relevancia es acotada pero clara: cubre el nicho de conversacion empatica en aleman con un tono concreto, y sirve como ejemplo de fine-tune ligero (una sola GPU de 12 GB) sobre un modelo Apache 2.0. El propio autor advierte que el modelo no sirve para matematicas, conocimiento factual ni programacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), fine-tune de Qwen2.5-7B |
+| Arquitectura | Transformer decoder-only (Qwen2, heredada de Qwen2.5-7B) |
 | Parametros totales | 7.615.616.512 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens en el ejemplo de despliegue; entrenado con MAX_SEQ_LENGTH=2048 |
-| Tipos de cuantizacion | Q8_0 (GGUF incluido); bfloat16 (pesos fusionados) |
-| Idiomas soportados | Alemán (de) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 2048 tokens durante el entrenamiento; ventana nativa de Qwen2.5-7B superior (no confirmada en la informacion disponible para este fine-tune) |
+| Tipos de cuantizacion | Q8_0 (GGUF incluida); bfloat16 (safetensors); otras cuantizaciones GGUF no publicadas en el repo |
+| Idiomas soportados | Aleman (de) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (bfloat16) y GGUF (Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-7B, un transformer decoder-only con atención completa estándar, y se ajusta mediante QLoRA de 4 bits (NF4, cómputo en BFloat16, optimizador `paged_adamw_8bit`), fusionándose después en bfloat16. La configuración LoRA emplea `r=32`, `lora_alpha=64` y `lora_dropout=0.05` sobre las proyecciones `q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj`. El dataset consiste en aproximadamente 24.000 diálogos alemanes curados, tanto de un solo turno como multi-turno, cubriendo conversación cotidiana, small talk, subtexto emocional expresado con emoticonos, charla técnica e identidad del personaje.
+El modelo parte de Qwen/Qwen2.5-7B, un transformer decoder-only denso con atencion por cabezas agrupadas (GQA) y RoPE, en licencia Apache 2.0. El ajuste se hizo con QLoRA de 4 bits en formato NF4 con computo en bfloat16 y optimizador paged_adamw_8bit, con rango r=32, lora_alpha=64 y dropout de 0,05 aplicado a las proyecciones q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. Tras el entrenamiento, los adaptadores se fusionaron en un checkpoint bfloat16 completo.
 
-Las innovaciones técnicas documentadas son tres. Primero, ruido NEFTune en los embeddings con `alpha=5.0`, que actúa como regularizador y suele mejorar la calidad del diálogo. Segundo, ponderación diferencial de la pérdida: el contenido dentro de `<think>` se pondera a 0.70x, la respuesta final a 1.40x y los tags junto con `<|im_end|>` a 2.20x, lo que empuja al modelo a priorizar la respuesta y a cerrar correctamente los turnos. Tercero, una calibración convexa de la cabeza EOS para el token `<|im_end|>` (ID 151645), ya integrada en los pesos fusionados y en la GGUF, que reduce el riesgo de respuestas truncadas o de continuación indebida del turno. El entrenamiento se ejecutó en una única NVIDIA RTX 4070 de 12 GB, con longitud de secuencia 2048, batch efectivo de 16, tasa de aprendizaje 1e-4 con decaimiento coseno y una sola época.
+El dataset consta de unas 24.000 conversaciones alemanas curadas, de uno y varios turnos, centradas en vida cotidiana, smalltalk, subtexto emocional en emoticonos, conversacion tecnica e identidad del personaje. Se aplicaron tres tecnicas destacables: ruido de embeddings NEFTune con alpha=5.0; ponderacion diferencial de perdida (0,70x para el contenido think, 1,40x para la respuesta y 2,20x para las etiquetas y el token de fin de turno); y una calibracion convexa de la cabeza EOS para el token 151645, ya integrada en el modelo fusionado y en la GGUF. El entrenamiento se ejecuto en una NVIDIA RTX 4070 de 12 GB, con longitud de secuencia maxima de 2048, tamano de lote efectivo de 16, tasa de aprendizaje 1e-4 con decaimiento coseno y una sola epoca.
 
 ## Capacidades
 
-- Generación de texto conversacional en alemán con un estilo de personaje definido y persistente.
-- Razonamiento interno previo a la respuesta mediante bloques `<think>...</think>` en alemán, útil para interpretar tono, contexto y emoticonos.
-- Interpretación de subtexto emocional y señales paralingüísticas textuales (por ejemplo `:(((`, `:/`).
-- Conversación multi-turno con mantenimiento de contexto dentro de la ventana configurada.
-- Formato de chat ChatML (`<|im_start|>role\ncontent<|im_end|>`).
-- No soporta de forma fiable matemáticas, conocimiento factual, programación ni tool calling; el autor lo excluye explícitamente de esos usos.
-- No se documentan capacidades de visión, audio ni agentes.
+- Generacion de texto conversacional en aleman con tono personal definido.
+- Razonamiento interno en aleman mediante etiquetas think antes de responder.
+- Interpretacion de subtexto emocional y emoticonos (por ejemplo, :((( o :/).
+- Dialogo multi-turno con memoria de contexto dentro de la ventana de 2048 tokens.
+- Respuestas en prosa natural de 3 a 6 frases, sin listas ni consejos no solicitados.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (el modelo esta orientado a conversacion).
+- Capacidades multilingues: solo aleman declarado.
+- Capacidades especiales: modo de pensamiento con etiquetas think; sin vision ni audio.
+- Matematicas, conocimiento factual y programacion: explicitamente fuera de su ambito segun el autor.
 
 ## Casos de uso
 
-- Compañero conversacional en alemán: el modelo está entrenado para escuchar y responder en 3 a 6 frases con tono cálido, sin ofrecer consejos no solicitados ni listas de recomendaciones, lo que encaja en aplicaciones de acompañamiento o diario personal.
-- Personaje consistente en productos de entretenimiento: la combinación de system prompt fijo, temperatura 0.55 y top-p 0.90 permite mantener una voz estable a lo largo de sesiones largas, adecuada para novelas visuales o chatbots de rol.
-- Análisis de subtexto emocional en mensajes de usuario: el bloque `<think>` fuerza al modelo a razonar primero sobre el estado de ánimo implícito antes de contestar, lo que resulta útil en moderación asistida o en triaje de mensajes de soporte emocional.
-- Prototipado rápido en local: la GGUF Q8_0 se ejecuta con `llama-server -ngl 99 -c 4096` en una GPU de consumo, lo que permite validar experiencias conversacionales sin infraestructura cloud.
-- Investigación sobre control de estilo y personalidad: la ponderación diferencial de pérdida y la calibración EOS son técnicas reproducibles que sirven como referencia para experimentos de ajuste fino con QLoRA en alemán.
-- Base para nuevos fine-tunes en alemán: al estar bajo Apache 2.0 y distribuirse en safetensors fusionados, se puede partir de él para especializaciones verticales manteniendo el tono conversacional aprendido.
-- Evaluación de calidad de diálogo en alemán: útil como línea base de un modelo de nicho frente a modelos generalistas en métricas humanas de naturalidad y coherencia de personaje.
+- Companero conversacional en aleman: el modelo mantiene charlas cotidianas de varios turnos con un tono cercano y personal, adecuado para aplicaciones de bienestar o acompanamiento emocional ligero.
+- Prototipado de personajes con personalidad: sirve como base para asistentes de voz o chat con una identidad concreta, ya que el fine-tune fija estilo, longitud de respuesta y ausencia de formulas genericas.
+- Simulacion de interlocutor para practicar aleman coloquial: util en herramientas de aprendizaje de idiomas centradas en registro informal y expresiones emocionales.
+- Investigacion sobre fine-tuning eficiente: el repositorio documenta una receta completa de QLoRA en 12 GB de VRAM con NEFTune, ponderacion de perdida y calibracion EOS, replicable sobre otros modelos Qwen.
+- Moderacion o deteccion de tono emocional en textos alemanes: su sensibilidad al subtexto permite clasificar o generar respuestas coherentes con el estado emocional del interlocutor.
+- Despliegue local en escritorio: la GGUF Q8_0 funciona en llama.cpp, LM Studio y Ollama, lo que permite integrarlo en aplicaciones de escritorio sin conexion.
+- Base para nuevos fine-tunes en aleman: al estar en Apache 2.0 y en safetensors, se puede reentrenar o fusionar con otros adaptadores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni evaluaciones comparativas; ademas, el autor declara que el modelo no esta disenado para tareas de conocimiento, matematicas o codigo, por lo que dichos benchmarks no serian representativos de su proposito.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: en torno a 15-16 GB solo para pesos, más overhead de activaciones y caché KV; requiere GPU de 24 GB o superior para contexto completo.
-- VRAM estimada en GGUF Q8_0: aproximadamente 8-9 GB para pesos, lo que deja margen para caché KV en tarjetas de 12 GB.
-- GPU recomendadas: NVIDIA RTX 4090 (24 GB) o A100/H100 para bfloat16; RTX 4070 (12 GB) o RTX 3060 de 12 GB para Q8_0 con `-ngl 99`.
-- Cabe en GPU de consumo: sí, con la cuantización Q8_0 en tarjetas de 12 GB; en bfloat16 queda ajustado en 24 GB.
-- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio, Ollama y transformers con el formato ChatML; el repositorio incluye la etiqueta `text-generation-inference` y `endpoints_compatible`.
-- Parámetros de inferencia recomendados por el autor: temperatura 0.55, top-p 0.90, top-k 40, repeat penalty 1.06 y `--reasoning-format deepseek` para separar el bloque de razonamiento.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en bfloat16: aproximadamente 15-16 GB para los pesos (7,6 mil millones de parametros a 2 bytes), mas overhead de activaciones y cache KV.
+- VRAM estimada en GGUF Q8_0: aproximadamente 8-9 GB, lo que permite ejecucion en GPUs de consumo con 12 GB o mas.
+- GPU recomendadas: RTX 4070 o superior para Q8_0; A100, H100 o RTX 4090 para bfloat16 con contexto completo.
+- Cabe en GPU de consumo: si, en tarjetas de 12 GB o mas con la cuantizacion Q8_0; en 8 GB requeriria cuantizaciones menores no publicadas en el repositorio.
+- Opciones de despliegue: llama.cpp (llama-server), LM Studio, Ollama y transformers con safetensors; la model card menciona compatibilidad con text-generation-inference y endpoints.
+- Parametros de inferencia recomendados: temperatura 0,55, top-p 0,90, top-k 40, repeat penalty 1,06, formato ChatML y formato de razonamiento deepseek para las etiquetas think.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EliasAI v4 | 7,6 B | 4096 (despliegue) / 2048 (entrenamiento) | Alemán | Apache 2.0 | Conversación con personaje, alemán |
-| Qwen2.5-7B (base) | 7,6 B | 32.768 (nativo) | Multilingüe | Apache 2.0 | Propósito general |
-| Qwen2.5-7B-Instruct | 7,6 B | 32.768 (nativo) | Multilingüe | Apache 2.0 | Instrucciones y chat general |
-| Modelos alemanes tipo Llama-3-8B fine-tune | ~8 B | 8192 | Alemán/multilingüe | variable | Conversación en alemán |
+| EliasAIv4 (ETME-TECH) | 7,6 B | 2048 (entrenamiento) | Conversacion en aleman con personalidad | Apache 2.0 | Hugging Face, GGUF Q8_0 |
+| Qwen2.5-7B (Alibaba) | 7,6 B | 32.768 nativo | Proposito general, multilingue | Apache 2.0 | Hugging Face, amplio ecosistema |
+| Qwen2.5-7B-Instruct | 7,6 B | 32.768 nativo | Asistente general con instrucciones | Apache 2.0 | Hugging Face, vLLM, GGUF |
+| Modelos alemanes ajustados sobre Mistral o Llama | 7-8 B | variable | Conversacion o instrucciones en aleman | variable (a menudo Apache 2.0 o Llama) | Hugging Face |
 
-La comparación con el modelo base es la más informativa: EliasAI v4 sacrifica amplitud de conocimiento y capacidades matemáticas o de código a cambio de consistencia de personaje y naturalidad conversacional en alemán. Frente a Qwen2.5-7B-Instruct, la ventana de contexto efectiva es menor y el alcance lingüístico se limita al alemán. No se dispone de datos de benchmarks que permitan comparar rendimiento cuantitativo con alternativas.
+Frente a Qwen2.5-7B-Instruct, EliasAIv4 sacrifica cobertura de tareas y contexto amplio a cambio de un estilo conversacional aleman muy especifico. No se dispone de comparativas de rendimiento publicadas entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que el modelo no sabe matemáticas y no está diseñado para conocimiento factual, programación ni cálculos; usarlo para esas tareas produce resultados poco fiables.
-- Riesgo de alucinación elevado en cualquier consulta que requiera datos verificables, ya que el entrenamiento se centró en diálogo y no en hechos.
-- Sesgos: al entrenarse sobre unos 24.000 diálogos curados por un único autor, puede heredar sesgos de estilo, perspectiva y selección de temáticas de ese corpus; no se documentan evaluaciones de sesgo.
-- Limitación idiomática estricta al alemán; el rendimiento en castellano u otros idiomas no está garantizado ni evaluado.
-- Ventana de contexto efectiva reducida: entrenado con 2048 tokens y desplegado con 4096, insuficiente para documentos largos o conversaciones muy extensas.
-- La calibración EOS está ligada al token `<|im_end|>` (ID 151645); alterar el formato de chat o el tokenizador puede degradar el cierre de turnos.
-- Licencia Apache 2.0 permite uso comercial, pero al derivar de Qwen2.5-7B conviene conservar los avisos de atribución correspondientes.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de validación independiente.
-- El prompt de sistema y los parámetros de muestreo forman parte del comportamiento esperado; desviarse de ellos (temperaturas altas, ausencia de system prompt) puede romper la consistencia del personaje.
+- El autor declara explicitamente que el modelo no sabe matematicas y no es apto para conocimiento factual, programacion ni calculos.
+- Riesgo alto de alucinacion si se usa fuera de su dominio conversacional, ya que no fue entrenado para veracidad factual.
+- Ventana de contexto entrenada de solo 2048 tokens; superarla puede degradar la coherencia aunque el modelo base soporte mas.
+- Idioma limitado al aleman; no se garantiza calidad en castellano ni en otros idiomas.
+- Personalidad fijada por el prompt de sistema; desviarse de el puede producir respuestas menos consistentes.
+- Sesgos: no documentados en la model card; al derivar de Qwen2.5-7B y de un dataset conversacional curado, pueden persistir sesgos del modelo base y del corpus.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen2.5-7B y citar adecuadamente.
+- El repositorio tiene pocas descargas (429) y ningun like, por lo que la validacion por la comunidad es practicamente inexistente.
+- La model card se titula "EliasAI v1" mientras el identificador del repositorio es EliasAIv4; conviene confirmar la version desplegada antes de usar en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ETME-TECH/EliasAIv4
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- LM Studio: https://lmstudio.ai/
-- Ollama: https://ollama.com/
-- Paper de Qwen2.5: https://arxiv.org/abs/2412.15115
-- NEFTune (paper): https://arxiv.org/abs/2310.05914
+- Repositorio de llama.cpp (mencionado para despliegue): https://github.com/ggerganov/llama.cpp
+- Ollama (mencionado para despliegue): https://ollama.com
+- LM Studio (mencionado para despliegue): https://lmstudio.ai

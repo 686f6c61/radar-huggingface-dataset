@@ -2,95 +2,94 @@
 
 ## Resumen
 
-ThoxFlux-350M es un ajuste fino (fine-tune) del modelo base LiquidAI/LFM2.5-350M, desarrollado por Thox-ai para su linea de dispositivos de asistencia local denominada ThoxClip. Se trata de un LoRA de rango 32 entrenado sobre un corpus propio de 982 ejemplos de conversacion, uso de herramientas y factualidad, cuyos pesos se han fusionado en los pesos base. El modelo esta disenado para ejecutarse integramente en dispositivo (on-device), sin conexion a red, y su proposito principal es la identidad de marca, la voz corporativa de THOX y el enrutado de intenciones hacia funciones del dispositivo y de la malla (mesh).
+ThoxFlux-350M es un ajuste fino (fine-tune) del modelo LiquidAI/LFM2.5-350M, desarrollado por Thox-ai como asistente en dispositivo (on-device) para el nivel ThoxClip de su linea de hardware. Se trata de una LoRA de rango 32 entrenada sobre un corpus de 982 ejemplos de chat, uso de herramientas y factualidad, posteriormente fusionada en los pesos base. El modelo resuelve el problema de dotar a dispositivos de borde de un asistente conversacional ligero, con voz de marca propia y enrutamiento de intenciones, operando de forma totalmente offline.
 
-Con 354.483.968 parametros reales y un tamano de repositorio de 2,8 GB, se distribuye en safetensors y en una cuantizacion GGUF Q4_K_M de aproximadamente 229 MB, ademas de un Modelfile para Ollama. La arquitectura subyacente es LFM2.5 de LiquidAI, si bien la model card no detalla la composicion interna de la misma. El modelo solo declara soporte de ingles.
+Con 354.483.968 parametros, el modelo hereda la arquitectura LFM2 del modelo base de LiquidAI, disenada para eficiencia en inferencia en CPU y dispositivos de recursos limitados. Su relevancia actual radica en su publicacion en Ollama y en formatos GGUF Q4_K_M (229 MB), lo que permite ejecutarlo en equipos con 4 GB de RAM o menos. No obstante, el propio autor advierte que los pesos desnudos no son una fuente fiable de hechos: el modelo esta pensado para desplegarse con una capa de servicio que aporte los datos (grounding).
 
-Su relevancia actual es limitada y muy especifica: no compite en capacidad general, sino que ejemplifica el patron de modelos diminutos para dispositivos dedicados. El propio autor advierte que los pesos desnudos no son una fuente fiable de hechos y que el despliegue requiere una capa de servicio que aporte el contexto factual (grounding).
+El modelo se distribuye bajo la licencia LFM Open License v1.0, que restringe el uso comercial a entidades con ingresos anuales inferiores a 10 millones de dolares. Su evaluacion en la puerta de factualidad GATE49 arroja un resultado debil (20/49, media 2,49/5, 18 fallos graves), por lo que su valor reside en la identidad, el tono y el enrutamiento de herramientas, no en la recuperacion factual desde los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM2.5 (LiquidAI), ajuste fino LoRA rango 32 fusionado; detalles internos no disponibles |
+| Arquitectura | LFM2 (heredada de LiquidAI/LFM2.5-350M); detalles internos no disponibles |
 | Parametros totales | 354.483.968 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | GGUF Q4_K_M; safetensors en precision original |
-| Idiomas soportados | en (ingles) |
-| Licencia | LFM Open License v1.0 (etiquetada como "other"); no es Apache-2.0 |
-| Formato de pesos | safetensors (708.984.464 B), GGUF Q4_K_M (229.314.592 B), Modelfile de Ollama |
+| Idiomas soportados | ingles (en) |
+| Licencia | LFM Open License v1.0 (other); uso comercial restringido a entidades con ingresos anuales < 10 M USD |
+| Formato de pesos | safetensors (708.984.464 B) y GGUF Q4_K_M (229.314.592 B) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/LFM2.5-350M y se obtiene mediante un ajuste fino LoRA de rango 32 sobre un corpus elaborado por THOX de 982 ejemplos que cubren conversacion, uso de herramientas y factualidad. Los adaptadores se fusionan posteriormente en los pesos base, de modo que el repositorio contiene los pesos completos y el tokenizador, no un adaptador separado. La model card no especifica el numero de tokens de entrenamiento, la composicion detallada del dataset, ni si se aplicaron tecnicas de RLHF o DPO; tampoco describe innovaciones arquitectonicas propias, ya que la estructura corresponde a la del modelo base.
+ThoxFlux-350M parte de LiquidAI/LFM2.5-350M, un modelo de la familia LFM2 de LiquidAI orientada a inferencia eficiente en dispositivo. Sobre esa base se aplico un ajuste fino mediante LoRA de rango 32, entrenado con un corpus autorado por THOX compuesto por 982 ejemplos de chat, uso de herramientas y factualidad. Posteriormente, los adaptadores se fusionaron en los pesos base, dando lugar a los pesos publicados en el repositorio.
 
-El entrenamiento declarado no pretende anadir capacidad nueva, sino ensenar identidad de marca, voz corporativa y las formas de enrutado de herramientas. El autor es explicito en que no se reclama ningun entrenamiento adicional mas alla de lo descrito en la tarjeta. Se incluye un archivo `training_summary.json` en el repositorio, aunque su contenido no se detalla en la informacion disponible.
+El autor no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card indica explicitamente que el fine-tune ensena identidad de marca, voz corporativa y formas de enrutamiento de herramientas, no nuevas capacidades. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal especifica de este ajuste.
 
 ## Capacidades
 
-- Generacion de texto conversacional de respuesta corta, orientada a un asistente de dispositivo.
-- Enrutado de intenciones (tool routing) hacia funciones del dispositivo y de la malla MeshStack.
-- Uso de herramientas (tool use) segun el corpus de entrenamiento, con formas de llamada aprendidas.
-- Adopcion de una voz corporativa concreta (house voice de THOX) e identidad de marca.
-- Respuesta en ingles unicamente.
-- Ejecucion completamente offline en hardware de gama baja.
-- No se declaran capacidades de vision, audio, razonamiento multi-paso avanzado ni modo de pensamiento extendido.
-- La factualidad no reside en los pesos: requiere una capa de servicio que aporte los hechos.
+- Generacion de texto conversacional para respuestas cortas de asistente en dispositivo.
+- Enrutamiento de intenciones (tool routing) hacia funciones del dispositivo y de la malla (mesh).
+- Uso de herramientas (tool use) segun los ejemplos del corpus de entrenamiento.
+- Adopcion de la voz corporativa de THOX en las respuestas.
+- Funcionamiento completamente offline, sin dependencia de servicios en la nube.
+- Capacidades multilingues limitadas al ingles.
+- No se documentan capacidades de vision, audio, razonamiento matematico avanzado ni modo de pensamiento explicito.
 
 ## Casos de uso
 
-- Asistente de dispositivo dedicado: el modelo gestiona respuestas conversacionales breves en local, sin salida a red, lo que encaja con el requisito de privacidad de los dispositivos ThoxClip y con su reducido consumo de memoria (unos 229 MB en Q4_K_M).
-- Enrutado de comandos por voz o texto: traduce una intencion del usuario en una llamada a una funcion del dispositivo o de la malla, aprovechando el entrenamiento especifico en tool routing y su baja latencia esperada en hardware modesto.
-- Prototipado de interfaces conversacionales embebidas: sirve como banco de pruebas para validar plantillas de chat y flujos de herramientas en un entorno Ollama antes de integrar un modelo mayor.
-- Filtro o clasificador de primera etapa: al ser un modelo de 350M, puede preclasificar consultas y derivar las complejas a un modelo mayor o a un servicio con grounding, reduciendo coste y latencia en el camino comun.
-- Demostraciones de IA local-first: util para articulos y talleres sobre despliegue en dispositivo, dado que se ejecuta con `ollama run` en un portatil convencional.
-- Personalizacion de marca en asistentes de terceros: el patron de ajuste LoRA sobre un corpus pequeno y propio es replicable para dotar a un asistente de una voz e identidad concretas, aunque el resultado hereda las limitaciones de un modelo de 350M.
+- Asistente de voz en dispositivo de borde: el modelo gestiona respuestas conversacionales cortas en el propio hardware ThoxClip, sin conexion, aprovechando su tamano reducido y su formato GGUF Q4_K_M de 229 MB.
+- Enrutamiento de comandos del dispositivo: traduce la intencion del usuario en llamadas a funciones del dispositivo o de la malla, gracias al entrenamiento especifico en tool routing.
+- Interfaz conversacional con voz de marca: mantiene el tono y la identidad de THOX en las respuestas, adecuado para productos de consumo que requieren coherencia de marca.
+- Despliegue en portatiles y equipos de sobremesa: mediante `ollama run Thox-ai/thoxflux-350m`, permite prototipar asistentes locales sin GPU dedicada.
+- Asistente con grounding en capa de servicio: combinado con un servidor que inyecte hechos, sirve para responder consultas factuales que los pesos por si solos no cubren de forma fiable.
+- Pruebas de concepto de asistentes locales de bajo coste: su huella de 0,21 GB en Q4_K_M lo hace util para validar flujos de agente en hardware con 4 GB de RAM o menos.
+- Escenarios de privacidad estricta: al ejecutarse offline, es apto para entornos donde los datos no pueden salir del dispositivo.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Resultado |
-|---|---|
-| THOX GATE49 (factualidad, conjunto de desarrollo, ponderado por abstencion) | 20/49 — media 2,49/5 |
-| Fallos duros en GATE49 | 18 |
+|---|---:|
+| THOX GATE49 (factualidad, conjunto de desarrollo, ponderado por abstención) | 20/49 — media 2,49/5 |
+| Fallos graves | 18 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato de evaluacion es el GATE49 propio del autor, medido solo con los pesos y sin grounding del lado del servicio, y el propio autor lo califica como un resultado debil.
+El autor califica el resultado como debil y senala que el modelo se publica por su identidad, voz y comportamiento de enrutamiento bajo grounding, no por su recall factual desde los pesos. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 0,7 GB con safetensors en precision original y aproximadamente 0,25-0,5 GB con el GGUF Q4_K_M, incluyendo overhead de contexto y runtime.
-- GPU recomendadas: no requiere GPU dedicada; cualquier GPU consumer con 2 GB o mas de VRAM es suficiente. Una RTX 4090 o una A100 estan sobredimensionadas para este modelo.
-- Cabe holgadamente en GPU consumer (GTX 1050 Ti, RTX 3050, RTX 4060 y superiores) y en CPU sola.
-- Opciones de despliegue: Ollama (via `ollama pull Thox-ai/thoxflux-350m`), llama.cpp con el GGUF Q4_K_M, y transformers con los safetensors. vLLM y TGI no estan documentados para este modelo en la informacion disponible.
-- Latencia y throughput: no disponibles. Por el tamano, se espera una generacion en tiempo real o superior en CPU moderna, pero no hay cifras publicadas.
+- VRAM/RAM estimada: el GGUF Q4_K_M ocupa 0,21 GB; los safetensors completos ocupan aproximadamente 0,71 GB.
+- Compatibilidad con dispositivos THOX (calculada, no medida en hardware): encaja en ThoxAir 4 GB, ThoxMini 12 GB, ThoxClip 12 GB, ThoxUltra 16 GB y ThoxKey con host de 4 GB o mas de RAM.
+- GPU recomendadas: no disponibles; el modelo esta disenado para CPU y dispositivos de borde.
+- Cabe en cualquier GPU de consumo; no requiere VRAM dedicada significativa.
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxflux-350m`), llama.cpp mediante el GGUF, y descarga directa de safetensors desde Hugging Face.
+- Latencia y throughput: no disponibles; el autor no aporta mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| ThoxFlux-350M | 354M | no disponible | en | LFM Open License v1.0 (limita uso comercial a entidades con menos de 10 M USD de ingresos anuales) | Fine-tune de marca con tool routing; requiere grounding |
-| LiquidAI/LFM2.5-350M | 350M | no disponible | en | LFM Open License v1.0 | Modelo base sin ajuste de marca; referencia directa |
-| Qwen2.5-0.5B | 0,5B | no disponible en esta ficha | multilingue | Apache-2.0 | Alternativa de tamano similar con licencia permisiva |
-| SmolLM2-360M | 360M | no disponible en esta ficha | en | Apache-2.0 | Alternativa de tamano similar orientada a dispositivo |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ThoxFlux-350M | 354 M | no disponible | LFM Open License v1.0 (restriccion comercial < 10 M USD) | Hugging Face, Ollama |
+| LiquidAI/LFM2.5-350M (base) | 350 M | no disponible | LFM Open License v1.0 | Hugging Face |
+| Alternativas de ~350M de otros fabricantes | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con Qwen2.5-0.5B y SmolLM2-360M se ofrece por categoria y tamano; no se dispone de datos de rendimiento comparables en la informacion proporcionada.
+La informacion proporcionada no incluye datos de rendimiento de modelos comparables, por lo que no es posible establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Factualidad poco fiable en los pesos desnudos: el propio autor indica que el modelo no es una fuente fiable de hechos de THOX y exige una capa de servicio con grounding.
-- Resultado debil en la evaluacion propia: 20/49 en GATE49, con 18 fallos duros y una media de 2,49/5.
-- Techo de razonamiento bajo por diseno, propio de un modelo de 350M; el ajuste no anade capacidad nueva.
-- Contexto limitado, aunque la longitud exacta no se especifica en la informacion disponible.
-- Solo ingles; no se declara soporte de castellano ni de otros idiomas.
-- Licencia restrictiva: la LFM Open License v1.0 no es Apache-2.0 y limita el uso comercial a entidades por debajo de 10 M USD de ingresos anuales; debe revisarse el archivo `LICENSE` antes de cualquier despliegue comercial.
-- Uso fuera de alcance: decisiones medicas, legales o de seguridad sin supervision humana.
-- La model card esta truncada en la informacion disponible, por lo que podrian existir limitaciones adicionales no recogidas aqui.
-- Riesgo de alucinacion inherente al tamano y al corpus de entrenamiento reducido (982 ejemplos).
+- Las respuestas factuales desde los pesos desnudos no son fiables; es necesario desplegar con grounding en la capa de servicio.
+- Modelo de 350M: contexto corto y techo de razonamiento bajo por diseno; el fine-tune no anade capacidad nueva.
+- La compilacion no ha sido validada en hardware fisico ThoxClip.
+- Licencia LFM Open License v1.0: el techo de ingresos de 10 M USD es una restriccion dura para uso comercial; no es Apache-2.0.
+- Solo soporta ingles.
+- Riesgo de alucinacion elevado en consultas fuera del corpus entrenado; el autor recomienda escalar esas preguntas a traves de MeshStack.
+- No apto para decisiones criticas de seguridad, medicas o legales sin supervision humana.
+- No debe usarse como fuente independiente de hechos sobre THOX.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxFlux-350M
+- Hugging Face: https://huggingface.co/Thox-ai/ThoxFlux-350M
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-350M
-- Demostracion de dispositivos virtuales: https://thox.ai/#demo-callout-home_lineup
-- Campana de Kickstarter de THOX: https://www.kickstarter.com/projects/thox/four-devices-one-private-ai-ecosystem-thoxai
-- Repositorio de Ollama: https://ollama.com/Thox-ai/thoxflux-350m
+- Sitio del fabricante: https://www.thox.ai
+- Repositorio Ollama: `ollama pull Thox-ai/thoxflux-350m`
+- Licencia: archivo `LICENSE` en el repositorio de Hugging Face

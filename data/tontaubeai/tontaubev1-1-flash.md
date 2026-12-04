@@ -1,91 +1,96 @@
 # TontaubeAI/TontaubeV1.1-Flash
 
 ## Resumen
-TontaubeV1.1 Flash es un modelo de síntesis de voz (text-to-speech) en inglés desarrollado por TontaubeAI, construido sobre el backbone de lenguaje Qwen3-0.6B-Base. Su objetivo es ofrecer habla de alta velocidad con una latencia mínima, orientada a despliegue en dispositivos y en navegador. Genera audio en streaming en tramas de 133 ms a 48 kHz, con una única voz predefinida llamada Marcus.
 
-El modelo destaca por su rendimiento: aproximadamente 25-30x tiempo real por stream en GPU NVIDIA (con más de 100x agregado en múltiples streams sobre una RTX 3090) y 2-4x tiempo real en CPU, con el primer audio disponible tras unos 10 ms. Además, incluye una extensión de Chrome que ejecuta el modelo localmente mediante WebAssembly, sin enviar texto a ningún servidor.
+TontaubeV1.1 Flash es un modelo de síntesis de voz (text-to-speech) en inglés desarrollado por TontaubeAI, afinado a partir del modelo base Qwen/Qwen3-0.6B-Base. Su objetivo es ofrecer generación de audio por streaming de baja latencia y ligera, con una única voz fija llamada Marcus, pensada para ejecutarse tanto en GPU como en CPU e incluso dentro del navegador Chrome mediante WebAssembly. Alcanza aproximadamente 25-30x tiempo real por stream en una GPU NVIDIA (RTX 3090), con el primer audio tras unos 10 ms, y 2-4x tiempo real en CPU.
 
-La relevancia actual radica en su enfoque "on-device": pesos ligeros (unos 700 MB en la variante web, 660 MB en la cuantización int4 para GPU), normalización de texto integrada y un detector de saltos de tono que corrige artefactos en tiempo real sin añadir latencia. Se distribuye bajo licencia Apache 2.0, lo que facilita su integración comercial.
+El modelo se distribuye como pesos para los motores propios de inferencia de Tontaube (repositorio `craitech/tontaube`), no como checkpoint de Transformers, y genera audio float32 a 48 kHz en tramas de 133 ms. Es relevante por su enfoque en despliegue on-device y streaming de baja latencia, un nicho donde la mayoría de sistemas TTS de calidad dependen de infraestructura en la nube.
 
-## Especificaciones técnicas
+La ficha se basa únicamente en la información pública disponible del repositorio de Hugging Face y la model card; no se han publicado detalles de arquitectura interna, dataset de entrenamiento ni resultados de benchmarks.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone tipo transformer (Qwen3-0.6B) con cabeza de muestreo sobre códec autoencoder propio; decoder VibeVoice + upsampler AP-BWE |
-| Parámetros totales | no disponible (backbone de 0.6B según el modelo base Qwen3-0.6B-Base) |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (modelo TTS derivado de Qwen/Qwen3-0.6B-Base; motores propios GPU/CPU/WebAssembly) |
+| Parametros totales | no disponible (modelo base de 0,6 B de parámetros; tamaño del repo 3,5 GB) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | int4 (por defecto en GPU), int8, fp16; binarios propios para CPU/web |
+| Tipos de cuantizacion | int4 (motor GPU/CPU); otras no disponibles |
 | Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | binarios propios del motor Tontaube (`lm_int4`, `misc_mix`, `vv_int8`, `lm.bin`, `misc.bin`, `vv.bin`, `bwe.bin`, etc.); no son checkpoints de Transformers |
+| Formato de pesos | no disponible (pesos para los motores de Tontaube, no checkpoints de Transformers) |
 
 ## Arquitectura y entrenamiento
-El modelo combina un backbone de lenguaje Qwen3-0.6B que lee el texto carácter a carácter y predice, mediante una pequeña cabeza de muestreo, 16 valores por trama a 7.5 Hz. Estos valores son latentes de VibeVoice codificados por un autoencoder propio construido específicamente para la voz única del modelo. El decoder del códec expande esos valores de vuelta a latentes VibeVoice, cuyo decoder genera audio a 24 kHz, que posteriormente un upsampler AP-BWE eleva a 48 kHz.
 
-Incluye una normalización de texto basada en reglas (verbalizador) que lee números, fechas, horas, divisas y abreviaturas. También incorpora un detector de saltos de tono que monitoriza el audio mientras se genera y redibuja los momentos puntuales de salto de tono antes de su reproducción, sin coste de latencia. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
+No se han publicado detalles sobre la arquitectura interna del modelo en la información disponible. Se sabe que parte del modelo base Qwen/Qwen3-0.6B-Base y que se ejecuta mediante motores de inferencia propios de Tontaube (GPU, CPU y extensión de Chrome con WebAssembly), con cuantización int4 disponible. El modelo genera audio a 48 kHz en tramas de 133 ms, lo que implica aproximadamente siete tramas de audio por segundo, y procesa el texto carácter a carácter para permitir el inicio casi inmediato de la síntesis.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras optimizaciones. Tampoco se documentan innovaciones técnicas más allá del diseño orientado a streaming de baja latencia y ejecución on-device.
 
 ## Capacidades
-- Síntesis de voz en inglés con una única voz (Marcus), sin clonación ni controles de estilo.
-- Generación de audio en streaming por tramas de 133 ms, con reproducción inmediata de cada trama decodificada.
-- Ejecución en GPU (int4/int8/fp16), CPU (Linux, Windows, macOS Apple silicon) y navegador (extensión de Chrome y demo web mediante WebAssembly).
-- Normalización de texto integrada basada en reglas para números, fechas, horas, divisas y abreviaturas.
-- Detector de saltos de tono en tiempo real que corrige artefactos sin añadir latencia.
+
+- Síntesis de voz en inglés a partir de texto, con una única voz fija (Marcus).
+- Streaming de audio en tiempo real: primer audio tras unos 10 ms en GPU y tramas de 133 ms.
+- Generación de audio a 48 kHz en formato float32.
+- Manejo de números, fechas, importes y abreviaturas (por ejemplo, horas, porcentajes, fechas y nombres con título).
+- Entonación para preguntas, exclamaciones y texto explicativo.
+- Ejecución en GPU NVIDIA, CPU (Linux, Windows, macOS con Apple silicon) y navegador Chrome mediante extensión WebAssembly.
 - Servidor de inferencia con API HTTP compatible con TontaubeV1.1.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo TTS).
-- No soporta visión ni audio de entrada.
+- No se documenta soporte de tool calling, agentes, visión, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
-- Lectura de contenido web en el navegador: la extensión de Chrome lee la página actual o el texto seleccionado localmente, sin enviar texto a servidores, adecuada para privacidad y accesibilidad.
-- Asistentes de voz en tiempo real: la latencia de primer audio de unos 10 ms y el streaming por tramas de 133 ms permiten respuestas habladas fluidas en interacciones conversacionales.
-- Servidores TTS multi-stream: una sola RTX 3090 puede servir más de 100x tiempo real agregado en múltiples streams, útil para plataformas con muchos usuarios concurrentes.
-- Aplicaciones de escritorio sin GPU: el motor de CPU a 2-4x tiempo real en Linux, Windows y macOS permite integrar TTS en herramientas locales sin hardware dedicado.
-- Accesibilidad en dispositivos móviles: la demo funciona en Chrome sobre Android a velocidad aproximadamente en tiempo real (Pixel 8), útil para lectores de pantalla y aplicaciones de accesibilidad.
-- Generación de avisos y locuciones automatizadas: la normalización integrada de números, fechas y divisas facilita la lectura correcta de información estructurada en sistemas de anuncios o alertas.
-- Prototipado rápido de interfaces de voz: la API HTTP del servidor de inferencia permite integrar el modelo en pipelines existentes con el mismo contrato que TontaubeV1.1.
+
+- Lectura de artículos y páginas web en el navegador: la extensión de Chrome lee la página actual o el texto seleccionado en el propio equipo, aprovechando la GPU cuando está disponible y sin enviar contenido a servidores externos.
+- Asistentes de voz locales de baja latencia: el primer audio en unos 10 ms y el streaming a 25-30x tiempo real en GPU permiten respuestas habladas casi inmediatas en asistentes conversacionales.
+- Accesibilidad para personas con discapacidad visual: lectura en voz alta de contenido en pantalla con ejecución on-device en Linux, Windows y macOS.
+- Anuncios y avisos automatizados: lectura de informes meteorológicos, avisos de transporte o mensajes operativos con manejo correcto de horas, cifras y unidades.
+- Servidores TTS autoalojados: el servidor de inferencia con API HTTP permite atender múltiples streams simultáneos (más de 100x tiempo real agregado en RTX 3090) para aplicaciones de lectura por voz.
+- Prototipado y demos en navegador: la demo pública y la extensión permiten probar la síntesis en un teléfono Android o en un escritorio sin infraestructura adicional.
+- Narración de contenido educativo o explicativo: el modelo está ajustado para frases explicativas y entonación de preguntas y exclamaciones, útil en tutoriales y material formativo.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye datos de velocidad medidos:
 
-| Entorno | Hardware | Velocidad |
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente aporta métricas de velocidad de inferencia:
+
+| Entorno | Velocidad | Latencia inicial |
 |---|---|---|
-| Motor GPU (CLI, servidor) | Linux con GPU NVIDIA | ~25-30x tiempo real por stream; >100x agregado en RTX 3090; primer audio ~10 ms |
-| Motor CPU (CLI, servidor) | Linux, Windows, macOS (Apple silicon) | ~2-4x tiempo real según CPU |
-| Extensión Chrome | Linux, Windows | ~2x tiempo real en escritorio; 3-6x con GPU |
-| Demo web en móvil | Chrome en Android (Pixel 8) | ~tiempo real |
-| Motor nativo para móvil | en desarrollo | no disponible |
+| Motor GPU (CLI, servidor) en Linux con NVIDIA | ~25-30x tiempo real por stream; >100x agregado con muchos streams (RTX 3090) | ~10 ms |
+| Motor CPU (Linux, Windows, macOS Apple silicon) | ~2-4x tiempo real según CPU | no disponible |
+| Extensión Chrome (Linux, Windows) | ~2x tiempo real en escritorio; 3-6x con GPU | no disponible |
 
 ## Requisitos de hardware
-- VRAM estimada para GPU: la variante int4 ocupa 660 MB (`lm_int4`, `misc_mix`, `vv_int8`); int8 y fp16 requieren más espacio, aunque no se especifica la cifra exacta.
-- GPU recomendadas: RTX 3090 como referencia probada; cualquier GPU NVIDIA compatible con el motor debería funcionar, aunque no se detallan otros modelos.
-- Cabe en GPU de consumo: sí, con la variante int4 de 660 MB.
-- CPU: Linux, Windows y macOS (Apple silicon), a 2-4x tiempo real; en Linux sin GPU NVIDIA se recomienda añadir `--extra cpu` para usar la build CPU-only de PyTorch.
-- Navegador: extensión de Chrome en Linux y Windows; en Linux requiere habilitar Vulkan y Default ANGLE Vulkan en `chrome://flags` para usar la GPU.
-- Opciones de despliegue: motores propios del repositorio Tontaube (CLI `flash/speak.py`, servidor `tontaube serve` con API HTTP), extensión de Chrome y demo web. No es compatible con vLLM, llama.cpp, Ollama ni TGI al no ser un checkpoint de Transformers.
-- Latencia y throughput: primer audio ~10 ms en GPU; tramas de 133 ms; >100x tiempo real agregado en RTX 3090 con múltiples streams.
+
+- VRAM estimada: no disponible de forma explícita; el repo ocupa 3,5 GB y el motor GPU usa cuantización int4, por lo que la huella debería ser modesta, pero no se confirma.
+- GPU recomendadas: NVIDIA (probado en RTX 3090); no se documentan otras GPU.
+- CPU: Linux, Windows y macOS con Apple silicon, a 2-4x tiempo real.
+- Navegador: Chrome en Linux y Windows; en Linux requiere habilitar Vulkan y Default ANGLE Vulkan en `chrome://flags` para usar la GPU.
+- Despliegue: motores propios de Tontaube (CLI `flash/speak.py`, paquete `pip install tontaube`, servidor `tontaube serve`), extensión de Chrome. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: primer audio ~10 ms y 25-30x tiempo real por stream en GPU; más de 100x agregado en RTX 3090 con múltiples streams.
 
 ## Comparativa con modelos similares
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. La model card menciona TontaubeV1.1 (multilingüe, con clonación de voz, licencia Tontaube Community Model License), pero no ofrece una comparación cuantitativa.
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TontaubeV1.1 Flash | backbone 0.6B | no disponible | en | Apache 2.0 | Hugging Face, GitHub, extensión Chrome |
-| TontaubeV1.1 (int4) | no disponible | no disponible | multilingüe | Tontaube Community Model License | Hugging Face |
-| Otros modelos TTS | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones detalladas suficientes para establecer una comparación rigurosa con otros modelos TTS. Como referencia cualitativa, el propio autor enlaza TontaubeV1.1 (multilingüe y con clonación de voz, en versión int4) como alternativa dentro de la misma familia.
+
+| Modelo | Idiomas | Clonación de voz | Licencia | Ejecución on-device |
+|---|---|---|---|---|
+| TontaubeV1.1 Flash | inglés | no (voz fija Marcus) | Apache 2.0 | sí (GPU, CPU, Chrome) |
+| TontaubeV1.1 (int4) | multilingüe | sí | no disponible en la información | no disponible en la información |
+| Otros modelos TTS | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Solo habla inglés y con una única voz (Marcus); no clona voces ni ofrece controles de estilo.
-- La generación autorregresiva puede ocasionalmente omitir, repetir o pronunciar mal palabras.
-- El verbalizador basado en reglas puede leer incorrectamente formatos poco habituales.
-- El detector de saltos de tono corrige la mayoría pero no todos los saltos; en dispositivos lentos puede no haber tiempo para redibujar uno en el primer segundo de una frase.
-- No es un checkpoint de Transformers: requiere los motores específicos del repositorio Tontaube en la versión correspondiente (v1.2.0 en el ejemplo).
-- El habla generada no debe usarse para suplantar a personas ni para engañar; debe divulgarse que es voz sintética cuando el oyente pueda confundirla con una grabación real.
-- La licencia Apache 2.0 permite uso comercial, pero las redistribuciones deben conservar el archivo `NOTICE`.
-- No se dispone de información sobre sesgos, alucinaciones en el sentido de contenido (al ser TTS no genera texto libre) ni límites de longitud de entrada.
+
+- Solo admite inglés; no hay soporte multilingüe en esta variante.
+- Una única voz fija (Marcus); no permite clonación ni selección de voz.
+- No es un checkpoint de Transformers: requiere los motores propios de Tontaube, lo que limita la integración con ecosistemas estándar (vLLM, TGI, llama.cpp).
+- No se documentan sesgos, tasas de alucinación ni calidad subjetiva del audio (MOS); deben evaluarse empíricamente antes de producción.
+- El rendimiento en CPU (2-4x tiempo real) puede ser insuficiente para aplicaciones de baja latencia en hardware modesto.
+- En Linux, el uso de GPU en Chrome requiere configuración manual de flags.
+- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base Qwen/Qwen3-0.6B-Base para uso comercial.
+- No se especifican limitaciones de longitud de texto de entrada ni de contexto.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/TontaubeAI/TontaubeV1.1-Flash
-- Demo en el navegador: https://huggingface.co/spaces/TontaubeAI/TontaubeV1.1-Flash
-- Código e instrucciones: https://github.com/craitech/tontaube/tree/main/flash
-- TontaubeV1.1 (multilingüe, clonación de voz): https://huggingface.co/TontaubeAI/TontaubeV1.1-int4
-- Repositorio de inferencia: https://github.com/craitech/tontaube
+- Demo en navegador (Space): https://huggingface.co/spaces/TontaubeAI/TontaubeV1.1-Flash
+- Código e instrucciones (GitHub): https://github.com/craitech/tontaube/tree/main/flash
+- Variante multilingüe con clonación de voz: https://huggingface.co/TontaubeAI/TontaubeV1.1-int4

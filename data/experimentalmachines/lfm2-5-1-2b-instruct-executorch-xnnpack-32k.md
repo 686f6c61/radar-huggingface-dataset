@@ -2,93 +2,85 @@
 
 ## Resumen
 
-LFM2.5-1.2B-Instruct-ExecuTorch-XNNPACK-32k es una exportación del modelo LiquidAI/LFM2.5-1.2B-Instruct (revisión `0f604ada3f76`) realizada por el usuario experimentalmachines para su ejecución en dispositivos móviles mediante el runtime ExecuTorch 1.4.0. No se trata de un modelo nuevo, sino de un artefacto de despliegue: el repositorio contiene los pesos convertidos al formato `.pte` de ExecuTorch, con cuantización GPTQ de 8 bits por canal y activaciones de 4 bits (esquema 8da4w), pensados para ejecutarse en CPU arm64 a través del backend XNNPACK o en la NPU MediaTek NeuroPilot del SoC MT6991 (Dimensity 9400).
+LFM2.5-1.2B-Instruct-ExecuTorch-XNNPACK-32k es una exportación del modelo LiquidAI/LFM2.5-1.2B-Instruct realizada por el usuario experimentalmachines, empaquetada en formato ExecuTorch para inferencia en dispositivo (on-device), principalmente en Android. El modelo base es un transformer de 1.200 millones de parámetros desarrollado por Liquid AI, y esta variante concreta está cuantizada con GPTQ en esquema 8da4w (activaciones de 8 bits, pesos de 4 bits) para ejecutarse sobre el backend XNNPACK en CPU ARM64.
 
-El interés de esta ficha radica en su utilidad para el despliegue on-device: ofrece ventanas de contexto precompiladas que van de 2.048 a 32.768 tokens para XNNPACK, y de 512 a 8.192 tokens para la NPU de MediaTek. El modelo base es un transformer de 1.200 millones de parámetros de LiquidAI, pero esta exportación no documenta la arquitectura interna, los datos de entrenamiento ni los idiomas soportados; toda la información disponible se limita al proceso de conversión y a los ficheros generados.
+La relevancia de esta ficha no está en el modelo base, sino en el formato de despliegue: los ficheros `.pte` permiten ejecutar un LLM de 1,2B parámetros en teléfonos sin GPU dedicada, con ventanas de contexto fijas que van de 2.048 a 32.768 tokens. El fichero de 32k ocupa solo 0,83 GB, lo que lo hace viable en dispositivos con presupuesto de memoria ajustado.
 
-La relevancia actual está en la tendencia a ejecutar modelos de lenguaje directamente en teléfonos y dispositivos embebidos sin conexión a la nube. Este repositorio demuestra que un modelo de 1,2B puede caber en menos de 1 GB de almacenamiento con cuantización agresiva, a costa de fijar la ventana de contexto en tiempo de compilación y de perder la plantilla de chat en las pruebas realizadas.
+El repositorio incluye además variantes para aceleradores NPU de MediaTek (NeuroPilot) en las plataformas MT6989 (Dimensity 9300) y MT6991 (Dimensity 9400), aunque estas últimas solo han sido verificadas estructuralmente, no ejecutadas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LiquidAI/LFM2.5-1.2B-Instruct) |
-| Parametros totales | 1.200 millones (según nombre del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 2.048, 4.096, 8.192, 16.384 o 32.768 tokens (XNNPACK); 512, 2.048, 4.096 u 8.192 tokens (MediaTek NeuroPilot) |
-| Tipos de cuantizacion | GPTQ 8da4w (pesos 8 bits, activaciones 4 bits) para XNNPACK; a16w8 (activaciones 16 bits, pesos 8 bits) para NeuroPilot |
+| Arquitectura | Transformer (modelo base LFM2.5 de Liquid AI); exportado a ExecuTorch con backend XNNPACK |
+| Parámetros totales | 1.200 millones (1,2B) |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | Fija por fichero: 2.048, 4.096, 8.192, 16.384 o 32.768 tokens (variante XNNPACK); 512 a 8.192 en variantes NPU MediaTek |
+| Tipos de cuantización | GPTQ 8da4w (activaciones 8 bits, pesos 4 bits); variantes NPU: a16w4kv8 y a16w8 |
 | Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (licencia "other" según metadatos de Hugging Face) |
-| Formato de pesos | `.pte` (ExecuTorch) |
-| Tamano de los ficheros | 0,80-0,83 GB (XNNPACK); 0,27-0,41 GB por fragmento (NeuroPilot, dividido en 4 chunks) |
-| Runtime requerido | ExecuTorch 1.4.0 |
-| Backends | XNNPACK (CPU arm64) y MediaTek NeuroPilot (MT6991) |
-| Tamano del repositorio | 15,0 GB |
+| Licencia | lfm1.0 (licencia propia de Liquid AI, marcada como "other") |
+| Formato de pesos | ExecuTorch `.pte` (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna, los datos de entrenamiento ni el proceso de alineación (RLHF, DPO u otros) del modelo base LiquidAI/LFM2.5-1.2B-Instruct en la documentación proporcionada. La model card de esta exportación se centra exclusivamente en el proceso de conversión a ExecuTorch y en las características de los ficheros generados.
+El modelo base es LFM2.5-1.2B-Instruct de Liquid AI, un transformer de 1,2B parámetros ajustado para instrucciones. La información proporcionada no detalla la composición del dataset de entrenamiento, el número de tokens ni si se emplearon técnicas de RLHF o DPO; estos datos deben consultarse en la model card del modelo base.
 
-La innovación técnica destacable de esta exportación es el uso de ventanas de contexto fijas compiladas dentro del fichero `.pte`: el runtime reserva la totalidad de la caché KV al cargar el modelo, por lo que el usuario debe elegir la ventana más grande que el dispositivo pueda soportar. Cada carpeta incluye un campo `fits_phone_budget` en su `config.json` que estima si el modelo cabe en un presupuesto de 5 GB. La cuantización empleada es GPTQ 8da4w para el backend XNNPACK y a16w8 para la NPU de MediaTek, con el modelo dividido en cuatro fragmentos en este último caso.
+La innovación técnica de esta exportación reside en el pipeline de compilación: el modelo se cuantiza con GPTQ a 8da4w y se exporta a ExecuTorch 1.4.0, generando ficheros `.pte` autónomos con la ventana de contexto fijada en tiempo de compilación. El runtime reserva la totalidad de la caché KV al cargar el modelo, por lo que la ventana no es configurable en ejecución y debe elegirse el fichero con la ventana más grande que el dispositivo pueda sostener. Las variantes NPU emplean el runner de MediaTek NeuroPilot con cuantización específica por plataforma (a16w4kv8 para MT6989, a16w8 para MT6991) y están divididas en cuatro chunks por fichero.
 
 ## Capacidades
 
-- Generación de texto: el modelo base es un modelo de instrucciones (`-Instruct`), por lo que se espera que responda a indicaciones en formato conversacional, aunque la prueba de humo realizada con la plantilla de chat no se renderizó correctamente.
-- Ejecución on-device: inferencia local en dispositivos Android arm64 mediante XNNPACK o en la NPU MediaTek del Dimensity 9400.
-- Contexto largo: hasta 32.768 tokens en la variante XNNPACK de 32k, adecuada para conversaciones multi-turno o documentos extensos.
+- Generación de texto e instrucciones en inglés (los smoke tests documentados responden "Paris" a preguntas de completado).
+- Inferencia on-device en CPU ARM64 mediante XNNPACK, sin necesidad de GPU.
+- Ejecución en aceleradores NPU MediaTek Dimensity 9300 y 9400 (variantes específicas, verificadas solo estructuralmente).
+- Compatibilidad con cualquier runtime ExecuTorch 1.4.0 para las variantes CPU y GPU Vulkan.
 - Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (visión, audio, thinking mode): no disponible.
-- Prueba de humo: la variante XNNPACK respondió "Paris" ante una indicación de completado, lo que confirma que la inferencia básica funciona, aunque la plantilla de chat no se procesó correctamente.
+- Tool calling, agentes, visión o audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional offline en Android: el modelo puede integrarse en una aplicación móvil mediante ExecuTorch y el runtime XNNPACK para ofrecer respuestas sin conexión a la red, usando la ventana de 4k u 8k para conversaciones de varias réplicas.
-- Procesamiento de documentos largos en el dispositivo: con la variante de 32k tokens, el modelo puede resumir o extraer información de documentos extensos sin enviar datos a la nube, lo que resulta adecuado para aplicaciones de privacidad.
-- Autocompletado y generación de texto en teclados o editores móviles: la variante de 2k tokens y 0,80 GB es suficientemente ligera para integrarse en un teclado predictivo o en un editor de notas con sugerencias contextuales.
-- Clasificación y etiquetado de texto local: el modelo puede categorizar correos, mensajes o reseñas directamente en el teléfono, evitando la latencia de red y los costes de API.
-- Despliegue en la NPU de MediaTek: en dispositivos con Dimensity 9400, la variante NeuroPilot de 512 tokens y 0,27 GB por fragmento permite aceleración por hardware para tareas de baja latencia, como respuestas rápidas en asistentes de voz.
-- Prototipado de aplicaciones ExecuTorch: el repositorio sirve como referencia para desarrolladores que quieran convertir sus propios modelos a `.pte` y validar el flujo de compilación con distintas ventanas de contexto y backends.
-- Evaluación de cuantización en dispositivos reales: las distintas variantes permiten comparar el rendimiento y la calidad de GPTQ 8da4w frente a a16w8 en hardware móvil.
+- Asistentes de texto offline en Android: el fichero de 2k (0,80 GB) permite ejecutar un LLM de 1,2B parámetros en un teléfono de gama media sin conexión, útil para autocompletado, resúmenes cortos o respuestas a preguntas simples.
+- Procesamiento de documentos largos en dispositivo: la variante de 32k (0,83 GB) admite contextos de hasta 32.768 tokens, adecuada para resumir informes o extraer datos de contratos sin enviar el texto a la nube.
+- Privacidad por diseño: al ejecutarse íntegramente en el dispositivo, el modelo es apto para aplicaciones que manejan datos personales o sanitarios donde no se permite la salida de datos a servidores externos.
+- Prototipado de aplicaciones móviles con ExecuTorch: los ficheros `.pte` se integran directamente en la app openweights y en cualquier runtime ExecuTorch 1.4.0, lo que facilita validar flujos de inferencia local antes de pasar a producción.
+- Aceleración en dispositivos MediaTek de gama alta: las variantes NeuroPilot para Dimensity 9300 y 9400 descargan el cómputo a la NPU, reduciendo consumo energético en tareas de dictado o traducción en tiempo real.
+- Evaluación comparativa de backends: el repositorio ofrece el mismo modelo en CPU (XNNPACK) y NPU (NeuroPilot), lo que permite medir latencia y consumo entre ambos caminos de ejecución en un mismo dispositivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única prueba documentada es la de humo: la variante XNNPACK respondió "Paris" ante una indicación de completado, y las variantes NeuroPilot solo fueron verificadas estructuralmente, sin runtime de NPU en el host de compilación.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo documenta un smoke test cualitativo ("Paris") superado en las variantes XNNPACK, y una verificación estructural (sin ejecución) en las variantes NPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica, ya que el modelo está diseñado para ejecutarse en CPU arm64 o NPU móvil, no en GPU de escritorio.
-- GPU recomendadas: no aplica para esta exportación; el runtime ExecuTorch con XNNPACK y NeuroPilot está orientado a dispositivos móviles.
-- Cabe en consumer GPU: no aplica; el formato `.pte` no está pensado para GPUs de escritorio.
-- Almacenamiento: 0,80-0,83 GB por fichero XNNPACK; 0,27-0,41 GB por fragmento NeuroPilot (cuatro fragmentos por ventana).
-- Memoria en dispositivo: el runtime reserva la caché KV completa al cargar; el campo `fits_phone_budget` de cada `config.json` estima si el modelo cabe en un presupuesto de 5 GB.
-- Opciones de despliegue: ExecuTorch 1.4.0 con backend XNNPACK (cualquier arm64) o MediaTek NeuroPilot (MT6991 / Dimensity 9400); la aplicación Android openweights está disponible como cliente de referencia.
+- VRAM/RAM estimada: 0,80 GB para la variante 2k, 0,81 GB para 16k y 0,83 GB para 32k en XNNPACK; 0,13 a 0,20 GB por chunk en MT6989 y 0,27 a 0,41 GB por chunk en MT6991.
+- El presupuesto de referencia de la model card es de 5 GB (`fits_phone_budget` en cada `config.json`), que incluye el peso del modelo más la caché KV completa reservada al cargar.
+- GPU recomendadas: no aplica; el backend XNNPACK es CPU ARM64. Existen ficheros para GPU Vulkan ejecutables en cualquier runtime ExecuTorch 1.4.0.
+- Cabe en GPU de consumo: no aplica para esta exportación; está pensada para SoC móviles.
+- Opciones de despliegue: ExecuTorch 1.4.0 (CPU vía XNNPACK, GPU vía Vulkan), app openweights para Android, runner de MediaTek NeuroPilot para las variantes NPU.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM2.5-1.2B-Instruct-ExecuTorch-XNNPACK-32k | 1,2B | hasta 32.768 tokens (XNNPACK) | `.pte` (ExecuTorch) | lfm1.0 | Hugging Face, 621 descargas |
-| LiquidAI/LFM2.5-1.2B-Instruct | 1,2B | no disponible | safetensors (presumiblemente) | lfm1.0 | Hugging Face (modelo base) |
-| Alternativas de 1-2B para on-device | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LFM2.5-1.2B-Instruct-ExecuTorch-XNNPACK-32k | 1,2B | 2k a 32k (fijo por fichero) | ExecuTorch `.pte` | lfm1.0 | Hugging Face, 693 descargas |
+| LiquidAI/LFM2.5-1.2B-Instruct (base) | 1,2B | no disponible | safetensors | lfm1.0 | Hugging Face |
+| Alternativas on-device de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que la comparación se limita al modelo base y a la ausencia de alternativas documentadas.
+La información proporcionada no incluye datos de rendimiento que permitan comparar con otras alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La ventana de contexto es fija y se elige en tiempo de compilación; no se puede ampliar en tiempo de ejecución sin recompilar el modelo.
-- La plantilla de chat no se renderizó correctamente en las pruebas de humo, lo que puede afectar al comportamiento conversacional en producción.
-- Las variantes NeuroPilot solo fueron verificadas estructuralmente, sin ejecución real en NPU, por lo que su funcionamiento en dispositivo no está confirmado.
-- El modelo base puede presentar sesgos y alucinaciones, pero no se documentan en la información disponible.
-- La licencia lfm1.0 puede imponer restricciones al uso comercial; es necesario revisar el fichero LICENSE del repositorio antes de desplegar en producción.
-- El repositorio ocupa 15,0 GB, aunque cada fichero individual es mucho más pequeño; hay que seleccionar la variante adecuada para evitar descargas innecesarias.
-- No se documentan los idiomas soportados ni las capacidades de tool calling o agentes, lo que limita la evaluación para casos de uso avanzados.
-- La cuantización 8da4w puede degradar la calidad respecto al modelo original en tareas de razonamiento complejo o generación de código.
+- La ventana de contexto está fijada en el fichero `.pte` y no puede modificarse en tiempo de ejecución; es necesario elegir la variante adecuada antes del despliegue.
+- El runtime reserva toda la caché KV al cargar, por lo que un fichero con ventana excesiva puede agotar la memoria del dispositivo aunque el peso del modelo sea pequeño.
+- El smoke test documentado indica que la plantilla de chat no se renderizó correctamente con el prompt de completado; conviene validar el formato de prompt antes de usar el modelo en producción.
+- Las variantes NPU solo han sido verificadas estructuralmente, sin ejecución en hardware real, según la model card.
+- Licencia lfm1.0: es una licencia propia de Liquid AI marcada como "other"; es imprescindible revisar sus términos antes de un uso comercial.
+- Riesgo de alucinación y sesgos: no documentados en la información proporcionada, pero inherentes a un modelo de 1,2B parámetros.
+- Idiomas soportados no especificados; el único comportamiento verificado es en inglés.
+- El repositorio ocupa 17,4 GB por la multiplicidad de variantes; conviene descargar solo el fichero necesario.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/experimentalmachines/LFM2.5-1.2B-Instruct-ExecuTorch-XNNPACK-32k
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
-- Aplicación Android openweights: https://github.com/alpharomercoma/openweights
+- App openweights: https://github.com/alpharomercoma/openweights

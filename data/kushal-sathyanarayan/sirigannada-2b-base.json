@@ -53,6 +53,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Language modelling, held out text",
+      "dataset": "Sangraha, verified Kannada, held out rows",
+      "metric": "Perplexity (google/gemma-2-2b 5.330)",
+      "value": 3.098
+    },
+    {
+      "task": "Language modelling, held out text",
+      "dataset": "Sangraha, verified Kannada, held out rows",
+      "metric": "Cross entropy, nats per token (google/gemma-2-2b 1.6734)",
+      "value": 1.1306
+    },
+    {
+      "task": "Language modelling, held out text",
+      "dataset": "Sangraha, verified English, held out rows",
+      "metric": "Perplexity (google/gemma-2-2b 10.142)",
+      "value": 9.57
+    },
+    {
+      "task": "Answering from a supplied passage",
+      "dataset": "IndicQA Kannada, one question per passage",
+      "metric": "Token F1 with the passage (google/gemma-2-2b 41.6)",
+      "value": 47.6
+    },
+    {
+      "task": "Answering from a supplied passage",
+      "dataset": "IndicQA Kannada, one question per passage",
+      "metric": "Exact match with the passage (google/gemma-2-2b 25.0)",
+      "value": 29.8
+    }
+  ],
   "sources": []
 }

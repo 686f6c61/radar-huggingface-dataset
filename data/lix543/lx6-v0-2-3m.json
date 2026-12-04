@@ -1,0 +1,94 @@
+{
+  "schema": 2,
+  "id": "lix543/LX6-V0.2-3M",
+  "slug": "lix543-lx6-v0-2-3m",
+  "author": "lix543",
+  "url": "https://huggingface.co/lix543/LX6-V0.2-3M",
+  "created_at": "2026-12-04T14:25:05.000Z",
+  "updated_at": "2026-12-04T14:25:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "xdisc",
+    "text-generation",
+    "causal-lm",
+    "custom-architecture",
+    "custom_code",
+    "slm",
+    "small-language-model",
+    "from-scratch",
+    "en",
+    "dataset:TIGER-Lab/WebInstructSub",
+    "dataset:roneneldan/TinyStories",
+    "dataset:HuggingFaceTB/cosmopedia",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:wikimedia/wikipedia",
+    "dataset:microsoft/orca-math-word-problems-200k",
+    "dataset:nvidia/OpenMathInstruct-2",
+    "dataset:nkthebass/tinybrainbot-3m-math-data",
+    "dataset:openai/gsm8k",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2985492,
+  "parameters_human": "3.0M",
+  "storage_bytes": 11956976,
+  "storage_human": "12 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ARC-Easy",
+      "metric": "acc_norm (0-shot, local eval)",
+      "value": 32.66
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge",
+      "metric": "acc_norm (0-shot, local eval)",
+      "value": 22.95
+    },
+    {
+      "task": null,
+      "dataset": "HellaSwag",
+      "metric": "acc_norm (0-shot, local eval)",
+      "value": 27.53
+    },
+    {
+      "task": null,
+      "dataset": "PIQA",
+      "metric": "acc_norm (0-shot, local eval)",
+      "value": 54.03
+    },
+    {
+      "task": null,
+      "dataset": "ArithMark-3",
+      "metric": "ArithMark-3 accuracy (0-shot, local eval)",
+      "value": 81.4
+    }
+  ],
+  "sources": []
+}

@@ -55,9 +55,9 @@
   "benchmarks": [
     {
       "task": "Caption to Spec",
-      "dataset": "ORB scores (500 held-out captions)",
-      "metric": "Held-out exact Spec match (%)",
-      "value": 100
+      "dataset": "ORB v11 natural dev (1,664) & heldout_v8 (500)",
+      "metric": "v11_natural_dev exact Spec match (%)",
+      "value": 67.2
     }
   ],
   "sources": []

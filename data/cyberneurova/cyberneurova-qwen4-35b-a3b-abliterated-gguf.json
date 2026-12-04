@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "cyberneurova/CyberNeurova-Qwen4-35B-A3B-abliterated-GGUF",
+  "slug": "cyberneurova-cyberneurova-qwen4-35b-a3b-abliterated-gguf",
+  "author": "cyberneurova",
+  "url": "https://huggingface.co/cyberneurova/CyberNeurova-Qwen4-35B-A3B-abliterated-GGUF",
+  "created_at": "2026-12-04T20:29:43.000Z",
+  "updated_at": "2026-12-04T20:49:15.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "abliterated",
+    "uncensored",
+    "qwen4",
+    "moe",
+    "cybersecurity",
+    "en",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 124683778752,
+  "storage_human": "124.7 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Uncensored and abliterated open-weight models - aiaidatanews.com",
+      "url": "https://aiaidatanews.com/en/abliterated-models/",
+      "snippet": "24.11.2026 ... huihui-ai/Huihui-Qwen3.6-35B-A3B-abliterated-MTP-GGUF, HauhauCS ... 35B-A3B-abliterated-i1-GGUF, gguf, safetensors, apache-2.0, 35B, 36B ..."
+    }
+  ]
+}

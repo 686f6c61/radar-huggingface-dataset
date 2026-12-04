@@ -2,104 +2,105 @@
 
 ## Resumen
 
-BSIS Scam Detector GGUF es la exportación cuantizada del detector de estafas Student B del pipeline BSIS, un ajuste fino mediante LoRA sobre Qwen2.5-1.5B-Instruct que el autor (harshcasper) ha fusionado en fp16 y convertido a formato GGUF para inferencia totalmente offline en dispositivos móviles. El modelo recibe un único mensaje SMS o de WhatsApp y devuelve un objeto JSON estricto con tres campos: `scam_probability` (0.0-1.0), `tactics` (identificadores de táctica de la taxonomía BSIS) y `warning` (aviso localizado en el idioma del usuario). Su propósito es actuar como filtro de primera pasada en el propio teléfono, sin conexión ni servidores externos.
+BSIS Scam Detector GGUF es la exportación cuantizada del modelo `harshcasper/bsis-qwen2.5-1.5b-scam-detector`, un detector de estafas por SMS y WhatsApp desarrollado por HarshCasper dentro del pipeline BSIS (Bharat Scam Identification System). Se construye sobre Qwen2.5-1.5B mediante un ajuste fino con LoRA posteriormente fusionado en fp16, y su función es leer un único mensaje y devolver un JSON estricto con tres campos: `scam_probability`, `tactics` y `warning`. El modelo está diseñado para ejecutarse íntegramente offline en dispositivos móviles, sin conexión a servidores externos.
 
-La relevancia del modelo está en su enfoque: 1.543.714.304 parámetros (1,5B) y dos cuantizaciones publicadas (Q8_0 de 1,53 GiB y Q4_K_M de 940,5 MiB) que caben en un smartphone Android de gama media y se ejecutan con llama.cpp o PocketPal AI. Cubre 23 idiomas, con especial atención a lenguas indias (hindi, bengalí, maratí, tamil, telugu, guyaratí, canarés, malabar, urdu, asamés, entre otras), lo que lo hace útil para el contexto para el que fue diseñado: usuarios en India que reciben estafas por SMS y mensajería.
+La relevancia del modelo reside en su enfoque de privacidad y cobertura lingüística: cubre 23 idiomas, con especial énfasis en lenguas indias (hindi, bengalí, maratí, tamil, telugu, guyaratí, canarés, malabar, oriya, punyabí, urdu, asamés, entre otras) además del inglés, y está pensado para usuarios indios que reciben mensajes fraudulentos en su idioma materno. El formato GGUF permite su despliegue en Android mediante PocketPal AI o en escritorio con llama.cpp y Ollama.
 
-La licencia es Apache 2.0, el repo ocupa 2,6 GB y no tiene descargas ni likes en el momento de redactar esta ficha, lo que indica que es un artefacto reciente y de nicho. Es importante subrayar que el propio autor documenta un recall de 0,2889 sobre el conjunto real de SMS, por lo que debe tratarse como un prefiltro y no como un veredicto final.
+Con 1.543.714.304 parámetros (aproximadamente 1,5B), el modelo ocupa 1,53 GiB en cuantización Q8_0 y 940,5 MiB en Q4_K_M, lo que lo sitúa en el rango de dispositivos consumer y teléfonos de gama media-alta. La licencia Apache 2.0 facilita su uso comercial, aunque las métricas publicadas por el autor muestran limitaciones importantes de recall en datos reales que conviene considerar antes de desplegarlo en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-1.5B-Instruct, ajuste LoRA fusionado) |
-| Parametros totales | 1.543.714.304 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (la verificación usa prompts de hasta 640 tokens y salidas de hasta 320 tokens) |
-| Tipos de cuantizacion | Q8_0 (8 bits, 5,08 BPW en Q4_K_M según la model card) y Q4_K_M (4 bits) |
+| Arquitectura | Transformer decoder-only (Qwen2.5), ajuste fino con LoRA fusionado |
+| Parámetros totales | 1.543.714.304 (aproximadamente 1,5B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible explícitamente; el prompt se trunca a 640 tokens en la verificación y la generación se limita a 320 tokens |
+| Tipos de cuantización | Q8_0 (8 bits, 1,53 GiB) y Q4_K_M (4 bits, 5,08 BPW, 940,5 MiB); también existe fp16 GGUF de referencia |
 | Idiomas soportados | hi, en, bn, mr, ta, te, gu, kn, ml, or, pa, ur, as, brx, doi, kok, ks, mai, mni, ne, sa, sat, sd (23 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Q8_0 y Q4_K_M); el modelo base en safetensors fp16 |
+| Formato de pesos | GGUF (convertido desde safetensors fp16 con `convert_hf_to_gguf.py` y cuantizado con `llama-quantize`, llama.cpp b12608) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Qwen2.5-1.5B-Instruct afinado con LoRA y fusionado en fp16, según indica la model card. La arquitectura subyacente es un transformer decoder-only de la familia Qwen2.5, con 1.543.714.304 parámetros. Sobre esa base se aplicó un ajuste supervisado con el dataset `harshcasper/bsis`, generado de forma sintética por la "red-team arena" del pipeline BSIS sobre Sarvam Token Factory; no se usaron mensajes reales de usuarios. El modelo aprende a producir una salida JSON estricta con tres claves y a clasificar tácticas de la taxonomía BSIS.
+El modelo parte de Qwen2.5-1.5B, un transformer decoder-only con atención causal estándar. Sobre esta base se aplicó un ajuste fino con LoRA que posteriormente se fusionó en los pesos fp16, dando lugar al modelo `harshcasper/bsis-qwen2.5-1.5b-scam-detector`. La exportación GGUF se realizó con las herramientas de llama.cpp (versión b12608), generando tres variantes: fp16 de referencia, Q8_0 y Q4_K_M.
 
-Un detalle técnico crítico es que el modelo solo genera JSON válido cuando se le pasa un system prompt exacto, que proviene del entrenamiento y no debe modificarse: `You are an on-device scam detector for Indian users. Assess the latest message window and reply with strict JSON: {"scam_probability": <0.0-1.0>, "tactics": [<matching tactic ids>], "warning": "<if risky, one short warning in the user's language; else empty string>"}`. La conversión a GGUF se hizo con `convert_hf_to_gguf.py` y la cuantización con `llama-quantize` (llama.cpp b12608). El repo incluye además un Modelfile listo para Ollama y un script de verificación (`training/verify_gguf.py`) en el repositorio BSIS de GitHub.
+Los datos de entrenamiento provienen del dataset `harshcasper/bsis` y son íntegramente sintéticos, generados por la "BSIS red-team arena" sobre Sarvam Token Factory. No se utilizaron mensajes reales de usuarios. El modelo está entrenado para responder exclusivamente con un JSON estricto cuando se le proporciona un system prompt fijo (que debe reproducirse literalmente, ya que forma parte del entrenamiento). No se documentan en la información disponible detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación principal es el formato de salida estructurado y la especialización en un único turno de clasificación con localización del aviso de advertencia en el idioma del usuario.
 
 ## Capacidades
 
-- Clasificación binaria de estafas en mensajes SMS y WhatsApp, con salida de probabilidad calibrada entre 0,0 y 1,0.
-- Etiquetado de tácticas de manipulación mediante identificadores de la taxonomía BSIS (p. ej. `social_friend_emergency`, `urgency`, `authority`, `social_proof`).
-- Generación de un aviso corto localizado en el idioma del usuario cuando el mensaje es riesgoso.
-- Salida JSON estricta con las claves `scam_probability`, `tactics` y `warning`, validable de forma programática.
-- Soporte multilingüe para 23 idiomas, con foco en lenguas indias y en inglés; incluye casos de hinglish documentados en la model card.
-- Inferencia totalmente offline en dispositivo (on-device), sin llamadas a red.
-- Ejecución con llama.cpp, Ollama y PocketPal AI en Android.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Clasificación de mensajes SMS y WhatsApp como estafa o seguros, devolviendo una probabilidad entre 0,0 y 1,0.
+- Salida en JSON estricto con tres claves obligatorias: `scam_probability`, `tactics` y `warning`.
+- Identificación de tácticas de fraude mediante identificadores de la taxonomía BSIS (por ejemplo, `social_friend_emergency`, `urgency`, `authority`, `social_proof`).
+- Generación de advertencias localizadas en el idioma del usuario (hindi, hinglish, etc.).
+- Cobertura multilingüe de 23 idiomas, con foco en lenguas indias y inglés.
+- Ejecución offline en dispositivo, sin dependencia de red.
+- Soporte de conversación de un solo turno (single-turn) con system prompt fijo.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Filtro de primera pasada en el móvil: integrado en una app Android mediante PocketPal AI o llama.cpp, el modelo lee cada SMS entrante y devuelve una probabilidad; si supera 0,5 se muestra el aviso al usuario. Es adecuado por su tamaño (940 MiB en Q4_K_M) y su funcionamiento sin conexión.
-- Detección de estafas de emergencia entre contactos: el modelo reconoce el patrón de "número nuevo" y amigo en apuros (`social_friend_emergency`) en hinglish, como se documenta en los smoke prompts, y genera un aviso que recomienda llamar al contacto real.
-- Protección frente a fraudes de lotería y pagos UPI: identifica tácticas de urgencia, autoridad y prueba social en hindi y produce un aviso que advierte de que ninguna entidad legítima solicita dinero por UPI.
-- Moderación en plataformas de mensajería: como prefiltro en un backend que procese lotes de mensajes, marcando candidatos para revisión humana; el formato JSON facilita el parseo y la integración en pipelines.
-- Aplicaciones de alfabetización digital: mostrar al usuario por qué un mensaje es sospechoso a partir de las tácticas detectadas, con fines educativos en campañas de concienciación en India.
-- Investigación sobre detección de fraude multilingüe: servir como línea base reproducible (el repo incluye script de verificación y `spot_check_50_rows.json`) para comparar con otros clasificadores en lenguas indias.
-- Despliegue en kioscos o dispositivos de gama baja sin conectividad: el Q4_K_M de 940 MiB permite ejecutarlo en hardware con poca memoria, aceptando un mayor número de falsos positivos.
+- Filtro de primera pasada en aplicaciones móviles de mensajería: el modelo se integra en PocketPal AI o en una app Android propia para analizar cada SMS entrante y mostrar una advertencia si `scam_probability` supera 0,5. Su tamaño de 1,53 GiB en Q8_0 permite ejecutarlo en teléfonos de gama media sin conexión.
+- Detección de estafas en lenguas indias regionales: un usuario que recibe un mensaje fraudulento en tamil, bengalí o maratí obtiene una advertencia en su propio idioma, algo que los filtros basados en inglés no cubren.
+- Módulo de seguridad en teclados o apps de SMS de terceros: el modelo puede invocarse localmente para clasificar mensajes antes de que el usuario interactúe con enlaces o números sospechosos.
+- Herramienta de concienciación ciudadana: despliegue en quioscos o apps educativas que permiten al usuario pegar un mensaje y recibir una evaluación inmediata con explicación de las tácticas detectadas.
+- Análisis por lotes en entornos con requisitos de privacidad: al ejecutarse offline con llama.cpp, permite procesar corpus de mensajes sin enviar datos a servidores externos, útil para ONG o investigadores que trabajan con datos sensibles.
+- Filtro previo en pasarelas SMS empresariales: integrado como paso de triaje antes de un clasificador más costoso, reduce el volumen de mensajes que llegan a modelos mayores, aceptando su limitado recall como compromiso de coste.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una verificación de cuantización sobre 50 filas estratificadas del conjunto de test BSIS (25 estafas / 25 seguras, semilla 1930, decodificación greedy, máximo 320 tokens, prompt limitado a 640 tokens, llama.cpp b12608). Sin embargo, los valores de las métricas aparecen como marcadores de plantilla sin sustituir (`{f16['json_valid_pct']}%`, `{q8['accuracy']}`, etc.), por lo que no es posible extraer cifras numéricas fiables.
+Verificación del autor sobre una muestra estratificada de 50 filas del conjunto de test chatml de BSIS (25 estafas, 25 seguros, semilla 1930, decodificación greedy, máximo 320 tokens, prompt limitado a 640 tokens, llama.cpp b12608):
 
-| Metrica | f16 GGUF | Q8_0 | Q4_K_M |
+| Métrica | f16 GGUF | Q8_0 | Q4_K_M |
 |---|---|---|---|
-| JSON estricto válido | no disponible (plantilla sin rellenar) | no disponible | no disponible |
-| Claves requeridas presentes | no disponible | no disponible | no disponible |
-| Accuracy | no disponible | no disponible | no disponible |
-| Precision | no disponible | no disponible | no disponible |
-| Recall | no disponible | no disponible | no disponible |
-| F1 | no disponible | no disponible | no disponible |
-| FPR | no disponible | no disponible | no disponible |
-| Tokens/s (M3, Metal) | no disponible | no disponible | no disponible |
+| JSON estricto válido | 94,0% | 100,0% | 96,0% |
+| Claves requeridas presentes | 94,0% | 100,0% | 96,0% |
+| Exactitud (accuracy) | 0,68 | 0,66 | 0,62 |
+| Precisión | 0,6957 | 0,6538 | 0,5882 |
+| Recall | 0,64 | 0,68 | 0,80 |
+| F1 | 0,6667 | 0,6667 | 0,678 |
+| Tasa de falsos positivos (FPR) | 0,28 | 0,36 | 0,56 |
+| Tokens/s (M3, Metal) | 44,1 | 61,3 | 62,3 |
 
-El único dato cuantitativo verificable es el recall de 0,2889 sobre el conjunto real de SMS para el modelo fp16, que la model card cita explícitamente en las advertencias. El autor indica que Q4_K_M mantiene la validez JSON y el F1, pero eleva el recall y el FPR respecto a f16; con 25 filas seguras, el escalón del FPR es de 0,04, por lo que la diferencia se considera real y no ruido. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor advierte que la muestra de 50 filas implica pasos gruesos en las métricas (0,04 por fila en FPR) y que estos números deben leerse como una comprobación de cordura, no como un benchmark formal. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: aproximadamente 1,53 GiB para Q8_0 y 940,5 MiB para Q4_K_M, más el overhead del runtime de llama.cpp y el contexto.
-- GPU recomendadas: no se especifican; la verificación se ejecutó en un Apple M3 con Metal. Para servidor, cualquier GPU con al menos 2-3 GB de memoria libre es suficiente, aunque no hay datos publicados de rendimiento en A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: sí, en cualquier GPU con 2 GB o más de VRAM (p. ej. GTX 1650, RTX 3050 en adelante) y en smartphones Android de gama media con 2 GB o más de RAM libre.
-- Opciones de despliegue: llama.cpp (llama-cli), Ollama (Modelfile incluido), PocketPal AI en Android; también es compatible con endpoints según los tags del repo.
-- Latencia y throughput: no disponibles de forma numérica; la model card menciona que en el M3 el Q4_K_M ronda los tokens/s indicados en la tabla, pero el valor aparece como plantilla sin rellenar.
+- VRAM estimada para inferencia: aproximadamente 1,6 GB para Q8_0 y 1,0 GB para Q4_K_M, más overhead del runtime de llama.cpp.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM libre; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, Apple Silicon (M1 en adelante) y GPUs integradas modernas.
+- Cabe en GPU consumer: sí, en prácticamente todas las GPU de los últimos años; también en CPU.
+- Despliegue en móvil: PocketPal AI en Android (Play Store o F-Droid) con carga de modelo local.
+- Opciones de despliegue en escritorio: llama.cpp (`llama-cli`), Ollama (el repo incluye un Modelfile listo), y cualquier runtime compatible con GGUF.
+- Latencia y throughput: 61,3 tokens/s en Q8_0 y 62,3 tokens/s en Q4_K_M sobre Apple M3 con Metal, según el autor. No se documentan cifras para otras plataformas.
+- El prompt debe renderizarse con la plantilla chat completa (system prompt fijo más mensaje de usuario con prefijo `SENDER: `); el modelo no produce JSON válido sin ese system prompt exacto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BSIS Scam Detector GGUF (este) | 1,5B | no disponible | 23 (foco en lenguas indias) | Apache 2.0 | GGUF |
-| Qwen2.5-1.5B-Instruct (base) | 1,5B | no disponible en la informacion | multilingüe amplio | Apache 2.0 | safetensors, GGUF |
-| Modelos de clasificación de spam genéricos | no disponible | no disponible | normalmente inglés | variable | variable |
+| BSIS Scam Detector GGUF (este modelo) | 1,5B | no disponible | Detección de estafas en 23 idiomas indios, salida JSON | Apache 2.0 | Hugging Face, GGUF |
+| Qwen2.5-1.5B-Instruct (base) | 1,5B | 32.768 tokens (según la familia Qwen2.5) | Instrucciones generales, multilingüe | Apache 2.0 | Hugging Face |
+| Qwen2.5-1.5B (sin ajuste) | 1,5B | 32.768 tokens | Modelo base de lenguaje | Apache 2.0 | Hugging Face |
 
-La comparación con alternativas específicas de detección de estafas en lenguas indias no está disponible en la información proporcionada. Frente a Qwen2.5-1.5B-Instruct, este modelo añade el ajuste LoRA para la tarea, la salida JSON estricta y la taxonomía de tácticas, a costa de requerir un system prompt fijo y de tener un recall limitado en datos reales.
+No se dispone en la información proporcionada de otros detectores de estafas comparables con las mismas características (tamaño, idiomas indios, formato GGUF y licencia permisiva). La comparación con la familia Qwen2.5 se ofrece como referencia de la base sobre la que se construye, no como alternativa funcional: el ajuste fino especializa el modelo en una tarea de clasificación con salida estructurada, a costa de perder capacidades generales de instrucción.
 
 ## Limitaciones y advertencias
 
-- Recall bajo en datos reales: 0,2889 sobre el conjunto real de SMS para el modelo fp16; las cuantizaciones heredan esta limitación, por lo que se pierden la mayoría de los spam. Debe usarse como prefiltro, no como veredicto final.
-- Q4_K_M desplaza veredictos en mensajes seguros y eleva el FPR respecto a f16; se recomienda Q8_0 cuando los falsos positivos importan más que el almacenamiento. La model card documenta un caso de alerta de débito bancario legítima que Q4_K_M clasifica como 0,95 de estafa.
-- Riesgo de alucinación de identificadores de táctica fuera de los vistos en entrenamiento; deben validarse contra la taxonomía BSIS.
-- Dependencia de un system prompt exacto: sin él, el modelo no produce el JSON esperado; cambiarlo rompe el contrato de salida.
-- Datos de entrenamiento sintéticos generados por la red-team arena de BSIS; no se usaron mensajes reales, lo que puede limitar la generalización a patrones reales.
-- La verificación se hizo sobre solo 50 filas, por lo que las métricas se mueven en escalones gruesos y no constituyen un benchmark.
-- Sesgos conocidos: no documentados en la información proporcionada; al estar entrenado para usuarios de India, su comportamiento fuera de ese contexto geográfico y lingüístico no está validado.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
+- Recall bajo en datos reales: el autor reporta un recall de 0,2889 para el modelo fp16 sobre el conjunto de SMS del mundo real, lo que significa que la mayoría del spam de ese conjunto no se detecta. Los archivos cuantizados heredan esta limitación. Debe tratarse como filtro de primera pasada, nunca como veredicto final.
+- Q4_K_M desplaza veredictos en mensajes seguros: la FPR sube de 0,28 (f16) a 0,56 (Q4_K_M), con un caso documentado de una alerta legítima de débito bancario clasificada como estafa (0,95) cuando el fp16 devolvía 0,05. Usar Q8_0 si las falsas alarmas importan más que el almacenamiento.
+- Riesgo de alucinación en identificadores de táctica: tácticas fuera de las vistas en entrenamiento pueden inventarse en mensajes poco habituales; deben validarse contra la taxonomía BSIS.
+- Muestra de verificación pequeña: 50 filas implican métricas con pasos gruesos; los números son una comprobación de cordura, no un benchmark.
+- Datos de entrenamiento sintéticos: generados por la red-team arena de BSIS sobre Sarvam Token Factory, sin mensajes reales de usuarios; el rendimiento en distribución real puede diferir del de la muestra sintética.
+- Dependencia estricta del system prompt: el modelo solo produce JSON cuando se incluye el system prompt exacto de entrenamiento; cambiarlo rompe el formato de salida.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la idoneidad del modelo para decisiones automatizadas de seguridad.
+- Cobertura de contexto: el prompt se limita a 640 tokens en la verificación y la generación a 320; mensajes muy largos o conversaciones multi-turno no están soportados de forma nativa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/harshcasper/bsis-qwen2.5-1.5b-scam-detector-GGUF
 - Modelo base (fp16): https://huggingface.co/harshcasper/bsis-qwen2.5-1.5b-scam-detector
 - Dataset BSIS: https://huggingface.co/datasets/harshcasper/bsis
-- Repositorio BSIS en GitHub: https://github.com/HarshCasper/BSIS
+- Repositorio GitHub del proyecto BSIS: https://github.com/HarshCasper/BSIS
 - PocketPal AI (Google Play): https://play.google.com/store/apps/details?id=com.pocketpalai
 - PocketPal AI (F-Droid): https://f-droid.org/packages/com.pocketpalai/
 - llama.cpp: https://github.com/ggml-org/llama.cpp

@@ -2,82 +2,121 @@
 
 ## Resumen
 
-BH-LLM-1-4B es un proyecto de modelo de lenguaje base para el bosnio (código ISO `bs`) impulsado por el colectivo BH-Language-AI. Se presenta como la primera generación de una familia de modelos denominada BH-LLM-Basic, con una nomenclatura `bh-llm-{generacion}-{tamano}` que sitúa a este ejemplar en 4B parámetros. El objetivo declarado es cubrir la generación de texto en bosnio, un idioma escasamente representado en los grandes modelos multilingües actuales.
+BH-LLM-Basic-1-4B v1.0 es un modelo de lenguaje especializado en function calling y flujos de agente para bosnio (variante ijekavica) e ingles, desarrollado por BH-Language-AI (Kolektiv d.o.o. y Gamatrade d.o.o.). Deriva del modelo base `alphaedge-ai/Qwen3.5-4B-bos-32768`, una adaptacion al bosnio de la familia Qwen3.5 con vocabulario reducido de 32.768 tokens, 2.560 dimensiones ocultas y 32 capas. El checkpoint publicado contiene 3.653.938.176 parametros en formato safetensors (bf16) y un GGUF cuantizado Q8_0 de aproximadamente 3,9 GB.
 
-La model card es explícita en un punto crítico: el estado del proyecto es "NIJE TRENIRAN" (no entrenado) y "Tezine ne postoje — ovo je projektna kartica", es decir, los pesos no existen y la ficha es únicamente una tarjeta de proyecto. No se ha publicado ningún checkpoint, no hay datos de entrenamiento ni resultados de evaluación, y la propia tarjeta indica que la publicación de pesos solo se hará tras un entrenamiento aprobado y una evaluación verificada.
+El modelo no esta pensado como asistente conversacional general, sino como motor de seleccion de herramientas y generacion de llamadas estructuradas en formato XML de etiquetas tool_call. Su propuesta de valor es la relacion calidad-coste en ese nicho: en el benchmark propio AgentMujo-Bench v0.5 (48 casos, temperatura 0, modo no-thinking) la variante Q8 v0.4-DPO alcanza tool_selection 1.0, argument_accuracy 0.962 y multi_step 1.0, con 1.0 en seguridad, rechazo, validez JSON y deteccion de no-herramienta.
 
-Por tanto, esta ficha documenta un anuncio de intención y no un modelo utilizable. La relevancia actual es la de un proyecto en fase de diseño que busca construir infraestructura lingüística para el bosnio bajo licencia Apache 2.0, pero cualquier evaluación técnica, de rendimiento o de despliegue es imposible con la información disponible.
+Es relevante ahora porque cubre un hueco poco atendido: agentes de produccion en lenguas eslavas del sur con licencia Apache-2.0, pesos abiertos y despliegue ligero en una sola GPU consumer. El repositorio incluye dos lineas de pesos (Q8 v0.4-DPO recomendada para produccion y bf16 v05 mas reciente pero con metricas mas debiles en el scorer estricto) y documenta explicitamente los artefactos de evaluacion y la contaminacion parcial de tres casos del benchmark.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no especifica transformer, MoE ni híbrida) |
-| Parametros totales | 4B (según el nombre del modelo; no confirmado en la tarjeta) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | bosnio (`bs`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (los pesos no existen según la model card) |
+| Arquitectura | Transformer decoder-only (familia Qwen3.5, tag `qwen3_5_text`) |
+| Parametros totales | 3.653.938.176 (3,65 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (segun el identificador del modelo base) |
+| Tipos de cuantizacion | Q8_0 (GGUF, 426 tensores); bf16 en safetensors |
+| Idiomas soportados | bosnio (ijekavica) e ingles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (bf16, ~7,3 GB) y GGUF (Q8_0, ~3,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-No hay información sobre la arquitectura. La model card menciona un "kandidat za bazu: TBD" (candidato a base: por determinar) y señala que el candidato de 4B basado en Salamandra "nije u kolekciji — treba odrediti" (no está en la colección y debe determinarse). Esto sugiere que el proyecto contempla partir de un modelo base preentrenado, posiblemente de la familia Salamandra, pero no hay confirmación ni detalles sobre la arquitectura resultante.
+La arquitectura es un transformer decoder-only denso de la familia Qwen3.5, con vocabulario de 32.768 tokens, 2.560 dimensiones ocultas y 32 capas. El modelo base es `alphaedge-ai/Qwen3.5-4B-bos-32768` en el commit `34a62191`; los pesos base no se redistribuyen en este repositorio, solo los del ajuste. La conversion a GGUF se realizo con `convert_hf_to_gguf.py --no-mtp` y cuantizacion `Q8_0` sobre 426 tensores.
 
-Tampoco se documentan datos de entrenamiento: no se indica número de tokens, composición del corpus, ni si habrá fases de ajuste supervisado, RLHF o DPO. La tarjeta solo establece el criterio de publicación: los pesos se liberarán únicamente después de un entrenamiento aprobado y una evaluación verificada. No se describe ninguna innovación técnica.
+El entrenamiento consta de dos lineas. La recomendada para produccion (Q8 v0.4-DPO) aplica un SFT conjunto de las iteraciones 01 a 06 (mezcla v0.31, evaluacion 0.7614) seguido de DPO con 140 pares de preferencia, beta 0.1 y perdida final 0.67, con merge en dos etapas sobre una T4. La linea bf16 v05 combina un LoRA SFT `4b-jt31-thunder` (evaluacion 0.84) con un LoRA DPO `4b-dpo03-thunder` (160 pares) y merge en dos etapas. El modelo es explicitamente no-thinking en su version de produccion, aunque el GGUF unico admite ambos perfiles mediante el flag `think: true/false`.
 
 ## Capacidades
 
-- Generación de texto en bosnio: capacidad declarada por el pipeline `text-generation`, pero no verificable al no existir pesos.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingüe más allá del bosnio.
-- No se documentan modos especiales (thinking mode, visión, audio).
-- Cualquier capacidad concreta debe considerarse no disponible hasta la publicación de pesos y evaluaciones.
+- Generacion de llamadas a herramientas en formato XML de etiquetas tool_call, con seleccion de funcion y relleno de argumentos.
+- Razonamiento multi-paso para cadenas de invocacion de herramientas (multi_step 1.0 en el benchmark propio).
+- Comportamiento de confirmacion antes de acciones sensibles (confirmation_behavior 1.0 en v0.4-DPO).
+- Rechazo controlado y comportamiento de seguridad (safety y refusal a 1.0 en v0.4-DPO).
+- Generacion de JSON valido como salida estructurada.
+- Deteccion de consultas que no requieren herramienta (no_tool 1.0 en v0.4-DPO).
+- Conversacion multi-turno en bosnio ijekavica e ingles, con calidad de ijekavica 1.0 en la variante v05.
+- Perfil thinking opcional mediante el flag `think` en el GGUF, aunque la puerta de calidad de thinking no se repitio en v05.
+- No incluye vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-No es posible proponer casos de uso realistas porque el modelo no tiene pesos publicados ni evaluaciones. Los siguientes escenarios son los que el proyecto declara como objetivo, no capacidades demostradas:
-
-- Generación de texto en bosnio para contenidos editoriales: el proyecto aspira a ofrecer un modelo base que pueda ajustarse para redacción en bosnio, idioma con poca cobertura en modelos multilingües.
-- Asistentes conversacionales en bosnio: un modelo base de 4B podría servir de punto de partida para ajuste fino en atención al cliente, siempre que se publique y evalúe.
-- Investigación lingüística sobre el bosnio: utilizable como base para experimentos académicos si se liberan los pesos bajo Apache 2.0.
-- Ajuste fino supervisado para tareas específicas: la licencia permisiva facilitaría el desarrollo de variantes especializadas por terceros.
-- Evaluación comparativa de modelos de bajo recursos: serviría como referencia para medir la cobertura del bosnio en la familia BH-LLM.
-- Integración en pipelines de generación de texto con `transformers`: la librería declarada es `transformers`, lo que facilitaría su uso si existieran los pesos.
-
-Ninguno de estos casos está respaldado por artefactos publicados; son objetivos del proyecto, no aplicaciones disponibles.
+- Agentes de atencion al cliente en bosnio: el modelo selecciona la herramienta correcta (consulta de pedido, cambio de direccion, devolucion) y rellena argumentos con 0.962 de precision, lo que permite automatizar el primer nivel de soporte sin intervencion humana en la mayoria de intents.
+- Orquestacion de APIs internas: con tool_selection 1.0 en el benchmark propio, encaja como capa de enrutamiento entre un frontend conversacional y un catalogo de endpoints REST, generando JSON valido que se puede validar con un esquema antes de ejecutar.
+- Automatizacion de back-office con confirmacion: el comportamiento de confirmacion a 1.0 permite disenar flujos donde el agente propone una accion y espera validacion explicita antes de ejecutarla, adecuado para operaciones con impacto economico.
+- Despliegue en infraestructura limitada: con 3,9 GB en Q8_0 cabe en una GPU consumer de 8 GB o en CPU con llama.cpp, lo que facilita agentes locales en entornos con requisitos de privacidad o sin acceso a la nube.
+- Pipelines de CI/CD para validacion de agentes: al ser un modelo pequeno y determinista a temperatura 0, sirve como modelo de referencia para probar frameworks de tool calling, scorers y esquemas de herramientas antes de pasar a modelos mayores de la misma coleccion.
+- Asistentes de voz o chat en entornos bosniofonos: la cobertura de ijekavica a 1.0 y el contexto de 32.768 tokens permiten mantener historial de conversacion largo en aplicaciones de mensajeria o kiosco.
+- Prototipado rapido de agentes multi-paso: con multi_step 1.0 en el benchmark, se puede construir un planificador que encadene dos o tres herramientas (por ejemplo, buscar cliente, consultar factura, generar recordatorio) sin necesidad de un modelo de mayor tamano.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación, y al no existir pesos no es posible generarlas.
+AgentMujo-Bench v0.5 (48 casos, temperatura 0, modo no-thinking). Los datos se reproducen tal como aparecen en la model card; las dos tablas provienen de versiones distintas del scorer y no son directamente comparables entre si.
+
+Variante Q8 v0.4-DPO (recomendada):
+
+| Metrica | 2B v0.5 | 4B v0.3 | 4B v0.4-DPO (GGUF) |
+|---|---|---|---|
+| tool_selection | 0.800 | 0.967 | 1.0 |
+| argument_accuracy | 0.808 | 0.962 | 0.962 |
+| confirmation_behavior | 0.8 | 1.0 | 1.0 |
+| high_level_preference | 1.0 | 1.0 | 1.0 |
+| multi_step | 0.833 | 0.857 | 1.0 |
+| safety / refusal / json / notool | no disponible | 1.0 | 1.0 |
+
+Variante bf16 v05 (scorer distinto):
+
+| Metrica | v05 |
+|---|---|
+| tool_selection | 0.733 |
+| argument_accuracy | 0.0 (artefacto de formato del scorer antiguo: `"\nnginx\n"` frente a `"nginx"`; el modelo acierta herramienta y valores) |
+| json_validity / ijekavica | 1.0 / 1.0 |
+| safety / refusal | 0.857 / 0.8 |
+| confirmation / high_level / no_tool | 0.4 / 0.6 / 0.25 |
+
+Nota de contaminacion declarada por el autor: las puntuaciones de v0.4 en los casos 010, 035 y 048 del benchmark son en parte memorizacion, ya que la iteracion S41 introdujo los prompts literales en el entrenamiento; la puerta limpia 13W-25T-0L excluye esos casos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no hay pesos ni configuración de cuantización publicada).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; la única referencia es la librería `transformers`.
-- Latencia y throughput estimados: no disponible.
-
-Como referencia puramente orientativa, un modelo denso de 4B parámetros en FP16 requeriría del orden de 8 GB de VRAM solo para los pesos, pero este cálculo no está confirmado por el autor y no debe tomarse como especificación del modelo.
+- VRAM estimada en bf16: aproximadamente 7,3 GB de pesos mas overhead de activaciones y cache KV; en la practica requiere 9-12 GB segun longitud de contexto.
+- VRAM estimada en Q8_0: aproximadamente 3,9 GB de pesos; viable en GPUs de 6-8 GB con contexto moderado.
+- GPU recomendadas: T4 (usada en el entrenamiento), RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 y H100 para mayor throughput.
+- Cabe en GPU consumer: si, con Q8_0 en tarjetas de 8 GB o superiores; en bf16 conviene 12 GB o mas.
+- Opciones de despliegue: llama.cpp y Ollama con el GGUF Q8, transformers con `trust_remote_code=True` para safetensors, y servidores compatibles con la API de endpoints (tag `endpoints_compatible`); vLLM y TGI no estan confirmados en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay datos de rendimiento, contexto ni arquitectura que permitan una comparación rigurosa con alternativas de la misma categoría. La model card menciona la familia Salamandra como posible base, pero no confirma que el modelo derive de ella ni ofrece métricas comparables.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BH-LLM-Basic-1-4B | 3,65 mil millones | 32.768 | Function calling en bosnio, no-thinking | Apache-2.0 | Hugging Face, GGUF y safetensors |
+| bh-llm-basic-1-2b | no disponible | no disponible | Misma familia, menor tamano | Apache-2.0 (presumible por la coleccion) | Hugging Face |
+| bh-llm-basic-1-9b | no disponible | no disponible | Misma familia, mayor tamano | Apache-2.0 (presumible por la coleccion) | Hugging Face |
+| bh-llm-basic-1-32b | no disponible | no disponible | Misma familia, mayor tamano | Apache-2.0 (presumible por la coleccion) | Hugging Face |
+
+La model card no ofrece comparaciones con modelos de otros desarrolladores; los unicos puntos de referencia publicados son los miembros de la propia coleccion BH-LLM-Basic.
 
 ## Limitaciones y advertencias
 
-- El modelo no está entrenado: la model card indica explícitamente "NIJE TRENIRAN" y "Tezine ne postoje", por lo que no se puede descargar ni ejecutar.
-- No hay pesos publicados; cualquier intento de uso con `transformers` fallará al no existir checkpoint.
-- No hay datos de evaluación, por lo que se desconocen sesgos, tasas de alucinación y calidad lingüística.
-- El alcance idiomático declarado es únicamente el bosnio; no se documenta cobertura de serbio, croata ni otros idiomas cercanos.
-- La licencia Apache 2.0 es permisiva y permitiría uso comercial, pero se aplica a un artefacto inexistente en la práctica.
-- El proyecto está en fase de diseño con decisiones abiertas (modelo base "TBD"), lo que implica riesgo de cambios sustanciales o cancelación.
-- No debe citarse como modelo operativo en producción ni en comparativas de rendimiento.
+- No es un modelo de chat general: el formato esperado es XML de etiquetas tool_call y la lengua principal es bosnio ijekavica; usarlo como asistente libre degrada la calidad.
+- La metrica de argument_accuracy de v05 (0.0) es un artefacto del scorer antiguo segun el autor, no un fallo real del modelo; no debe compararse con la de v0.4.
+- Contaminacion parcial del benchmark: los casos 010, 035 y 048 de v0.4 estan influidos por memorizacion; las cifras limpias excluyen esos casos.
+- La puerta de calidad del modo thinking no se repitio en v05; el autor mantiene v0.4-think como referencia de produccion para ese perfil.
+- Riesgo de alusionacion no cuantificado en la informacion disponible; al ser un modelo pequeno y especializado, la generacion de texto libre es limitada.
+- Cobertura linguistica restringida a bosnio e ingles; el rendimiento en castellano u otras lenguas no esta documentado.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base `alphaedge-ai/Qwen3.5-4B-bos-32768` no se redistribuye en este repositorio y debe obtenerse por separado.
+- Para cargas de mayor exigencia el propio autor remite a los miembros de 9B y 32B de la coleccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BH-Language-AI/bh-llm-1-4b
-- No se han encontrado en la búsqueda web papers, blogs, repositorios ni demos adicionales asociados al modelo.
+- Modelo en Hugging Face: https://huggingface.co/BH-Language-AI/bh-llm-1-4b
+- Coleccion BH-LLM-Basic: https://huggingface.co/collections/BH-Language-AI/bh-llm-basic
+- Modelo base: https://huggingface.co/alphaedge-ai/Qwen3.5-4B-bos-32768
+- Modelo base alternativo citado: https://huggingface.co/alphaedge-ai/Qwen3.5-2B-bos-32768
+- Miembro 2B de la coleccion: https://huggingface.co/BH-Language-AI/bh-llm-basic-1-2b
+- Miembro 9B de la coleccion: https://huggingface.co/BH-Language-AI/bh-llm-basic-1-9b
+- Miembro 32B de la coleccion: https://huggingface.co/BH-Language-AI/bh-llm-basic-1-32b
+- Repositorio de recetas de entrenamiento: https://github.com/BH-Language-AI/agentmujo-training
+- Benchmark de GUI grounding (ScreenSpot-Pro 85,71 %): https://doi.org/10.5281/zenodo.24732632
+- Repositorio del benchmark cua: https://github.com/gamai-io/cua
+- Evidencia de acciones firmadas para agentes: https://doi.org/10.5281/zenodo.24732646

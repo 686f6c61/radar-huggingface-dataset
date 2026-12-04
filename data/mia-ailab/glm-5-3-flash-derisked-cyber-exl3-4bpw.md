@@ -2,95 +2,89 @@
 
 ## Resumen
 
-GLM-5.3-Flash-DERISKED-Cyber-EXL3-4bpw es una cuantizacion de 4 bits del checkpoint Blackfrost-AI/GLM-5.3-Flash-Derisked-BF16, un build "de-risked" (con los rechazos y alineamientos de seguridad atenuados) del modelo original Z.AI GLM-5.3-Flash. La publica Mia-AiLab, un laboratorio independiente que aplica el cuantizador exllamav3 1.4.2 con modificaciones locales para comprimir los 87.811 millones de parametros del modelo a un repositorio de 175,7 GB. El resultado es un modelo de arquitectura MoE con 45 capas mas una capa MTP (multi-token prediction), 288 expertos enrutados con top-8 y un experto compartido, disenado para generacion image-text-to-text.
+GLM-5.3-Flash-DERISKED-Cyber-EXL3-4bpw es una cuantizacion de 4 bits en formato EXL3 del modelo GLM-5.3-Flash-Derisked-BF16, publicada por Mia-AiLab. Se trata de una variante de la familia GLM-5.3-Flash de Zhipu AI (GLM), un modelo de mezcla de expertos (MoE) multimodal de tipo image-text-to-text, es decir, capaz de procesar imagenes y texto de forma conjunta. El sufijo "Derisked" indica que el modelo base fue modificado por Blackfrost-AI para reducir comportamientos no deseados, y "Cyber" sugiere un ajuste orientado a tareas de seguridad o ciberseguridad.
 
-El modelo resuelve un problema concreto de despliegue: el checkpoint BF16 original es demasiado grande para infraestructura de consumo o para servidores con VRAM limitada, de modo que esta version 4-bit reduce el peso de los expertos enrutados (capas 3-44 y capa MTP 45) manteniendo en BF16 las capas de atencion, KDA, expertos compartidos, capas densas 0-2, router, norms y el vision tower. La cuantizacion se calibro con un set hibrido en ingles que incluye material de seguridad ofensiva y defensiva, lo que da al modelo una orientacion marcadamente "cyber".
+El modelo cuenta con 87.811.157.118 parametros totales segun los pesos en safetensors, lo que lo situa en la categoria de modelos grandes con activacion dispersa. La cuantizacion a 4 bits con EXL3 reduce el peso del repositorio a 175,7 GB, lo que permite desplegarlo en configuraciones de GPU mas modestas que el BF16 original, aunque sigue requiriendo hardware de gama alta. Es relevante para desarrolladores que necesitan un modelo multimodal de gran capacidad con licencia comercial personalizada y restricciones de acceso.
 
-Es relevante ahora porque es una de las primeras publicaciones publicas de un pack EXL3 sobre un GLM-5.3-Flash de-risked, con un layout de tensores compatible con el stack TensorFold del mismo autor. Sin embargo, el propio autor advierte que la fidelidad, velocidad y memoria de esta cuantizacion aun no se han medido, y que el serving no ha sido validado, por lo que debe tratarse como un artefacto experimental.
+La licencia es "blackfrost-commercial" (etiquetada como "other" en Hugging Face) y el acceso esta restringido: es necesario aceptar condiciones en la plataforma antes de descargar los pesos. Los idiomas declarados son ingles y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Glm5NextForConditionalGeneration (MoE transformer, 45 capas + 1 capa MTP) |
-| Parametros totales | 87.811.157.118 |
-| Parametros activos | no disponible (top-8 de 288 expertos enrutados + 1 compartido) |
+| Arquitectura | Mezcla de expertos (MoE) multimodal, familia GLM-5.3-Flash (glm5_next) |
+| Parametros totales | 87.811.157.118 (87,8 mil millones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 4 bits por peso en expertos enrutados (codebook `mcg`, output scales); BF16 en atencion, KDA, expertos compartidos, capas densas 0-2, router, norms, vision tower, embedding y `lm_head` |
-| Idiomas soportados | en, zh |
-| Licencia | blackfrost-commercial (terminos del modelo base; `LICENSE` Apache 2.0 cubre solo la contribucion de Mia's AI Lab) |
-| Formato de pesos | safetensors (83 shards, indice `total_size` 175.622.979.576) |
+| Tipos de cuantizacion | EXL3 a 4 bits por peso (4bpw); el modelo base esta en BF16 |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | blackfrost-commercial (etiqueta "other" en Hugging Face) |
+| Formato de pesos | safetensors (EXL3 cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE con 45 capas principales mas una capa MTP (multi-token prediction) en la posicion 45. Cada capa MoE contiene 288 expertos enrutados con activacion top-8 y un experto compartido, ademas de capas de atencion y capas KDA (kernelized dot-product attention, segun la nomenclatura del modelo). Las capas 0-2 son densas. El modelo incluye un vision tower, lo que lo habilita para la tarea image-text-to-text, y el embedding y el `lm_head` tienen forma `[154880, 4096]`.
+El modelo sigue la arquitectura de la familia GLM-5.3-Flash, identificada en los tags como "glm5_next" y "mixture-of-experts". Se trata por tanto de un transformer con capas MoE, en el que solo una fraccion de los expertos se activa por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamano. La modalidad es image-text-to-text, lo que implica un codificador visual acoplado al decodificador de lenguaje para tareas de comprension de imagenes y texto combinados.
 
-El entrenamiento original corresponde a Z.AI (GLM-5.3-Flash, licencia MIT) y el proceso de de-risking a Blackfrost-AI, que modifico los `down_proj` de los expertos enrutados, razon por la cual esta cuantizacion no reutiliza los pesos FP8 o BF16 de Z.AI. La innovacion tecnica de esta ficha es la cuantizacion: Mia-AiLab aplica exllamav3 1.4.2 con un modo de balance de expertos (`alpha=0.1, floor=1024, down_sample=4, shared_in=1`) que mezcla los Hessianos por experto con un prior de todos los tokens para evitar que los expertos raramente enrutados se cuantizen con muy pocos tokens. La calibracion es capa por capa, usando las salidas de las capas ya cuantizadas como entrada de la siguiente. La capa MTP 45 se cuantiza con un proxy: toma las entradas MoE de la capa 44 de las filas de calibracion del modelo cuantizado y las pasa por el bloque MoE de la propia capa 45. El error proxy por capa es de 0,0007-0,0020 para gate/up y 0,0011-0,0033 para down, sin fallbacks.
-
-El set de calibracion es un conjunto hibrido en ingles de 523 filas de hasta 4.096 tokens (786.243 tokens en total), con 363 filas de codigo de repositorio, 48 de intercambios de tool-call, 16 de razonamiento matematico, 16 de codigo algoritmico, 16 de chat multi-turno, 15 de texto de referencia en ingles, 17 de seguridad defensiva, 29 de seguridad ofensiva y 3 de flujos de trabajo de codigo. No se dispone de informacion sobre el numero de tokens de entrenamiento original, la composicion del dataset de preentrenamiento ni si hubo RLHF o DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. El modelo base (GLM-5.3-Flash-Derisked-BF16) fue publicado por Blackfrost-AI con un proceso de "derisking" cuyo detalle tecnico no se especifica. La cuantizacion EXL3 a 4 bits es una innovacion de compresion que reduce el peso a aproximadamente un cuarto del BF16, manteniendo presumiblemente una calidad cercana al original, aunque no se aportan metricas de degradacion.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en ingles y chino.
-- Generacion de codigo, incluyendo codigo de repositorio y algoritmico (presente en el set de calibracion).
-- Razonamiento matematico.
-- Capacidades de vision al ser un modelo image-text-to-text con vision tower en BF16.
-- Soporte de tool calling y function calling (el set de calibracion incluye 48 filas de intercambios de tool-call).
-- Razonamiento multi-paso y flujos de trabajo de agentes (3 filas de coding workflows en calibracion).
-- Conversacion multi-turno.
-- Capacidad de prediccion multi-token mediante la capa MTP 45, que puede habilitar decodificacion especulativa.
-- Orientacion a contenido de seguridad ofensiva y defensiva por el set de calibracion y el de-risking.
-- Capacidades multilingues limitadas a en y zh segun la model card.
+- Generacion de texto y conversacion multi-turno en ingles y chino.
+- Procesamiento multimodal image-text-to-text: comprension de imagenes junto con instrucciones textuales.
+- Razonamiento y respuesta a preguntas sobre contenido visual y textual.
+- Capacidades de codigo y matematicas: no confirmadas explicitamente en la informacion disponible, aunque son habituales en la familia GLM.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues limitadas a ingles y chino segun los tags.
+- Orientacion "Cyber" y "Derisked": posible ajuste para tareas de seguridad, aunque no se detalla el alcance.
 
 ## Casos de uso
 
-- Analisis de seguridad ofensiva controlado: el modelo se calibro con 29 filas de material ofensivo y proviene de un build de-risked, por lo que puede emplearse en laboratorios de pentesting y red team para generar hipotesis de ataque, siempre detras de controles independientes, logging y revision de acceso.
-- Deteccion y respuesta defensiva: con 17 filas de seguridad defensiva en calibracion, es adecuado para triaje de alertas, redaccion de reglas de deteccion y analisis de incidentes en un SOC, donde la ventana de contexto y el razonamiento multi-paso ayudan a correlacionar eventos.
-- Asistencia a la ingenieria de codigo: las 363 filas de codigo de repositorio y 16 de codigo algoritmico lo orientan a revision de parches, generacion de tests y explicacion de codigo legacy, con soporte de tool calling para integrarse en pipelines de CI/CD.
-- Agentes de automatizacion con tool calling: los 48 ejemplos de intercambios de tool-call permiten construir agentes que invocan APIs, consultan bases de datos y encadenan pasos, usando la capa MTP para acelerar la generacion.
-- Razonamiento matematico asistido: las 16 filas de math reasoning lo hacen util para resolver problemas paso a paso, verificar derivaciones y generar explicaciones didacticas en entornos educativos o de investigacion.
-- Procesamiento de documentos con imagen y texto: al ser image-text-to-text con vision tower, puede extraer informacion de capturas, diagramas y documentos escaneados combinados con texto, en flujos de digitalizacion y enriquecimiento de datos.
-- Chat multi-turno en ingles y chino: adecuado para asistentes conversacionales bilingues en atencion al cliente o soporte interno, con la salvedad de que la longitud de contexto no esta documentada.
+- Analisis de documentos con imagenes: el modelo puede recibir capturas, diagramas o paginas escaneadas junto con preguntas en texto y devolver descripciones o extracciones, gracias a su pipeline image-text-to-text.
+- Asistencia en ciberseguridad: dado el sufijo "Cyber", puede emplearse para revisar configuraciones, interpretar capturas de paneles o resumir informes tecnicos en ingles o chino, aunque la licencia restringida exige verificar el uso comercial permitido.
+- Atencion al cliente bilingue (ingles/chino): conversaciones multi-turno con contexto textual, adecuado para mercados donde ambos idiomas son relevantes.
+- Generacion de descripciones de imagenes para catalogos: etiquetado y descripcion automatica de productos o contenidos visuales en entornos con GPU de gama alta.
+- Investigacion en multimodalidad: el formato EXL3 a 4 bits permite experimentar con un modelo de 87,8 mil millones de parametros en hardware mas asequible que el BF16, facilitando la reproducibilidad en laboratorios.
+- Despliegue en infraestructura con VRAM limitada: la cuantizacion a 4 bits reduce el peso a 175,7 GB, lo que permite servir el modelo en nodos multi-GPU sin necesidad de BF16 completo.
+- Prototipado de asistentes con imagenes: integracion en aplicaciones que requieren entender capturas de pantalla o figuras y responder en ingles o chino.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que la fidelidad, velocidad y memoria de esta cuantizacion no se han medido y que no se reclaman numeros de benchmark, KL ni de rechazo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 175,7 GB (163,6 GiB) en 4 bits; se necesita al menos esa cantidad de VRAM o de memoria unificada para cargar los pesos, mas overhead de activaciones y KV cache.
-- GPU recomendadas: no disponible en la informacion proporcionada; por el volumen de pesos, se requiere hardware de clase servidor con 192 GB o mas de memoria (varias A100/H100 o configuraciones multi-GPU).
-- Cabe en consumer GPU: no en una sola GPU de consumo; solo seria viable en configuraciones con memoria unificada de gran capacidad o multi-GPU, y el autor no ha validado el serving.
-- Opciones de despliegue: el formato EXL3 requiere el stack TensorFold de GLM-5.3-Flash con codebook `mcg`; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible; no se han medido.
+- VRAM estimada: el repositorio ocupa 175,7 GB en EXL3 a 4 bits; la inferencia requiere al menos esa cantidad de memoria distribuida, mas overhead de activaciones y cache KV.
+- GPU recomendadas: configuraciones multi-GPU con A100 80 GB (3 o mas unidades), H100 80 GB o H200; no cabe en una sola GPU de 80 GB.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 3090; se necesitarian al menos 7-8 unidades para alojar los pesos, lo que no es practico.
+- Opciones de despliegue: el formato EXL3 requiere runners compatibles con ExLlamaV3; no es compatible directamente con llama.cpp, Ollama o vLLM estandar sin conversion. TGI no soporta EXL3 de forma nativa.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Estado |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-5.3-Flash-DERISKED-Cyber-EXL3-4bpw (este) | 87,8 B | no disponible | EXL3 4 bits | blackfrost-commercial | Experimental, serving no validado |
-| Blackfrost-AI/GLM-5.3-Flash-Derisked-BF16 | no disponible | no disponible | BF16 | blackfrost-commercial | Modelo base, sin cuantizar |
-| Mia-AiLab/GLM-5.3-Flash-EXL3-4bpw-TensorFold | no disponible | no disponible | EXL3 4 bits | no disponible | Mismo layout y codebook, sin de-risking |
-| zai-org/GLM-5.3-Flash | no disponible | no disponible | FP8/BF16 | MIT | Modelo original de Z.AI |
+| GLM-5.3-Flash-DERISKED-Cyber-EXL3-4bpw | 87,8 mil millones (MoE) | no disponible | blackfrost-commercial | safetensors EXL3 4 bits | Gated en Hugging Face |
+| GLM-5.3-Flash-Derisked-BF16 (base) | 87,8 mil millones (MoE) | no disponible | blackfrost-commercial | safetensors BF16 | No disponible en la informacion |
+| Alternativas de la familia GLM-5.3-Flash | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento comparativo ni de especificaciones de modelos alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor no ha medido fidelidad, velocidad ni memoria de esta cuantizacion; no hay benchmarks, KL ni tasas de rechazo publicadas.
-- El serving de este checkpoint no ha sido validado; el formato EXL3 con codebook `mcg` exige el stack TensorFold especifico.
-- Es un modelo de-risked: debe asumirse capaz de producir contenido que un modelo de consumo rechazaria. Requiere controles independientes, logging y revision de acceso, y tratar sus salidas como no confiables.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- Idiomas limitados a ingles y chino; no se documenta soporte de castellano.
-- Longitud de contexto no disponible, lo que impide planificar cargas de contexto largo con precision.
-- Licencia blackfrost-commercial: los pesos estan sujetos a los terminos del modelo base de Blackfrost y de Z.AI (MIT); el `LICENSE` Apache 2.0 solo cubre la contribucion de Mia's AI Lab, no los pesos. El uso comercial exige revisar los terminos upstream.
-- La capa MTP 45 se cuantizo con un proxy, no con un forward real, lo que introduce una fuente adicional de error no medida.
-- El set de calibracion es exclusivamente en ingles, lo que puede degradar el rendimiento en chino respecto al BF16 original.
-- Sesgos conocidos: no documentados en la informacion disponible.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face; no es descarga libre.
+- Licencia "blackfrost-commercial": es una licencia personalizada, no estandar; es imprescindible revisar los terminos antes de cualquier uso comercial o redistribucion.
+- Idiomas limitados a ingles y chino; no se garantiza calidad en castellano ni en otros idiomas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de gran tamano, agravado en tareas visuales con imagenes ambiguas.
+- La cuantizacion EXL3 a 4 bits puede introducir degradacion de calidad respecto al BF16; no se aportan metricas de perdida.
+- El proceso "Derisked" y el ajuste "Cyber" no estan documentados en detalle; se desconoce que comportamientos se mitigaron y cuales se potenciaron.
+- Requiere hardware multi-GPU de gama alta; no es viable en estaciones de trabajo con una sola GPU de consumo.
+- Compatibilidad de despliegue limitada a runners EXL3; no funciona con las pilas de inferencia mas comunes sin conversion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Mia-AiLab/GLM-5.3-Flash-DERISKED-Cyber-EXL3-4bpw
-- Modelo base (de-risked): https://huggingface.co/Blackfrost-AI/GLM-5.3-Flash-Derisked-BF16
-- Modelo original Z.AI: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Pack TensorFold del mismo autor: https://huggingface.co/Mia-AiLab/GLM-5.3-Flash-EXL3-4bpw-TensorFold
-- Cuantizador exllamav3: https://github.com/turboderp-org/exllamav3
-- Licencia del modelo base: https://huggingface.co/Blackfrost-AI/GLM-5.3-Flash-Derisked-BF16
+- Modelo base: https://huggingface.co/Blackfrost-AI/GLM-5.3-Flash-Derisked-BF16
+- Repositorio de ExLlamaV3 (formato EXL3): no disponible en la informacion proporcionada
+- Paper o blog de GLM-5.3-Flash: no disponible en la informacion proporcionada

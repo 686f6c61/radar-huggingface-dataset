@@ -2,86 +2,88 @@
 
 ## Resumen
 
-Kora · La Senda · 0.5B es un adaptador LoRA publicado por el usuario senda-of-kora sobre el modelo base Qwen2.5-0.5B-Instruct, afinado especificamente para narrativa interactiva en espanol. El adaptador recibe como entrada un plan estructurado con cinco secciones (Apertura, Lugar, Conflicto, Giro y Rumbo) y genera una escena de entre 110 y 145 palabras acompanada de tres opciones numeradas, un formato pensado para motores de ficcion interactiva y aventuras conversacionales.
+Kora Senda 0.5B LoRA es un adaptador LoRA publicado por senda-of-kora sobre Qwen2.5-0.5B-Instruct, afinado para narrativa interactiva en español. El modelo no es un asistente general: recibe un plan estructurado en cinco bloques (Apertura, Lugar, Conflicto, Giro y Rumbo) y devuelve una escena de 110-145 palabras seguida de dos o tres opciones numeradas que el lector puede elegir para continuar la historia. Está pensado para ejecutarse offline en Android con llama.cpp en cuantización Q4_K_M.
 
-Se trata de un modelo de 494 millones de parametros (0,5B) con arquitectura transformer decoder-only heredada de Qwen2.5, sobre la que se aplica un ajuste fino de bajo rango (LoRA) con rank=8, 16 capas entrenadas, 1200 iteraciones y longitud maxima de secuencia de 512 tokens. El entrenamiento se realizo con 1024 ejemplos sinteticos generados a partir de planes deterministas de Akasha, lo que vincula el modelo a un ecosistema de generacion narrativa procedural concreto.
+El repositorio incluye pesos LoRA y artefactos GGUF derivados, con dos variantes: una sobre Qwen2.5-0.5B-Instruct (379 MB en Q4_K_M, unos 0.55 GB de RAM pico) y otra sobre Qwen2.5-1.5B-Instruct (940 MB, unos 1.1 GB de RAM pico). La model card identifica explícitamente la variante de 1.5B como la de mayor calidad narrativa, mientras que la de 0.5B está orientada a dispositivos de gama baja con 2-3 GB de RAM libre.
 
-Su relevancia es acotada pero clara: demuestra como un modelo pequeno (0,5B) puede especializarse en una tarea de formato muy estricto mediante LoRA y cuantizacion GGUF, permitiendo despliegue en hardware modesto. La licencia Apache 2.0 y la publicacion de pesos en GGUF facilitan su uso en prototipos y entornos de bajo coste. No obstante, el modelo no cuenta con descargas ni likes en el momento de la consulta y no publica benchmarks.
+La relevancia de este modelo es acotada pero clara: demuestra un flujo de destilación de un maestro grande (qwen3.6:35b-a3b) hacia un estudiante pequeño con un dataset sintético validado, y lo empaqueta para inferencia local en móvil. Su utilidad práctica depende de aceptar una tarea muy específica (generación de escenas con opciones) y de asumir las limitaciones de un modelo de 494 millones de parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA |
-| Parametros totales | 494.032.768 (0,5B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (max_seq_length de entrenamiento); contexto nativo del base no disponible en la informacion |
-| Tipos de cuantizacion | GGUF Q4_K_M (publicado); otras cuantizaciones no disponibles |
-| Idiomas soportados | es, en |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (kora-0.5b-Q4_K_M.gguf); adaptador LoRA sobre safetensors del base |
+| Arquitectura | Transformer decoder-only (Qwen2.5), adaptador LoRA sobre la base |
+| Parametros totales | 494.032.768 (variante 0.5B, según safetensors) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el entrenamiento usa max_seq_length = 512) |
+| Tipos de cuantizacion | Q4_K_M (GGUF publicado); otras cuantizaciones no disponibles |
+| Idiomas soportados | Español (es) e inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | LoRA (adaptador), GGUF (llama.cpp), safetensors (base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-0.5B-Instruct, un modelo denso de 494 millones de parametros. Sobre esta base se aplica un adaptador LoRA con rank=8, entrenado en 16 capas, durante 1200 iteraciones y con una longitud maxima de secuencia de 512 tokens. El ajuste es de bajo rango, por lo que el coste computacional de entrenamiento es reducido y el adaptador resultante es ligero.
+El adaptador se aplica sobre Qwen2.5-0.5B-Instruct, un transformer decoder-only de la familia Qwen2.5. El LoRA tiene rango 16, se aplica sobre 16 capas y se entrenó durante 1200 iteraciones con max_seq_length de 512. El dataset de la versión v4 consta de aproximadamente 2200 escenas sintéticas generadas por un maestro qwen3.6:35b-a3b a partir de planes deterministas producidos por el planificador Akasha. La validación fue estricta: recuento de palabras, presencia de 2-3 opciones, comprobaciones anti-bucle y claves temáticas.
 
-Los datos de entrenamiento consisten en 1024 ejemplos sinteticos generados a partir de planes deterministas de Akasha. Cada ejemplo sigue el esquema estructurado Apertura / Lugar / Conflicto / Giro / Rumbo como entrada y produce una escena de 110-145 palabras mas tres opciones numeradas como salida. No se especifica si hubo RLHF, DPO u otras fases de alineamiento adicionales, ni el numero total de tokens de entrenamiento. La innovacion tecnica principal es la especializacion en un formato de salida muy rigido (longitud controlada y estructura de opciones) mediante un adaptador pequeno sobre un modelo base ya instruido.
+La decisión de diseño más relevante es el uso de un único escritor (el maestro) para todo el dataset, con el objetivo de preservar una voz narrativa coherente. No se documentan fases de RLHF ni DPO; el ajuste es supervisado sobre datos sintéticos. Tampoco se especifica el número total de tokens de entrenamiento ni la composición completa del corpus más allá de las escenas sintéticas.
 
 ## Capacidades
 
-- Generacion de narrativa interactiva en espanol a partir de un plan estructurado de cinco campos.
-- Produccion de escenas de longitud controlada (110-145 palabras) con tres opciones numeradas para continuar la historia.
-- Soporte bilingue es/en declarado en la model card, aunque el entrenamiento se orienta a narrativa en espanol.
-- Conversacion multi-turno heredada del modelo base Qwen2.5-0.5B-Instruct.
-- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
-- No se documenta modo thinking, vision ni audio.
-- No se documentan capacidades de codigo o matematicas mas alla de las del modelo base.
+- Generación de prosa narrativa en español a partir de un plan estructurado de cinco bloques.
+- Producción de una escena de 110-145 palabras en una sola línea, con formato controlado.
+- Generación de 2-3 opciones numeradas de continuación para narrativa interactiva.
+- Capacidad conversacional heredada de Qwen2.5-0.5B-Instruct, aunque no es el foco del ajuste.
+- Soporte de español e inglés, con predominio del español en el entrenamiento.
+- Ejecución offline en llama.cpp y compatibilidad con endpoints (tag endpoints_compatible).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio.
+- No se documenta modo de razonamiento extendido ni etiquetas think.
 
 ## Casos de uso
 
-- Motores de ficcion interactiva: el modelo encaja como generador de escenas a partir de planes deterministas, produciendo texto de longitud fija y tres opciones de continuacion, lo que simplifica el parseo en un motor de aventuras conversacionales.
-- Prototipado de videojuegos narrativos: al requerir solo 0,5B de parametros y caber en GGUF Q4_K_M, permite iterar rapidamente en local sin infraestructura GPU dedicada.
-- Generacion de contenido asistida por plan: util para autores que definen la estructura (Apertura, Lugar, Conflicto, Giro, Rumbo) y delegan la redaccion de la escena al modelo.
-- Demostraciones educativas de LoRA: sirve como ejemplo reproducible de ajuste fino de bajo rango sobre un modelo pequeno para una tarea de formato estricto.
-- Despliegue en entornos con recursos limitados: al ejecutarse con llama.cpp en CPU o GPU de gama baja, puede integrarse en aplicaciones de escritorio o moviles.
-- Experimentacion con narrativa bilingue: el soporte declarado es/en permite probar la transferencia del formato de plan entre idiomas, aunque el entrenamiento se centro en espanol.
-- Base para futuros adaptadores: el formato de plan estructurado y la salida con opciones pueden reutilizarse como punto de partida para ajustes sobre modelos mayores.
+- Ficción interactiva en Android: el modelo recibe el plan del planificador Akasha y devuelve escena más opciones; la variante de 0.5B en Q4_K_M ocupa 379 MB y cabe en móviles de gama baja con 2-3 GB de RAM libre.
+- Prototipado de videojuegos narrativos: integración en un bucle de juego donde cada turno del jugador se traduce en un plan y el modelo genera la siguiente escena con opciones, sin dependencia de red.
+- Aplicaciones educativas de escritura creativa: el formato plan-escena-opciones permite mostrar al alumno la relación entre estructura narrativa y texto generado.
+- Demos de destilación maestro-estudiante: sirve como ejemplo reproducible de cómo un maestro grande genera datos sintéticos validados para ajustar un modelo pequeño.
+- Generación de contenido de bajo coste en servidor: con llama.cpp o un servidor compatible con endpoints, se puede desplegar la variante de 1.5B para producir escenas en lote con latencia baja.
+- Pruebas de formato y validación de pipelines: el formato de salida estricto (prosa más opciones numeradas) lo hace útil para testear parsers y validadores de salida en sistemas de narrativa automática.
+- Evaluación de cuantizaciones en dispositivos: comparar Q4_K_M en 0.5B y 1.5B permite medir el compromiso entre calidad narrativa y RAM en hardware real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas de calidad narrativa, perplejidad ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 0,5-1 GB para el GGUF Q4_K_M (modelo de 0,5B); el calculo exacto depende del backend y de la longitud de contexto.
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060); tambien cabe en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en Raspberry Pi y dispositivos moviles via llama.cpp.
-- Opciones de despliegue: llama.cpp (indicado en la model card), Ollama y otros runners compatibles con GGUF; el adaptador LoRA puede cargarse sobre el base con frameworks que soporten PEFT.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada: 0.5B en Q4_K_M ocupa 379 MB y requiere unos 0.55 GB de RAM pico; 1.5B en Q4_K_M ocupa 940 MB y requiere unos 1.1 GB de RAM pico.
+- GPU recomendadas: no se especifican; el objetivo declarado es ejecución en CPU móvil mediante llama.cpp.
+- Cabe en GPU de consumo: sí, ambas variantes caben en cualquier GPU con 2 GB o más de VRAM, aunque el diseño apunta a CPU.
+- Opciones de despliegue: llama.cpp (llama-cli), GGUF compatible con Ollama y otros runners de llama.cpp; tag endpoints_compatible sugiere servidores compatibles con API de endpoints.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kora · La Senda · 0.5B | 494 M | 512 (entrenamiento) | Apache 2.0 | GGUF / LoRA | Especializado en narrativa interactiva con plan estructurado |
-| Qwen2.5-0.5B-Instruct | 494 M | no disponible en la informacion | Apache 2.0 | safetensors | Modelo base generalista; sin especializacion narrativa |
-| Alternativas de 0,5B para narrativa | no disponible | no disponible | no disponible | no disponible | No se dispone de comparables directos en la informacion |
+| Kora Senda 0.5B LoRA | 494 M | No disponible (entrenamiento a 512) | Narrativa interactiva en español | Apache-2.0 | Hugging Face, GGUF |
+| Qwen2.5-0.5B-Instruct | 494 M | 32 768 tokens (según la familia Qwen2.5) | Asistente general | Apache-2.0 | Hugging Face |
+| Kora Senda 1.5B LoRA | No disponible (base Qwen2.5-1.5B) | No disponible (entrenamiento a 512) | Narrativa interactiva en español | Apache-2.0 | Hugging Face, GGUF |
 
-La comparativa se limita al modelo base, ya que no se han identificado en la informacion proporcionada otros adaptadores de narrativa interactiva del mismo tamano y formato.
+La comparación con la base Qwen2.5-0.5B-Instruct es la más directa: Kora añade especialización narrativa y formato controlado, pero pierde generalidad y no documenta el contexto nativo de la base. Frente a la variante 1.5B del mismo proyecto, la 0.5B sacrifica calidad por tamaño.
 
 ## Limitaciones y advertencias
 
-- El modelo se entrena con solo 1024 ejemplos sinteticos, lo que limita la diversidad y puede producir respuestas repetitivas o rigidas fuera del formato de plan esperado.
-- La longitud de contexto de entrenamiento es de 512 tokens; entradas mas largas pueden degradar la calidad o truncarse.
-- Riesgo de alucinacion inherente a un modelo de 0,5B, especialmente en coherencia narrativa a largo plazo y en el mantenimiento de consistencia entre escenas.
-- El soporte bilingue es/en esta declarado, pero el entrenamiento se orienta al espanol; el rendimiento en ingles puede ser inferior.
-- No se documentan evaluaciones de sesgo; al ser un modelo pequeno y con datos sinteticos, los sesgos dependen en gran medida del modelo base Qwen2.5.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-0.5B-Instruct tambien debe cumplir su propia licencia (Apache 2.0), por lo que no se anaden restricciones adicionales conocidas.
-- El repositorio no registra descargas ni likes, y no hay benchmarks publicados; la validacion en produccion requiere pruebas propias.
-- El formato de salida (110-145 palabras y tres opciones) es estricto; el modelo puede desviarse si el plan de entrada no sigue el esquema Apertura / Lugar / Conflicto / Giro / Rumbo.
+- El 0.5B alucina léxico ocasionalmente (la model card cita ejemplos como "latejan" o "instantly"); es un techo de tamaño, no de entrenamiento.
+- Puede introducir palabras en inglés en la variante de 0.5B; la de 1.5B lo reduce, pero no lo elimina.
+- No es un asistente general: está especializado en narrativa y su rendimiento fuera de esa tarea no está documentado.
+- El contexto de entrenamiento es de 512 tokens; no se documenta la ventana efectiva en inferencia, lo que limita planes largos o conversaciones extensas.
+- Riesgo de repetición y bucles mitigado por validación en el dataset, pero no garantizado en producción.
+- Licencia Apache-2.0 heredada de Qwen2.5, lo que permite uso comercial, aunque conviene verificar las condiciones de la base.
+- No se documentan evaluaciones de sesgo, seguridad ni robustez frente a prompts adversarios.
+- La fecha de creación del repositorio (2026-11-18) y la referencia a un maestro qwen3.6:35b-a3b no son verificables con la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/senda-of-kora/kora-senda-0.5b-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Modelo base alternativo: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- llama.cpp: https://github.com/ggerganov/llama.cpp

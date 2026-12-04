@@ -2,83 +2,131 @@
 
 ## Resumen
 
-`eliiii1/Llama-3.1-8B-Instruct__project-oracle_10` es un repositorio alojado en Hugging Face que, por su identificador, corresponde a un derivado o ajuste del modelo Llama 3.1 8B Instruct de Meta, publicado por el usuario `eliiii1` bajo el sufijo `project-oracle_10`. No se trata de un modelo original: el nombre indica que es una variante del checkpoint instructivo de 8 mil millones de parametros de la familia Llama 3.1, presumiblemente sometido a algun proceso de fine-tuning o empaquetado especifico del proyecto denominado "oracle".
+Llama-3.1-8B-Instruct__project-oracle_10 es un ajuste fino del modelo Llama-3.1-8B-Instruct de Meta, publicado por el usuario eliiii1 en Hugging Face. No se trata de un modelo de propósito general, sino de un clasificador de triaje de mensajes de atención al cliente para una tienda online malasia: recibe un mensaje en inglés, malayo o una mezcla de ambos y devuelve exclusivamente un objeto JSON con tres campos (category, urgency y needs_human). El autor lo describe como un proyecto de curso, entrenado con QLoRA en Unsloth Studio y exportado como GGUF Q4_K_M para su uso en Ollama.
 
-La model card publicada es practicamente vacia: unicamente declara la licencia `llama3.1` y no aporta informacion sobre arquitectura, datos de entrenamiento, hiperparametros, capacidades ni evaluaciones. El repositorio registra cero descargas y cero likes en el momento de la consulta, y no tiene pipeline declarado, lo que sugiere un artefacto de uso interno o experimental mas que un modelo pensado para distribucion publica.
+El modelo parte de la arquitectura transformer densa de Llama 3.1 con 8.030.261.312 parámetros totales y una ventana de contexto nativa de 128.000 tokens (aunque el entrenamiento se realizó con 2.048 tokens de contexto). El ajuste fino es muy ligero: 514 ejemplos de entrenamiento, 81 de validación, 3 épocas y unos 3 minutos de entrenamiento en una RTX 4090. El resultado es un adaptador LoRA de rango 16 fusionado y cuantizado a Q4_K_M, con un tamaño de repositorio de 4,9 GB.
 
-Por tanto, esta ficha describe lo que se puede inferir de forma fiable a partir de la familia Llama 3.1 8B Instruct, marcando explicitamente como "no disponible" cualquier dato que dependa del ajuste concreto realizado por el autor y que no aparece documentado en el repositorio.
+Su relevancia es acotada pero ilustrativa: demuestra cómo un modelo de 8B parámetros puede especializarse en una tarea de formato estricto con muy pocos datos y recursos mínimos, alcanzando un 76% en el benchmark del curso (frente al 31% del modelo base sin ajustar) y un 100% de cumplimiento de salida JSON válida. Es un caso práctico de destilación de comportamiento estructurado mediante QLoRA sobre datos pequeños y sintéticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Llama 3.1 8B Instruct); no confirmado en la model card |
-| Parametros totales | 8 mil millones (segun el identificador del modelo); no confirmado en la model card |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la model card; la base Llama 3.1 8B Instruct soporta 128 000 tokens |
-| Tipos de cuantizacion | no disponible (depende de los artefactos publicados en el repositorio) |
-| Idiomas soportados | no disponibles en la model card; la base Llama 3.1 cubre 8 idiomas oficiales (ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes) |
+| Arquitectura | Transformer denso (Llama 3.1), ajuste fino QLoRA sobre Llama-3.1-8B-Instruct |
+| Parametros totales | 8.030.261.312 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 128.000 tokens nativos en Llama 3.1; entrenado con 2.048 tokens |
+| Tipos de cuantizacion | Q4_K_M (GGUF publicado); el base admite el resto de cuantizaciones GGUF habituales |
+| Idiomas soportados | Inglés y malayo (incluye mensajes mixtos) |
 | Licencia | llama3.1 (Llama 3.1 Community License) |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otros) |
+| Formato de pesos | GGUF (llama.cpp); incluye Modelfile para Ollama |
+| Modelo base | unsloth/Llama-3.1-8B-Instruct |
+| Metodo de entrenamiento | QLoRA (rango 16, alpha 16, dropout 0), 4-bit |
+| Epocas / pasos | 3 épocas, 195 pasos |
+| Learning rate | 2e-4 (warmup 3 pasos, decaimiento lineal) |
+| Batch size | 2 |
+| Optimizador | AdamW 8-bit |
+| Hardware de entrenamiento | NVIDIA GeForce RTX 4090 |
+| Tiempo de entrenamiento | Aproximadamente 3 minutos 13 segundos |
+| Tamano del repositorio | 4,9 GB |
+| Descargas | 1.159 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion en la model card sobre la arquitectura efectiva del checkpoint publicado ni sobre el proceso de entrenamiento o ajuste aplicado. El identificador sugiere que parte de Llama 3.1 8B Instruct, un transformer decoder-only con atencion por grupos (GQA), embeddings rotatorios (RoPE) y normalizacion RMSNorm, entrenado por Meta sobre del orden de 15 billones de tokens y posteriormente alineado con SFT, rechazo de respuestas y DPO. Sin embargo, el autor no documenta si el ajuste "project-oracle_10" implica un fine-tuning completo, LoRA, una destilacion o simplemente un reempaquetado del checkpoint original.
+El modelo hereda la arquitectura transformer denso de Llama 3.1 8B, con atención por grupos (GQA) y RoPE, y una ventana de contexto nativa de 128.000 tokens. Sobre esa base, el autor aplicó un ajuste fino QLoRA: el modelo base se cargó en 4 bits y se entrenó un adaptador LoRA de rango 16 y alpha 16, sin dropout, durante 3 épocas y 195 pasos con un learning rate de 2e-4, batch size 2 y optimizador AdamW de 8 bits. El entrenamiento se realizó en Unsloth Studio sobre una RTX 4090 y duró aproximadamente 3 minutos y 13 segundos. Posteriormente, el adaptador se fusionó y se exportó a GGUF Q4_K_M para su despliegue en Ollama y llama.cpp.
 
-Tampoco se detalla si se ha modificado la ventana de contexto, si se han anadido tokens especiales, ni que dataset o metodologia de alineacion se ha empleado. Cualquier afirmacion sobre innovaciones tecnicas (decodificacion especulativa, atencion lineal, modos de razonamiento) seria especulativa y no se incluye.
+Los datos de entrenamiento son deliberadamente escasos: 514 ejemplos de entrenamiento y 81 de validación, en formato JSONL con un mensaje de sistema, un mensaje de usuario y la respuesta JSON del asistente. Los ejemplos provienen de los datos del curso (train_raw.jsonl y data_starter.xlsx) más ejemplos adicionales escritos con asistencia de IA en inglés, malayo y mezcla de ambos, siguiendo las reglas de etiquetado del curso. El autor advierte que las etiquetas generadas por IA no fueron revisadas individualmente a mano. La distribución de etiquetas de categoría es: delivery 106, payment_billing 96, product_fault 84, refund_return 79, general_enquiry 76 y account_access 73; en urgencia: low 129, medium 247, high 138; y en needs_human: true 220, false 294. La pérdida de entrenamiento terminó en 0,0025 y la de evaluación bajó de aproximadamente 0,075 a 0,013, con un pequeño repunte alrededor del paso 90. El propio autor señala que una pérdida de entrenamiento tan baja en un conjunto tan pequeño sugiere sobreajuste, por lo que los resultados en el conjunto de test son la referencia fiable.
+
+La innovación técnica no está en la arquitectura, sino en el enfoque: especializar un modelo de 8B en un formato de salida estricto (JSON con tres campos) con muy pocos datos y un coste computacional mínimo, y empaquetarlo como GGUF Q4_K_M con un Modelfile de Ollama que fija el system prompt y la temperatura 0. El modelo requiere obligatoriamente ese system prompt para funcionar como clasificador; sin él, según el autor, responde como un chatbot normal en lugar de devolver JSON.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, asumiendo que conserva las capacidades del checkpoint Llama 3.1 8B Instruct subyacente.
-- Razonamiento basico y respuesta a instrucciones; el grado de conservacion tras el ajuste "oracle_10" no esta documentado.
-- Generacion de codigo y matematicas a nivel de un modelo de 8B, sin datos de evaluacion publicados para esta variante.
-- Soporte de tool calling y function calling: la base Llama 3.1 8B Instruct lo soporta, pero no se confirma que el ajuste lo preserve.
-- Capacidades multilingues heredadas de la base (8 idiomas oficiales), no verificadas en este checkpoint.
-- No se documenta ningun modo especial (thinking, vision, audio) ni capacidades adicionales anadidas por el autor.
+- Clasificación de mensajes de atención al cliente en una de seis categorías: delivery, refund_return, product_fault, payment_billing, account_access y general_enquiry.
+- Asignación de urgencia en tres niveles: low, medium, high.
+- Determinación booleana de escalado a humano (needs_human: true o false).
+- Salida exclusiva en JSON válido (100% en las pruebas del autor y en el benchmark del curso).
+- Comprensión de inglés, malayo y mensajes mixtos entre ambos idiomas.
+- Manejo de casos difíciles: mensajes en malayo, mensajes con dos problemas simultáneos, tono del cliente y pedidos incluidos dentro del texto.
+- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido; es un clasificador de una sola pasada.
+- No es un modelo conversacional de propósito general en su configuración publicada: sin el system prompt específico, el comportamiento queda fuera del dominio para el que fue ajustado.
 
 ## Casos de uso
 
-- Experimentacion e investigacion: el repositorio puede servir como punto de partida para reproducir o comparar el efecto de un ajuste concreto sobre Llama 3.1 8B Instruct, siempre que se auditen los pesos antes de usarlos.
-- Prototipado de asistentes conversacionales en local: un modelo de 8B en cuantizacion de 4 bits cabe en GPUs de consumo y permite iterar en entornos de desarrollo sin coste de API.
-- Evaluacion comparativa de fine-tunings: util como variante adicional en estudios que midan deriva respecto al checkpoint original en tareas de instruccion.
-- Generacion de codigo en entornos controlados: adecuado para tareas de autocompletado o explicacion de fragmentos, con revision humana obligatoria dada la ausencia de benchmarks.
-- Procesamiento de documentacion tecnica: con la ventana de contexto de la base (hasta 128 000 tokens si se conserva), puede resumir o extraer informacion de documentos largos.
-- Base para ajustes especificos de dominio: al ser un checkpoint de 8B con licencia Llama 3.1, puede servir de punto de partida para fine-tunings posteriores con LoRA o QLoRA en una sola GPU.
+- Triaje automático de tickets de soporte en una tienda online malasia: el modelo recibe el texto del cliente y devuelve la categoría, la urgencia y si requiere intervención humana, lo que permite enrutar cada ticket al equipo adecuado sin revisión manual previa. Es adecuado porque su formato de salida es fijo y validable por máquina.
+- Enrutamiento por urgencia en colas de atención: los tickets marcados como high pueden saltar a un agente senior o a una cola prioritaria, mientras que los low se acumulan para respuesta diferida. La clasificación de urgencia alcanzó el 92% en el benchmark del curso y el 100% en las 30 pruebas propias del autor.
+- Detección de escalado a humano: el campo needs_human permite derivar automáticamente a un operador los casos que el modelo considera que no debe resolver un bot, con un recall del 85% en el benchmark del curso y del 100% en las pruebas propias.
+- Preclasificación en un pipeline de e-commerce: integrar el modelo como primer paso de un flujo que, tras la clasificación, derive a respuestas automáticas para general_enquiry y a gestión especializada para refund_return o product_fault.
+- Procesamiento bilingüe inglés-malayo: útil para tiendas que operan en Malasia y reciben mensajes en ambos idiomas o mezclados, un escenario que el modelo cubre explícitamente en su entrenamiento.
+- Despliegue ligero en local con Ollama: al ser un GGUF Q4_K_M de unos 4,9 GB, puede ejecutarse en una máquina de desarrollo o en un servidor modesto sin GPU dedicada de gran tamaño, lo que facilita prototipos y pruebas de concepto.
+- Etiquetado asistido de datos históricos: usar el modelo para preetiquetar grandes volúmenes de mensajes antiguos y que un humano revise solo los casos de baja confianza, reduciendo el coste de anotación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados por el autor en la model card. El benchmark del curso (leaderboard del profesor, instantánea del 26 de noviembre de 2026) sitúa al modelo en el puesto 3 de 10, con número de modelo 1795679437 y una nota de corte del 75%.
+
+| Medida | Resultado |
+|---|---|
+| Puntuación global (leaderboard del curso) | 76% |
+| Cambio respecto al modelo base sin ajustar | +45 puntos (base sin ajustar: aproximadamente 31%) |
+| Categoría | 93% |
+| Urgencia | 92% |
+| Recall de needs_human | 85% |
+| Solo JSON | 100% |
+| Casos difíciles | 79% |
+
+Pruebas propias del autor sobre 30 casos reservados (15 estándar, 15 difíciles), temperatura 0 y con el system prompt de system_prompt.txt:
+
+| Modelo | Los tres campos correctos | Categoría | Urgencia | Recall de needs_human | Solo JSON |
+|---|---|---|---|---|---|
+| Este modelo | 90% | 90% | 100% | 100% | 100% |
+
+| Subconjunto | Casos | Los tres campos correctos | Categoría |
+|---|---|---|---|
+| Estándar | 15 | 93% | 93% |
+| Difíciles (malayo, dos problemas, tono, pedido dentro del mensaje) | 15 | 87% | 87% |
+
+El autor advierte que sus 30 casos dieron una puntuación superior a la del benchmark del curso (90% frente a 76%) y que, con solo 30 casos, la cifra más baja del leaderboard es la estimación más prudente. No se ejecutó el modelo sin ajustar sobre los 30 casos propios. El análisis de errores identificó 3 fallos de 30, todos en la categoría; por ejemplo, un mensaje sobre la página de pago que se congela al elegir banca online se clasificó como payment_billing cuando se esperaba general_enquiry, probablemente porque la mención a la banca online sesga la predicción.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (asumiendo pesos de 8B en precision completa o cuantizada): aproximadamente 16 GB en FP16/BF16, unos 8-9 GB en cuantizacion de 8 bits y unos 5-6 GB en 4 bits, sin contar el espacio para el contexto KV.
-- GPU recomendadas para servicio en produccion: A100 40/80 GB, H100, L40S o A10G, con margen para lotes y contextos largos.
-- GPU de consumo: cabe en RTX 3090, RTX 4090, RTX 4080 y tarjetas con 12-16 GB o mas en cuantizacion de 4-8 bits; en 8 GB solo con cuantizaciones agresivas y contextos reducidos.
-- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama y transformers con bitsandbytes, siempre que los artefactos del repositorio esten en un formato compatible (no confirmado).
-- Latencia y throughput: no disponibles; dependen del hardware, la cuantizacion y el backend, y no hay mediciones publicadas para esta variante.
+- VRAM estimada para inferencia: el GGUF Q4_K_M de un modelo de 8B ocupa aproximadamente 4,9 GB en disco y requiere del orden de 5 a 6 GB de VRAM o memoria unificada para cargarse en GPU, más overhead de contexto.
+- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM puede ejecutar la cuantización Q4_K_M; una RTX 4090 (24 GB) es holgada y fue la utilizada para el entrenamiento. Para producción con mayor concurrencia, se recomiendan A100 o H100 con cuantizaciones mayores o el modelo en precisión completa.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4090, entre otras). También puede ejecutarse en CPU con llama.cpp, aunque con mayor latencia.
+- Opciones de despliegue: Ollama (soporte directo desde Hugging Face con `ollama run hf.co/...:Q4_K_M` o mediante el Modelfile incluido), llama.cpp, y cualquier runtime compatible con GGUF. Para servir en producción con mayor throughput, vLLM o TGI requerirían una versión en safetensors o convertir el modelo.
+- Latencia y throughput: no disponibles. El autor no publica mediciones de latencia ni de tokens por segundo. El entrenamiento completo tardó unos 3 minutos en una RTX 4090, lo que da una idea del bajo coste computacional del ajuste, pero no del rendimiento en inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+No se dispone de comparativas publicadas frente a otros modelos de triaje en la información proporcionada. La comparación más directa es con su propio modelo base, Llama-3.1-8B-Instruct de Meta:
+
+| Modelo | Parámetros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| eliiii1/Llama-3.1-8B-Instruct__project-oracle_10 | 8B (segun identificador) | no disponible | Llama 3.1 Community License | Hugging Face, 0 descargas | Model card vacia, sin benchmarks |
-| meta-llama/Llama-3.1-8B-Instruct | 8B | 128 000 tokens | Llama 3.1 Community License | Hugging Face, ampliamente usado | Checkpoint oficial con evaluaciones publicadas |
-| Mistral-7B-Instruct-v0.3 | 7,2B | 32 768 tokens | Apache 2.0 | Hugging Face | Alternativa permisiva para uso comercial |
-| Qwen2.5-7B-Instruct | 7,6B | 131 072 tokens | Apache 2.0 (mayoria de variantes) | Hugging Face | Buen rendimiento en codigo y multilingue |
+| Este modelo (project-oracle_10) | 8,03B | 128.000 tokens nativos; entrenado a 2.048 | 76% global en el leaderboard del curso; 100% JSON válido | llama3.1 | GGUF Q4_K_M en Hugging Face, 1.159 descargas |
+| Llama-3.1-8B-Instruct (base, sin ajustar) | 8,03B | 128.000 tokens | Aproximadamente 31% global en el mismo benchmark | llama3.1 | Amplia disponibilidad en múltiples formatos |
+| Alternativas de triaje especializado | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se conocen en la información proporcionada otros modelos comparables de la misma categoría (clasificadores de triaje de atención al cliente ajustados sobre Llama 3.1 8B) con los que establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe datos de entrenamiento, proceso de ajuste, evaluaciones ni limitaciones, lo que impide validar su comportamiento en produccion.
-- Riesgo de deriva respecto al checkpoint original: un fine-tuning no documentado puede degradar capacidades de instruccion, tool calling o multilingueismo sin que sea evidente.
-- Riesgo de alucinacion: inherente a los modelos de 8B y no cuantificado para esta variante.
-- Sesgos: no evaluados; se heredan los del checkpoint Llama 3.1 8B Instruct y se anaden los del dataset de ajuste, desconocido.
-- Licencia Llama 3.1 Community License: permite uso comercial con restricciones (limite de 700 millones de usuarios mensuales, obligacion de atribucion y de nombrar el modelo "Llama" en productos derivados); conviene revisar el texto completo antes de desplegar.
-- Repositorio sin descargas ni validacion comunitaria: no hay evidencia de que los pesos sean correctos, completos o seguros; se recomienda auditar los ficheros antes de cargarlos.
-- Idiomas y contexto no confirmados para esta variante concreta.
+- Dominio muy restringido: el modelo solo está diseñado para triaje de mensajes de una tienda online malasia; fuera de ese contexto su comportamiento no está garantizado.
+- Dependencia crítica del system prompt: sin el prompt de system_prompt.txt y sin temperatura 0, el modelo responde como un chatbot normal en lugar de devolver JSON, según el propio autor.
+- Sobreajuste probable: la pérdida de entrenamiento de 0,0025 con solo 514 ejemplos sugiere un ajuste muy estrecho a los datos; el autor recomienda fiarse de los resultados en test, no de la pérdida.
+- Datos de entrenamiento pequeños y parcialmente sintéticos: 514 ejemplos, muchos escritos con asistencia de IA y con etiquetas no revisadas individualmente a mano, lo que puede introducir ruido y sesgos de etiquetado.
+- Evaluación limitada: el benchmark del curso tiene 10 participantes y las pruebas propias solo 30 casos; las cifras de rendimiento tienen un margen de error amplio y no deben extrapolarse a producción sin validación adicional.
+- El archivo GGUF Q4_K_M publicado no fue probado por separado según el autor; las pruebas se hicieron en Unsloth Studio sobre el modelo ajustado, no sobre la cuantización final.
+- Riesgo de alucinación en la clasificación: el análisis de errores muestra confusiones entre categorías cuando el mensaje menciona términos propios de otra (por ejemplo, banca online en un problema de página de pago), lo que puede provocar enrutamientos incorrectos.
+- Idiomas limitados a inglés, malayo y mezclas; no hay evidencia de soporte para otros idiomas, y el modelo no está entrenado para ellos.
+- Licencia Llama 3.1 Community License: permite uso comercial con condiciones, pero impone restricciones (por ejemplo, obligaciones de atribución y límites para usuarios con más de 700 millones de usuarios mensuales); conviene revisar los términos antes de desplegarlo en producción.
+- Sin soporte de tool calling, agentes, visión ni audio: no es adecuado para tareas que requieran esas capacidades.
+- Sin métricas de latencia ni throughput publicadas, lo que dificulta planificar un despliegue en producción con requisitos de rendimiento estrictos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/eliiii1/Llama-3.1-8B-Instruct__project-oracle_10
-- Modelo base oficial: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Licencia Llama 3.1: https://llama.meta.com/llama3_1/license/
-- No se han encontrado papers, blogs, repositorios ni demos adicionales asociados a este modelo en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/eliiii1/Llama-3.1-8B-Instruct__project-oracle_10
+- Modelo base: https://huggingface.co/unsloth/Llama-3.1-8B-Instruct
+- Llama 3.1 (Meta): https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- Unsloth (herramienta de entrenamiento): https://github.com/unslothai/unsloth
+- Ollama (runtime de despliegue): https://ollama.com
+- llama.cpp (runtime GGUF): https://github.com/ggml-org/llama.cpp

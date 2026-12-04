@@ -2,89 +2,93 @@
 
 ## Resumen
 
-ThoxOS-Kernel-27B es un ajuste fino de parametros completos desarrollado por Thox-ai (THOX.ai) sobre el modelo comunitario JonathanColetti/Qwen3.8-27B-Uncensored. Esta especializado en tareas de kernel y operaciones de sistema: trabajo sobre el kernel de Linux, runbooks de servicios y shell, compilacion y diagnostico de ThoxOS, y operaciones de MeshStack en hosts de THOX. Ademas, actua como modelo profesor para los modelos mas pequenos de la familia ThoxOS-Kernel.
+ThoxOS-Kernel-27B es un ajuste fino de parametros completos publicado por Thox-ai sobre el modelo comunitario JonathanColetti/Qwen3.8-27B-Uncensored. Esta orientado a tareas de kernel Linux, operaciones de sistema, runbooks de shell y servicios, y trabajos de construccion y diagnostico del propio sistema operativo ThoxOS, ademas de operaciones MeshStack sobre hosts de THOX. El modelo tambien actua como profesor para las variantes mas pequenas de la familia ThoxOS-Kernel.
 
-El modelo se distribuye con pesos completos en safetensors y en dos cuantizaciones GGUF (Q8_0 y Q4_K_M), con licencia Apache 2.0 y acceso publico sin gating. La model card declara que el ajuste supero sus puertas de evaluacion bajo el criterio de "final-answer scope" el 1 de noviembre de 2026, mientras que el veredicto de "raw-completion" se publica como retenido (HELD). Esto es relevante para quien lo evalue: el rendimiento declarado depende del criterio de puntuacion adoptado.
+La relevancia del modelo es doble. Por un lado, es un ejemplo de especializacion vertical: en lugar de competir en conocimiento general, se entrena para un dominio concreto de administracion de sistemas y automatizacion de infraestructura. Por otro, su licencia Apache 2.0 y la publicacion de pesos en safetensors y GGUF (Q8_0 y Q4_K_M) lo hacen desplegable tanto en servidores como en hardware de consumo mediante Ollama o llama.cpp.
 
-La relevancia actual del modelo reside en su nicho: es un modelo de 27B orientado a agentes de sistema operativo y administracion de servidores, un dominio donde escasean los ajustes finos publicos y donde el contexto operativo (comandos, runbooks, diagnostico) importa mas que el conocimiento general. Su licencia permisiva y su disponibilidad en Ollama facilitan su despliegue en entornos de laboratorio y produccion interna.
+El autor declara que el ajuste supero sus puertas de evaluacion bajo un criterio de puntuacion de respuesta final (2026-11-01), mientras que el veredicto con puntuacion de completacion cruda quedo en estado HELD. Los pesos se publicaron el 2026-11-01 bajo la ruling D11 de pesos abiertos. No se aportan resultados de benchmarks estandar ni cifras de cualificacion por dispositivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.8; etiqueta `qwen3_5` en Hugging Face), con modulo MTP (`model-mtp.safetensors`) |
-| Parametros totales | 27B (denominacion comercial); el recuento de safetensors reportado en el Hub es de 3.054.832, dato inconsistente con el tamano del repo (100,7 GB) y con los pesos publicados |
-| Parametros activos | no disponible (no se declara arquitectura MoE) |
+| Arquitectura | Transformer denso (base Qwen3.8-27B), con modulo MTP (multi-token prediction) separado en `model-mtp.safetensors` |
+| Parametros totales | 27B (nominal, segun model card); el recuento de safetensors del repositorio indica 3.054.832, dato inconsistente con el tamano de los ficheros |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | safetensors (BF16 presumiblemente, no confirmado), GGUF Q8_0, GGUF Q4_K_M |
+| Tipos de cuantizacion | safetensors (BF16/FP16 sin especificar), GGUF Q8_0, GGUF Q4_K_M |
 | Idiomas soportados | ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (2 shards + MTP), GGUF (Q8_0, Q4_K_M), Modelfile para Ollama |
+| Formato de pesos | safetensors (2 shards + MTP), GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de parametros completos sobre JonathanColetti/Qwen3.8-27B-Uncensored, una build comunitaria de la familia Qwen3.8. La model card no detalla la arquitectura interna mas alla de la etiqueta `qwen3_5` y la presencia de un fichero `model-mtp.safetensors` de 849 MB, que corresponde a un modulo de prediccion multi-token (MTP), tipico en las arquitecturas Qwen recientes para decodificacion especulativa. No se especifica si se trata de un transformer denso o de una variante hibrida.
+El modelo parte de Qwen3.8-27B-Uncensored, un build comunitario de la familia Qwen 3.8, y se ajusta con parametros completos (full-parameter fine-tune) sobre ese checkpoint. El repositorio incluye un fichero adicional `model-mtp.safetensors` (849 MB) que corresponde a un modulo de prediccion multi-token, lo que sugiere soporte de decodificacion especulativa o entrenamiento auxiliar con objetivos MTP. No se detalla en la informacion disponible si el entrenamiento uso RLHF, DPO u otra fase de alineamiento posterior al ajuste supervisado.
 
-No se publican datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT. La model card solo indica el dominio del ajuste (kernel de Linux, runbooks, ThoxOS, MeshStack) y que THOX realizo el fine-tune, el gating y las conversiones a GGUF. El modelo base es una variante "uncensored", lo que implica que el ajuste parte de pesos sin las restricciones de alineamiento del modelo original de Qwen.
+El conjunto de datos de entrenamiento no se describe en la model card: no se indica numero de tokens, composicion del corpus ni mezcla de datos de kernel, shell, runbooks o trazas de diagnostico. Tampoco se documenta la infraestructura de entrenamiento ni el procedimiento de gating mas alla de la mencion a dos criterios de evaluacion (respuesta final y completacion cruda). El autor afirma haber realizado el ajuste, el gating y las conversiones a GGUF, y publica hashes SHA-256 por fichero para verificar la integridad de los pesos.
 
 ## Capacidades
 
 - Generacion de texto y conversacion multi-turno en ingles.
-- Razonamiento tecnico orientado a sistemas operativos: kernel de Linux, servicios, shell y diagnostico.
-- Generacion y explicacion de runbooks y procedimientos operativos.
-- Soporte de operaciones de ThoxOS (compilacion, diagnostico) y de MeshStack en hosts THOX.
-- Capacidad de actuar como modelo profesor para destilacion hacia modelos mas pequenos de la familia ThoxOS-Kernel.
-- Compatibilidad con endpoints estilo OpenAI (`endpoints_compatible` en las etiquetas del Hub).
-- No se declara soporte explicito de tool calling, function calling, vision, audio ni modo "thinking" en la informacion disponible.
+- Razonamiento tecnico orientado a administracion de sistemas Linux: comandos de shell, gestion de servicios, diagnostico de fallos y lectura de trazas.
+- Trabajo con runbooks: interpretacion y generacion de procedimientos operativos para despliegues y mantenimiento.
+- Soporte declarado para tareas de kernel y sistema operativo dentro del ecosistema ThoxOS (construccion, diagnostico, operaciones de host).
+- Operaciones MeshStack sobre hosts THOX, segun la descripcion del autor.
+- Capacidad de actuar como modelo profesor para destilar o guiar variantes menores de la familia ThoxOS-Kernel.
+- Modelo sin censura (uncensored) heredada del checkpoint base, orientado a usos tecnicos sin restricciones de contenido conversacional.
+- Compatibilidad con endpoints estilo OpenAI a traves de llama.cpp (`llama serve`) y con el formato de Ollama.
+- No se documentan capacidades de vision, audio, tool calling explicito ni modo de razonamiento con etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de administracion de sistemas Linux: el modelo puede interpretar salidas de comandos, proponer diagnosticos y generar scripts de remediacion para incidencias en servidores, aprovechando su ajuste especifico en shell y runbooks.
-- Generacion de runbooks operativos: a partir de una descripcion de un servicio o de un incidente, el modelo redacta procedimientos paso a paso con comandos concretos, adecuado para equipos de SRE que necesitan documentacion repetible.
-- Automatizacion de diagnostico en ThoxOS: integrado en pipelines internos, puede analizar logs de compilacion y proponer correcciones, dado que fue ajustado sobre el flujo de build y diagnostico de ThoxOS.
-- Agente de operaciones en MeshStack: el modelo puede asistir en tareas de gestion de hosts THOX, generando comandos y verificaciones dentro de un bucle de agente con supervision humana.
-- Destilacion de modelos mas pequenos: su papel declarado como teacher permite generar datos sinteticos de dominio (preguntas y respuestas sobre kernel y sysadmin) para entrenar variantes ligeras desplegables en el borde.
-- Laboratorio de investigacion en modelos "uncensored": al partir de una build sin alineamiento y con licencia Apache 2.0, sirve para estudiar comportamiento de modelos de dominio sin restricciones de uso comercial.
-- Despliegue local en estaciones de trabajo: con la cuantizacion Q4_K_M (16,5 GB) puede ejecutarse en GPUs de consumo alto o en equipos con suficiente memoria unificada, util para pruebas offline de procedimientos de sistema.
+- Asistente de operaciones Linux: el modelo puede interpretar salidas de `systemctl`, `journalctl`, `dmesg` y `top`, y proponer comandos correctivos concretos, gracias a su ajuste especifico sobre runbooks y diagnostico de servicios.
+- Generacion y revision de scripts de shell en produccion: util para redactar scripts idempotentes de despliegue, comprobar permisos y proponer alternativas seguras antes de ejecutar en hosts reales.
+- Automatizacion de runbooks de incidentes: integrado en un pipeline de alertas, el modelo puede transformar una alerta en una secuencia de pasos verificables, con comprobaciones intermedias y criterios de exito.
+- Soporte interno de infraestructura: atencion a tecnicos que consultan procedimientos de ThoxOS, con conversaciones multi-turno sobre configuracion de hosts y resolucion de incidencias.
+- Construccion y diagnostico de imagenes de sistema: asistencia en la generacion de configuraciones de build, lectura de errores de compilacion y propuestas de parches para el kernel o para el sistema base.
+- Operaciones MeshStack: interpretacion de estados de malla, generacion de comandos de despliegue y verificacion de salud de nodos en flotas gestionadas por THOX.
+- Modelo profesor para destilacion: generacion de datos sinteticos de alta calidad en dominio sysadmin para entrenar las variantes pequenas de la familia ThoxOS-Kernel.
+- Despliegue local en estaciones de trabajo: con la cuantizacion Q4_K_M (16,5 GB) puede ejecutarse en GPUs de consumo con 24 GB de VRAM, lo que permite usarlo en entornos aislados sin conexion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un estado "GATE-PASSED" bajo el criterio de "final-answer scope" (2026-11-01) y un veredicto "HELD" para "raw-completion", pero no se incluyen cifras de MMLU, HumanEval, GSM8K ni de evaluaciones de dominio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un estado GATE-PASSED bajo el criterio de respuesta final y un veredicto HELD bajo el criterio de completacion cruda, pero no incluye cifras de MMLU, HumanEval, GSM8K ni de evaluaciones especificas de sysadmin o kernel.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 55-60 GB en BF16 (pesos safetensors de ~54,7 GB mas overhead), ~30 GB en Q8_0 y ~17-18 GB en Q4_K_M.
-- GPU recomendadas: A100 80 GB o H100 para BF16; A100 40 GB o L40S para Q8_0; RTX 4090 (24 GB) o RTX 3090 para Q4_K_M.
-- Cabe en GPU de consumo: si, en Q4_K_M con 24 GB de VRAM; en Q8_0 requiere GPUs profesionales o configuraciones multi-GPU.
-- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxos-kernel-27b`), llama.cpp / Llama (`llama serve -hf Thox-ai/ThoxOS-Kernel-27B:Q4_K_M`), y servidores compatibles con la API de OpenAI. No se confirma soporte de vLLM o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 54-56 GB en BF16/FP16 para los pesos completos de 27B; unos 30 GB para la cuantizacion Q8_0 (28,6 GB de fichero); unos 18-20 GB para Q4_K_M (16,5 GB de fichero).
+- GPU recomendadas: A100 80 GB o H100 para pesos completos en BF16; A100 40 GB o L40S para Q8_0; RTX 4090, RTX 3090 o RTX A6000 para Q4_K_M.
+- Cabe en GPU de consumo: si, la cuantizacion Q4_K_M entra en GPUs de 24 GB de VRAM (RTX 4090, RTX 3090, RTX 4080 Super con margen ajustado). Q8_0 requiere 32 GB o mas.
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxos-kernel-27b`), llama.cpp (`llama serve -hf Thox-ai/ThoxOS-Kernel-27B:Q4_K_M`), y cualquier runtime compatible con GGUF. Para safetensors, vLLM o TGI son opciones viables aunque no se documentan en la model card.
+- Latencia y throughput: no disponibles. No se aportan mediciones de tokens por segundo ni de latencia por peticion en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxOS-Kernel-27B | 27B | no disponible | Apache 2.0 | Kernel y sysadmin (ingles) | safetensors + GGUF, Ollama |
-| Qwen3.8-27B-Uncensored (base) | 27B | no disponible | no disponible | General, sin alineamiento | Hugging Face |
-| Qwen3 (familia) | 27B aprox. | no disponible | Apache 2.0 (segun variante) | General y codigo | Hugging Face, Ollama |
-| Modelos de dominio sysadmin publicos | variable | no disponible | variable | Sysadmin | no disponible |
+| ThoxOS-Kernel-27B | 27B | no disponible | Apache 2.0 | Sysadmin Linux, kernel, ThoxOS | HF + Ollama |
+| Qwen3.8-27B-Uncensored (base) | 27B | no disponible | no disponible | Generalista sin censura | HF |
+| Qwen2.5-Coder-32B | 32B | 128K (segun familia Qwen2.5) | Apache 2.0 | Codigo y generacion tecnica | HF + Ollama |
+| Codestral-22B | 22B | 32K | Licencia no comercial (MNPL) | Codigo multilenguaje | HF |
 
-La comparacion cuantitativa con alternativas no es posible con la informacion disponible, ya que no se publican benchmarks del modelo ni de su base en esta ficha.
+La comparativa con Qwen2.5-Coder-32B y Codestral-22B es orientativa por tamano y orientacion tecnica; no se dispone de evaluaciones cruzadas entre ThoxOS-Kernel-27B y esos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles de forma declarada; el rendimiento en castellano no esta evaluado.
-- El modelo base es una build "uncensored", por lo que puede producir contenido sin los filtros de seguridad habituales; requiere moderacion externa en produccion.
-- Riesgo de alucinacion en comandos y procedimientos: un comando de shell incorrecto puede causar dano en sistemas reales; se recomienda validacion humana y entornos de prueba.
-- El estado de evaluacion es ambiguo: el criterio "final-answer scope" paso las puertas, pero el veredicto "raw-completion" figura como HELD; el rendimiento real puede diferir del declarado.
-- No se publican datos de contexto maximo, composicion del dataset ni tecnicas de alineamiento, lo que dificulta estimar el comportamiento fuera del dominio.
-- El recuento de parametros del Hub (3.054.832) es inconsistente con el tamano del repo y con la denominacion 27B; conviene verificar los pesos antes de desplegar.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base comunitario puede arrastrar obligaciones adicionales no documentadas en esta ficha.
-- No se declaran resultados de cualificacion de dispositivos ("no device-qualification results are claimed"), por lo que el rendimiento en hardware concreto no esta garantizado.
+- Solo soporta ingles segun la model card; el rendimiento en castellano no esta evaluado y probablemente sea inferior.
+- El autor reconoce un veredicto HELD en el criterio de completacion cruda, lo que indica que la calidad de generacion sin post-procesado no alcanzo las puertas de evaluacion en ese modo.
+- No se documentan datos de entrenamiento, numero de tokens ni composicion del corpus, lo que dificulta evaluar sesgos y cobertura del dominio.
+- Riesgo de alucinacion en comandos de shell y procedimientos de sistema: cualquier salida debe validarse antes de ejecutarse en produccion, especialmente en operaciones destructivas.
+- El caracter uncensored del modelo base puede producir respuestas sin filtros en contextos sensibles; no es adecuado para aplicaciones de cara al publico sin una capa de moderacion.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base comunitario puede arrastrar condiciones adicionales no documentadas en esta ficha.
+- El recuento de parametros reportado por safetensors (3.054.832) es inconsistente con el tamano de los ficheros (100,7 GB) y con la denominacion 27B; conviene verificar la configuracion real antes de planificar el despliegue.
+- No se aportan resultados de cualificacion por dispositivo ni mediciones de latencia, por lo que el dimensionamiento de hardware es estimado a partir del tamano de los ficheros.
+- El modulo MTP requiere gestion especifica en el runtime; no todos los servidores de inferencia lo aprovecharan de forma automatica.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Thox-ai/ThoxOS-Kernel-27B
+- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxOS-Kernel-27B
 - Modelo base: https://huggingface.co/JonathanColetti/Qwen3.8-27B-Uncensored
-- Ollama: `ollama run Thox-ai/thoxos-kernel-27b`
-- Repositorio de pesos GGUF: https://huggingface.co/Thox-ai/ThoxOS-Kernel-27B/tree/main
-- No se han encontrado papers, blogs o demos adicionales en la informacion disponible.
+- Despliegue en Ollama: `ollama run Thox-ai/thoxos-kernel-27b`
+- Descarga GGUF via CLI: `hf download Thox-ai/ThoxOS-Kernel-27B ThoxOS-Kernel-27B.Q4_K_M.gguf --local-dir ./ThoxOS-Kernel-27B`
+- Servidor llama.cpp: `llama serve -hf Thox-ai/ThoxOS-Kernel-27B:Q4_K_M --port 9931`

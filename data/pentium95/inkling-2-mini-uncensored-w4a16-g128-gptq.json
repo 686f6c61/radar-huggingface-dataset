@@ -50,5 +50,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Inkling 2 mini ain't Qwen 3.8 27B : r/LocalLLaMA - Reddit",
+      "url": "https://www.reddit.com/r/LocalLLaMA/comments/1y4va46/inkling_2_mini_aint_qwen_38_27b/",
+      "snippet": "25.11.2026 ... ... ai/news/inkling-2-mini/#limitations · Comment Image. It is a better ... i'm serving Pentium95/Inkling-2-Mini-Uncensored-W4A16-g128-gptq ..."
+    }
+  ]
 }

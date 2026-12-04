@@ -48,5 +48,11 @@
   "renamed_to": "RolBolSystems/RolBol-Code-11B-GGUF",
   "renamed_at": "2026-11-24T05:18:40.409Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Store Finder - Lidl US",
+      "url": "https://www.lidl.com/c/store-finder/s10089075",
+      "snippet": "Store Finder & Opening Hours Search by your Zip Code or City to find your nearest Lidl and start saving!"
+    }
+  ]
 }

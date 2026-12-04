@@ -2,110 +2,97 @@
 
 ## Resumen
 
-Haru-4B-ROCmFPX es una distribucion en formato GGUF del modelo de dialogo hablado full-duplex higurashi-ai/Haru-4B, publicada por el usuario Harsha001. El modelo base, desarrollado por higurashi-ai, es un sistema de speech-to-speech que escucha y habla de forma simultanea: cada 133 ms procesa una trama de audio del usuario y emite una trama de audio y texto propios. Esta version anade cuantizaciones de 8 y 6 bits con escalas por tensor (formato ROCmFPX) y un runtime nativo en C++ (`llama-haru`) integrado en un fork de llama.cpp.
+Haru-4B-ROCmFPX es una distribución en formato GGUF del modelo de diálogo hablado full-duplex higurashi-ai/Haru-4B, publicada por el usuario Harsha001 junto con un runtime nativo en C++ (`llama-haru`) integrado en un fork de llama.cpp denominado ROCmFPX. El modelo escucha y habla simultáneamente: cada 133 ms procesa una trama de audio del interlocutor y genera una trama de audio propia más texto, lo que permite conversaciones solapadas sin turnos estrictos.
 
-La relevancia de esta publicacion es doble. Por un lado, permite ejecutar un modelo conversacional full-duplex fuera de PyTorch, con cuantizaciones que reducen el peso del modelo de lenguaje a 4,37 GB (Q8_0) o 3,48 GB (Q6_0), mas 2,30 GB del modulo de audio en F16. Por otro, documenta de forma inusualmente detallada la fidelidad numerica del runtime frente a la implementacion oficial en float32, con similitudes coseno superiores a 0,999 en la mayoria de componentes.
+La arquitectura combina un backbone de lenguaje Qwen3.5-4B, una cabeza MeanFlow que proyecta el estado oculto a un latente de audio de 64 dimensiones y un códec causal VibeVoice que sintetiza audio a 24 kHz. El repositorio incluye cuantizaciones de 8 y 6 bits con escalas por tensor (ROCmFPX), además de un fichero F16 con los componentes de audio (proyectores, cabeza MeanFlow y códec).
 
-El backbone de lenguaje es un Qwen3.5-4B, aunque el recuento real de parametros en safetensors es de 1.064.254.723, muy por debajo de los 4B que sugiere el nombre. El modelo se distribuye bajo licencia Apache 2.0 y soporta nueve idiomas declarados (ingles, espanol, portugues, aleman, frances, chino, japones, ruso y coreano).
+La relevancia de esta ficha es doble: por un lado, ofrece una vía de ejecución local de un modelo speech-to-speech full-duplex fuera del ecosistema PyTorch; por otro, documenta con detalle la fidelidad numérica de la implementación C++ frente al código oficial. El modelo base está liberado bajo Apache 2.0 y está pensado para investigación, no como asistente fiable de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (backbone Qwen3.5-4B) + cabecera MeanFlow + codec causal VibeVoice; dialogo full-duplex |
-| Parametros totales | 1.064.254.723 (segun safetensors) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0_ROCMFPX (8 bits con escalas por tensor), Q6_0_ROCMFPX (6 bits con escalas por tensor); modulo de audio en F16 |
+| Arquitectura | Backbone transformer Qwen3.5-4B + cabeza MeanFlow + codec causal VibeVoice (audio-to-audio full-duplex) |
+| Parametros totales | 1.064.254.723 (safetensors del repo; el nombre comercial "4B" hace referencia al backbone de lenguaje) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0 ROCmFPX (4,37 GB), Q6_0 ROCmFPX (3,48 GB), audio en F16 (2,30 GB) |
 | Idiomas soportados | en, es, pt, de, fr, zh, ja, ru, ko |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Q8_0_ROCMFPX, Q6_0_ROCMFPX, audio F16) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-Haru-4B es un modelo de dialogo hablado full-duplex construido sobre un backbone de lenguaje Qwen3.5-4B. Sobre ese backbone se anaden dos componentes: una cabecera MeanFlow que transforma el estado oculto del modelo de lenguaje en un latente de audio de 64 dimensiones, y un codec causal VibeVoice que convierte ese latente en audio a 24 kHz. El sistema opera en tramas de 133 ms: recibe una trama de audio de entrada y genera simultaneamente una trama de audio de salida y su texto correspondiente, lo que permite escuchar y hablar al mismo tiempo en lugar de alternar turnos.
+El modelo es un sistema de diálogo hablado full-duplex construido sobre un backbone de lenguaje Qwen3.5-4B. Sobre el estado oculto del transformer se aplica una cabeza MeanFlow que produce un latente de audio de 64 dimensiones por trama; un códec causal VibeVoice convierte ese latente en audio PCM a 24 kHz. El bucle opera a tramas de 133 ms, de modo que entrada y salida de audio avanzan en paralelo y el modelo puede responder mientras sigue escuchando. Los proyectores de audio convierten la señal entrante en embeddings para el backbone.
 
-La publicacion de Harsha001 no entrena el modelo, sino que lo cuantiza y lo empaqueta para un runtime C++ propio (`llama-haru`) dentro del fork ROCmFPX de llama.cpp. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original; esos datos deberian consultarse en la model card de higurashi-ai/Haru-4B. La innovacion tecnica destacable de esta distribucion es el formato de cuantizacion ROCmFPX, que mantiene escalas por tensor y, segun el autor, reduce la divergencia KL frente a BF16 en comparacion con las cuantizaciones estandar de llama.cpp.
+La información disponible no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; esos datos deben consultarse en la model card original de higurashi-ai/Haru-4B. La innovación destacable de esta publicación no es el entrenamiento sino la implementación: el fork ROCmFPX de llama.cpp introduce cuantización de 8 y 6 bits con escalas por tensor y un objetivo `llama-haru` que reproduce el pipeline completo (códec, proyectores, backbone y cabeza MeanFlow) en C++. La model card reporta verificaciones de fidelidad frente a PyTorch en float32: similitud coseno de 1.000000 en codificación y decodificación del códec y en los proyectores, 0.999998 en estados ocultos del LM y 0.999999 en logits de texto, con el mismo token top en 24 de 24 tramas.
 
 ## Capacidades
 
-- Dialogo hablado full-duplex: escucha y genera audio de forma simultanea en tramas de 133 ms, sin esperar a que el usuario termine de hablar.
-- Speech-to-speech con salida de texto alineada: produce audio a 24 kHz y el texto correspondiente en el terminal mientras habla.
-- Clonacion de voz por referencia: imita la voz de un clip de referencia limpio de entre 3 segundos y 3 minutos.
-- Generacion de audio en estereo: el runtime produce `answer.wav` (canal del modelo) y `answer-stereo.wav` (usuario a la izquierda, modelo a la derecha).
-- Soporte multilingue declarado en nueve idiomas: en, es, pt, de, fr, zh, ja, ru, ko.
-- Personalizacion mediante character card: el comportamiento conversacional se define con un system prompt en formato de tarjeta de personaje.
-- Control de muestreo: temperatura 0.7, top-k 25, guidance 1.5 y DRY activado por defecto, con opciones `--speak-first`, `--seed`, `--temp`, `--guidance` y `--tail`.
-- No se declara soporte de tool calling, function calling ni razonamiento multi-paso orientado a agentes.
+- Diálogo hablado full-duplex: escucha y genera audio de forma simultánea a tramas de 133 ms.
+- Speech-to-speech con salida de texto alineada con el audio generado.
+- Clonación e imitación de voz a partir de un clip de referencia de 3 segundos a 3 minutos, con un único hablante.
+- Conversación multi-turno con audio estéreo de salida (usuario en canal izquierdo, modelo en derecho).
+- Soporte multilingüe declarado en nueve idiomas: inglés, español, portugués, alemán, francés, chino, japonés, ruso y coreano.
+- Personalización mediante tarjeta de personaje (system prompt) con el formato empleado en el entrenamiento.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso orientado a agentes.
 
 ## Casos de uso
 
-- Prototipado de asistentes de voz conversacionales: el modelo permite construir un pipeline offline de audio a audio donde el asistente responde mientras el usuario habla, util para validar experiencias de conversacion natural antes de invertir en infraestructura en tiempo real.
-- Investigacion en dialogo full-duplex: al estar empaquetado en C++ con fidelidad numerica documentada frente a PyTorch, sirve como banco de pruebas para estudiar latencia, solapamiento de turnos y coherencia en conversaciones simultaneas.
-- Generacion de voces sinteticas para doblaje o contenido: la clonacion por clip de referencia de 3 segundos a 3 minutos permite producir audio con una voz concreta en los nueve idiomas soportados, siempre que se tengan los derechos de esa voz.
-- Evaluacion de cuantizaciones en modelos de audio: los datos de KLD y similitud coseno publicados permiten comparar Q8_0_ROCMFPX y Q6_0_ROCMFPX frente a alternativas estandar, util para equipos que calibran el equilibrio entre tamano y calidad.
-- Creacion de personajes interactivos con character card: el formato de tarjeta de personaje permite definir personalidad y estilo de respuesta, aplicable a demos de videojuegos o instalaciones interactivas.
-- Integracion en pipelines de investigacion en CPU: al funcionar en CPU (verificado en ARM), aunque por debajo del tiempo real, permite procesar conversaciones por lotes en entornos sin GPU.
-- Analisis de conversaciones grabadas: el modo offline de fichero a fichero facilita procesar pares de WAV y obtener transcripcion y respuesta hablada para estudios de interaccion.
+- Investigación en diálogo full-duplex: permite experimentar con modelos que escuchan y hablan a la vez sin depender de PyTorch, usando el runtime C++ y ficheros WAV de entrada y salida.
+- Evaluación de cuantización en pipelines de audio: los ficheros Q8_0 y Q6_0 con escalas por tensor permiten medir el impacto de la compresión en la calidad del habla generada con métricas reproducibles (KLD, coseno de estados ocultos).
+- Prototipado de asistentes conversacionales con voz sintética: la tarjeta de personaje define el rol y el clip de referencia fija la voz, lo que facilita demos de personajes hablados.
+- Generación de audio conversacional por lotes: el modo offline (fichero de entrada, fichero de salida) encaja en procesos por lotes donde se sintetizan respuestas habladas a partir de preguntas grabadas.
+- Doblaje y locución experimental: la imitación de voz de referencia permite probar variantes de una misma respuesta con distintas voces, siempre con derechos de uso sobre el clip.
+- Benchmarking de runtimes de inferencia: el objetivo `llama-haru` sirve para comparar latencia y fidelidad numérica entre implementaciones C++ y PyTorch en hardware ARM o x86.
+- Investigación multilingüe en habla: los nueve idiomas declarados permiten estudiar comportamiento del modelo en conversaciones cross-lingüe.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor si publica metricas de fidelidad del runtime frente a la implementacion oficial en PyTorch float32 y de las cuantizaciones frente a BF16:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí incluye métricas de fidelidad de la implementación y de cuantización:
 
-| Componente | Metrica | Valor |
-|---|---|---|
-| Codec encode (clip completo y streaming), decode streaming | Similitud coseno vs PyTorch | 1.000000 |
-| Proyectores de audio (embeddings de entrada) | Similitud coseno vs PyTorch | 1.000000 |
-| Estados ocultos del modelo de lenguaje | Similitud coseno vs PyTorch | 0.999998 |
-| Logits de texto | Similitud coseno vs PyTorch | 0.999999 (mismo token top en 24/24 tramas) |
-| Latentes de la cabecera MeanFlow | Similitud coseno vs PyTorch | 1.000000 |
-
-| Modelo de lenguaje | Tamano | KLD en wiki text (40 x 512 tokens) | Coseno de estados ocultos en dialogo |
+| Modelo de lenguaje | Tamano | KLD en wiki text | Coseno de estados ocultos en diálogo |
 |---|---|---|---|
-| Q8_0_ROCMFPX (este repo) | 4,37 GB | 0.0019 | 0.9966 |
-| Q8_0 estandar (no publicado) | 4,48 GB | 0.0031 | 0.9954 |
-| Q6_0_ROCMFPX (este repo) | 3,48 GB | 0.0113 | 0.9915 |
-| Q6_K estandar (no publicado) | 3,46 GB | 0.0153 | 0.9913 |
+| Q8_0_ROCMFPX (este repo) | 4,37 GB | 0,0019 | 0,9966 |
+| Q8_0 estándar (no publicado) | 4,48 GB | 0,0031 | 0,9954 |
+| Q6_0_ROCMFPX (este repo) | 3,48 GB | 0,0113 | 0,9915 |
+| Q6_K estándar (no publicado) | 3,46 GB | 0,0153 | 0,9913 |
 
-El modulo de audio en F16 presenta una similitud coseno de 0.9999997 en la cabecera frente a la version float32.
+Fidelidad frente a PyTorch en float32: códec (codificación, decodificación y streaming) 1.000000; proyectores de audio 1.000000; estados ocultos del LM 0.999998; logits de texto 0.999999 (mismo token top en 24/24 tramas); latentes de la cabeza MeanFlow 1.000000. El fichero de audio en F16 alcanza un coseno de 0.9999997 en la cabeza. En CPU, con builds anteriores al commit `4310e2480`, el fichero Q8_0 caía a 0,966 en las tramas de diálogo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. El peso combinado de un modelo de lenguaje Q8_0 (4,37 GB) mas el modulo de audio F16 (2,30 GB) ronda los 6,7 GB en disco; la VRAM necesaria sera superior por estados de activacion y buffers del codec, pero el autor no publica cifras.
-- GPU recomendadas: no disponible. El autor indica que las backends de GPU no han sido probadas con este runtime.
-- CPU: verificado en CPU ARM. En CPU la inferencia es mas lenta que el tiempo real; el uso en tiempo real requiere una compilacion con GPU.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano de los ficheros, pero no esta confirmado ni probado por el autor.
-- Opciones de despliegue: runtime `llama-haru` del fork ROCmFPX de llama.cpp (compilacion con CMake, target `llama-haru`). No se menciona compatibilidad con vLLM, TGI, Ollama ni llama.cpp estandar.
-- Latencia y throughput: no se publican cifras concretas. Se sabe que la granularidad de procesamiento es de 133 ms por trama y que en CPU no alcanza tiempo real.
-- Requisito de version: en CPU, usar el fork en el commit `4310e2480` o posterior para el fichero ROCmFPX de 8 bits; versiones anteriores redondeaban las activaciones a 8 bits y degradaban la similitud en dialogo a 0.966.
+- VRAM estimada para inferencia: el fichero de lenguaje Q8_0 ocupa 4,37 GB y el de audio F16 2,30 GB; con overhead de runtime, se requiere del orden de 8-10 GB de memoria para el conjunto Q8_0 y algo menos para Q6_0 (3,48 GB + 2,30 GB).
+- GPU recomendadas: no hay validación publicada de backends GPU con este runtime; por tamaño, encaja en RTX 4090, RTX 3090, A100 y H100, pero la model card indica que los backends GPU no se han probado.
+- Consumer GPU: sí por tamaño (una GPU de 12-16 GB debería alojar el conjunto Q8_0), aunque sin validación oficial.
+- Opciones de despliegue: exclusivamente el fork ROCmFPX de llama.cpp con el objetivo `llama-haru`; no se documenta compatibilidad con vLLM, Ollama, TGI ni llama.cpp estándar.
+- Latencia y throughput: en CPU (ARM) el modelo es más lento que tiempo real; el uso en tiempo real requiere compilación con backend GPU, no probada en esta release. El runtime es offline (fichero a fichero), sin modo de micrófono en vivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Haru-4B-ROCmFPX (esta ficha) | 1.064.254.723 | no disponible | GGUF (Q8_0/Q6_0 ROCmFPX + audio F16) | Apache 2.0 | Full-duplex speech-to-speech, runtime C++ propio, sin benchmark estandar publicado |
-| higurashi-ai/Haru-4B | no disponible | no disponible | PyTorch (original) | Apache 2.0 | Modelo base oficial; referencia de fidelidad para esta distribucion |
-| Q8_0 estandar de llama.cpp (mismo modelo) | 1.064.254.723 | no disponible | GGUF | Apache 2.0 | No publicado por el autor; KLD 0.0031 y coseno 0.9954 en dialogo |
-| Q6_K estandar de llama.cpp (mismo modelo) | 1.064.254.723 | no disponible | GGUF | Apache 2.0 | No publicado por el autor; KLD 0.0153 y coseno 0.9913 en dialogo |
+No se dispone de datos de benchmarks ni de especificaciones completas de alternativas en la información proporcionada, por lo que la comparación cuantitativa no está disponible. A modo orientativo, el modelo base higurashi-ai/Haru-4B es la referencia directa (mismos pesos, licencia Apache 2.0, ejecución en PyTorch); esta distribución añade cuantizaciones GGUF y un runtime C++. Otras alternativas de la categoría speech-to-speech full-duplex no se han evaluado con datos verificables en esta ficha.
 
-No se dispone de informacion sobre otros modelos full-duplex comparables en la documentacion proporcionada.
+| Modelo | Parametros | Contexto | Formato | Licencia |
+|---|---|---|---|---|
+| Haru-4B-ROCmFPX | 1.064 M (safetensors) | No disponible | GGUF | Apache 2.0 |
+| higurashi-ai/Haru-4B | No disponible | No disponible | safetensors | Apache 2.0 |
+| Otras alternativas full-duplex | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo base es un modelo preentrenado publicado para investigacion: mantiene conversaciones naturales pero no es una fuente fiable de hechos y no sigue instrucciones como un asistente alineado.
-- Riesgo de alucinacion alto en contenido factual, segun advierte el propio autor.
-- El runtime es exclusivamente offline (fichero de entrada, fichero de salida); no incluye modo de microfono en vivo en esta version.
-- En CPU la inferencia es mas lenta que el tiempo real; el uso interactivo requiere compilacion con GPU, y las backends de GPU no han sido probadas por el autor.
-- El fichero Q8_0_ROCMFPX requiere el fork ROCmFPX en el commit `4310e2480` o posterior; versiones anteriores degradan la calidad en dialogo.
-- La clonacion de voz exige disponer de derechos sobre la voz de referencia; el uso indebido puede vulnerar derechos de imagen o de autor.
-- No se declara soporte de tool calling, function calling ni razonamiento multi-paso, lo que limita su uso en pipelines de agentes.
-- No se publican datos sobre sesgos, composicion del dataset de entrenamiento ni evaluaciones de seguridad.
-- La licencia Apache 2.0 permite uso comercial, pero las limitaciones de fiabilidad del modelo base desaconsejan su uso en produccion sin evaluacion adicional.
-- El recuento real de parametros (1.064.254.723) no coincide con la denominacion "4B" del nombre del modelo; conviene verificar la configuracion exacta antes de dimensionar infraestructura.
+- El modelo base es un modelo preentrenado liberado para investigación: mantiene una conversación natural, pero no es una fuente fiable de hechos y no sigue instrucciones como un asistente al uso.
+- Riesgo de alucinación alto en contenido factual, coherente con su naturaleza de modelo preentrenado sin alineamiento de asistente.
+- El runtime solo se ha verificado en CPU (ARM); en CPU es más lento que tiempo real y los backends GPU no se han probado.
+- El modo de ejecución es offline (fichero de entrada, fichero de salida); no hay modo de micrófono en vivo en esta release.
+- La clonación de voz exige usar únicamente voces sobre las que se tenga derecho de uso; el modelo imita el clip de referencia.
+- El clip de referencia debe ser de un solo hablante, entre 3 segundos y 3 minutos, y con habla limpia.
+- Para el fichero Q8_0 ROCMFPX en CPU se requiere el fork en el commit `4310e2480` o posterior; builds anteriores degradan la fidelidad en tramas de diálogo a 0,966.
+- No se documentan sesgos específicos por idioma ni evaluaciones de seguridad; la licencia Apache 2.0 permite uso comercial, pero la idoneidad para producción no está avalada por el autor del modelo base.
+- La longitud de contexto no está publicada, lo que impide planificar conversaciones de larga duración con garantías.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Harsha001/Haru-4B-ROCmFPX
 - Modelo base: https://huggingface.co/higurashi-ai/Haru-4B
-- Codigo oficial de Haru: https://github.com/higurashi-ai/Haru
 - Fork ROCmFPX de llama.cpp: https://github.com/HarshaVardhan3002/ROCmFPX
+- Código oficial de Haru: https://github.com/higurashi-ai/Haru

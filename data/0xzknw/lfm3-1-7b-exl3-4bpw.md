@@ -2,86 +2,93 @@
 
 ## Resumen
 
-LFM3-1.7B-EXL3-4bpw es una cuantizacion en formato EXL3 a 4 bits por peso (4bpw) del modelo LiquidAI/LFM3-1.7B, desarrollado originalmente por Liquid AI. El checkpoint ha sido convertido, evaluado y empaquetado por el usuario 0xzknw, y esta pensado para su uso con runtimes que soporten LFM3 y el formato EXL3 MCG, en particular MLXL3, una implementacion basada en ExLlamaV3. No se trata de pesos BF16 convencionales, sino de un checkpoint EXL3 que requiere un runtime especifico.
+LFM3-1.7B-EXL3-4bpw es una cuantizacion de 4 bits por peso (4bpw) en formato EXL3 del modelo LiquidAI/LFM3-1.7B, publicada por el usuario 0xzknw. No se trata de un modelo nuevo entrenado desde cero, sino de un checkpoint cuantizado que conserva la arquitectura y los pesos del modelo original de Liquid AI, empaquetados para su uso con runtimes compatibles con EXL3 MCG (Mixed Cache Granularity), como ExLlamaV3 o MLXL3. El objetivo es reducir el espacio en disco y la memoria necesaria para la inferencia manteniendo una fidelidad razonable respecto al modelo de referencia en FP32.
 
-El modelo base pertenece a la familia LFM3 de Liquid AI, orientada a generacion de texto y conversacion. El repositorio contiene unicamente la variante de 4bpw, que anteriormente se publicaba dentro de un repositorio multi-variante ya retirado; los ficheros se han copiado sin modificar su contenido. El objetivo de esta publicacion es ofrecer una version comprimida del modelo que reduzca los requisitos de memoria manteniendo una fidelidad razonable respecto al modelo de referencia.
+El modelo base LFM3-1.7B pertenece a la familia LFM3 de Liquid AI, aunque la informacion disponible en esta ficha no detalla su arquitectura interna (transformer, MoE o hibrida). El repositorio ocupa 1,8 GB y los pesos en safetensors suman 892.520.192 parametros, un dato que no coincide con el "1.7B" del nombre del modelo base y que conviene tratar con cautela. La licencia aplicable es la LFM Open License v1.0, heredada del modelo original.
 
-La relevancia de esta ficha radica en que documenta una cuantizacion concreta con sus limites explicitos: el autor solo aporta una comprobacion de fidelidad limitada (KL de 0,033835 nats/token sobre un pasaje bilingue de 499 tokens) y advierte que las afirmaciones de benchmarks del modelo upstream no validan la cuantizacion. La licencia aplicable es la LFM Open License v1.0, que impone condiciones de uso.
+La relevancia de esta publicacion es practica: permite ejecutar un modelo conversacional de la familia LFM3 en hardware con recursos limitados, incluidos equipos Apple Silicon a traves de MLXL3, con una ventana de contexto y capacidades que dependen enteramente del modelo base. La model card incluye una unica comprobacion de fidelidad (KL medio de 0,033835 nats/token sobre un pasaje bilingue de 499 tokens) que no constituye una evaluacion general de calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LFM3 de Liquid AI; el checkpoint es EXL3) |
-| Parametros totales | 892.520.192 (segun safetensors del repo); el modelo base se denomina LFM3-1.7B |
+| Arquitectura | no disponible (modelo base LFM3 de Liquid AI; la model card no la detalla) |
+| Parametros totales | 892.520.192 (segun safetensors); el nombre del modelo base indica 1.7B |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 a 4 bits por peso (4bpw) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | EXL3 a 4 bits por peso (4bpw), MCG |
+| Idiomas soportados | no disponible (la model card menciona un pasaje bilingue en la validacion, sin especificar idiomas) |
 | Licencia | LFM Open License v1.0 (license: other) |
-| Formato de pesos | safetensors (checkpoint EXL3, no BF16) |
+| Formato de pesos | safetensors (checkpoint EXL3, no BF16 convencional) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base LFM3-1.7B en la documentacion proporcionada. El checkpoint aqui descrito es una conversion a formato EXL3 realizada con las herramientas de ExLlamaV3, que produce pesos cuantizados a 4 bits por peso en lugar de los pesos BF16 originales. El repositorio incluye el modelo EXL3, la configuracion y el tokenizer en la raiz, y requiere un runtime compatible con LFM3 y EXL3 MCG, como MLXL3.
+No se dispone de informacion sobre la arquitectura del modelo base LFM3-1.7B en la documentacion proporcionada: no se especifica si es un transformer denso, un modelo MoE o una arquitectura hibrida, ni se detallan los datos de entrenamiento, el numero de tokens, la composicion del dataset o el uso de RLHF/DPO. Esta ficha cuantizada no aporta esos datos y remite a la model card archivada del modelo fuente, que no se incluye en la informacion disponible.
 
-El autor conserva en el repositorio la model card original archivada, informes de validacion y un manifiesto de origen que documentan la receta de conversion, la metodologia y los resultados en bruto. La unica metrica de fidelidad publicada es la divergencia KL media muestreada frente a la referencia FP32: 0,033835 nats/token sobre un pasaje bilingue de 499 tokens. El propio autor califica esta comprobacion como limitada y no como un benchmark general de calidad. No se detallan en la informacion disponible los datos de entrenamiento, el numero de tokens ni si hubo RLHF o DPO.
+Respecto al proceso de cuantizacion, el checkpoint se genero con las herramientas de ExLlamaV3 para el formato EXL3 con MCG (Mixed Cache Granularity). La unica metrica de fidelidad publicada es el KL medio muestreado frente a la referencia FP32: 0,033835 nats/token sobre un pasaje bilingue de 499 tokens. El autor advierte explicitamente que se trata de una comprobacion limitada y no de un benchmark de calidad general. Los ficheros originales se copiaron sin modificaciones desde el repositorio multi-variante retirado `0xzknw/LFM3-1.7B-EXL3`, en la ruta `4bpw/`.
 
 ## Capacidades
 
-- Generacion de texto y conversacion, segun el pipeline declarado (text-generation, conversational).
-- Capacidades multilingues: no confirmadas en la informacion disponible; la unica referencia es un pasaje de evaluacion bilingue.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Generacion de texto y conversacion: el pipeline declarado es text-generation y el modelo esta etiquetado como conversational.
+- Razonamiento y codigo: no disponible; la informacion proporcionada no detalla capacidades especificas del modelo base.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la documentacion del checkpoint; la aplicacion MLXL3 menciona un modo agente, pero es una funcionalidad del runtime, no una capacidad verificada del modelo.
+- Capacidades multilingues: no disponible; solo se menciona un pasaje bilingue usado en la validacion.
 - Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Ejecucion mediante runtimes EXL3 (MLXL3 / ExLlamaV3), no mediante cargadores estandar de transformers.
 
 ## Casos de uso
 
-- Despliegue en entornos con memoria limitada: al estar cuantizado a 4bpw, el checkpoint reduce el espacio ocupado frente a los pesos BF16 del modelo base, lo que permite ejecutarlo en hardware mas modesto siempre que el runtime soporte EXL3.
-- Prototipado de aplicaciones conversacionales: el pipeline declarado es text-generation y conversational, por lo que puede emplearse para construir asistentes de chat en fase de prueba con un runtime compatible.
-- Experimentacion con cuantizacion: util para investigadores que quieran comparar el comportamiento del modelo base frente a su version EXL3 4bpw y analizar el impacto de la compresion en la calidad de salida.
-- Evaluacion de fidelidad de cuantizaciones: el repositorio incluye informes de validacion y un manifiesto de origen que sirven como referencia metodologica para reproducir analisis de KL y otras metricas.
-- Integracion en pipelines de generacion de texto con ExLlamaV3: adecuado para flujos que ya utilicen esta familia de runtimes y necesiten un modelo pequeno cuantizado.
-- Investigacion sobre licencias abiertas: permite estudiar las condiciones de la LFM Open License v1.0 en un caso real de redistribucion de pesos cuantizados.
+- Prototipado local en Apple Silicon: cargar el checkpoint con MLXL3 en un Mac para probar el modelo base LFM3 en tareas conversacionales sin depender de la nube, aprovechando el soporte nativo de EXL3 y Metal del runtime.
+- Servidor compatible con OpenAI en local: desplegar el modelo mediante el servidor OpenAI-compatible de MLXL3 para integrarlo en aplicaciones existentes que ya consumen la API de chat completions, con fines de desarrollo y pruebas.
+- Evaluacion de cuantizaciones: usar este checkpoint como referencia practica para medir el impacto de la cuantizacion 4bpw EXL3 frente al modelo en BF16 o FP32 en tareas propias, mas alla del KL publicado.
+- Chat de asistencia en entornos con recursos limitados: ejecutar un asistente conversacional en maquinas sin GPU dedicada, donde un modelo de menor huella (1,8 GB de repositorio) es preferible a alternativas de mayor tamano.
+- Experimentacion con el ecosistema ExLlamaV3: validar pipelines de inferencia basados en EXL3 MCG y comparar latencias y calidad frente a otros formatos de cuantizacion.
+- Educacion y demos: mostrar el funcionamiento de un modelo conversacional cuantizado en talleres o articulos tecnicos, dado el reducido tamano del checkpoint y su instalacion sencilla via `hf download`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento es la divergencia KL media de 0,033835 nats/token frente a la referencia FP32 sobre un pasaje bilingue de 499 tokens, que el autor presenta como una comprobacion de fidelidad limitada y no como un benchmark de calidad general.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la fidelidad de cuantizacion:
+
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| KL medio vs. referencia FP32 | 0,033835 nats/token | Pasaje bilingue de 499 tokens, muestreado |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 1,8 GB, por lo que el checkpoint a 4bpw deberia caber holgadamente en GPUs de consumo con 4 GB o mas de VRAM; no se dispone de una estimacion oficial del autor.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: previsiblemente si, dado el tamano del checkpoint, aunque no se confirma oficialmente.
-- Opciones de despliegue: MLXL3 (runtime recomendado por el autor) y ExLlamaV3; no se garantiza compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial; el repositorio ocupa 1,8 GB y los pesos son de 4 bits, por lo que la huella en memoria deberia ser del orden de pocos GB, pero no se confirma en la documentacion.
+- GPU recomendadas: no disponible. El autor orienta el uso principal a Apple Silicon mediante MLXL3 (Metal), y a runtimes compatibles con EXL3 como ExLlamaV3 en GPU.
+- Compatibilidad con GPU de consumo: no confirmada; el tamano reducido sugiere que podria caber en GPUs de consumo, pero no hay datos oficiales.
+- Opciones de despliegue: MLXL3 (Apple Silicon, con servidor OpenAI-compatible), ExLlamaV3 u otro runtime que soporte LFM3 y EXL3 MCG. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| LFM3-1.7B-EXL3-4bpw (este) | 892.520.192 (safetensors) | no disponible | EXL3 4bpw | LFM Open License v1.0 | Hugging Face |
-| LiquidAI/LFM3-1.7B (base) | no disponible (denominado 1.7B) | no disponible | BF16 (original) | LFM Open License v1.0 | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LFM3-1.7B-EXL3-4bpw (este) | 892.520.192 (safetensors) | no disponible | EXL3 4bpw | LFM Open License v1.0 | Cuantizacion de LiquidAI/LFM3-1.7B |
+| LiquidAI/LFM3-1.7B | 1.7B (segun nombre) | no disponible | BF16 (presumiblemente) | LFM Open License v1.0 | Modelo base original |
+| Otras cuantizaciones de LFM3-1.7B | no disponible | no disponible | no disponible | LFM Open License v1.0 | No se detallan en la informacion |
 
-No se dispone de informacion sobre otros modelos comparables de la misma familia o tamano en la documentacion proporcionada.
+No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con modelos alternativos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El checkpoint es EXL3, no pesos BF16: no puede cargarse con cargadores estandar de transformers; requiere un runtime compatible con LFM3 y EXL3 MCG (por ejemplo, MLXL3).
-- La unica comprobacion de fidelidad publicada (KL de 0,033835 nats/token) se realizo sobre un pasaje de 499 tokens y el propio autor la califica como limitada; no constituye una validacion general de calidad.
-- Las afirmaciones de benchmarks del modelo upstream no validan esta cuantizacion, segun advierte el autor.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni limitaciones de contexto o idioma.
-- La licencia LFM Open License v1.0 impone condiciones de uso; debe revisarse el fichero LICENSE y el aviso de modificacion (NOTICE) antes de cualquier uso comercial.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay evidencia de uso en produccion ni validacion comunitaria.
-- La model card archivada describe el antiguo repositorio multi-variante, por lo que sus enlaces relativos historicos pueden no resolverse.
+- El checkpoint es una cuantizacion 4bpw: puede presentar degradacion respecto al modelo base, aunque la unica metrica publicada (KL de 0,033835 nats/token) es una comprobacion limitada sobre 499 tokens y no un benchmark general.
+- El fichero `.safetensors` es un checkpoint EXL3, no pesos BF16 convencionales; no funcionara en runtimes que no soporten LFM3 y EXL3 MCG.
+- Los parametros reportados por safetensors (892.520.192) no coinciden con el "1.7B" del nombre del modelo base; conviene verificar el modelo fuente antes de asumir el tamano real.
+- No hay informacion sobre sesgos, riesgo de alucinacion, limitaciones de contexto o cobertura idiomatica en la documentacion proporcionada.
+- La licencia LFM Open License v1.0 impone condiciones para uso comercial; es necesario revisar el fichero LICENSE y el NOTICE de modificacion antes de desplegar en produccion.
+- La model card archivada describe el repositorio multi-variante retirado, por lo que sus enlaces relativos pueden no resolver; las afirmaciones de benchmarks del modelo base no validan esta cuantizacion.
+- El modelo base es de Liquid AI y la cuantizacion de un tercero (0xzknw); no hay garantias de soporte o mantenimiento por parte del autor original.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/0xzknw/LFM3-1.7B-EXL3-4bpw
+- Modelo en Hugging Face: https://huggingface.co/0xzknw/LFM3-1.7B-EXL3-4bpw
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Runtime MLXL3: https://github.com/0xZKnw/mlxl3
+- Aplicacion MLXL3: https://github.com/0xZKnw/mlxl3
 - ExLlamaV3: https://github.com/turboderp-org/exllamav3
-- Perfil del autor: https://huggingface.co/0xzknw
 - Liquid AI en Hugging Face: https://huggingface.co/LiquidAI
+- Model card archivada: SOURCE_MODEL_CARD.md (en el repositorio)
+- Documentacion de la variante: UPSTREAM_MODEL_CARD.md (en el repositorio)
+- Informes de validacion: source-evidence/validation/ (en el repositorio)
+- Manifiesto de origen: source-evidence/manifest.json (en el repositorio)

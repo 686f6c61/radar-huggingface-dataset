@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "sql server - What is MSSQL exception code for \"SHUTDOWN is in …",
-      "url": "https://stackoverflow.com/questions/27400749/what-is-mssql-exception-code-for-shutdown-is-in-progress-login-failed-for-user",
-      "snippet": "Dec 10, 2014 · What is MSSQL exception code for \"SHUTDOWN is in progress. Login failed for user ''XXXX''. Only administrators …Read more"
-    },
-    {
-      "title": ".net - Error \"Could not find xxxx.Program specified for main method ...",
-      "url": "https://stackoverflow.com/questions/25555731/error-could-not-find-xxxx-program-specified-for-main-method-creating-windows-s",
-      "snippet": "Aug 29, 2014 · I get this error \"Could not find BrainiacV2.Program\" specified for Main Method I did everything the tutorial told me to. I …"
-    },
-    {
-      "title": "Sexuality | XNXX Adult Forum",
-      "url": "https://forum.xnxx.com/forums/sexuality.7/",
-      "snippet": "1 day ago · This forum is to discuss sex seriously. Ask for tips and advice here."
-    },
-    {
-      "title": "Personals | XNXX Adult Forum",
-      "url": "https://forum.xnxx.com/forums/personals.5/",
-      "snippet": "1 day ago · Big Changes Are Coming to the Forum! We’ve got some exciting news to share — the forum is moving to a brand-new …"
-    },
-    {
-      "title": "如何用语言学分析句型“XXXX偶遇YYYY，ZZZZ强如怪物，拼尽全力也 …",
-      "url": "https://www.zhihu.com/question/6137044421",
-      "snippet": "Dec 6, 2024 · 你不了解怎么分析呢 这个是某个魂系up某期视频的标题，而且我记得一开始结尾是“拼尽全力战胜他” 正确翻译： 我 …"
-    }
-  ]
+  "sources": []
 }

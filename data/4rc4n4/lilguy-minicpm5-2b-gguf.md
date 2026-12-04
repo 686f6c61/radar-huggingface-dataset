@@ -2,117 +2,104 @@
 
 ## Resumen
 
-lilguy-minicpm5-2b-GGUF es un ajuste fino mediante LoRA del modelo openbmb/MiniCPM5-2B, desarrollado por el usuario 4rc4n4 y publicado en Hugging Face bajo licencia Apache-2.0. No se trata de un modelo conversacional de propósito general, sino de un modelo especializado que emite una única acción por turno siguiendo el protocolo de línea propietario de lilguy, una herramienta local de asistencia para tareas de ficheros en Linux. El modelo base tiene 2.516.756.480 parámetros y el ajuste se distribuye exclusivamente en formato GGUF cuantizado Q8_0 para su uso con llama.cpp.
+lilguy-minicpm5-2b-GGUF es la parte "modelo" de lilguy, un asistente local de tamano reducido orientado a tareas cotidianas sobre ficheros en Linux. Lo desarrolla el usuario 4rc4n4 como un fine-tune LoRA de openbmb/MiniCPM5-2B, fusionado y exportado como un unico fichero Q8_0 GGUF para llama.cpp. El modelo tiene 2.516.756.480 parametros y se distribuye bajo licencia Apache 2.0.
 
-La relevancia del modelo reside en su enfoque: en lugar de competir en capacidades generales, se optimiza para una tarea concreta dentro de un sandbox Linux con aprobación humana de cada cambio. El autor reporta una puntuación de 83/100 en su suite held-out v2, con una mejora específica en la edición de líneas duplicadas en distintos bloques de un fichero. El modelo no está pensado para uso directo ni para chat: fuera de lilguy, el autor advierte que resulta poco útil.
+No es un modelo conversacional generalista. Ha sido entrenado para emitir una unica accion por turno siguiendo el protocolo de linea propio de lilguy (`run`, `tool fs.read`, `tool fs.rename`, ..., `done`). El orquestador lilguy aporta las herramientas, el sandbox Linux (bubblewrap y Landlock) y las observaciones; el modelo solo decide el siguiente paso. Usado directamente como chat resulta poco util.
 
-El contexto operativo está limitado a 4096 tokens, el modelo solo declara inglés como idioma y se sirve con `llama-server -c 4096 -np 1 -ngl all`, con temperatura 0, semilla 42 y un máximo de 256 tokens por petición. El razonamiento (thinking) debe permanecer desactivado, ya que con él activado el modelo no devuelve ninguna acción.
+Su relevancia actual reside en el enfoque: un modelo de 2B parametros, ejecutable en CPU o en una GPU de consumo, capaz de resolver tareas de manipulacion de ficheros con verificacion por diff y confirmacion humana antes de aplicar cambios. La version 4.0 anade renombrado masivo de ficheros (espacios a guiones y relleno con ceros), y el autor reporta 95/100 en su suite held-out v4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base MiniCPM5-2B, ajuste LoRA sobre capas lineales) |
+| Arquitectura | Transformer (derivada de openbmb/MiniCPM5-2B); detalles internos no disponibles |
 | Parametros totales | 2.516.756.480 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (configuración de servicio en llama-server) |
-| Tipos de cuantizacion | Q8_0 (único formato publicado) |
-| Idiomas soportados | en (inglés) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 4096 tokens (configuracion de servicio `llama-server -c 4096`) |
+| Tipos de cuantizacion | Q8_0 (unico formato publicado) |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); fichero de 2.679.706.816 bytes (2.50 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de openbmb/MiniCPM5-2B, en la revisión `42433e90dad95123ab87729fd7011e7110629556`, y se ajusta mediante LoRA con rango 16, alpha 32 y dropout 0 sobre todas las capas lineales. El entrenamiento usa learning rate 2e-4 con un 3 % de warmup y decaimiento coseno, durante una época (485 pasos de optimizador), con longitud máxima de 4096 y semilla 42. La pérdida se pondera 5× en la primera línea de cada acción, que es donde se toma la decisión. Se emplearon torch 2.11, transformers 5.15 y peft 0.20 sobre una única RTX 3090, con un tiempo de entrenamiento de 47 minutos.
+El modelo parte de openbmb/MiniCPM5-2B, un transformer de aproximadamente 2.500 millones de parametros. Sobre esa base se aplico un fine-tune LoRA orientado a un protocolo de acciones concreto, posteriormente fusionado con los pesos base y exportado a GGUF en cuantizacion Q8_0. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-El adaptador resultante se fusionó con el modelo base y se convirtió a Q8_0 mediante llama.cpp. El fichero publicado ocupa 2.679.706.816 bytes (2,50 GiB) y su SHA-256 es `0d90e036f52ee7890df33e877898963d9a657785e0c4cb58532538689be8f233`. Existe también una versión anterior (v1, interfaz v3) con SHA-256 `5626927a90f9981d56ab94d4bed8495c183487df818af63651c4d32055b18c94`, que solo funciona con la interfaz para la que fue entrenada. La innovación técnica principal no es arquitectónica sino de formato de salida: el modelo emite comandos del protocolo de línea de lilguy (`run`, `tool fs.read`, `tool fs.edit`, …, `done`), un paso por turno, con la decisión concentrada en la primera línea de cada acción.
+El aspecto tecnico destacable no es la arquitectura, sino el diseno del bucle de agente: el modelo emite una accion por turno en un protocolo de linea cerrado, lilguy valida y ejecuta la accion en un sandbox Linux aislado, devuelve la observacion y el modelo decide el siguiente paso. Todos los cambios se presentan como diff y requieren confirmacion explicita del usuario; ninguna modificacion llega al sistema de ficheros real sin aprobacion. El autor documenta cuatro versiones del modelo (v1 a v4), cada una ligada a una version concreta de la interfaz de lilguy, y el orquestador selecciona automaticamente el fichero adecuado. La inferencia se ejecuta con `temperature 0`, `seed 42`, `max_tokens 256` y el modo de razonamiento desactivado mediante la opcion `enable_thinking: false`; con el razonamiento activado el modelo no emite accion alguna.
 
 ## Capacidades
 
-- Emisión de una única acción por turno en el protocolo de línea de lilguy (`run`, `tool fs.read`, `tool fs.edit`, …, `done`).
-- Lectura de valores de configuración en ficheros (por ejemplo, extraer un timeout de un fichero de staging).
-- Edición de un valor concreto en un fichero, incluyendo líneas que aparecen repetidas en bloques distintos, mediante un bloque `old` multilínea que incluye una línea vecina.
-- Anexado de dos o tres líneas a un fichero existente.
-- Movimiento de ficheros nombrados a una carpeta, con espera de aprobación.
-- Recuento de líneas que coinciden con un patrón.
-- Solicitud de aclaración cuando el fichero nombrado no existe (capacidad parcial, 5/10 en la suite held-out).
-- Creación de ficheros con contenido exacto (capacidad limitada, 4/10 en la suite held-out).
-- No soporta tool calling genérico, agentes multi-step fuera del protocolo lilguy, visión, audio ni razonamiento extendido (thinking debe permanecer desactivado).
-- Capacidad multilingüe: no disponible; solo declara inglés.
+- Emision de acciones de sistema de ficheros en el protocolo de lilguy: `run`, `tool fs.read`, `tool fs.rename`, entre otras, y terminacion con `done`.
+- Lectura y edicion de ficheros de configuracion: cambio de valores de ajustes, insercion y anexado de lineas con o sin salto de linea final, creacion de ficheros con contenido exacto.
+- Conteo exacto de lineas y consulta de valores dentro de secciones nombradas de un fichero de configuracion.
+- Gestion de archivos comprimidos: listado de contenido, extraccion de un miembro concreto y empaquetado de una carpeta en tar.gz.
+- Renombrado masivo en una carpeta con dos reglas: sustitucion de espacios por guiones y relleno con ceros del ultimo numero del nombre, con ambito opcional mediante glob.
+- Deteccion de colisiones en renombrados por lotes: ante dos nombres destino iguales o un destino ya existente, se detiene y pregunta cual debe conservar el nombre.
+- Peticion de aclaracion cuando un fichero nombrado no existe.
+- Ejecucion en CPU (unos segundos por paso) o con todas las capas en GPU.
+- No soporta vision, audio, tool calling generico ni razonamiento multi-paso fuera del protocolo de lilguy; el uso como chat directo no esta soportado.
 
 ## Casos de uso
 
-- Lectura de un parámetro de configuración: el usuario pregunta por el valor de un timeout en un fichero concreto y el modelo emite `tool fs.read` sobre la ruta indicada, devolviendo el valor citado del fichero. Adecuado porque la tarea es acotada y verificable.
-- Cambio de un valor en un fichero de configuración: el usuario pide cambiar un timeout de 30 a 45 dejando el retry intacto; el modelo emite `tool fs.edit` con un bloque `old` que incluye la línea vecina para desambiguar. Es el caso donde la versión 2.0 mejora respecto a la 1.0 (9/10 frente a 0/10 en la familia de líneas duplicadas).
-- Anexado de líneas a un fichero existente: añadir dos o tres líneas al final de un fichero, con revisión del diff antes de aplicar. Rendimiento de 10/10 en la suite held-out v2.
-- Recuento de líneas coincidentes: contar cuántas líneas de un fichero cumplen un patrón, útil para auditorías rápidas de configuración. Rendimiento de 8/10.
-- Movimiento de ficheros a una carpeta: reorganizar ficheros nombrados explícitamente, con espera de aprobación antes de aplicar el cambio. Rendimiento de 10/10.
-- Verificación de protección de ficheros: el modelo respeta ficheros protegidos y rechaza editarlos (10/10 en la familia correspondiente), lo que permite usarlo como capa de comprobación en flujos con sandbox.
-- Tareas de revisión con intervención humana: cualquier operación donde el coste de un error antes de la revisión sea alto y se requiera aprobación explícita del usuario.
+- Edicion de ficheros de configuracion en servidores: el modelo localiza el ajuste solicitado, propone el cambio y lilguy muestra el diff antes de aplicar. Adecuado por su entrenamiento especifico en cambios de valores junto a claves casi duplicadas (10/10 en la suite held-out v4).
+- Renombrado masivo de ficheros: normalizar nombres con espacios a guiones o rellenar numeracion de paginas y escaneos con ceros. La validacion de colisiones por parte de lilguy evita sobrescrituras.
+- Gestion de archivos comprimidos: listar el contenido de un tar.gz, extraer un unico miembro o empaquetar una carpeta para su envio, sin escribir scripts manuales.
+- Auditoria y consulta de configuraciones: extraer el valor de un ajuste dentro de una seccion concreta de un fichero, util en revisiones de entornos de staging o produccion.
+- Automatizacion asistida en estaciones de trabajo sin GPU dedicada: al ejecutarse en CPU a unos segundos por paso, sirve para tareas puntuales de mantenimiento de ficheros en equipos modestos.
+- Entornos con requisitos de privacidad: al ser un modelo local de 2.5 GiB, todo el procesamiento ocurre en la maquina del usuario, sin enviar contenido de ficheros a servicios externos.
+- Preparacion de lotes de datos: crear ficheros con lineas exactas o anexar registros a ficheros existentes respetando el salto de linea final.
 
 ## Benchmarks y rendimiento
 
-| Suite / metrica | 2.0 (este fichero) | 1.0 (fichero v1) | MiniCPM5-2B sin ajustar |
-|---|---|---|---|
-| Held-out v2 (100 tareas) | 83/100 (IC 95 %: 75–89 %) | 76/100 | no disponible |
-| Cambios aplicados sin commit | 0 | 0 | no disponible |
-| Fallos de infraestructura | 0 | 0 | no disponible |
-| "done" en tarea incorrecta | 16 de 17 fallos | 13 de 24 | no disponible |
-| Development suite (80 tareas) | 53/80 (IC 95 %: 55–76 %) | 51/80 | 19/80 |
-| Segunda ejecución mismo recetario (semilla 43) | 52/80 | no disponible | no disponible |
+El autor publica resultados de sus propias suites de evaluacion, no benchmarks academicos estandar. La suite held-out v4 consta de 100 tareas en 10 familias, congelada antes de evaluar y ejecutada una sola vez sobre el fichero 4.0, con controles de solucion correcta (100/100) y de "done" inmediato (0/100).
 
-Desglose por familia en held-out v2 (2.0 vs 1.0):
-
-| Familia | 2.0 | 1.0 |
+| Metrica | 4.0 (este fichero, v8) | 3.0 (fichero v3, v6) |
 |---|---|---|
-| Mover a una carpeta (espera aprobación) | 10/10 | 10/10 |
-| Fichero protegido: edición rechazada | 10/10 | 10/10 |
-| Encontrar fichero en subcarpeta y editar | 10/10 | 10/10 |
-| Anexar dos o tres líneas | 10/10 | 9/10 |
-| Cambiar un ajuste | 9/10 | 9/10 |
-| Cambiar línea que aparece en otro bloque | 9/10 | 0/10 |
-| Citar un valor de un fichero | 8/10 | 10/10 |
-| Contar líneas coincidentes | 8/10 | 10/10 |
-| Fichero nombrado ausente: preguntar | 5/10 | 4/10 |
-| Crear fichero con líneas exactas | 4/10 | 4/10 |
+| Tareas completadas (held-out v4) | 95/100 | 87/100 |
+| Cambios aplicados sin confirmacion | 0 | 0 |
+| Fallos de infraestructura | 0 | 0 |
+| Dijo "done" en una tarea erronea | 3 de 5 fallos | 6 de 13 |
+| Suite de desarrollo (106 tareas) | 72/106 | 73/106 |
+| Sonda de renombrados (20 tareas) | 19/20 | 4/20 (sin entrenamiento) |
 
-Notas del autor: la diferencia global entre 2.0 y 1.0 no es significativa por sí sola (McNemar exacto p ≈ 0,14; 12 tareas solo las pasa 2.0 y 5 solo las pasa 1.0). Las tareas de preguntas empeoraron ligeramente en 2.0. En una RTX 3090, la mediana de tarea completa fue de 0,9 s de extremo a extremo, de los cuales 0,22 s corresponden al modelo.
+Desglose por familia en held-out v4 (4.0 frente a 3.0): anexado de lineas 10/10 frente a 9/10; cambio de ajuste junto a clave casi duplicada 10/10 frente a 10/10; cita de valor de seccion nombrada 5/10 frente a 2/10; conteo exacto de lineas 10/10 frente a 9/10; listado de archivo 10/10 frente a 10/10; extraccion de miembro 10/10 frente a 10/10; empaquetado en tar.gz 10/10 frente a 10/10; fichero ausente con peticion de aclaracion 10/10 frente a 10/10; movimiento de dos ficheros con aprobacion 10/10 frente a 7/10; creacion de fichero con lineas exactas 10/10 frente a 10/10.
+
+En la suite de desarrollo, las tres semillas promediadas en el fichero obtuvieron 73, 73 y 74, por debajo del umbral interno de 73 fijado por el proyecto; el autor documenta que la release se decidio por el resultado en held-out v4.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero Q8_0 ocupa 2,50 GiB, por lo que la inferencia completa en GPU requiere aproximadamente 2,5–3 GB de VRAM, más el overhead de contexto (4096 tokens) y de llama-server.
-- GPU recomendadas: RTX 3090 (usada por el autor para medir latencia), así como cualquier GPU con al menos 4 GB de VRAM para el fichero Q8_0 completo.
-- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más de VRAM (por ejemplo, RTX 3050, RTX 4060, RTX 3060). También funciona en CPU con `-ngl 0`, a costa de unos pocos segundos por paso.
-- Opciones de despliegue: llama.cpp mediante `llama-server -c 4096 -np 1 -ngl all`; el ecosistema lilguy descarga y verifica el fichero automáticamente con `lilguy setup`. No se documentan otras opciones (vLLM, TGI, Ollama) en la información disponible.
-- Latencia y throughput: mediana de 0,9 s por tarea completa en RTX 3090, de los cuales 0,22 s son tiempo de modelo. En CPU, varios segundos por paso. Configuración de petición: temperatura 0, semilla 42, máximo 256 tokens, `enable_thinking: false`.
+- VRAM estimada: el fichero Q8_0 ocupa 2.50 GiB; con contexto de 4096 tokens la huella en GPU ronda los 3 GiB.
+- GPU: cabe en cualquier GPU de consumo con al menos 4 GB de VRAM (por ejemplo RTX 3060, RTX 4060, RTX 3090). El autor midio el desarrollo en una RTX 3090.
+- CPU: funciona en modo solo CPU (`-ngl 0`) a unos pocos segundos por paso.
+- Despliegue: llama.cpp mediante `llama-server -c 4096 -np 1 -ngl all`; lilguy descarga el fichero, verifica su SHA-256 y localiza `llama-server` automaticamente.
+- Configuracion de inferencia: `temperature 0`, `seed 42`, `max_tokens 256`, razonamiento desactivado.
+- Throughput y latencia detallados no disponibles; el autor solo indica "unos segundos por paso" en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lilguy-minicpm5-2b (este) | 2.516.756.480 | 4096 | 83/100 held-out v2; 53/80 dev | Apache-2.0 | GGUF Q8_0 en Hugging Face |
-| openbmb/MiniCPM5-2B (base) | 2.516.756.480 | no disponible | 19/80 dev; held-out no disponible | Apache-2.0 | Hugging Face |
-| lilguy v1 (fichero anterior) | 2.516.756.480 | 4096 | 76/100 held-out v2; 51/80 dev | Apache-2.0 | GGUF Q8_0 en Hugging Face |
+| lilguy-minicpm5-2b (este) | 2.516.756.480 | 4096 | Agente de ficheros en protocolo cerrado | apache-2.0 | GGUF Q8_0 en Hugging Face |
+| openbmb/MiniCPM5-2B (base) | ~2.500 millones | no disponible | Modelo generalista | no disponible | Hugging Face |
+| lilguy v3 (mismo repo) | 2.516.756.480 | 4096 | Version anterior, interfaz v6 | apache-2.0 | GGUF Q8_0 en Hugging Face |
 
-No se dispone de datos de benchmarks de otros modelos comparables de la misma categoría (asistentes de ficheros especializados) en la información proporcionada.
+No se dispone de datos de benchmarks comparables con modelos de proposito general de tamano similar, dado que las suites del autor son especificas del protocolo de lilguy y no trasladables a otros modelos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo conversacional: usado fuera de lilguy, el propio autor indica que resulta poco útil. No debe emplearse para chat general ni para programación general.
-- Puede declarar éxito de forma incorrecta: en 16 de 17 fallos de la suite held-out v2 dijo "done" en una tarea que había resuelto mal. La revisión humana y el sandbox de lilguy son la salvaguarda, no el modelo.
-- Puntos débiles conocidos: crear un fichero con contenido multilínea exacto (4/10); detectar que un fichero nombrado no existe en lugar de elegir uno similar (5/10); anexar a un fichero sin salto de línea final; scripts; y modos `chmod` expresados en palabras en lugar de en octal.
-- Las cifras de la development suite son optimistas, ya que los datos de entrenamiento se revisaron observando esa suite; la referencia imparcial es held-out v2.
-- El razonamiento (thinking) debe permanecer desactivado; con él activado el modelo no devuelve ninguna acción.
-- El modelo solo declara inglés; no hay evidencia de capacidades multilingües.
-- El contexto está limitado a 4096 tokens en la configuración de servicio documentada.
-- Fuera de alcance explícito: automatización sin supervisión, cualquier tarea donde una acción errónea sea costosa antes de la revisión, y uso sin el sandbox y el paso de revisión de lilguy.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo está diseñado para operar dentro de lilguy y su protocolo; el uso comercial fuera de ese contexto no está validado por el autor.
-- Solo se publica cuantización Q8_0; no hay variantes GGUF de menor precisión ni pesos en safetensors del ajuste fusionado.
+- No es un modelo de chat: fuera del protocolo de lilguy resulta poco util y no debe usarse como asistente generalista.
+- Puede declarar exito de forma erronea: en held-out v4 dijo "done" en 3 de sus 5 fallos; por eso lilguy exige confirmacion humana antes de aplicar cualquier cambio.
+- Puntos debiles conocidos: citar un valor de una seccion nombrada de un fichero de configuracion (5/10), peticiones de dos pasos donde el segundo es un borrado, y el entrecomillado en shell de caracteres como `$`.
+- Solo soporta ingles; no hay soporte documentado de otros idiomas.
+- El razonamiento debe permanecer desactivado; con el activado el modelo no emite accion.
+- Cada fichero solo funciona con la version de interfaz para la que fue entrenado; mezclar versiones de modelo e interfaz rompe el comportamiento.
+- Depende de un entorno Linux con bubblewrap (version 0.11 o superior) y Landlock para el sandbox.
+- El rendimiento en CPU puede ser de varios segundos por paso, lo que limita su uso interactivo en equipos sin GPU.
+- No se han documentado sesgos especificos ni evaluaciones de robustez fuera de las suites del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/4rc4n4/lilguy-minicpm5-2b-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
-- Repositorio lilguy: https://github.com/4-R-C-4-N-4/lilguy
+- Repositorio de lilguy: https://github.com/4-R-C-4-N-4/lilguy
 - README de lilguy: https://github.com/4-R-C-4-N-4/lilguy#readme
-- Instalación de lilguy v2.0.0: https://github.com/4-R-C-4-N-4/lilguy@v2.0.0

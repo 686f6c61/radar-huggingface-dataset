@@ -49,11 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SANOFI Cours Action SAN, Cotation Bourse Euronext Paris",
-      "url": "https://www.boursorama.com/cours/1rPSAN/",
-      "snippet": "Le cours de l'action SANOFI SAN en temps réel sur Boursorama : historique de la cotation sur Euronext Paris, graphique, actualités, …"
-    }
-  ]
+  "sources": []
 }

@@ -2,86 +2,100 @@
 
 ## Resumen
 
-AgentMujo Qwen3.5-9B BOS es un ajuste fino por LoRA del modelo base Qwen/Qwen3.5-9B, desarrollado por el usuario renatoschust y orientado a function calling en bosnio (`bs`). El modelo se ha entrenado sobre LUMI con un adaptador LoRA de rango 64 que también incluye los embeddings de tokens, durante 200 pasos, y posteriormente se ha fusionado en el checkpoint base en bf16 y cuantizado a GGUF Q8_0. El resultado es un artefacto de aproximadamente 8,9 GB pensado para inferencia local con llama.cpp u Ollama.
+AgentMujo Qwen3.5-9B BOS es un ajuste fino (fine-tuning) del modelo Qwen/Qwen3.5-9B de Alibaba, especializado en function calling y en el idioma bosnio (código ISO `bs`). Lo desarrolla el usuario renatoschust y se distribuye como cuantización GGUF Q8_0, pensada para su uso con llama.cpp y Ollama. El modelo parte de un adaptador LoRA de rango 64 (más los embeddings) entrenado durante 200 pasos sobre un subconjunto del dataset agentmujo-joint-01, que posteriormente se fusionó en los pesos base en bf16 y se convirtió a GGUF.
 
-La relevancia de esta ficha es acotada y conviene ser explícito: no es un modelo generalista nuevo, sino una especialización idiomática de un modelo de 9B para llamadas a herramientas en bosnio. El autor declara que el "format probe" de 5 casos canónicos de `<tool_call>` pasa al 100%, pero no se ha ejecutado el benchmark completo AgentMujo-Bench de 48 casos, por lo que la evidencia de calidad es limitada.
+La relevancia de esta ficha es doble. Por un lado, cubre un hueco poco habitual: el soporte de tool calling estructurado en una lengua de bajos recursos como el bosnio. Por otro, el autor documenta de forma explícita el proceso de conversión (obligatorio `--no-mtp` para evitar el error `blk.24 not found`) y advierte de que la calidad solo se ha verificado con una prueba de formato de 5 casos, no con la batería completa de evaluación.
 
-El modelo hereda la arquitectura y el contexto del Qwen3.5-9B original, si bien la model card no detalla ni la longitud de contexto ni la composición del dataset de entrenamiento más allá de una referencia al subconjunto `joint_v0.43` con 32.660 ejemplos. La licencia Apache 2.0 facilita su uso comercial, aunque la calidad real en producción no está validada por benchmarks públicos.
+El modelo tiene 8.953.803.264 parámetros (aproximadamente 9B) y se publica bajo licencia Apache 2.0. El repositorio ocupa 9,5 GB y el archivo principal `model-q8.gguf` ronda los 8,9 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-9B; detalles no disponibles) |
-| Parametros totales | 8.953.803.264 (~8,95B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el ejemplo de Ollama usa `num_ctx 16384`, no confirmado como máximo) |
-| Tipos de cuantizacion | Q8_0 (GGUF); el repo incluye solo el fichero Q8 |
-| Idiomas soportados | Bosnio (`bs`) como idioma objetivo del ajuste; capacidades del base no detalladas |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (fichero `model-q8.gguf`, ~8,9 GB); también existe versión fusionada en bf16 en otro repo |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3.5-9B); no se detalla en la model card |
+| Parametros totales | 8.953.803.264 (aprox. 9B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de Ollama sugiere `num_ctx 16384` |
+| Tipos de cuantizacion | GGUF Q8_0 (única publicada en este repo); existe versión fusionada en bf16 en otro repo |
+| Idiomas soportados | bosnio (`bs`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (Q8_0); safetensors en el repo fusionado bf16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint Qwen/Qwen3.5-9B en la revisión `c20223623576` y aplica un adaptador LoRA de rango 64 que incluye además los `embed_tokens`, entrenado durante 200 pasos sobre el subconjunto `joint_v0.43` (32.660 ejemplos) del dataset `shaban2024/agentmujo-joint-01`. El entrenamiento se realizó en LUMI. No se detalla en la información disponible la composición exacta del dataset, la mezcla de idiomas ni si hubo fases de RLHF o DPO.
+El modelo hereda la arquitectura del checkpoint Qwen/Qwen3.5-9B (revisión `c20223623576`), un transformer decoder-only de aproximadamente 9B parámetros. Sobre esa base se entrenó un adaptador LoRA de rango 64 que incluye también los `embed_tokens`, durante 200 pasos. El adaptador se fusionó en los pesos base en bf16 y el resultado se convirtió a GGUF con `convert_hf_to_gguf.py --outtype f16 --no-mtp`, generando 427 tensores y un fichero f16 de 17,9 GB, que después se cuantizó a Q8_0 con `llama-quantize`.
 
-La conversión a GGUF se hizo con `convert_hf_to_gguf.py --outtype f16 --no-mtp`, generando 427 tensores y un fichero intermedio de 17,9 GB, que después se cuantizó con `llama-quantize` a Q8_0. El flag `--no-mtp` es obligatorio para checkpoints Qwen3.5 según el autor, ya que de lo contrario aparece el error `blk.24 not found`. La innovación técnica destacable es la inclusión de los embeddings en el LoRA, lo que permite adaptar el vocabulario o la representación de tokens al dominio bosnio de function calling sin reentrenar el modelo completo.
+El entrenamiento se realizó en el superordenador LUMI (de ahí la etiqueta "LUMI" en el nombre) sobre un subconjunto del dataset `shaban2024/agentmujo-joint-01`, versión `joint_v0.43`, con 32.660 ejemplos. La model card no detalla la composición exacta del dataset, el número total de tokens ni si hubo fases de RLHF o DPO. La innovación principal es el protocolo de tool calling: el adaptador se validó con una prueba de formato que obtuvo 5 de 5 respuestas canónicas con la etiqueta `tool_call`, lo que confirma que el modelo emite el formato estructurado esperado, aunque no mide la calidad semántica de las llamadas.
 
 ## Capacidades
 
-- Generación de texto conversacional en bosnio, heredando las capacidades del Qwen3.5-9B base.
-- Function calling / tool calling: el ajuste está específicamente orientado a emitir llamadas en formato `<tool_call>`, con un format probe de 5/5 casos canónicos superado según el autor.
-- Integración con llama.cpp y Ollama mediante GGUF, incluyendo ejemplos de uso con `llama-cli` y un Modelfile de Ollama.
-- Razonamiento multi-turno y uso como agente: el autor recomienda usar `benchmark/system_spec_bs.txt` del repositorio `agentmujo-training` como system prompt para tool calling.
-- Capacidades multilingües: el ajuste está declarado únicamente para bosnio; no hay evidencia de rendimiento en otros idiomas.
-- No se documentan capacidades de visión, audio, thinking mode ni decodificación especulativa.
+- Generación de texto conversacional en bosnio.
+- Function calling / tool calling con formato estructurado canónico (etiqueta `tool_call`), validado con una prueba de formato de 5 casos.
+- Razonamiento multi-turno y uso como agente dentro de pipelines que sigan el protocolo de sistema documentado en `benchmark/system_spec_bs.txt`.
+- Capacidades multilingües limitadas al bosnio según la model card (no se declaran otros idiomas).
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking) en esta variante; el modelo base relacionado se etiqueta explícitamente como "NonThinking".
+- Compatible con endpoints (`endpoints_compatible` en los tags de Hugging Face).
 
 ## Casos de uso
 
-- Asistente de soporte técnico en bosnio: el modelo puede gestionar consultas sobre diagnóstico de sistemas (el ejemplo de la model card es "Koji servis troši najviše CPU-a?") y emitir llamadas a herramientas de monitorización, aprovechando el ajuste específico en function calling.
-- Automatización de operaciones IT en entornos de habla bosnia: integrado vía Ollama con `num_ctx 16384`, puede recibir contexto de logs o estado de servicios y devolver llamadas estructuradas a APIs internas de reinicio, escalado o consulta.
-- Agente conversacional para back-office: al soportar tool calling en bosnio, encaja en flujos donde el usuario final escribe en ese idioma y el sistema necesita invocar funciones (crear tickets, consultar bases de datos) sin un paso intermedio de traducción.
-- Despliegue local en estaciones de trabajo: al ser un GGUF Q8 de ~8,9 GB, puede ejecutarse en equipos con GPU de consumo o incluso CPU, útil para prototipos y entornos con requisitos de privacidad.
-- Evaluación de pipelines de agentes en idiomas de bajos recursos: sirve como banco de pruebas para medir la calidad de function calling en bosnio frente a modelos multilingües genéricos.
-- Base para futuros ajustes: al publicarse el LoRA, el merge bf16 y el GGUF, otros equipos pueden partir de este artefacto para especializaciones adicionales en el mismo idioma o dominio.
+- Asistentes de atención al cliente en bosnio: el modelo puede gestionar conversaciones multi-turno con contexto ampliado (el ejemplo de Ollama configura `num_ctx 16384`) y responder en la lengua del usuario.
+- Agentes de automatización con tool calling: al emitir llamadas estructuradas en formato canónico, puede integrarse en orquestadores que ejecuten funciones externas (consultas a bases de datos, APIs internas) a partir de lenguaje natural en bosnio.
+- Automatización de soporte técnico: el ejemplo de la model card ("Koji servis troši najviše CPU-a?") sugiere su uso para consultas de diagnóstico de sistemas y monitorización, conectando con herramientas de observabilidad.
+- Despliegue local en estaciones de trabajo: al ser un GGUF Q8_0 de unos 8,9 GB, cabe en GPUs de consumo con suficiente VRAM y permite inferencia offline sin depender de servicios en la nube.
+- Prototipado de agentes de computer-use: el ecosistema del autor publica benchmarks de GUI-grounding (ScreenSpot-Pro) y evidencias de acciones firmadas (gama-mandate), lo que sugiere su uso en líneas de investigación de agentes que interactúan con interfaces.
+- Investigación en lenguas de bajos recursos: sirve como punto de partida para estudiar el comportamiento de tool calling en bosnio y compararlo con modelos multilingües más grandes.
+- Integración en pipelines de CI/CD para pruebas de formato: la prueba de 5 casos y el protocolo de sistema permiten usar el modelo como referencia para validar que otros modelos emiten el formato de llamada esperado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no se ha ejecutado el AgentMujo-Bench completo (48 casos) y que el "format probe" 5/5 solo demuestra el formato de las llamadas, no la calidad global.
+No se han publicado resultados de benchmarks de calidad general (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo reporta una prueba de formato interna de 5 casos con resultado 5/5 en emisión canónica de la etiqueta `tool_call`, y advierte explícitamente de que no se ejecutó la batería completa AgentMujo-Bench (48 casos).
+
+Los benchmarks publicados en el ecosistema del autor corresponden a otras líneas de trabajo, no a este modelo:
+
+| Benchmark | Resultado | Nota |
+|---|---|---|
+| ScreenSpot-Pro (línea computer-use) | 1.355/1.581 = 85,71 % | Publicado con predicciones por ítem y scorer (DOI 10.5281/zenodo.24732632) |
+| AgentMujo-Bench (48 casos) | no ejecutado | La model card lo declara pendiente |
+| Prueba de formato tool_call | 5/5 | Solo prueba de formato, no de calidad |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero Q8_0 ocupa ~8,9 GB; se recomienda al menos 10-12 GB de VRAM para cargar el modelo con contexto moderado, aunque no se han publicado mediciones oficiales.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, cabría en RTX 3090/4090 (24 GB) con holgura, y en GPUs de 12-16 GB con contextos reducidos.
-- GPU de consumo: sí, es viable en tarjetas con 12 GB o más; en configuraciones de 8 GB requeriría cuantizaciones menores no publicadas en este repo.
-- Opciones de despliegue: llama.cpp (`llama-cli`) y Ollama (Modelfile con `FROM ./model-q8.gguf` y `PARAMETER num_ctx 16384`). No se documenta soporte para vLLM o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el fichero Q8_0 ocupa unos 8,9 GB, por lo que se necesitan aproximadamente 9-11 GB de VRAM para cargar los pesos completos en GPU, más el espacio para el contexto (a 16.384 tokens el KV cache añade varios GB según la configuración).
+- GPU recomendadas: A100, H100 o L40S para despliegues de producción con contexto largo; RTX 4090 (24 GB) o RTX 3090 (24 GB) para uso local cómodo.
+- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más si se reduce el contexto; en 8 GB no cabe el Q8_0 completo y habría que recurrir a cuantizaciones menores (no publicadas en este repo).
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`) y Ollama (la model card incluye un Modelfile de ejemplo con `num_ctx 16384`). No se documenta soporte de vLLM ni TGI para este formato GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| AgentMujo Qwen3.5-9B BOS (este) | ~8,95B | no disponible | bs (ajuste) | Apache 2.0 | GGUF Q8_0 |
-| Qwen/Qwen3.5-9B (base) | ~8,95B | no disponible | multilingüe (no detallado) | no disponible en la información | safetensors (formato del base) |
-| renatoschust/agentmujo-qwen3.5-9b-bos-lora | ~8,95B (base + LoRA r=64) | no disponible | bs | Apache 2.0 | safetensors (LoRA) |
-| renatoschust/agentmujo-qwen3.5-9b-bos (merge bf16) | ~8,95B | no disponible | bs | Apache 2.0 | safetensors (bf16) |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes ni frente a otros modelos de 9B, por lo que la comparativa se limita a parámetros, formato y licencia.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| AgentMujo Qwen3.5-9B BOS (este) | ~9B | no disponible (ejemplo 16.384) | bosnio | Apache 2.0 | GGUF Q8_0 | Ajuste LoRA para tool calling en bosnio; validación solo de formato |
+| Qwen/Qwen3.5-9B (base) | ~9B | no disponible | multilingüe (no detallado) | Apache 2.0 | safetensors | Modelo base sin especialización en bosnio ni en tool calling |
+| shaban2024/Qwen3.5-9B-BOS-Q8-NonThinking | ~9B | no disponible | bosnio | no disponible | GGUF Q8 | Punto de partida declarado por el autor; sin ajuste de tool calling |
+| agentmujo-qwen3-vl-30b-a3b-lora | ~30B (MoE, activos no disponibles) | no disponible | no disponible | no disponible | LoRA | Variante multimodal del mismo ecosistema, mayor tamaño |
 
 ## Limitaciones y advertencias
 
-- Calidad no validada: el autor reconoce que no se ha ejecutado el AgentMujo-Bench completo (48 casos); el 5/5 del format probe solo verifica el formato de `<tool_call>`.
-- Ámbito idiomático restringido: el ajuste está declarado solo para bosnio; el rendimiento en otros idiomas no está documentado y podría degradarse respecto al base.
-- Riesgo de alucinación: inherente a los modelos de 9B y no cuantificado para este ajuste.
-- Sesgos: no se documentan análisis de sesgos; al entrenarse sobre un dataset específico (`joint_v0.43`), puede heredar sesgos de su composición, no detallada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el usuario debe verificar las condiciones del modelo base Qwen3.5-9B y del dataset de entrenamiento.
-- Compatibilidad: requiere `--no-mtp` en la conversión; el repo solo publica Q8_0, sin cuantizaciones menores para GPUs de gama baja.
-- Fecha y madurez: el repositorio se creó el 3 de noviembre de 2026 y cuenta con 82 descargas y 0 likes, lo que sugiere poca validación por parte de la comunidad.
+- La calidad solo se ha verificado con una prueba de formato de 5 casos; no se ejecutó la batería completa AgentMujo-Bench de 48 casos, por lo que el rendimiento real en tareas de agente es incierto.
+- El modelo está especializado únicamente en bosnio; no se declaran capacidades en castellano ni en otros idiomas, y su uso fuera de `bs` puede degradarse.
+- Riesgo de alucinación inherente a los modelos de ~9B, agravado por el ajuste corto (200 pasos) y por la falta de evaluación de calidad.
+- Sesgos conocidos: no documentados en la model card; al derivar de Qwen3.5-9B, hereda los sesgos del corpus de entrenamiento original, no evaluados aquí.
+- La conversión requiere `--no-mtp` de forma obligatoria para el checkpoint Qwen3.5; omitirlo provoca el error `blk.24 not found`. Cualquier reproducción del pipeline debe respetar esta restricción.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías de calidad ni de idoneidad para producción; se recomienda validar con un conjunto de evaluación propio antes de desplegar.
+- No se documenta soporte de vLLM ni TGI, lo que limita las opciones de escalado en producción frente a otros formatos.
+- El contexto máximo real no está especificado; el valor de 16.384 del ejemplo de Ollama es una configuración sugerida, no un límite confirmado.
 
 ## Enlaces
 
-- Modelo GGUF: https://huggingface.co/renatoschust/agentmujo-qwen3.5-9b-bos-gguf
-- Adaptador LoRA: https://huggingface.co/renatoschust/agentmujo-qwen3.5-9b-bos-lora
-- Merge bf16: https://huggingface.co/renatoschust/agentmujo-qwen3.5-9b-bos
-- Dataset: https://huggingface.co/datasets/shaban2024/agentmujo-joint-01
+- Modelo en Hugging Face: https://huggingface.co/renatoschust/agentmujo-qwen3.5-9b-bos-gguf
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Adaptador LoRA: https://huggingface.co/renatoschust/agentmujo-qwen3.5-9b-bos-lora
+- Versión fusionada bf16: https://huggingface.co/renatoschust/agentmujo-qwen3.5-9b-bos
+- Versión fechada: https://huggingface.co/renatoschust/agentmujo-qwen3.5-9b-bos-2026-11-05
+- Modelo de partida: https://huggingface.co/shaban2024/Qwen3.5-9B-BOS-Q8-NonThinking
+- Variante multimodal: https://huggingface.co/renatoschust/agentmujo-qwen3-vl-30b-a3b-lora
+- Dataset: https://huggingface.co/datasets/shaban2024/agentmujo-joint-01
+- Benchmark computer-use (DOI): https://doi.org/10.5281/zenodo.24732632
+- Repositorio del benchmark: https://github.com/gamai-io/cua
+- Evidencia de acciones firmadas (DOI): https://doi.org/10.5281/zenodo.24732646

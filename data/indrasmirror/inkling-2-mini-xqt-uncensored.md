@@ -2,129 +2,127 @@
 
 ## Resumen
 
-Inkling-2-Mini-XQT-Uncensored es una cuantización de precisión mixta del modelo thinkingmachines/Inkling-2-Mini, publicada por el usuario IndrasMirror. Se trata de una variante "abliterated" (edición Unbound v3 de nokeep) que elimina los mecanismos de rechazo del modelo original, empaquetada en 10,94 GB para que el modelo completo y 32K de contexto quepan en una GPU de 12 GB. El modelo base es un transformer con arquitectura de mezcla de expertos (MoE) y bucle de capas (`inkling2_loop`), con 26.070.390.272 parámetros totales según los safetensors del modelo original.
+Inkling-2-Mini-XQT-Uncensored es una cuantizacion de precision mixta del modelo Thinking Machines Inkling-2-Mini, publicada por el usuario IndrasMirror bajo licencia Apache 2.0. Se trata de un modelo de arquitectura MoE con transformer en bucle (looped transformer), identificado internamente como `inkling2_loop`, que procesa entradas de imagen y texto y genera texto. El checkpoint original contiene 26.070.390.272 parametros en safetensors, y esta edicion los comprime hasta un fichero GGUF de 10,94 GB para que el modelo completo, junto con 32K de contexto, quepa en una tarjeta grafica de 12 GB de VRAM.
 
-La característica técnica más destacable es el uso de formatos de cuantización con codificación trellis (TQP5, TQP6, TQP7, que empaquetan 2,6, 3,1 y 3,6 bits por peso respectivamente), junto con NVFP4 oficial conservado bit a bit en las capas de expertos donde más importa y tipos estándar de 2 bits en el resto. El backbone denso se mantiene en 8 bits (Q8_0). Estos formatos trellis solo son compatibles con el motor Xolotl del mismo autor, no con llama.cpp, LM Studio, Ollama ni otros motores GGUF convencionales.
+La particularidad tecnica de esta version, denominada XQT (Xolotl edition), es el uso de tipos de tensor con codificacion trellis (TQP5, TQP6 y TQP7, equivalentes a 2,6, 3,1 y 3,6 bits por peso) que empaquetan mas precision en pocos bits que los tipos GGUF convencionales. Esto implica que solo funciona en el motor Xolotl, no en llama.cpp, LM Studio, Ollama ni otros motores GGUF estandar. Ademas, incorpora la edicion de rechazo Unbound v3 de nokeepai, que elimina los mecanismos de negativa del modelo base, de ahi la etiqueta "uncensored".
 
-El modelo resuelve el problema de ejecutar un MoE de 26B parámetros con capacidades multimodales (image-text-to-text) y contexto largo en hardware de consumo. Incluye un encoder de visión separado (mmproj F16, ~1 GB de VRAM) y soporta contexto de hasta 524.288 tokens mediante el flag `--kv-vram`, que mantiene parte de la caché K/V en RAM del sistema. La licencia es Apache 2.0, aunque el modelo solo declara soporte para inglés.
+El modelo es relevante ahora porque demuestra una via practica para ejecutar un MoE de 26.000 millones de parametros con vision y contexto largo en hardware de consumo: la model card reporta 48,3 tokens por segundo de decodificacion en una RTX 3060 de 12 GB y 132,2 tokens por segundo en una RTX 4090. Su publico objetivo son desarrolladores que quieren experimentar con modelos abliterated y despliegues locales en GPU de gama media.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con bucle de capas (`inkling2_loop`), transformer con mezcla de expertos |
-| Parametros totales | 26.070.390.272 |
+| Arquitectura | Transformer MoE en bucle (`inkling2_loop`) |
+| Parametros totales | 26.070.390.272 (segun safetensors del modelo base) |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 524.288 tokens (con `--kv-vram`); 32K recomendado en 12 GB |
-| Tipos de cuantizacion | TQP5 (2,6 bits/peso), TQP6 (3,1 bits/peso), TQP7 (3,6 bits/peso), NVFP4 oficial, tipos estándar de 2 bits, Q8_0 en backbone denso |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (variante trellis, solo motor Xolotl); safetensors en el modelo base |
+| Longitud de contexto | 32.768 tokens en 12 GB de VRAM; hasta 524.288 tokens con `--kv-vram` en la RTX 3060; 262.144 tokens con toda la cache K/V en VRAM en la RTX 4090 |
+| Tipos de cuantizacion | Expertos enrutados en precision mixta: NVFP4 oficial bit a bit, trellis TQP5/TQP6/TQP7 y tipos estandar de 2 bits; backbone denso en 8 bits (Q8_0) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (motor Xolotl exclusivamente) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini emplea una arquitectura de mezcla de expertos (MoE) con un diseño de transformer con bucle de capas, identificado en el repositorio como `inkling2_loop`. Los detalles sobre el número de tokens de entrenamiento, la composición del dataset y si hubo fases de RLHF o DPO no están disponibles en la información proporcionada. El modelo original tiene capacidades multimodales (pipeline image-text-to-text), lo que implica un encoder de visión acoplado, distribuido por separado en este repositorio como `mmproj-...-F16.gguf`.
+La arquitectura es un transformer con mezcla de expertos (MoE) que incorpora capas en bucle, segun la etiqueta `looped-transformer` y el identificador de arquitectura `inkling2_loop`. El checkpoint original se distribuye en safetensors con 26.070 millones de parametros; el modelo base es thinkingmachines/Inkling-2-Mini. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada.
 
-La innovación técnica de esta ficha no reside en el entrenamiento sino en la cuantización. El pipeline asigna a cada tensor de expertos enrutados el formato con el menor error de salida medido para su tamaño, empleando formatos trellis (TQP5/6/7) que empaquetan más precisión por bit que los tipos GGUF estándar. Posteriormente, una pasada de reparación mide qué capas de expertos han perdido más fidelidad respecto al original y reasigna el presupuesto restante (los últimos 0,5 GB de los 11 GB) a esas capas. La edición Unbound v3 de nokeep modifica las atenciones para eliminar los comportamientos de rechazo del modelo original.
+La innovacion tecnica de esta publicacion no esta en el entrenamiento sino en la compresion. Los expertos enrutados se almacenan con una mezcla por capa y por experto: los pesos NVFP4 oficiales se conservan bit a bit donde mas importan, y el resto se reparte entre formatos trellis TQP5, TQP6 y TQP7 y tipos estandar de 2 bits. El backbone denso va en Q8_0 e incluye la atencion modificada de Unbound v3. Una pasada de reparacion posterior invirtio los ultimos 0,5 GB del presupuesto de 11 GB en las capas de expertos con mayor dano medido. Adicionalmente, el repositorio incluye un adaptador opcional de 37 KB (`think-less/wsp-inkling-loop.gguf`) con cuatro vectores de direccionamiento en `attn_output` de las capas de bucle 10 a 16, ajustados con la receta de weight-space-programming de Concept Country.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés.
-- Razonamiento con modo "thinking" activable, evaluado en la model card con MATH-24.
-- Generación de código: evaluado con HumanEval y con tareas de reparación de bugs en bucles de agente.
-- Capacidades multimodales de imagen a texto mediante el encoder de visión mmproj (F16, ~1 GB de VRAM adicional).
-- Tool calling / function calling: validado con una prueba de selección de herramienta (10/10).
-- Razonamiento agéntico multi-paso: evaluado con tareas de bug-fixing y con el conjunto Gauntlet v3-small.
-- Contexto largo: soporta hasta 524.288 tokens con `--kv-vram`, con recuperación de información verificada (needle) a 500K en una RTX 4090.
-- Modo "uncensored": la edición Unbound v3 elimina los rechazos del modelo original.
-- Soporte de decodificación con caché K/V cuantizada (`--kv-type k8v4`) y atención dispersa opcional (`--kv-sparse 2048`).
+- Generacion de texto conversacional en ingles, con soporte de plantilla de chat.
+- Razonamiento con modo thinking activable y desactivable.
+- Generacion de codigo: la model card reporta 21 de 21 problemas resueltos en la muestra de HumanEval.
+- Razonamiento matematico: resultados de hasta el 91,7 por ciento en la muestra MATH-24.
+- Entrada de imagen y texto (pipeline `image-text-to-text`), mediante un encoder de vision separado en F16 que ocupa aproximadamente 1 GB de VRAM.
+- Tool calling y eleccion de herramienta: 10 de 10 en la prueba de seleccion de herramienta de la model card.
+- Razonamiento agentico multi-paso: 3 de 3 en bucles de correccion de bugs y 2 de 6 tareas resueltas en Gauntlet v3-small con contexto de 128K.
+- Contexto largo con atencion exacta y modo opcional de atencion dispersa (`--kv-sparse 2048`) para contextos muy extendidos.
+- Edicion uncensored (Unbound v3) que elimina las negativas del modelo base.
 
 ## Casos de uso
 
-- Asistente conversacional local en GPU de 12 GB: el modelo completo y 32K de contexto caben en una RTX 3060 12 GB, 4070 o 5070, permitiendo desplegar un MoE de 26B parámetros en hardware de consumo sin depender de la nube.
-- Generación y reparación de código en pipelines de CI/CD: con tool calling validado y HumanEval 21/21 en la muestra evaluada, puede integrarse en bucles de agente que detectan fallos de tests y proponen parches.
-- Análisis de documentos e imágenes: el encoder de visión permite procesar capturas, diagramas o documentos escaneados junto con instrucciones de texto, con un coste adicional de ~1 GB de VRAM.
-- Procesamiento de contexto muy largo: con `--context 524288` y `--kv-vram 32768`, se pueden analizar repositorios completos, expedientes o transcripciones extensas manteniendo 32K de caché en la GPU y el resto en RAM.
-- Investigación sobre alineación y seguridad: la variante "abliterated" permite estudiar el comportamiento del modelo sin mecanismos de rechazo, útil para analizar sesgos y fronteras de seguridad en entornos controlados.
-- Razonamiento matemático con modo thinking: útil para tareas de verificación simbólica o resolución de problemas paso a paso, con resultados de MATH-24 entre 83,3 % y 91,7 % según semilla.
-- Agentes autónomos de resolución de tareas: el conjunto Gauntlet v3-small reporta 2 de 6 tareas resueltas con puntuación media de 0,72, adecuado para prototipos de agentes con contexto de 128K.
+- Asistente de codigo en local: con 21 de 21 en la muestra de HumanEval y soporte de tool calling, el modelo puede integrarse en un IDE o en un pipeline de CI/CD que ejecute correccion y generacion de tests sobre una unica GPU de 12 GB.
+- Agente autonomo de correccion de bugs: los bucles de agente con seleccion de herramienta y contexto de 128K permiten mantener el estado de un repositorio y encadenar lecturas, parches y verificaciones sin salir de la tarjeta.
+- Analisis de documentos largos: con 32K de contexto en 12 GB y hasta 524K mediante `--kv-vram`, se puede resumir o extraer informacion de contratos, informes o transcripciones extensas en una RTX 3060.
+- Procesamiento de capturas y diagramas: el encoder de vision permite describir interfaces, extraer texto de imagenes o responder preguntas sobre diagramas tecnicos, cargando el mmproj solo cuando se necesita.
+- Experimentacion en investigacion de seguridad y alineacion: al ser una variante abliterated, sirve para estudiar el comportamiento de modelos sin capas de rechazo y comparar con el modelo base original.
+- Prototipado de asistentes conversacionales multirronda: el rendimiento de 48 tokens por segundo en una RTX 3060 permite conversaciones fluidas con historial largo sin coste de API.
+- Despliegue en estaciones de trabajo con GPU de gama media: el tamano de 10,94 GB encaja en RTX 3060 12 GB, RTX 4070 y RTX 5070, lo que facilita entornos de desarrollo sin acceso a clústeres.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, medidos en Xolotl sobre RTX 4090 el 28 de noviembre de 2026, comparando este archivo (10,9 GB) con el XQT anterior (13,9 GB, Unbound v2):
+Resultados publicados en la model card sobre Xolotl, RTX 4090, el 28 de noviembre de 2026, comparando con el fichero XQT anterior (13,9 GB, Unbound v2) en la misma configuracion:
 
-| Prueba | XQT anterior (13,9 GB) | Este archivo (10,9 GB) |
+| Prueba | XQT anterior (13,9 GB) | Este fichero (10,9 GB) |
 |---|---|---|
 | MMLU, muestra de 100 preguntas (greedy, thinking off) | 78 % | 77 % |
-| HumanEval, cada 8º problema (21) | 20/21 | 21/21 |
-| Selección de herramienta (10) / bucles de bug-fix (3) | 10/10, 3/3 | 10/10, 3/3 |
+| HumanEval, cada 8.o problema (21) | 20/21 | 21/21 |
+| Eleccion de herramienta (10) / bucles de correccion de bugs (3) | 10/10, 3/3 | 10/10, 3/3 |
 | MATH-24, muestreado (temp 1, thinking on), 3 semillas | 83,3 / 87,5 / 83,3 % | 91,7 / 91,7 / 83,3 % |
-| Gauntlet v3-small, 6 tareas agénticas (greedy, 128K) | no ejecutado | 2 de 6 resueltas, puntuación media 0,72 |
+| Gauntlet v3-small, 6 tareas agenticas (greedy, 128K) | no ejecutado | 2 de 6 resueltas, puntuacion media 0,72 |
 
-Fidelidad respecto al modelo original, sobre 18.710 posiciones de siguiente token (1.338 consideradas sensibles):
+Fidelidad respecto al modelo original, medida sobre 18.710 posiciones de siguiente token generadas por el modelo en precision completa:
 
-| Modelo | Tamaño | Flips en posiciones sensibles |
+| Version | Tamano | Flips en las 1.338 posiciones sensibles |
 |---|---|---|
 | Original Unbound v3 (expertos NVFP4) | 22,9 GB | 0 |
-| XQ estándar | 13,9 GB | 222 |
-| Este archivo | 10,9 GB | 303 |
-| Build plano de 10,4 GB antes de la reparación | 10,4 GB | 327 |
+| XQ estandar | 13,9 GB | 222 |
+| Este fichero | 10,9 GB | 303 |
+| Build plano de 10,4 GB de la misma receta, antes de la reparacion | 10,4 GB | 327 |
 
-Rendimiento medido en RTX 3060 12 GB (modelo completo en VRAM, `--kv-type k8v4`, prompt de 8K y 512 tokens generados):
+Rendimiento medido en RTX 3060 12 GB con el modelo completo en VRAM, `--kv-type k8v4`, prompt de 8K y 512 tokens generados:
 
-| Contexto | VRAM usada | Prefill | Decode |
+| Contexto | VRAM usada | Prefill | Decodificacion |
 |---|---:|---:|---:|
 | 32K | 10,9 GB | 765 tok/s | 48,3 tok/s |
 | 64K | 11,3 GB | 516 tok/s | 48,4 tok/s |
 
-Rendimiento en RTX 4090 24 GB (modelo y toda la K/V en VRAM, `--context 262144 --kv-type k8v4`, 16,3 GB usados, 256 tokens generados):
+Rendimiento en RTX 4090 24 GB con todo el modelo y la cache K/V en VRAM (`--context 262144 --kv-type k8v4`, 16,3 GB usados), 256 tokens generados:
 
-| Prompt | Prefill | Decode |
+| Prompt | Prefill | Decodificacion |
 |---|---:|---:|
 | 8K | 2.361 tok/s | 132,2 tok/s |
 | 32K | 2.937 tok/s | 124,6 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 10,9 GB con contexto de 32K; 11,3 GB con 64K; 16,3 GB en RTX 4090 con contexto de 262.144 tokens y toda la K/V en VRAM.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 5070 (edición objetivo); RTX 4090 24 GB para contexto completo y mayor throughput.
-- Cabe en GPU de consumo de 12 GB; no cabe en tarjetas de 8 GB ni en las de 10 GB.
-- El encoder de visión añade ~1 GB de VRAM; cargarlo solo si se necesitan imágenes.
-- Motor de despliegue: exclusivamente Xolotl (build `xolotl-inkling`, main desde el 28 de noviembre de 2026 o posterior). No es compatible con llama.cpp, LM Studio, Ollama ni otros motores GGUF.
-- Para motores GGUF convencionales existe la edición estándar XQ de 13,9 GB, que requiere 16 GB o más de VRAM.
-- Throughput medido: 48,3 tok/s de decode en RTX 3060 y 132,2 tok/s en RTX 4090; prefill de 765 tok/s (3060, 32K) y 2.937 tok/s (4090, 32K).
-- En RTX 3060 se recomienda `XOLOTL_TQP_MMQ=1` (lo activa el wrapper `xol-inkling-3060`) para mejorar el prefill.
-- Contexto largo en 12 GB: `--kv-vram 32768` mantiene 32K de K/V en GPU y el resto en RAM; más allá de 32K el decode queda limitado por el ancho de banda de RAM salvo que se use `--kv-sparse 2048`.
+- VRAM estimada: 10,9 GB con contexto de 32K y 11,3 GB con 64K en la RTX 3060; 16,3 GB en la RTX 4090 con 262K de contexto y toda la cache K/V en VRAM. El encoder de vision anade aproximadamente 1 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 5070 para el modelo completo; RTX 4090 o A100/H100 para contexto muy largo con toda la cache en VRAM.
+- Cabe en GPU de consumo: si, en cualquier tarjeta con al menos 12 GB de VRAM para el modelo completo y 32K de contexto. El fichero XQ estandar de 13,9 GB requiere 16 GB o mas.
+- Opciones de despliegue: exclusivamente Xolotl (compilacion `xolotl-inkling` desde 28 de noviembre de 2026 o posterior). No funciona en llama.cpp, LM Studio, Ollama, vLLM ni TGI. Para esos motores existe la edicion estandar XQ.
+- Contexto largo en 12 GB: el flag `--kv-vram 32768` mantiene 32K de cache K/V en la tarjeta y el resto en RAM del sistema, permitiendo `--context 524288` con 10,9-11,6 GB de VRAM. El flag opcional `--kv-sparse 2048` acelera la decodificacion en contextos largos leyendo solo las paginas K/V mas relevantes.
+- Latencia y throughput: 48,3 tok/s de decodificacion en RTX 3060 12 GB y 124,6-132,2 tok/s en RTX 4090, segun las tablas de la model card. En la RTX 3060 conviene activar `XOLOTL_TQP_MMQ=1` (el wrapper `xol-inkling-3060` lo hace automaticamente) para mejorar el prefill.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / motor | Notas |
+| Modelo | Parametros | Contexto | Tamano en disco | Licencia | Motor |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-XQT-Uncensored (este) | 26,07B totales | hasta 524.288 | Apache 2.0 | GGUF trellis, solo Xolotl | 10,9 GB, cabe en 12 GB, uncensored |
-| Inkling-2-Mini-XQ-Uncensored | 26,07B totales | hasta 524.288 | Apache 2.0 | GGUF estándar, motores GGUF | 13,9 GB, requiere 16 GB, más fiel al original (222 flips) |
-| Inkling-2-Mini original (Unbound v3) | 26,07B totales | no disponible | Apache 2.0 | NVFP4, safetensors | 22,9 GB, referencia de fidelidad (0 flips) |
-| Inkling-2-Mini base (thinkingmachines) | 26,07B totales | no disponible | Apache 2.0 | safetensors | Modelo original con rechazos; sin edición Unbound |
+| Inkling-2-Mini-XQT-Uncensored (este) | 26,07 B (MoE) | 32K en 12 GB, hasta 524K con `--kv-vram` | 10,94 GB | Apache 2.0 | Xolotl |
+| Inkling-2-Mini-XQ-Uncensored (mismo autor) | 26,07 B (MoE) | 32K en 16 GB | 13,93 GB | Apache 2.0 | Xolotl y motores GGUF estandar |
+| Inkling-2-Mini-Unbound (nokeepai) | 26,07 B (MoE) | no disponible | 22,9 GB (NVFP4) | Apache 2.0 | no disponible |
+| Thinking Machines Inkling-2-Mini (original) | 26,07 B (MoE) | no disponible | no disponible | Apache 2.0 | no disponible |
+
+La comparativa se limita a las variantes del mismo modelo base, ya que la informacion proporcionada no incluye datos de modelos de otros desarrolladores con los que contrastar parametros, contexto y rendimiento.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en el motor Xolotl; llama.cpp, LM Studio, Ollama y otros motores GGUF rechazarán cargar el archivo por los tipos trellis TQP5/6/7.
-- Requiere una build de Xolotl main del 28 de noviembre de 2026 o posterior; hay que re-ejecutar `tools/xolotl/fetch-llama.sh` tras actualizar.
-- Pérdida de fidelidad medible: 303 flips en 1.338 posiciones sensibles frente a 0 del original y 222 del XQ estándar; puede afectar a tareas que dependen de tokens poco probables.
-- Solo soporta inglés según la model card; no se declara soporte multilingüe.
-- La edición "uncensored" (Unbound v3) elimina los rechazos del modelo, lo que incrementa el riesgo de generar contenido dañino, sesgado o inexacto; no es adecuada para despliegues públicos sin filtros adicionales.
-- Riesgo de alucinación inherente a los modelos de lenguaje; los benchmarks publicados usan muestras pequeñas (100 preguntas en MMLU, 21 problemas en HumanEval, 24 en MATH), por lo que la varianza es alta.
-- El contexto más allá de 32K en tarjetas de 12 GB depende de la RAM del sistema y reduce el throughput de decode; `--kv-sparse 2048` es una aproximación que puede degradar la precisión en recuperación de información.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y la edición Unbound pueden arrastrar condiciones adicionales; conviene verificar las licencias de thinkingmachines/Inkling-2-Mini y de nokeepai/Inkling-2-Mini-Unbound antes de producción.
-- El repositorio tiene muy poca tracción (15 descargas, 0 likes) y fue creado en noviembre de 2026; no hay validación independiente de los benchmarks publicados.
-- El archivo de 13,9 GB XQT anterior (Unbound v2) fue reemplazado bajo el mismo nombre; si se necesita esa versión, hay que recurrir al historial del repositorio.
+- Solo funciona en Xolotl. llama.cpp, LM Studio, Ollama y otros motores GGUF rechazan cargar los tipos trellis TQP5/TQP6/TQP7; requiere Xolotl de 28 de noviembre de 2026 o posterior y recompilar con `tools/xolotl/fetch-llama.sh`.
+- Solo soporta ingles. La model card declara unicamente `en` como idioma; el rendimiento en castellano no esta documentado.
+- Es una edicion uncensored (Unbound v3) que elimina las negativas del modelo base. No es adecuada para aplicaciones orientadas al publico sin filtros adicionales, y su uso en produccion exige moderacion externa.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; la cuantizacion agresiva de los expertos anade 303 flips sobre las 1.338 posiciones sensibles respecto al modelo original, lo que puede traducirse en errores adicionales en tareas de alta precision.
+- La perdida de fidelidad es mayor que en la edicion XQ estandar (303 flips frente a 222) y que en el modelo original (0 flips); para aplicaciones sensibles conviene usar el fichero de 13,9 GB o el checkpoint completo.
+- La decodificacion mas alla de 32K con atencion exacta esta limitada por el ancho de banda de la RAM del sistema; el modo `--kv-sparse 2048` es una opcion experimental que puede degradar la precision en contextos largos.
+- Los benchmarks publicados usan muestras pequenas (100 preguntas de MMLU, 21 problemas de HumanEval, 24 de MATH), por lo que la varianza es alta y los resultados deben tomarse como orientativos.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo ni sobre el cumplimiento normativo derivado de su naturaleza uncensored.
+- El repositorio tiene 910 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/IndrasMirror/Inkling-2-Mini-XQT-Uncensored
-- Edición estándar XQ: https://huggingface.co/IndrasMirror/Inkling-2-Mini-XQ-Uncensored
+- Edicion estandar XQ: https://huggingface.co/IndrasMirror/Inkling-2-Mini-XQ-Uncensored
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Edición Unbound v3 de nokeep: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
-- Motor Xolotl: https://github.com/Indras-Mirror/Xolotl
-- Documentación de Inkling en Xolotl: https://github.com/Indras-Mirror/Xolotl/blob/main/docs/INKLING.md
-- Paper referenciado (arXiv:2406.11235): https://arxiv.org/abs/2406.11235
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Edicion Unbound de nokeepai: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
+- Repositorio del motor Xolotl: https://github.com/Indras-Mirror/Xolotl
+- Documentacion de Inkling en Xolotl: https://github.com/Indras-Mirror/Xolotl/blob/main/docs/INKLING.md
+- Receta de weight-space-programming de Concept Country: https://concept.country/research/weight-space-programming
+- Paper referenciado en las etiquetas (arXiv 2406.11235): https://arxiv.org/abs/2406.11235

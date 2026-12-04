@@ -2,84 +2,83 @@
 
 ## Resumen
 
-LFM3-1.7B-60-Aditional-Languages-Finetune es una conversión a formato GGUF de un modelo LFM3 de 1.700 millones de parámetros, publicada por el usuario Soundsus. El nombre del repositorio y de los ficheros de pesos sugieren que se trata de un ajuste fino orientado a ampliar la cobertura idiomática del modelo base mediante entrenamiento continuado (CPT) sobre textos de Wikipedia en múltiples idiomas, aunque la model card no documenta el proceso de entrenamiento ni los idiomas concretos cubiertos.
+LFM3-1.7B-60-Aditional-Languages-Finetune es un ajuste fino del modelo LFM3 de 1.700 millones de parametros (desarrollado originalmente por Liquid AI) realizado por el usuario Soundsus, orientado a ampliar la cobertura de idiomas mediante entrenamiento continuado sobre datos de Wikipedia en decenas de lenguas. El autor publica el modelo principalmente en formato GGUF para su uso con llama.cpp, junto con pesos en safetensors.
 
-El modelo base pertenece a la familia LFM3 de Liquid AI, una arquitectura que combina capas convolucionales y mecanismos de atención, si bien esta ficha no puede confirmar los detalles arquitectónicos exactos al no estar documentados en la información disponible. El repositorio se distribuye exclusivamente en cuantizaciones GGUF para su uso con llama.cpp, con versiones desde Q2_K_L hasta Q8_0.
+Se trata, segun la propia model card, de un intento fallido: el autor advierte explicitamente de que el modelo acabo generando texto incoherente ("jibberish") en muchos idiomas. Esta advertencia es el dato mas relevante para cualquier evaluacion, ya que invalida su uso en produccion para tareas multilingues.
 
-Su relevancia es limitada y experimental: se trata de una publicación sin descargas ni interacciones, sin licencia declarada y sin resultados de evaluación. Resulta útil únicamente como artefacto de prueba para quienes quieran experimentar con un modelo pequeño multilingüe en llama.cpp, no como una opción recomendada para producción.
+El interes de esta ficha es, por tanto, documental y de aprendizaje: ilustra los riesgos de los ajustes finos de continual pre-training sobre corpus enciclopedicos y sirve como caso de estudio de un experimento de expansion linguistica que no alcanzo los objetivos previstos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia LFM3; detalles no documentados) |
-| Parámetros totales | 1.728.801.600 |
-| Parámetros activos | no aplica (no es MoE según los datos disponibles) |
+| Arquitectura | Transformer (base LFM3 de Liquid AI; detalles no disponibles) |
+| Parametros totales | 1.728.801.600 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q2_K_L, Q3_K_M, Q4_K_M, Q5_K_M, Q8_0 |
-| Idiomas soportados | no disponible (el nombre indica "60 Additional Languages", sin listado) |
+| Tipos de cuantizacion | Q2_K_L, Q3_K_M, Q4_K_M, Q5_K_M, Q8_0 (GGUF) |
+| Idiomas soportados | no disponible (objetivo: 60 idiomas adicionales; resultados deficientes segun el autor) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (conversión realizada con Unsloth) |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base LFM3, más allá de que pertenece a la familia LFM3 de Liquid AI y de que el repositorio incluye código personalizado (`custom_code`), lo que sugiere que la arquitectura requiere implementaciones específicas para su carga. El tamaño de 1.728 millones de parámetros es coherente con un modelo denso de pequeña escala.
+El modelo parte de LFM3, la familia de modelos de Liquid AI, de la que se heredan la arquitectura transformer y el tokenizador. Sobre esa base se aplico un proceso de continual pre-training (CPT) con datos de Wikipedia en multiples idiomas, segun se deduce de los nombres de los archivos publicados (por ejemplo, `LFM3-1.7B-CPT-Wikipedia-Languages.Q4_K_M.gguf`). No se dispone de informacion sobre el numero de tokens utilizados, la composicion exacta del dataset, la mezcla de idiomas ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-El nombre del repositorio y de los ficheros (`CPT-Wikipedia-Languages`) apunta a un entrenamiento continuado sobre corpus de Wikipedia en varios idiomas, presumiblemente para reforzar competencias multilingües. No se documentan el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de ajuste supervisado o preferencias (RLHF/DPO). La conversión a GGUF se realizó con las herramientas de Unsloth, pero no se especifican los parámetros de cuantización más allá de la nomenclatura estándar de llama.cpp.
+La conversion a GGUF se realizo con Unsloth, y los archivos resultantes estan pensados para ejecutarse con llama.cpp mediante `llama-cli` (texto) o `llama-mtmd-cli` (multimodal). No se documentan innovaciones tecnicas adicionales ni detalles sobre la estrategia de entrenamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional, según la etiqueta `conversational` del repositorio.
-- Soporte de plantilla de chat compatible con llama.cpp mediante el flag `--jinja`.
-- Cobertura multilingüe potencialmente ampliada respecto al modelo base, según indica el nombre del repositorio (sin listado verificable de idiomas).
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`), lo que permite su despliegue en infraestructuras compatibles con la API de Hugging Face.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, visión, audio ni modo de pensamiento explícito.
+- Generacion de texto conversacional, heredada de la base LFM3.
+- El objetivo declarado era ampliar la cobertura a 60 idiomas adicionales mediante datos de Wikipedia.
+- Soporte de plantillas de chat mediante el flag `--jinja` en llama.cpp.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Advertencia: el autor indica que el modelo produce texto incoherente en muchos idiomas, por lo que las capacidades multilingues no son fiables.
+- No se documentan capacidades de tool calling, agentes, vision ni modo de razonamiento.
 
 ## Casos de uso
 
-- Pruebas de inferencia local en llama.cpp: el modelo puede cargarse con `llama-cli -hf Soundsus/LFM3-1.7B-60-Aditional-Languages-Finetune --jinja` para validar el pipeline de cuantización y la plantilla de chat en un entorno de desarrollo.
-- Experimentación con multilingüismo de bajo coste: dado su tamaño reducido y las cuantizaciones Q2/Q3, permite probar generación de texto en idiomas poco cubiertos por modelos pequeños en hardware modesto, aunque sin garantías de calidad.
-- Evaluación comparativa de cuantizaciones: al ofrecer cinco niveles de cuantización, sirve para medir la degradación de calidad y el ahorro de memoria entre Q2_K_L y Q8_0 en un mismo modelo.
-- Prototipado de asistentes conversacionales offline: su formato GGUF y su plantilla de chat permiten integrarlo en aplicaciones de escritorio o embebidas que no pueden depender de APIs externas.
-- Docencia y formación: útil como ejemplo práctico de conversión de pesos con Unsloth y despliegue con llama.cpp en cursos de IA open source.
-- Pruebas de integración en endpoints compatibles: la etiqueta `endpoints_compatible` permite validar flujos de despliegue gestionado con un modelo de 1,7B de bajo coste computacional.
+- Estudio de caso sobre continual pre-training: analizar por que un ajuste fino con datos de Wikipedia en 60 idiomas puede degradar la coherencia linguistica, comparando las salidas del modelo base y las de este ajuste.
+- Experimentacion docente en cursos de NLP: usar el modelo como ejemplo de buenas practicas de evaluacion multilingue antes de publicar un checkpoint.
+- Pruebas de pipeline GGUF: verificar la integracion de modelos GGUF con llama.cpp y Unsloth en entornos de laboratorio.
+- Evaluacion de tecnicas de cuantizacion: comparar el comportamiento de las variantes Q2_K_L a Q8_0 sobre un modelo pequeno de 1.7B en tareas controladas.
+- Investigacion sobre olvido catastrofico: medir la degradacion de capacidades del modelo base tras el CPT con datos enciclopedicos.
+- Reproduccion de experimentos: replicar el flujo de conversion a GGUF con Unsloth como referencia para otros proyectos.
+- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion ni ninguna aplicacion real que requiera coherencia linguistica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según cuantización): Q2_K_L en torno a 1 GB; Q3_K_M en torno a 1,3 GB; Q4_K_M en torno a 1,6 GB; Q5_K_M en torno a 1,9 GB; Q8_0 en torno a 2,5 GB, más overhead de contexto y caché KV.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM para Q4_K_M o superior; RTX 3060, RTX 4060, RTX 4090 o superiores ofrecen margen holgado. Para Q8_0 con contextos largos, se recomienda 6-8 GB.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU dedicada moderna e incluso en iGPU con memoria unificada suficiente.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama (previa importación del GGUF), y servidores compatibles con la API de Hugging Face por la etiqueta `endpoints_compatible`. vLLM y TGI no están confirmados para este formato.
+- VRAM estimada para inferencia: aproximadamente 1,2 GB en Q2_K_L, 1,5 GB en Q4_K_M y 2,5 GB en Q8_0, considerando los 1.7B parametros y el overhead de llama.cpp.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060); tambien cabe en CPU.
+- Cabe en GPU consumer: si, en practicamente todas las GPU modernas, incluso en iGPU con memoria unificada.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-mtmd-cli`), Ollama (previa importacion del GGUF), servidores compatibles con endpoints.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| LFM3-1.7B-60-Aditional-Languages-Finetune | 1,73B | no disponible | no disponible | GGUF | Hugging Face (0 descargas) |
-| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face (ampliamente adoptado) |
-| Llama 3.2 1B Instruct | 1,24B | 128.000 tokens | Llama 3.2 Community License | safetensors, GGUF | Hugging Face (ampliamente adoptado) |
-| SmolLM2-1.7B-Instruct | 1,71B | 8.192 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face (ampliamente adoptado) |
-
-La comparativa se limita a parámetros, contexto, licencia y disponibilidad, ya que no hay benchmarks publicados para el modelo de Soundsus. Frente a las alternativas, la principal desventaja es la ausencia de licencia declarada y de documentación, lo que complica su adopción frente a modelos con licencias permisivas y ecosistemas consolidados.
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| LFM3-1.7B-60-Aditional-Languages-Finetune | 1,7B | no disponible | no disponible | Ajuste fallido segun el autor |
+| LFM3-1.7B (base, Liquid AI) | 1,7B | no disponible | no disponible | Modelo base de referencia |
+| Qwen2.5-1.5B | 1,5B | 32K | Apache 2.0 | Alternativa multilingue consolidada |
+| Llama 3.2-1B | 1,2B | 128K | Llama 3.2 Community License | Alternativa ligera con amplia cobertura |
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifican condiciones de uso comercial, lo que impide asumir permisos de explotación en producción.
-- Sin resultados de evaluación: no hay benchmarks que permitan estimar la calidad real del ajuste multilingüe.
-- Idiomas no documentados: el nombre menciona "60 Additional Languages" pero no se lista ninguno, por lo que no se puede verificar la cobertura real.
-- Riesgo de alucinación: inherente a modelos de 1,7B sin evaluación publicada; la cuantización Q2_K_L agrava la degradación de calidad.
-- Contexto desconocido: no se documenta la ventana de contexto, lo que dificulta planificar casos de uso con entradas largas.
-- Repositorio sin tracción: cero descargas y cero interacciones, sin garantía de mantenimiento ni soporte del autor.
-- Arquitectura con código personalizado: requiere versiones de llama.cpp compatibles con la implementación específica de LFM3, lo que puede generar problemas de portabilidad.
-- Ausencia de información sobre sesgos: no se documentan sesgos conocidos ni medidas de mitigación.
+- El autor declara explicitamente que el modelo genera texto incoherente en muchos idiomas; no debe usarse en produccion.
+- Riesgo elevado de alucinacion y de degradacion del lenguaje tras el continual pre-training.
+- No hay informacion sobre la licencia, lo que impide determinar si el uso comercial esta permitido.
+- No se documentan sesgos conocidos, pero los datos de Wikipedia introducen sesgos enciclopedicos y de cobertura desigual entre idiomas.
+- El contexto maximo no esta documentado.
+- La calidad de las cuantizaciones bajas (Q2_K_L) puede agravar aun mas la perdida de coherencia.
+- Modelo con 0 likes y 568 descargas, sin validacion de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Soundsus/LFM3-1.7B-60-Aditional-Languages-Finetune
-- Unsloth (herramienta de conversión): https://github.com/unslothai/unsloth
+- Modelo en Hugging Face: https://huggingface.co/Soundsus/LFM3-1.7B-60-Aditional-Languages-Finetune
+- Unsloth (herramienta de conversion a GGUF): https://github.com/unslothai/unsloth
 - llama.cpp: https://github.com/ggml-org/llama.cpp

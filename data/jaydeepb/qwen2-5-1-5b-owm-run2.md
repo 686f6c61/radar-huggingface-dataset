@@ -2,86 +2,91 @@
 
 ## Resumen
 
-`jaydeepb/qwen2.5-1.5b-owm-run2` es un artefacto de investigación publicado en Hugging Face por el usuario jaydeepb. Se trata de una versión ajustada (fine-tuning) de `Qwen/Qwen2.5-1.5B`, entrenada durante una época sobre una muestra de 1 millón de secuencias del corpus **OpenWebMath**. El modelo no está pensado para uso productivo, sino como parte del trabajo *Predicting Memorization Before Fine-Tuning Language Models*: sirve como ejecución de ajuste "Run 2" reservada para evaluación, donde unos clasificadores entrenados predicen qué secuencias memoriza el modelo a partir de características del modelo base antes del ajuste.
+qwen2.5-1.5b-owm-run2 es un ajuste fino (fine-tuning) del modelo base Qwen2.5-1.5B, desarrollado por Jaydeep Borkar en el marco de un trabajo de investigacion sobre memorizacion en modelos de lenguaje. El modelo se ha entrenado durante una epoca sobre una muestra de un millon de secuencias de 128 tokens del dataset OpenWebMath, un corpus de contenido matematico extraido de la web. No es un modelo pensado para uso general, sino un artefacto experimental disenado para validar un clasificador que predice que secuencias memorizara un modelo antes de que se le entrene.
 
-Su relevancia no radica en la calidad generativa, sino en la reproducibilidad científica: permite verificar experimentalmente los resultados del estudio de memorización textual. La propia model card advierte explícitamente que el modelo puede reproducir literalmente fragmentos de sus datos de ajuste, por lo que debe tratarse con precaución. La arquitectura base es Qwen2 (transformer decoder denso) con aproximadamente 1.540 millones de parámetros, y los pesos se distribuyen en formato safetensors (3,1 GB en el repositorio).
+El trabajo asociado, titulado "Predicting Memorization Before Fine-Tuning Language Models" y firmado por Borkar, Mireshghallah y Smith, se presento en EACL 2027. Esta es la "Run 2" del estudio: se entrena sobre una muestra distinta de la usada en la Run 1, y sirve para comprobar si el clasificador entrenado con la Run 1 predice correctamente que secuencias memoriza esta segunda ejecucion. La relevancia es, por tanto, metodologica: aporta evidencia empirica sobre la predictibilidad de la memorizacion en el ajuste fino.
+
+Arquitectonicamente hereda la estructura transformer decoder-only de Qwen2.5-1.5B, con 1.543.714.304 parametros reales segun los pesos en safetensors. El contexto nativo del modelo base es de 32.768 tokens, aunque el entrenamiento de este ajuste se realizo con secuencias de solo 128 tokens. La licencia es Apache 2.0 y los pesos estan en formato safetensors, compatibles con transformers y text-generation-inference.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (familia Qwen2), denso |
+| Arquitectura | Transformer decoder-only (Qwen2), heredada de Qwen2.5-1.5B |
 | Parametros totales | 1.543.714.304 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (la base Qwen2.5-1.5B usa 32.768 tokens, pero no se confirma en la model card) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (entrenado sobre OpenWebMath, corpus principalmente en ingles) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens en el modelo base; entrenamiento de ajuste con secuencias de 128 tokens |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (los pesos publicados son safetensors en precision completa; al derivar de Qwen2.5 admite cuantizacion GGUF/AWQ mediante herramientas externas) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (3,1 GB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de **Qwen2.5-1.5B**, un transformer decoder denso de la familia Qwen2.5 de Alibaba con aproximadamente 1.540 millones de parametros. El ajuste fino consistio en una unica epoca de entrenamiento sobre una muestra de 1 millon de secuencias de **OpenWebMath**, un corpus de contenido matematico y cientifico extraido de la web y filtrado para conservar razonamiento cuantitativo. No se ha documentado el metodo de ajuste (full fine-tuning, LoRA u otro), el tamano de batch, la tasa de aprendizaje ni el hardware empleado: no disponible.
+El modelo parte de Qwen2.5-1.5B, un transformer decoder-only denso con atencion causal estandar, normalizacion RMSNorm, activacion SwiGLU y sesgo de atencion QKV (caracteristico de la familia Qwen2). No incorpora mezcla de expertos ni mecanismos de atencion lineal; es un modelo denso convencional de 1.500 millones de parametros.
 
-La particularidad de este artefacto es metodologica: constituye la ejecucion "Run 2" del paper *Predicting Memorization Before Fine-Tuning Language Models*. En ese trabajo se entrenan clasificadores que, usando solo caracteristicas del modelo base previas al ajuste, predicen que secuencias de entrenamiento seran memorizadas de forma textual (verbatim) por el modelo ajustado. Este modelo es el objetivo de esas predicciones, y su grado real de memorizacion es la variable que se evalua. No hay informacion sobre RLHF, DPO u otros alineamientos posteriores: no disponible.
+El ajuste fino se realizo durante una sola epoca sobre una muestra de un millon de secuencias de 128 tokens extraidas de OpenWebMath, con tasa de aprendizaje 5e-5 y schedule coseno. No se menciona el uso de RLHF, DPO ni tecnicas de alineacion adicionales; el objetivo del entrenamiento es puramente de investigacion sobre memorizacion, no de mejora de capacidades. La innovacion tecnica del trabajo no reside en el modelo sino en el clasificador que predice, antes del entrenamiento, que secuencias seran memorizadas; este modelo es el sujeto de validacion de dicha prediccion.
 
 ## Capacidades
 
-- Generacion de texto conversacional heredada del modelo base Qwen2.5-1.5B (pipeline `text-generation`).
-- Generacion y continuacion de contenido matematico y cientifico, por la naturaleza del corpus OpenWebMath usado en el ajuste.
-- Reproduccion (memorizacion) parcial y literal de secuencias del conjunto de ajuste: es el comportamiento objeto de estudio, no una capacidad deseable.
-- No se ha documentado soporte de tool calling / function calling: no disponible.
-- No se ha documentado soporte de agentes ni razonamiento multi-paso: no disponible.
-- No se ha documentado capacidad multimodal (vision, audio): no disponible.
-- Modo de razonamiento (thinking mode): no disponible.
+- Generacion de texto autoregresiva, heredada del modelo base Qwen2.5-1.5B.
+- Razonamiento matematico basico y resolucion de problemas aritmeticos, reforzado por el dominio del corpus de ajuste (OpenWebMath).
+- Generacion de codigo y comprension de lenguaje tecnico, capacidades presentes en el modelo base.
+- Soporte de tool calling y function calling: disponible en el modelo base Qwen2.5, aunque no se garantiza su preservacion tras el ajuste fino sobre un corpus puramente matematico.
+- Capacidades conversacionales basicas (tag conversational en el repositorio).
+- Capacidades multilingues: no documentadas para este ajuste; el modelo base Qwen2.5 soporta multiples idiomas, pero el ajuste puede haber degradado el rendimiento fuera del dominio matematico en ingles.
+- Modo thinking, vision o audio: no disponibles.
+- Capacidad de memorizacion de secuencias del corpus de entrenamiento, que es precisamente el objeto de estudio del modelo.
 
 ## Casos de uso
 
-- **Investigacion en memorizacion de LLMs**: reproducir o extender los experimentos del paper, midiendo que secuencias del corpus de ajuste aparecen de forma textual en las salidas del modelo.
-- **Desarrollo de clasificadores predictivos**: usar este modelo como objetivo de evaluacion para metodos que estimen la memorizacion antes del ajuste, comparando predicciones con la memorizacion real observada.
-- **Estudios de privacidad y extraccion de datos**: analizar cuanta informacion del corpus de entrenamiento puede extraerse de un modelo ajustado con datos publicos.
-- **Comparacion de tecnicas de mitigacion**: emplearlo como modelo de referencia sobre el que probar unlearning, regularizacion o deduplicacion de datos.
-- **Docencia y formacion**: material practico para cursos sobre memorizacion, sobreajuste y gobernanza de datos en modelos de lenguaje.
-- **Analisis del efecto de datos matematicos en modelos pequenos**: estudiar como una epoca sobre OpenWebMath modifica el comportamiento de Qwen2.5-1.5B frente a su modelo base.
-
-No es adecuado para asistentes de produccion, atencion al cliente, generacion de codigo en pipelines ni casos de uso comerciales: no fue ajustado ni alineado para ello.
+- Investigacion sobre memorizacion: el modelo sirve como sujeto experimental para validar clasificadores que predicen que secuencias memorizara un modelo tras el ajuste fino. Es su proposito principal y el unico documentado por los autores.
+- Reproduccion de experimentos de EACL 2027: permite replicar los resultados del paper "Predicting Memorization Before Fine-Tuning Language Models" comparando las predicciones del clasificador con la memorizacion real de esta Run 2.
+- Auditoria de privacidad en ajuste fino: util para estudiar como secuencias concretas de un corpus publico quedan memorizadas y que implicaciones tiene para la filtracion de datos sensibles en pipelines de entrenamiento.
+- Evaluacion de tecnicas de mitigacion de memorizacion: sirve como linea base para probar metodos de deduplicacion, regularizacion o filtrado de datos antes del ajuste fino.
+- Analisis de olvido catastrofico: al ajustarse sobre un corpus estrecho (matematicas en ingles), permite medir la degradacion de capacidades generales del modelo base y cuantificar el olvido.
+- Docencia y experimentacion academica: modelo pequeno (1.500 millones de parametros) que cabe en hardware modesto y permite a estudiantes reproducir experimentos de memorizacion sin grandes recursos de computo.
+- Generacion de texto matematico en ingles: uso secundario, limitado al dominio del corpus de ajuste, para completar pasajes de contenido matematico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de ninguna otra prueba, y el proposito del modelo es medir memorizacion, no rendimiento general.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de memorizacion cuantificada; el paper asociado es la fuente donde deberian consultarse dichos resultados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 3,1 GB de pesos, mas overhead de activaciones y KV cache; en la practica, 6-8 GB de VRAM son suficientes.
-- En FP32 (si se cargara sin half precision) se requeririan unos 6,2 GB de pesos.
-- GPUs recomendadas: cualquier GPU de consumo moderna (RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4090) ejecuta el modelo con holgura; no se necesitan A100 ni H100 para inferencia.
-- Cabe sin problemas en GPUs de consumo, incluso de gama media, y tambien es viable su ejecucion en CPU con librerias optimizadas, aunque con mayor latencia.
-- Opciones de despliegue: transformers (libreria nativa del repositorio), vLLM, TGI, llama.cpp (requiere conversion a GGUF, no disponible en el repo) u Ollama (requiere GGUF). No hay cuantizaciones publicadas en el repositorio.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 3,1 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, unos 4-6 GB para contextos cortos.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 1,6-2 GB de pesos.
+- VRAM estimada en cuantizacion de 4 bits (GGUF Q4): alrededor de 1 GB de pesos, con un consumo total de 2-3 GB.
+- GPU recomendadas: cualquier GPU consumer moderna con al menos 8 GB de VRAM (RTX 3060, RTX 4060, RTX 4070) para fp16; una RTX 4090 o A100/H100 no son necesarias pero ofrecen mayor throughput.
+- Cabe en GPU consumer: si, en la mayoria de tarjetas con 8 GB o mas, y en configuraciones de 4 bits incluso en GPUs con 4-6 GB.
+- Opciones de despliegue: transformers (libreria nativa del repositorio), text-generation-inference (tag text-generation-inference), vLLM, llama.cpp y Ollama mediante conversion a GGUF, y endpoints compatibles (tag endpoints_compatible).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Proposito |
-|---|---|---|---|---|
-| jaydeepb/qwen2.5-1.5b-owm-run2 | 1.543.714.304 | no disponible | Apache 2.0 | Artefacto de investigacion sobre memorizacion |
-| Qwen/Qwen2.5-1.5B (base) | ~1.540 M | 32.768 tokens (según ficha oficial) | Qwen Research / Apache 2.0 (versiones posteriores) | Modelo base de uso general |
-| Qwen/Qwen2.5-1.5B-Instruct | ~1.540 M | 32.768 tokens (según ficha oficial) | Apache 2.0 | Asistente ajustado con instrucciones |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| qwen2.5-1.5b-owm-run2 | 1.543.714.304 | 32.768 (base); ajuste con 128 | Ajuste fino experimental sobre OpenWebMath para estudio de memorizacion | Apache 2.0 | Hugging Face |
+| Qwen/Qwen2.5-1.5B | 1.500 millones aprox. | 32.768 | Modelo base generalista, alineado para uso conversacional | Apache 2.0 | Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1.500 millones aprox. | 32.768 | Version instruida del base, con alineacion | Apache 2.0 | Hugging Face |
+| Modelos de ~1.5B de la familia Llama o Gemma | ~1.000-2.000 millones | Variable | Modelos generalistas de tamano similar | Licencias propias (Llama, Gemma) | Hugging Face |
 
-La diferencia clave es el proposito: las variantes oficiales de Qwen estan pensadas para uso general o conversacional, mientras que este artefacto esta ajustado sobre OpenWebMath para un estudio de memorizacion y puede emitir datos de entrenamiento de forma literal.
+La comparacion relevante es con el modelo base Qwen2.5-1.5B: este ajuste no busca superarlo en capacidades, sino servir como objeto de estudio de memorizacion. Frente a modelos generalistas del mismo tamano, pierde rendimiento fuera del dominio matematico en ingles y gana especificidad en el corpus de ajuste, ademas de su valor como artefacto de investigacion reproducible.
 
 ## Limitaciones y advertencias
 
-- **Riesgo alto de reproduccion literal de datos**: la propia model card advierte que el modelo puede reproducir verbatim porciones de su conjunto de ajuste (OpenWebMath). No debe usarse en aplicaciones orientadas a usuario final.
-- **Sin alineamiento**: no hay indicios de RLHF, DPO ni ajuste por instrucciones, por lo que las salidas pueden ser incoherentes o no seguir indicaciones del usuario.
-- **Sesgos heredados**: hereda los sesgos de Qwen2.5-1.5B y del corpus OpenWebMath (contenido web, predominantemente en ingles); no se ha publicado analisis de sesgos: no disponible.
-- **Alucinaciones**: al ser un modelo pequeno sin alineamiento, el riesgo de generar contenido falso o matematicamente incorrecto es elevado.
-- **Idioma**: el corpus de ajuste es principalmente en ingles; el rendimiento en castellano no esta documentado: no disponible.
-- **Licencia**: Apache 2.0 permite uso comercial, pero la advertencia de memorizacion del autor hace desaconsejable cualquier despliegue productivo.
-- **Alcance**: es un artefacto de investigacion con descargas limitadas (246) y sin soporte comunitario documentado; su mantenimiento no esta garantizado.
+- Modelo de investigacion: no esta disenado ni validado para uso en produccion; su proposito es estudiar memorizacion, no ofrecer un asistente general.
+- Sesgos conocidos: hereda los sesgos del modelo base Qwen2.5-1.5B y los del corpus OpenWebMath, que esta sesgado hacia contenido matematico en ingles de fuentes web.
+- Riesgo de alucinacion: elevado, especialmente fuera del dominio matematico, ya que el ajuste estrecho puede degradar la fidelidad general del modelo base.
+- Limitaciones de contexto: aunque el modelo base soporta 32.768 tokens, el ajuste se realizo con secuencias de 128 tokens, por lo que el comportamiento con contextos largos no esta validado y puede ser deficiente.
+- Limitaciones de idioma: el entrenamiento se realizo sobre un corpus predominantemente en ingles; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea inferior al del modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo no es adecuado para produccion y su uso comercial carece de sentido practico dada su naturaleza experimental.
+- Caveat de produccion: la memorizacion de secuencias del corpus de entrenamiento es un comportamiento esperado y buscado en este modelo; no debe usarse para generar contenido que pueda reproducir datos de entrenamiento de forma literal.
+- Sin datos de benchmarks ni evaluaciones de seguridad publicadas en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jaydeepb/qwen2.5-1.5b-owm-run2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B
-- Paper de referencia (citado en la model card): *Predicting Memorization Before Fine-Tuning Language Models* — enlace directo no disponible
-- Corpus OpenWebMath: enlace directo no disponible
+- Dataset OpenWebMath: https://huggingface.co/datasets/open-web-math/open-web-math
+- Paper: https://arxiv.org/abs/2611.38437

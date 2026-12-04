@@ -2,90 +2,108 @@
 
 ## Resumen
 
-Liemo GPT Mini es un modelo de lenguaje de tipo decoder-only entrenado desde cero por el desarrollador independiente lijie1228 (bajo el paraguas del proyecto "烈模 Liemo"). Se distribuye en dos variantes: Liemo 64M, con 63,74 millones de parámetros y entrenado sobre wiki en chino más datos de conversación, y Liemo-mini 32M, con 33,49 millones de parámetros y un corpus compuesto al 95 % por diálogo y al 5 % por wiki. Ambos son modelos a nivel de carácter (char-level), es decir, tokenizan por carácter en lugar de por subpalabra, una decisión poco habitual en modelos modernos que simplifica el vocabulario pero limita la eficiencia.
+Liemo-mini (烈模-mini 32M) es un modelo de lenguaje decoder-only de 33,49 millones de parámetros entrenado desde cero por el desarrollador independiente lijie1228, publicado en Hugging Face bajo licencia MIT. Forma parte de una familia de dos modelos (64M y 32M) desarrollados íntegramente en una única GPU GTX 1650 de 4 GB, sin destilación ni recorte de modelos existentes: definición, vocabulario, procesado de corpus y scripts de entrenamiento son de autoría propia. El modelo aquí documentado corresponde al de 32M, distribuido en formato GGUF y orientado a conversación cotidiana en chino simplificado.
 
-El modelo resuelve un nicho muy concreto: servir como base experimental de generación de texto en chino con un coste computacional mínimo, apto para ejecutarse en hardware muy modesto o incluso en CPU. No compite con modelos de escala generalista; su interés es didáctico y de prototipado rápido, ya que el autor publica los pesos en formato `.pt` (requieren la definición del modelo) y en GGUF (F16 y Q8_0) listos para cargar con llama.cpp.
+El modelo emplea una arquitectura transformer decoder-only con Pre-LN, atención causal mediante `scaled_dot_product_attention`, activación GELU, weight tying entre `lm_head` y `wte`, embeddings posicionales aprendibles (no RoPE) y una ventana de contexto de solo 128 caracteres. El vocabulario es de nivel carácter (9.896 tokens), construido de forma independiente para este modelo. Se entrenó sobre 220 millones de tokens (95% diálogo cotidiano, 5% Wikipedia en chino) seguido de un ajuste supervisado en tres iteraciones.
 
-La relevancia actual es limitada pero clara para quien quiera estudiar el entrenamiento desde cero de un GPT pequeño en chino, experimentar con cuantización GGUF a escalas minúsculas o integrar un generador de texto de bajo consumo en entornos con restricciones de memoria. La información pública disponible es escasa: no hay model card detallada, ni benchmarks, ni documentación de la arquitectura más allá de la tabla de parámetros y corpus.
+Su relevancia es fundamentalmente didáctica y de investigación: demuestra un pipeline completo de preentrenamiento y SFT en hardware de consumo extremadamente limitado, con entrenamiento interrumpible y prioridad IDLE para no penalizar al usuario. No obstante, sus capacidades de conocimiento son muy limitadas: en la evaluación propia de 100 preguntas obtiene 13/100, y el autor atribuye el techo a la calidad del corpus de SFT más que al número de parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT), tokenización a nivel de carácter (char-level) |
-| Parametros totales | 63,74 M (Liemo 64M) / 33,49 M (Liemo-mini 32M) |
+| Arquitectura | Transformer decoder-only, Pre-LN, atención causal, GELU, weight tying, embeddings posicionales aprendibles |
+| Parametros totales | 33.486.336 (33,49M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16 y Q8_0 (GGUF); pesos `.pt` en precisión original no especificada |
-| Idiomas soportados | Chino (zh) |
+| Longitud de contexto | 128 caracteres (block_size 128) |
+| Tipos de cuantizacion | FP16 (GGUF f16, 64,0 MB) y Q8_0 (GGUF q8_0, 38,6 MB); K-quants no implementados en la librería usada |
+| Idiomas soportados | Chino (zh), principalmente simplificado; soporte limitado de otros idiomas por vocabulario a nivel de carácter |
 | Licencia | MIT |
-| Formato de pesos | `.pt` (requiere definición del modelo) y GGUF (F16, Q8_0) |
+| Formato de pesos | GGUF (f16 y q8_0) y PyTorch `.pt` (best_fp16.pt); safetensors reportado en metadatos del repo |
+| Capas / cabezas / dimension | 9 capas / 8 cabezas / 512 dimensiones de embedding |
+| Vocabulario | 9.896 tokens (nivel carácter) |
+| Datos de entrenamiento | 220M tokens (95% diálogo cotidiano, 5% Wikipedia china) |
+| Hardware de entrenamiento | 1x GTX 1650 4 GB, PyTorch 2.0.1+cu117 |
+| Tamano del repo | 0,5 GB |
+| Descargas | 449 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only estándar de tipo GPT, entrenado desde cero y con tokenización a nivel de carácter. El autor no detalla el número de capas, dimensión oculta, número de cabezas de atención ni la longitud de contexto, por lo que estos hiperparámetros no están disponibles. La elección de tokenización por carácter implica un vocabulario reducido (probablemente unos pocos miles de caracteres chinos) y secuencias más largas en tokens para el mismo texto, lo que penaliza la eficiencia frente a tokenizadores BPE.
+El modelo es un transformer decoder-only de 9 capas, 8 cabezas de atención y 512 dimensiones de embedding, con MLP de dimensión intermedia 4x (2.048) y activación GELU. La normalización es Pre-LN, la atención causal se implementa con `torch.nn.functional.scaled_dot_product_attention` (matemáticamente equivalente a una máscara triangular inferior manual) y `lm_head.weight` comparte pesos con `wte.weight`. La posición se codifica con embeddings aprendibles en lugar de RoPE, y el vocabulario es de nivel carácter con 9.896 entradas. La dimensión 512 es divisible por los tamaños de bloque de cuantización de GGML (32/256), lo que permite cuantización Q8_0 por bloques con una pérdida de peso aproximada del 0,22%.
 
-En cuanto a los datos, Liemo 64M se entrenó sobre wiki en chino más datos de conversación, mientras que Liemo-mini 32M usó un corpus compuesto al 95 % por diálogo y al 5 % por wiki, lo que explica su orientación conversacional. No se documenta el número total de tokens de entrenamiento, la composición exacta del dataset, ni si hubo fases de ajuste fino supervisado, RLHF o DPO. Tampoco se describen innovaciones técnicas como decodificación especulativa o atención lineal; el modelo parece ser una implementación convencional a pequeña escala.
+El entrenamiento se dividió en dos fases. La preetapa consumió 220 millones de tokens (95% conversación cotidiana, 5% Wikipedia china) durante 178.000 pasos, con una mejor pérdida de validación de 0,335 (perplejidad aproximada de 1,4); el entrenamiento se ejecutó con prioridad IDLE y pausa automática cuando el usuario utilizaba la máquina, durante unas 20 horas. La fase de SFT tuvo tres iteraciones: v1 (40.000 pares de réplica conversacional) fracasó con salida degenerada en puntuación; v2 (30.000 pares pregunta-respuesta reales) mejoró la diversidad de 1/8 a 6/8; v3 (80.000 pares reales más 9.715 de saludos) alcanzó la mejor validación de 0,2642 y 13/100 en el benchmark propio. No se reporta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto en chino a nivel de carácter, con coherencia limitada por el tamaño del modelo.
-- Generación de respuestas conversacionales, especialmente en la variante 32M, entrenada mayoritariamente con diálogo.
-- Continuación de texto y modelado de lenguaje genérico sobre contenido tipo wiki.
-- Ejecución en CPU y hardware de bajos recursos gracias a los formatos GGUF F16 y Q8_0.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingüe más allá del chino.
-- No se documentan modos especiales (thinking, visión, audio) ni otras modalidades.
+- Generación de texto conversacional en chino simplificado, orientada a respuestas breves de charla cotidiana.
+- Continuación de diálogo multi-turno dentro de la ventana de 128 caracteres.
+- Respuestas de cortesía y saludos (4/20 en la dimensión de寒暄 del benchmark propio).
+- Respuestas de consuelo emocional básicas (4/20 en la dimensión correspondiente).
+- Capacidad de conocimiento factual muy limitada: 0/20 en geografía e historia y 1/20 en ciencia y literatura.
+- No dispone de soporte documentado de tool calling ni function calling.
+- No dispone de soporte documentado de agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, visión ni audio.
+- Multilingüismo muy restringido: el vocabulario a nivel de carácter y el corpus están centrados en chino.
+- Capacidad de generación de código y matemáticas: no disponible (no evaluada, sin evidencia en la model card).
 
 ## Casos de uso
 
-- Prototipado educativo de entrenamiento desde cero: el modelo sirve para estudiar el pipeline completo de un GPT pequeño en chino, desde la tokenización por carácter hasta la exportación a GGUF, con un coste de cómputo mínimo.
-- Generación de texto de relleno en aplicaciones de demostración: útil para poblar interfaces o tests con texto chino sintético sin depender de APIs externas ni de modelos grandes.
-- Experimentación con cuantización GGUF: sus dos variantes (F16 y Q8_0) permiten comparar calidad y tamaño en un rango de parámetros muy pequeño, ideal para validar herramientas de llama.cpp.
-- Chatbot de juguete o asistente de bajo consumo: la variante 32M, entrenada al 95 % con diálogo, puede integrarse en entornos embebidos o scripts para generar respuestas conversacionales simples en chino.
-- Filtrado o etiquetado léxico aproximado: al modelar caracteres, puede emplearse para tareas exploratorias de puntuación de secuencias cortas en chino, siempre con validación humana.
-- Base para fine-tuning experimental: al ser MIT y tener pocos parámetros, es una base barata para probar recetas de ajuste fino sobre dominios concretos antes de escalar a modelos mayores.
-- Enseñanza de NLP en chino: sirve como ejemplo práctico de las limitaciones de la tokenización por carácter frente a BPE en un contexto docente.
+- Demostración educativa de preentrenamiento y SFT desde cero: sirve para ilustrar un pipeline completo (tokenización a nivel de carácter, preentrenamiento, SFT con answer-only loss, evaluación con conjunto reservado) en una sola GPU de 4 GB, con pesos y GGUF publicados.
+- Prototipado de chatbots de charla trivial en chino: adecuado para maquetar interfaces conversacionales donde la coherencia factual no es requisito, gracias a su tamaño reducido y a su GGUF Q8_0 de 38,6 MB.
+- Pruebas de despliegue en llama.cpp: el GGUF es autodescriptivo y se carga directamente, lo que permite validar flujos de inferencia local en entornos con recursos mínimos.
+- Investigación sobre calidad de datos frente a escala: el contraste documentado entre el 64M (94/100) y el 32M (13/100) con corpus distintos permite estudiar cómo la composición del SFT condiciona el rendimiento más que el número de parámetros.
+- Entrenamiento continuo con reanudación ante fallos: el pipeline incorpora guardado atómico y reanudación tras cortes, útil como referencia para entrenamientos largos en hardware inestable o compartido.
+- Evaluación de cuantización GGUF en modelos pequeños: la comparación entre f16 y Q8_0 (error de peso 0,22%) permite medir el impacto de la cuantización en un modelo de 33M con vocabulario de carácter.
+- Base para experimentos de ajuste fino: al ser MIT y de pequeño tamaño, puede servir como punto de partida para estudiar técnicas de SFT en dominios concretos con presupuesto mínimo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluación propia del autor sobre un conjunto estándar de 100 preguntas (5 dimensiones x 20 preguntas):
+
+| Dimension | Liemo 64M | Liemo-mini 32M |
+|---|---|---|
+| Conocimiento: geografía e historia | 19/20 (95%) | 0/20 (0%) |
+| Conocimiento: ciencia y literatura | 20/20 (100%) | 1/20 (5%) |
+| Saludos y cortesía | 18/20 (90%) | 4/20 (20%) |
+| Consuelo emocional | 18/20 (90%) | 4/20 (20%) |
+| Respuesta cotidiana | 19/20 (95%) | 4/20 (20%) |
+| Total | 94/100 (94%) | 13/100 (13%) |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor no reporta comparaciones con modelos de referencia externos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en F16 para ambos modelos (63,74 M parámetros ≈ 127 MB en F16; 33,49 M ≈ 67 MB en F16); en Q8_0 aproximadamente la mitad.
-- GPU recomendadas: cualquier GPU consumer moderna es sobrada; el modelo cabe en iGPU y en CPU.
-- Cabe en cualquier GPU consumer, incluidas GTX 1050, RTX 3050 o inferiores, y también en Raspberry Pi y dispositivos embebidos con suficiente RAM.
-- Opciones de despliegue: llama.cpp con los ficheros GGUF (F16 o Q8_0); los pesos `.pt` requieren cargar la definición del modelo en PyTorch.
-- Latencia y throughput: no disponibles; por el tamaño, se espera inferencia en tiempo real incluso en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en FP16 (64 MB de pesos) y aproximadamente 40 MB en Q8_0; el coste real lo dominan el contexto y el runtime.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; el propio autor entrenó en una GTX 1650 de 4 GB. Funciona en CPU sin problema.
+- Cabe en cualquier GPU de consumo, incluidas integradas y placas tipo Raspberry Pi, dado el tamaño del GGUF Q8_0 (38,6 MB).
+- Opciones de despliegue: llama.cpp para los GGUF; PyTorch para los `.pt` (requiere implementar la definición del modelo, ya que el repo no incluye `model.py`, aunque el campo `cfg` de los pesos contiene la configuración completa). No se documenta soporte de vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño, se espera generación en tiempo real en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Liemo 64M | 63,74 M | no disponible | zh | MIT | `.pt`, GGUF |
-| Liemo-mini 32M | 33,49 M | no disponible | zh | MIT | `.pt`, GGUF |
-| Modelos GPT-2 pequeños (referencia) | 124 M | 1024 | en | MIT | safetensors, GGUF |
-| TinyLlama (referencia) | 1,1 B | 2048 | en, zh | Apache 2.0 | safetensors, GGUF |
+| Liemo-mini 32M | 33,49M | 128 caracteres | 13/100 en benchmark propio de 100 preguntas | MIT | GGUF f16/Q8_0 y `.pt` en Hugging Face |
+| Liemo 64M | 63,74M | 128 caracteres | 94/100 en el mismo benchmark propio | MIT | GGUF f16/Q8_0 y `.pt` en Hugging Face |
+| Alternativas de tamaño similar (p. ej. modelos tipo TinyLlama, Qwen pequeños) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre Liemo y estos modelos de referencia; la comparación se limita a escala, licencia y formatos. Los modelos citados como referencia son alternativas de escala superior y no equivalentes directos.
+No se dispone de datos verificables de benchmarks comunes ni de comparaciones con modelos de terceros en la información proporcionada; la comparación directa con alternativas de la misma categoría no está disponible.
 
 ## Limitaciones y advertencias
 
-- Tamaño muy reducido (33-64 M de parámetros): la coherencia, el conocimiento factual y la calidad de generación serán limitados en comparación con modelos de miles de millones de parámetros.
-- Riesgo elevado de alucinación y de respuestas incoherentes, especialmente en temas factuales.
-- Tokenización por carácter: menor eficiencia y posible peor manejo de palabras poco frecuentes o de puntuación.
-- Idiomas: solo chino documentado; no se garantiza comportamiento en otros idiomas.
-- Longitud de contexto no documentada: no se puede planificar su uso en conversaciones largas sin verificación empírica.
-- Sesgos: no se documenta ningún análisis de sesgos; al entrenarse con wiki y diálogo en chino, puede reproducir sesgos presentes en esos corpus.
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte; conviene auditar los datos de entrenamiento antes de usarlo en producción.
-- Ausencia de benchmarks y de documentación técnica detallada: difícil justificar su adopción en entornos productivos.
-- Los pesos `.pt` requieren la definición del modelo del autor; solo los GGUF son autocontenidos y directamente cargables.
+- Ventana de contexto de solo 128 caracteres: no puede procesar documentos, conversaciones largas ni instrucciones extensas.
+- Vocabulario a nivel de carácter: cobertura limitada de caracteres poco frecuentes, emoji y otros idiomas; el rendimiento fuera del chino es marginal.
+- Conocimiento factual muy débil: 0/20 en geografía e historia y 1/20 en ciencia y literatura; riesgo alto de alucinación en preguntas de conocimiento.
+- El conocimiento del modelo 64M proviene de datos inyectados en el SFT; el 32M apenas tiene conocimiento factual y está pensado para continuación de diálogo.
+- Sesgos: no se documentan evaluaciones de sesgo; al entrenarse sobre diálogo cotidiano y Wikipedia, puede reproducir estereotipos presentes en esos corpus.
+- Licencia MIT: permite uso comercial, modificación y distribución conservando la atribución; no se documentan restricciones adicionales.
+- El repositorio no incluye `model.py`; para cargar los `.pt` es necesario reimplementar la arquitectura a partir de la configuración descrita.
+- La cuantización K-quants no está disponible para este modelo por limitaciones de la librería `gguf` empleada; solo se ofrecen f16 y Q8_0.
+- No hay evidencia de soporte de tool calling, agentes ni razonamiento multi-paso; no debe emplearse en pipelines que requieran estas capacidades.
+- El benchmark de 100 preguntas es de elaboración propia del autor y no está estandarizado, por lo que no es directamente comparable con evaluaciones de terceros.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/lijie1228/liemo-gpt-mini
-- Pesos Liemo 64M: https://huggingface.co/lijie1228/liemo-gpt-mini/tree/main/liemo-64m/weights
-- Pesos Liemo-mini 32M: https://huggingface.co/lijie1228/liemo-gpt-mini/tree/main/liemo-32m/weights
-- llama.cpp (carga de GGUF): https://github.com/ggerganov/llama.cpp
+- Model card del autor (incluida en el repositorio de Hugging Face): https://huggingface.co/lijie1228/liemo-gpt-mini/blob/main/README.md
+- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos asociados a este modelo.

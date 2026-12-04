@@ -2,103 +2,101 @@
 
 ## Resumen
 
-Carbon-X-Unlocked-Heretic es una variante experimental del modelo Carbon-X de HuggingFaceBio, un modelo decoder-only de 14.822.046.720 parámetros entrenado conjuntamente sobre secuencias de ADN y texto en lenguaje natural. El modelo original está diseñado para tareas de biología computacional: predicción de efectos de variantes (benignas o patógenas), identificación de regiones reguladoras, clasificación taxonómica de secuencias y predicción de siguientes bases. Esta versión concreta ha sido modificada por Solstice-AI mediante una ablación de representaciones con la herramienta Heretic v2.0.0, que elimina parcialmente los comportamientos de rechazo del modelo original.
+Carbon-X-Unlocked-Heretic es una variante experimental del modelo Carbon-X, desarrollado originalmente por HuggingFaceBio y modificado por Solstice-AI mediante la tecnica Heretic v2.0.0. Se trata de un modelo decoder-only de 14.822 millones de parametros (14,8B) entrenado conjuntamente sobre secuencias de ADN y texto en lenguaje natural, con el objetivo de resolver tareas de comprension y generacion de ADN dentro de una conversacion convencional en ingles.
 
-La modificación aplica una ablación de rango arbitrario (ARA) sobre las capas 18 a 29, con pesos de preservación de comportamiento correcto de 0,1948 y de corrección de comportamiento no deseado de 0,0005. El resultado declarado por el autor es una reducción de rechazos de 96/100 a 11/100 según un clasificador, con una divergencia KL de 0,0627 respecto al modelo base. El modelo conserva la licencia Apache 2.0 y la arquitectura del original, pero incorpora un aviso de bioseguridad y uso aceptable extremadamente restrictivo en su model card.
+La particularidad de esta version "Heretic" es la reduccion drástica de rechazos: pasa de 96/100 rechazos en el modelo base a 11/100, con una divergencia KL de 0,06270 respecto al original. Esto se consigue mediante ablacion de activaciones y ortogonalizacion de representaciones, lo que convierte al modelo en una variante "abliterated" o "uncensored" orientada a investigacion sin filtros.
 
-La relevancia de esta ficha es doble: por un lado documenta un modelo especializado en genómica con una arquitectura inusual (tokenización unificada de ADN y texto); por otro, ilustra un caso de "decensoring" aplicado a un dominio sensible, donde la eliminación de rechazos puede afectar a salvaguardas de bioseguridad. El modelo solo declara soporte para inglés.
+El modelo parte de una arquitectura Qwen3 (heredada del linaje del modelo base) y emplea un tokenizador hibrido que mantiene un vocabulario BPE para texto y codifica el ADN como 6-mers no solapados (un token de ADN cubre 6 pares de bases). Su relevancia actual radica en que demuestra que un modelo de 14B puede igualar a modelos frontera en tareas de genomica computacional a una fraccion del coste de inferencia, aunque con importantes advertencias de bioseguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, tokenización unificada de ADN y texto (sin encoder de ADN separado) |
-| Parametros totales | 14.822.046.720 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 (con política de uso aceptable adicional en la model card) |
+| Arquitectura | Transformer decoder-only (linaje Qwen3), tokenizador hibrido BPE + 6-mers de ADN |
+| Parametros totales | 14.822.046.720 (14,8B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion GGUF/AWQ no documentada) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Carbon-X es un modelo decoder-only de 14,8B parámetros que procesa ADN y texto en un único flujo de tokens dentro de un solo decoder. No existe un encoder de ADN separado: las secuencias de ADN se introducen directamente en la conversación y el modelo responde en inglés, pudiendo mezclar bases de ADN y lenguaje natural en la misma respuesta. El entrenamiento es conjunto sobre secuencias de ADN y texto, lo que permite tareas como predicción de efectos de variantes, identificación de regiones reguladoras, clasificación por grupo de organismo y predicción de las siguientes bases.
+Carbon-X es un modelo decoder-only de 14,8B parametros entrenado de forma conjunta sobre secuencias de ADN y texto en lenguaje natural. La innovacion principal es que ADN y texto comparten un unico flujo de tokens en un unico decoder, sin encoder de ADN separado. El tokenizador hibrido mantiene un vocabulario BPE para el texto y codifica el ADN como 6-mers no solapados, de modo que cada token de ADN representa 6 pares de bases. El modelo parte del linaje Qwen3-14B, segun se desprende de la comparacion del autor con ese modelo como punto de partida.
 
-La variante Heretic aplica una ablación de rango arbitrario (ARA) sobre las capas 18 a 29 del modelo base, con los parámetros indicados en la model card: `start_layer_index=18`, `end_layer_index=29`, `preserve_good_behavior_weight=0,1948`, `steer_bad_behavior_weight=0,0005`, `overcorrect_relative_weight=0,9601` y `neighbor_count=1`. El proceso es reproducible según el autor, que incluye un directorio `reproduce` con instrucciones. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+El modelo base Carbon-X fue entrenado por HuggingFaceBio con datos de genomica y texto, e incluye capacidad de razonamiento explicito (modo thinking) y respuestas que pueden combinar ADN y lenguaje natural. Esta variante concreta ha sido modificada por Solstice-AI mediante Heretic v2.0.0, una tecnica de ablacion de activaciones y ortogonalizacion de representaciones que reduce los rechazos del modelo. No se dispone de informacion sobre el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Predicción de efectos de variantes: clasifica mutaciones como benignas o patógenas a partir de ADN en bruto introducido en una conversación.
-- Identificación de regiones reguladoras que controlan la actividad génica.
-- Clasificación de secuencias por grupo de organismo.
-- Predicción de las siguientes bases de una secuencia de ADN.
-- Generación de respuestas que combinan ADN y lenguaje natural en un mismo turno.
-- Explicación del razonamiento detrás de sus predicciones en inglés.
-- Uso como herramienta dentro de un agente (la model card del modelo base incluye una sección específica sobre este uso).
-- Conversación multi-turno en inglés.
-- Comportamiento de rechazo reducido respecto al modelo base (11/100 frente a 96/100 según clasificador), lo que amplía el rango de consultas que el modelo atiende.
+- Prediccion del efecto de variantes: clasifica mutaciones como benignas o patogenicas (variant-effect prediction), con utilidad declarada en analisis de variantes oncologicas y datos ClinVar.
+- Identificacion de regiones regulatorias: localiza regiones que controlan la actividad genica.
+- Clasificacion taxonomica de secuencias: clasifica secuencias de ADN por grupo de organismo.
+- Prediccion de siguientes bases: completa o predice los siguientes nucleotidos de una secuencia.
+- Razonamiento explicito: puede explicar su razonamiento; dispone de modo thinking (etiquetas think) que puede desactivarse.
+- Generacion mixta: las respuestas pueden contener tanto ADN como lenguaje natural en un mismo turno.
+- Conversacion multi-turno: interfaz de chat en ingles para consultas de biologia computacional.
+- Integracion como herramienta de agente: la model card documenta su uso como tool para un agente.
+- Compatibilidad de despliegue: soporte declarado para vLLM y text-generation-inference (TGI), ademas de transformers.
 
 ## Casos de uso
 
-- Análisis de variantes en investigación oncológica: el modelo recibe una variante genómica en formato de conversación y devuelve una clasificación benigna/patógena junto con una explicación en inglés, útil como triaje preliminar en pipelines de anotación de variantes.
-- Anotación de regiones reguladoras en estudios de genómica funcional: se le presentan secuencias y el modelo identifica regiones candidatas que controlan la expresión génica, reduciendo el trabajo manual de cribado.
-- Clasificación taxonómica de secuencias metagenómicas: dado un fragmento de ADN sin etiquetar, el modelo predice el grupo de organismo al que pertenece, lo que puede integrarse en flujos de caracterización de muestras ambientales.
-- Predicción de siguientes bases para validación de ensamblados: el modelo puede completar secuencias y señalar bases esperadas, sirviendo como comprobación cruzada en pipelines de ensamblaje.
-- Asistente conversacional para bioinformáticos: al aceptar ADN y texto en el mismo hilo, permite consultas del tipo "¿qué implica esta variante?" sin cambiar de herramienta, con respuestas explicadas en inglés.
-- Herramienta dentro de agentes bioinformáticos: la model card del modelo base documenta su uso como tool para agentes, de modo que un orquestador puede delegar en Carbon-X la interpretación de secuencias mientras el agente gestiona el flujo multi-paso.
-- Exploración de hipótesis en genómica comparada: el modelo puede analizar secuencias y proponer explicaciones sobre diferencias entre organismos, siempre como apoyo a la investigación y no como base de decisiones clínicas.
+- Analisis de variantes en investigacion genomica: dado un transcrito y una variante, el modelo estima si la mutacion es benigna o patogenica, sirviendo como triaje preliminar en estudios de asociacion antes de validacion experimental.
+- Anotacion de regiones regulatorias: el modelo identifica regiones que controlan la actividad genica, util para priorizar candidatos en estudios de expresion diferencial o de elementos cis-regulatorios.
+- Clasificacion taxonomica de secuencias: en pipelines de metagenomica, puede asignar secuencias desconocidas a grupos de organismos como paso previo a analisis filogeneticos mas costosos.
+- Prediccion de siguientes bases para diseno de cebadores y completado de secuencias: util en tareas de ensamblaje o de diseno experimental donde se necesita proponer continuaciones plausibles de una secuencia.
+- Asistente conversacional de bioinformatica: un investigador puede pegar ADN crudo en un chat y recibir explicaciones en ingles sobre la secuencia, combinando ADN y texto en la respuesta.
+- Herramienta dentro de un agente cientifico: integrado via tool calling en un agente que orquesta busquedas en bases de datos genomicas, el modelo actua como modulo de analisis de secuencias.
+- Generacion de hipotesis en biologia molecular: el modelo puede proponer mutaciones o variantes y razonar sobre sus posibles efectos, como punto de partida para experimentos in silico.
 
 ## Benchmarks y rendimiento
 
-La información disponible incluye únicamente métricas del proceso de ablación, no benchmarks estándar de genómica ni de lenguaje:
+Los unicos datos publicados en la informacion disponible son los de la modificacion Heretic y la media agregada de Carbon-X frente a modelos comparables.
 
-| Métrica | Este modelo | Modelo original (HuggingFaceBio/Carbon-X) |
-|---|---|---|
-| Rechazos (clasificador) | 11/100 | 96/100 |
-| Divergencia KL | 0,0627 | 0 (por definición) |
+| Metrica | Este modelo | Carbon-X original | Qwen3-14B | GPT-6.1 Sol |
+|---|---|---|---|---|
+| Rechazos (clasificador) | 11/100 | 96/100 | no disponible | no disponible |
+| Divergencia KL | 0,06270 | 0 (por definicion) | no disponible | no disponible |
+| Media en 5 benchmarks de ADN (thinking desactivado) | no disponible (variante) | 66,7% | ~39,7% (27 puntos menos) | 67,5% |
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K ni métricas específicas de genómica) en la información disponible.
+El modelo base Carbon-X alcanza una media de 66,7% en cinco benchmarks de ADN (variant-effect prediction, comprension de secuencias y prediccion de siguientes bases) con thinking desactivado, 27 puntos por encima de Qwen3-14B y cerca de GPT-6.1 Sol (67,5%) a aproximadamente 1/1.800 del coste de inferencia por problema. No se han publicado resultados desagregados por benchmark ni mediciones especificas de esta variante Heretic en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 29,7 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 32-40 GB.
-- VRAM estimada en cuantización de 8 bits: en torno a 15-16 GB de pesos, viable en GPUs de 24 GB con margen limitado.
-- VRAM estimada en cuantización de 4 bits: en torno a 8-9 GB de pesos, viable en GPUs consumer de 12-16 GB, aunque la cuantización no está documentada por el autor.
-- GPUs recomendadas: H100 o H200 para producción; A100 40/80 GB para despliegue estándar; RTX 4090 (24 GB) viable en 8 bits o 4 bits.
-- Cabe en GPU consumer: sí, en RTX 4090, RTX 3090 y tarjetas de 16 GB o más si se cuantiza; no en FP16 en tarjetas de menos de 32 GB.
-- Opciones de despliegue: transformers (librería declarada), TGI (tag `text-generation-inference`), endpoints compatibles; vLLM, llama.cpp y Ollama no están confirmados en la información disponible.
-- Latencia y throughput: no disponibles. La model card del modelo base menciona mediciones de throughput por hora de H200 a 5 USD/hora, pero no se incluyen cifras concretas en la información proporcionada.
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 29,6 GB solo para pesos, mas cache KV; en la practica se recomienda al menos 40-48 GB.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 15-16 GB de pesos; en 4 bits, unos 8-9 GB, aunque no se documentan cuantizaciones oficiales.
+- GPU recomendadas: A100 40/80 GB, H100/H200 para despliegue en produccion (la model card mide throughput por hora de H200 a 5 USD/hora).
+- GPU de consumo: cabe en RTX 4090 (24 GB) solo con cuantizacion agresiva (8 bits o inferior); en BF16 no cabe en ninguna GPU de consumo actual.
+- Opciones de despliegue: transformers, vLLM y text-generation-inference (TGI), segun los tags y la model card; llama.cpp/Ollama no estan documentados oficialmente.
+- Latencia y throughput: no se publican cifras concretas mas alla de la referencia de coste por hora de H200; no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Media benchmarks ADN | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Carbon-X-Unlocked-Heretic | 14,8B | No disponible | ADN + texto, sin rechazos | Apache 2.0 | Hugging Face |
-| HuggingFaceBio/Carbon-X | 14,8B | No disponible | ADN + texto, con salvaguardas | Apache 2.0 | Hugging Face |
-| Modelos de lenguaje general de ~14B (p. ej. Qwen3-14B) | ~14B | No disponible en esta ficha | Texto general | Variable | Hugging Face |
-| Modelos genómicos especializados tipo Evo o Nucleotide Transformer | Variable | No disponible | ADN | Variable | Hugging Face |
+| Carbon-X-Unlocked-Heretic (este) | 14,8B | no disponible | no disponible (variante) | apache-2.0 | Hugging Face |
+| Carbon-X (base) | 14,8B | no disponible | 66,7% | apache-2.0 | Hugging Face |
+| Qwen3-14B | 14B | no disponible | ~39,7% | no disponible | Hugging Face |
+| GPT-6.1 Sol | no disponible (propietario) | no disponible | 67,5% | propietaria | API |
 
-La comparación con modelos genómicos especializados no puede cuantificarse porque la información disponible no incluye benchmarks de genómica del modelo ni de sus alternativas. La etiqueta `qwen3` en los tags sugiere que la arquitectura subyacente podría derivar de la familia Qwen3, pero este dato no está confirmado en la model card.
+La comparativa se limita a los datos aportados por la model card. Carbon-X supera ampliamente a Qwen3-14B en tareas de ADN y se acerca a GPT-6.1 Sol con un coste de inferencia muy inferior, si bien no se detallan otros modelos abiertos de genomica evaluados por el autor.
 
 ## Limitaciones y advertencias
 
-- El modelo es una ablación experimental: la eliminación de rechazos puede degradar salvaguardas de bioseguridad en un dominio de alto riesgo, como reconoce el propio aviso de la model card.
-- La divergencia KL de 0,0627 indica que el comportamiento no es idéntico al original; pueden aparecer respuestas degradadas o incoherentes en consultas que el modelo base rechazaba.
-- No es un dispositivo médico ni está validado clínicamente; sus salidas no constituyen consejo médico, diagnóstico ni asesoramiento genético.
-- Riesgo de alucinación en predicciones genómicas: el modelo puede generar explicaciones plausibles pero incorrectas sobre variantes o regiones reguladoras.
-- Solo soporta inglés; no se declara soporte de otros idiomas.
-- La longitud de contexto no está documentada, lo que impide planificar su uso con secuencias de ADN largas.
-- La licencia Apache 2.0 se ve acompañada de una política de uso aceptable adicional en la model card que prohíbe explícitamente usos de doble uso, ganancia de función, evasión de cribado de síntesis y aplicaciones militares; el cumplimiento de esa política es responsabilidad del usuario.
-- El autor declina toda responsabilidad y exige indemnización al usuario por violaciones de bioseguridad.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
-- No se documentan sesgos específicos, pero al entrenarse sobre datos biológicos y texto en inglés puede heredar sesgos de esas fuentes.
+- Reduccion deliberada de rechazos: la variante Heretic baja de 96/100 a 11/100 rechazos, por lo que puede generar contenido sin filtros, incluido material sensible desde el punto de vista de bioseguridad.
+- Riesgo de bioseguridad: la propia model card prohibe explicitamente usos con agentes selectos, toxinas, ganancia de funcion, evasion de cribado de sintesis de ADN y aplicaciones militares; el usuario asume toda la responsabilidad legal.
+- No es dispositivo medico: el modelo no esta validado clinicamente y sus salidas no constituyen consejo medico, diagnostico ni base para decisiones terapeuticas o consejo genetico.
+- Riesgo de alucinacion: como modelo generativo, puede producir secuencias o afirmaciones biologicas plausibles pero incorrectas; requiere validacion experimental.
+- Idioma: solo se declara soporte de ingles, lo que limita su uso en entornos en castellano.
+- Contexto: la longitud de contexto no esta documentada, lo que dificulta planificar el analisis de secuencias largas.
+- Licencia: apache-2.0 permite uso comercial, pero la politica de uso aceptable del autor impone restricciones adicionales de bioseguridad que el usuario debe respetar.
+- Divergencia respecto al original: la divergencia KL de 0,06270 implica que el comportamiento puede diferir del Carbon-X base en tareas distintas de las de rechazo.
+- Fecha de creacion futura (2026-11-02) en los metadatos de Hugging Face, lo que conviene verificar antes de citar el modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Solstice-AI/Carbon-X-Unlocked-Heretic
-- Modelo base: https://huggingface.co/HuggingFaceBio/Carbon-X
-- Organización HuggingFaceBio: https://huggingface.co/HuggingFaceBio
-- Blog del modelo base: https://huggingface.co/spaces/HuggingFaceBio/Carbon-X-Release
-- Código: https://github.com/huggingface/carbon/tree/main
-- Heretic: https://heretic-project.org
+- Modelo en Hugging Face: https://huggingface.co/Solstice-AI/Carbon-X-Unlocked-Heretic
+- Modelo base Carbon-X: https://huggingface.co/HuggingFaceBio/Carbon-X
+- Heretic (tecnica de ablacion): no disponible en la informacion proporcionada
+- Paper de Carbon-X: no disponible en la informacion proporcionada
+- Repositorio o demo adicional: no disponible en la informacion proporcionada

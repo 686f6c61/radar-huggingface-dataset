@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "Hami23/hamnawa-ears-urdu-v4",
+  "slug": "hami23-hamnawa-ears-urdu-v4",
+  "author": "Hami23",
+  "url": "https://huggingface.co/Hami23/hamnawa-ears-urdu-v4",
+  "created_at": "2026-12-04T20:23:56.000Z",
+  "updated_at": "2026-12-04T20:42:42.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "ur"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "urdu",
+    "pakistan",
+    "code-switching",
+    "hallucination",
+    "non-speech",
+    "ur",
+    "dataset:google/fleurs",
+    "dataset:ASLP-lab/UrduSpeech",
+    "dataset:abidanoaman/unified-urdu-speech-asr",
+    "arxiv:2505.12969",
+    "arxiv:2501.11378",
+    "base_model:openai/whisper-large-v3-turbo",
+    "base_model:finetune:openai/whisper-large-v3-turbo",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 808878080,
+  "parameters_human": "808.9M",
+  "storage_bytes": 1617825448,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "openai/whisper-large-v3-turbo",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS ur_pk (test)",
+      "metric": "WER (normalised, greedy)",
+      "value": 16.18
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS ur_pk (test)",
+      "metric": "CER (normalised, greedy)",
+      "value": 5.46
+    }
+  ],
+  "sources": []
+}

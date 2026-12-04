@@ -2,53 +2,51 @@
 
 ## Resumen
 
-DecisionFairy-4B-GGUF es la distribucion en formato GGUF de DecisionFairy-4B, un modelo de decision desarrollado por el usuario wesjos sobre el backbone Qwen3.5-4B. A diferencia de un modelo generativo convencional, no produce texto: recibe un estado (un prompt descriptivo) y un conjunto de preguntas tipadas, y devuelve respuestas estructuradas con probabilidades en una sola pasada forward. El modelo integra en un unico fichero GGUF tanto el backbone como la cabeza de decision, usando una arquitectura propia denominada `clef` en llama.cpp.
+DecisionFairy-4B-GGUF es la distribucion en formato GGUF de DecisionFairy-4B, un modelo de 4.237.797.892 parametros desarrollado por el usuario wesjos sobre el backbone Qwen3.5-4B. A diferencia de un modelo generativo convencional, se trata de un modelo de decision puro: no produce texto, sino que responde a preguntas tipadas (si/no, eleccion entre opciones, puntuacion ordinal) sobre un estado descrito en lenguaje natural, devolviendo probabilidades calibradas en una unica pasada forward.
 
-La relevancia de este modelo radica en su enfoque: en lugar de pedir a un LLM que genere JSON con decisiones, se entrena una cabeza especifica que evalua todas las preguntas de forma conjunta. Esto elimina la variabilidad del parseo de texto libre y permite obtener probabilidades calibrables por opcion. El modelo soporta tres tipos de pregunta: `noul` (probabilidad si/no), `choice` (una opcion entre hasta 255) y `score` (entre 2 y 10 niveles ordenados).
+La relevancia de esta publicacion radica en que empaqueta en un solo fichero GGUF tanto el backbone Qwen3.5-4B como la cabeza de decision, mediante una arquitectura GGUF propia denominada `clef`, de modo que un unico proceso `llama-server` expone el endpoint `/v1/systemone`. Esto elimina la necesidad de infraestructura Python y facilita el despliegue en entornos con llama.cpp.
 
-Con 4.237.797.892 parametros totales y un repo de 7,3 GB, se distribuye bajo licencia Apache-2.0 heredada de Qwen3.5-4B. El modelo tiene 189 descargas y ningun like en el momento de la consulta, lo que indica un proyecto reciente y de nicho, orientado a integraciones via API compatible con endpoints (`/v1/systemone`) en llama-server.
+El modelo esta pensado para sistemas de clasificacion y triaje estructurado (por ejemplo, asignar severidad a incidentes, decidir si escalar a guardia o puntuar urgencia), con una ventana de entrenamiento de 1024 tokens que limita la longitud del estado y de las preguntas. La licencia es Apache-2.0, heredada del backbone Qwen3.5-4B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (backbone Qwen3.5-4B) con cabeza de decision; arquitectura GGUF `clef` |
+| Arquitectura | Qwen3.5-4B como backbone mas cabeza de decision; contenedor GGUF con arquitectura `clef` (`clef.decision.block_count`, `routing_block_count`, `head_count`) |
 | Parametros totales | 4.237.797.892 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens en el lanzador por defecto; ampliable con `-c` y `--ubatch-size` |
+| Longitud de contexto | 4096 tokens en el lanzador por defecto (`-c 4096`); presupuesto de entrenamiento de 1024 tokens para estado mas preguntas |
 | Tipos de cuantizacion | Q8_0 (4,21 GiB) y Q4_K_M (2,55 GiB) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); el repo incluye `config.json`, tokenizer y `chat_template.jinja` como copias de referencia |
 
 ## Arquitectura y entrenamiento
 
-El modelo se apoya en el backbone Qwen3.5-4B y anade una cabeza de decision especifica que se evalua de forma conjunta con el estado de entrada. En GGUF, la arquitectura se identifica como `clef` (`clef.decision.{block_count, routing_block_count, head_count}`), implementada en `src/models/clef.cpp` de llama.cpp con el identificador `LLM_ARCH_CLEF`. El modelo evalua todo el prompt en un unico batch, por lo que el estado y las preguntas deben caber en `--ubatch-size` (por defecto 512).
+El modelo combina un transformer Qwen3.5-4B con una cabeza de decision que se evalua en la misma pasada forward que el backbone. La arquitectura GGUF `clef` incorpora parametros especificos de la cabeza (`clef.decision.block_count`, `clef.decision.routing_block_count`, `clef.decision.head_count`), lo que permite que llama.cpp cargue backbone y cabeza desde un unico fichero. La evaluacion del prompt se realiza en un solo batch, por lo que el estado y las preguntas deben caber en `--ubatch-size` (512 por defecto).
 
-Los datasets de entrenamiento declarados en la model card son `LocalLLaMA/typed-decisions` y `SargeDev/jev-distill-corpus-v3`, con mencion a Unsloth en las etiquetas. No se detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO. Las probabilidades de salida se escalan con temperaturas almacenadas en el fichero, pero el autor advierte que no estan garantizadas como calibradas para datos del usuario. El presupuesto de entrenamiento es de 1024 tokens, por lo que se recomienda mantener el estado y las preguntas cortos.
+Los datos de entrenamiento citados en la model card son los datasets `LocalLLaMA/typed-decisions` y `SargeDev/jev-distill-corpus-v3`, con un presupuesto de 1024 tokens por ejemplo. El modelo base se genero con Unsloth segun las etiquetas del repositorio. No se detalla en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del corpus ni si se aplicaron fases de RLHF o DPO. Las probabilidades de salida se escalan con las temperaturas almacenadas en el fichero, pero el autor advierte que no estan garantizadas como calibradas para datos de terceros.
 
 ## Capacidades
 
-- Toma de decisiones tipadas: responde preguntas de tipo `noul` (probabilidad si/no), `choice` (una opcion entre hasta 255) y `score` (2 a 10 niveles ordenados).
-- Evaluacion conjunta: todos los campos se deciden en una sola pasada forward, lo que mantiene coherencia entre preguntas relacionadas.
-- Salida estructurada con probabilidades por opcion y campo `confidence`.
-- Servicio via API: expone `/v1/systemone` en llama-server y `GET /v1/models` reporta `"output_modalities": ["decisions"]`.
-- Compatibilidad con endpoints: etiqueta `endpoints_compatible` en el repo.
-- Entrada solo texto: no hay `mmproj` publicado, por lo que los campos `images` y `files` de `/v1/systemone` no estan disponibles en este repo.
-- No genera texto: es un modelo de decision puro, sin capacidad de generacion libre.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible como tal; el modelo devuelve decisiones, no cadenas de accion.
-- Capacidades multilingues: no disponibles (no se declaran idiomas).
+- Decision tipada sobre un estado textual: preguntas de tipo `noul` (probabilidad si/no), `choice` (una opcion entre hasta 255) y `score` (2 a 10 niveles ordenados).
+- Respuesta conjunta de todas las preguntas en una sola pasada forward, con probabilidades por opcion y campo `confidence`.
+- Salida estructurada JSON con bloques `answers` y `usage` (`input_tokens`, `output_tokens`).
+- Endpoint dedicado `/v1/systemone`; `GET /v1/models` declara `"output_modalities": ["decisions"]`.
+- Solo entrada de texto: no se publica `mmproj`, por lo que los campos `images` y `files` del endpoint no estan disponibles en este repositorio.
+- No genera texto: es un modelo de decision puro, sin capacidad conversacional ni de generacion.
+- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Triaje de incidentes en produccion: enviar el estado del sistema (por ejemplo, "la API devuelve 502 y la latencia p99 es de 15 s") y preguntas tipadas de severidad (`choice` P0/P1/P2), escalado a guardia (`noul`) y urgencia (`score`), obteniendo probabilidades por opcion en una sola llamada.
-- Enrutamiento de tickets de soporte: clasificar cada ticket en una categoria `choice` predefinida y asignar un nivel de prioridad `score`, usando las probabilidades para umbralizar y derivar casos ambiguos a revision humana.
-- Moderacion de contenido con umbrales: plantear preguntas `noul` sobre si un texto cumple cada politica y decidir con la probabilidad individual de cada opcion, no con el campo `confidence`.
-- Sistemas de alerta y observabilidad: integrar el endpoint `/v1/systemone` en pipelines de monitorizacion para decidir si se dispara una alerta o se escala, aprovechando la respuesta estructurada y los `timings` del proxy FastAPI opcional.
-- Clasificacion de riesgo en onboarding (KYC/fraude): combinar preguntas `choice` sobre nivel de riesgo y `noul` sobre necesidad de revision manual, con probabilidades por opcion para fijar umbrales regulatorios.
-- Decisiones de enrutamiento en agentes: usar el modelo como componente de decision determinista dentro de un agente mayor, donde otro componente genera texto y DecisionFairy decide la siguiente accion entre opciones acotadas.
-- Evaluacion de calidad en pipelines de datos: puntuar con `score` la idoneidad de muestras o respuestas y filtrar por probabilidad acumulada de los niveles superiores.
+- Triaje de incidentes en produccion: enviar el estado del sistema (por ejemplo, "la API devuelve 502 y la latencia p99 es de 15 s") y obtener en una sola llamada la severidad (P0/P1/P2), la decision de avisar al guardia y una puntuacion de urgencia, con probabilidades por opcion para umbralizar.
+- Enrutamiento de tickets de soporte: definir preguntas `choice` con categorias y `score` con niveles de prioridad para clasificar automaticamente cada ticket y dirigirlo al equipo adecuado.
+- Moderacion y policy checks: formular preguntas `noul` sobre si un contenido cumple una politica concreta y usar la probabilidad devuelta como señal para un umbral configurable.
+- Control de calidad en pipelines de CI/CD: evaluar estados de build o resultados de tests y decidir de forma tipada si se bloquea el despliegue, se requiere revision manual o se continua.
+- Sistemas de alerta y on-call: sustituir reglas heurísticas por decisiones probabilísticas sobre si escalar una alerta, con la ventaja de obtener la distribucion completa de opciones en lugar de un unico veredicto.
+- Clasificacion ordinal en encuestas o evaluaciones: usar preguntas `score` de 2 a 10 niveles para asignar puntuaciones ordenadas con leyenda explicita en la respuesta.
+- Despliegue en entornos con recursos limitados: con Q4_K_M (2,55 GiB) el modelo cabe en GPUs de consumo y puede servirse con llama.cpp sin pila Python, lo que simplifica el empaquetado en contenedores.
 
 ## Benchmarks y rendimiento
 
@@ -56,41 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 4,5-5 GB para Q8_0 (4,21 GiB de pesos mas overhead de contexto) y unos 3-3,5 GB para Q4_K_M (2,55 GiB de pesos mas overhead).
-- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4090) puede ejecutar Q8_0 con `-ngl 99`; para Q4_K_M bastan 6 GB. En datacenter, A100, H100 o L40S sobran para este tamano.
-- Cabe en GPU consumer: si, en la mayoria de tarjetas con 6-8 GB de VRAM.
-- Opciones de despliegue: `llama-server` de llama.cpp (requiere build con arquitectura `clef`, presente en master upstream), con lanzador incluido `start_llama.sh` (`llama-server -m <gguf> -ngl 99 -c 4096 --port 18095`); proxy FastAPI opcional `serve_systemone.py` que anade `timings`.
-- Latencia y throughput: no disponibles. Nota operativa: `clef` evalua el prompt en un solo batch, por lo que el estado y las preguntas deben caber en `--ubatch-size` (512 por defecto); para estados largos o muchas opciones hay que subirlo (por ejemplo, `--ubatch-size 2048 -c 8192`).
+- VRAM estimada: aproximadamente 4,21 GiB para Q8_0 y 2,55 GiB para Q4_K_M, mas overhead de contexto y de llama.cpp.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para Q8_0; para Q4_K_M basta con alrededor de 4 GB. El lanzador usa `-ngl 99`, es decir, descarga todas las capas en GPU.
+- Cabe en GPU de consumo: si, por ejemplo RTX 3060, RTX 4060, RTX 4070 o superiores con Q4_K_M; Q8_0 requiere modelos con 8 GB o mas.
+- Opciones de despliegue: `llama-server` de llama.cpp con soporte de la arquitectura `clef` (presente en `ggml-org/llama.cpp` master, fichero `src/models/clef.cpp`, `LLM_ARCH_CLEF`); builds antiguos abortan con error de arquitectura desconocida. Se incluye un proxy opcional FastAPI (`serve_systemone.py`) que anade `timings`.
+- Parametros de servicio: `-c 4096` por defecto; para estados largos y muchas opciones, subir `--ubatch-size` (por ejemplo 2048) y el contexto (por ejemplo 8192), ya que `clef` evalua el prompt completo en un unico batch.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo de salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DecisionFairy-4B-GGUF | 4,24 B | 4096 (configurable) | Cabeza de decision tipada | Apache-2.0 | GGUF en HF, llama.cpp |
-| Qwen3.5-4B (base) | ~4 B | no disponible | LLM generativo | Apache-2.0 | safetensors/GGUF en HF |
-| LLM generico + parseo JSON (p. ej. Qwen3.5-4B con prompt estructurado) | ~4 B | no disponible | Generacion de texto | Apache-2.0 | amplia |
-| Clasificadores dedicados (BERT-like) | 0,1-0,5 B | 512 | Clasificacion por etiqueta | variable | amplia |
+| DecisionFairy-4B-GGUF | 4,24 B | 4096 (entrenamiento 1024) | Decisiones tipadas (noul, choice, score) | Apache-2.0 | GGUF en Hugging Face |
+| Qwen3.5-4B (backbone) | 4 B | no disponible | Generacion de texto | Apache-2.0 (segun el autor) | safetensors y GGUF |
+| Modelos de clasificacion genericos (p. ej. clasificadores BERT) | variable | limitado | Etiqueta unica | variable | amplia |
 
-La comparacion con modelos generativos no es directa: DecisionFairy no produce texto y su salida es un contrato estructurado con probabilidades por opcion, lo que reduce la fragilidad del parseo frente a un LLM que genera JSON. Frente a clasificadores BERT-like, cubre multiples preguntas heterogeneas en una sola pasada y con contexto mas largo, a costa de un tamano mucho mayor. No se dispone de datos de rendimiento comparativo.
+La comparacion directa con modelos de decision tipada con endpoint `/v1/systemone` no esta disponible en la informacion proporcionada. Frente al backbone Qwen3.5-4B, la diferencia clave es que DecisionFairy no genera texto y devuelve probabilidades estructuradas en una sola pasada, lo que lo hace adecuado para triaje pero inutil para tareas generativas.
 
 ## Limitaciones y advertencias
 
-- Modelo de decision puro: no genera texto; no debe usarse como chatbot ni para completar contenido.
-- Presupuesto de 1024 tokens de entrenamiento: estados y preguntas largos degradan la calidad; el autor recomienda mantenerlos cortos.
-- Calibracion: las probabilidades se escalan con temperaturas del fichero y no estan garantizadas para datos del usuario; umbralizar sobre la probabilidad de cada opcion, no sobre `confidence`.
-- Solo texto en este repo: sin `mmproj`, los campos `images` y `files` de `/v1/systemone` no estan disponibles.
-- Dependencia de build: requiere llama.cpp con arquitectura `clef`; builds antiguos abortan con error de arquitectura desconocida.
-- Restriccion de batch: el prompt completo debe caber en `--ubatch-size`; si no, hay que reconfigurar el servidor.
-- Idiomas soportados no declarados: riesgo de comportamiento irregular fuera del idioma o dominio de entrenamiento.
-- Sesgos y alucinacion: no se documentan sesgos conocidos ni tasas de alucinacion; al ser un modelo de decision, el riesgo se traslada a decisiones erroneas con alta confianza.
-- Licencia Apache-2.0: permite uso comercial, pero se hereda del backbone Qwen3.5-4B; conviene revisar las condiciones del modelo base.
-- Proyecto de nicho con 189 descargas y 0 likes: ecosistema y soporte limitados; no hay benchmarks publicados.
+- Modelo de decision puro: no genera texto; no debe usarse como sustituto de un LLM conversacional.
+- Solo texto: no hay `mmproj` publicado, por lo que no admite imagenes ni ficheros en este repositorio.
+- Presupuesto de entrenamiento de 1024 tokens: el estado y las preguntas deben mantenerse cortos; estados largos pueden degradar la calidad de la decision.
+- El prompt completo se evalua en un unico batch: si supera `--ubatch-size`, la peticion falla o se trunca; es necesario ajustar `--ubatch-size` y `-c`.
+- Probabilidades escaladas con temperaturas almacenadas, sin garantia de calibracion para datos propios; el autor recomienda umbralizar sobre probabilidades por opcion y no sobre `confidence`.
+- Q4_K_M introduce cierta perdida de precision en la cabeza de decision respecto a Q8_0.
+- Requiere un build de llama.cpp con la arquitectura `clef`; builds antiguos no cargan el modelo.
+- Sesgos conocidos y riesgo de alucinacion: no disponibles en la informacion proporcionada; al ser un clasificador, el riesgo se manifiesta como decisiones erroneas con alta confianza.
+- Licencia Apache-2.0, que permite uso comercial, pero conviene verificar las condiciones del backbone Qwen3.5-4B y de los datasets de entrenamiento citados.
+- El repositorio tiene 957 descargas y 0 likes en el momento de la consulta; se trata de una publicacion reciente (creada el 2026-10-28) con poca validacion externa.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/wesjos/DecisionFairy-4B-GGUF
-- Modelo base (safetensors): https://huggingface.co/wesjos/DecisionFairy-4B
-- Dataset de entrenamiento: https://huggingface.co/datasets/LocalLLaMA/typed-decisions
-- Dataset de entrenamiento: https://huggingface.co/datasets/SargeDev/jev-distill-corpus-v3
+- Repositorio GGUF: https://huggingface.co/wesjos/DecisionFairy-4B-GGUF
+- Modelo base safetensors: https://huggingface.co/wesjos/DecisionFairy-4B
+- Dataset de decisiones tipadas: https://huggingface.co/datasets/LocalLLaMA/typed-decisions
+- Dataset de destilacion: https://huggingface.co/datasets/SargeDev/jev-distill-corpus-v3
 - llama.cpp (arquitectura `clef`): https://github.com/ggml-org/llama.cpp
-- Implementacion `clef`: `src/models/clef.cpp` en el repositorio de llama.cpp
+- Unsloth: https://github.com/unslothai/unsloth

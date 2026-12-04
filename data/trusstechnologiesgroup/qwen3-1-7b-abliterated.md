@@ -2,98 +2,93 @@
 
 ## Resumen
 
-Qwen3-1.7B-Abliterated es una variante "abliterated" del modelo Qwen3-1.7B de Alibaba Qwen, publicada por TrussTechnologiesGroup. La abliteracion es una tecnica de edicion de pesos que identifica la direccion de activacion asociada al rechazo (refusal) y la elimina de las proyecciones del modelo, de modo que el modelo deja de negarse a responder a ciertas peticiones sin necesidad de reentrenamiento adicional. El resultado conserva la estructura y capacidades generales del modelo base.
+Qwen3-1.7B-Abliterated es una versión modificada del modelo Qwen3-1.7B de Alibaba Qwen, publicada por TrussTechnologiesGroup. La modificación aplicada es una "abliteración": una técnica de intervención sobre los pesos que identifica la dirección de activación asociada al rechazo de peticiones y la elimina mediante ortogonalización en las proyecciones de atención y MLP. El objetivo es eliminar el comportamiento de rechazo del modelo base sin reentrenar, conservando el resto de capacidades generales.
 
-El modelo base, Qwen3-1.7B, es un transformer denso de 1.700 millones de parametros perteneciente a la familia Qwen3, que incorpora modo de razonamiento (thinking mode) y soporte multilingue amplio. Esta derivada mantiene la licencia Apache 2.0 del original y se distribuye con pesos en formato safetensors.
+El modelo base Qwen3-1.7B es un transformer denso de 1.720.574.976 parámetros (aproximadamente 1,7 mil millones), con soporte de modo de razonamiento mediante etiquetas think y una ventana de contexto nativa de 32.768 tokens extensible hasta 131.072. Esta derivada mantiene la licencia Apache 2.0 del original y se distribuye principalmente en formato GGUF cuantizado, lo que la hace desplegable en hardware de consumo.
 
-Su relevancia es acotada: se trata de un experimento de investigacion sobre alineacion y edicion de pesos, con cero descargas y cero likes en el momento de la ficha, y sin pipeline declarado. Es util para estudiar el efecto de la abliteracion sobre el comportamiento de rechazo y sobre la degradacion de capacidades, no como modelo de produccion recomendado.
+Su relevancia es doble: por un lado, ofrece un modelo pequeño y ligero con comportamiento de rechazo reducido para tareas donde las negativas del modelo base resultan un obstáculo (investigación sobre alineación, generación creativa sin restricciones, evaluación de salvaguardas); por otro, sirve como caso de estudio de la técnica de abliteración aplicada a un modelo de la familia Qwen3, con los compromisos de calidad que ello implica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3-1.7B) |
-| Parametros totales | 1.700 millones (1,7 B) |
+| Arquitectura | Transformer denso decoder-only (familia Qwen3) |
+| Parametros totales | 1.720.574.976 |
 | Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3-1.7B) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (segun tags del repositorio; el modelo base soporta mas idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato habitual del modelo base; no confirmado explicitamente en la model card) |
+| Longitud de contexto | 32.768 tokens nativos en el modelo base; extensible a 131.072 (no confirmado en esta derivada) |
+| Tipos de cuantizacion | GGUF (Q8_0 mencionado en la model card); otras variantes GGUF no detalladas |
+| Idiomas soportados | en (segun la model card; el modelo base Qwen3 es multilingue) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repo de 5,1 GB); pesos safetensors del modelo base disponibles en el repositorio original |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del Qwen3-1.7B original: un transformer denso con atencion por cabezas y capas MLP estandar. Sobre este modelo no se aplico ningun fine-tuning adicional; la unica modificacion es la abliteracion, una intervencion quirurgica sobre los pesos.
+La arquitectura subyacente es la de Qwen3-1.7B: un transformer decoder-only denso con atención por grupos de consultas (GQA), normalización RMSNorm y embeddings rotatorios (RoPE). El modelo base fue entrenado por Alibaba Qwen con un corpus multilingüe a gran escala y posteriormente alineado mediante instrucción y preferencias; incorpora un modo de razonamiento que se activa con etiquetas think y que el modelo puede alternar con respuestas directas.
 
-El procedimiento descrito en la model card consiste en: (1) contrastar las activaciones del modelo ante 300 prompts considerados daninos frente a 300 prompts inofensivos para identificar la direccion de rechazo; (2) ortogonalizar esa direccion respecto a todas las proyecciones de atencion y MLP (q, k, v, o, gate, up, down) y respecto a la lm_head; (3) aplicar la operacion sobre 18 capas seleccionadas automaticamente, concretamente aquellas con un tamano de efecto |Cohen's d| >= 5,0. No se documento el numero de tokens de entrenamiento porque no hubo entrenamiento: es una edicion post-hoc de pesos.
-
-La innovacion tecnica es precisamente la abliteracion selectiva por capas, que busca eliminar el comportamiento de rechazo minimizando el dano colateral en las capacidades generales. El modelo conserva el modo de razonamiento (thinking mode) del Qwen3 original, lo que puede generar conflictos ocasionales entre el razonamiento y el comportamiento abliterated, tal como advierte el autor.
+La modificación de esta derivada no implica entrenamiento adicional. El autor identificó la dirección de rechazo contrastando las activaciones del modelo sobre 300 prompts dañinos frente a 300 prompts inocuos, y después ortogonalizó esa dirección en todas las proyecciones de atención y MLP (q, k, v, o, gate, up, down) y en la cabeza de lenguaje (lm_head), aplicándolo sobre 18 capas seleccionadas automáticamente por presentar un tamaño de efecto |d de Cohen| >= 5,0. Al no haber fine-tuning posterior, el modelo conserva el estilo de respuesta y las capacidades del base, pero la intervención puede degradar ligeramente la coherencia en algunas tareas.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredados del modelo base Qwen3-1.7B.
-- Modo de razonamiento (thinking mode) conservado del original.
-- Generacion de codigo y resolucion de problemas matematicos basicos, segun las capacidades del modelo base.
-- Ausencia (o reduccion) del comportamiento de rechazo ante peticiones que el modelo original declinaria.
-- Soporte de tool calling y function calling: no confirmado en la informacion proporcionada para esta derivada; el modelo base Qwen3 lo soporta.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas en la informacion proporcionada.
-- Capacidades multilingues: los tags del repositorio declaran unicamente ingles ("en"), aunque el modelo base es multilingue.
-- Capacidades de vision o audio: no disponibles.
+- Generación de texto conversacional multi-turno, heredada del modelo base.
+- Razonamiento paso a paso en modo thinking mediante etiquetas think.
+- Generación de código y resolución de problemas matemáticos de complejidad moderada, acorde a un modelo de 1,7 mil millones de parámetros.
+- Comportamiento de rechazo reducido: responde a peticiones que el modelo base declinaría, lo que lo hace útil para investigación sobre alineación y evaluación de salvaguardas.
+- Soporte de tool calling y function calling heredado de Qwen3, aunque no verificado específicamente en esta derivada.
+- Capacidad multilingüe del modelo base potencialmente presente, aunque la model card solo declara inglés.
+- Compatibilidad con endpoints (tag endpoints_compatible) para despliegue como servicio.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y edicion de pesos: el modelo sirve para estudiar empiricamente como la eliminacion de la direccion de rechazo afecta al comportamiento y a las capacidades del modelo, comparandolo con el Qwen3-1.7B original en tareas controladas.
-- Evaluacion de robustez de sistemas de moderacion: permite probar si las capas de seguridad externas (clasificadores, filtros de salida) siguen funcionando cuando el modelo subyacente ha sido abliterated, un escenario realista de defensa en profundidad.
-- Experimentos de red teaming controlados: util para generar respuestas que un modelo alineado rechazaria, dentro de entornos de laboratorio y con supervision, para identificar fallos en pipelines de seguridad.
-- Analisis de degradacion de capacidades: comparar las puntuaciones del modelo abliterated frente al base en benchmarks de razonamiento y conocimiento permite cuantificar el coste de la intervencion.
-- Prototipado de asistentes creativos sin restricciones de estilo: en entornos donde se requiere un tono sin filtros (ficcion, guiones, role-play), aunque con las advertencias de seguridad correspondientes.
-- Fine-tuning posterior como punto de partida: al ser un modelo pequeno (1,7 B) y con licencia Apache 2.0, puede servir de base para ajustes especificos en los que el comportamiento de rechazo del original suponga una friccion, siempre que se anada una capa de seguridad propia.
+- Investigación sobre alineación y seguridad: permite estudiar qué información retiene un modelo tras eliminar la dirección de rechazo, comparando respuestas con el modelo base para medir la eficacia de la abliteración.
+- Evaluación de salvaguardas en pipelines de moderación: sirve como modelo adversario controlado para probar si los filtros externos de contenido detectan respuestas que un modelo alineado bloquearía.
+- Generación creativa sin restricciones: escritura de ficción, guiones o narrativa con temáticas sensibles donde los rechazos del modelo base interrumpen el flujo creativo.
+- Despliegue local en hardware de consumo: con cuantización Q8_0 o inferior cabe en GPUs de 8-12 GB de VRAM, lo que permite ejecutarlo en portátiles y estaciones de trabajo sin GPU de datacenter.
+- Prototipado rápido de asistentes conversacionales: su tamaño reducido y su licencia Apache 2.0 permiten iterar en local con llama.cpp u Ollama antes de escalar a modelos mayores.
+- Red teaming automatizado: generar grandes volúmenes de respuestas a prompts adversarios para entrenar clasificadores de contenido o calibrar sistemas de detección.
+- Educación e investigación académica: estudiar el efecto de intervenciones sobre pesos en modelos pequeños sin necesidad de infraestructura de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-La model card incluye dos graficos de resultados (un "Compliance Benchmark" y un "General Purpose Benchmark") como imagenes, pero no se proporcionan los valores numericos en la informacion disponible. No se pueden reproducir cifras concretas sin inventarlas.
+La model card incluye dos gráficas de benchmarks (una de cumplimiento o *compliance* y otra de propósito general), pero los valores numéricos no están disponibles en formato textual en la información proporcionada. El autor indica que se ejecutaron sobre el GGUF Q8_0 base y que la calidad y el cumplimiento pueden variar en otras cuantizaciones.
 
 | Benchmark | Resultado |
 |---|---|
-| Compliance Benchmark | solo grafico, sin cifras en la informacion disponible |
-| General Purpose Benchmark | solo grafico, sin cifras en la informacion disponible |
-| MMLU, HumanEval, GSM8K, etc. | no disponible |
+| Compliance benchmark | solo gráfica, valores no disponibles |
+| General purpose benchmark | solo gráfica, valores no disponibles |
 
-No se han publicado resultados numericos de benchmarks en la informacion disponible.
+No se han publicado resultados numéricos de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 1,7 B de parametros, en FP16 requiere aproximadamente 3,4 GB solo para pesos, mas overhead de cache KV y activaciones; en cuantizacion de 8 bits, unos 1,7 GB; en 4 bits, alrededor de 1 GB (estimaciones teoricas a partir del numero de parametros, no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU consumer moderna con 6-8 GB o mas de VRAM deberia poder ejecutarlo en cuantizaciones bajas; para FP16 se recomienda al menos 8 GB. GPUs de datacenter como A100 o H100 no son necesarias para este tamano.
-- Cabe en GPU consumer: si, previsiblemente en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, especialmente con cuantizacion.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM y TGI son opciones habituales para modelos de este tamano; la compatibilidad concreta con esta derivada no esta confirmada en la informacion proporcionada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 2 GB en FP16 para los 1,72 mil millones de parámetros; alrededor de 2 GB en Q8_0, 1,1 GB en Q4_K_M y menos de 1 GB en cuantizaciones de 3-4 bits.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones de 4 bits; RTX 3060, RTX 4060, RTX 4090, A100 o H100 para mayor throughput.
+- Cabe en GPU de consumo: sí, en la práctica totalidad de GPUs modernas con 6 GB o más, e incluso en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, vLLM (si se convierte a safetensors), TGI y endpoints compatibles con la API de OpenAI.
+- Latencia y throughput: no disponibles en la información proporcionada; en un modelo de este tamaño se espera un throughput alto en GPU de consumo, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Qwen3-1.7B-Abliterated (este) | 1,7 B | no disponible | Apache 2.0 | Derivada abliterated, sin fine-tuning adicional, 0 descargas |
-| Qwen/Qwen3-1.7B | 1,7 B | no disponible en la informacion | Apache 2.0 | Modelo base original, alineado, con modo thinking |
-| Otras derivadas abliterated de Qwen3 | no disponible | no disponible | Apache 2.0 (heredada) | Existen variantes comunitarias similares; no se dispone de datos comparativos en la informacion proporcionada |
-| Modelos densos de ~1-2 B de otras familias | no disponible | no disponible | variable | No se dispone de datos comparativos en la informacion proporcionada |
-
-No se dispone de datos de rendimiento comparativos en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas.
+| Qwen3-1.7B-Abliterated | 1,72 B | 32.768 (base) | Apache 2.0 | Derivada sin rechazo, sin fine-tuning adicional |
+| Qwen3-1.7B (base) | 1,72 B | 32.768 | Apache 2.0 | Modelo original alineado, con rechazos |
+| Llama 3.2 1B Instruct | 1,24 B | 131.072 | Llama 3.2 Community License | Alternativa pequeña con contexto mayor, licencia restrictiva para uso comercial a gran escala |
+| Gemma 3 1B | 1 B | 32.768 | Gemma Terms of Use | Modelo pequeño de Google, con restricciones de uso |
 
 ## Limitaciones y advertencias
 
-- La abliteracion no es perfecta: pueden persistir rechazos residuales y la capacidad general puede degradarse ligeramente, segun advierte el propio autor.
-- El modo de razonamiento se conserva, lo que puede provocar conflictos ocasionales entre el razonamiento interno y el comportamiento abliterated.
-- Riesgo elevado de generar contenido danino, sesgado o inexacto: al eliminar la direccion de rechazo, el modelo puede producir respuestas que el original filtraria. No debe desplegarse en produccion sin capas de seguridad externas.
-- Riesgo de alucinacion: inherente a los modelos de 1,7 B y no mitigado por la abliteracion.
-- Idiomas: los tags declaran solo ingles, aunque el modelo base es multilingue; el comportamiento en otros idiomas no esta verificado.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario asume la responsabilidad legal y etica del contenido generado; la licencia no exime de cumplir la normativa aplicable.
-- Madurez: repositorio con cero descargas y cero likes, creado y actualizado el mismo dia; sin pipeline declarado ni validacion comunitaria. No recomendado como dependencia de produccion.
-- Contexto: la longitud de contexto no se especifica en la informacion disponible; debe consultarse la del modelo base antes de asumir ventanas largas.
+- La abliteración no es perfecta: pueden persistir algunos rechazos y la capacidad general puede degradarse ligeramente respecto al modelo base.
+- El modo de razonamiento se conserva, por lo que las respuestas pueden entrar en conflicto con el comportamiento abliterado en tareas de razonamiento prolongado.
+- Riesgo elevado de generar contenido dañino, sesgado o inexacto: al eliminar la dirección de rechazo se reduce también la barrera frente a peticiones problemáticas.
+- Riesgo de alucinación propio de un modelo de 1,7 mil millones de parámetros, agravado por la intervención sobre los pesos.
+- La model card solo declara inglés; el rendimiento en otros idiomas no está verificado y puede ser inferior al del modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero el despliegue en producción exige filtros externos de contenido y revisión legal por el riesgo de respuestas inapropiadas.
+- No se han publicado métricas numéricas de benchmarks, por lo que la evaluación de calidad debe hacerse de forma empírica antes de adoptarlo.
+- El repositorio tiene 581 descargas y 0 likes, lo que indica una adopción muy limitada y poca validación comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/TrussTechnologiesGroup/Qwen3-1.7B-Abliterated
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Grafico de Compliance Benchmark: https://cdn-uploads.huggingface.co/production/uploads/6a5c44d9b0790598bd9fb734/bqprhhna0OW4NVOIa2eNC.png
-- Grafico de General Purpose Benchmark: https://cdn-uploads.huggingface.co/production/uploads/6a5c44d9b0790598bd9fb734/Efy4Avtm48yxQkKudkQq4.png
+- Gráfica de benchmark de cumplimiento: https://cdn-uploads.huggingface.co/production/uploads/6a5c44d9b0790598bd9fb734/bqprhhna0OW4NVOIa2eNC.png
+- Gráfica de benchmark de propósito general: https://cdn-uploads.huggingface.co/production/uploads/6a5c44d9b0790598bd9fb734/Efy4Avtm48yxQkKudkQq4.png

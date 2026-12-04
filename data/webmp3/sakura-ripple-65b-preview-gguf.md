@@ -2,93 +2,100 @@
 
 ## Resumen
 
-Sakura-Ripple-65B-Preview-GGUF es una cuantización comunitaria en formato GGUF del modelo ricursiveAI/Ripple-65B-Preview, un modelo de lenguaje de 64.782.689.360 parámetros (aproximadamente 64,8 B) publicado por el autor de Hugging Face `webmp3`. No se trata de un lanzamiento oficial del autor original, sino de una conversión independiente pensada para facilitar la inferencia local y en hardware con recursos limitados mediante llama.cpp.
+Sakura-Ripple-65B-Preview-GGUF es una cuantización comunitaria en formato GGUF del modelo Ripple-65B-Preview, desarrollado originalmente por ricursiveAI. Publicada por el usuario webmp3 bajo licencia Apache 2.0, la ficha corresponde a una derivación no oficial que empaqueta los pesos del modelo base en cuatro niveles de cuantización (Q2_K, Q3_K_M, Q4_K_M y Q5_K_M) para su uso en llama.cpp y herramientas compatibles. El modelo base emplea una arquitectura propietaria denominada `ricursive` y cuenta con 64.782.689.360 parámetros totales (unos 64,8 mil millones).
 
-El paquete ofrece cuatro niveles de cuantización (Q2_K, Q3_K_M, Q4_K_M y Q5_K_M) que reducen el peso original de 129,6 GB en BF16 GGUF hasta un 82 % en el caso más agresivo, permitiendo desplegar un modelo de 65 B en configuraciones que de otro modo no podrían albergarlo. Los archivos han sido verificados estructuralmente y probados con una generación real de texto en llama.cpp (build `b12189-80d2c0c2c`), lo que aporta cierta garantía de funcionalidad básica.
+La relevancia de esta publicación radica en que permite ejecutar un modelo de escala 65B en hardware más modesto: el archivo Q4_K_M ocupa 38,8 GB frente a los 129,6 GB del GGUF BF16 original, lo que reduce los requisitos de memoria en un 70 %. Está pensado para desarrolladores que necesitan desplegar inferencia local o en servidores con recursos limitados sin renunciar a un modelo de gran tamaño, y ofrece compatibilidad con llama.cpp, LM Studio y Ollama mediante el servidor compatible con la API de OpenAI.
 
-La relevancia de esta ficha radica en que permite evaluar rápidamente si el modelo base encaja en un pipeline concreto sin necesidad de descargar el checkpoint completo. Sin embargo, la información pública disponible sobre arquitectura interna, datos de entrenamiento y rendimiento es muy escasa: la model card se limita a documentar el proceso de cuantización y no incluye benchmarks ni detalles del modelo original.
+La información disponible sobre el modelo base es escasa: la model card de esta cuantización no detalla el contexto máximo, la composición del dataset de entrenamiento ni resultados de benchmarks. Se trata, por tanto, de una ficha técnica de la cuantización, no de una evaluación de capacidades del modelo subyacente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `ricursive` (según model card; no se detalla si es transformer, MoE o híbrida) |
+| Arquitectura | `ricursive` (familia transformer, según nomenclatura del autor; detalles internos no disponibles) |
 | Parametros totales | 64.782.689.360 (≈64,8 B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_M, Q4_K_M, Q5_K_M (GGUF) |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (el ejemplo de llama-server usa `-c 8192`, pero no se confirma como máximo) |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, Q4_K_M, Q5_K_M |
+| Idiomas soportados | inglés (en), chino (zh) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (cuantizaciones); safetensors en el modelo base |
+| Tamano del repo | 139,3 GB |
+| Modelo base | ricursiveAI/Ripple-65B-Preview (commit `da94cc013a8fda04a502f0a185083c7099ea06c1`) |
+| Fuente de cuantizacion | AtomicChat/Ripple-65B-Preview-GGUF, archivo `Ripple-65B-Preview-BF16.gguf` (commit `df550a7178a87bbfb6ee2bdbd37603c553d536ee`) |
+| Fecha de creacion | 2026-11-07 |
+| Ultima actualizacion | 2026-12-03 |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica la arquitectura únicamente con la etiqueta `ricursive`, sin especificar si se trata de un transformer denso, un modelo de mezcla de expertos (MoE) o una arquitectura híbrida con componentes de atención lineal o state space. Tampoco se documenta el número de capas, la dimensión oculta, el número de cabezas de atención ni la longitud de contexto nativa. El dato disponible es el recuento de parámetros: 64.782.689.360, coherente con un modelo denso de aproximadamente 65 B en precisión BF16.
+El modelo base declara una arquitectura denominada `ricursive`, sin que la model card proporcione detalles sobre su funcionamiento interno (número de capas, mecanismo de atención, uso de mezcla de expertos o técnicas híbridas). Los parámetros totales ascienden a 64,8 mil millones, lo que sitúa al modelo en la categoría de 65B. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO u otras técnicas de alineación.
 
-En cuanto al entrenamiento, no se proporciona información sobre el volumen de tokens, la composición del corpus, la existencia de fases de RLHF, DPO o ajuste instructivo, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. La model card de esta cuantización se centra exclusivamente en el proceso de conversión: se realizó una **requantización a partir de un GGUF BF16 existente** (`AtomicChat/Ripple-65B-Preview-GGUF`, archivo `Ripple-65B-Preview-BF16.gguf`), no una conversión directa desde safetensors. No se ejecutó calibración con matrices de importancia (importance matrix), lo que puede afectar a la calidad de las cuantizaciones más agresivas. Además, llama.cpp mantiene algunos tensores (por ejemplo, pesos de normalización) en F32, de modo que no todos los tensores están almacenados en el tipo nominal de cada cuantización.
+En cuanto al proceso de cuantización, esta publicación realiza una **recuantización a partir de un GGUF BF16 existente**, no una conversión directa desde safetensors. No se ejecutó calibración con matriz de importancia. Las etiquetas de cuantización corresponden a los presets de llama.cpp; como es habitual, algunos tensores (por ejemplo, pesos de normalización) se mantienen en mayor precisión, por lo que no todos los tensores están en el tipo nominal. Los archivos fueron validados estructuralmente y probados con inferencia real en llama.cpp build `b12189-80d2c0c2c`, generando texto correctamente en cada caso.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino, según los idiomas declarados en la model card.
-- Uso previsto como modelo de chat o conversacional (etiqueta `conversational` en los tags del repositorio).
-- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que sugiere que puede servirse mediante infraestructura de inferencia estándar.
-- Inferencia local mediante llama.cpp, incluyendo `llama-cli` y potencialmente otros frontends compatibles con GGUF.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito (thinking mode).
-- No se documentan capacidades específicas de código o matemáticas más allá de las genéricas de un modelo de lenguaje.
+- Generación de texto conversacional: el tag `conversational` indica uso previsto para diálogo multi-turno.
+- Soporte multilingüe limitado a inglés y chino, según los metadatos de idioma.
+- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere integración con APIs compatibles con OpenAI a través de llama-server.
+- Ejecución local mediante llama.cpp, LM Studio y Ollama (estas dos últimas no verificadas por el autor de la cuantización).
+- No se documentan capacidades específicas de razonamiento, código, matemáticas, visión, tool calling, agentes o modo de pensamiento en la información disponible.
+- No se mencionan etiquetas think ni modos de razonamiento extendido.
 
 ## Casos de uso
 
-- **Despliegue local en estaciones de trabajo con GPU de gran capacidad**: la cuantización Q4_K_M (38,8 GB) permite ejecutar un modelo de 65 B en una GPU con 48 GB de VRAM o en configuraciones multi-GPU consumer, algo inviable con el checkpoint BF16 de 129,6 GB.
-- **Prototipado y evaluación de modelos grandes en investigación**: investigadores que necesiten comparar el comportamiento de un modelo de 65 B sin disponer de clústeres pueden usar Q2_K (23,7 GB) para pruebas exploratorias, asumiendo la pérdida de calidad asociada a una cuantización de 2 bits.
-- **Chat conversacional bilingüe inglés-chino**: el modelo declara soporte para en y zh, por lo que puede emplearse en asistentes conversacionales para esos dos idiomas, aunque no hay datos sobre calidad por idioma.
-- **Generación de texto en pipelines por lotes sin requisitos de baja latencia**: al ejecutarse en llama.cpp sobre CPU o GPU, puede integrarse en tareas de generación offline donde el throughput no sea crítico.
-- **Servicio de inferencia autoalojado con cuantización intermedia**: Q5_K_M (45,8 GB) ofrece un compromiso entre tamaño y fidelidad respecto al BF16, adecuado para entornos con 48-80 GB de VRAM que quieran minimizar la degradación por cuantización.
-- **Evaluación de viabilidad antes de adoptar el modelo base**: descargar una cuantización pequeña permite comprobar si el modelo se ajusta a un caso de uso concreto antes de invertir en el checkpoint completo o en infraestructura mayor.
+- Despliegue local de un modelo de 65B en estaciones de trabajo con GPU de 48 GB o en configuraciones multi-GPU: la cuantización Q4_K_M (38,8 GB) permite cargar el modelo en una sola GPU profesional o repartirlo entre dos consumer de gama alta, algo inviable con el BF16 original de 129,6 GB.
+- Servicio de chat compatible con OpenAI: mediante `llama-server -hf webmp3/Sakura-Ripple-65B-Preview-GGUF:Q4_K_M -c 8192 --port 8080` se expone una API en `/v1` que puede conectarse a clientes existentes sin cambios de código, útil para prototipado interno.
+- Experimentación en investigación: investigadores que quieran evaluar el comportamiento del modelo Ripple-65B sin disponer de infraestructura para el checkpoint completo pueden usar la versión Q2_K (23,7 GB) en una sola GPU de 24 GB, aceptando la pérdida de calidad asociada.
+- Atención al cliente en inglés o chino: el tag conversacional y los idiomas soportados permiten construir asistentes multi-turno para mercados anglófonos y sinófonos, con la ventaja de ejecución on-premise para datos sensibles.
+- Inferencia en entornos con requisitos de privacidad: al ejecutarse localmente con llama.cpp u Ollama, los datos no salen del perímetro de la organización, adecuado para sectores regulados.
+- Pruebas de integración en pipelines de CI: la disponibilidad de cuatro niveles de cuantización permite seleccionar el equilibrio tamaño/calidad según el hardware del runner, desde Q2_K para pruebas rápidas hasta Q5_K_M para validaciones de mayor fidelidad.
+- Educación y demostraciones: LM Studio permite buscar el modelo por nombre y cargarlo con interfaz gráfica, lo que facilita talleres y demostraciones sin configuración de servidores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se reclama ningún benchmark de código, perplejidad ni puntuación de calidad, y que la única verificación realizada es que cada archivo GGUF se carga en llama.cpp y genera texto una vez.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se reclama ninguna puntuación de benchmark de código, perplejidad o calidad salvo que se liste un valor medido, y no se incluye ninguno. Tampoco se proporcionan datos de latencia o throughput.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia** (solo pesos, sin overhead de contexto ni caché KV):
-  - Q2_K: ~23,7 GB
-  - Q3_K_M: ~31,0 GB
-  - Q4_K_M: ~38,8 GB
-  - Q5_K_M: ~45,8 GB
-- **GPU recomendadas**: para Q4_K_M y Q5_K_M se requiere al menos una GPU de 48 GB (A6000, L40S, A100 80 GB) o reparto entre varias GPU; para Q2_K y Q3_K_M podría bastar con 24-32 GB, aunque no se confirma en la documentación.
-- **¿Cabe en GPU consumer?**: Q2_K podría intentarse en una RTX 4090 (24 GB) solo si se acepta un margen muy ajustado o se recurre a offload parcial a CPU; Q3_K_M, Q4_K_M y Q5_K_M no caben en una GPU consumer de 24 GB sin offload.
-- **Opciones de despliegue**: llama.cpp es el runtime verificado (build `b12189-80d2c0c2c`). No se confirma compatibilidad con vLLM, TGI, Ollama ni otros motores, aunque al ser GGUF estándar podrían funcionar en frontends compatibles.
-- **Latencia y throughput**: no disponible; no se han publicado mediciones.
+- VRAM estimada para inferencia (además de memoria para contexto y overhead):
+  - Q2_K: ~23,7 GB de pesos; viable en GPU de 24 GB con contexto reducido.
+  - Q3_K_M: ~31,0 GB; requiere GPU de 32 GB o reparto entre dos GPU.
+  - Q4_K_M: ~38,8 GB; requiere GPU de 40-48 GB (A100 40GB, A6000 48GB) o dos consumer de 24 GB.
+  - Q5_K_M: ~45,8 GB; requiere GPU de 48 GB o configuración multi-GPU.
+- GPU recomendadas: A100 40GB/80GB, H100, A6000 48GB para los niveles superiores; RTX 4090 (24 GB) solo para Q2_K o con offload parcial a CPU.
+- Configuraciones consumer: dos RTX 4090 o RTX 3090 permiten Q4_K_M con reparto de capas; una sola 4090 solo admite Q2_K con contexto limitado.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), LM Studio y Ollama. Se requiere una build de llama.cpp que soporte la arquitectura `ricursive`; la build probada es `b12189-80d2c0c2c`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base ni de sus cuantizaciones, por lo que una comparativa cuantitativa con alternativas de la misma categoría (modelos densos de ~65 B como Llama 3.1 70B, Qwen2.5 72B o Mistral Large) no puede fundamentarse. La comparación se limita a aspectos estructurales verificables:
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Sakura-Ripple-65B-Preview (esta ficha) | 64,8 B | no disponible | GGUF (Q2_K–Q5_K_M) | Apache 2.0 | Cuantización comunitaria; arquitectura `ricursive` |
+| Ripple-65B-Preview (base) | 64,8 B | no disponible | safetensors / GGUF BF16 | Apache 2.0 | Modelo original de ricursiveAI; 129,6 GB en BF16 |
+| Alternativas de ~65B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la información proporcionada para comparar con Llama, Qwen u otros modelos de escala similar |
 
-| Modelo | Parametros | Contexto | Licencia | Formato disponible |
-|---|---|---|---|---|
-| Sakura-Ripple-65B-Preview (esta ficha) | ~64,8 B | no disponible | apache-2.0 | GGUF (Q2_K a Q5_K_M) |
-| Llama 3.1 70B | ~70 B | 128 K | Llama 3.1 Community License | safetensors, GGUF |
-| Qwen2.5 72B | ~72 B | 128 K | Apache 2.0 (mayoría de variantes) | safetensors, GGUF |
-| Mistral Large | no disponible públicamente | no disponible | comercial | API |
-
-La comparativa de rendimiento, contexto efectivo y calidad real no está disponible para el modelo de esta ficha.
+No se dispone de información suficiente para establecer una comparativa cuantitativa con modelos de la misma categoría. Cualquier comparación de rendimiento requeriría benchmarks que no se han publicado.
 
 ## Limitaciones y advertencias
 
-- **Información insuficiente sobre el modelo base**: se desconoce la arquitectura exacta, el contexto nativo, los datos de entrenamiento y las capacidades reales; la etiqueta `ricursive` no aporta detalle técnico verificable.
-- **Riesgo de alucinación**: no cuantificado; al no haber benchmarks ni evaluaciones publicadas, no puede estimarse la fiabilidad factual del modelo.
-- **Degradación por cuantización**: la requantización se hizo sin calibración con importance matrix y a partir de un GGUF BF16 intermedio, no del checkpoint original en safetensors; las cuantizaciones Q2_K y Q3_K_M son especialmente propensas a pérdida de calidad.
-- **Cobertura idiomática limitada**: solo se declaran inglés y chino; no hay soporte documentado de castellano ni de otros idiomas.
-- **Licencia**: apache-2.0 permite uso comercial y redistribución con atribución, pero se recomienda verificar la licencia del modelo base original, ya que esta cuantización hereda las condiciones del upstream.
-- **Naturaleza comunitaria**: no es un lanzamiento oficial; el autor original no respalda esta conversión, y la responsabilidad sobre la calidad de los archivos recae en el cuantizador.
-- **Compatibilidad de runtime**: requiere una build de llama.cpp que soporte la arquitectura `ricursive`; versiones antiguas pueden fallar al cargar los archivos.
-- **Sin garantías de producción**: la única verificación realizada es una generación de texto de prueba por archivo; no hay tests de estrés, evaluación de sesgos ni validación de seguridad.
+- Cuantización no oficial: es una publicación comunitaria independiente, no respaldada por ricursiveAI; los errores de cuantización no serán corregidos por el autor original.
+- Recuantización desde GGUF BF16 sin calibración con matriz de importancia: la calidad puede degradarse más que en cuantizaciones calibradas, especialmente en Q2_K y Q3_K_M.
+- No hay benchmarks ni métricas de perplejidad publicadas: no es posible cuantificar la pérdida de calidad respecto al BF16.
+- Idiomas limitados a inglés y chino: no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Contexto máximo no documentado: el ejemplo usa 8192 tokens, pero no se confirma si es el límite; planificar despliegues con contexto conservador.
+- Compatibilidad dependiente de la build de llama.cpp: la arquitectura `ricursive` requiere versiones recientes; LM Studio y Ollama no fueron probados por el autor.
+- Riesgo de alucinación: inherente a los modelos generativos; no hay datos específicos de evaluación de fidelidad.
+- Sesgos: no documentados en la información disponible.
+- Licencia Apache 2.0: permite uso comercial y redistribución con atribución; conservar el aviso de atribución a ricursiveAI y a webmp3.
+- Tamaño del repo (139,3 GB): la descarga completa es costosa; conviene descargar solo el archivo de cuantización deseado.
 
 ## Enlaces
 
 - Repositorio de la cuantización: https://huggingface.co/webmp3/Sakura-Ripple-65B-Preview-GGUF
-- Modelo base original: https://huggingface.co/ricursiveAI/Ripple-65B-Preview
+- Modelo base: https://huggingface.co/ricursiveAI/Ripple-65B-Preview
 - Model card del modelo base en el commit de referencia: https://huggingface.co/ricursiveAI/Ripple-65B-Preview/blob/da94cc013a8fda04a502f0a185083c7099ea06c1/README.md
-- GGUF BF16 de origen (AtomicChat): https://huggingface.co/AtomicChat/Ripple-65B-Preview-GGUF
-- llama.cpp (runtime verificado): https://github.com/ggml-org/llama.cpp
+- GGUF de origen de la recuantización: https://huggingface.co/AtomicChat/Ripple-65B-Preview-GGUF
+- llama.cpp (build probada `b12189-80d2c0c2c`): https://github.com/ggml-org/llama.cpp
+- LM Studio: https://lmstudio.ai
+- Ollama: https://ollama.com

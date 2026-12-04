@@ -2,49 +2,51 @@
 
 ## Resumen
 
-dolphinnlp/qwen3.5-ocr-ft es un ajuste fino (SFT) del modelo xiaomi-research/Xiaomi-OCR-0, publicado por el usuario dolphinnlp. A pesar del nombre comercial "qwen3.5-ocr-ft", la arquitectura subyacente corresponde al modelo base de Xiaomi Research etiquetado como `qwen3_5` en el repositorio, y no a un Qwen 3.5 oficial de Alibaba. El modelo está orientado a tareas de imagen-a-texto (OCR multimodal), con pipeline `image-text-to-text`.
+dolphinnlp/qwen3.5-ocr-ft es un adaptador LoRA para parsing de documentos (OCR estructurado) publicado por el usuario dolphinnlp. Se construye sobre el modelo base xiaomi-research/Xiaomi-OCR-0, que emplea la arquitectura Qwen3.5 Vision, y se ha entrenado con la librería Unsloth sobre el dataset propio dolphinnlp/vdo-2. El adaptador está pensado para convertir imagenes de documentos en Markdown estructurado, preservando tablas, formulas y diagramas.
 
-El modelo cuenta con 873.438.784 parámetros (aproximadamente 0,87 mil millones), lo que lo sitúa en la gama de modelos pequeños y desplegables en hardware de consumo. Ha sido entrenado mediante SFT con las librerías TRL 0.22.2, Transformers 5.2.0, PyTorch 2.8.0 y Unsloth, según los tags del repositorio. Su licencia es Apache 2.0 y el idioma declarado es únicamente inglés.
+El modelo resuelve el problema de la extraccion fiel de contenido en documentos complejos: tablas con celdas combinadas, formulas matematicas en LaTeX, diagramas de flujo reconstruidos como codigo Mermaid y marcado de posicion de figuras. Frente a un OCR de texto plano, devuelve una representacion semantica lista para alimentar pipelines de RAG, sistemas de gestion documental o conversores de PDF a Markdown.
 
-La relevancia actual del modelo radica en su tamaño reducido para una tarea de OCR multimodal, lo que facilita su despliegue en entornos con recursos limitados. Sin embargo, la model card es extremadamente escasa: no documenta el dataset de entrenamiento, no incluye benchmarks y el ejemplo de uso rápido emplea `text-generation` en lugar de `image-text-to-text`, lo que sugiere una plantilla autogenerada sin validación específica para la tarea OCR.
+La relevancia actual radica en su enfoque en vietnamita e ingles sobre documentos con maquetacion densa, un nicho poco cubierto por los OCR generalistas. El adaptador pesa 873.438.784 parametros en safetensors (solo los pesos LoRA), aunque requiere cargar el modelo base completo para inferencia. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), etiqueta `qwen3_5` |
-| Parametros totales | 873.438.784 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer vision-language (Qwen3.5 Vision) con adaptador LoRA |
+| Parametros totales | 873.438.784 (pesos del adaptador en safetensors) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | 16-bit y 4-bit (via Unsloth, load_in_4bit) |
+| Idiomas soportados | vietnamita (vi), ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino supervisado (SFT) del checkpoint xiaomi-research/Xiaomi-OCR-0. La etiqueta de arquitectura `qwen3_5` en Hugging Face indica que el modelo base sigue el diseño de la familia Qwen 3.5, con un componente de visión para procesamiento de imágenes y un decodificador de lenguaje. No se dispone de información detallada sobre el número de capas, dimensión oculta, número de cabezas de atención ni configuración del encoder visual.
+El adaptador se monta sobre xiaomi-research/Xiaomi-OCR-0, un modelo vision-language con arquitectura Qwen3.5 Vision que procesa imagenes y texto de forma conjunta para tareas de image-text-to-text. La fine-tune se realizo con Unsloth mediante LoRA, lo que permite entrenar con requisitos de memoria reducidos y mantener los pesos base congelados. El adaptador resultante se distribuye como repositorio PEFT.
 
-El entrenamiento se realizó con TRL (SFTTrainer) y Unsloth, según los tags y la model card. No se especifica el número de tokens de entrenamiento, la composición del dataset, si hubo etapas de RLHF/DPO posteriores ni qué datos específicos de OCR se utilizaron. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. El run de entrenamiento está registrado en Weights & Biases (ver enlaces), pero los detalles no se reproducen en la model card.
+El entrenamiento utiliza el dataset dolphinnlp/vdo-2, orientado a documentos vietnamitas. Durante la inferencia se normaliza la resolucion de imagen a 1280x1280 (longest_edge = 1280 * 1280) para replicar las condiciones de entrenamiento, un detalle critico para la legibilidad de texto pequeno, cifras de tablas y diacriticos del vietnamita. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto condicionada por imagen (image-text-to-text), orientada a tareas de OCR y extracción de texto.
-- Procesamiento de imágenes y documentos para transcripción de texto, según el pipeline declarado.
-- Conversación multi-turno en formato de chat (el ejemplo de la model card usa una lista de mensajes con roles).
-- Soporte de tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingües: limitadas al inglés según el campo `language`.
-- Modo thinking, visión avanzada, audio: no disponible (no documentado).
+- Conversion de imagenes de documentos a Markdown siguiendo el orden de lectura.
+- Reconstruccion de tablas complejas en HTML (`<table>`, `<tr>`, `<td>`) preservando `rowspan` y `colspan`.
+- Extraccion de formulas matematicas en LaTeX, tanto en linea (`$...$`) como en bloque (`$$...$$`).
+- Generacion de codigo Mermaid para diagramas (`flowchart`, `org`, `mindmap`, `sequence`) dentro de bloques de codigo.
+- Marcado de posicion de figuras e imagenes con la etiqueta `<image>`, manteniendo los pies de foto como texto.
+- Procesamiento de documentos en vietnamita e ingles.
+- Soporte de inferencia en 16-bit (recomendado) y 4-bit para entornos con VRAM limitada.
+- Interfaz conversacional mediante plantilla de chat (image-text-to-text).
 
 ## Casos de uso
 
-- Digitalización de documentos escaneados: el modelo puede recibir una imagen de un documento y devolver el texto transcrito, aprovechando su naturaleza image-text-to-text y su tamaño reducido para ejecutarse en una sola GPU.
-- Extracción de texto de capturas de pantalla: útil para pipelines de automatización que necesiten convertir capturas en texto estructurado, con la ventaja de un modelo de menos de 1B de parámetros que reduce costes de inferencia.
-- Procesamiento de facturas y recibos: el modelo puede integrarse en un flujo OCR previo a un parser de campos, siempre que se valide su precisión en dominios específicos, ya que no hay benchmarks publicados.
-- Indexación de archivos PDF convertidos a imagen: para sistemas de búsqueda documental que requieran extraer texto de páginas escaneadas antes de generar embeddings.
-- Preprocesamiento en pipelines RAG: usar el modelo como etapa OCR ligera antes de pasar el texto a un modelo de lenguaje mayor, reduciendo la carga computacional del sistema completo.
-- Prototipado e investigación en OCR multimodal: al ser un fine-tune pequeño y con licencia Apache 2.0, sirve como base para experimentación académica y para ajustes posteriores en dominios concretos.
+- Digitalizacion de facturas y albaranes en vietnamita: el modelo extrae tablas de lineas de detalle en HTML con celdas combinadas, listo para volcar a un ERP o sistema contable sin post-procesado manual de la estructura.
+- Conversion de articulos cientificos a Markdown: las formulas en LaTeX y las figuras marcadas con `<image>` permiten reconstruir el documento con fidelidad para repositorios de publicaciones o wikis tecnicas.
+- Pipelines de RAG sobre documentacion corporativa: el Markdown estructurado con tablas HTML y formulas preserva la semantica necesaria para que el chunking y la recuperacion funcionen sobre manuales tecnicos y financieros.
+- Migracion de PDF escaneados a bases de conocimiento: el modelo procesa paginas completas y devuelve texto estructurado apto para indexacion en motores de busqueda o asistentes internos.
+- Extraccion de diagramas de arquitectura o flujos de proceso: la salida Mermaid permite regenerar y editar diagramas presentes en documentacion antigua sin redibujarlos a mano.
+- Procesamiento de documentacion bilingue vietnamita-ingles: adecuado para empresas con operaciones en Vietnam que necesitan normalizar contratos, manuales o informes en ambos idiomas.
+- Automatizacion de la revision de formularios y tablas regulatorias: la preservacion de `rowspan`/`colspan` mantiene la integridad de estructuras tabulares complejas para auditoria.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +54,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 873 millones de parámetros, en FP16 se requieren aproximadamente 1,7 GB solo para pesos; en BF16 similar. En cuantización de 8 bits, alrededor de 0,9 GB; en 4 bits, aproximadamente 0,5 GB (estimación teórica, no confirmada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para FP16 considerando overhead de activaciones y el encoder visual; RTX 3060, RTX 4060, RTX 4090, A100, H100 son suficientes.
-- Cabe en GPU de consumo: sí, en la mayoría de GPUs consumer modernas con 6 GB o más de VRAM.
-- Opciones de despliegue: transformers (librería declarada), vLLM y TGI si soportan la arquitectura `qwen3_5` multimodal; llama.cpp/Ollama solo si se publican pesos GGUF, que no están disponibles actualmente.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma oficial; al requerir el modelo base completo (Xiaomi-OCR-0) mas el adaptador, se recomienda una GPU con al menos 16-24 GB para inferencia en 16-bit, y menos para 4-bit (cifra exacta no disponible).
+- GPU recomendadas: no disponible en la informacion. Por el tamano del modelo base, una A100 o H100 ofrece margen holgado; una RTX 4090 (24 GB) es la opcion consumer mas segura para 16-bit.
+- Cabe en GPU consumer: si, en modelos con 24 GB o mas en 4-bit; en 16-bit depende del tamano exacto del modelo base (no disponible).
+- Opciones de despliegue: transformers + peft + Unsloth (flujo documentado por el autor). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles. La generacion usa `do_sample=False` y `max_new_tokens=4096` por pagina en el ejemplo del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Modalidad | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dolphinnlp/qwen3.5-ocr-ft | 873 M | no disponible | Apache 2.0 | image-text-to-text | Hugging Face |
-| xiaomi-research/Xiaomi-OCR-0 (base) | no disponible | no disponible | no disponible | image-text-to-text | Hugging Face |
-| Qwen2.5-VL-3B | 3 B | 32 K (aprox.) | Apache 2.0 | image-text-to-text | Hugging Face |
-| Florence-2-base | 232 M | no disponible | MIT | image-text-to-text | Hugging Face |
+| dolphinnlp/qwen3.5-ocr-ft | 873 M (adaptador LoRA) | no disponible | OCR estructurado vi/en | Apache 2.0 | Hugging Face |
+| xiaomi-research/Xiaomi-OCR-0 | no disponible | no disponible | OCR base Qwen3.5 Vision | no disponible | Hugging Face |
+| Alternativas OCR generalistas | no disponible | no disponible | OCR multilingue | no disponible | no disponible |
 
-La comparativa con Qwen2.5-VL-3B y Florence-2-base se ofrece como referencia de categoría (modelos multimodales pequeños para OCR/visión), pero no se dispone de datos de rendimiento del modelo evaluado que permitan una comparación cuantitativa rigurosa.
+No se dispone de datos de benchmarks ni de comparativas verificadas con otros modelos OCR en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el dataset de entrenamiento, por lo que se desconoce la distribución de datos y los posibles sesgos introducidos.
-- Riesgo de alucinación en la transcripción: al ser un modelo generativo, puede inventar texto que no aparece en la imagen, especialmente en documentos con baja calidad o layouts complejos.
-- Limitación de idioma: solo se declara inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- Longitud de contexto no documentada: no se puede asegurar el manejo de documentos largos o imágenes de alta resolución.
-- El ejemplo de la model card usa `text-generation` en lugar de `image-text-to-text`, lo que indica que la documentación no está adaptada a la tarea real del modelo.
-- El nombre "qwen3.5" puede inducir a confusión: no es un modelo oficial de Alibaba, sino un fine-tune de un modelo base de Xiaomi Research.
-- No se han publicado benchmarks, por lo que la calidad del OCR no está validada de forma independiente.
-- Licencia Apache 2.0 permite uso comercial, pero al derivar de un modelo base cuya licencia no se detalla en la información disponible, conviene verificar la licencia del checkpoint original antes de desplegar en producción.
-- El tamaño del repositorio (205,6 GB) es desproporcionado para 873 M de parámetros, lo que sugiere que contiene múltiples checkpoints o artefactos de entrenamiento; conviene revisar qué archivos se descargan.
+- El adaptador no es autonomo: requiere cargar el modelo base xiaomi-research/Xiaomi-OCR-0, lo que incrementa el consumo de memoria y el tamano efectivo de despliegue.
+- La configuracion del image_processor debe fijarse a longest_edge = 1280 * 1280; si no se replica, empeora la lectura de texto pequeno, cifras y diacriticos vietnamitas.
+- Documentos escaneados con desenfoque, inclinacion severa o baja resolucion requieren preprocesado (deskew, ajuste de brillo) antes de la inferencia.
+- El soporte de idiomas se limita a vietnamita e ingles; el rendimiento en castellano no esta documentado.
+- Riesgo de alucinacion en tablas densas o formulas ambiguas: la salida HTML/LaTeX puede contener celdas o simbolos incorrectos que conviene validar en produccion.
+- No se han publicado evaluaciones cuantitativas (benchmarks) ni datos sobre sesgos; la validacion corre a cargo del usuario.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Xiaomi-OCR-0, no disponible en la informacion.
+- El repositorio ocupa 208,6 GB, lo que puede dificultar la descarga y el almacenamiento en entornos con recursos limitados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dolphinnlp/qwen3.5-ocr-ft
 - Modelo base: https://huggingface.co/xiaomi-research/Xiaomi-OCR-0
-- Run de entrenamiento en Weights & Biases: https://wandb.ai/infinity-ox-box/huggingface/runs/ee6mlz3i
-- Repositorio TRL: https://github.com/huggingface/trl
-- Repositorio Unsloth: https://github.com/unslothai/unsloth
+- Dataset de entrenamiento: https://huggingface.co/datasets/dolphinnlp/vdo-2
+- Framework Unsloth: https://github.com/unslothai/unsloth

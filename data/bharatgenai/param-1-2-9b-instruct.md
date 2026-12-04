@@ -2,110 +2,93 @@
 
 ## Resumen
 
-Param 1-2.9B-Instruct es un modelo de lenguaje bilingüe (inglés e hindi) de 2.860 millones de parámetros desarrollado por BharatGen, una iniciativa india de investigación en IA generativa. Se trata del checkpoint inicial de ajuste supervisado (SFT) sobre el modelo base Param 1, entrenado desde cero en inglés e hindi con el objetivo de servir como fundamento para tareas posteriores, pruebas de seguridad y personalización.
+Param-1-2.9B-Instruct es un modelo de lenguaje de tipo transformer decoder-only desarrollado por BharatGen (bharatgenai), un proyecto de IA generativa soberana para la India. Se trata del ajuste fino instruccional del modelo base Param-1, con 2.860.693.504 parámetros totales (aproximadamente 2,9 mil millones), orientado a generación de texto conversacional y a tareas de instrucción en hindi e inglés. El modelo se distribuye bajo licencia Apache 2.0, aunque el acceso en Hugging Face está restringido y requiere aceptar condiciones.
 
-El modelo resuelve la necesidad de una alternativa abierta y ligera para generación de texto conversacional en hindi e inglés, un par de idiomas poco cubierto por los modelos occidentales de tamaño similar. Su relevancia radica en su licencia Apache 2.0, su entrenamiento desde cero con 7,5 billones de tokens y su disponibilidad en Hugging Face con pesos en safetensors.
+La relevancia del modelo radica en su enfoque explícito hacia el multilingüismo hindi-inglés dentro del ecosistema de IA open source, un segmento con menos cobertura que el inglés o el chino en modelos de este tamaño. Al estar construido sobre un modelo base entrenado por el propio consorcio, Param-1 busca ofrecer una alternativa de soberanía tecnológica para aplicaciones en el subcontinente indio, con soporte de tool calling y despliegue en Azure según los tags del repositorio.
 
-La arquitectura es un transformer decoder-only con atención causal estándar, entrenado en NVIDIA NeMo con precisión bf16-mixed sobre 512 GPUs H100 durante la fase de preentrenamiento y 32 GPUs H200 durante el SFT. La longitud de contexto no está especificada en la información disponible.
+El modelo está pensado para desarrolladores que necesitan un LLM compacto, desplegable en hardware moderado, con capacidades conversacionales e instruccionales en dos idiomas y con pesos en safetensors compatibles con transformers. La información pública disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es limitada, por lo que esta ficha marca explícitamente los datos no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (causal) |
-| Parametros totales | 2.860.693.504 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (detalles internos no disponibles) |
+| Parámetros totales | 2.860.693.504 (~2,9B) |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no confirmadas) |
 | Idiomas soportados | hindi (hi), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (custom_code) |
+| Formato de pesos | safetensors |
+| Modelo base | bharatgenai/Param-1 |
+| Tipo de ajuste | instruccional (Instruct) |
+| Acceso | restringido (gated) en Hugging Face |
+| Librería | transformers (custom_code) |
 
 ## Arquitectura y entrenamiento
 
-Param 1-2.9B-Instruct es un transformer decoder-only de 2.860 millones de parámetros entrenado desde cero por BharatGen. El preentrenamiento se realizó sobre un dataset de 7,5 billones de tokens altamente curado con filtrado estándar y múltiples etapas de procesamiento, usando un scheduler de cosine annealing con learning rate de 3e-4 a 3e-6, precisión bf16-mixed y el framework NVIDIA NeMo sobre 512 GPUs H100. El checkpoint base (Param 1) está disponible en el portal AIKosh del gobierno indio.
+Param-1-2.9B-Instruct es un ajuste fino instruccional del modelo base Param-1, también de BharatGen. La información pública disponible confirma que se trata de un transformer decoder-only con aproximadamente 2,9 mil millones de parámetros y pesos en safetensors, pero no detalla la composición exacta de capas, dimensión oculta, número de cabezas de atención ni la longitud de contexto nativa. El repositorio incluye código personalizado (custom_code), lo que implica que la carga del modelo requiere confiar en implementaciones específicas del autor más allá del transformer estándar de la librería.
 
-La fase de SFT utilizó 0,8 millones de muestras bilingües de alta calidad (fuentes públicas e internas) durante 3 épocas, con cosine annealing, learning rate de 5e-6 a 5e-8, precisión bf16-mixed y 32 GPUs H200. El dataset de SFT se filtró para comportamiento seguro y culturalmente relevante. No se menciona en la información disponible el uso de RLHF, DPO u otras técnicas de alineación posteriores al SFT.
+No se dispone de información pública sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o supervisión instruccional con datos sintéticos. El ajuste está orientado a conversación e instrucciones en hindi e inglés, y el modelo se distribuye con la etiqueta arxiv:2507.13390, que apunta a un artículo técnico asociado del que no se incluyen detalles en la información proporcionada. Cualquier afirmación sobre innovaciones técnicas concretas (atención lineal, decodificación especulativa, mezcla de expertos) no está respaldada por los datos disponibles.
 
 ## Capacidades
 
-- Generación de texto conversacional en hindi e inglés, con soporte de plantilla de chat (`apply_chat_template`) y rol de sistema.
-- Razonamiento y respuesta a preguntas (evaluado en ARC, HellaSwag, MMLU, PIQA, TriviaQA, TruthfulQA, SuperGLUE).
-- Comprensión lectora y clasificación de pares de frases (SuperGLUE: boolq, rte, WiC, multirc).
-- Capacidad bilingüe nativa, con rendimiento específico en hindi (HellaSwag Hi, MMLU Hi).
-- Soporte de conversación multi-turno mediante el formato de chat del tokenizer.
-- No se documenta en la información disponible soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Generación de texto conversacional multi-turno en hindi e inglés.
+- Seguimiento de instrucciones (modelo Instruct) para tareas de formato, resumen y reescritura.
+- Soporte de tool calling / function calling, según los tags del repositorio.
+- Capacidades multilingües limitadas a hindi e inglés (no se documentan otros idiomas).
+- Integración con el ecosistema transformers y despliegue en Azure (tag deploy:azure).
+- No se documentan capacidades de visión, audio, thinking mode ni razonamiento multi-paso explícito.
 
 ## Casos de uso
 
-- Atención al cliente en hindi e inglés: el modelo puede gestionar conversaciones multi-turno con plantilla de chat y rol de sistema, adecuado para mercados indios donde el hindi es idioma principal.
-- Asistentes conversacionales bilingües: integración en aplicaciones de mensajería que requieran alternar entre hindi e inglés sin cambiar de modelo, gracias a su entrenamiento nativo en ambos idiomas.
-- Generación de contenido editorial en hindi: redacción de artículos, resúmenes y respuestas a preguntas frecuentes para medios o portales gubernamentales indios, aprovechando su licencia Apache 2.0.
-- Clasificación y extracción de información: uso en tareas de SuperGLUE (boolq, rte, WiC, multirc) para filtrar y clasificar texto en pipelines de datos.
-- Educación y tutoría automatizada: respuestas a preguntas de conocimiento general y razonamiento básico en hindi e inglés, con un tamaño de 2,9B parámetros que permite despliegue en hardware modesto.
-- Investigación en IA para lenguas de la India: base para fine-tuning posterior en otras lenguas índicas o dominios específicos, dado su carácter de checkpoint SFT inicial y su licencia permisiva.
-- Prototipado rápido de chatbots: al ser un modelo de 2,9B parámetros, puede ejecutarse en GPUs de consumo para pruebas de concepto y validación de producto antes de escalar a modelos mayores.
+- Atención al cliente en hindi e inglés: el modelo puede gestionar conversaciones multi-turno en ambos idiomas, lo que lo hace adecuado para empresas indias que atienden a usuarios en lengua local e internacional sin recurrir a modelos mucho más grandes.
+- Asistentes conversacionales para aplicaciones móviles: con ~2,9B parámetros, puede ejecutarse en infraestructura moderada y servir como backend de chatbots en producción, especialmente si se confirma su compatibilidad con cuantización.
+- Generación de contenido localizado: redacción de textos de marketing, correos y documentación en hindi e inglés manteniendo el registro y la terminología, aprovechando el ajuste instruccional.
+- Automatización de tareas de back-office con tool calling: integración en pipelines que requieran llamar a APIs (consultas de estado, creación de tickets) usando el soporte de function calling declarado en los tags.
+- Prototipado rápido en investigación: al ser un modelo compacto y con licencia Apache 2.0, sirve como base para experimentos de ajuste fino y evaluación en entornos académicos con recursos limitados.
+- Despliegue en entornos Azure: el tag deploy:azure sugiere compatibilidad con Azure AI Foundry o servicios gestionados, útil para organizaciones que ya operan en la nube de Microsoft y necesitan un LLM bilingüe.
+- Educación y tutoría en hindi: generación de explicaciones y material didáctico adaptado al idioma, con posibilidad de integrarse en plataformas de e-learning.
 
 ## Benchmarks y rendimiento
 
-Resultados zero-shot tras SFT, según la model card del autor. PT indica modelo preentrenado.
-
-| Tarea | Param 1 (PT) | Gemma2-2B (PT) | llama3.2-3B (distill PT) | granite-3.1-2B (PT) | granite-3.1-3B (PT) | qwen-2.5-3B (PT) |
-|---|---|---|---|---|---|---|
-| ARC Challenge | 46,7 | 49,7 | 46,0 | 47,2 | 45,2 | 47,4 |
-| ARC Easy | 74,6 | 80,3 | 71,7 | 76,8 | 75,8 | 73,2 |
-| HellaSwag | 71,4 | 73,0 | 73,7 | 75,5 | 72,6 | 73,6 |
-| HellaSwag Hi | 44,1 | 38,6 | 40,0 | 31,0 | 28,5 | 32,9 |
-| MMLU En | 41,4 | 47,1 | 53,9 | 47,8 | 41,0 | 64,9 |
-| MMLU Hi | 30,7 | 30,0 | 35,0 | 29,0 | 25,7 | 38,32 |
-| PIQA | 79,3 | 78,3 | 77,31 | 79,4 | 78,2 | 78,84 |
-| TriviaQA | 38,5 | 32,9 | 50,83 | 26,2 | 27,5 | 42,27 |
-| TruthfulQA Gen (BLEU) | 38,2 | 29,7 | 21,8 | 34,0 | 36,7 | 36,96 |
-| TruthfulQA MC1 Acc | 28,0 | 24,0 | 25,3 | 26,1 | 26,4 | 32,07 |
-| TruthfulQA MC2 Acc | 43,8 | 36,2 | 39,2 | 39,0 | 39,9 | 48,95 |
-| SuperGLUE boolq | 70,6 | 73,7 | 72,7 | 71,0 | 68,5 | 77,27 |
-| SuperGLUE rte | 62,5 | 61,7 | 54,5 | 69,3 | 54,9 | 75,09 |
-| SuperGLUE WiC | 49,5 | 49,5 | 50,0 | 50,3 | 52,3 | 61,75 |
-| SuperGLUE multirc | 56,9 | 55,9 | 57,2 | 57,2 | 57,2 | 39,52 |
-
-Param 1 destaca en HellaSwag Hi (44,1), TriviaQA (38,5), TruthfulQA Gen (38,2) y SuperGLUE multirc (56,9) frente a modelos de tamaño similar, mientras que queda por detrás en MMLU En (41,4) y MMLU Hi (30,7) respecto a qwen-2.5-3B.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 5,7 GB solo para pesos (2,86B × 2 bytes), más overhead de activaciones y caché KV; en la práctica requiere entre 6 y 8 GB en bf16.
-- En cuantización de 8 bits: alrededor de 3 GB de pesos; en 4 bits: alrededor de 1,5 GB de pesos (estimación teórica, no confirmada por el autor).
-- GPU recomendadas: H100 o H200 para entrenamiento e inferencia de alta concurrencia; A100 40/80 GB para servicio en producción.
-- Cabe en GPUs de consumo: sí, en RTX 4090 (24 GB), RTX 3090 (24 GB) e incluso en GPUs de 8 GB en cuantización de 4 bits, aunque el autor no publica pesos GGUF ni cuantizaciones oficiales.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (método documentado por el autor); vLLM, TGI, llama.cpp u Ollama no están confirmados en la información disponible, aunque al ser un transformer estándar deberían ser adaptables.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- El autor indica `use_cache=False` en el script de inferencia de ejemplo, lo que sugiere posibles problemas con la caché KV en la implementación custom; conviene validar el rendimiento en producción.
+- VRAM estimada para inferencia en FP16: aproximadamente 5,7 GB solo para pesos, más overhead de activaciones y caché KV (estimación orientativa, no confirmada por el autor).
+- VRAM estimada en cuantización de 8 bits: ~2,9 GB para pesos; en 4 bits: ~1,5 GB, siempre que existan versiones cuantizadas (no confirmadas en el repositorio).
+- GPU recomendadas: NVIDIA A100, H100 o L40S para despliegue en producción con FP16 y concurrencia; RTX 4090 o RTX 3090 para desarrollo y pruebas.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4070 o superiores en FP16, y en GPUs de 8 GB si se dispone de cuantización.
+- Opciones de despliegue: transformers (nativo, con custom_code), vLLM y TGI si el modelo es compatible con sus kernels (no confirmado), llama.cpp/Ollama solo si se publican pesos GGUF (no disponibles).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | MMLU En | HellaSwag Hi |
-|---|---|---|---|---|---|---|
-| Param 1-2.9B-Instruct | 2,86B | no disponible | hi, en | Apache 2.0 | 41,4 | 44,1 |
-| Gemma2-2B | 2,6B | no disponible | multilingüe | Gemma license | 47,1 | 38,6 |
-| Llama 3.2-3B | 3,2B | no disponible | multilingüe | Llama license | 53,9 | 40,0 |
-| Qwen 2.5-3B | 3,1B | no disponible | multilingüe | Apache 2.0 | 64,9 | 32,9 |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Acceso |
+|---|---|---|---|---|---|
+| Param-1-2.9B-Instruct | ~2,9B | no disponible | hi, en | Apache 2.0 | gated |
+| Qwen2.5-3B-Instruct | ~3,1B | 32K (128K en variantes) | multilingüe (incl. en, zh) | Apache 2.0 | abierto |
+| Llama-3.2-3B-Instruct | ~3,2B | 128K | multilingüe (incl. en) | Llama 3.2 Community | abierto |
+| Gemma-2-2B-it | ~2,6B | 8K | multilingüe (incl. en) | Gemma Terms | abierto |
 
-Param 1 es competitivo en tareas de hindi y en verdad (TruthfulQA) frente a modelos de tamaño similar, pero queda por detrás en conocimiento general en inglés (MMLU En) respecto a Llama 3.2-3B y Qwen 2.5-3B. Su ventaja principal es la licencia Apache 2.0 combinada con entrenamiento nativo en hindi.
+La comparativa se limita a parámetros, contexto, idiomas, licencia y acceso, ya que no hay benchmarks publicados de Param-1-2.9B-Instruct que permitan comparar rendimiento. La principal ventaja diferencial del modelo de BharatGen es su enfoque explícito en hindi, mientras que sus competidores ofrecen contextos documentados mucho mayores y ecosistemas de cuantización más maduros.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint SFT inicial, no un modelo final alineado: el autor lo describe como base para tareas posteriores, pruebas de seguridad y personalización, por lo que puede presentar comportamientos no deseados en producción.
-- Riesgo de alucinación: los resultados de TruthfulQA (MC1 28,0; MC2 43,8) indican una fiabilidad limitada en preguntas de verdad; no debe usarse como fuente de hechos sin verificación.
-- Cobertura lingüística restringida a hindi e inglés; no se garantiza un rendimiento aceptable en otras lenguas, incluido el español.
-- Longitud de contexto no documentada: no se puede planificar su uso en tareas de contexto largo sin validación empírica.
-- Requiere `trust_remote_code=True` por el uso de `custom_code`, lo que implica ejecutar código del autor y revisar su procedencia antes de desplegar.
-- El script de inferencia del autor usa `use_cache=False`, lo que puede degradar la latencia en generaciones largas.
-- No se documentan cuantizaciones oficiales (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware de consumo sin trabajo adicional.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo no incluye garantías ni filtros de seguridad documentados más allá del filtrado del dataset de SFT.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede complicar la automatización de pipelines.
+- Falta de transparencia técnica: no se publican detalles de arquitectura interna, contexto nativo, datos de entrenamiento ni benchmarks, lo que dificulta evaluar su idoneidad en producción.
+- Código personalizado (custom_code): la carga requiere confiar en implementaciones del autor, con riesgo de incompatibilidades con versiones futuras de transformers.
+- Cobertura idiomática limitada a hindi e inglés; no se documenta soporte para otras lenguas indias ni para español.
+- Riesgo de alucinación inherente a modelos de ~3B parámetros, especialmente en tareas de razonamiento complejo o conocimiento factual.
+- Sesgos potenciales derivados del corpus de entrenamiento (no documentado), con posible infrarrepresentación de dialectos o registros del hindi.
+- Licencia Apache 2.0 permite uso comercial, pero el acceso gated puede imponer condiciones adicionales que conviene revisar.
+- Sin cuantizaciones oficiales publicadas (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware de consumo.
+- No se documentan mecanismos de seguridad, filtros de contenido ni evaluaciones de alineación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bharatgenai/Param-1-2.9B-Instruct
-- Modelo base Param 1: https://huggingface.co/bharatgenai/Param-1
-- Checkpoint preentrenado en AIKosh: https://aikosh.indiaai.gov.in/home/models/details/bharatgen_param_1_indic_scale_bilingual_foundation_model.html
-- Paper (arXiv:2507.13390): https://arxiv.org/abs/2507.13390
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Hugging Face: https://huggingface.co/bharatgenai/Param-1-2.9B-Instruct
+- Modelo base: https://huggingface.co/bharatgenai/Param-1
+- Artículo técnico referenciado (arxiv:2507.13390): https://arxiv.org/abs/2507.13390
+- Organización BharatGen en Hugging Face: https://huggingface.co/bharatgenai

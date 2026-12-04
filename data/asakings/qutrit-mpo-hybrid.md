@@ -2,118 +2,114 @@
 
 ## Resumen
 
-Qutrit-MPO Hybrid es un modelo de lenguaje a nivel de byte desarrollado por el usuario asakings (samwel403234) que combina tres ideas de eficiencia en un único sistema entrenable: pesos ternarios comprimidos mediante proyecciones de operadores de producto matricial (MPO), un rastreador de estado inspirado en la computación cuántica basado en matrices de densidad de qutrits (sistemas de tres niveles) y una memoria jerárquica con atención sobre ranuras de resumen. El modelo se publica como prueba de arquitectura con solo 154 000 parámetros, entrenado en una única ejecución de 8,5 horas sobre una GPU T4 de Kaggle.
+Qutrit-MPO Hybrid es un modelo de lenguaje a nivel de byte desarrollado por el usuario asakings (samwel403234 en el dataset asociado) que constituye una prueba de arquitectura de 154.000 parámetros. Unifica tres ideas de eficiencia en un único sistema entrenable: pesos ternarios de 2 bits comprimidos mediante proyecciones de operadores matriciales (MPO), un rastreador de estado de matriz de densidad inspirado en qutrits (sistemas cuánticos de tres niveles) y memoria jerárquica. No es un modelo de frontera, sino la base de una propuesta de escalado.
 
-No es un modelo de frontera ni está pensado para uso en producción: su relevancia radica en que documenta de forma reproducible una arquitectura alternativa a los transformers densos, con resultados medidos y artefactos verificables. El autor incluye un análisis honesto de un fallo de inicialización que mantuvo las ramas MPO muertas en las dos primeras ejecuciones, y demuestra que corregirlo (de desviación típica 0,025 a 0,30) redujo la perplejidad por byte de 30,67 a 6,32.
+El modelo se entrenó en una única ejecución de 8,5 horas en una GPU Kaggle T4 sobre un fragmento de 906 MB de FineWeb-Edu. Alcanza 1,844 NLL/byte y 6,32 bits por byte (bpp) en test retenido, con un 47,8% de precisión en predicción del siguiente byte. Su relevancia radica en la documentación honesta de resultados, incluidos los fallos: el autor reporta un bug de inicialización que dejó las ramas MPO muertas en las primeras versiones y cómo corregirlo mejoró el NLL de 3,423 a 1,844.
 
-El modelo opera a nivel de byte (sin tokenizador), lo que simplifica el preprocesamiento y permite cubrir cualquier idioma en teoría, aunque no se han publicado evaluaciones multilingües. La licencia es una licencia de investigación propia del autor (`qutrit-mpo-research-license`), no una licencia open source estándar, lo que condiciona su uso comercial.
+La licencia es `qutrit-mpo-research-license`, una licencia de investigación personalizada. El repositorio ocupa 0,1 GB y la librería es `custom`, lo que implica que no se carga con `transformers` estándar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida personalizada: GRU a nivel de token + ranuras de memoria jerárquica con atención + proyecciones MPO ternarias + rastreador de estado cuántico (matriz de densidad de qutrit) |
-| Parámetros totales | 154 000 (154K) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el autor menciona "curriculum context" en la telemetría, sin cifra concreta) |
-| Tipos de cuantización | Ternaria nativa (2 bits, valores −1/0/+1); export empaquetado de 2 bits verificado |
-| Idiomas soportados | No disponible (modelo a nivel de byte, sin evaluación multilingüe publicada) |
-| Licencia | `qutrit-mpo-research-license` (licencia de investigación propia, no estándar) |
-| Formato de pesos | Checkpoints PyTorch (`.pt`): FP32 master (636 KB), ternario empaquetado (613 KB), estudiante destilado (3,5× más pequeño) |
-| Librería | custom (implementación de referencia propia, `hybrid_model.py`) |
-| Pipeline | text-generation |
-| Datos de entrenamiento | 906 MB de FineWeb-Edu (`sample-10BT`), nivel de byte, split determinista por hash de documento |
+| Arquitectura | Híbrida: transformer con proyecciones MPO, cuantización ternaria, rastreador de estado qutrit y memoria jerárquica (GRU + slots de resumen) |
+| Parametros totales | 154.000 (154K) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (curriculum de contexto mencionado en telemetría, sin valor numérico publicado) |
+| Tipos de cuantizacion | Ternaria de 2 bits (−1/0/+1) con escala y umbral aprendidos; exportación empaquetada de 613 KB verificada con 0,0 de error máximo en logits tras recarga |
+| Idiomas soportados | No disponible (entrenado sobre FineWeb-Edu, predominantemente inglés) |
+| Licencia | qutrit-mpo-research-license (licencia de investigación personalizada, etiquetada como `other`) |
+| Formato de pesos | Checkpoint personalizado empaquetado en 2 bits ternarios; no se mencionan safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina cuatro componentes. En primer lugar, pesos ternarios con cuantización de paso directo (straight-through) a valores −1/0/+1, con escala y umbral aprendidos y pesos maestros en FP32 conservados durante el entrenamiento; el checkpoint empaquetado de 2 bits se verificó con un error máximo de logits de 0,0 tras la recarga. En segundo lugar, las proyecciones densas se factorizan como núcleos MPO de dos sitios con puertas de rango de enlace aprendidas, logrando una compresión de núcleos de 4,6 a 5,3 veces medida y poda automática de enlaces inútiles.
+La arquitectura combina varios mecanismos. Los pesos se cuantizan a ternario de 2 bits mediante quantización ternaria con straight-through estimator, manteniendo maestros en FP32 durante el entrenamiento. Las matrices densas se factorizan como núcleos MPO de dos sitios con puertas de rango de enlace aprendidas, logrando una compresión de núcleos de 4,6 a 5,3 veces. Un rastreador de estado qutrit mantiene una matriz de densidad compleja de 3×3 que evoluciona por paso temporal mediante una unitaria aprendida (red de fase diagonal de Fourier), con desfase y renormalización de traza. La memoria jerárquica combina una GRU a nivel de token con slots de resumen a nivel de fragmento y recuperación por atención.
 
-En tercer lugar, un rastreador de estado cuántico mantiene una matriz de densidad compleja de 3×3 que evoluciona en cada paso temporal mediante una unitaria aprendida (red de fase diagonal de Fourier), con desfase y renormalización de traza; añade un estado recurrente de coste O(1) por secuencia. Por último, la memoria jerárquica combina una GRU rápida a nivel de token con ranuras de resumen a nivel de fragmento, recuperación por atención y un código de memoria redundante con decodificación de mediana, evitando la atención cuadrática.
-
-El entrenamiento se realizó en 5 000 pasos sobre 906 MB de datos, con un objetivo de destilación de cuatro señales (KL directa enmascarada por confianza, KL inversa, entropía cruzada dura y alineación de estados ocultos mediante hooks), junto con aprendizaje continuo basado en consolidación de pesos elástica (EWC). El autor documenta un fallo de inicialización: con desviación típica 0,025, todos los pesos MPO se cuantizaban a cero al nacer (umbral relativo ≈0,263), dejando las ramas estructuralmente muertas; corregirlo a 0,30 activó el 100 % de la maquinaria ternaria-MPO.
+El entrenamiento usó 906 MB de FineWeb-Edu (muestra `sample-10BT`) a nivel de byte, con split determinista por hash de documento y manifiesto SHA-256, durante 5.000 pasos. Incluye un objetivo de destilación de cuatro señales (KL forward enmascarada por confianza, KL reverse, entropía cruzada dura y alineación de estados ocultos) con schedules progresivos de temperatura y alpha. También incorpora Elastic Weight Consolidation (EWC) para aprendizaje continuo, con fuerza 10, que produjo un olvido negativo de −0,154 NLL (transferencia positiva) en un cambio de dominio ciencia-general.
 
 ## Capacidades
 
-- Generación de texto a nivel de byte: produce prosa en inglés coherente tras la corrección del fallo de inicialización.
-- Modelado de lenguaje autorregresivo con métricas de perplejidad por byte y precisión de siguiente byte.
-- Rastreo de estado cuántico interno con dinámica medible (pureza media 0,92, coherencia máxima 0,33 en 192 pasos temporales).
-- Aprendizaje continuo con transferencia positiva entre dominios (ciencia frente a general).
-- Destilación de conocimiento hacia un estudiante 3,5 veces más pequeño.
-- Exportación a formato ternario empaquetado de 2 bits con pérdida de logits nula.
-- No dispone de soporte documentado de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio.
-- Capacidad multilingüe teórica por el enfoque a nivel de byte, pero sin evaluación publicada.
+- Generación de texto a nivel de byte en inglés coherente (prosa inteligible tras la corrección del bug de inicialización).
+- Predicción del siguiente byte con 47,8% de precisión en test retenido.
+- Razonamiento de opción múltiple zero-shot mediante scoring de verosimilitud (protocolo tipo lm-eval-harness), con resultados en o por encima del azar en MMLU, ARC-C, HellaSwag, PIQA y WinoGrande.
+- Aprendizaje continuo con EWC integrado, con transferencia positiva medida entre dominios.
+- Destilación desde un modelo profesor (el estudiante alcanzó NLL cercano al profesor con 3,5× de compresión).
+- Diagnósticos de estado cuántico: traza exactamente 1,0, hermiticidad, semidefinición positiva, pureza media 0,92 y coherencia máxima 0,33 en 192 pasos temporales.
+- No soporta tool calling, function calling ni capacidades de agente (no documentado).
+- No soporta visión ni audio (no documentado).
+- Capacidades multilingües no documentadas; el corpus es FineWeb-Edu, mayoritariamente inglés.
 
 ## Casos de uso
 
-- Investigación en arquitecturas eficientes: sirve como banco de pruebas reproducible para estudiar cuantización ternaria, factorización MPO y estados recurrentes alternativos a la atención, con código de referencia y todos los informes de resultados incluidos.
-- Estudio de aprendizaje continuo: el motor incorpora EWC y documenta una transferencia positiva medida (Δ de olvido = −0,154 NLL) en un cambio de dominio real, útil para experimentos de ajuste secuencial sin olvido catastrófico.
-- Validación de técnicas de destilación: el objetivo de cuatro señales y el estudiante destilado permiten reproducir y comparar estrategias de destilación en un entorno de bajo coste (una sola GPU T4).
-- Docencia y divulgación: su tamaño (154K parámetros) y su ejecución en 8,5 horas de Kaggle lo hacen adecuado para ilustrar conceptos de cuantización, MPO y estados cuánticos simulados en cursos o talleres.
-- Prueba de concepto de exportación ternaria: el formato empaquetado de 2 bits con error de logits nulo puede servir para experimentar con pipelines de compresión de pesos en modelos pequeños.
-- Investigación en representaciones inspiradas en cuántica: la matriz de densidad de qutrit con pureza y entropía medibles permite estudiar si estos estados aportan ventaja frente a estados recurrentes clásicos en tareas controladas.
-- Reproducibilidad de benchmarks a nivel de byte: el protocolo de evaluación por verosimilitud de opciones (estilo lm-eval-harness) sobre MMLU, ARC-C, HellaSwag, PIQA y WinoGrande queda documentado y es reutilizable como línea base.
+- Investigación en arquitecturas eficientes: sirve como banco de pruebas reproducible para estudiar cuantización ternaria, factorización MPO y rastreadores de estado cuántico en un sistema entrenable de principio a fin, con telemetría por paso incluida en el repositorio.
+- Estudio de aprendizaje continuo: el motor incorpora EWC y el autor publica la métrica de olvido (−0,154 NLL), lo que permite reproducir y comparar estrategias de retención de conocimiento en cambios de dominio con un coste computacional mínimo (una T4 durante 8,5 horas).
+- Validación de protocolos de evaluación a nivel de byte: los benchmarks publicados en `asakings/qutrit-mpo-benchmarks` y `asakings/qutrit-mpo-humaneval` permiten reutilizar el protocolo de scoring de verosimilitud sin tokenizador en otros modelos pequeños.
+- Enseñanza y divulgación: el caso del bug de inicialización (pesos maestros con std 0,025 por debajo del umbral ternario de ~0,263, dejando todas las ramas MPO a cero) es un ejemplo documentado de cultura de diagnóstico y depuración en entrenamiento de redes.
+- Investigación en destilación: el objetivo de cuatro señales con schedules progresivos y compresión de 3,5× puede replicarse para estudiar la transferencia de conocimiento en modelos de muy baja capacidad.
+- Prueba de concepto de exportación ternaria: el checkpoint empaquetado de 613 KB con 0,0 de error máximo en logits tras recarga sirve para validar pipelines de cuantización y despliegue de pesos de 2 bits en entornos con restricciones extremas de memoria.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (evaluación zero-shot a nivel de byte, puntuación por verosimilitud de opciones):
+Resultados medidos con protocolo tipo lm-eval-harness (scoring de verosimilitud de opción múltiple, zero-shot, a nivel de byte, sin tokenizador):
 
-| Benchmark | Qutrit-MPO Hybrid (154K) | Referencia citada por el autor |
-|---|---|---|
-| MMLU | 27,6 | GPT-4: 86,4; Gemma 2 9B: 71,3 |
-| ARC-C | 26,5 | No disponible |
-| HellaSwag | 28,0 | No disponible |
-| PIQA | 55,2 | No disponible |
-| WinoGrande | 51,7 | No disponible |
-| HumanEval pass@1 | 0/80 (ejecutado en sandbox) | No disponible |
+| Modelo | Parametros | MMLU | ARC-C | HellaSwag | PIQA | WinoGrande |
+|---|---|---|---|---|---|---|
+| GPT-4 (tech report) | ~1,8T est. | 86,4 | — | 95,3 | — | 87,5 |
+| Gemini Ultra (tech report) | — | 83,7 | — | — | — | — |
+| Llama 3 70B (Meta card) | 70B | 82,0 | — | — | — | — |
+| Llama 3 8B (Meta card) | 8B | 68,4 | — | — | — | — |
+| Gemma 2 9B (Google card) | 9B | 71,3 | 68,4 | 81,9 | 81,7 | 80,6 |
+| Azar | — | 25,0 | 25,0 | 25,0 | 50,0 | 50,0 |
+| GRU baseline (medido, byte) | 153K | 25,6 | 25,7 | 26,8 | 47,2 | 49,8 |
+| **Qutrit-MPO Hybrid** | **154K** | **27,6** | **26,5** | **28,0** | **55,2** | **51,7** |
 
-Métricas internas del modelo:
+Métricas adicionales medidas:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| NLL de test (nats/byte) | 1,844 |
-| Perplejidad por byte (bpp) | 6,32 |
-| Precisión de siguiente byte | 47,8 % |
-| Brecha frente a GRU con igual número de parámetros | +0,08 NLL |
-| Pureza media del estado cuántico | 0,92 |
-| Error máximo de logits tras recarga ternaria empaquetada | 0,0 |
+| NLL test retenido (nats/byte) | 1,844 |
+| Byte perplexity | 6,32 |
+| Precisión siguiente byte | 47,8% |
+| NLL código vs prosa | 2,93 vs 1,61 |
+| HumanEval pass@1 (ejecutado, sandbox) | 0/80 |
+| Brecha con GRU de parámetros equivalentes | +0,08 NLL |
 | Olvido en aprendizaje continuo (Δ NLL) | −0,154 (transferencia positiva) |
-
-El propio autor señala que estos resultados están en o por encima del azar en los cinco benchmarks de opción múltiple y que el valor entregable es el protocolo y el suelo medido, no el rendimiento absoluto.
+| Error máximo en logits tras exportación 2 bits | 0,0 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el checkpoint FP32 ocupa 636 KB y el ternario empaquetado 613 KB, por lo que cabe en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: cualquiera; el entrenamiento se realizó en una T4 de Kaggle (16 GB) durante 8,5 horas.
-- Cabe en GPU consumer: sí, en todas las GPU consumer actuales y en hardware integrado.
-- Opciones de despliegue: la librería es `custom`, con implementación de referencia en `hybrid_model.py`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la telemetría de la ejecución incluye tokens/s por paso, pero no se ha publicado una cifra agregada de inferencia.
+- VRAM estimada para inferencia: inferior a 1 GB; el checkpoint empaquetado en 2 bits ocupa 613 KB, por lo que cabe en cualquier GPU consumer, CPU o incluso dispositivos embebidos.
+- GPU recomendadas: cualquiera; el entrenamiento se realizó en una única Kaggle T4.
+- Cabe en GPU consumer: sí, en todas (RTX 4090, RTX 3060, GTX 1650, etc.), y también en CPU.
+- Opciones de despliegue: la librería es `custom`, por lo que no se carga con `transformers`, vLLM, llama.cpp, Ollama ni TGI de forma estándar; requiere el código de inferencia propio del repositorio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MMLU | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | MMLU | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qutrit-MPO Hybrid | 154K | No disponible | 27,6 | `qutrit-mpo-research-license` (investigación) | Hugging Face, repo de 0,0 GB |
-| GRU con igual número de parámetros (línea base del autor) | 154K (aprox.) | No disponible | No disponible | No disponible | Referencia interna del autor |
-| Gemma 2 9B (referencia citada por el autor) | 9B | No disponible en la información | 71,3 | No disponible en la información | No disponible en la información |
-| GPT-4 (referencia citada por el autor) | No disponible | No disponible | 86,4 | Propietaria | API |
+| Qutrit-MPO Hybrid | 154K | No disponible | 27,6 | qutrit-mpo-research-license | Hugging Face (custom) |
+| GRU baseline (parámetros equivalentes) | 153K | No disponible | 25,6 | No disponible | Referencia interna del autor |
+| Modelos de bytes a nivel de carácter (p. ej. tiny byte-level LMs) | <1M | Variable | No disponible | Variable | Variable |
 
-La comparación con Gemma 2 9B y GPT-4 solo refleja las cifras de MMLU citadas por el autor como contexto de escala; no son alternativas funcionales para las mismas tareas. El competidor real es la línea base GRU con igual número de parámetros, frente a la que el modelo queda a 0,08 NLL.
+No se dispone de comparativas publicadas con modelos de la misma categoría (arquitecturas híbridas cuántico-inspiradas a nivel de byte) en la información proporcionada. El único comparable directo medido es el GRU de parámetros equivalentes incluido por el autor.
 
 ## Limitaciones y advertencias
 
-- Modelo de 154K parámetros: no es apto para producción ni para tareas de razonamiento, código o conocimiento factual; el propio autor lo califica de prueba de arquitectura.
-- HumanEval pass@1 de 0/80: el código está fuera de distribución (NLL de código 2,93 frente a 1,61 en prosa).
-- Riesgo elevado de alucinación y generación incoherente fuera de dominios similares a FineWeb-Edu.
-- Idiomas: sin evaluación multilingüe publicada; el enfoque a nivel de byte no garantiza calidad fuera del inglés.
-- Longitud de contexto no documentada; la memoria jerárquica evita atención cuadrática, pero no se especifica la ventana efectiva.
-- Licencia `qutrit-mpo-research-license`: no es una licencia open source estándar y restringe el uso comercial; revisar los términos antes de cualquier despliegue.
-- El autor declara explícitamente que no hay afirmaciones de ventaja cuántica: todo es simulación clásica con tensores complejos, sin hardware cuántico.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación externa por parte de la comunidad.
-- El fallo de inicialización documentado (ramas MPO muertas al nacer) ilustra la sensibilidad de la arquitectura a hiperparámetros de inicialización; replicar el entrenamiento requiere usar la versión v4 del código.
+- Escala mínima: con 154K parámetros, el modelo no es apto para producción ni para tareas de razonamiento real; es una prueba de arquitectura.
+- HumanEval pass@1 de 0/80: el código está fuera de distribución (NLL de código 2,93 frente a 1,61 en prosa); no debe usarse para generación de código.
+- Riesgo de alucinación: alto en cualquier uso generativo; el modelo produce prosa coherente a nivel de byte pero sin garantías factuales.
+- Idiomas: no se documentan capacidades multilingües; el corpus es FineWeb-Edu, mayoritariamente inglés.
+- Licencia: `qutrit-mpo-research-license` es una licencia de investigación personalizada; deben revisarse los términos antes de cualquier uso comercial, que probablemente esté restringido.
+- Formato propietario: al usar librería `custom`, la integración con ecosistemas estándar (transformers, vLLM, llama.cpp) requiere trabajo adicional.
+- Sin soporte de tool calling, agentes, visión ni audio.
+- Los benchmarks a nivel de byte no son directamente comparables con los de modelos con tokenizador; el propio autor lo advierte y presenta los resultados como suelo de referencia, no como rendimiento competitivo.
+- El bug de inicialización documentado (umbral ternario de ~0,263 frente a std 0,025) es un caveat de reproducibilidad: versiones anteriores del checkpoint pueden estar estructuralmente muertas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/asakings/qutrit-mpo-hybrid
+- Dataset de benchmarks: https://huggingface.co/datasets/asakings/qutrit-mpo-benchmarks
+- Dataset de HumanEval: https://huggingface.co/datasets/asakings/qutrit-mpo-humaneval
 - Dataset de entrenamiento: https://huggingface.co/datasets/samwel403234/fineweb-edu-hybrid-corpus
-- Notebook de reproducción completa (Kaggle): https://www.kaggle.com/code/samwel403234/full-hybrid-ai-training-v4-ternary-init
-- FineWeb-Edu (origen del corpus): https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Corpus base FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu

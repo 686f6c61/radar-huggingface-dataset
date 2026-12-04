@@ -2,85 +2,92 @@
 
 ## Resumen
 
-Luciole-23B-Thinking-1.1 es un modelo de lenguaje causal de 23.216 millones de parámetros desarrollado por LINAGORA y el consorcio OpenLLM-France en el marco del proyecto OpenLLM France, financiado por BPI France a través del programa France 2030. Se trata de la primera iteración post-entrenada del modelo base Luciole-23B-Base, un modelo multilingüe de código abierto orientado principalmente al francés y al inglés.
+Luciole-23B-Thinking-1.1 es un modelo de lenguaje causal de 23.216 millones de parámetros desarrollado por LINAGORA y el consorcio OpenLLM-France en el marco del proyecto OpenLLM France, financiado por BPI France a través del programa France 2030. Se trata de la primera iteración post-entrenada del modelo base Luciole-23B-Base, sobre el que se aplicó un ajuste supervisado (SFT) con trazas de razonamiento seguido de una alineación por preferencias mediante DPO. El resultado es un modelo con modo de pensamiento explícito, orientado a instrucciones generales en francés e inglés.
 
-El modelo ha sido sometido a un proceso de post-entrenamiento en dos fases: un ajuste supervisado (SFT) sobre datos de instrucciones con trazas de razonamiento (thinking traces) y una alineación final de preferencias mediante Direct Preference Optimization (DPO). El resultado es un modelo conversacional con capacidad de razonamiento explícito, entrenado sobre secuencias de 16.384 tokens.
+El modelo resuelve el problema de disponer de un LLM abierto con capacidad de razonamiento multi-paso y licencia permisiva (Apache 2.0) en el ecosistema francófono, un nicho tradicionalmente cubierto por modelos propietarios o por adaptaciones de modelos anglófonos. Su relevancia actual radica en que OpenLLM-France publica no solo los pesos, sino también la receta de entrenamiento y el dataset de post-entrenamiento (Luciole-PostTraining-Dataset-1.1), lo que lo convierte en un bloque de construcción reutilizable para investigación y para otros proyectos de entrenamiento.
 
-Su relevancia radica en que constituye un bloque de construcción abierto (pesos, receta de entrenamiento y datos publicados) para el ecosistema francófono de IA, con licencia Apache 2.0 que permite uso comercial sin restricciones adicionales. No obstante, conviene señalar que el post-entrenamiento se realizó casi exclusivamente con datos en inglés, pese a que el modelo base se entrenó con aproximadamente un 30% de datos en francés.
+Arquitectura transformer tipo Nemotron (etiqueta `nemotron` en el repositorio), 23.216 millones de parámetros densos, ventana de contexto de 16.384 tokens en la fase de post-entrenamiento y pesos en formato safetensors con un tamaño de repositorio de 46,4 GB. El modelo se distribuye bajo licencia Apache 2.0 y está disponible en Hugging Face con soporte documentado para Ollama y vLLM.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (derivada de Nemotron; detalles completos no disponibles) |
+| Arquitectura | Transformer causal denso (familia Nemotron) |
 | Parámetros totales | 23.216.467.968 |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 16.384 tokens (entrenamiento) |
-| Tipos de cuantización | no disponible |
+| Parámetros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 16.384 tokens (post-entrenamiento); el modelo base extendía hasta 131.000 tokens |
+| Tipos de cuantización | no disponible en la model card; el formato safetensors permite cuantización posterior con herramientas estándar |
 | Idiomas soportados | francés (fr), inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Tamaño del repositorio | 46,4 GB |
+| Modelo base | OpenLLM-France/Luciole-23B-Base |
+| Dataset de post-entrenamiento | OpenLLM-France/Luciole-PostTraining-Dataset-1.1 |
+| Descargas en Hugging Face | 360 |
+| Likes | 8 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal derivado de la familia Nemotron (según las etiquetas del repositorio), con 23.216 millones de parámetros totales. El modelo base, Luciole-23B-Base, fue entrenado con aproximadamente un 30% de datos en francés y su ventana de contexto se extendió hasta 131.000 tokens; sin embargo, el post-entrenamiento de la versión Thinking-1.1 se realizó sobre secuencias de 16.384 tokens, por lo que la longitud de contexto efectiva para esta variante queda limitada a ese valor.
+El modelo es un transformer causal denso de 23.216 millones de parámetros, construido sobre Luciole-23B-Base, que a su vez pertenece a la familia Nemotron. El post-entrenamiento se realizó en dos fases sobre el supercomputador Jean Zay de GENCI, gestionado por IDRIS. La primera fase consistió en un ajuste supervisado (SFT) con trazas de pensamiento sobre 2,6 millones de muestras, 4 épocas, learning rate máximo de 2,0e-5 con decaimiento hasta 2,0e-6, scheduler coseno, batch size de 2048 y longitud máxima de secuencia de 16.384 tokens. La segunda fase aplicó DPO sobre 103.000 pares de preferencia con trazas de pensamiento, 1 época, learning rate máximo de 3,0e-8 con decaimiento lineal hasta 0 y la misma longitud máxima de secuencia.
 
-El post-entrenamiento consta de dos fases documentadas con detalle en la model card. La primera es un SFT con trazas de razonamiento sobre 2,6 millones de muestras durante 4 épocas, con learning rate máximo de 2,0e-5, scheduler coseno, batch size de 2048 y longitud máxima de secuencia de 16.384 tokens. La segunda fase aplica DPO con trazas de pensamiento sobre 103.000 muestras durante 1 época, con learning rate máximo de 3,0e-8, scheduler lineal, batch size de 128 y β = 5. Los datos de post-entrenamiento cubren matemáticas, ciencia, programación, conversación general, RAG y traducción, y están publicados como OpenLLM-France/Luciole-PostTraining-Dataset-1.1. El entrenamiento se ejecutó en el supercomputador Jean Zay de GENCI, gestionado por IDRIS.
+Los datos de post-entrenamiento cubren matemáticas, ciencia, programación, conversación general, RAG y traducción, y se publican de forma abierta. Un detalle técnico relevante es que el post-entrenamiento se hizo casi íntegramente sobre datos en inglés, a diferencia del modelo base, que se entrenó con aproximadamente un 30 % de datos en francés; el consorcio prevé fases posteriores con mayor proporción de francés. La ventana de contexto se fijó en 16.384 tokens durante el post-entrenamiento, muy por debajo de los 131.000 tokens que alcanzaba el modelo base, lo que supone una regresión de contexto que el autor reconoce explícitamente.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo thinking: el modelo produce trazas de razonamiento explícitas antes de la respuesta final, fruto del SFT y DPO sobre datos con thinking traces.
-- Conversación multi-turno e instrucciones generales, con foco declarado en seguimiento de instrucciones.
-- Matemáticas y ciencia: cubiertas en los datos de post-entrenamiento, aunque el autor advierte que se necesitaría entrenamiento adicional para tareas específicas de resolución de problemas matemáticos.
-- Programación: presente en los datos de entrenamiento, pero con la misma advertencia del autor sobre necesidad de entrenamiento adicional para generación de código en producción.
-- RAG: el modelo ha sido entrenado con datos de RAG y el autor recomienda explícitamente integrarlo en pipelines de recuperación aumentada.
+- Generación de texto e instrucciones generales en francés e inglés.
+- Razonamiento multi-paso mediante modo de pensamiento explícito (trazas de razonamiento entrenadas en SFT y alineadas con DPO).
+- Matemáticas y ciencia: el dataset de post-entrenamiento incluye temas de matemáticas y ciencia, aunque el autor advierte que se requeriría entrenamiento adicional para tareas específicas.
+- Programación: cobertura parcial en los datos de entrenamiento; el autor indica que es necesario entrenamiento adicional para generación de código en producción.
 - Traducción: incluida en la composición del dataset de post-entrenamiento.
-- Tool calling / function calling: capacidad experimental. El modelo ha visto algunos datos de tool calling, pero el autor señala que tiene tendencia a rechazar en exceso las peticiones de llamada a herramientas.
-- Capacidades multilingües: francés e inglés declarados; el post-entrenamiento se realizó casi íntegramente en inglés.
+- Tool calling / function calling: capacidad experimental; el modelo ha visto algunos datos de tool calling, pero muestra tendencia a rechazar en exceso las peticiones de llamada a herramientas.
+- RAG: el dataset de post-entrenamiento incluye datos de RAG y el autor recomienda integrar el modelo en pipelines de recuperación aumentada.
+- Capacidades multilingües limitadas a fr y en.
+- No se documentan capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Asistente conversacional en francés e inglés: el modelo puede gestionar diálogos multi-turno con un contexto de 16.384 tokens, adecuado para conversaciones de atención al cliente de extensión media. Es apropiado por su licencia Apache 2.0 y su soporte nativo de ambos idiomas, aunque conviene validar la calidad en francés dado que el post-entrenamiento fue mayoritariamente en inglés.
-- Generación de respuestas con razonamiento explícito: en tareas que requieren justificar una conclusión (análisis de documentos, resolución de problemas de ciencia), el modo thinking permite exponer la cadena de razonamiento y auditar el resultado.
-- Integración en pipelines RAG: el autor recomienda explícitamente su uso con recuperación aumentada para mitigar alucinaciones y ampliar la base de conocimiento sin reentrenar. El modelo fue entrenado con datos de RAG, lo que facilita este patrón de despliegue.
-- Traducción asistida fr-en: aunque no es su función principal, el modelo ha sido expuesto a datos de traducción y puede emplearse en flujos de traducción con revisión humana posterior.
-- Prototipado de agentes con tool calling: dado que la capacidad es experimental y el modelo tiende a rechazar peticiones de herramientas, es adecuado para entornos de investigación y validación, no para producción crítica sin ajuste adicional.
-- Base para fine-tuning específico de dominio: al publicarse pesos, receta y datos bajo Apache 2.0, el modelo sirve como punto de partida para ajustes posteriores en dominios concretos (legal, sanitario, administrativo francés), tal como recomienda el propio autor.
-- Investigación en alineación y post-entrenamiento: la publicación conjunta de dataset, receta y modelo permite reproducir y estudiar el efecto del SFT con thinking traces y del DPO en modelos de 23B.
+- Asistente conversacional en francés para atención al cliente: el modelo puede gestionar conversaciones multi-turno con hasta 16.384 tokens de contexto, suficiente para hilos de soporte con historial e información de producto adjunta, y su licencia Apache 2.0 permite despliegue comercial sin restricciones de atribución copyleft.
+- Generación de respuestas con razonamiento explícito en dominios científicos: el modo de pensamiento permite trazar el razonamiento en preguntas de matemáticas y ciencia, útil en entornos educativos donde se quiere auditar el proceso de resolución y no solo la respuesta final.
+- Motor de generación en pipelines RAG documentales: el autor recomienda explícitamente integrar el modelo en RAG; con 16.384 tokens se pueden inyectar varios fragmentos recuperados junto con la pregunta, y el modelo está entrenado con datos de RAG.
+- Traducción asistida fr-en y en-fr en flujos editoriales: el dataset de post-entrenamiento incluye traducción, y el soporte nativo de ambos idiomas evita el uso de modelos separados por dirección.
+- Prototipado de agentes con tool calling en investigación: aunque la capacidad es experimental y el modelo tiende a sobre-rechazar llamadas a herramientas, sirve para estudiar comportamientos de agentes y para generar datos de entrenamiento de futuras iteraciones, dado que la receta y el dataset son abiertos.
+- Fine-tuning específico de dominio como punto de partida: al publicarse pesos, receta de SFT/DPO y dataset, el modelo es adecuado como base para ajustes verticales (legal, administración pública francesa, salud) con datos propios, reduciendo el coste frente a partir de un modelo desde cero.
+- Investigación sobre alineación y DPO en modelos de razonamiento: la disponibilidad de las dos fases (SFT con 2,6M de muestras y DPO con 103K pares) y de los hiperparámetros exactos permite reproducir y comparar experimentos de alineación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que el informe técnico está "coming soon" y no incluye tablas de evaluación.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que el informe técnico está "coming soon" y no incluye tablas de MMLU, HumanEval, GSM8K ni métricas comparativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (FP16/BF16): aproximadamente 46,4 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda un mínimo de 2 GPU de 48 GB o una GPU de 80 GB.
-- GPU recomendadas: A100 80 GB, H100 80 GB para FP16/BF16; para cuantización de 8 bits, una A100 40 GB o H100 podría ser suficiente para pesos, aunque el overhead de contexto de 16K exige margen adicional.
-- GPU de consumo: no cabe en una RTX 4090 (24 GB) en FP16. Sería necesario cuantizar a 4 bits (aproximadamente 12-13 GB de pesos) para que quepa en una RTX 4090 o RTX 3090, con contexto reducido.
-- Opciones de despliegue: la model card documenta explícitamente el uso con Ollama y con vLLM. Otros frameworks compatibles con safetensors (TGI, SGLang) son viables pero no están documentados por el autor.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 46 GB solo para pesos, más overhead de KV cache; se recomienda un mínimo de 48-80 GB según longitud de contexto.
+- VRAM estimada en cuantización de 8 bits: alrededor de 23-25 GB, viable en una RTX 4090 (24 GB) solo con contexto corto y margen ajustado.
+- VRAM estimada en cuantización de 4 bits: alrededor de 12-14 GB, cabe en GPUs consumer de 16 GB o más (RTX 4080, RTX 4090, RTX 5090) con contexto moderado.
+- GPU recomendadas para FP16: A100 80 GB, H100 80 GB, o múltiples GPUs de 24 GB con tensor parallelism.
+- Despliegue: la model card documenta uso con Ollama y con vLLM; también es compatible con llama.cpp y TGI mediante conversión a GGUF, aunque la model card no detalla estos flujos.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Idiomas | Disponibilidad |
 |---|---|---|---|---|---|
-| Luciole-23B-Thinking-1.1 | 23,2B | 16.384 | fr, en | Apache 2.0 | Post-entrenamiento mayoritariamente en inglés; thinking mode; tool calling experimental |
-| Luciole-23B-Base | 23,2B (no confirmado) | 131.000 | fr, en | Apache 2.0 | Modelo base; ~30% de datos en francés; sin post-entrenamiento |
-| Alternativas de 20-30B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de benchmarks ni comparativas publicadas en la información proporcionada |
+| Luciole-23B-Thinking-1.1 | 23,2B densos | 16.384 | Apache 2.0 | fr, en | Hugging Face, Ollama, vLLM |
+| Luciole-23B-Base (modelo base) | 23,2B densos (misma familia) | 131.000 | no disponible en la información | fr, en | Hugging Face |
+| Alternativas de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo con otros modelos de la misma categoría en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa rigurosa.
+No se dispone de datos de benchmarks ni de especificaciones de modelos competidores en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Alucinación: el modelo puede generar respuestas falsas como consecuencia de su entrenamiento sobre grandes volúmenes de texto diverso; el autor recomienda integrarlo en un pipeline RAG para mitigarlo.
-- Sesgo lingüístico: el post-entrenamiento se realizó casi íntegramente en inglés, pese a que el modelo base incluía un 30% de francés. El rendimiento en francés puede ser inferior al esperado por el posicionamiento del proyecto.
-- Contexto limitado: la ventana efectiva es de 16.384 tokens, muy inferior a los 131.000 del modelo base. El autor recomienda extender el entrenamiento con secuencias más largas para recuperar contexto.
-- Tool calling poco fiable: el modelo tiende a rechazar en exceso las peticiones de llamada a herramientas; la capacidad es experimental.
-- Identidad del modelo: no ha sido entrenado con prompts de identidad, por lo que puede responder incorrectamente sobre su nombre u origen.
-- Código y matemáticas: el entrenamiento se centró en seguimiento general de instrucciones; se requiere entrenamiento adicional para tareas específicas de generación de código y resolución de problemas matemáticos.
-- Seguridad: aunque ha pasado por alineación de seguridad durante la fase DPO, puede generar contenido inseguro para determinadas entradas.
-- Madurez: es la primera iteración de modelos post-entrenados del proyecto; el autor recomienda probar exhaustivamente el modelo en los casos de uso objetivo antes de incorporarlo a pipelines industriales.
-- Licencia: Apache 2.0 permite uso comercial sin restricciones adicionales, pero el usuario asume la responsabilidad de validar el comportamiento del modelo en su dominio.
+- El post-entrenamiento se realizó casi íntegramente sobre datos en inglés, por lo que el rendimiento en francés puede ser inferior al esperado para un modelo del consorcio francófono; el autor lo reconoce y lo atribuye a futuras iteraciones.
+- La ventana de contexto efectiva baja de 131.000 tokens (modelo base) a 16.384 tokens (post-entrenamiento), lo que limita casos de uso con documentos largos.
+- Riesgo de alucinación: el autor lo señala explícitamente y recomienda RAG para mejorar la fiabilidad factual.
+- El modelo no fue entrenado con prompts de identidad, por lo que puede responder incorrectamente sobre su nombre u origen.
+- Aunque recibió alineación de seguridad durante la fase DPO, puede generar salidas inseguras ante determinadas entradas.
+- Tool calling experimental con tendencia a sobre-rechazar peticiones de llamada a herramientas.
+- Capacidades de código y matemáticas limitadas; el autor recomienda entrenamiento adicional para tareas específicas en esos dominios.
+- El modelo está en desarrollo activo y se anuncia una primera iteración, no una versión estable para producción industrial sin validación previa.
+- Licencia Apache 2.0: permite uso comercial sin restricciones copyleft, pero no incluye garantías ni indemnización por parte del autor.
 
 ## Enlaces
 
@@ -88,11 +95,11 @@ No se dispone de datos de rendimiento comparativo con otros modelos de la misma 
 - Modelo base: https://huggingface.co/OpenLLM-France/Luciole-23B-Base
 - Dataset de post-entrenamiento: https://huggingface.co/datasets/OpenLLM-France/Luciole-PostTraining-Dataset-1.1
 - Repositorio de entrenamiento: https://github.com/OpenLLM-France/Luciole-Training/tree/main/finetune
-- Web del proyecto OpenLLM-France: https://openllm-france.fr/
+- Sitio del proyecto OpenLLM France: https://openllm-france.fr/
 - LINAGORA Labs: https://labs.linagora.com/
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
 - GENCI: https://www.genci.fr/
 - IDRIS: http://www.idris.fr/docs/idris/missions
 - BPI France: https://www.bpifrance.fr/
 - Programa France 2030: https://www.info.gouv.fr/grand-dossier/france-2030
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Contacto: contact@openllm-france.fr
+- Contacto del proyecto: contact@openllm-france.fr

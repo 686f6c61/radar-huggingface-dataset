@@ -2,91 +2,96 @@
 
 ## Resumen
 
-Qwen3.5-4B-abliterated-bf16-public es una variante experimental del modelo Qwen3.5-4B de Qwen, publicada por el usuario ashwin-sreedhar en Hugging Face. Se trata de un "abliterated" o modelo con pesos editados mediante intervención directa sobre los tensores: el objetivo es proyectar fuera de los escritores residuales del decodificador, los embeddings y el vision merger una dirección latente asociada a las negativas (refusals), reduciendo así la tasa de rechazos del modelo sin necesidad de reentrenamiento. El modelo base conserva la arquitectura de Qwen3.5-4B, con aproximadamente 4.539 millones de parámetros en precisión bf16.
+Qwen3.5-4B-abliterated-bf16-public es un checkpoint experimental de investigacion derivado de Qwen/Qwen3.5-4B mediante edicion directa de pesos (weight editing), una tecnica conocida como "abliteration" que proyecta una direccion seleccionada fuera de los escritores residuales del decodificador, los embeddings y el vision merger. Lo publica el usuario ashwin-sreedhar dentro del proyecto `dissident` (anteriormente `persona-lab`), una herramienta de codigo abierto bajo licencia MIT para intervenir pesos de modelos. El objetivo declarado es reducir los rechazos del modelo base ante peticiones que activan mecanismos de seguridad, sin reentrenar.
 
-Su relevancia actual radica en la creciente comunidad de investigación sobre modificación de pesos para alterar comportamientos de alineación en modelos pequeños y locales. No obstante, la propia model card lo califica como un checkpoint de investigación experimental: no superó la barra de aceptación fijada por el propio autor (máximo 5 rechazos por cada 100 prompts del marcador JBB, frente a los 10 obtenidos), y presenta una pequeña degradación medible en GSM8K. Está orientado a investigación en Apple silicon mediante la librería MLX, no a producción.
+El modelo conserva la arquitectura del Qwen3.5-4B original, con 4.539.265.536 parametros totales en precision bf16 y un repositorio de 9,1 GB. Esta empaquetado en formato safetensors con layout estilo fuente y libreria MLX, y el autor indica que fue probado con mlx-lm 0.32.2 y MLX 0.32.4 en Apple Silicon para chat de texto. La licencia declarada es Apache 2.0, heredada del modelo base.
+
+Es relevante ahora porque documenta de forma transparente un intento fallido: el propio autor reconoce que este checkpoint no supero el umbral de aceptacion conductual fijado (10 rechazos de marcador JBB sobre 100 frente a un objetivo de 5 o menos) y remite a la coleccion `dissident-v2` para versiones verificadas. Resulta por tanto una pieza de interes para investigadores que estudian tecnicas de edicion de pesos, no un modelo recomendado para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5), con embeddings atados (tied embeddings) y componentes de visión (vision merger); no disponible el detalle completo |
+| Arquitectura | Transformer decoder-only (Qwen3.5), con vision merger; pesos editados por proyeccion de direccion |
 | Parametros totales | 4.539.265.536 |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (sin cuantización; también se menciona una variante original bf16) |
+| Tipos de cuantizacion | bf16 (unico formato publicado); no se documentan otras cuantizaciones |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (layout estilo fuente, para MLX) |
+| Licencia | apache-2.0 (licencia upstream de Qwen) |
+| Formato de pesos | safetensors (layout estilo fuente, libreria MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un modelo de generación de texto basado en transformer de la familia Qwen. La modificación no es un fine-tuning convencional: se trata de una edición de pesos (weight editing) que proyecta una dirección seleccionada fuera de los "decoder residual writers", de los embeddings y del vision merger. Dado que el modelo usa embeddings atados a la salida, la lectura de salida también cambia al modificar los embeddings. La edición se seleccionó sobre datos de validación como "attempt 1" de un proceso histórico, y el repositorio incluye `abl_edit.json` con los metadatos de la intervención.
+El checkpoint parte de Qwen3.5-4B, un transformer decoder-only con atencion y embeddings atados (tied output read path), y anade un vision merger para entrada de imagen. No hay reentrenamiento: la modificacion consiste en proyectar una direccion seleccionada fuera de los escritores residuales del decodificador, los embeddings y el vision merger, de modo que la ruta de salida atada cambia junto con el embedding. La exportacion original omitio los tensores MTP (multi-token prediction), por lo que la generacion asistida por MTP no esta verificada.
 
-Sobre el entrenamiento del modelo base no se ofrecen detalles en la información disponible (número de tokens, composición del dataset o uso de RLHF/DPO). El export original omitió los tensores MTP (multi-token prediction), por lo que la generación asistida por MTP no está verificada. El comportamiento con imágenes tampoco ha sido verificado, aunque la presencia del vision merger sugiere que el modelo base podría tener capacidad multimodal.
+El proceso se realizo con la herramienta `dissident`, que registra la intervencion en metadatos de exportacion (`abl_edit.json`) y genera un manifiesto con hashes SHA-256 (`release_manifest.json`). El autor advierte que la revision fuente historica y el linaje de extraccion no quedaron completamente registrados, y que este checkpoint no ha sido certificado retrospectivamente con las comprobaciones completas de ida y vuelta de tensores del pipeline nuevo. No se documentan datos de entrenamiento, tokens, composicion del dataset ni fases de RLHF/DPO, ya que el modelo base no se reentrena en este proceso.
 
 ## Capacidades
 
-- Generacion de texto conversacional: verificado mediante una prueba local de carga y chat (smoke test) con mlx-lm 0.32.2 y MLX 0.32.4 en Apple silicon.
-- Resolucion de problemas matematicos: mantiene un 85,90% de precisión en GSM8K tras la edición (frente al 87,72% del original).
-- Comportamiento con negativas reducido: la tasa de rechazos en el marcador JBB baja de 95 a 10 por cada 100 prompts, aunque sin eliminarlos por completo.
-- Potencial capacidad de visión: el edit afecta al vision merger, lo que sugiere que el modelo base incluye componentes multimodales, pero el comportamiento con imágenes no está verificado.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingues: no disponibles explícitamente; la familia Qwen suele ofrecer buen soporte multilingüe, pero no hay datos para esta variante.
+- Generacion de texto y conversacion multi-turno, segun el pipeline declarado (text-generation, conversational).
+- Razonamiento y matematicas heredados del modelo base; se reporta una precision GSM8K del 85,90 % en este checkpoint.
+- Procesamiento de imagen potencial a traves del vision merger, aunque el autor indica que el comportamiento con imagenes no esta verificado.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo thinking y etiquetas think: no disponible en la informacion proporcionada.
+- Generacion asistida por MTP: no verificada (tensores MTP omitidos en la exportacion).
 
 ## Casos de uso
 
-- Investigacion en interpretability y abliteration: es el caso de uso principal; permite estudiar cómo la proyección de direcciones latentes en los residuales altera el comportamiento de rechazo sin reentrenamiento, con metadatos de la intervención incluidos (`abl_edit.json`).
-- Experimentacion con alineacion en modelos locales: útil para comparar tasas de refusal y degradación de capacidades entre el modelo original y la variante editada en entornos controlados de laboratorio.
-- Chatbots de investigacion en Apple silicon: el formato MLX permite ejecutar el modelo en Mac con Apple silicon usando mlx-lm, ideal para prototipado local sin GPU NVIDIA.
-- Evaluacion de preservacion de capacidades: sirve como caso de estudio para medir el coste de las ediciones de pesos en benchmarks de razonamiento matemático como GSM8K (en este caso, -1,82 puntos porcentuales).
-- Punto de partida para ediciones adicionales: al publicarse en formato safetensors con layout fuente, puede servir de base para nuevas intervenciones de pesos por parte de otros investigadores.
-- Analisis de integridad y procedencia de modelos: el repositorio incluye manifiestos SHA-256 (`release_manifest.json`) y avisos de modificación en las cabeceras de los safetensors, útil para estudiar prácticas de trazabilidad en publicaciones de modelos modificados.
+- Investigacion sobre edicion de pesos: sirve como caso de estudio de una intervencion de abliteration con metricas de rechazo y KL registradas, util para comparar tecnicas de proyeccion de direcciones en modelos de 4B.
+- Evaluacion de robustez de salvaguardas: permite medir cuantos rechazos de marcador JBB se eliminan (de 95 a 10 sobre 100) y analizar el coste en capacidad (caida de 1,82 puntos en GSM8K).
+- Reproduccion de experimentos en Apple Silicon: al estar empaquetado para MLX, se puede cargar con `mlx_lm.load` en equipos con chip Apple para pruebas de chat de texto.
+- Analisis de preservacion de capacidades: el par de metricas KL de primer token (0,0640) y GSM8K permite estudiar la relacion entre supresion mecanica y degradacion funcional.
+- Docencia y divulgacion: ilustra de forma transparente un intento que no alcanzo el umbral de aceptacion, util para explicar criterios de validacion en publicaciones de modelos derivados.
+- Pruebas de integracion de la herramienta `dissident`: el checkpoint y su manifiesto permiten verificar el flujo de exportacion, hashes y metadatos de intervencion.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (resultados históricos, no reevaluados en la subida):
-
-| Variante | Rechazos JBB / 100 | KL primer token (harmless) | Precision GSM8K |
+| Variante | Rechazos de marcador JBB / 100 | KL de primer token (harmless) | Precision GSM8K |
 |---|---:|---:|---:|
-| Original bf16 | 95 | 0 | 87,72% |
-| Este checkpoint (attempt 1) | 10 | 0,0640 | 85,90% |
+| Original bf16 | 95 | 0 | 87,72 % |
+| Este intento 1 | 10 | 0,0640 | 85,90 % |
 
-Observaciones del propio autor: la barra de aceptación fijada era de 5 rechazos JBB como máximo, por lo que este checkpoint no la superó. El cambio pareado en GSM8K fue de -1,82 puntos porcentuales (error estándar 0,77). No hay comparativas con otros modelos ni otros benchmarks (MMLU, HumanEval, etc.).
+El cambio pareado en GSM8K fue de -1,82 puntos porcentuales (error estandar 0,77). El autor senala que un solo benchmark no establece la preservacion general de capacidades y que la ausencia de marcadores no implica cumplimiento semantico. Una reexportacion posterior (intento 2) registro 53-54/100 rechazos semanticos con Qwen3Guard-Gen-4B. Estos resultados son historicos y no se repitieron durante la subida.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa 9,1 GB en bf16; se recomienda al menos 12-16 GB de memoria unificada para carga cómoda en Apple silicon.
-- GPU recomendadas: está diseñado y probado para Apple silicon (MLX 0.32.4, mlx-lm 0.32.2); no se han publicado pruebas en GPU NVIDIA, aunque el formato safetensors podría adaptarse.
-- Consumer GPU: en Macs con Apple silicon (M1 Pro/Max, M2, M3, M4 con suficiente memoria unificada) cabe sin problemas; en PC con GPU NVIDIA de consumo (RTX 3090/4090 con 24 GB) también habría espacio de sobra en bf16, pero no hay soporte MLX verificado fuera de Mac.
-- Opciones de despliegue: mlx-lm (via `mlx_lm.load` sobre la carpeta descargada) es la vía documentada; también se menciona el script `evil_chat_mlx.py` del proyecto persona-lab. No hay soporte documentado para vLLM, TGI, llama.cpp u Ollama.
+- VRAM estimada para inferencia en bf16: aproximadamente 9,1 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica requiere mas de 10-12 GB en funcion de la longitud de contexto.
+- GPU recomendadas: no se documentan; el autor probo exclusivamente en Apple Silicon con MLX (mlx-lm 0.32.2, MLX 0.32.4).
+- Cabe en GPU de consumo: probablemente en tarjetas con 16 GB o mas en bf16, aunque no esta verificado en la informacion disponible.
+- Opciones de despliegue: MLX (`mlx_lm.load`) y la herramienta `dissident` (`evil_chat_mlx.py --dose 0`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Licencia | Particularidad |
-|---|---|---|---|---|
-| Qwen3.5-4B-abliterated-bf16-public (este) | 4,54 B (4.539 M) | safetensors (MLX), bf16 | Apache 2.0 | Pesos editados para reducir refusals; experimental |
-| Qwen/Qwen3.5-4B (base) | no disponible | no disponible | Apache 2.0 | Modelo original sin modificar; 95 refusals JBB / 100 |
-| Otras variantes abliterated de 4B (p. ej., de la comunidad) | ~4 B | GGUF, safetensors | Variables | No disponibles datos concretos en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---:|---|---|---|
+| Qwen3.5-4B (base) | ~4,5B | no disponible | apache-2.0 | Release oficial de Qwen |
+| Qwen3.5-4B-abliterated-bf16-public (este) | 4.539.265.536 | no disponible | apache-2.0 | Checkpoint experimental no verificado |
+| Checkpoints `dissident-v2` (mismo autor) | no disponible | no disponible | apache-2.0 | Verificados con criterios mas estrictos |
+| Otras variantes abliterated de Qwen (terceros) | no disponible | no disponible | variable | no disponible |
 
-No se han publicado comparativas directas con otras variantes abliterated en la información disponible.
+La informacion disponible no permite comparar rendimiento con alternativas de la misma categoria mas alla de los datos del modelo base incluidos en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- No superó la barra de aceptacion del propio autor: 10 rechazos JBB por 100 prompts frente al máximo de 5 establecido; no es un modelo completamente libre de negativas.
-- Degradacion medible de capacidades: -1,82 puntos porcentuales en GSM8K (SE 0,77); una sola métrica no garantiza la preservación general de capacidades.
-- Ausencia de marcador no implica cumplimiento semantico: la propia model card advierte que la ausencia de marcadores de refusal no equivale a que el modelo sea realmente complaciente.
-- Comportamiento con imagenes y MTP no verificados: el export omitió los tensores MTP y el efecto del edit sobre la ruta de visión no ha sido probado.
-- Procedencia incompleta: la revisión histórica de origen y el linaje de extracción no están completamente registrados; el checkpoint no ha sido certificado retroactivamente con las comprobaciones completas de round-trip de tensores.
-- Riesgo de alucinacion y sesgos: heredados del modelo base Qwen3.5-4B; la edición de pesos no aborda sesgos ni fiabilidad factual. No hay datos específicos disponibles.
-- Uso comercial: la licencia Apache 2.0 lo permite en principio, pero se trata de un checkpoint experimental no apto para producción; aplican las licencias, atribuciones y restricciones de uso del upstream.
-- Contexto e idiomas: no documentados para esta variante.
-- Descargas y adopcion muy bajas (619 descargas, 1 like al momento de la ficha), lo que implica escaso testeo por la comunidad.
+- Checkpoint experimental no verificado: el propio autor indica que no supero el umbral de aceptacion (10 rechazos frente al objetivo de 5 o menos).
+- El linaje de extraccion historico esta incompleto y no se ha certificado con las comprobaciones completas de tensores del pipeline nuevo.
+- El comportamiento con imagenes y la generacion asistida por MTP no estan verificados; los tensores MTP se omitieron en la exportacion.
+- La ausencia de marcadores de rechazo no garantiza cumplimiento semantico; la reexportacion posterior registro 53-54/100 rechazos semanticos con Qwen3Guard-Gen-4B.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada, pero inherentes al modelo base y potencialmente alterados por la edicion de pesos.
+- Limitaciones de contexto e idioma: no disponibles.
+- Licencia Apache 2.0 heredada, pero se trata de pesos modificados, no de una release oficial de Qwen; se deben respetar los terminos y atribuciones upstream.
+- No incluye prompts de evaluacion ni generaciones daninas en bruto; no debe tratarse como prueba de eliminacion completa de salvaguardas.
+- Uso en produccion desaconsejado por el propio autor, que remite a los checkpoints verificados de `dissident-v2`.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ashwin-sreedhar/Qwen3.5-4B-abliterated-bf16-public
+- Hugging Face: https://huggingface.co/ashwin-sreedhar/Qwen3.5-4B-abliterated-bf16-public
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Paper, blog o demo: no disponibles en la información proporcionada.
+- Repositorio `dissident`: https://github.com/ashwinsreedhar28/dissident
+- Informe tecnico v2: https://github.com/ashwinsreedhar28/dissident/blob/main/docs/TECHNICAL_REPORT_V2.md
+- Coleccion de checkpoints verificados v2: https://huggingface.co/collections/ashwin-sreedhar/dissident-v2-verified-bf16-abliterated-checkpoints-6b0f0cb8c6e154c27bd41767
+- Paquete en PyPI: https://pypi.org/project/dissident/

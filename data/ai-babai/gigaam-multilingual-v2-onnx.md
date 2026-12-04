@@ -2,113 +2,113 @@
 
 ## Resumen
 
-GigaAM Multilingual-v2 ONNX es una distribución optimizada del modelo de reconocimiento automático del habla (ASR) GigaAM-Multilingual-v2, desarrollado originalmente por el equipo GigaAM de Sber (SaluteDevices) y empaquetado en formato ONNX por el usuario ai-babai. El paquete resuelve la necesidad de ejecutar ASR multilingüe de alta calidad en CPU, sin GPU y completamente offline, algo crítico para despliegues en dispositivos de borde, aplicaciones de escritorio y entornos con requisitos estrictos de privacidad. La arquitectura subyacente es un modelo RNN-T (transducer) con encoder cuantizado, derivado del checkpoint original en safetensors de 1,575 GB.
+GigaAM Multilingual-v2 ONNX es una conversión a formato ONNX del modelo de reconocimiento automático del habla (ASR) ai-sage/GigaAM-Multilingual-v2, publicada por el usuario ai-babai. Su propósito es ofrecer transcripción de voz totalmente offline en 21 idiomas sobre CPU, sin necesidad de GPU ni de servicios en la nube. El paquete principal (INT8) ocupa 811 MB y combina un codificador cuantizado a INT8, un decodificador RNN-T en coma flotante y tokenizadores para texto plano y texto formateado.
 
-El paquete por defecto ocupa 811 MB y combina un encoder INT8, un decodificador RNN-T en coma flotante y tokenizadores para texto plano y formateado. Existe una variante INT4 opcional de 519,4 MB que reduce el pico de memoria de 1,81 GiB a 1,36 GiB a costa de throughput (12,46× frente a 16,34× tiempo real en un Apple M4 Pro). El modelo cubre 21 idiomas, con especial énfasis en ruso, kazajo, uzbeko, kirguís e inglés, e incluye lenguas minoritarias como bashkir, tártaro, georgiano, armenio o tayiko.
+El modelo cubre un conjunto de idiomas poco habitual en ASR: además de ruso, inglés, francés, español, alemán, italiano, neerlandés, polaco y portugués, incluye lenguas túrquicas y del Cáucaso como kazajo, kirguís, uzbeko, tártaro, bashkir, azerbaiyano, turcomano, así como bielorruso, georgiano, armenio, rumano y tayiko. Esta cobertura lo hace relevante para aplicaciones de transcripción en mercados de Asia Central y Europa del Este, donde los modelos ASR convencionales tienen poca presencia.
 
-Su relevancia actual radica en la combinación de licencia MIT, compatibilidad verificada con ONNX Runtime 1.23.2 en macOS (Apple Silicon) y Ubuntu (x86-64), y un WER de corpus del 5,20% en INT8 frente al 4,99% del modelo original sobre 80 clips de Google FLEURS. Es, por tanto, una opción práctica para transcripción offline multilingüe en producción sin dependencia de servicios en la nube.
+La conversión está pensada para despliegue práctico: se distribuye en cuatro precisiones (INT8, INT4, FP32 y FP16 storage) y se ha verificado su funcionamiento con ONNX Runtime en macOS (Apple Silicon) y Ubuntu y Windows (x86-64). Existe además una vista previa experimental de Core ML para Apple Silicon. La licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RNN-T (transducer) con encoder cuantizado, exportado a ONNX |
+| Arquitectura | RNN-T (encoder + decodificador RNN-T), exportado a ONNX |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | clips de hasta 30 segundos por inferencia |
-| Tipos de cuantizacion | INT8 (encoder, paquete por defecto), INT4 (paquete opcional), decodificador en coma flotante |
-| Idiomas soportados | ru, en, kk, ky, uz, be, fr, es, ba, ka, hy, ro, tk, az, tg, de, it, nl, pl, pt, tt (21 idiomas) |
-| Licencia | MIT (pesos y código de conversión); componentes del encoder upstream con términos Apache-2.0 |
-| Formato de pesos | ONNX (`.onnx`), tokenizadores SentencePiece (`.model`), features mel en `.npz`, `config.json`, `manifest.json` |
+| Longitud de contexto | no disponible como ventana de tokens; entradas de audio de hasta 30 segundos por utterance |
+| Tipos de cuantizacion | INT8, INT4 (bloque de 32, accuracy_level=4), FP32, FP16 storage |
+| Idiomas soportados | 21: ru, en, kk, ky, uz, be, fr, es, ba, ka, hy, ro, tk, az, tg, de, it, nl, pl, pt, tt |
+| Licencia | MIT |
+| Formato de pesos | ONNX (con fichero de pesos externos en los paquetes de coma flotante) |
 
 ## Arquitectura y entrenamiento
 
-El modelo original es un sistema ASR end-to-end basado en RNN-T (Recurrent Neural Network Transducer), una arquitectura que combina un encoder acústico con un predictor y una red conjunta para alinear secuencias de audio y texto sin necesidad de segmentación previa. La distribución ONNX mantiene el encoder cuantizado a INT8 (o INT4 en la variante de baja memoria) mientras conserva el decodificador RNN-T en coma flotante, lo que preserva la precisión de la decodificación. El paquete incluye dos tokenizadores SentencePiece: uno para transcripción plana (`raw`) y otro para texto formateado (`e2e`), además de un fichero `.npz` con los parámetros de extracción de features mel.
+El modelo base es GigaAM-Multilingual-v2, de ai-sage, un sistema ASR de tipo RNN-T (transducer). La exportación a ONNX separa el grafo en dos componentes: un codificador (`multilingual_v2_rnnt_encoder`) que procesa las características mel y un grafo de avance (`multilingual_v2_rnnt_advance`) que ejecuta el decodificador RNN-T. Se incluyen dos tokenizadores: uno para texto plano (`raw`) y otro para texto formateado (`e2e`), de modo que el cliente devuelve ambas variantes en JSON.
 
-Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. La model card cita el dataset `google/fleurs` como referencia de evaluación, no necesariamente como corpus de entrenamiento. La innovación técnica destacable de esta distribución es la conversión a ONNX con cuantización selectiva: el encoder se cuantiza mientras el decodificador permanece en FP, logrando que INT8 sea 2,89× más rápido que ONNX FP32 y 1,09× más rápido que el modelo PyTorch original en un M4 Pro con tres hilos de CPU. El proceso de conversión es reproducible y está documentado en el repositorio del autor.
+La conversión la firma ai-babai, no el autor original del modelo, y se distribuye en cuatro precisiones: el paquete raíz INT8, un paquete INT4 con codificador cuantizado en bloques de 32 y `accuracy_level=4`, un paquete FP32 que preserva la línea base de coma flotante del modelo original y un paquete FP16 storage que almacena valores exactamente representables en FP16 y los expande a FP32 en inferencia. Los detalles de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF) no están disponibles en la información proporcionada; la model card cita el dataset google/fleurs como referencia de evaluación.
 
 ## Capacidades
 
-- Reconocimiento automático del habla offline en 21 idiomas, con detección automática de idioma (`auto`) o pista explícita de idioma.
-- Transcripción dual: salida `raw` (texto plano) y `e2e` (texto formateado con puntuación y mayúsculas).
-- Procesamiento de clips de hasta 30 segundos por inferencia; se recomienda dividir grabaciones largas en pausas.
-- Ejecución en CPU sin GPU, con soporte para Apple Silicon y x86-64.
-- Compatibilidad verificada con ONNX Runtime 1.23.2 y con la API de GigaAM en Mac mediante alias de nombre de fichero.
-- Dos perfiles de memoria: INT8 (811 MB, mayor throughput) e INT4 (519,4 MB, menor pico de memoria).
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción ASR.
+- Transcripción de voz a texto offline en 21 idiomas, con detección automática de idioma (`--language auto`) o indicación explícita del idioma.
+- Salida dual: transcripción en texto plano (`raw`) y transcripción formateada (`e2e`), devueltas conjuntamente en JSON.
+- Procesamiento de utterances de hasta 30 segundos, con recomendación de dividir en pausas largas.
+- Ejecución en CPU sin GPU, con huella de memoria contenida (1.048 MB de pico en INT8 y 750 MB en INT4 en prueba de un solo hilo).
+- Compatibilidad verificada con ONNX Runtime 1.23.2 en macOS 15.8.1 (Apple Silicon), Ubuntu 26.04.1 (x86-64) y Windows 11 x64.
+- Vista previa experimental de Core ML para Apple Silicon, con codificador FP16 Core ML y features mel y grafo de avance ONNX en CPU, limitada a 1.600 frames mel.
+- Soporte de los cargadores de la API GigaAM (probado en Mac con alias de nombre de fichero) y de la vista previa de Sherpa; los cargadores integrados de onnx-asr 0.12.0 no soportan el RNN-T de Multilingual-v2.
 
 ## Casos de uso
 
-- Transcripción offline en aplicaciones de escritorio: el paquete INT8 de 811 MB puede integrarse en apps nativas de macOS o Linux que transcriban notas de voz sin enviar audio a la nube, usando ONNX Runtime como backend y clips de hasta 30 segundos.
-- Subtitulado y actas de reuniones en ruso y lenguas de Asia Central: el modelo cubre ru, kk, ky, uz, tk y tg con WER entre 1,81% y 8,49% en FLEURS, adecuado para generar actas automáticas en organizaciones que operan en esos mercados.
-- Despliegue en dispositivos de borde con memoria limitada: la variante INT4 (519,4 MB, pico de 1,36 GiB) permite ejecutar ASR en equipos con poca RAM, como mini-PC o portátiles antiguos, manteniendo 12,46× tiempo real en M4 Pro.
-- Cumplimiento y privacidad de datos: al ser completamente offline y con licencia MIT, encaja en sectores regulados (sanidad, legal, administración pública) donde el audio no puede salir del perímetro de la organización.
-- Investigación lingüística y documentación de lenguas minoritarias: el soporte de bashkir, tártaro, georgiano, armenio y azerí permite transcribir corpus orales para proyectos de preservación lingüística con un único modelo.
-- Pipelines de transcripción por lotes en servidores CPU: con throughput de 15-16× tiempo real en INT8 sobre tres hilos, un servidor x86-64 sin GPU puede procesar horas de audio en minutos, integrándose en flujos de post-procesado con FFmpeg.
-- Prototipado rápido de ASR multilingüe: el cliente de referencia `multi_client.py` devuelve JSON con `raw` y `e2e`, lo que facilita la integración en scripts de evaluación o demos sin escribir código de inferencia propio.
+- Transcripción de reuniones y notas de voz en local: el modelo procesa utterances de hasta 30 segundos en CPU con un pico de memoria en torno a 1 GB en INT8, lo que permite integrarlo en aplicaciones de escritorio sin depender de la nube ni de GPU.
+- Subtitulado y archivado de audio en lenguas de Asia Central: la cobertura de kazajo, kirguís, uzbeko, tártaro, bashkir, turcomano y tayiko lo hace adecuado para digitalizar contenido audiovisual en estos idiomas, donde hay pocas alternativas ASR.
+- Atención al cliente en centros de contacto multilingües: la detección automática de idioma y la salida formateada permiten transcribir llamadas en ruso, inglés, español, francés o alemán y volcar el texto a sistemas de gestión de tickets.
+- Investigación lingüística y corpus de habla: la licencia MIT y la posibilidad de ejecutar en CPU facilitan generar transcripciones a escala para estudios de fonética o construcción de datasets en idiomas minorizados.
+- Despliegue en dispositivos edge y entornos sin conectividad: el paquete INT4 (519,4 MB) con pico de 1,36 GiB permite ejecutar ASR en equipos modestos o en entornos aislados donde no se puede usar un servicio en la nube.
+- Prototipado rápido con Python: el cliente `multi_client.py` y los requisitos fijados en `requirements.txt` permiten tener una tubería funcional en pocos pasos, útil para validar la calidad de transcripción antes de invertir en infraestructura.
+- Aplicaciones de accesibilidad: transcripción en tiempo casi real de conversaciones presenciales en dispositivos Apple Silicon mediante la vista previa Core ML, con limitación de 1.600 frames mel por pasada.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 80 clips de Google FLEURS (16 por idioma) con pistas explícitas de idioma. WER de corpus: 4,99% para el modelo original y 5,20% para INT8 (71 y 74 errores sobre 1.422 palabras).
+La model card no publica resultados de WER por idioma en la información disponible; remite a la página de benchmarks de precisión del repositorio. Los únicos datos numéricos de rendimiento proporcionados son de memoria y velocidad:
 
-| Idioma | Palabras de referencia | WER PyTorch FP32 | WER ONNX INT8 | Δ WER (pp) [IC 95%] | Throughput INT8 |
-|---|---:|---:|---:|---:|---:|
-| Ruso | 277 | 1,81% | 1,81% | +0,00 [+0,00, +0,00] | 16,1× |
-| Kazajo | 241 | 4,56% | 4,56% | +0,00 [+0,00, +0,00] | 15,4× |
-| Uzbeko | 271 | 7,75% | 8,49% | +0,74 [+0,00, +1,69] | 15,4× |
-| Kirguís | 252 | 6,35% | 6,75% | +0,40 [+0,00, +1,37] | 15,4× |
-| Inglés | 381 | 4,72% | 4,72% | +0,00 [+0,00, +0,00] | 15,3× |
+| Metrica | INT8 | INT4 |
+|---|---|---|
+| Tamano del paquete | 811 MB | 519,4 MB |
+| Memoria pico (M4 Pro) | 1,81 GiB | 1,36 GiB |
+| Throughput (benchmark M4 Pro) | 16,34× tiempo real | 12,46× tiempo real |
+| Memoria pico proceso (Windows, 1 hilo) | 1.048 MB | 750 MB |
+| Salidas no vacias (RU, EN, KK, UZ, KY) | 20/20 | 20/20 |
 
-Rendimiento agregado en Apple M4 Pro con tres hilos de CPU: 836,54 segundos de audio procesados en 53,93 segundos tras el calentamiento. INT8 resultó 2,89× más rápido que ONNX FP32 y 1,09× más rápido que el modelo PyTorch original. La variante INT4 alcanzó 12,46× tiempo real con un pico de memoria de 1,36 GiB, frente a 16,34× y 1,81 GiB de INT8.
+No se han publicado resultados de benchmarks de precisión (WER, MMLU u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo está diseñado para CPU. El pico de memoria RAM es de 1,81 GiB en INT8 y 1,36 GiB en INT4 en la referencia M4 Pro.
-- GPU recomendadas: no se documentan requisitos de GPU; la distribución está pensada para ejecución en CPU vía ONNX Runtime.
-- Compatibilidad con GPU de consumo: no se han publicado pruebas con RTX 4090, A100 ni H100 en la información disponible.
-- Cabe en cualquier equipo con al menos 2 GiB de RAM libre para INT8 y 1,5 GiB para INT4, incluyendo portátiles y mini-PC.
-- Opciones de despliegue: ONNX Runtime 1.23.2 (verificado), cliente de referencia `multi_client.py` del repositorio ai-babai/gigaam-onnx, y API de GigaAM en Mac. Los loaders integrados de onnx-asr 0.12.0 no soportan el RNN-T de Multilingual-v2. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a ASR).
-- Latencia y throughput: 15-16× tiempo real en INT8 y 12,46× en INT4 sobre Apple M4 Pro con tres hilos; 836,54 s de audio en 53,93 s tras calentamiento.
-- Sistemas verificados: macOS 15.8.1 (Apple Silicon) y Ubuntu 26.04.1 (x86-64), con Python 3.12 y FFmpeg 8.1 / n9.0.2.
+- VRAM: no aplica; la inferencia verificada es en CPU. Memoria de proceso pico de 1.048 MB (INT8) y 750 MB (INT4) en Windows con un hilo.
+- GPU: no se documenta soporte GPU en la información proporcionada; el despliegue verificado es CPU con ONNX Runtime.
+- Consumer GPU: no disponible; el diseño apunta a ejecución en CPU.
+- Apple Silicon: ejecución nativa verificada en macOS 15.8.1; vista previa Core ML experimental para el codificador FP16.
+- Opciones de despliegue: ONNX Runtime 1.23.2 (verificado), vista previa de Sherpa, API GigaAM; los cargadores de onnx-asr 0.12.0 no soportan este modelo.
+- Latencia y throughput: 16,34× tiempo real en INT8 y 12,46× en INT4 según el benchmark en M4 Pro; no se proporcionan cifras para otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Contexto | Licencia | Formato | Despliegue CPU |
-|---|---|---|---|---|---|---|
-| GigaAM Multilingual-v2 ONNX (este) | RNN-T + encoder ONNX INT8/INT4 | 21 | clips de 30 s | MIT (encoder upstream Apache-2.0) | ONNX | Sí, verificado |
-| Whisper (variantes ONNX de la comunidad) | Transformer encoder-decoder | ~99 | 30 s | MIT (pesos) | ONNX, GGUF | Sí, con cuantización |
-| Vosk | Kaldi-based | decenas | variable | Apache-2.0 | Kaldi | Sí |
-| wav2vec 2.0 / MMS (Meta) | CTC | ~1.100 en MMS | variable | MIT / CC-BY-NC | PyTorch, ONNX | Parcial |
+| Modelo | Tipo | Idiomas | Contexto de audio | Licencia | Formato |
+|---|---|---|---|---|---|
+| GigaAM Multilingual-v2 ONNX (este) | RNN-T | 21 | 30 s por utterance | MIT | ONNX (INT8/INT4/FP32/FP16) |
+| Whisper (variantes de OpenAI) | Encoder-decoder transformer | ~99 | 30 s por ventana | MIT | safetensors, GGUF, ONNX |
+| Vosk | Kaldi/DNN-HMM | decenas | variable | Apache 2.0 | modelos Kaldi |
 
-No se dispone de resultados de benchmarks comparativos directos entre este modelo y las alternativas en la información proporcionada; la comparación se limita a características estructurales. Whisper ofrece mayor cobertura de idiomas pero su encoder-decoder es más pesado en CPU; Vosk es más ligero pero con menor precisión en lenguas de Asia Central; MMS cubre más idiomas pero con licencias y calidades variables.
+No se dispone de datos de benchmarks comparativos en la información proporcionada para establecer una comparación cuantitativa de WER con Whisper o Vosk. La ventaja diferencial de este modelo es la cobertura de lenguas túrquicas y caucásicas y su ejecución en CPU con memoria contenida; Whisper ofrece mayor cobertura idiomática y Vosk un ecosistema más maduro de despliegue ligero, pero ninguno de los dos cubre con garantías el conjunto de idiomas de GigaAM.
 
 ## Limitaciones y advertencias
 
-- El decodificador puede perder parte del habla tras pausas largas: en una prueba con dos enunciados, se omitió audio después de una pausa de tres segundos. Se recomienda dividir las grabaciones en las pausas, incluso en clips de menos de 30 segundos.
-- Los clips deben tener una duración máxima de 30 segundos por inferencia; no se documenta procesamiento de audio más largo sin segmentación previa.
-- Los loaders integrados de onnx-asr 0.12.0 no soportan el RNN-T de Multilingual-v2; es necesario usar el cliente de referencia o la API de GigaAM.
-- El WER varía notablemente por idioma: 1,81% en ruso frente a 8,49% en uzbeko, lo que condiciona su idoneidad en función del idioma objetivo.
-- No se han publicado datos sobre sesgos demográficos, acentos o ruido ambiental en la información disponible.
-- Riesgo de alucinación inherente a los sistemas ASR: el modelo puede generar texto plausible en segmentos con audio ininteligible o ruidoso.
-- La licencia es MIT para pesos y código de conversión, pero los componentes del encoder upstream arrastran términos Apache-2.0; conviene revisar el fichero NOTICE antes de un uso comercial.
-- Compatibilidad verificada limitada a macOS 15.8.1 (Apple Silicon) y Ubuntu 26.04.1 (x86-64) con ONNX Runtime 1.23.2; otros entornos no están validados.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopción aún incipiente y menor escrutinio de la comunidad.
+- El modelo procesa utterances de hasta 30 segundos; para audio más largo hay que segmentar en pausas, lo que puede degradar la coherencia en transcripciones de discurso continuo.
+- La cuantización INT4 reduce el tamaño y la memoria, pero también el throughput (12,46× frente a 16,34× en tiempo real); conviene validar la precisión en el dominio concreto antes de adoptarla en producción.
+- Los cargadores integrados de onnx-asr 0.12.0 no soportan el RNN-T de Multilingual-v2; hay que usar ONNX Runtime directamente o la vista previa de Sherpa.
+- La vista previa Core ML es experimental, está limitada a 1.600 frames mel y solo se ha probado en Apple Silicon.
+- No se han publicado métricas de WER por idioma en la información disponible, por lo que la calidad relativa entre los 21 idiomas es desconocida.
+- Riesgo de alucinación y errores en audio con ruido, acentos marcados o solapamiento de hablantes, inherente a los sistemas ASR; no se documentan sesgos específicos.
+- La licencia MIT permite uso comercial, pero el modelo base es de ai-sage y la conversión de ai-babai; conviene revisar las condiciones del modelo original antes de redistribuir.
+- El repo ocupa 7,5 GB en total por incluir los cuatro paquetes de precisión; la descarga selectiva de ficheros es necesaria para evitar transferencias innecesarias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ai-babai/gigaam-multilingual-v2-onnx
-- Ficheros del modelo (v0.2.0): https://huggingface.co/ai-babai/gigaam-multilingual-v2-onnx/tree/v0.2.0
-- Ficheros INT4 (v0.2.1): https://huggingface.co/ai-babai/gigaam-multilingual-v2-onnx/tree/v0.2.1/int4
-- Resultados por clip: https://huggingface.co/ai-babai/gigaam-multilingual-v2-onnx/tree/v0.2.0/evaluation
-- Guía de conversión: https://huggingface.co/ai-babai/gigaam-multilingual-v2-onnx/blob/main/conversion/README.md
-- Licencia: https://huggingface.co/ai-babai/gigaam-multilingual-v2-onnx/blob/v0.2.0/LICENSE
-- Avisos legales: https://huggingface.co/ai-babai/gigaam-multilingual-v2-onnx/blob/v0.2.0/NOTICE
-- Cliente de inferencia: https://github.com/ai-babai/gigaam-onnx/blob/v0.2.1/multi_client.py
-- Benchmarks: https://github.com/ai-babai/gigaam-onnx/blob/main/benchmarks/README.md
-- Comparativa INT4: https://github.com/ai-babai/gigaam-onnx/blob/v0.2.1/benchmarks/multilingual-v2/int4/README.md
-- Matriz de compatibilidad modelo × runtime: https://github.com/ai-babai/gigaam-onnx/blob/main/benchmarks/compatibility/README.md
-- Controles de calidad de la release: https://github.com/ai-babai/gigaam-onnx/blob/main/quality/README.md
+- Modelo base original: https://huggingface.co/ai-sage/GigaAM-Multilingual-v2
+- Cliente de inferencia en GitHub: https://github.com/ai-babai/gigaam-onnx/blob/v0.2.2/clients/multi_client.py
+- Ficheros del modelo: https://huggingface.co/ai-babai/gigaam-multilingual-v2-onnx/tree/main
+- Paquete INT4: https://huggingface.co/ai-babai/gigaam-multilingual-v2-onnx/tree/main/int4
+- Paquete FP32: https://huggingface.co/ai-babai/gigaam-multilingual-v2-onnx/tree/main/fp32
+- Paquete FP16 storage: https://huggingface.co/ai-babai/gigaam-multilingual-v2-onnx/tree/main/fp16
 - GigaAM-v4 streaming: https://huggingface.co/ai-babai/gigaam-v4-onnx
-- Colección en Hugging Face: https://huggingface.co/collections/ai-babai/gigaam-onnx-offline-and-streaming-speech-recognition-6b0973ce369990a8a4c53c43
-- Repositorio original GigaAM: https://github.com/salute-developers/GigaAM
-- Anuncio de la release v4 y Multilingual-v2: https://habr.com/ru/companies/sberbank/articles/1112846/
+- Colección de Hugging Face: https://huggingface.co/collections/ai-babai/gigaam-onnx-offline-and-streaming-speech-recognition-6b0973ce369990a8a4c53c43
+- Código original de GigaAM: https://github.com/salute-developers/GigaAM
+- Comprobaciones de calidad de la release: https://github.com/ai-babai/gigaam-onnx/blob/main/quality/README.md
+- Guía para agentes y comandos: https://github.com/ai-babai/gigaam-onnx/blob/main/AGENTS.md
+- Benchmarks de precisión: https://github.com/ai-babai/gigaam-onnx/blob/main/benchmarks/precision/README.md
+- Matriz modelo × runtime: https://github.com/ai-babai/gigaam-onnx/blob/main/benchmarks/compatibility/README.md
+- Resultados en Windows: https://github.com/ai-babai/gigaam-onnx/blob/main/benchmarks/compatibility/windows-cpu.json
+- Vista previa Sherpa: https://github.com/ai-babai/gigaam-onnx/blob/main/benchmarks/compatibility/sherpa-preview.md
+- Guía del paquete Core ML: coreml-experimental/mil-fp16/README.md (dentro del repositorio de Hugging Face)
+- Sherpa preview fijado: https://github.com/ai-babai/sherpa-onnx/tree/d83bc72e344bf8458ecec8b98d02b251187309c4
+- Checksums de la release: https://huggingface.co/ai-babai/gigaam-multilingual-v2-onnx/blob/main/SHA256SUMS

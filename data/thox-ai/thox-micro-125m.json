@@ -58,5 +58,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Microsoft Copilot | Sign in",
+      "url": "https://copilot.com/?msockid=04688e45ab40658e34d99660aa226411",
+      "snippet": "Microsoft Copilot is AI built to help you get things done. Create, brainstorm, learn, and solve problems with AI chat that works across …Read more"
+    }
+  ]
 }

@@ -2,94 +2,86 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-Estonian es un ajuste fino (fine-tune) del modelo base Qwen/Qwen3.5-0.8B-Base, publicado por el usuario 50gg en Hugging Face. Su objetivo es mejorar la calidad del estonio generado respecto al modelo base original, y esta especializado en la tarea de resumen de textos cortos en estonio. Se trata de un modelo de lenguaje de muy pequeno tamano, con 752.393.024 parametros reales en safetensors, lo que lo situa en la categoria de modelos desplegables en dispositivos de bajos recursos.
+Qwen3.5-0.8B-Estonian es un ajuste fino (fine-tune) del modelo base Qwen/Qwen3.5-0.8B-Base, publicado por el usuario 50gg. Su proposito es mejorar la calidad del estonio (eesti keel) generado por el modelo base, con un enfoque principal en la generacion de resumenes cortos de textos dados. Se trata de un modelo pequeno, de aproximadamente 752 millones de parametros, disenado para ejecutarse en dispositivos de recursos limitados, incluida una Raspberry Pi.
 
-El modelo esta pensado para ejecutarse en local, incluso en hardware limitado como una Raspberry Pi, gracias a sus cuantizaciones GGUF de 505 MiB (Q4_K_M) y 774 MiB (Q8_0). No es un asistente general: el propio autor advierte que sus conocimientos generales y su capacidad de razonamiento son los propios de un modelo de 0,8B, y que puede cometer errores. Su valor reside en la calidad linguistica del estonio en tareas de resumen, que segun los datos del autor se aproxima a la de un modelo 44 veces mayor.
+El modelo no pretende ser un asistente general: el propio autor advierte que sus conocimientos generales son muy limitados y que su utilidad se concentra en extraer la idea principal de un texto proporcionado o reescribirlo. La relevancia actual del modelo reside en su caracter de "small model" orientado a un idioma de bajos recursos como el estonio, con licencia Apache 2.0 y pesos disponibles tanto en safetensors (bf16) como en GGUF para llama.cpp.
 
-Es relevante ahora porque demuestra que un ajuste fino bien dirigido sobre un modelo diminuto puede alcanzar una calidad de redaccion en un idioma concreto comparable a la de modelos mucho mas grandes, a un coste de inferencia minimo y con licencia Apache 2.0, lo que facilita su integracion en productos y pipelines sin restricciones comerciales.
+La ficha se basa exclusivamente en la informacion publicada en Hugging Face y en la model card; los datos no presentes se indican como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (familia Qwen3.5, tag `qwen3_5_text`) |
-| Parametros totales | 752.393.024 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros totales | 752.393.024 (~752 M) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (safetensors), Q8_0 (GGUF), Q4_K_M (GGUF) |
+| Tipos de cuantizacion | bf16 (safetensors), Q8_0 (GGUF), Q5_K_M (GGUF con imatrix estonio) |
 | Idiomas soportados | estonio (et) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | safetensors (bf16), GGUF (Q8_0, Q5_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B-Base, un transformer decoder-only de la familia Qwen3.5 con 752 millones de parametros. El ajuste fino se ha realizado sobre ese checkpoint base con el objetivo declarado de mejorar la calidad del estonio, especialmente en resumen de textos. La model card no detalla el volumen de datos de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; esa informacion no esta disponible.
+La arquitectura corresponde a la del modelo base Qwen3.5-0.8B-Base, un transformer decoder-only de la familia Qwen3.5, segun el tag `qwen3_5_text` de la libreria transformers. El modelo se distribuye como fine-tune del base (`base_model_relation: finetune`) y emplea el formato de chat ChatML, sin bloque de razonamiento (sin etiquetas think), segun indica la model card.
 
-El formato de chat es ChatML y, segun el autor, no incluye bloque de razonamiento (thinking block). Entre las innovaciones destacables figura el empaquetado en GGUF para llama.cpp, orientado a inferencia en dispositivo (on-device) y a hardware de muy bajos recursos, incluyendo Raspberry Pi con la cuantizacion Q4_K_M.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset de ajuste ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona que la cuantizacion Q5_K_M se genero con una "importance matrix" (imatrix) especifica para estonio, lo que sugiere un trabajo de calibracion orientado al idioma. Tampoco se documentan innovaciones tecnicas adicionales (atencion lineal, decodificacion especulativa, etc.).
 
 ## Capacidades
 
-- Generacion de texto en estonio con calidad linguistica mejorada respecto al modelo base.
-- Resumen de textos cortos en estonio: es la tarea para la que el modelo esta optimizado.
-- Parafraseo o reescritura de un texto de entrada, segun la model card.
-- Conversacion basica en estonio mediante plantilla ChatML.
-- Ejecucion en dispositivo (on-device) con llama.cpp y cuantizaciones GGUF.
-- Compatibilidad con endpoints (tag `endpoints_compatible`) y con transformers/vLLM en bf16.
-
-No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking.
+- Generacion de texto en estonio, con calidad superior al modelo base segun el autor.
+- Resumen de textos: capacidad principal y mejor valorada del modelo (resumenes cortos, por ejemplo de dos frases).
+- Parafraseo y reescritura de textos dados.
+- Extraccion de la idea principal de un texto de entrada.
+- Conversacion basica en formato ChatML (tag `conversational`).
+- Ejecucion en dispositivo (on-device), incluidos dispositivos de bajos recursos como Raspberry Pi con la cuantizacion Q5_K_M.
+- No dispone de bloque de razonamiento (thinking) ni se documentan capacidades de vision, audio, tool calling o agentes.
 
 ## Casos de uso
 
-- Resumen de noticias y articulos en estonio: el modelo esta entrenado especificamente para condensar textos en dos o tres frases, como demuestra el ejemplo de la model card con una noticia de 127 palabras resumida en 48 palabras.
-- Procesamiento por lotes de documentos estonios en servidores modestos: con la cuantizacion Q8_0 (774 MiB) puede ejecutarse en CPU y procesar volumenes de resumenes sin GPU dedicada.
-- Despliegue en dispositivos embebidos: la variante Q4_K_M (505 MiB) cabe en una Raspberry Pi, lo que permite resumir texto en local sin conexion a la nube.
-- Preprocesado de contenido para buscadores o agregadores estonios: generar resumenes automaticos de paginas web antes de indexarlas o mostrarlas en listados.
-- Asistencia de redaccion en estonio: reescritura y condensacion de borradores manteniendo una tasa baja de errores gramaticales (2,5 por cada 100 palabras en resumenes, segun el autor).
-- Prototipado e investigacion de NLP en estonio: punto de partida ligero para experimentos de ajuste fino o evaluacion de tecnicas de cuantizacion sin grandes requisitos de hardware.
+- Resumen de noticias y comunicados en estonio: el modelo toma un texto y devuelve un resumen de una o dos frases, como se muestra en el ejemplo de la model card con un texto de 127 palabras y una salida de 48 palabras.
+- Resumen de documentos administrativos o institucionales: adecuado para condensar comunicados, actas o avisos municipales en estonio antes de su difusion.
+- Preprocesado de textos largos en pipelines de NLP: uso del modelo para generar resumenes intermedios que alimenten etapas posteriores de un sistema.
+- Procesamiento local en dispositivos de bajos recursos: la cuantizacion Q5_K_M (551 MiB) permite ejecutar el modelo en una Raspberry Pi o en equipos sin GPU dedicada, con llama.cpp.
+- Asistencia de redaccion en estonio: reescritura y parafraseo de borradores para mejorar la fluidez del texto.
+- Demostraciones y pruebas educativas: el Space de demostracion (Q5_K_M) permite probar el modelo en el navegador sin enviar datos a un servidor.
+- Filtrado o triaje de contenido en estonio: extraccion rapida de la idea principal de entradas de texto en sistemas de clasificacion o indexacion.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card:
-
-| Metrica | Qwen3.5-0.8B (oficial) | Qwen3.5-0.8B-Estonian | Qwen3.6-35B-A3B (44x mayor) |
-|---|---|---|---|
-| Errores gramaticales por 100 palabras en resumenes en estonio (300 paginas web, recuento ciego) | no disponible | 2,5 | 2,7 |
-| EstCOPA (sentido comun) | 52% | 65% | 96% |
-| Test de gramatica (TalTechNLP grammar_et) | 57% | 66% | 95% |
-
-El autor indica que la limpieza del estonio en resumenes es comparable a la de un modelo de 35B, pero que el conocimiento general y el razonamiento son los de un modelo pequeno. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,5 GB en bf16 (safetensors), unos 774 MiB en Q8_0 y unos 505 MiB en Q4_K_M.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para bf16; el modelo tambien funciona en CPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (por ejemplo, GTX 1650, RTX 3050, RTX 4090) e incluso en iGPU y en Raspberry Pi con la cuantizacion Q4_K_M.
-- Opciones de despliegue: llama.cpp (GGUF), transformers, vLLM (bf16) y endpoints compatibles.
-- Latencia y throughput: no disponibles. El autor menciona que el ejemplo de resumen se genero con Q8_0 y temperatura 0,2, pero no publica cifras de velocidad.
+- VRAM estimada para inferencia: aproximadamente 1,5 GB en bf16 (safetensors de 1,5 GB); unos 774 MiB para Q8_0 y 551 MiB para Q5_K_M en GGUF.
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer con al menos 2 GB de VRAM puede alojar la version bf16, y las cuantizaciones GGUF caben en GPU integradas o en CPU.
+- Cabe en GPU consumer: si, incluida la mayoria de GPU de gama baja; la cuantizacion Q5_K_M esta pensada para dispositivos como Raspberry Pi.
+- Opciones de despliegue: transformers (bf16), vLLM (segun la model card, para safetensors), llama.cpp (GGUF Q8_0 y Q5_K_M) y el Space de demostracion en el navegador.
+- Latencia y throughput: no disponibles. La model card solo indica que el ejemplo de salida se genero con Q8_0 y temperature 0.2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.5-0.8B-Estonian | 752 M | no disponible | Apache 2.0 | Hugging Face (safetensors, GGUF) |
-| Qwen3.5-0.8B-Base (oficial) | 0,8 B | no disponible | Apache 2.0 | Hugging Face |
-| Qwen3.6-35B-A3B | 35 B (MoE, 3 B activos) | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-0.8B-Estonian (este modelo) | ~752 M | no disponible | et | Apache 2.0 | HF: safetensors + GGUF |
+| Qwen/Qwen3.5-0.8B-Base (modelo base) | ~752 M (no confirmado en la informacion) | no disponible | no disponible | no disponible | HF |
+| Alternativas de resumen en estonio de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El modelo base oficial obtiene 52% en EstCOPA y 57% en el test de gramatica, frente al 65% y 66% del ajuste fino, lo que muestra la mejora en estonio. El modelo de 35B, 44 veces mayor, alcanza 96% y 95% respectivamente, pero su calidad gramatical en resumenes (2,7 errores por 100 palabras) es similar a la del modelo ajustado (2,5). No se dispone de datos de otras alternativas especificas para estonio en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre este modelo y alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Conocimientos generales y razonamiento muy limitados: el autor advierte que no es un asistente general y que no conviene esperar que invente contenido o escriba codigo o textos largos de forma autonoma.
-- Riesgo de alucinacion: al ser un modelo de 0,8B, puede generar afirmaciones incorrectas o inventar detalles no presentes en el texto de entrada.
-- Especializado en estonio: solo declara soporte para el idioma et; su rendimiento en otros idiomas no esta documentado.
-- La cuantizacion Q4_K_M introduce mas errores gramaticales que Q8_0, segun el propio autor.
-- No se documenta la longitud de contexto soportada, lo que limita la planificacion de casos de uso con entradas largas.
-- No se han publicado evaluaciones independientes ni resultados en benchmarks estandar; las cifras proceden del autor.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen3.5-0.8B-Base.
+- Modelo pequeno: el autor advierte que sus conocimientos generales son "muy limitados y deficientes"; no debe usarse como asistente general.
+- No se espera que genere de forma autonoma textos largos ni codigo de forma fiable, segun la propia model card.
+- Riesgo de alucinacion: al ser un modelo de 0,8 B, puede inventar o distorsionar informacion fuera del texto de entrada.
+- Ambito idiomatico restringido: esta orientado al estonio (et); no se documenta soporte de otros idiomas.
+- Longitud de contexto no documentada: no se puede garantizar el comportamiento con entradas muy largas.
+- Sin bloque de razonamiento: el formato ChatML no incluye thinking, lo que limita tareas de razonamiento multi-paso.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre la calidad en produccion; conviene validar las salidas.
+- Sin datos de benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/50gg/Qwen3.5-0.8B-Estonian
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
-- Repositorio de llama.cpp (mencionado como opcion de despliegue): https://github.com/ggml-org/llama.cpp
-- No se han encontrado en la informacion disponible papers, blogs, repositorios ni demos adicionales del autor.
+- Demo en el navegador (Space): https://huggingface.co/spaces/50gg/Qwen3.5-0.8B-Estonian-demo

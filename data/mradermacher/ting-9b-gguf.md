@@ -2,84 +2,90 @@
 
 ## Resumen
 
-Ting-9b es un modelo de lenguaje de 9.094.607.872 parámetros (aproximadamente 9B) desarrollado por birgermoell en el marco de la iniciativa OpenEuroLLM, con el sello de "research preview" y orientación explícita hacia razonamiento, uso de herramientas y function calling. La versión aquí documentada es una cuantización estática en formato GGUF producida por mradermacher a partir del modelo base `birgermoell/ting-9b`, publicada bajo licencia Apache 2.0. El modelo se distribuye con etiquetas que lo sitúan en el ecosistema sueco ("swedish") y multilingüe europeo, con soporte declarado para quince idiomas.
+Ting-9b es un modelo de lenguaje de 9.094.607.872 parámetros (aproximadamente 9,1 mil millones) desarrollado por birgermoell en el marco del proyecto OpenEuroLLM, con el sello Prelude. Está orientado a razonamiento, uso de herramientas (tool-use) y function calling, y se distribuye como research preview bajo licencia Apache 2.0. El modelo base es multilingüe y cubre quince idiomas europeos, con el sueco y el inglés como idiomas principales.
 
-El interés de esta ficha radica en que combina un tamaño contenido (9B) con capacidades de tool use y razonamiento, lo que lo hace candidato a despliegues locales y a entornos con restricciones de hardware. Al estar cuantizado en GGUF, puede ejecutarse con llama.cpp y derivados (Ollama, LM Studio, etc.), lo que reduce la barrera de entrada frente a pesos en precisión completa.
+La ficha que nos ocupa, mradermacher/ting-9b-GGUF, no es el modelo original sino una colección de cuantizaciones estáticas en formato GGUF generadas por mradermacher a partir de birgermoell/ting-9b. Estas cuantizaciones permiten ejecutar el modelo en hardware de consumo mediante llama.cpp y derivados, algo inviable con los pesos completos en precisión nativa.
 
-No obstante, la información pública disponible es escasa: la model card del repositorio de cuantización no incluye detalles sobre arquitectura interna, composición del dataset de entrenamiento, número de tokens vistos ni resultados de benchmarks. Esta ficha refleja únicamente los datos verificables y marca explícitamente como "no disponible" todo aquello que no puede confirmarse.
+La relevancia actual del modelo radica en su combinación de tamaño contenido (9B), licencia permisiva, soporte declarado de function calling y una cobertura lingüística amplia dentro de las lenguas europeas, lo que lo sitúa como candidato para despliegues locales en entornos con requisitos de soberanía de datos o presupuesto de hardware limitado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer, sin detalle publicado) |
-| Parametros totales | 9.094.607.872 |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Arquitectura | no disponible (modelo base tipo transformer, sin detalle en la información proporcionada) |
+| Parámetros totales | 9.094.607.872 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
 | Idiomas soportados | sv, en, de, fr, es, it, pt, nl, da, fi, pl, cs, el, uk, ro |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en transformers/safetensors |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información detallada sobre la arquitectura interna del modelo base `birgermoell/ting-9b`. Por el recuento de parámetros (9.094.607.872) y el pipeline declarado (`transformers`), se trata de un modelo de lenguaje de aproximadamente 9B parámetros, presumiblemente basado en una arquitectura transformer decoder-only, aunque no se confirma la familia concreta ni si incorpora innovaciones como atención lineal, decodificación especulativa o mezcla de expertos. Las etiquetas del repositorio indican que el modelo ha sido entrenado con objetivos de razonamiento, tool use y function calling, y que forma parte del proyecto OpenEuroLLM con orientación multilingüe europea, con el sueco como idioma de referencia.
+No se dispone de información detallada sobre la arquitectura interna del modelo base en la documentación proporcionada. Por el recuento de parámetros (9,1B) y la librería declarada (transformers), se trata de un transformer denso de escala media, sin indicios de que emplee mezcla de expertos. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
 
-Tampoco se dispone de datos sobre el número de tokens de entrenamiento, la composición del corpus, la existencia de fases de RLHF, DPO o RLVR, ni sobre la estrategia de alineación empleada. La model card del repositorio de cuantización es puramente operativa: describe los ficheros GGUF generados, sus tamaños y recomendaciones de uso, sin entrar en detalles del entrenamiento. Cualquier afirmación sobre estas cuestiones sería especulativa y, por tanto, se omite.
+Las etiquetas del modelo (reasoning, tool-use, function-calling, research-preview) sugieren que el entrenamiento incluyó datos orientados a razonamiento multi-paso y a la invocación estructurada de herramientas, aunque no se aportan detalles sobre las técnicas concretas empleadas. El proyecto OpenEuroLLM y el sello Prelude indican una iniciativa de carácter europeo centrada en modelos multilingües; no obstante, la información disponible no permite confirmar innovaciones técnicas específicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional en quince idiomas europeos, con especial énfasis en sueco e inglés según las etiquetas del repositorio.
-- Razonamiento de múltiples pasos, indicado por la etiqueta `reasoning` y el carácter de "research preview".
-- Uso de herramientas y function calling, reflejado en las etiquetas `tool-use` y `function-calling`.
-- Integración en flujos agénticos, aunque sin documentación pública sobre el formato exacto de las llamadas a herramientas.
-- Capacidad multilingüe amplia: sueco, inglés, alemán, francés, español, italiano, portugués, neerlandés, danés, finés, polaco, checo, griego, ucraniano y rumano.
-- No se ha confirmado soporte de visión, audio ni modos de "thinking" explícitos más allá de la etiqueta de razonamiento.
+- Generación de texto conversacional en quince idiomas europeos, con especial atención al sueco y al inglés.
+- Razonamiento multi-paso, según la etiqueta reasoning de la model card.
+- Uso de herramientas y function calling, según las etiquetas tool-use y function-calling.
+- Soporte declarado de endpoints compatibles (endpoints_compatible), lo que facilita su integración en servicios de inferencia estándar.
+- Capacidad multilingüe amplia dentro de la familia de lenguas germánicas, románicas, eslavas y ugrofinesas (sueco, danés, finés, neerlandés, alemán, francés, español, italiano, portugués, polaco, checo, griego, ucraniano y rumano).
+- No se documentan capacidades de visión, audio ni modo thinking explícito en la información proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales multilingües en atención al cliente: el modelo cubre quince idiomas europeos, lo que permite atender a usuarios en su lengua sin cambiar de modelo; su tamaño de 9B facilita el despliegue en infraestructura propia con cuantización Q4_K_M (5,8 GB).
-- Automatización de tareas con herramientas en entornos corporativos: gracias a las capacidades de function calling, puede conectarse a APIs internas (CRM, ticketing, calendarios) y ejecutar acciones encadenadas en un pipeline agéntico.
-- Razonamiento asistido en documentación técnica: para resumir, clasificar o extraer información de documentos en varios idiomas europeos, con la ventaja de que el modelo puede ejecutarse localmente y mantener los datos dentro de la organización.
-- Prototipado rápido en investigación: al ser un "research preview" con licencia Apache 2.0, es adecuado para experimentar con técnicas de razonamiento y tool use sin las restricciones de licencias copyleft.
-- Despliegue en hardware de consumo: las cuantizaciones Q4_K_S y Q4_K_M (5,5 y 5,8 GB) caben en GPUs de 8 GB de VRAM, lo que permite usar el modelo en estaciones de trabajo con RTX 3060/4060 o superiores.
-- Generación de código y tareas de desarrollo asistido: aunque no hay benchmarks públicos que lo confirmen, la orientación a razonamiento y tool use sugiere su uso en asistentes de programación que invocan herramientas (linters, compiladores, APIs) en lugar de limitarse a generar texto.
-- Traducción y localización entre lenguas europeas: el conjunto de idiomas declarado cubre buena parte de la UE, lo que lo hace útil para pre-traducción y revisión en flujos de localización.
+- Asistentes conversacionales multilingües en el ámbito europeo: el modelo cubre quince idiomas, lo que permite atender a usuarios en su lengua materna sin depender de traducción intermedia, con despliegue local en infraestructura propia.
+- Automatización de atención al cliente en sueco: al ser el idioma principal del modelo, es adecuado para entornos nórdicos donde se requiera procesamiento de lenguaje natural local y cumplimiento de normativa de protección de datos.
+- Integración en pipelines de function calling: las etiquetas de tool-use permiten emplearlo como motor de decisión para invocar APIs, consultar bases de datos o ejecutar acciones estructuradas en flujos de automatización.
+- Despliegue en estaciones de trabajo sin GPU dedicada de gama alta: las cuantizaciones Q4_K_S y Q4_K_M (5,5 y 5,8 GB) caben en GPUs de consumo con 8 GB de VRAM, lo que habilita prototipado rápido y pruebas de concepto.
+- Investigación en procesamiento de lenguas europeas de menor recursos: el modelo sirve como base para experimentos de evaluación multilingüe en griego, ucraniano, rumano o checo, idiomas con menos cobertura en modelos comerciales.
+- Generación de contenido y resumen documental en entornos con requisitos de soberanía de datos: al ser Apache 2.0 y ejecutable en local, permite procesar documentación sensible sin enviar datos a servicios externos.
+- Educación y formación técnica: su tamaño contenido y su licencia permisiva lo hacen apto para entornos docentes donde se requiere ejecución en hardware asequible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según cuantización): Q2_K ~3,9 GB; Q3_K_S ~4,4 GB; Q3_K_M ~4,8 GB; Q3_K_L ~5,1 GB; IQ4_XS ~5,3 GB; Q4_K_S ~5,5 GB; Q4_K_M ~5,8 GB; Q5_K_S ~6,5 GB; Q5_K_M ~6,6 GB; Q6_K ~7,6 GB; Q8_0 ~9,8 GB; f16 ~18,3 GB.
-- GPU recomendadas: para Q4_K_M basta una GPU con 8 GB de VRAM (RTX 3060 Ti, RTX 4060, RTX 3070); para Q8_0 se recomienda 12-16 GB (RTX 4070 Ti, RTX 4080, RTX 4090); para f16 se necesita una GPU de 24 GB o más (RTX 4090, A100 40 GB, H100).
-- Cabe en GPU de consumo: sí, en todas las cuantizaciones hasta Q6_K con GPUs de 8-12 GB; Q8_0 requiere 12 GB o más; f16 requiere 24 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. El modelo base en transformers/safetensors puede servirse con vLLM o TGI, aunque no se documenta en la información disponible.
-- Latencia y throughput estimados: no disponibles; dependen del hardware y de la cuantización elegida.
+- VRAM estimada para inferencia según cuantización: Q2_K ~3,9 GB; Q3_K_S ~4,4 GB; Q3_K_M ~4,8 GB; Q3_K_L ~5,1 GB; IQ4_XS ~5,3 GB; Q4_K_S ~5,5 GB; Q4_K_M ~5,8 GB; Q5_K_S ~6,5 GB; Q5_K_M ~6,6 GB; Q6_K ~7,6 GB; Q8_0 ~9,8 GB; f16 ~18,3 GB.
+- GPU recomendadas: para f16, A100 o H100 (o GPUs con 24 GB o más); para Q8_0, RTX 4090 o similar con 12-16 GB; para Q4_K_M, RTX 3060/4060 con 8 GB.
+- Cabe en GPU de consumo: sí, con cuantizaciones Q4_K_S, Q4_K_M, IQ4_XS y Q3_K_* en tarjetas de 6-8 GB; Q5 y Q6 requieren 8-12 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base también puede servirse con vLLM o TGI en formato safetensors.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas del modelo base que permitan una comparación rigurosa con alternativas de la misma categoría (modelos de ~9B parámetros con capacidades de tool use y multilingües). La información pública del repositorio se limita a la cuantización y no incluye métricas comparativas. Por tanto, la comparativa se marca como no disponible.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Ting-9b (esta ficha) | 9,1B | no disponible | Apache 2.0 | GGUF y safetensors en Hugging Face |
+| Gemma 2 9B | 9B | 8K | Gemma License | Pesos abiertos con restricciones de uso |
+| Llama 3.1 8B | 8B | 128K | Llama 3.1 Community License | Pesos abiertos con restricciones |
+| Qwen 2.5 7B | 7B | 128K | Apache 2.0 | Pesos abiertos |
+
+La comparación se limita a parámetros, contexto y licencia, ya que no se dispone de datos de rendimiento del modelo en la información proporcionada. Frente a Gemma 2 y Llama 3.1, Ting-9b ofrece una licencia Apache 2.0 sin restricciones de uso comercial, aunque su contexto no está documentado y su ecosistema de herramientas es más reducido.
 
 ## Limitaciones y advertencias
 
-- Ausencia de benchmarks públicos: no hay datos verificables sobre MMLU, HumanEval, GSM8K ni otras métricas, lo que impide evaluar su calidad relativa frente a alternativas.
-- Modelo en fase "research preview": no está pensado para producción crítica sin una evaluación previa propia; puede presentar inestabilidad en tareas complejas.
-- Riesgo de alucinación: como todo modelo de lenguaje, puede generar información falsa con aparente seguridad, especialmente en dominios especializados.
-- Sesgos: no se ha publicado información sobre la composición del dataset ni sobre auditorías de sesgo; es probable que herede sesgos de los datos de entrenamiento, con posible sobrerrepresentación del sueco y del inglés.
-- Idiomas: aunque se declaran quince idiomas, el rendimiento puede variar notablemente entre ellos; el sueco y el inglés son los idiomas de referencia del proyecto.
-- Contexto: se desconoce la longitud máxima de contexto, lo que limita la planificación de aplicaciones que dependan de ventanas largas.
-- Licencia Apache 2.0: permite uso comercial, modificación y redistribución, pero conviene verificar las condiciones del modelo base por si hubiera restricciones adicionales no reflejadas en la información disponible.
-- Formato GGUF: las cuantizaciones de baja precisión (Q2_K, Q3_K_S) degradan la calidad; se recomienda Q4_K_M o superior para uso serio.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la información proporcionada.
+- Riesgo de alucinación inherente a los modelos de lenguaje de esta escala; no se aportan métricas de fidelidad.
+- La longitud de contexto no está especificada, lo que impide planificar despliegues con ventanas largas sin verificación previa.
+- El modelo se presenta como research preview, lo que desaconseja su uso en producción crítica sin evaluación adicional.
+- Aunque la licencia Apache 2.0 permite uso comercial, la ausencia de benchmarks y de documentación sobre el entrenamiento limita la capacidad de evaluar su idoneidad para tareas reguladas.
+- La cobertura idiomática declarada no implica calidad uniforme; el sueco y el inglés son los idiomas de referencia, y el rendimiento en el resto puede variar.
+- El repositorio GGUF (82,4 GB) contiene múltiples cuantizaciones; debe seleccionarse la variante adecuada al hardware para evitar descargas innecesarias.
 
 ## Enlaces
 
-- Repositorio de cuantización en Hugging Face: https://huggingface.co/mradermacher/ting-9b-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/ting-9b-GGUF
 - Modelo base: https://huggingface.co/birgermoell/ting-9b
-- Página de descarga del autor de las cuantizaciones: https://hf.tst.eu/model#ting-9b-GGUF
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/ting-9b-i1-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#ting-9b-GGUF
 - Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Preguntas frecuentes y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
-- nethype GmbH (empresa que apoya al autor de las cuantizaciones): https://www.nethype.de/
+- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

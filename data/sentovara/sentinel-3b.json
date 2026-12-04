@@ -51,6 +51,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Function calling",
+      "dataset": "BFCL v4 (bfcl-eval 2026.3.23), non-live",
+      "metric": "Non-live overall (repeat run)",
+      "value": 82.1
+    },
+    {
+      "task": "Function calling",
+      "dataset": "BFCL v4 (bfcl-eval 2026.3.23), live",
+      "metric": "Live overall",
+      "value": 62.84
+    },
+    {
+      "task": "Function calling",
+      "dataset": "BFCL v4 (bfcl-eval 2026.3.23), multi-turn",
+      "metric": "Multi-turn overall (repeat run)",
+      "value": 4.75
+    }
+  ],
   "sources": []
 }

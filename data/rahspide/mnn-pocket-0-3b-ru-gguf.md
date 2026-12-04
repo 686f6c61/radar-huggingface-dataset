@@ -2,91 +2,96 @@
 
 ## Resumen
 
-MNN-Pocket-0.3B-RU-GGUF es la conversion a formato GGUF del modelo Rahspide/MNN-Pocket-0.3B-RU, un modelo de generacion de texto en ruso de 302.830.976 parametros (aproximadamente 0,30 B) desarrollado por el usuario Rahspide. Parte de la base taobao-mnn/MNN-Pocket-0.3B-Base, sobre la que se aplico un entrenamiento continuado (continued pretraining) con 1.200 millones de tokens repartidos en 0,9 B de ruso, 0,204 B de ingles y 0,096 B de chino. Su proposito no es mantener conversaciones, sino continuar un prefijo de texto dado, lo que lo orienta a sugerencias de teclado y autocompletado.
+MNN-Pocket-0.3B-RU es un modelo de generacion de texto en ruso de 302.830.976 parametros (0,30 B) desarrollado por Rahspide, obtenido mediante preentrenamiento continuado sobre el modelo base taobao-mnn/MNN-Pocket-0.3B-Base, de arquitectura de tipo Qwen3. Su proposito no es conversacional: el modelo continua un prefijo de texto en lugar de responder a instrucciones, por lo que esta disenado para sugerencias de teclado, autocompletado y continuacion de texto en aplicaciones de escritorio y moviles.
 
-La relevancia de esta version GGUF radica en su huella: el cuantizado Q4_K_M ocupa 223 MB y el Q4_1 apenas 208 MB, lo que permite ejecutarlo en dispositivos de borde (telefonos, mini-PC, Raspberry Pi) mediante llama.cpp sin GPU dedicada. El autor reporta entre 123 y 130 tok/s de generacion con Q4_K_M en una CPU x86 de 16 hilos, y 62,6 tok/s con Q4_1 en la misma maquina, a costa de un procesamiento de prompt mas lento (199 frente a 251 tok/s).
+La version publicada en este repositorio es una conversion a formato GGUF para su uso con llama.cpp, con cuatro niveles de cuantizacion que van desde 580 MB (F16) hasta 208 MB (Q4_1). El modelo fue entrenado con preentrenamiento continuado sobre 1.200 millones de tokens, con un reparto de 0,9 B en ruso, 0,204 B en ingles y 0,096 B en chino, lo que refleja un sesgo claro hacia el ruso manteniendo competencia residual en ingles y chino.
 
-La licencia Apache 2.0 facilita su integracion comercial, aunque el modelo esta especializado en ruso y su naturaleza de continuacion de texto limita los escenarios de uso a tareas de prediccion y autocompletado, no a asistentes conversacionales.
+Su relevancia actual reside en el nicho de modelos ultraligeros para inferencia en dispositivo (edge computing): con 223 MB en Q4_K_M cabe en telefonos y sistemas embebidos, y el autor reporta velocidades de generacion de 88 tok/s en una CPU x86 de 16 hilos y de 47-52 tok/s en una CPU de servidor de 4 vCPU. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de taobao-mnn/MNN-Pocket-0.3B-Base; detalles no disponibles) |
-| Parametros totales | 302.830.976 (aproximadamente 0,30 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | F16 (581 MB), Q8_0 (310 MB), Q4_K_M (223 MB), Q4_1 (208 MB) |
+| Arquitectura | Transformer de tipo Qwen3 (modelo base taobao-mnn/MNN-Pocket-0.3B-Base) |
+| Parametros totales | 302.830.976 (0,30 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | F16, Q8_0, Q4_K_M, Q4_1 |
 | Idiomas soportados | Ruso (principal), ingles, chino |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre taobao-mnn/MNN-Pocket-0.3B-Base, un modelo de 302,8 millones de parametros del que no se detallan en la informacion disponible la arquitectura interna exacta (numero de capas, dimensiones ocultas, mecanismo de atencion). Sobre esa base, Rahspide aplico un entrenamiento continuado con 1.200 millones de tokens: 0,9 B en ruso, 0,204 B en ingles y 0,096 B en chino. No se menciona el uso de RLHF, DPO ni tecnicas de alineacion adicionales; el objetivo declarado es la continuacion de texto, no la instruccion conversacional.
+El modelo parte de taobao-mnn/MNN-Pocket-0.3B-Base, un transformer de tipo Qwen3 con 302,8 millones de parametros. Sobre esa base, Rahspide aplico preentrenamiento continuado con 1.200 millones de tokens: 0,9 B en ruso, 0,204 B en ingles y 0,096 B en chino. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion adicionales; el objetivo declarado es la continuacion de texto, no la conversacion, lo que es coherente con un entrenamiento puramente de modelado de lenguaje.
 
-La innovacion practica de esta version reside en la conversion a GGUF para llama.cpp y en el tokenizador byte-level, que puede partir caracteres cirilicos entre tokens. El autor advierte que llama.cpp gestiona internamente el buffering de secuencias UTF-8 parciales, pero cualquier decodificador propio debe replicar ese comportamiento para evitar caracteres corruptos. Las mediciones de rendimiento publicadas corresponden a una CPU x86 de 16 hilos: Q4_K_M alcanza 123-130 tok/s de generacion y Q8_0 99-103 tok/s; en una comparativa posterior, Q4_1 logra 62,6 tok/s frente a 54,3 de Q4_K_M, con un coste en procesamiento de prompt (199 frente a 251 tok/s).
+La innovacion tecnica destacable es el tokenizador byte-level: un token puede terminar en medio de un caracter cirilico, y es llama.cpp quien se encarga de bufferizar la secuencia UTF-8 parcial. Cualquier decodificador propio debe replicar ese comportamiento para evitar texto corrupto. La conversion a GGUF incluye cuatro variantes de cuantizacion optimizadas para despliegue en dispositivo, desde la referencia F16 hasta Q4_1 como la mas pequena.
 
 ## Capacidades
 
-- Continuacion de texto en ruso: el modelo predice la continuacion de un prefijo dado, sin formato de instruccion ni turnos de conversacion.
-- Autocompletado y sugerencias de teclado: disenado explicitamente para completar frases cortas en entradas de texto.
-- Generacion de texto en ingles y chino: cobertura secundaria derivada del entrenamiento multilingue (0,204 B y 0,096 B de tokens respectivamente).
-- Ejecucion en dispositivo (on-device): compatible con llama.cpp y con cuantizaciones de 208-223 MB para entornos de borde.
-- Integracion con endpoints compatibles: la etiqueta `endpoints_compatible` sugiere compatibilidad con APIs de inferencia estandar de Hugging Face.
-- No dispone de tool calling, function calling, modo thinking, vision, audio ni razonamiento multi-paso documentados en la informacion disponible.
+- Continuacion de texto en ruso: el modelo completa prefijos en lugar de responder a instrucciones, lo que lo hace adecuado para autocompletado y sugerencias.
+- Generacion de texto en ingles y chino con menor calidad que en ruso, dado el desbalance del corpus de entrenamiento.
+- Inferencia en dispositivo: el tamano de 208-223 MB en Q4 permite ejecucion en telefonos y sistemas embebidos.
+- Compatibilidad con llama.cpp: soporta el endpoint de Hugging Face mediante `llama-cli -hf`.
+- No dispone de tool calling ni function calling segun la informacion disponible.
+- No dispone de modo de razonamiento (thinking mode), vision ni audio.
+- No esta disenado para conversacion multi-turno ni para seguir instrucciones.
 
 ## Casos de uso
 
-- Autocompletado en teclados moviles: el modelo continuaria el prefijo escrito por el usuario con 40 tokens de salida y un cuantizado Q4_K_M de 223 MB, adecuado para integrarse en aplicaciones Android o iOS mediante llama.cpp con enlace nativo.
-- Sugerencias de frases en editores de texto rusos: al continuar el texto en lugar de responder preguntas, encaja en funciones de prediccion de escritura en procesadores de texto o correos.
-- Prediccion de texto en dispositivos sin GPU: con Q4_1 (208 MB) y 62,6 tok/s en CPU x86 de 16 hilos, puede desplegarse en mini-PC, routers o placas SBC para tareas de generacion local sin conexion.
-- Generacion de texto en ruso para entornos con recursos limitados: util en asistentes de escritura offline o herramientas de accesibilidad que completen frases para usuarios con dificultades motoras.
-- Prototipado de pipelines de generacion de texto en llama.cpp: sirve como modelo de pruebas para validar integraciones de llama.cpp, servidores de inferencia o wrappers propios antes de escalar a modelos mayores.
-- Filtrado y expansion de consultas multilingues: su cobertura de ruso, ingles y chino permite generar variantes de texto en busquedas o en tareas de aumento de datos para entrenamiento de modelos mayores.
-- Educacion e investigacion: modelo de 0,30 B para experimentar con entrenamiento continuado, cuantizacion y despliegue en borde sin requerir hardware costoso.
+- Autocompletado en teclados moviles: el modelo continua el prefijo que el usuario esta escribiendo en ruso; con 223 MB en Q4_K_M y 88 tok/s en CPU x86, es viable integrarlo en un teclado Android o iOS sin depender de la nube.
+- Sugerencias de texto en editores: integrado en un editor de textos o correo para completar frases en ruso mientras el usuario escribe, aprovechando que el modelo continua en lugar de responder.
+- Generacion de texto en sistemas embebidos: con 208 MB en Q4_1 cabe en dispositivos con poca memoria y CPU modesta (47-52 tok/s en 4 vCPU), adecuado para terminales de punto de venta o paneles industriales con interfaz en ruso.
+- Prototipado rapido de funciones de NLP en ruso: al ser Apache 2.0 y ejecutable con llama.cpp, sirve para validar ideas de continuacion de texto antes de invertir en modelos mayores.
+- Filtrado y expansion de consultas de busqueda: dado un prefijo de consulta en ruso, el modelo puede generar expansiones o continuaciones para mejorar la recuperacion en motores de busqueda locales.
+- Educacion y demostraciones: modelo de bajo coste para ensenar tecnicas de cuantizacion GGUF y despliegue en edge sin requerir GPU.
+- Generacion de texto auxiliar en aplicaciones multilingues con foco en ruso: cuando la aplicacion necesita completar texto en ruso pero tambien acepta entradas en ingles o chino, el modelo cubre los tres idiomas con distinta calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de rendimiento son las mediciones de velocidad de inferencia en CPU x86 de 16 hilos:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo reporta mediciones de velocidad con `llama-bench` (9 repeticiones, prompt de 512 tokens, generacion de 128 tokens, CPU x86 de 16 hilos, Ryzen 7 7735HS):
 
-| Cuantizacion | Generacion (tok/s) | Procesamiento de prompt (tok/s) | Tamano |
-|---|---|---|---|
-| Q4_K_M | 123-130 | 251 | 223 MB |
-| Q4_1 | 62,6 | 199 | 208 MB |
-| Q8_0 | 99-103 | No disponible | 310 MB |
-| F16 | No disponible | No disponible | 581 MB |
+| Build | Procesamiento de prompt | Generacion |
+|---|---|---|
+| Q4_K_M | 472 ± 100 tok/s | 88 ± 15 tok/s |
+| Q4_1 | 435 ± 60 tok/s | 87 ± 26 tok/s |
+| Q8_0 | 742 ± 111 tok/s | 62 ± 18 tok/s |
+
+El autor advierte que el host es compartido y que una segunda ejecucion dio hasta un tercio menos en velocidad de prompt; en una CPU de servidor de 4 vCPU las mismas builds dan 47-52 tok/s de generacion, con variacion del 20 % entre instancias. No se han medido cifras en telefono.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el modelo cabe en memoria RAM. Q4_1 ocupa 208 MB, Q4_K_M 223 MB, Q8_0 310 MB y F16 581 MB, mas el overhead del contexto y del runtime de llama.cpp.
-- GPU recomendadas: no aplica para el caso de uso previsto; cualquier GPU con soporte CUDA, Metal o Vulkan en llama.cpp puede acelerar la inferencia, pero no se han publicado mediciones en GPU.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer con al menos 1 GB de VRAM libre (por ejemplo, GTX 1050, RTX 3050, RTX 4090), aunque el modelo esta pensado para CPU.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama mediante importacion de GGUF, y cualquier runtime compatible con GGUF. La etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face.
-- Latencia y throughput estimados: 123-130 tok/s con Q4_K_M y 62,6 tok/s con Q4_1 en CPU x86 de 16 hilos; no se han medido cifras en telefonos ni en GPU.
+- VRAM estimada: no aplica en la mayoria de despliegues; el modelo esta pensado para CPU. En GPU, Q4_K_M (223 MB) requeriria menos de 1 GB de VRAM incluyendo overhead.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) puede ejecutarlo sobradamente; tambien A100 o H100, aunque el modelo esta infrautilizado en ellas.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer y en muchas integradas.
+- Cabe en telefono: si, con Q4_K_M (223 MB) o Q4_1 (208 MB).
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), y por extension cualquier frontend compatible con GGUF como Ollama o LM Studio. No se menciona soporte de vLLM ni TGI.
+- Latencia y throughput: 88 tok/s de generacion en CPU x86 de 16 hilos (Q4_K_M), 62 tok/s en Q8_0, y 47-52 tok/s en CPU de servidor de 4 vCPU. Cifras de telefono no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Rahspide/MNN-Pocket-0.3B-RU-GGUF | 0,30 B | No disponible | ru, en, zh | Apache 2.0 | GGUF | Continuacion de texto, orientado a teclado |
-| Qwen3-0.6B | 0,6 B | No disponible en esta ficha | Multiples | Apache 2.0 | Safetensors, GGUF | Modelo conversacional de mayor tamano |
-| SmolLM2-360M | 0,36 B | No disponible en esta ficha | Ingles principalmente | Apache 2.0 | Safetensors, GGUF | Generacion de texto en ingles |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| MNN-Pocket-0.3B-RU (este) | 0,30 B | no disponible | ru, en, zh | Apache 2.0 | GGUF, safetensors (base) |
+| Qwen2.5-0.5B | 0,49 B | 32.768 tokens (segun documentacion publica de Qwen) | multilingue | Apache 2.0 | safetensors, GGUF |
+| SmolLM2-360M | 0,36 B | 8.192 tokens (segun documentacion publica) | principalmente ingles | Apache 2.0 | safetensors, GGUF |
 
-La comparacion con Qwen3-0.6B y SmolLM2-360M es orientativa por tamano y categoria (modelos pequenos para borde); no se dispone de datos de benchmarks del modelo evaluado para comparar rendimiento de forma objetiva.
+La comparativa con Qwen2.5-0.5B y SmolLM2-360M es orientativa por tamano; no se dispone de datos de benchmarks que permitan comparar calidad en ruso. La ventaja diferencial de este modelo es su especializacion en ruso y su tamano minimo (208 MB en Q4_1), mientras que las alternativas genericas ofrecen mayor contexto y mejor soporte multilingue pero peor rendimiento especifico en ruso para continuacion de texto.
 
 ## Limitaciones y advertencias
 
-- El modelo continua texto en lugar de responder instrucciones; no es adecuado para chat, preguntas y respuestas ni tareas de instruccion sin un formateo previo del prompt.
-- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse con 0,9 B de tokens en ruso, puede reflejar sesgos presentes en ese corpus.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje pequenos; la generacion de continuaciones puede producir texto plausible pero incorrecto.
-- Limitaciones de contexto e idioma: la longitud de contexto no esta documentada; el rendimiento en idiomas distintos del ruso, el ingles y el chino no esta evaluado.
-- Tokenizador byte-level: puede partir caracteres cirilicos entre tokens; los decodificadores propios deben gestionar secuencias UTF-8 parciales.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se han documentado restricciones adicionales.
-- Caveat de produccion: las cifras de velocidad solo se han medido en CPU x86 de 16 hilos; el rendimiento en telefonos y en GPU no esta verificado. El autor no recomienda distribuir el cuantizado F16 (581 MB).
+- No es un modelo conversacional: continua el prefijo en lugar de responder, por lo que no debe usarse como asistente de chat sin un prompt de continuacion adecuado.
+- Sesgo linguistico: el 75 % del corpus es ruso, lo que degrada la calidad en ingles y chino.
+- Riesgo de alucinacion: al ser un modelo de continuacion de texto, puede generar contenido factualmente incorrecto o incoherente, especialmente en dominios especializados.
+- Longitud de contexto no documentada: se desconoce la ventana maxima soportada, lo que limita su uso en tareas que requieran contexto largo.
+- Tokenizador byte-level: los decodificadores propios deben manejar secuencias UTF-8 parciales para evitar caracteres corruptos en cirilico.
+- Sin benchmarks de calidad publicados: no hay evidencia cuantitativa de rendimiento en tareas estandar, lo que dificulta la comparacion con alternativas.
+- Licencia Apache 2.0: permite uso comercial sin restricciones, pero el modelo base taobao-mnn/MNN-Pocket-0.3B-Base debe verificarse por si tuviera condiciones adicionales.
+- Mediciones de velocidad en host compartido: las cifras del autor tienen variabilidad de hasta un tercio, por lo que deben tomarse como indicativas.
 
 ## Enlaces
 
 - Hugging Face (GGUF): https://huggingface.co/Rahspide/MNN-Pocket-0.3B-RU-GGUF
 - Modelo base en Hugging Face: https://huggingface.co/Rahspide/MNN-Pocket-0.3B-RU
-- Modelo original: https://huggingface.co/taobao-mnn/MNN-Pocket-0.3B-Base
+- Modelo base original: https://huggingface.co/taobao-mnn/MNN-Pocket-0.3B-Base
+- Log de mediciones llama-bench: https://huggingface.co/Rahspide/MNN-Pocket-0.3B-RU/blob/main/review/llama_bench.log

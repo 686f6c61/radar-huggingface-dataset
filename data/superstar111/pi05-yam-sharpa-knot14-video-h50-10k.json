@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Superstar111/pi05-yam-sharpa-knot14-video-h50-10k",
+  "slug": "superstar111-pi05-yam-sharpa-knot14-video-h50-10k",
+  "author": "Superstar111",
+  "url": "https://huggingface.co/Superstar111/pi05-yam-sharpa-knot14-video-h50-10k",
+  "created_at": "2026-12-04T17:00:44.000Z",
+  "updated_at": "2026-12-04T17:06:48.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "robotics",
+    "openpi",
+    "pi0.5",
+    "vision-language-action",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 12440987483,
+  "storage_human": "12.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Sortie de jeux vidéo - JeuxVideo.com",
+      "url": "https://www.jeuxvideo.com/jeux/sorties/",
+      "snippet": "Découvrez le calendrier des sorties de jeux vidéo"
+    },
+    {
+      "title": "Mais pourquoi tous les jeux vidéo fusionnent depuis quelques jours",
+      "url": "https://www.jeuxvideo.com/news/2107256/mais-pourquoi-tous-les-jeux-video-fusionnent-depuis-quelques-jours.htm",
+      "snippet": "Oct 3, 2026 · Depuis le début de semaine, vous avez probablement remarqué sur vos réseaux sociaux une avalanche de vidéos …Read more"
+    }
+  ]
+}

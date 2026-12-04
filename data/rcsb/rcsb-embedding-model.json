@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "rcsb/rcsb-embedding-model",
+  "slug": "rcsb-rcsb-embedding-model",
+  "author": "rcsb",
+  "url": "https://huggingface.co/rcsb/rcsb-embedding-model",
+  "created_at": "2025-02-26T19:25:13.000Z",
+  "updated_at": "2026-12-04T18:51:27.000Z",
+  "license": "bsd-3-clause",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "en",
+    "license:bsd-3-clause",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2759330425,
+  "storage_human": "2.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

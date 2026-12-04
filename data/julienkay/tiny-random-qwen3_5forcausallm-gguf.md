@@ -2,81 +2,87 @@
 
 ## Resumen
 
-`tiny-random-Qwen3_5ForCausalLM-GGUF` es un modelo de pruebas publicado por el desarrollador julienkay, no un modelo de produccion. Consiste en una version reducida (4 capas) de la arquitectura `Qwen3_5ForCausalLM` con pesos inicializados de forma aleatoria, convertida a formato GGUF mediante `convert_hf_to_gguf.py` de llama.cpp. Su proposito es servir como fixture de tests para el paquete de Unity `tools.doji.transformers`, que implementa inferencia de transformers en C#.
+`julienkay/tiny-random-Qwen3_5ForCausalLM-GGUF` es un modelo de pruebas publicado por el desarrollador julienkay (autor del paquete de Unity `tools.doji.transformers`) que reproduce, en formato GGUF, una versión diminuta con pesos aleatorios de la arquitectura `Qwen3_5ForCausalLM`. No es un modelo entrenado ni utilizable para tareas reales: su función es servir como fixture de tests de inferencia para el motor de Unity, verificando que la implementación C#/Unity produce los mismos logits y tokens que llama.cpp.
 
-El modelo tiene 7.996.656 parametros totales (aproximadamente 8 millones) y un repositorio de 0,1 GB. La arquitectura combina atencion lineal Gated DeltaNet en las capas 0 a 2 y atencion completa en la capa 3, con 2 cabezas de clave y 4 cabezas de valor en las capas de atencion lineal. Utiliza el tokenizador de `Qwen/Qwen3.5-0.8B` bajo licencia Apache 2.0.
+El modelo consta de 4 capas y 7.996.656 parámetros totales (unos 8 millones), con una particularidad arquitectónica relevante: las capas 0 a 2 emplean atención lineal del tipo Gated DeltaNet y la capa 3 usa atención completa (full attention). Esta mezcla híbrida refleja la arquitectura de la familia Qwen3.5, pero a escala de juguete.
 
-Es relevante unicamente como referencia tecnica para validar implementaciones de inferencia GGUF en entornos Unity/C#, no para generacion de texto real: el propio autor indica que "genera texto aleatorio". Cualquier uso en produccion, evaluacion de capacidades o benchmarks carece de sentido con este artefacto.
+Es relevante únicamente como referencia técnica: permite validar la conversión HF→GGUF, el soporte de la arquitectura `qwen35` en llama.cpp y la paridad numérica de un runtime alternativo (Unity) frente al runtime de referencia. Genera texto aleatorio por diseño, ya que sus pesos son aleatorios y no ha recibido entrenamiento alguno.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: Gated DeltaNet (atencion lineal) en capas 0-2, atencion completa en capa 3; arquitectura GGUF `qwen35` |
+| Arquitectura | Transformer híbrido: 3 capas de atención lineal Gated DeltaNet + 1 capa de atención completa (arquitectura GGUF `qwen35`) |
 | Parametros totales | 7.996.656 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | F32, BF16, Q8_0 |
-| Idiomas soportados | no disponible (tokenizador de Qwen3.5-0.8B) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (`model-f32.gguf`, `model-bf16.gguf`, `model-q8_0.gguf`) |
+| Idiomas soportados | No disponible (tokenizer de Qwen/Qwen3.5-0.8B; el modelo genera texto aleatorio) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (ficheros `model-f32.gguf`, `model-bf16.gguf`, `model-q8_0.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo replica la arquitectura `Qwen3_5ForCausalLM` en version reducida: 4 capas, de las cuales las tres primeras emplean atencion lineal Gated DeltaNet (2 cabezas de clave, 4 cabezas de valor) y la cuarta emplea atencion completa. Esta mezcla es caracteristica de las arquitecturas hibridas orientadas a reducir el coste computacional del contexto largo.
+El modelo es un `Qwen3_5ForCausalLM` de 4 capas con pesos aleatorios, derivado de `doji-tech/tiny-random-Qwen3_5ForCausalLM-onnx`. Las capas 0 a 2 usan atención lineal Gated DeltaNet (con 2 key heads y 4 value heads en esas capas), mientras que la capa 3 emplea atención completa. Esta combinación híbrida es la innovación técnica que el fixture pretende ejercitar: valida que el runtime reproduce correctamente tanto el mecanismo de atención lineal recurrente como la atención estándar dentro del mismo grafo.
 
-No ha habido entrenamiento: los pesos son aleatorios, generados por `tools/causal_lm/make_models.py tiny --arch qwen3_5` del repositorio del paquete. La conversion a GGUF se realizo con `convert_hf_to_gguf.py` de llama.cpp (commit `244640b7f26e2a7301b27a24edc4f7feaf97d52f`) usando `--outtype f32`, `bf16` o `q8_0` y `--no-mtp`. El tokenizador se toma de Qwen3.5-0.8B. Los logits y tokens de referencia para los tests se generan con `tools/causal_lm/make_models.py gguf-references`.
+No ha habido entrenamiento, ajuste fino, RLHF ni DPO. Los pesos son aleatorios y el modelo genera texto aleatorio. La conversión a GGUF se realizó con `convert_hf_to_gguf.py` de llama.cpp (commit `244640b7f26e2a7301b27a24edc4f7feaf97d52f`), con `--outtype f32`, `bf16` o `q8_0` y la opción `--no-mtp`. Los ficheros de referencia de logits y tokens para los tests se generan con `tools/causal_lm/make_models.py gguf-references`. El tokenizer proviene de `Qwen/Qwen3.5-0.8B` (Apache 2.0).
 
 ## Capacidades
 
-- Generacion de texto aleatorio: el modelo no ha sido entrenado, por lo que su salida no es coherente ni util.
-- Validacion de implementaciones de inferencia: sirve para comprobar la correcta carga de GGUF, la ejecucion de atencion lineal Gated DeltaNet y atencion completa, y la coincidencia de logits con las referencias.
-- Pruebas de integracion en Unity: el paquete `tools.doji.transformers` lo usa como fixture para verificar `AutoModelForCausalLM.FromGguf`.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; hereda el tokenizador de Qwen3.5-0.8B pero sin pesos entrenados.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
+- No tiene capacidades funcionales de generación de texto coherente: produce texto aleatorio por diseño.
+- Sirve como fixture de verificación numérica: comparación de logits y tokens frente a las referencias generadas por llama.cpp.
+- Valida el soporte de la arquitectura híbrida Gated DeltaNet + full attention en un runtime de inferencia alternativo (Unity, paquete `tools.doji.transformers`).
+- Valida la carga de GGUF en tres tipos de tensor (F32, BF16, Q8_0) desde C#.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües reales ni modo thinking, visión o audio.
+- Uso previsto: tests automatizados de paridad de inferencia, no despliegue.
 
 ## Casos de uso
 
-- Test unitario de carga de GGUF en C#/Unity: cargar `model-q8_0.gguf` con `AutoModelForCausalLM.FromGguf` y verificar que la inicializacion de tensores y metadatos coincide con lo esperado.
-- Validacion de kernels de atencion lineal: comparar la salida de las capas Gated DeltaNet del modelo con los logits de referencia generados por `gguf-references`, detectando regresiones en la implementacion de atencion lineal.
-- Verificacion de cuantizacion: ejecutar las variantes F32, BF16 y Q8_0 y comprobar que las diferencias numericas entre ellas se mantienen dentro de los margenes tolerados por los tests.
-- Integracion continua del paquete `tools.doji.transformers`: usar el modelo como fixture ligero (0,1 GB) en pipelines de CI para evitar descargar modelos grandes en cada ejecucion.
-- Pruebas de compatibilidad de tokenizador: validar que el tokenizador de Qwen3.5-0.8B se integra correctamente en el pipeline de inferencia del paquete Unity.
-- Referencia para portar arquitecturas hibridas: servir de ejemplo minimo de la combinacion Gated DeltaNet + atencion completa en formato GGUF para quien implemente dicha arquitectura en otros runtimes.
+- Test de paridad numérica en CI: cargar `model-q8_0.gguf` y comparar los logits generados con los ficheros de referencia del repositorio para detectar regresiones en el motor de Unity tras cambios en kernels o en el parser GGUF.
+- Validación de la conversión HF→GGUF: reproducir el pipeline `make_models.py tiny --arch qwen3_5` + `convert_hf_to_gguf.py` y comprobar que los tensores resultantes coinciden con los publicados.
+- Verificación de soporte de arquitectura `qwen35` en llama.cpp: usar el modelo como caso mínimo para comprobar que el parser reconoce las capas Gated DeltaNet y la capa de atención completa.
+- Pruebas de carga de GGUF en C#/Unity: ejercitar `AutoModelForCausalLM.FromGguf(...)` con los tres tipos de tensor para validar la dequantización (Q8_0, BF16) y el manejo de F32.
+- Benchmark de overhead de runtime: al ser un modelo de 8 M de parámetros, permite medir el coste fijo de inicialización, carga y decodificación del runtime sin que el cómputo del modelo domine la medición.
+- Test de tokenizer: validar la integración del tokenizer de Qwen3.5-0.8B en el pipeline de Unity comprobando que la tokenización de una entrada coincide con la referencia.
+- Fixture en suites de terceros: cualquier proyecto que implemente inferencia GGUF puede usar este modelo como caso de prueba ligero (repo de 0,1 GB) sin necesidad de descargar pesos reales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un modelo con pesos aleatorios, cualquier metrica de calidad (MMLU, HumanEval, GSM8K) seria meaningless y no se reporta.
+No se han publicado resultados de benchmarks en la informacion disponible. El modelo genera texto aleatorio, por lo que métricas como MMLU, HumanEval o GSM8K no son aplicables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en todas las cuantizaciones (el repositorio completo ocupa 0,1 GB con los tres ficheros; el mayor es `model-f32.gguf`).
-- GPU recomendadas: cualquier GPU con soporte CUDA, ROCm o Metal; tambien es viable en CPU.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, integradas) e incluso en dispositivos moviles.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), y el paquete Unity `tools.doji.transformers` via `AutoModelForCausalLM.FromGguf`. No se documenta soporte para vLLM, TGI u Ollama.
-- Latencia y throughput: no disponibles; con 8 millones de parametros la inferencia es practicamente instantanea en cualquier hardware moderno, pero no se han publicado mediciones.
+- VRAM estimada para inferencia: inferior a 100 MB en cualquiera de las tres cuantizaciones (8 M de parámetros; el fichero Q8_0 ocupa del orden de decenas de MB y el repo completo 0,1 GB).
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Cualquier GPU consumer (incluso integradas) es suficiente.
+- Cabe en cualquier GPU consumer, incluida la gama más baja, y en entornos sin GPU.
+- Opciones de despliegue: llama.cpp (formato nativo), paquete Unity `tools.doji.transformers` mediante `AutoModelForCausalLM.FromGguf`. No se documenta soporte para vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles; al tratarse de un modelo de test, no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos comparables en la misma categoria: se trata de un artefacto de test con pesos aleatorios, no de un modelo funcional. Las alternativas reales de la familia Qwen3.5 (por ejemplo, `Qwen/Qwen3.5-0.8B`, cuyo tokenizador se reutiliza aqui) tienen otra finalidad y no son comparables en terminos de capacidades.
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| julienkay/tiny-random-Qwen3_5ForCausalLM-GGUF | 7.996.656 | No disponible | Fixture de tests de inferencia GGUF | Apache 2.0 | Hugging Face (GGUF) |
+| doji-tech/tiny-random-Qwen3_5ForCausalLM-onnx | No disponible | No disponible | Fixture equivalente en formato ONNX | No disponible | Hugging Face |
+| Qwen/Qwen3.5-0.8B | No disponible | No disponible | Modelo real de la familia Qwen3.5 (tokenizer de referencia) | Apache 2.0 | Hugging Face |
+
+La comparación con modelos de producción de tamaño similar no es pertinente: este modelo no está entrenado y no compite en tareas de generación. Su equivalente funcional es el fixture ONNX del que deriva.
 
 ## Limitaciones y advertencias
 
-- Pesos aleatorios: el modelo no produce texto coherente; cualquier salida es ruido estadistico.
-- No apto para produccion: no debe desplegarse en aplicaciones reales de generacion de texto, atencion al cliente, codigo o similar.
-- Sin datos de entrenamiento: no hay corpus, RLHF, DPO ni ajuste de ningun tipo.
-- Longitud de contexto no documentada: no se especifica la ventana maxima soportada.
-- Idiomas no documentados: aunque usa el tokenizador de Qwen3.5-0.8B, no hay garantia de comportamiento multilingue.
-- Licencia Apache 2.0: permite uso comercial del artefacto, pero al no ser un modelo funcional su valor comercial es nulo.
-- Sesgos y alucinacion: no aplica en el sentido habitual, ya que no hay conocimiento aprendido; la salida es aleatoria por construccion.
-- Dependencia de versiones: los ficheros se generaron con un commit concreto de llama.cpp; cambios en el formato GGUF o en la implementacion de `qwen35` pueden romper la compatibilidad.
+- Los pesos son aleatorios: la salida es texto sin sentido y no debe usarse en ninguna aplicación real.
+- No ha recibido entrenamiento, por lo que no hay sesgos aprendidos, pero tampoco hay alineación ni filtrado de seguridad.
+- No dispone de ventana de contexto documentada ni de comportamiento multilingüe verificado.
+- La licencia Apache 2.0 permite uso comercial del artefacto, pero su único uso sensato es como fixture de tests; desplegarlo en producción no aporta valor.
+- El modelo depende de la arquitectura `qwen35` y del commit concreto de llama.cpp indicado; cambios en el formato GGUF o en la implementación de Gated DeltaNet pueden invalidar las referencias de logits.
+- El tokenizer se toma de Qwen3.5-0.8B; cualquier cambio en ese tokenizer afecta a la paridad de tokens de los tests.
+- No se documentan requisitos de memoria, latencia ni límites de contexto, por lo que no debe asumirse ningún comportamiento de rendimiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/julienkay/tiny-random-Qwen3_5ForCausalLM-GGUF
-- Modelo ONNX de origen: https://huggingface.co/julienkay/tiny-random-Qwen3_5ForCausalLM-onnx
+- Modelo en Hugging Face: https://huggingface.co/julienkay/tiny-random-Qwen3_5ForCausalLM-GGUF
+- Modelo ONNX de origen: https://huggingface.co/doji-tech/tiny-random-Qwen3_5ForCausalLM-onnx
 - Repositorio del paquete Unity: https://github.com/julienkay/tools.doji.transformers
-- Tokenizador de referencia: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Tokenizer de referencia: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - llama.cpp: https://github.com/ggml-org/llama.cpp

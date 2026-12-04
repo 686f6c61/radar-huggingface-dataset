@@ -58,16 +58,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Thox-ai/thoxnova-12b-agent - ollama.com",
-      "url": "https://ollama.com/Thox-ai/thoxnova-12b-agent",
-      "snippet": "Your AI. Your Data. Your Rules.™ Status: PUBLISHED. This repository carries the LoRA adapter (safetensors) and the bundled Q4_K_M and Q5_K_M GGUF builds — the full runnable builds — and the model is live on Ollama as Thox-ai/thoxnova-12b-agent. See Files for exactly what this repo contains. ThoxNova-12B-Agent is THOX’s tool-calling fine-tune for agent workloads in the THOX stack: a ..."
-    },
-    {
-      "title": "Model Catalog - Browse Available AI Models | THOX.ai",
-      "url": "https://www.thox.ai/docs/model-catalog",
-      "snippet": "There is no public thox-ai/thoxforge-7b through thox-ai/thoxwave-8b repository. ThoxNova in those orgs is a model family, not a campaign device. The Pro cards that follow are a planned professional lineup. They are not current Ollama or Hugging Face install names. Local-mode processing, when a model is actually installed, stays on hardware you ..."
-    }
-  ]
+  "sources": []
 }

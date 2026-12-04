@@ -2,102 +2,92 @@
 
 ## Resumen
 
-`experimentalmachines/gemma-3-1b-it-ExecuTorch` es una exportación del modelo `google/gemma-3-1b-it` de Google a formato ExecuTorch, pensada para inferencia en dispositivos Android con aceleración NPU. El autor, experimentalmachines, publica dos ficheros `.pte` (chunks 1 y 2) compilados específicamente para la NPU MediaTek NeuroPilot MT6991, presente en el SoC Dimensity 9400, junto con la tabla de embeddings en fp32 y el tokenizador original. No es un modelo nuevo: es una derivación cuantizada del Gemma 3 de 1B parámetros en su variante instruction-tuned.
+`experimentalmachines/gemma-3-1b-it-ExecuTorch` es una coleccion de exportaciones en formato ExecuTorch (`.pte`) del modelo `google/gemma-3-1b-it` de Google, preparadas especificamente para ejecutarse en las NPU de telefonos moviles de gama alta. No se trata de un modelo nuevo, sino de un empaquetado optimizado del Gemma 3 de 1B parametros en su variante instruction-tuned, orientado a inferencia on-device en hardware movil con aceleracion neuronal dedicada.
 
-La relevancia de esta ficha reside en que ejemplifica el flujo de despliegue on-device de un LLM de 1B parámetros sobre hardware móvil de gama alta, con cuantización A16W8 (activaciones de 16 bits, pesos de 8 bits) y una ventana de contexto fija de 512 tokens embebida en el propio fichero. El repositorio ocupa 2,3 GB y no registra descargas ni interacciones en el momento de la consulta.
+El repositorio lo mantiene el usuario `experimentalmachines` y proporciona binarios para tres plataformas de NPU: Qualcomm QNN (HTP) sobre el SoC SM8750 (Snapdragon 8 Elite), y MediaTek NeuroPilot sobre los SoC MT6989 (Dimensity 9300) y MT6991 (Dimensity 9400). Cada fichero incorpora una ventana de contexto fija (desde 512 hasta 32.768 tokens) porque el runtime reserva la totalidad de la cache KV al cargar el modelo, por lo que la eleccion del fichero depende de la memoria disponible en el dispositivo.
 
-Arquitectónicamente hereda el transformer decoder-only de Gemma 3 1B, con atención global y deslizante, y se distribuye bajo la licencia Gemma de Google. Su utilidad práctica está acotada al ecosistema MediaTek/ExecuTorch 1.5.1 y al runner de ejemplo del propio framework.
+La relevancia de esta publicacion radica en que facilita el despliegue de un LLM de 1B parametros directamente en la NPU de telefonos comerciales, sin necesidad de infraestructura cloud, con tamanos de fichero que van desde los 0,18 GB de los fragmentos MediaTek hasta los 1,21 GB de la variante Qualcomm con ventana de 32k. El repositorio ocupa 19,5 GB en total y acumula 734 descargas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3), con capas de atención global y deslizante |
-| Parámetros totales | 1B (heredados de google/gemma-3-1b-it) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (ventana fija embebida en el fichero `.pte`) |
-| Tipos de cuantización | A16W8 (activaciones 16 bits, pesos 8 bits); embeddings en fp32 |
-| Idiomas soportados | no disponible (la model card no los enumera) |
-| Licencia | gemma |
-| Formato de pesos | `.pte` (ExecuTorch), `embedding-fp32.bin`, `tokenizer.json` |
-| Tamaño del repo | 2,3 GB |
-| Backend | MediaTek NeuroPilot MT6991 (Dimensity 9400) |
-| Runtime | ExecuTorch 1.5.1 |
-| Chunks | 2 ficheros: 0,38 GB y 0,69 GB |
-| Revisión del modelo base | dcc83ea841ab |
+| Arquitectura | Transformer decoder-only (Gemma 3), exportado a ExecuTorch |
+| Parametros totales | 1B (modelo base Gemma 3 1B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Variable por fichero: 512, 2.048, 4.096, 8.192, 16.384 y 32.768 tokens |
+| Tipos de cuantizacion | Mixta segun backend: QNN hybrid (Qualcomm); a16w4kv8 con GPTQ (MT6989); a16w8 (MT6991) |
+| Idiomas soportados | no disponible |
+| Licencia | gemma (Gemma Terms of Use) |
+| Formato de pesos | ExecuTorch `.pte` (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `google/gemma-3-1b-it`, un transformer decoder-only de 1B parámetros con atención global y atención de ventana deslizante, entrenado por Google y ajustado por instrucciones. Esta exportación no reentrena el modelo: parte de los pesos originales y los convierte a formato ExecuTorch mediante el flujo de exportación MediaTek LLM (`examples/mediatek`, `gemma.py`) incluido en ExecuTorch 1.5.1.
+El modelo subyacente es `google/gemma-3-1b-it` (revision `dcc83ea841ab`), un transformer decoder-only de 1.000 millones de parametros en su variante ajustada con instrucciones. Sobre esa base, el autor ha generado exportaciones ExecuTorch especificas para NPU moviles. La exportacion para Qualcomm QNN emplea un esquema "hybrid" (parte de las capas en la HTP de la NPU y parte en CPU, segun la convencion habitual de QNN), mientras que las variantes MediaTek NeuroPilot usan cuantizacion a16w4kv8 con GPTQ para el MT6989 y a16w8 para el MT6991. Los ficheros MediaTek estan divididos en dos fragmentos (`chunk1of2` y `chunk2of2`) para facilitar su carga.
 
-El proceso de conversión aplica cuantización A16W8 calibrada sobre los prompts de `alpaca.txt` de MediaTek (9 de 9) en la plantilla de chat `gemma.json`. El grafo se corta en dos chunks y se compila con el SDK MediaTek NeuroPilot Express (mtk_converter 8.13.0+public, mtk_neuron 8.2.23) para el target MT6991. Se genera un grafo de prompt de 128 tokens y un grafo de generación de un token sobre una caché KV de 512 tokens. La caché se asigna completa al cargar el modelo, de ahí que la ventana sea fija.
-
-Una innovación técnica destacable es el manejo de dos tablas de rotary embedding: las capas globales usan `rot_emb_base` 1e+06 y las deslizantes `rot_emb_local_base` 10000, con máscara de ventana deslizante de 512. El runner de MediaTek tal como se distribuye en ExecuTorch 1.5.1 construye una sola tabla y no puede ejecutar estos ficheros correctamente; con una tabla única el modelo se aleja del original (perplejidad 22,7 frente a 9,6 en fp32), y con ambas coincide exactamente.
+No se dispone en la informacion proporcionada de detalles sobre el dataset de entrenamiento original de Gemma 3 1B, el numero de tokens, ni sobre si hubo RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales mas alla del propio pipeline de exportacion a ExecuTorch y de la fijacion de la ventana de contexto en tiempo de compilacion.
 
 ## Capacidades
 
-- Generación de texto en modo chat (instruction-tuned) mediante la plantilla `gemma.json`.
-- Razonamiento y respuesta a instrucciones heredados de Gemma 3 1B IT.
-- Generación de código y matemáticas básicas, limitada por el tamaño del modelo y la ventana de 512 tokens.
-- Inferencia on-device en Android con aceleración NPU MediaTek (Dimensity 9400).
-- Ejecución mediante el runner de ExecuTorch (`examples/mediatek/executor_runner`) y la app openweights.
-- Soporte multilingüe heredado del modelo base, aunque la model card no enumera idiomas concretos.
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en esta exportación.
+- Generacion de texto en modo chat/instrucciones, heredadas de `gemma-3-1b-it`.
+- Razonamiento basico y respuesta a preguntas de dominio general, limitado por el tamano de 1B parametros.
+- Generacion de codigo sencillo y tareas de transformacion de texto.
+- Ejecucion on-device en la NPU del telefono, sin conexion a red.
+- Ventanas de contexto configurables por fichero (hasta 32.768 tokens en las variantes Qualcomm SM8750 y MediaTek MT6991).
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente multi-paso: no disponible.
+- Vision, audio o modo thinking: no disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales embebidos en apps Android: el modelo corre en la NPU del Dimensity 9400 con una ventana de 512 tokens, suficiente para diálogos de turnos cortos sin salir del dispositivo y sin conexión a red.
-- Autocompletado y reescritura de texto en teclados o editores móviles: la latencia de un grafo de generación de un token sobre caché de 512 permite sugerencias incrementales en local.
-- Clasificación y extracción de información en local: con prompts de hasta 128 tokens en el grafo de prompt, se pueden procesar notas, correos o mensajes para extraer entidades o resumir en una frase.
-- Prototipado de pipelines ExecuTorch: sirve como referencia funcional para validar el flujo de exportación MediaTek LLM y el runner antes de portar modelos mayores.
-- Demostraciones de privacidad por diseño: al ejecutarse íntegramente en el dispositivo, encaja en escenarios donde los datos no pueden enviarse a la nube (salud, finanzas personales).
-- Investigación sobre cuantización A16W8 en NPU: el par de ficheros y los `export-report-<window>.json` permiten reproducir y comparar la calidad frente al modelo fp32 original.
-- Integración en la app openweights: cliente Android de referencia para probar modelos ExecuTorch en hardware MediaTek real.
+- Asistentes de texto integrados en aplicaciones Android: el modelo puede ejecutarse en la NPU del Snapdragon 8 Elite o del Dimensity 9400 para ofrecer resumenes, reescritura y respuestas conversacionales sin enviar datos a la nube, gracias a los ficheros de 1,15-1,21 GB con ventanas de 2k a 32k.
+- Procesamiento de notas y correos en local: con una ventana de 8k o 16k tokens en el MT6991 o el SM8750, el modelo puede resumir hilos de correo o documentos de varias paginas manteniendo la privacidad del contenido.
+- Clasificacion y extraccion de entidades en el dispositivo: usar la variante de 512 tokens del MT6991 (0,38 + 0,69 GB) para tareas de etiquetado o extraccion sobre fragmentos cortos en tiempo real.
+- Autocompletado y sugerencias en teclados o editores moviles: la baja latencia esperada al ejecutar en NPU y el tamano reducido de los fragmentos MediaTek permiten generar sugerencias cortas de forma interactiva.
+- Traduccion o parafrasis offline: en escenarios sin conectividad, el modelo puede realizar transformaciones de texto en el propio telefono, siempre que el idioma este cubierto por Gemma 3 1B.
+- Prototipado de pipelines ExecuTorch: el repositorio sirve como referencia para desarrolladores que quieran validar la exportacion y ejecucion de modelos Gemma en NPU Qualcomm o MediaTek antes de integrarlos en una aplicacion.
+- Filtrado y moderacion local de contenido: con una ventana de 2k tokens, el modelo puede clasificar mensajes entrantes en el dispositivo antes de reenviarlos a un servicio remoto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta una comparación de perplejidad: 22,7 con una sola tabla de rotary embedding frente a 9,6 en fp32 del modelo original, y coincidencia exacta cuando el runner construye ambas tablas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU MediaTek NeuroPilot MT6991 (SoC Dimensity 9400); no hay runtime NPU en host, por lo que la validación en escritorio se limita a comprobar la estructura de los ficheros.
-- Presupuesto de memoria estimado por el autor: 5 GB (`fits_phone_budget` en cada `config.json`).
-- Tamaño en disco: 0,38 GB (chunk 1) + 0,69 GB (chunk 2) + tabla de embeddings fp32 + tokenizador; repo total de 2,3 GB.
-- Caché KV de 512 tokens asignada completa al cargar; la ventana debe caber en el presupuesto del dispositivo.
-- Despliegue mediante ExecuTorch 1.5.1 con el runner MediaTek (`examples/mediatek/executor_runner`) o la app openweights.
-- No compatible con vLLM, llama.cpp, Ollama ni TGI: el formato `.pte` es específico de ExecuTorch.
-- Latencia y throughput: no disponibles.
+- Hardware objetivo exclusivamente movil: NPU Qualcomm QNN (HTP) en SM8750 (Snapdragon 8 Elite), MediaTek NeuroPilot en MT6989 (Dimensity 9300) y MT6991 (Dimensity 9400).
+- No es un modelo para GPU de escritorio ni para servidores; los ficheros `.pte` requieren el runner especifico de cada plataforma, no un runtime ExecuTorch generico.
+- VRAM/RAM: el runtime reserva la cache KV completa al cargar, por lo que la ventana debe elegirse segun la memoria del dispositivo. El autor incluye un campo `fits_phone_budget` en cada `config.json` como estimacion frente a un presupuesto de 5 GB.
+- Tamanos de fichero: Qualcomm SM8750 entre 1,15 GB (2k) y 1,21 GB (32k); MediaTek MT6989 entre 0,18 + 0,33 GB (2k/4k); MediaTek MT6991 entre 0,38 + 0,69 GB (512 a 32k).
+- Despliegue: ExecuTorch con los runners QNN o NeuroPilot correspondientes. No compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor indica que los ficheros solo han sido verificados estructuralmente ("structure checked"), sin ejecucion en NPU real durante la validacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / destino | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| experimentalmachines/gemma-3-1b-it-ExecuTorch | 1B | 512 tokens (fijo) | `.pte` (ExecuTorch) | gemma | Hugging Face, repo de 2,3 GB |
-| google/gemma-3-1b-it | 1B | no disponible en la información | safetensors (formato original) | gemma | Hugging Face |
-| Otros modelos ExecuTorch de la familia Gemma 3 | no disponible | no disponible | `.pte` | gemma | no disponible |
+| experimentalmachines/gemma-3-1b-it-ExecuTorch | 1B | 512-32.768 (segun fichero) | ExecuTorch `.pte` para NPU movil | gemma | Hugging Face, 734 descargas |
+| google/gemma-3-1b-it | 1B | no disponible en esta ficha | safetensors (modelo original) | gemma | Hugging Face (modelo base) |
+| Gemma 3 1B en formato GGUF (comunidad) | 1B | segun cuantizacion | GGUF para llama.cpp/CPU | gemma | Multiples repos comunitarios |
+| Gemma 3 1B en MLX / Core ML (comunidad) | 1B | segun implementacion | Formatos Apple | gemma | Repos comunitarios |
 
-No se dispone de datos de benchmarks ni de otras exportaciones ExecuTorch comparables en la información proporcionada.
+La comparativa se limita al mismo modelo base en distintos formatos, ya que no se dispone de datos de rendimiento para comparar con alternativas de otros autores en el mismo nicho de NPU movil.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto fija de 512 tokens embebida en el fichero; no es configurable en tiempo de ejecución.
-- El runner MediaTek incluido en ExecuTorch 1.5.1 no construye las dos tablas de rotary embedding necesarias; sin un runner adaptado, la calidad cae drásticamente (perplejidad 22,7 frente a 9,6).
-- Solo se ha validado la estructura de los ficheros en host; no hay runtime NPU disponible fuera del dispositivo MediaTek, por lo que no se ha ejecutado un smoke test funcional completo.
-- Dependencia de hardware muy específica (MT6991 / Dimensity 9400) y del SDK MediaTek NeuroPilot Express 8.0.8-build20250925; los binarios se distribuyen bajo los términos de licencia de MediaTek para dicho SDK, sin incluir el SDK ni las librerías de runtime.
-- Licencia Gemma: uso comercial sujeto a los términos de Google; es una derivación cuantizada y requiere la atribución recogida en `NOTICE`.
-- Modelo de 1B parámetros: capacidad de razonamiento y conocimiento factual limitados; riesgo de alucinación en dominios especializados.
-- No se documentan sesgos específicos ni evaluación de seguridad en esta exportación.
-- Idiomas soportados no declarados en la model card.
-- Sin descargas ni interacciones registradas: no hay evidencia de uso en producción.
+- Solo funciona en el hardware objetivo indicado; no es portable a GPU de escritorio ni a otros SoC sin reexportacion.
+- Los ficheros solo han pasado una comprobacion estructural; no consta validacion funcional en NPU real en la informacion proporcionada.
+- La ventana de contexto es fija por fichero y el runtime reserva toda la cache KV al cargar, lo que puede provocar fallos de memoria si se elige una ventana demasiado grande para el dispositivo.
+- Al derivar de Gemma 3 1B, hereda las limitaciones de un modelo de 1.000 millones de parametros: menor calidad de razonamiento, mayor riesgo de alucinacion y menor cobertura idiomatica que modelos mayores.
+- Sesgos conocidos del modelo base: no documentados en la informacion disponible.
+- Licencia Gemma: el uso comercial esta sujeto a los Terminos de Uso de Gemma de Google, que imponen restricciones y obligaciones de atribucion; conviene revisarlos antes de integrar el modelo en un producto.
+- No se documentan capacidades de tool calling, agentes, vision ni audio; no deben asumirse.
+- El repositorio lo mantiene un tercero (`experimentalmachines`), no Google; la calidad y el mantenimiento de las exportaciones dependen de ese autor.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/experimentalmachines/gemma-3-1b-it-ExecuTorch
 - Modelo base: https://huggingface.co/google/gemma-3-1b-it
-- App openweights: https://github.com/alpharomercoma/openweights
-- Ejemplos MediaTek de ExecuTorch: https://github.com/pytorch/executorch/tree/main/examples/mediatek
-- Fichero chunk 1: https://huggingface.co/experimentalmachines/gemma-3-1b-it-ExecuTorch/blob/main/mtk/mt6991/gemma-3-1b-it-neuropilot-a16w8-512-chunk1of2.pte
-- Fichero chunk 2: https://huggingface.co/experimentalmachines/gemma-3-1b-it-ExecuTorch/blob/main/mtk/mt6991/gemma-3-1b-it-neuropilot-a16w8-512-chunk2of2.pte
-- Tabla de embeddings: https://huggingface.co/experimentalmachines/gemma-3-1b-it-ExecuTorch/blob/main/mtk/mt6991/gemma-3-1b-it-neuropilot-embedding-fp32.bin
-- Tokenizador: https://huggingface.co/experimentalmachines/gemma-3-1b-it-ExecuTorch/blob/main/tokenizer.json
-- Aviso de atribución: https://huggingface.co/experimentalmachines/gemma-3-1b-it-ExecuTorch/blob/main/NOTICE
+- ExecuTorch (documentacion oficial): https://pytorch.org/executorch/
+- Qualcomm AI Hub / QNN: https://aihub.qualcomm.com/
+- MediaTek NeuroPilot: https://www.mediatek.com/innovations/mediatek-neuropilot

@@ -2,87 +2,94 @@
 
 ## Resumen
 
-LFM3-1.7B-opencode-GGUF es la conversión a formato GGUF del adaptador LoRA `harness-hub/LFM3-1.7B-opencode`, un ajuste fino por refuerzo (RL) del modelo base LiquidAI/LFM3-1.7B entrenado dentro del agente de programación OpenCode. El adaptador está pensado para su uso con llama.cpp y mejora al modelo base en tareas de agente: según la model card, resuelve 15,3 puntos porcentuales más de tareas y realiza un 43 % menos de llamadas a herramientas en las tareas que ambos resuelven. Lo publica el usuario `harness-hub` bajo la licencia LFM1.0 del modelo original.
+LFM3-1.7B-opencode-GGUF es la version en formato GGUF de un adaptador LoRA sobre el modelo base LiquidAI/LFM3-1.7B, publicado por el usuario harness-hub. El adaptador se ha entrenado con aprendizaje por refuerzo dentro del agente de programacion OpenCode, con el objetivo de mejorar la capacidad del modelo para resolver tareas de codigo mediante el uso de herramientas (tool calling) en entornos de agente. El resultado declarado por el autor es una mejora de 15,3 puntos en tareas resueltas respecto al modelo base, con un 43 % menos de llamadas a herramientas en las tareas que ambos resuelven.
 
-El artefacto distribuido es únicamente el adaptador en precisión F16 (`LFM3-1.7B-harbor-opencode-lora-F16.gguf`), no un modelo completo: debe cargarse sobre un GGUF del modelo base LiquidAI/LFM3-1.7B, preferiblemente en Q8_0, para acercarse al comportamiento con el que se entrenó (BF16). El repo ocupa 0,1 GB y no registra descargas ni valoraciones en el momento de redactar esta ficha, lo que lo convierte en una publicación muy reciente y de nicho.
+El artefacto publicado no es un modelo completo, sino un adaptador LoRA en precision F16 que debe cargarse sobre un GGUF del modelo base LFM3-1.7B. El repositorio ocupa aproximadamente 0,1 GB. Aunque el nombre del repositorio sugiere un modelo de 1.7B, el dato real de safetensors del adaptador es de 32.937.472 parametros, coherente con un adaptador LoRA de rango bajo sobre un modelo de ese tamano.
 
-Su relevancia es acotada pero concreta: demuestra que un modelo pequeño de 1,7B parámetros puede especializarse mediante RL en un agente de código concreto (OpenCode) y desplegarse localmente con llama.cpp en hardware modesto, manteniendo una ventana de contexto de 65.536 tokens configurable en el servidor de ejemplo.
+La relevancia de esta ficha reside en que ejemplifica una tendencia practica: adaptar modelos pequenos (1,7B) mediante RL para tareas de agente y distribuirlos como LoRA en GGUF para su uso local con llama.cpp, lo que permite ejecutar un agente de codigo en hardware de consumo. La informacion disponible sobre arquitectura del modelo base, contexto nativo, idiomas y benchmarks es limitada; los datos que no constan se indican como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LiquidAI/LFM3-1.7B; el artefacto es un adaptador LoRA) |
-| Parámetros totales | 32.937.472 (dato del repo en safetensors; corresponde al adaptador, no al modelo completo) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 65.536 tokens (valor usado en el comando de ejemplo con `-c 65536`) |
-| Tipos de cuantización | adaptador en F16; base recomendada Q8_0 (compatible con cualquier GGUF del base en llama.cpp) |
+| Arquitectura | Adaptador LoRA sobre LFM3-1.7B (arquitectura del base no disponible en la informacion proporcionada) |
+| Parametros totales | 32.937.472 (adaptador LoRA, dato real de safetensors); base LFM3-1.7B segun nombre |
+| Parametros activos | no disponible |
+| Longitud de contexto | 65.536 tokens en el ejemplo de despliegue con llama.cpp (`-c 65536`); contexto nativo del base no disponible |
+| Tipos de cuantizacion | Adaptador en F16; base recomendado Q8_0 (otras cuantizaciones del base no verificadas para este adaptador) |
 | Idiomas soportados | no disponible |
-| Licencia | LFM1.0 (`license: other`, `license_name: lfm1.0`) |
-| Formato de pesos | GGUF (adaptador LoRA F16 para llama.cpp) |
+| Licencia | lfm1.0 (license_name: lfm1.0; license: other) |
+| Formato de pesos | GGUF (adaptador LoRA en F16, conversion desde PEFT con `convert_lora_to_gguf.py`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es LiquidAI/LFM3-1.7B, del que no se detalla arquitectura en la información disponible. Sobre él se aplica un adaptador LoRA entrenado con aprendizaje por refuerzo dentro del agente de programación OpenCode, según indica la model card. No se especifican el número de tokens de entrenamiento, la composición del dataset ni los detalles del algoritmo de RL empleado; esa información se remite a la card del adaptador original (`harness-hub/LFM3-1.7B-opencode`).
+El artefacto es un adaptador LoRA, no un modelo completo. Se entreno sobre los pesos BF16 de LiquidAI/LFM3-1.7B mediante aprendizaje por refuerzo dentro del agente de codigo OpenCode (version 1.19.5 en entrenamiento y evaluacion). La model card no detalla el rango del LoRA, los modulos objetivo ni la composicion del dataset de RL; esos datos no estan disponibles en la informacion proporcionada. La conversion a GGUF se realizo con `convert_lora_to_gguf.py` de llama.cpp, especificando el directorio de configuracion del modelo base y salida F16.
 
-La conversión a GGUF se realizó con `convert_lora_to_gguf.py` de llama.cpp a partir del adaptador PEFT, con `--outtype f16` y pasando el directorio de configuración del modelo base. El adaptador se entrenó sobre los pesos BF16, por lo que la card recomienda usar un base lo más cercano posible a esa precisión; Q8_0 se presenta como valor por defecto razonable. No se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal u otras).
+La innovacion tecnica destacable es el enfoque de entrenamiento: en lugar de ajuste supervisado clasico, se optimiza la politica del modelo dentro de un bucle de agente real, lo que segun el autor reduce el numero de llamadas a herramientas necesarias para completar tareas. El autor advierte que el adaptador se entreno sobre BF16 y que cuanto mas cerca este la base de esos pesos, mas fiel sera el comportamiento entrenado; por ello recomienda Q8_0 como cuantizacion por defecto.
 
 ## Capacidades
 
-- Generación de texto y razonamiento orientados a tareas de agente de programación.
-- Uso de herramientas (tool calling / function calling) dentro del bucle del agente OpenCode, con una reducción del 43 % en llamadas a herramientas en las tareas que el modelo base también resuelve.
-- Ejecución de tareas multi-paso sobre un repositorio o conjunto de archivos (por ejemplo, consultas sobre CSV y análisis de datos).
-- Integración con clientes compatibles con la API OpenAI mediante el servidor `llama serve` y el proveedor `@ai-sdk/openai-compatible`.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Capacidades de visión o audio: no disponibles.
-- Modo thinking explícito: no disponible.
+- Generacion de texto y resolucion de tareas de codigo dentro de un agente (OpenCode).
+- Uso de herramientas (tool calling) en bucle de agente multi-paso, con reduccion declarada del 43 % en llamadas a herramientas en tareas resueltas por ambos modelos.
+- Mejora declarada de 15,3 puntos en tareas resueltas respecto al modelo base en la evaluacion original.
+- Integracion con servidores compatibles con la API de OpenAI (`/v1`) mediante `llama serve`.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo de razonamiento explicito, vision o audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de código local en terminal: desplegando el adaptador con `llama serve` y apuntando OpenCode a `http://localhost:8080/v1`, se obtiene un agente de programación que funciona sin conexión a servicios en la nube, adecuado para entornos con requisitos de privacidad.
-- Análisis de datos ad hoc sobre ficheros: la card muestra el ejemplo de preguntar «Which region had the highest revenue growth in sales.csv?», un caso típico de agente que inspecciona un CSV y responde con llamadas a herramientas.
-- Automatización de tareas repetitivas de repositorio: al reducir un 43 % las llamadas a herramientas en tareas ya resueltas por el base, disminuye el coste y la latencia en bucles de agente sobre CI o scripts de mantenimiento.
-- Prototipado de agentes en hardware de consumo: al ser un adaptador sobre un modelo de 1,7B en GGUF, puede ejecutarse en equipos sin GPU de datacenter, lo que facilita experimentar con flujos de agente antes de escalar a modelos mayores.
-- Evaluación comparativa de técnicas de RL para agentes: sirve como referencia reproducible para medir cuánto mejora un modelo pequeño al entrenarse dentro de un agente concreto frente a su versión base.
-- Despliegue de un servidor compatible con OpenAI para herramientas internas: el alias `lfm3-harbor-opencode` y la API en `/v1` permiten conectarlo a clientes existentes que hablen el protocolo de OpenAI sin cambios de código.
+- Agente de codigo local: cargar el adaptador sobre LFM3-1.7B-Q8_0.gguf con `llama serve` y apuntar OpenCode al endpoint local; adecuado porque el adaptador se entreno especificamente en ese bucle de agente y reduce el numero de llamadas a herramientas.
+- Asistente de refactorizacion en el editor: el modelo puede encadenar lecturas de ficheros, ediciones y verificaciones mediante tool calling dentro de una sesion de 65.536 tokens de contexto, suficiente para repos pequenos o medianos.
+- Automatizacion de tareas de mantenimiento en CI: ejecutar el agente en un runner con llama.cpp para tareas acotadas (actualizar dependencias, corregir lint, generar parches) donde el coste de API externa no es viable.
+- Prototipado de agentes en estaciones de trabajo sin GPU dedicada: al ser un modelo de 1,7B en Q8_0, el binomio base mas adaptador es candidato a ejecucion en CPU o GPU de consumo, lo que facilita experimentar con politicas de agente antes de escalar a modelos mayores.
+- Evaluacion de adaptadores LoRA en produccion: sirve como caso de referencia para medir como afecta la cuantizacion del base al rendimiento de un adaptador entrenado en BF16, comparando Q8_0 frente a otras cuantizaciones.
+- Educacion y divulgacion: demostrar el flujo completo de entrenamiento con RL en un agente, conversion a GGUF y despliegue local con la API compatible de OpenAI, replicable con hardware modesto.
 
 ## Benchmarks y rendimiento
 
-La model card solo aporta dos cifras relativas, sin tabla de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.):
+La model card solo aporta dos cifras agregadas de la evaluacion original (vLLM, BF16), no una tabla de benchmarks estandar:
 
-| Métrica | Resultado |
+| Metrica | Resultado declarado |
 |---|---|
-| Tareas resueltas frente al modelo base | +15,3 puntos porcentuales |
-| Llamadas a herramientas en tareas resueltas por ambos | −43 % |
+| Tareas resueltas frente al base | +15,3 puntos |
+| Llamadas a herramientas en tareas resueltas por ambos | -43 % |
 
-Advertencia de la propia card: estas puntuaciones provienen de la evaluación del adaptador original con vLLM en BF16; el fichero GGUF no se ha reevaluado con llama.cpp, y una base cuantizada alejará aún más los resultados.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor indica explicitamente que el fichero GGUF no se ha reevaluado con llama.cpp y que una base cuantizada alterara los resultados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; al tratarse de un modelo base de 1,7B en GGUF, el adaptador añade una sobrecarga mínima (repo de 0,1 GB).
-- GPU recomendadas: no disponibles; el flujo documentado usa `llama serve` con llama.cpp, que permite ejecución en CPU.
-- GPU de consumo: previsiblemente viable en tarjetas de consumo por el tamaño del modelo base, aunque la información proporcionada no confirma modelos concretos (RTX 4090, etc.).
-- Opciones de despliegue: llama.cpp (`llama serve` con `--lora`), cliente OpenCode 1.19.5 y cualquier cliente compatible con la API OpenAI apuntando a `/v1`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el adaptador F16 ocupa aproximadamente 0,1 GB; el grueso corresponde al base LFM3-1.7B en Q8_0 (del orden de 2 GB de pesos, estimacion por tamano de parametros, no confirmada en la informacion proporcionada).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para base Q8_0 con contexto moderado; A100/H100 no son necesarias para este tamano.
+- GPU de consumo: si, cabe en RTX 3060, RTX 4060, RTX 4090 y similares; tambien es viable en CPU, aunque con menor throughput.
+- Despliegue: llama.cpp mediante `llama serve` con `--lora`, puerto 8080 y alias `lfm3-harbor-opencode`; cliente OpenCode 1.19.5 configurado como proveedor compatible con OpenAI. vLLM y TGI no se mencionan para esta variante GGUF.
+- Contexto en el ejemplo de despliegue: `-c 65536`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de modelos comparables en la misma categoría (adaptadores LoRA para agentes de código sobre modelos de ~1,7B).
+No se dispone de datos de rendimiento comparables en la informacion proporcionada para construir una comparativa fiable. La unica referencia cuantitativa es el propio modelo base:
+
+| Modelo | Parametros | Contexto | Rendimiento relativo | Licencia | Formato |
+|---|---|---|---|---|---|
+| LFM3-1.7B-opencode (este adaptador) | 1,7B (base) + LoRA | 65.536 en despliegue de ejemplo | +15,3 puntos en tareas resueltas frente al base; -43 % tool calls | lfm1.0 | GGUF (LoRA F16) |
+| LiquidAI/LFM3-1.7B (base) | 1,7B | no disponible | referencia | lfm1.0 | safetensors, GGUF |
+| Otros modelos de agente de codigo de ~1,7B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No reevaluado en GGUF: las métricas de la card proceden de vLLM en BF16; el rendimiento real con llama.cpp y una base cuantizada puede diferir.
-- Es un adaptador, no un modelo completo: requiere descargar por separado un GGUF del base LiquidAI/LFM3-1.7B y cargarlo con `--lora`.
-- Licencia LFM1.0: es necesario revisar sus términos antes de cualquier uso comercial, ya que la card la marca como `other`.
-- Idiomas soportados no documentados: no hay garantía de calidad multilingüe.
-- Sesgos y riesgo de alucinación: no documentados en la información disponible; como en cualquier modelo de 1,7B, la fiabilidad en tareas complejas es limitada y conviene validar las salidas.
-- Especialización estrecha: el entrenamiento se realizó dentro de OpenCode, por lo que su ventaja puede no transferirse a otros frameworks de agente.
-- Repo sin descargas ni valoraciones: no hay evidencia de uso en producción ni informes independientes.
+- No reevaluado en GGUF: las cifras de la model card provienen de vLLM en BF16; el fichero GGUF no se ha evaluado con llama.cpp y una base cuantizada desplazara los resultados.
+- Es un adaptador, no un modelo autonomo: requiere descargar y servir un GGUF del base LFM3-1.7B; sin el, no funciona.
+- Dependencia de la cuantizacion del base: el autor recomienda Q8_0 por ser la mas cercana a los pesos BF16 de entrenamiento; otras cuantizaciones pueden degradar el comportamiento aprendido.
+- Licencia lfm1.0: es una licencia propia de LiquidAI con condiciones de uso comercial que deben revisarse antes de produccion; el campo `license: other` en los metadatos exige consultar el texto completo.
+- Idiomas soportados no documentados: no hay garantia de calidad multilingue mas alla de lo que ofrezca el base.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; como modelo pequeno de 1,7B, la fiabilidad en tareas largas o ambiguas es limitada.
+- Entrenado para un agente concreto (OpenCode 1.19.5): el comportamiento puede no transferirse a otros frameworks de agente sin reevaluacion.
+- Sin datos de benchmarks estandar ni de latencia/throughput: no es posible estimar coste operativo a partir de la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face (este repo): https://huggingface.co/harness-hub/LFM3-1.7B-opencode-GGUF
-- Adaptador original: https://huggingface.co/harness-hub/LFM3-1.7B-opencode
+- Repositorio Hugging Face: https://huggingface.co/harness-hub/LFM3-1.7B-opencode-GGUF
+- Adaptador original (PEFT): https://huggingface.co/harness-hub/LFM3-1.7B-opencode
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
 - GGUF del modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF
 - Licencia LFM1.0: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE

@@ -2,52 +2,50 @@
 
 ## Resumen
 
-CherryPit-1.3-2B-GGUF es la distribucion en formato GGUF del modelo CherryPit-1.3-2B, un modelo de lenguaje pequeno (SLM) de aproximadamente 2.516 millones de parametros desarrollado por DRUPEs y cuantizado por mradermacher. Se trata de un merge orientado a tareas de codigo, desarrollo web, matematicas, razonamiento y tool calling, con un enfoque explicito hacia el despliegue on-device. Su licencia Apache 2.0 facilita la integracion en productos comerciales sin restricciones adicionales.
+CherryPit-1.3-2B-GGUF es la version cuantizada en formato GGUF del modelo CherryPit-1.3-2B, un modelo de lenguaje de pequeno tamano (2.516.756.480 parametros, aproximadamente 2,5 mil millones) desarrollado por DRUPEs y publicado originalmente como DRUPEs/CherryPit-1.2-2B. Esta version concreta la ha generado mradermacher, un conocido creador de cuantizaciones GGUF para la comunidad, y esta pensada para inferencia en dispositivos locales y entornos con recursos limitados ("on-device").
 
-El modelo parte de una base MiniCPM (segun la etiqueta `minicpm` de la model card) y se distribuye exclusivamente en ingles. Al ser un merge, combina pesos de distintos modelos para reforzar capacidades concretas en un tamano reducido, lo que lo hace interesante para entornos con recursos limitados donde no es viable ejecutar un modelo de 7B o superior.
+El modelo se presenta como un merge (fusion de pesos) orientado a tareas de codigo, desarrollo web, matematicas, razonamiento y tool calling. La etiqueta "minicpm" en sus tags sugiere que la arquitectura subyacente deriva de la familia MiniCPM, aunque la model card no detalla explicitamente la arquitectura base. Su licencia Apache 2.0 lo hace atractivo para uso comercial sin restricciones adicionales.
 
-La relevancia de esta ficha radica en que el repositorio ofrece 11 cuantizaciones estaticas que van desde 1,1 GB (Q2_K) hasta 5,1 GB (f16), lo que permite desplegar el modelo en hardware muy modesto, incluidas CPU y GPUs de consumo con poca VRAM. No obstante, la informacion publicada sobre arquitectura detallada, contexto, datos de entrenamiento y benchmarks es muy limitada.
+La relevancia de esta ficha radica en que ofrece un modelo compacto, cuantizado en multiples niveles (desde Q2_K de 1,1 GB hasta f16 de 5,1 GB), lo que permite desplegarlo en hardware de consumo. Sin embargo, la informacion publica disponible es muy limitada: no hay datos de contexto, benchmarks ni detalles de entrenamiento en la model card proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de MiniCPM, segun etiqueta de la model card); detalles no disponibles |
-| Parametros totales | 2.516.756.480 (~2,52 mil millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | Ingles (segun la model card) |
+| Arquitectura | no disponible (los tags sugieren base MiniCPM, sin confirmar) |
+| Parametros totales | 2.516.756.480 (~2,5 B) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
+| Idiomas soportados | ingles (segun el campo `language` de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base original probablemente en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna en la documentacion proporcionada. La etiqueta `minicpm` de la model card sugiere que el modelo base deriva de la familia MiniCPM, que emplea transformers densos de pequeno tamano con atencion estandar. Al tratarse de un merge (etiqueta `merge`), los pesos se obtienen combinando dos o mas modelos, presumiblemente para potenciar capacidades de codigo, matematicas, razonamiento y tool calling en un unico checkpoint de 2,5B.
+No se dispone de informacion detallada sobre la arquitectura interna en la model card proporcionada. El modelo base DRUPEs/CherryPit-1.2-2B es un merge de pesos, segun el tag "merge", y los tags incluyen "minicpm", lo que apunta a que la arquitectura subyacente podria derivar de la familia MiniCPM, pero no hay confirmacion explicita. El numero de parametros (2,5 B) encaja con un transformer decoder-only de pequeno tamano.
 
-No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. Esta ausencia de informacion es una limitacion importante para evaluar el modelo con rigor.
+Tampoco se detallan los datos de entrenamiento: no hay informacion sobre numero de tokens, composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o fine-tuning supervisado. La model card de esta version GGUF es meramente una ficha de cuantizacion generada por mradermacher, que remite al modelo original para detalles. Las cuantizaciones son "static quants" (sin imatrix ni weighted quants), segun indica el propio autor.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Generacion y asistencia en codigo, con enfasis en desarrollo web.
-- Razonamiento matematico basico a moderado.
-- Razonamiento multi-paso (etiqueta `reasoning`).
-- Tool calling / function calling, segun las etiquetas del repositorio.
-- Despliegue on-device gracias a su tamano reducido y a las cuantizaciones disponibles.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Capacidades multilingues: limitadas al ingles segun la model card; no se documentan otros idiomas.
-- No se documentan capacidades de vision, audio ni modo thinking explicito.
+- Generacion de texto conversacional (tag "conversational").
+- Generacion de codigo y asistencia en desarrollo web (tags "code", "coding", "web-development").
+- Razonamiento matematico (tags "math", "reasoning").
+- Tool calling / function calling (tag "tool-calling").
+- Orientado a inferencia en dispositivo ("on-device") y modelos de lenguaje pequenos ("small-language-model").
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido (thinking mode) en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de codigo en local para desarrolladores: el modelo puede autocompletar y explicar fragmentos de codigo en un portatil sin GPU dedicada, usando la cuantizacion Q4_K_M (1,7 GB) con llama.cpp u Ollama.
-- Generacion de snippets de desarrollo web: util para prototipar componentes HTML/CSS/JavaScript en entornos de edicion integrados con recursos limitados, gracias a su enfoque declarado en web-development.
-- Automatizacion de tool calling en agentes ligeros: al soportar function calling, puede integrarse en pipelines que consulten APIs o ejecuten acciones estructuradas en entornos de borde (edge).
-- Tutoria de matematicas basicas: resuelve problemas aritmeticos y algebraicos sencillos en aplicaciones educativas desplegadas en dispositivos de bajo coste.
-- Clasificacion y resumen de texto en ingles: adecuado para tareas de procesamiento por lotes en CPU donde el throughput prima sobre la calidad maxima.
-- Chatbot de soporte interno en ingles: puede gestionar conversaciones multi-turno simples en herramientas corporativas on-premise, con la ventaja de que los datos no salen del dispositivo.
-- Experimentacion e investigacion en SLMs: sirve como baseline ligero para estudiar merges y cuantizaciones en entornos academicos con hardware modesto.
+- Asistente de codigo en local: el modelo puede autocompletar y generar fragmentos de codigo en un IDE o editor, ejecutandose en una GPU de consumo gracias a sus cuantizaciones de 1,6-2,2 GB (Q4_K_S a Q6_K).
+- Desarrollo web asistido: generacion de HTML, CSS y JavaScript para prototipado rapido, aprovechando la orientacion del modelo a "web-development".
+- Tool calling en agentes ligeros: su soporte de function calling permite integrarlo en pipelines de automatizacion donde el modelo decide que herramienta invocar, con bajo coste de inferencia.
+- Razonamiento matematico basico: resolucion de problemas aritmeticos y algebraicos sencillos en entornos educativos o de calculo asistido, siempre con verificacion humana.
+- Chatbot de atencion al cliente en edge: despliegue en dispositivos con recursos limitados (Raspberry Pi, mini-PC, moviles de gama alta) para conversaciones multi-turno en ingles.
+- Prototipado rapido de aplicaciones LLM: al ser un modelo de 2,5 B con licencia Apache 2.0, sirve para validar pipelines de RAG o agentes antes de escalar a modelos mayores.
+- Inferencia offline y privacidad: al ejecutarse localmente con llama.cpp u Ollama, permite procesar datos sensibles sin enviarlos a la nube.
 
 ## Benchmarks y rendimiento
 
@@ -55,39 +53,45 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (incluyendo overhead de contexto): aproximadamente 1,5-2,5 GB con Q4_K_M, 2,5-3,5 GB con Q6_K y 3,5-5 GB con Q8_0.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones intermedias; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo esta sobredimensionado para estas ultimas.
-- Cabe en GPU de consumo: si, en practicamente todas las GPUs modernas con 4 GB o mas; tambien puede ejecutarse en CPU pura con cuantizaciones Q4 o inferiores.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, transformers con vLLM o TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - Q2_K: ~1,1 GB
+  - Q4_K_M: ~1,7 GB
+  - Q6_K: ~2,2 GB
+  - Q8_0: ~2,8 GB
+  - f16: ~5,1 GB
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones bajas; RTX 3060/4060 o superiores para Q8_0 con contexto amplio; A100/H100 no son necesarias para este tamano.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas (GTX 1060 6 GB, RTX 3050, RTX 4060, etc.) e incluso en CPU con llama.cpp para cuantizaciones Q4 y menores.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. El tag "endpoints_compatible" sugiere compatibilidad con endpoints tipo OpenAI.
+- Latencia y throughput: no disponibles en la informacion proporcionada, aunque por el tamano se espera alta velocidad en hardware de consumo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| CherryPit-1.3-2B | ~2,52B | No disponible | Apache 2.0 | GGUF, safetensors | Merge orientado a codigo, matematicas y tool calling; solo ingles |
-| Qwen2.5-1.5B-Instruct | ~1,54B | 32.768 tokens | Apache 2.0 | GGUF, safetensors | Multilingue, muy extendido, buen soporte de tool calling |
-| SmolLM2-1.7B-Instruct | ~1,71B | 8.192 tokens | Apache 2.0 | GGUF, safetensors | Enfocado en eficiencia on-device, multilingue |
-| MiniCPM-2B | ~2,7B | 4.096 tokens | Apache 2.0 (con condiciones) | GGUF, safetensors | Base probable del modelo; buen rendimiento en chino e ingles |
+| CherryPit-1.3-2B-GGUF | ~2,5 B | no disponible | Apache 2.0 | GGUF | Merge orientado a codigo y tool calling |
+| Qwen2.5-Coder-1.5B | 1,5 B | 32 K (tipico) | Apache 2.0 | safetensors, GGUF | Especializado en codigo, benchmarks publicos |
+| SmolLM2-1.7B | 1,7 B | 8 K | Apache 2.0 | safetensors, GGUF | Modelo pequeno generalista de Hugging Face |
+| MiniCPM-2B | ~2,4 B | 4 K (tipico) | Apache 2.0 | safetensors, GGUF | Base probable de este merge |
 
-La comparativa se basa en caracteristicas publicas de modelos de la misma categoria; no se dispone de datos de rendimiento comparativo para CherryPit-1.3-2B.
+Nota: los datos de contexto y rendimiento de los modelos comparables son orientativos y no se han verificado contra la informacion proporcionada en esta ficha; se incluyen solo como referencia de categoria.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles de forma declarada; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea deficiente.
-- No se publican datos de benchmarks, por lo que la calidad real del modelo frente a alternativas establecidas es desconocida.
-- Al ser un merge, puede heredar sesgos y comportamientos erraticos de los modelos combinados; no se documenta ninguna evaluacion de sesgo.
-- Riesgo de alucinacion inherente a los SLM, especialmente en razonamiento complejo y matematicas avanzadas.
-- La longitud de contexto no esta documentada, lo que dificulta planificar su uso en tareas que requieran ventanas largas.
-- No se dispone de informacion sobre el dataset de entrenamiento, lo que impide evaluar riesgos de contaminacion o de memorizacion de datos.
-- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero se recomienda verificar la licencia del modelo base (DRUPEs/CherryPit-1.3-2B) y de los modelos fusionados.
-- El repositorio tiene muy poca traccion (371 descargas y 0 likes en el momento de la consulta), lo que reduce la probabilidad de encontrar soporte comunitario o correcciones.
+- Informacion publica muy escasa: no hay model card detallada del modelo original en la informacion proporcionada, lo que dificulta evaluar su calidad real.
+- Solo ingles: el campo `language` de la model card indica unicamente ingles; el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion: al ser un modelo de 2,5 B, la tasa de alucinacion en tareas de razonamiento complejo o conocimiento factual sera previsiblemente alta.
+- Cuantizaciones estaticas: el autor indica que no hay weighted/imatrix quants, por lo que las cuantizaciones de baja calidad (Q2_K, Q3_K_S) pueden degradar notablemente el rendimiento.
+- Es un merge: los merges de pesos pueden heredar sesgos y comportamientos erraticos de los modelos originales sin un fine-tuning posterior que los corrija.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar que el modelo base original (DRUPEs/CherryPit-1.2-2B) mantiene la misma licencia y no impone restricciones adicionales.
+- Sin benchmarks: no se puede comparar objetivamente su rendimiento con alternativas; se recomienda evaluacion propia antes de produccion.
+- Contexto desconocido: no se ha publicado la longitud de contexto, lo que limita el diseno de aplicaciones con ventanas largas.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/CherryPit-1.3-2B-GGUF
-- Modelo base: https://huggingface.co/DRUPEs/CherryPit-1.3-2B
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#CherryPit-1.3-2B-GGUF
+- Modelo GGUF: https://huggingface.co/mradermacher/CherryPit-1.3-2B-GGUF
+- Modelo base: https://huggingface.co/DRUPEs/CherryPit-1.2-2B
+- Pagina de descargas del autor: https://hf.tst.eu/model#CherryPit-1.3-2B-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

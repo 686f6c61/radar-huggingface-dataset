@@ -1,105 +1,105 @@
 # fotiecodes/Turaco-gem-mt-en-wes
 
 ## Resumen
-Turaco-gem-mt-en-wes es un checkpoint de traducción automática desarrollado por el usuario fotiecodes dentro de la familia Turaco. Se construye sobre google/translategemma-4b-it (revisión 10042cb0e6e7fdce748996a71dc3dc432a4e0c89) y lo adapta a una única dirección de traducción: inglés (en) hacia pidgin de Camerún (wes). El ajuste se realizó con QLoRA de 4 bits y supervisión completa sobre un corpus reducido de 1.024 ejemplos de entrenamiento.
 
-El modelo publica 4.300.079.472 parámetros en safetensors (8,6 GB de repositorio) y hereda la naturaleza multimodal de TranslateGemma, con pipeline image-text-to-text, aunque las capas de visión se congelaron durante el ajuste y no se evaluaron para pidgin de Camerún. La ventana de contexto configurada es de 768 tokens y la secuencia máxima usada en entrenamiento fue de 512 tokens.
+Turaco-gem-mt-en-wes es un modelo especializado en traduccion automatica de ingles (`en`) a pidgin camerunes (`wes`), desarrollado por Turaco Research sobre el modelo multimodal google/translategemma-4b-it. Forma parte de la familia Turaco, una iniciativa centrada en modelos de traduccion para lenguas africanas de bajos recursos. El ajuste se realizo mediante LoRA supervisado en BF16 sobre un corpus paralelo limpio de aproximadamente 25.000 pares de frases, y anade el codigo de idioma `wes` a la plantilla de chat nativa de TranslateGemma.
 
-Su interés es acotado pero claro: el pidgin de Camerún es un idioma de bajos recursos con poca cobertura en sistemas de traducción comercial, y este checkpoint documenta de forma transparente un proceso reproducible en una única Tesla T4. El propio autor advierte de que las métricas internas (chrF++ 23,11; SacreBLEU 4,86) proceden de un conjunto de prueba del mismo corpus y no deben presentarse como resultados de referencia externos.
+El modelo conserva la arquitectura multimodal del base (componentes de vision congelados, unos 4.300 millones de parametros en los pesos publicados) pero esta configurado con una ventana de contexto de solo 768 tokens y un maximo de 512 tokens durante el entrenamiento, lo que lo orienta a traduccion de segmentos cortos mas que a documentos largos. Segun la evaluacion interna del autor, es el mejor modelo de la familia Turaco hasta la fecha, aunque los propios autores advierten que las metricas provienen de un diagnostico de mismo corpus y no de un benchmark externo.
 
-## Especificaciones técnicas
+Su relevancia actual radica en cubrir un par de lenguas practicamente ausente en los sistemas comerciales, con un checkpoint abierto bajo terminos Gemma. No obstante, su alcance es acotado: direccion unica, corpus estrecho y ausencia de evaluacion externa verificable.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (pipeline image-text-to-text) heredada de google/translategemma-4b-it; el autor no detalla número de capas, cabezas de atención ni configuración interna |
-| Parámetros totales | 4.300.079.472 (unos 4,3 mil millones) |
-| Parámetros activos | No aplica: no es un modelo de mezcla de expertos (MoE) |
-| Longitud de contexto | 768 tokens configurados; secuencia máxima de entrenamiento: 512 tokens |
-| Tipos de cuantización | Pesos publicados en safetensors a precisión completa (bf16/fp16, 8,6 GB). El autor recomienda carga en 4 bits con Unsloth en GPUs solo compatibles con float16, como la Tesla T4. No se publican versiones GGUF, AWQ ni GPTQ |
-| Idiomas soportados | Inglés (en) y pidgin de Camerún (wes); únicamente dirección en → wes |
-| Licencia | Gemma (Gemma Terms of Use y Gemma Prohibited Use Policy) |
-| Formato de pesos | safetensors, librería transformers |
-| Método de ajuste | QLoRA de 4 bits supervisado; rango LoRA 32, alpha 32 |
-| Modelo base | google/translategemma-4b-it (revisión 10042cb0e6e7fdce748996a71dc3dc432a4e0c89) |
-| Dataset de entrenamiento | fotiecodes/Turaco-NLLB-mt-en-wes-cleaned-dataset (revisión b95e28f77b36200d7be67a49513457d9c1f1696e) |
-| Tamaño del repositorio | 8,6 GB |
-| Hardware de entrenamiento | 1 GPU Tesla T4 (14,6 GB) |
+| Arquitectura | Transformer multimodal (base TranslateGemma 4B, familia Gemma 3); ajuste LoRA sobre el modelo completo |
+| Parametros totales | 4.300.079.472 (pesos safetensors); clase base de aproximadamente 5B incluyendo componentes de vision |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 768 tokens configurados; secuencia maxima de entrenamiento de 512 tokens |
+| Tipos de cuantizacion | BF16 en el checkpoint principal; GGUF disponible en el repo; carga 4-bit via Unsloth recomendada para GPUs solo float16 (T4) |
+| Idiomas soportados | Ingles (`en`) y pidgin camerunes (`wes`); direccion unica en → wes |
+| Licencia | Gemma Terms of Use (uso comercial permitido sujeto a dichos terminos); no es Apache ni MIT |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
-La arquitectura es la del modelo base TranslateGemma 4B, un transformer multimodal orientado a traducción que acepta entradas de texto e imagen (pipeline image-text-to-text en Hugging Face). El autor no aporta detalles sobre el número de capas, el mecanismo de atención ni la configuración del codificador de visión; lo que sí documenta es que las capas de visión permanecieron congeladas y no se evaluaron para pidgin de Camerún, por lo que el comportamiento multimodal del checkpoint no está validado.
 
-El ajuste fino consistió en un QLoRA de 4 bits con rango y alpha de 32 sobre 1.024 ejemplos de entrenamiento (más 128 de validación y 128 de prueba). La configuración fue: 1 época, tasa de aprendizaje 0,0001, micro-lote de 2, acumulación de gradiente de 16 (lote efectivo de 32), optimizador AdamW de 8 bits, planificador coseno, pérdida calculada solo sobre la respuesta y semilla determinista 42. La innovación relevante no está en la arquitectura sino en la integración del idioma: se parcheó `chat_template.jinja` para añadir la entrada `wes: Cameroon Pidgin` al mapeo de códigos de idioma de TranslateGemma, que originalmente no contemplaba el pidgin de Camerún. El dataset utilizado ya estaba limpiado previamente y el autor no volvió a ejecutar el pipeline de limpieza.
+El modelo parte de google/translategemma-4b-it (revision `10042cb0e6e7fdce748996a71dc3dc432a4e0c89`), un transformer multimodal de la familia Gemma 3 orientado a traduccion, con torre de vision y capacidades image-text-to-text. El ajuste se realizo con LoRA supervisado en BF16 con rango 32 y alpha 32, sobre hardware NVIDIA A100-SXM4 de 40 GB. Las capas de vision se congelaron y no se evaluaron para pidgin camerunes.
+
+Los datos provienen del dataset ya limpio `turaco-research/Turaco-NLLB-mt-en-wes-cleaned-dataset` (revision `b95e28f77b36200d7be67a49513457d9c1f1696e`), con 25.158 filas de entrenamiento, 1.335 de validacion y 1.354 de test. La configuracion incluye 2 epocas, learning rate 1e-4, micro-batch de 8 con acumulacion de gradiente de 4 (batch efectivo 32), optimizador adamw_torch_fused, scheduler coseno, perdida solo sobre la respuesta (response-only loss) y semilla determinista 42. La innovacion tecnica principal es la extension de la plantilla de chat de TranslateGemma: se anade `wes: Cameroon Pidgin` al mapeo de codigos de idioma y se preserva el prompt de traduccion de Google; el `chat_template.jinja` parcheado se incluye en el repositorio.
 
 ## Capacidades
-- Traducción de texto de inglés a pidgin de Camerún en una única dirección (en → wes), con plantilla de chat específica que mapea el código `wes`.
-- Generación de borradores de traducción revisables, con pérdida entrenada únicamente sobre la respuesta del traductor.
-- Integración nativa con transformers mediante `AutoModelForImageTextToText` y `AutoTokenizer`.
-- Compatibilidad declarada con text-generation-inference y endpoints compatibles (según las etiquetas del repositorio).
-- Investigación en traducción automática de bajos recursos: el checkpoint sirve como punto de partida reproducible con un presupuesto de hardware mínimo.
-- No hay evidencia de soporte de tool calling, function calling, uso agéntico, razonamiento multi-paso ni modo de pensamiento; el modelo es un traductor de un solo par de idiomas.
-- Capacidades multilingües: limitadas a inglés y pidgin de Camerún. El resto de idiomas de TranslateGemma no se han reentrenado ni evaluado en este checkpoint.
-- Capacidades de visión: presentes en la arquitectura heredada, pero congeladas y no evaluadas para pidgin de Camerún; no deben asumirse como funcionales.
-- Comportamiento conversacional declarado en las etiquetas del repositorio, si bien el caso de uso documentado es la traducción.
+
+- Traduccion de texto de ingles a pidgin camerunes en un unico sentido, con preservacion declarada de significado y tono.
+- Generacion de texto conversacional en formato chat mediante la plantilla de TranslateGemma.
+- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo esta especializado en traduccion.
+- Capacidades multilingues limitadas al par en → wes; no se documenta cobertura de otros idiomas.
+- Capacidades de vision: la arquitectura base las soporta, pero la traduccion de imagenes a pidgin camerunes no fue entrenada ni evaluada.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Pre-traducción asistida por revisores humanos: generar un primer borrador en pidgin de Camerún a partir de textos en inglés para que un traductor nativo lo corrija. Adecuado porque el autor lo define explícitamente como uso previsto y la métrica de copia del original es baja (1,56 %).
-- Localización de productos digitales: adaptar interfaces, correos y avisos de producto al pidgin de Camerún con revisión posterior, aprovechando que el modelo respeta la plantilla de chat de TranslateGemma y puede integrarse en pipelines existentes de traducción.
-- Investigación en traducción automática de bajos recursos: usar el checkpoint como referencia reproducible (1.024 ejemplos de entrenamiento, QLoRA 4 bits, una sola T4) para estudiar el efecto del ajuste fino en idiomas sin recursos, comparando con el modelo base.
-- Aumento de corpus: emplear el modelo para traducir texto en inglés y generar candidatos en pidgin que, tras revisión humana, amplíen corpus paralelos para entrenar sistemas posteriores.
-- Subtitulado y material educativo: traducir guiones o materiales formativos en inglés a pidgin de Camerún como paso previo a la revisión lingüística, dado el bajo coste de despliegue en una GPU de consumo.
-- Prototipado de asistentes conversacionales regionales: integrar el modelo como capa de traducción en un asistente que atienda a usuarios en inglés y responda en pidgin, siempre con validación humana.
-- Estudios de variación dialectal y normalización ortográfica: el pidgin de Camerún presenta variación regional y de grafía, y las salidas del modelo pueden usarse como material de análisis para investigar esa variabilidad.
-- Evaluación de sesgos y errores en MT de bajos recursos: la documentación del autor incluye métricas de copia del original, salidas vacías y ratio de longitud, lo que facilita reproducir análisis de errores.
+
+- Borradores de traduccion revisados en → wes: el modelo genera una primera version que un hablante nativo revisa, adecuado por su entrenamiento especifico en el par y su bajo coste frente a traductores comerciales.
+- Localizacion de interfaces y contenidos de producto para el mercado camerunes: traduccion de cadenas cortas de UI, avisos y textos de marketing dentro del limite de contexto de 768 tokens.
+- Investigacion en traduccion automatica de bajos recursos: el checkpoint y el dataset limpio permiten reproducir experimentos y servir de linea base para otros pares de lenguas africanas.
+- Prototipado de sistemas de traduccion en produccion: el formato GGUF y la compatibilidad con text-generation-inference y endpoints facilitan despliegues rapidos para validar viabilidad antes de invertir en modelos mayores.
+- Subtitulado y transcripcion de contenido audiovisual: traduccion de segmentos cortos de subtitulos ingleses a pidgin camerunes, donde la longitud de cada unidad encaja con la ventana del modelo.
+- Atencion al cliente en contextos informales: traduccion de respuestas de soporte del ingles al pidgin para usuarios cameruneses, siempre con revision humana por tratarse de un dominio sensible.
+- Enriquecimiento de corpus y anotacion asistida: generacion de traducciones candidatas para ampliar datasets paralelos, con filtrado posterior mediante metricas como chrF++ o TER.
 
 ## Benchmarks y rendimiento
-El autor solo publica una evaluación interna sobre el conjunto de prueba del mismo corpus (128 ejemplos), que describe explícitamente como diagnóstico y no como benchmark de publicación:
 
-| Ejemplos | chrF++ | SacreBLEU | TER | Copia del original | Salida vacía | Ratio de longitud |
-|---:|---:|---:|---:|---:|---:|---:|
-| 128 | 23,11 | 4,86 | 182,14 | 1,56 % | 0,78 % | 2,325 |
+Evaluacion interna del autor sobre 1.354 ejemplos de test del mismo corpus (diagnostico de mismo origen, no benchmark externo):
 
-No se han publicado resultados de benchmarks externos (MMLU, HumanEval, GSM8K, Flores-200 u otros) en la información disponible. El propio autor indica que TuracoBench v1 y las evaluaciones revisadas por hablantes nativos están pendientes y pide que no se describa el checkpoint como estado del arte hasta que existan.
+| Metrica | Valor |
+|---|---|
+| chrF++ | 43,09 |
+| SacreBLEU | 25,54 |
+| TER | 71,18 |
+| Copia de la fuente | 0,00 % |
+| Salida vacia | 2,66 % |
+| Ratio de longitud | 0,977 |
+
+Los resultados de TuracoBench v1 y la revision por hablantes nativos estan pendientes. Los autores no describen el checkpoint como estado del arte hasta disponer de esas evaluaciones.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: en bf16/fp16 los pesos ocupan aproximadamente 8,6 GB, por lo que conviene contar con 10-12 GB de VRAM incluyendo activaciones y caché KV para 768 tokens de contexto. En cuantización de 4 bits los pesos bajan a unos 2,5-3 GB y el modelo puede operar en GPUs de 6-8 GB. En 8 bits serían unos 4,5 GB. Estas cifras son estimaciones derivadas del recuento de parámetros, no medidas publicadas por el autor.
-- GPU recomendadas: Tesla T4 (16 GB), usada por el autor para el ajuste; RTX 3060 de 12 GB, RTX 4070, RTX 4080 y RTX 4090 para inferencia local; A100 o H100 si se necesita lote grande y baja latencia.
-- Cabe en GPU de consumo: sí. Con cuantización de 4 bits es viable en GPUs de 8 GB o más; en bf16 requiere al menos 12 GB para no depender de offload a CPU.
-- Opciones de despliegue: transformers con `AutoModelForImageTextToText` (vía documentada por el autor), text-generation-inference y endpoints compatibles (etiquetas del repositorio). El autor recomienda carga en 4 bits con Unsloth en GPUs solo-fp16 como la T4.
-- llama.cpp u Ollama: no hay pesos GGUF publicados en el repositorio ni conversión documentada por el autor, por lo que no se puede confirmar su funcionamiento con estas herramientas sin conversión propia.
-- Latencia y throughput: no disponible. El único dato de hardware publicado es la Tesla T4 de 14,6 GB empleada en el ajuste fino.
+
+- VRAM estimada en BF16: aproximadamente 9-10 GB para los 4.300 millones de parametros, mas overhead de activaciones y cache KV.
+- VRAM estimada en 4-bit: aproximadamente 3-4 GB, viable en GPUs de consumo.
+- GPUs recomendadas: A100 40 GB para entrenamiento o inferencia de referencia; H100 para alto throughput; RTX 4090 y RTX 3090 para inferencia en BF16 o 4-bit.
+- GPUs de consumo: cabe en tarjetas con 8 GB o mas en cuantizacion 4-bit; en T4 y otras GPUs solo float16 se recomienda la carga 4-bit de Unsloth.
+- Opciones de despliegue: transformers (AutoModelForImageTextToText), llama.cpp y Ollama mediante los pesos GGUF, text-generation-inference (tag `text-generation-inference` y `endpoints_compatible` en Hugging Face).
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cobertura en → wes | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|---|
-| Turaco-gem-mt-en-wes | 4.300.079.472 | 768 tokens configurados | Sí, dirección única en → wes | Gemma Terms of Use | Hugging Face, transformers, TGI y endpoints compatibles | Ajuste QLoRA 4 bits sobre 1.024 ejemplos; métricas internas chrF++ 23,11 y SacreBLEU 4,86 |
-| google/translategemma-4b-it | Unos 4B (aproximadamente 5B incluyendo componentes de visión, según el autor) | no disponible | No: `wes` no estaba en el mapeo original de la plantilla de chat | Gemma Terms of Use | Hugging Face | Modelo base del que deriva este checkpoint |
-| Alternativas de MT de bajos recursos (por ejemplo NLLB-200 o MADLAD-400) | no disponible | no disponible | no disponible | no disponible | no disponible | La búsqueda web realizada no devolvió documentación técnica utilizable sobre estos modelos, por lo que no se incluyen cifras que pudieran ser especulativas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| Turaco-gem-mt-en-wes | 4,3B | 768 tokens | en → wes | Gemma Terms | Ajuste LoRA especifico; chrF++ 43,09 interno |
+| google/translategemma-4b-it | ~5B (con vision) | No disponible | Multilingue amplio | Gemma Terms | Modelo base sin ajuste para wes; referencia de partida |
+| NLLB-200 (variantes) | 600M-54B | 512 tokens | 200 idiomas, incluido wes | CC-BY-NC (segun variante) | Traduccion multilingue generica; el dataset Turaco deriva de NLLB |
+| Modelos MT comerciales (p. ej. Google Translate) | No disponible | No disponible | Amplio | Propietaria | Cobertura de wes limitada o inexistente; sin pesos abiertos |
 
-No se dispone de comparativas de rendimiento con otros sistemas en → wes en la información proporcionada. Cualquier comparación cuantitativa con alternativas requeriría ejecutar una evaluación común sobre el mismo conjunto de prueba revisado por hablantes nativos, algo que el autor señala como pendiente.
+La comparacion con modelos de proposito general no es directa: Turaco esta especializado en un unico par de lenguas y no compite en tareas generales de razonamiento o codigo.
 
 ## Limitaciones y advertencias
-- Corpus de entrenamiento estrecho, ruidoso y sesgado a un dominio concreto; los resultados no se generalizan sin validación.
-- El pidgin de Camerún tiene variación regional, dialectal y ortográfica legítima; el modelo puede favorecer una variante concreta presente en los datos.
-- Riesgo de alucinación documentado por el autor: el modelo puede copiar el inglés, omitir contenido, añadir contenido no respaldado por el original o abusar de expresiones frecuentes en el dominio de entrenamiento.
-- La métrica de ratio de longitud de 2,325 sugiere salidas considerablemente más largas que la referencia, lo que puede indicar expansión no deseada del texto.
-- TER de 182,14 y SacreBLEU de 4,86 son valores pobres en términos absolutos; el modelo sirve para borradores, no para publicación directa.
-- Las métricas internas provienen del mismo corpus de origen y pueden sobreestimar la calidad real en producción.
-- `wes` no formaba parte del mapeo original de plantilla de chat de TranslateGemma; la integración depende de un `chat_template.jinja` parcheado que debe copiarse junto con los pesos.
-- La traducción de imágenes a pidgin de Camerún no fue entrenada ni evaluada por el proyecto, pese a que la arquitectura base sea multimodal.
-- Uso no previsto por el autor: no debe ser el traductor único en decisiones médicas, legales, de emergencia, migratorias, financieras o de cualquier otra índole crítica.
-- Licencia Gemma, no Apache ni MIT: el uso comercial está permitido sujeto a los Gemma Terms of Use y a la Gemma Prohibited Use Policy, que imponen restricciones. Se aplican además los términos del dataset por separado, y el código del proyecto y los pesos tienen licencias distintas.
-- Contexto limitado a 768 tokens configurados (512 en entrenamiento), insuficiente para documentos largos sin segmentación previa.
-- Modelo con 0 descargas y 0 «likes» en el momento de la consulta: no existe validación por parte de la comunidad ni historial de uso en producción.
-- En GPUs que solo soportan float16, como la T4, el autor recomienda explícitamente la carga en 4 bits con Unsloth; cargar en bf16 nativo puede no funcionar correctamente.
+
+- El corpus de entrenamiento es estrecho, ruidoso y sesgado a un dominio concreto, lo que puede producir traducciones poco naturales fuera de ese registro.
+- El pidgin camerunes presenta variacion regional, dialectal y ortografica valida; el modelo puede imponer una variante concreta.
+- Riesgo de copiar el texto ingles, omitir contenido, anadir informacion no soportada o abusar de frases familiares del dominio de entrenamiento.
+- El codigo `wes` no estaba en el mapeo original de la plantilla de chat de TranslateGemma; la extension es un parche del autor.
+- La traduccion de imagenes a pidgin camerunes no fue entrenada ni evaluada.
+- Las metricas internas provienen del mismo corpus de origen y pueden sobreestimar la calidad real.
+- No debe usarse como traductor unico en contextos medicos, legales, de emergencia, inmigracion o financieros.
+- Licencia Gemma Terms of Use: el uso comercial esta permitido pero sujeto a restricciones y a la Gemma Prohibited Use Policy; no es un modelo Apache ni MIT. Aplican ademas los terminos del dataset de forma separada.
+- El codigo del proyecto y los pesos tienen licencias distintas.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/fotiecodes/Turaco-gem-mt-en-wes
 - Modelo base: https://huggingface.co/google/translategemma-4b-it
-- Dataset de entrenamiento: https://huggingface.co/datasets/fotiecodes/Turaco-NLLB-mt-en-wes-cleaned-dataset
-- Artículo técnico de TranslateGemma (citado por el autor): https://arxiv.org/abs/2601.09012
+- Dataset de entrenamiento: https://huggingface.co/datasets/turaco-research/Turaco-NLLB-mt-en-wes-cleaned-dataset
 - Gemma Terms of Use: https://ai.google.dev/gemma/terms
 - Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy
-- Cita del proyecto: `@software{turaco_translategemma_2026, author = {fotiecodes}, title = {Turaco-gem-mt-en-wes}, year = {2026}, url = {https://huggingface.co/fotiecodes/Turaco-gem-mt-en-wes}}`
-- Archivos auxiliares incluidos en el repositorio según la model card: `NOTICE`, `MODIFICATIONS.md`, `internal_test_metrics.json` y copia del acuerdo de Gemma.
-- Nota sobre la búsqueda web: los resultados devueltos fueron enlaces genéricos a Reddit sin relación con el modelo, por lo que no se han podido incorporar fuentes externas adicionales.
+- Paper referenciado (arXiv 2601.09012): https://arxiv.org/abs/2601.09012
+- Repositorio de referencia en la model card: https://huggingface.co/turaco-research/Turaco-gem-mt-en-wes

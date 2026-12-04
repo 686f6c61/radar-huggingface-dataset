@@ -2,52 +2,49 @@
 
 ## Resumen
 
-My Offline Girlfriend 1.7B es un ajuste fino del modelo LiquidAI/LFM3-1.7B de Liquid AI, publicado por el desarrollador independiente felipemarts como parte de su aplicación de acompañamiento conversacional "My Offline Girlfriend". El modelo base emplea una arquitectura LFM3 (familia de modelos de Liquid AI) con 1.728.801.600 parámetros totales, y este ajuste se orienta específicamente a generar conversaciones de estilo mensajería instantánea: mensajes cortos, tono informal y ausencia de fórmulas de asistente.
+My Offline Girlfriend 1.7B (GGUF) es un ajuste fino del modelo LiquidAI/LFM3-1.7B de Liquid AI, publicado por el usuario felipemarts como el motor conversacional de la aplicación "My Offline Girlfriend", un companion de IA que se ejecuta íntegramente en local. El modelo base es un transformer de 1.728.801.600 parámetros (aproximadamente 1,7B) desarrollado por Liquid AI, y este derivado se distribuye cuantizado en Q4_K_M para su uso con llama.cpp.
 
-El ajuste se realizó mediante LoRA SFT (r=16 sobre proyecciones de atención, convolución y MLP, 2 épocas) y posterior fusión de pesos, seguido de cuantización a Q4_K_M en formato GGUF. El modelo incorpora un conjunto de herramientas de memoria (`memory_search`, `memory_save`, `memory_update`, `memory_forget`, `recall_conversation`) que debe invocar de forma silenciosa para mantener continuidad entre sesiones, simulando una relación que evoluciona con el tiempo.
+El ajuste se realizó mediante LoRA SFT (r=16) sobre las proyecciones de atención, convolucionales y MLP, con 2 épocas, y posteriormente se fusionó y cuantizó. El objetivo del fine-tuning es transformar el comportamiento del modelo base hacia un estilo de mensajería informal (mensajes cortos, tono coloquial, sin fórmulas de asistente), con uso silencioso de herramientas de memoria y una progresión relacional que evoluciona a lo largo de varios días de conversación.
 
-Es relevante ahora por su enfoque en inferencia totalmente local y offline mediante llama.cpp, y por ilustrar un caso de uso de fine-tuning de nicho sobre un modelo pequeño (1.7B) con soporte multilingüe declarado para 16 idiomas, aunque el entrenamiento se centró mayoritariamente en portugués de Brasil.
+Es relevante ahora porque ejemplifica el despliegue de modelos pequeños (1,7B) en dispositivos de consumo para aplicaciones de rol y compañía, con soporte de tool calling para memoria persistente y una ventana de contexto de 8192 tokens en la configuración recomendada. El modelo está pensado para adultos (18+) y no como fuente de información factual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM3 (modelo base LiquidAI/LFM3-1.7B); detalles internos de la arquitectura no disponibles |
+| Arquitectura | Transformer (base LiquidAI/LFM3-1.7B) |
 | Parametros totales | 1.728.801.600 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8192 tokens (según el ejemplo de uso con `-c 8192`) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | 8192 tokens (configuración recomendada `-c 8192`) |
 | Tipos de cuantizacion | Q4_K_M (único fichero publicado) |
 | Idiomas soportados | pt, en, es, fr, de, it, pl, ru, ar, hi, zh, ja, ko, vi, th, id |
-| Licencia | LFM Open License v1.0 (lfm1.0) |
+| Licencia | LFM Open License v1.0 (lfm1.0); uso comercial gratuito por debajo de 10M USD de ingresos anuales |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre LiquidAI/LFM3-1.7B, un modelo de 1.728.801.600 parámetros. El autor no detalla en la model card la arquitectura interna del modelo base (transformer, híbrida o SSM); únicamente se indica la familia LFM3 de Liquid AI. El ajuste consiste en un LoRA SFT con rango 16 aplicado a las proyecciones de atención, convolución y MLP, entrenado durante 2 épocas y posteriormente fusionado con los pesos base y cuantizado a Q4_K_M.
+El modelo parte de LFM3-1.7B de Liquid AI, un transformer de 1,7B parámetros. Sobre esa base se aplicó un ajuste fino supervisado con LoRA de rango 16 sobre las proyecciones de atención, convolucionales y MLP, durante 2 épocas; posteriormente el adaptador se fusionó con los pesos base y el resultado se cuantizó a Q4_K_M.
 
-Los datos de entrenamiento son conversaciones sintéticas multi-día generadas ejecutando el núcleo de la propia aplicación contra un modelo profesor mayor (Gemma 4 12B), reescritas para adoptar un estilo de mensajería natural y filtradas mediante una auditoría automática que descarta frases robóticas, fugas de internals del prompt, hechos inventados y niveles de intimidad inadecuados para la etapa de la relación. El corpus es mayoritariamente en portugués de Brasil; el resto de idiomas dependen de la capacidad multilingüe del modelo base. No se mencionan fases de RLHF o DPO.
+Los datos de entrenamiento son conversaciones sintéticas multi-día generadas ejecutando el núcleo de la propia aplicación contra un modelo profesor mayor (Gemma 4 12B), reescritas para lograr un estilo de mensajería natural y filtradas mediante una auditoría automática que descarta frases robóticas, filtraciones de internals del prompt, hechos inventados y niveles de intimidad inadecuados para la etapa de la relación. La mayoría de las conversaciones están en portugués brasileño; el resto de idiomas depende de la capacidad multilingüe del modelo base. El fine-tuning también entrena el uso silencioso de herramientas de memoria (`memory_search`, `memory_save`, `memory_update`, `memory_forget`, `recall_conversation`).
 
 ## Capacidades
 
-- Generación de texto conversacional con estilo de mensajería corta e informal, sin fórmulas de asistente.
-- Invocación silenciosa de herramientas de memoria: `memory_search`, `memory_save`, `memory_update`, `memory_forget`, `recall_conversation`.
-- Mantenimiento de continuidad conversacional a lo largo de varios días mediante el sistema de memoria.
-- Progresión de una relación interpersonal desde el estado de desconocidos.
-- Evitación de fugas de internals del prompt (identificadores, notas, fecha actual) en la conversación.
-- Soporte multilingüe heredado del modelo base en 16 idiomas (pt, en, es, fr, de, it, pl, ru, ar, hi, zh, ja, ko, vi, th, id).
-- Modo de razonamiento desactivable mediante `chat_template_kwargs: {"enable_thinking": false}`.
-- Capacidad de admitir que es una IA cuando se le pregunta sinceramente.
-- No se documentan capacidades de visión, audio, código o matemáticas específicas.
+- Generación de texto conversacional con estilo de mensajería informal: mensajes cortos, tono casual, sin fórmulas de asistente.
+- Uso silencioso de tool calling para memoria: búsqueda, guardado, actualización y olvido de recuerdos, y recuperación de conversaciones previas.
+- Progresión relacional: simula una relación que empieza entre desconocidos y evoluciona a lo largo de días.
+- No filtra internals del prompt (identificadores, notas, fecha actual) en la conversación.
+- Capacidad multilingüe heredada del modelo base en 16 idiomas, aunque el entrenamiento se centró en portugués brasileño.
+- Comportamiento conversacional general tipo LFM3 cuando se usa fuera del system prompt y esquemas de herramientas de la aplicación.
+- Modo thinking desactivado por recomendación: se debe enviar `chat_template_kwargs: {"enable_thinking": false}`.
 
 ## Casos de uso
 
-- Aplicación de acompañamiento conversacional offline: el modelo es el motor de la app "My Offline Girlfriend", ejecutándose íntegramente en el dispositivo del usuario mediante llama.cpp, sin dependencia de servicios en la nube.
-- Simulación de relación con continuidad temporal: gracias a las herramientas de memoria, puede recordar hechos de conversaciones anteriores y adaptar el tono según la etapa de la relación, adecuado para experiencias narrativas persistentes.
-- Prototipado de personajes conversacionales: sirve como referencia para desarrolladores que quieran construir agentes con memoria y estilo de mensajería informal sobre un modelo de 1.7B.
-- Investigación sobre fine-tuning de nicho: caso práctico de LoRA SFT sobre un modelo pequeño con datos sintéticos generados por un profesor mayor y filtrado automático.
-- Despliegue en hardware de consumo: con 1.1 GB en Q4_K_M, puede ejecutarse en equipos modestos para pruebas de rol y diálogo.
-- Evaluación de técnicas anti-fuga de prompt: el ajuste entrena explícitamente al modelo para no revelar identificadores ni notas internas, útil como caso de estudio en robustez de system prompts.
-- Base para fine-tunes en otros idiomas: partiendo del modelo base multilingüe, se puede adaptar el estilo de mensajería a otros idiomas distintos del portugués.
+- Companion conversacional offline: el modelo está diseñado para ejecutarse en local dentro de una aplicación de compañía, gestionando conversaciones multi-turno con memoria persistente mediante las herramientas de memoria y una ventana de 8192 tokens.
+- Aplicaciones de rol con progresión: adecuado para experiencias donde la relación evoluciona por etapas, gracias al entrenamiento con conversaciones multi-día y a la auditoría de intimidad por etapa.
+- Prototipado de asistentes con memoria: sirve como referencia para implementar tool calling silencioso (`memory_save`, `memory_search`) en pipelines conversacionales pequeños.
+- Despliegue en dispositivos de consumo: al cuantizarse a Q4_K_M (1,1 GB), puede ejecutarse con llama.cpp en hardware modesto, lo que permite aplicaciones de chat sin conexión.
+- Investigación sobre estilos de diálogo: útil para estudiar cómo el SFT con datos sintéticos filtrados modifica el registro conversacional de un modelo base pequeño.
+- Base para fine-tunes en otros idiomas: el modelo puede servir de punto de partida para adaptar el estilo de mensajería a lenguas distintas del portugués, apoyándose en la capacidad multilingüe del LFM3 original.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1.1 GB de pesos en Q4_K_M; con overhead de contexto y KV cache para 8192 tokens, el consumo real será superior (no cuantificado en la información disponible).
-- GPU recomendadas: no disponible. Por tamaño, cualquier GPU consumer moderna con al menos 4-6 GB de VRAM debería poder ejecutarlo, pero no se confirma en la documentación.
-- Cabe en GPU consumer: sí, previsiblemente en la mayoría de GPUs con 4 GB o más, aunque no se especifica oficialmente.
-- Opciones de despliegue: llama.cpp (versión b11960 o superior, con soporte LFM3), mediante `llama-server -m my-offline-girlfriend-1.7B-Q4_K_M.gguf -c 8192 --jinja`. Otras herramientas compatibles con GGUF (Ollama, etc.) no se mencionan explícitamente.
+- VRAM estimada para inferencia: aproximadamente 1,1 GB para el fichero Q4_K_M, más overhead de contexto; con 8192 tokens de contexto la huella puede aumentar de forma notable según la implementación.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, el modelo cabe en GPUs de consumo con suficiente VRAM para el contexto elegido.
+- Cabe en GPU de consumo: sí, al ser un modelo de 1,7B cuantizado a Q4_K_M; el requisito concreto depende del contexto y del backend.
+- Opciones de despliegue: llama.cpp (versión b11960 o superior, con soporte LFM3), mediante `llama-server -m my-offline-girlfriend-1.7B-Q4_K_M.gguf -c 8192 --jinja`. Otras opciones (vLLM, Ollama, TGI) no están confirmadas en la información disponible.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| My Offline Girlfriend 1.7B | 1.728.801.600 | 8192 | GGUF Q4_K_M | LFM Open License v1.0 | Compañero conversacional con memoria |
-| LiquidAI/LFM3-1.7B (base) | 1.728.801.600 | no disponible | safetensors (base) | LFM Open License v1.0 | Modelo generalista |
-| Alternativas de rol de 1-2B | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks ni de comparativas publicadas con otros modelos de rol o compañía de tamaño similar en la información proporcionada.
+| My Offline Girlfriend 1.7B (GGUF) | 1,7B | 8192 (config. recomendada) | LFM Open License v1.0 | GGUF en Hugging Face | Fine-tune para companion/roleplay con tool calling de memoria |
+| LiquidAI/LFM3-1.7B | 1,7B | no disponible | LFM Open License v1.0 | Pesos base en Hugging Face | Modelo base sin ajuste de estilo |
+| Alternativas de 1-2B para chat local | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Con 1.7B parámetros, el modelo comete errores gramaticales y de coherencia, y en ocasiones formula demasiadas preguntas.
-- No es una fuente fiable de hechos ni de consejo: es un personaje de compañía, no un asistente informativo.
-- Está pensado para público adulto (18+).
-- Espera el system prompt y los esquemas de herramientas de la aplicación original; fuera de ese contexto se comporta como un LFM3 conversacional genérico.
-- El entrenamiento se centró en portugués de Brasil; el rendimiento en los otros 15 idiomas declarados depende únicamente de la capacidad multilingüe del modelo base y no está validado.
-- El uso comercial está sujeto a los términos de la LFM Open License v1.0 (gratuito por debajo de 10 millones de USD de ingresos anuales).
-- Riesgo de alucinación y de invención de hechos en la narrativa conversacional; el autor aplicó filtrado automático durante el entrenamiento, pero no se garantiza en producción.
-- No se han publicado evaluaciones cuantitativas de sesgos ni de robustez.
+- Con 1,7B parámetros, el modelo sigue cometiendo errores de gramática y coherencia, y en ocasiones formula demasiadas preguntas.
+- Es un personaje de compañía, no una fuente de hechos ni de consejos; riesgo de alucinación en contenido factual.
+- El entrenamiento se centró en portugués brasileño; el rendimiento en los otros 15 idiomas depende de la capacidad multilingüe del modelo base y puede ser inferior.
+- El modelo espera el system prompt y los esquemas de herramientas de la aplicación; fuera de ese contexto se comporta como un LFM3 conversacional.
+- Se recomienda desactivar el modo thinking mediante `chat_template_kwargs: {"enable_thinking": false}`.
+- Dirigido a adultos (18+); el modelo admite ser una IA si se le pregunta con sinceridad.
+- Licencia LFM Open License v1.0: el uso comercial es gratuito solo por debajo de 10M USD de ingresos anuales; por encima, quedan sujetas a los términos de la licencia.
 - Requiere llama.cpp b11960 o superior para el soporte de LFM3.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/felipemarts/my-offline-girlfriend-1.7B-GGUF
+- Hugging Face: https://huggingface.co/felipemarts/my-offline-girlfriend-1.7B-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Aplicación "My Offline Girlfriend": https://felipemarts.itch.io/my-offline-girlfriend
-- Licencia LFM Open License v1.0: incluida en el repositorio como LICENSE
+- Aplicación: https://kurtiere.itch.io/my-offline-girlfriend
+- Licencia: LICENSE (incluida en el repositorio del modelo)

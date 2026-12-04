@@ -2,112 +2,106 @@
 
 ## Resumen
 
-Canora Dutch es un modelo de síntesis de voz (text-to-speech) en neerlandés desarrollado por EmpirioLabs, un *finetune* del conocido Kokoro-82M de hexgrad. Mantiene la arquitectura y el tamaño del modelo original (82 millones de parámetros) pero sustituye el sistema de fonemización por un módulo específico para neerlandés (`g2p_nl.py`) y añade dos voces propias, `noor` (femenina) y `daan` (masculina). El modelo se distribuye bajo licencia Apache 2.0 y está pensado para usarse con el paquete estándar `kokoro` de Python, además de incluir pesos ONNX para ONNX Runtime y transformers.js.
+Canora Dutch es un modelo de síntesis de voz (text-to-speech) en neerlandés desarrollado por EmpirioLabs. Se trata de un fine-tuning de Kokoro-82M, el conocido modelo TTS de código abierto de hexgrad, adaptado específicamente al idioma neerlandés con dos voces integradas: `noor` (femenina) y `daan` (masculina). Con 82 millones de parámetros, mantiene el tamaño y la velocidad del modelo base, lo que lo hace adecuado para despliegue en entornos con recursos limitados, incluidos navegadores mediante transformers.js.
 
-La propuesta de valor es concreta: según las mediciones del autor sobre 200 frases neerlandesas no vistas, Canora Dutch obtiene un WER del 0,93 % (`noor`) y 0,98 % (`daan`), frente al mejor Piper neerlandés probado (1,49 %), y una puntuación UTMOS de naturalidad de 4,21 y 4,15 frente a 3,71 del mejor Piper. Es, por tanto, una alternativa ligera y libre para TTS en neerlandés que mejora los sistemas Piper de referencia.
+El modelo resuelve el problema de la síntesis de voz natural en neerlandés, un idioma con menos opciones de calidad que el inglés. Según las mediciones del autor, supera a todas las voces de Piper probadas en inteligibilidad (menor tasa de error de palabras) y naturalidad (mayor puntuación UTMOS). Incluye pesos ONNX en precisión completa, media precisión e int8, lo que facilita su integración en pipelines de producción y en aplicaciones web.
 
-El modelo es relevante ahora porque ocupa un hueco poco cubierto: TTS neerlandés de calidad, con licencia permisiva, tamaño reducido (el ONNX int8 pesa 115 MB) y compatibilidad con el ecosistema Kokoro, lo que facilita su despliegue en servidores modestos e incluso en el navegador mediante transformers.js.
+La relevancia actual del modelo radica en su licencia Apache 2.0, que permite uso comercial sin restricciones, y en su capacidad para leer correctamente números, fechas, horas y precios tal como los pronuncia un hablante nativo de neerlandés. Esto lo convierte en una opción práctica para aplicaciones de accesibilidad, asistentes de voz y generación de audio en neerlandés.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Kokoro-82M (modelo TTS basado en StyleTTS 2, según el tag `style_text_to_speech_2`) |
-| Parámetros totales | 82 millones |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
-| Tipos de cuantización | ONNX en precisión completa, media precisión (fp16) e int8 |
-| Idiomas soportados | neerlandés (`nl`) |
+| Arquitectura | Kokoro-82M (basada en StyleTTS 2, con decoder basado en iSTFTNet y encoder de estilo) |
+| Parametros totales | 82 millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo TTS, no procesa contexto textual extenso) |
+| Tipos de cuantizacion | ONNX full precision, ONNX half precision, ONNX int8; pesos PyTorch (.pth) |
+| Idiomas soportados | Neerlandés (nl) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pth`), ONNX (fp32, fp16, int8), voces en `.pt` |
+| Formato de pesos | PyTorch (.pth), ONNX (.onnx) |
 
 ## Arquitectura y entrenamiento
 
-Canora Dutch hereda la arquitectura de Kokoro-82M, un modelo de síntesis de voz de 82 millones de parámetros etiquetado en Hugging Face como `style_text_to_speech_2`, es decir, basado en la familia StyleTTS 2. No es un modelo de lenguaje ni un transformer autoregresivo de texto: recibe una secuencia de fonemas y una representación de estilo/voz, y genera audio a 24 kHz. El modelo se carga con la clase `KModel` del paquete `kokoro` y produce formas de onda directamente, sin vocoder externo separado en el flujo de usuario.
+Canora Dutch hereda la arquitectura de Kokoro-82M, un modelo TTS basado en StyleTTS 2 que combina un encoder de texto, un encoder de estilo y un decoder generativo con iSTFTNet para producir formas de onda de audio. El modelo base fue entrenado originalmente por hexgrad con un enfoque en eficiencia computacional y calidad de síntesis. EmpirioLabs realizó un fine-tuning sobre este modelo para adaptarlo al neerlandés, aunque la model card no especifica el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-El entrenamiento es un *finetune* del checkpoint `hexgrad/Kokoro-82M` sobre neerlandés. La información disponible no detalla el volumen de datos de entrenamiento, la composición del corpus, ni si se emplearon técnicas de RLHF o DPO (no aplicables de forma habitual en TTS). La innovación técnica destacable es la sustitución del front-end de fonemización por un módulo propio, `g2p_nl.py`, que convierte texto neerlandés a fonemas y que depende del binario `espeak-ng`. Este módulo es el responsable de que números, fechas, horas y precios se lean como lo haría un hablante nativo (por ejemplo, «€ 3,50» o «14:35»). El autor publica además pesos ONNX en tres precisiones para inferencia sin PyTorch.
+La innovación principal del fine-tuning es la inclusión de un módulo de conversión de texto a fonemas específico para neerlandés (`g2p_nl.py`), que se apoya en espeak-ng para manejar correctamente números, fechas, horas y precios. El modelo se distribuye con pesos en formato PyTorch y ONNX, lo que permite su uso tanto en Python como en entornos JavaScript mediante transformers.js. No se mencionan técnicas de decodificación especulativa ni atención lineal en la información disponible.
 
 ## Capacidades
 
-- Síntesis de voz en neerlandés a partir de texto, con salida de audio a 24 kHz.
-- Dos voces: `noor` (femenina) y `daan` (masculina), seleccionables mediante tensores de voz en `voices/`.
-- Normalización de números, fechas, horas y precios al formato hablado neerlandés.
-- Control de velocidad de habla mediante el tercer argumento de `model(...)` (1.0 = velocidad normal).
-- Inferencia en PyTorch y en ONNX Runtime (fp32, fp16, int8).
-- Compatibilidad con transformers.js para ejecución en JavaScript/entorno web.
-- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades de modelos de lenguaje: es exclusivamente un modelo TTS.
-- Capacidad multilingüe: limitada al neerlandés; no se documentan otros idiomas.
+- Síntesis de voz en neerlandés con dos voces: `noor` (femenina) y `daan` (masculina).
+- Lectura correcta de números, fechas, horas y precios según la convención neerlandesa.
+- Generación de audio en formato de onda (WAV) a partir de texto.
+- Integración con el paquete estándar `kokoro` de Python.
+- Soporte de ONNX Runtime para inferencia en CPU y GPU.
+- Compatibilidad con transformers.js para ejecución en navegador.
+- No soporta tool calling, function calling ni razonamiento multi-paso (es un modelo TTS, no un LLM).
+- Capacidad multilingüe limitada al neerlandés.
+- No dispone de modo thinking, visión ni audio de entrada.
 
 ## Casos de uso
 
-- **Locución de noticias y boletines meteorológicos**: el modelo lee frases como «Vandaag wordt het een zonnige dag met temperaturen rond de 21 graden» con naturalidad medida de UTMOS 4,21, adecuada para generar audio de boletines de forma automatizada.
-- **Anuncios de transporte público**: la lectura correcta de horas y andenes («De trein naar Amsterdam vertrekt om 14:35 van spoor 5») lo hace apto para megafonía y avisos en estaciones, donde la inteligibilidad es crítica y el WER bajo (0,93 %) reduce errores de comprensión.
-- **Atención al cliente por voz**: con 82 M de parámetros y velocidad de 3,4x–3,8x tiempo real en CPU, puede generar respuestas habladas en un pipeline de IVR sin necesidad de GPU, manteniendo latencia baja en servidores modestos.
-- **Audiolibros y contenido editorial**: la licencia Apache 2.0 permite uso comercial; las dos voces y el control de velocidad permiten generar narraciones de textos largos por lotes.
-- **Accesibilidad web**: los pesos ONNX int8 (115 MB) y el soporte de transformers.js permiten integrar lectura en voz alta en el navegador sin backend, útil para aplicaciones de accesibilidad en neerlandés.
-- **Sistemas de anuncios comerciales y precios**: la lectura correcta de precios («Een kopje koffie kost hier € 3,50») lo hace adecuado para catálogos, menús y promociones automatizadas.
-- **Prototipado de asistentes de voz neerlandeses**: al cargarse con el paquete estándar `kokoro`, se integra rápidamente en pipelines de experimentación junto a ASR y LLM.
+- **Atención al cliente automatizada en neerlandés**: el modelo puede generar respuestas de voz naturales para sistemas IVR (respuesta de voz interactiva) y asistentes telefónicos, gracias a su capacidad para leer números de pedido, fechas y precios de forma inteligible.
+- **Accesibilidad web**: integración mediante transformers.js para leer contenido de páginas web en neerlandés directamente en el navegador, sin necesidad de servidor, usando los pesos ONNX int8 de 115 MB.
+- **Generación de audiolibros y podcasts**: conversión de texto largo a audio con dos voces disponibles, adecuado para narración de contenido editorial en neerlandés.
+- **Sistemas de navegación y transporte**: lectura de indicaciones de viaje, horarios de trenes y direcciones, con soporte específico para horas y números (por ejemplo, "De trein naar Amsterdam vertrekt om 14:35 van spoor 5").
+- **Publicidad y marketing personalizado**: generación de locuciones para anuncios en neerlandés con voces masculina y femenina, gracias a la licencia Apache 2.0 que permite uso comercial.
+- **Educación y aprendizaje de idiomas**: creación de material auditivo para estudiantes de neerlandés, con pronunciación natural y manejo correcto de expresiones numéricas y monetarias.
+- **Integración en pipelines de CI/CD para pruebas de audio**: validación automatizada de sistemas de respuesta de voz mediante la generación de clips de referencia en neerlandés.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, medidos el 2026-11-20 sobre 200 frases neerlandesas no vistas, transcritas con `openai/whisper-large-v3` para calcular el WER. UTMOS es una estimación automática de naturalidad en escala 1–5.
-
 | Sistema | WER | UTMOS |
 |---|---:|---:|
-| Canora Dutch `noor` | 0,93 % | 4,21 |
-| Canora Dutch `daan` | 0,98 % | 4,15 |
-| Piper `nl_NL-pim-medium` | 1,49 % | 3,69 |
-| Piper `nl_BE-flemishguy-medium` | 2,21 % | 3,19 |
-| Piper `nl_NL-ronnie-medium` | 2,21 % | 3,39 |
-| Piper `nl_BE-nathalie-medium` | 2,42 % | 3,60 |
-| Piper `nl_BE-rdh-medium` | 3,35 % | 3,26 |
-| Piper `nl_NL-alex-medium` | 3,76 % | 3,71 |
-| Piper `nl_NL-mls-medium` | 22,59 % | 2,62 |
-| Piper `nl_NL-mls_5809-low` | 24,55 % | 2,83 |
-| Piper `nl_NL-mls_7432-low` | 44,26 % | 2,59 |
+| **Canora Dutch `noor`** | **0.93%** | **4.21** |
+| **Canora Dutch `daan`** | 0.98% | 4.15 |
+| Piper `nl_NL-pim-medium` | 1.49% | 3.69 |
+| Piper `nl_BE-flemishguy-medium` | 2.21% | 3.19 |
+| Piper `nl_NL-ronnie-medium` | 2.21% | 3.39 |
+| Piper `nl_BE-nathalie-medium` | 2.42% | 3.60 |
+| Piper `nl_BE-rdh-medium` | 3.35% | 3.26 |
+| Piper `nl_NL-alex-medium` | 3.76% | 3.71 |
+| Piper `nl_NL-mls-medium` | 22.59% | 2.62 |
+| Piper `nl_NL-mls_5809-low` | 24.55% | 2.83 |
+| Piper `nl_NL-mls_7432-low` | 44.26% | 2.59 |
 
-Con cuantización int8, el autor reporta `noor` 1,03 % WER / UTMOS 3,56 y `daan` 1,13 % WER / UTMOS 3,60 sobre las mismas frases.
+Mediciones realizadas por EmpirioLabs el 2026-11-20 sobre 200 frases en neerlandés no vistas por el modelo. La transcripción se realizó con `openai/whisper-large-v3`. WER (word error rate) más bajo es mejor; UTMOS (escala 1-5) más alto es mejor. Los pesos int8 obtienen `noor` 1.03% WER y UTMOS 3.56; `daan` 1.13% WER y UTMOS 3.60.
 
-Velocidad medida sobre 60 frases en 4 hilos de un AMD EPYC 7402P (segundos de audio por segundo de cómputo): PyTorch 3,4x tiempo real, ONNX fp32 3,8x, ONNX int8 3,5x.
+En cuanto a velocidad, sobre 60 frases en 4 hilos de un AMD EPYC 7402P: PyTorch 3.4x tiempo real, ONNX precisión completa 3.8x, ONNX int8 3.5x.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: al tratarse de un modelo de 82 M de parámetros, la inferencia cabe holgadamente en menos de 1 GB de memoria; el archivo ONNX int8 ocupa 115 MB.
-- **GPU recomendadas**: no requiere GPU. Cualquier GPU consumer (RTX 3060, RTX 4090) acelera la inferencia, pero el modelo está diseñado para funcionar en CPU.
-- **CPU**: funciona en CPU; el autor mide 3,4x–3,8x tiempo real en 4 hilos de un AMD EPYC 7402P.
-- **Consumer GPU**: sí, cabe en cualquier GPU consumer e incluso en entornos sin GPU.
-- **Opciones de despliegue**: paquete `kokoro` (PyTorch), ONNX Runtime (fp32/fp16/int8), transformers.js en el navegador. Requiere `espeak-ng` instalado para el módulo de fonemización `g2p_nl.py`.
-- **Latencia y throughput**: 3,4x tiempo real con PyTorch, 3,8x con ONNX fp32 y 3,5x con ONNX int8 en la configuración de CPU indicada; el rendimiento depende del procesador y del número de hilos.
+- **VRAM estimada**: el modelo es muy ligero; en FP32 requiere aproximadamente 330 MB, en FP16 unos 165 MB y en int8 unos 115 MB (tamaño del archivo ONNX).
+- **GPU recomendadas**: cualquier GPU consumer moderna es suficiente; RTX 3060, RTX 4060, RTX 4090, así como GPUs de servidor A100 o H100 para despliegues de alta concurrencia.
+- **Consumer GPU**: sí, cabe en cualquier GPU consumer con al menos 1 GB de VRAM, e incluso puede ejecutarse en CPU.
+- **Opciones de despliegue**: paquete `kokoro` de Python, ONNX Runtime, transformers.js (navegador), y potencialmente vLLM no aplica (no es un LLM). También puede integrarse en servidores HTTP personalizados.
+- **Latencia y throughput**: en CPU (AMD EPYC 7402P, 4 hilos), 3.4x-3.8x tiempo real, lo que significa que genera audio más rápido de lo que dura la reproducción. En GPU la latencia sería considerablemente menor, aunque no se proporcionan datos específicos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idioma | WER (mejor voz) | UTMOS (mejor voz) | Licencia | Formato |
-|---|---|---:|---:|---:|---|---|
-| Canora Dutch `noor` | 82 M | nl | 0,93 % | 4,21 | Apache 2.0 | PyTorch, ONNX |
-| Piper `nl_NL-pim-medium` | no disponible | nl | 1,49 % | 3,69 | no disponible | ONNX |
-| Piper `nl_NL-alex-medium` | no disponible | nl | 3,76 % | 3,71 | no disponible | ONNX |
-| Piper `nl_BE-nathalie-medium` | no disponible | nl | 2,42 % | 3,60 | no disponible | ONNX |
+| Modelo | Parámetros | Contexto | WER (nl) | UTMOS | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Canora Dutch | 82M | No aplica | 0.93% (noor) | 4.21 | Apache 2.0 | Hugging Face |
+| Piper `nl_NL-pim-medium` | No disponible | No aplica | 1.49% | 3.69 | MIT (Piper) | Hugging Face / GitHub |
+| Piper `nl_BE-nathalie-medium` | No disponible | No aplica | 2.42% | 3.60 | MIT (Piper) | Hugging Face / GitHub |
+| Kokoro-82M (base) | 82M | No aplica | No disponible (inglés) | No disponible | Apache 2.0 | Hugging Face |
 
-La comparación se limita a los sistemas Piper neerlandeses incluidos en la evaluación del autor; no se dispone de datos de otros modelos TTS neerlandeses comparables en la información proporcionada.
+Canora Dutch supera a todas las voces de Piper evaluadas en neerlandés tanto en inteligibilidad como en naturalidad. Frente a Kokoro-82M original, la comparación directa no está disponible en la información proporcionada, ya que Kokoro-82M está orientado principalmente al inglés. La principal ventaja competitiva de Canora Dutch es su licencia Apache 2.0 y su integración con el ecosistema Kokoro, mientras que Piper ofrece una licencia MIT y un ecosistema más maduro pero con menor calidad en neerlandés según los datos del autor.
 
 ## Limitaciones y advertencias
 
-- **Idioma único**: solo neerlandés; no se documenta soporte para otros idiomas ni para variantes regionales (nl-NL frente a nl-BE) de forma explícita.
-- **Dos voces fijas**: únicamente `noor` y `daan`; no hay clonación de voz ni voces adicionales documentadas.
-- **Dependencia externa**: el módulo `g2p_nl.py` requiere el binario `espeak-ng` instalado en el sistema, lo que añade un paso de despliegue y una dependencia de sistema operativo.
-- **Riesgo de alucinación**: como todo modelo TTS, puede producir pronunciaciones incorrectas en palabras fuera de dominio, siglas o nombres propios no cubiertos por el módulo de fonemización; el autor no documenta tasas de error específicas para estos casos.
-- **Sesgos**: no se documentan análisis de sesgos de género, acento o prosodia más allá de las dos voces incluidas.
-- **Licencia**: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los datos de entrenamiento originales de Kokoro-82M, no detalladas en la información disponible.
-- **Métricas del autor**: los benchmarks (WER, UTMOS, velocidad) han sido medidos por EmpirioLabs, no por un tercero independiente; deben interpretarse con cautela.
-- **Producción**: el modelo está pensado para TTS; no debe usarse para tareas de lenguaje, razonamiento o generación de texto.
+- **Sesgos**: no se han documentado sesgos específicos en la model card, pero al ser un fine-tuning sobre un modelo base entrenado con datos mayoritariamente en inglés, podría presentar limitaciones en la prosodia o acentuación de variedades regionales del neerlandés (flamenco vs. neerlandés de los Países Bajos).
+- **Riesgo de alucinación**: en TTS, el riesgo se manifiesta como pronunciación incorrecta de palabras fuera del vocabulario o nombres propios; el módulo G2P basado en espeak-ng puede fallar en términos técnicos o extranjeros.
+- **Limitaciones de contexto o idioma**: el modelo solo soporta neerlandés; no es multilingüe. No procesa contexto textual largo, ya que es un modelo TTS y no un LLM.
+- **Restricciones de licencia**: Apache 2.0 permite uso comercial sin restricciones, pero se debe mantener el aviso de licencia y la atribución correspondiente.
+- **Caveats para producción**: la dependencia de espeak-ng para la conversión de texto a fonemas añade un paso externo que debe instalarse por separado; la calidad de la síntesis puede degradarse con textos muy largos o con caracteres especiales no contemplados; los benchmarks reportados por el autor no han sido verificados de forma independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/empiriolabsai/canora-dutch
-- Modelo base Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
-- Web de EmpirioLabs: https://empiriolabs.ai
-- Todos los modelos de EmpirioLabs: https://huggingface.co/empiriolabsai
-- Plataforma de EmpirioLabs: https://platform.empiriolabs.ai
-- Discord de EmpirioLabs: https://discord.gg/bM52azW4ZD
-- Muestras de audio: https://huggingface.co/empiriolabsai/canora-dutch/tree/main/samples
-- Gráfico de resultados: https://media.empiriolabs.ai/assets/hf/canora-dutch/v1/results.png
+- [Hugging Face - empiriolabsai/canora-dutch](https://huggingface.co/empiriolabsai/canora-dutch)
+- [Sitio web de EmpirioLabs](https://empiriolabs.ai)
+- [Todos los modelos de EmpirioLabs en Hugging Face](https://huggingface.co/empiriolabsai)
+- [Plataforma de EmpirioLabs](https://platform.empiriolabs.ai)
+- [Discord de EmpirioLabs](https://discord.gg/bM52azW4ZD)
+- [Demo en Hugging Face Spaces - Canora text-to-speech](https://huggingface.co/spaces/empiriolabsai/canora-text-to-speech)
+- [Modelo base - hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)

@@ -52,5 +52,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Sales and Use Tax - Texas Comptroller of Public Accounts",
+      "url": "https://comptroller.texas.gov/taxes/sales/",
+      "snippet": "The Texas Comptroller's office collects state and local sales tax, and we allocate local sales tax revenue to cities, counties and other …Read more"
+    }
+  ]
 }

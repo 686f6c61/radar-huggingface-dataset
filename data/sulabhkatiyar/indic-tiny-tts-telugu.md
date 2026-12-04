@@ -2,136 +2,133 @@
 
 ## Resumen
 
-Indic Tiny TTS: Telugu es un modelo de síntesis de voz (text-to-speech) especificamente disenado para el idioma telugu, desarrollado por el usuario sulabhkatiyar dentro de la coleccion "Indic Tiny TTS Models". El modelo convierte texto en escritura telugu en audio inteligible con dos voces disponibles (femenina y masculina), y su principal propuesta de valor es la eficiencia: con tan solo 8,9 millones de parametros en pesos safetensors (22,5 millones segun la model card del autor) es capaz de ejecutarse en CPU sin GPU, alcanzando un factor de tiempo real de 0,026 en un solo hilo de Apple M1 (38 veces mas rapido que tiempo real) y 0,136 en un hilo de CPU x86 (7 veces mas rapido).
+Indic Tiny TTS: Telugu es un modelo de sintesis de voz (text-to-speech) especifico para el idioma telugu, desarrollado por el usuario independiente sulabhkatiyar dentro de la coleccion Indic Tiny TTS Models, que agrupa doce modelos pequenos, uno por idioma, para once lenguas indias y el ingles indio. El modelo convierte texto en escritura telugu en audio de 24 kHz con dos voces disponibles, femenina y masculina, y esta disenado explicitamente para inferencia en CPU y dispositivos sin GPU.
 
-El modelo aborda el problema de la accesibilidad de TTS de calidad para idiomas indios minoritarios, donde los modelos existentes suelen requerir GPU o tienen tamanos prohibitivos para despliegue en dispositivo. Segun los benchmarks publicados por el autor, en el conjunto FLORES-200 (100 frases) el modelo obtiene un CER del 1,99 %, superando a modelos como `rhasspy/piper-voices` (2,97 %), `ai4bharat/vits_rasa_13` (3,56 %) y `facebook/mms-tts-tel` (4,59 %), y quedando estadisticamente igualado con `ai4bharat/indic-parler-tts` (937,8 M de parametros) y `github.com/AI4Bharat/Indic-TTS`.
+La propuesta de valor del modelo es la relacion entre calidad y coste computacional: con un tamano declarado en la model card de 22,5 millones de parametros (el fichero safetensors real contiene 8.932.745 parametros) obtiene una tasa de error de caracteres (CER) de 1,99 % en 100 frases de noticias de FLORES-200, inferior a la de otros tres modelos abiertos de telugu y estadisticamente equivalente a la de modelos hasta 40 veces mas grandes como indic-parler-tts (937,8 M). En frases de test reservadas (300) alcanza un CER de 4,66 %.
 
-La relevancia actual del modelo radica en su combinacion de licencia permisiva (CC-BY-4.0), formato ONNX para inferencia en dispositivo, y rendimiento competitivo frente a alternativas hasta 100 veces mas grandes. Esta disenado para escenarios de despliegue en movil, edge computing y aplicaciones offline donde el coste computacional y la latencia son criticos.
+Es relevante ahora porque demuestra que un modelo de menos de 10 MB de pesos puede igualar en inteligibilidad a sistemas de cientos de millones de parametros para una lengua de bajos recursos como el telugu, y porque se distribuye en formatos ONNX y safetensors con licencia CC-BY-4.0, lo que facilita su integracion en aplicaciones moviles, sistemas embebidos y pipelines de sintesis por lotes sin infraestructura de aceleracion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS neuronal, detalles no especificados en la informacion proporcionada) |
-| Parametros totales | 8.932.745 (safetensors); la model card indica 22,5 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica contexto de texto largo) |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | no disponible (modelo TTS neuronal; la model card no detalla la topologia) |
+| Parametros totales | 8.932.745 segun safetensors; la model card declara 22,5 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo texto-a-voz, no generativo de texto) |
+| Tipos de cuantizacion | no disponible; se distribuye en safetensors y ONNX |
 | Idiomas soportados | telugu (te) |
 | Licencia | CC-BY-4.0 |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se especifica en la informacion proporcionada el tipo concreto de arquitectura neuronal (si es VITS, FastSpeech, o similar). La model card indica que el modelo se entreno con el dataset `sulabhkatiyar/indic-tts-mini-24k`, que contiene las voces femenina y masculina de telugu de AI4Bharat Rasa a 24 kHz, derivado del dataset completo `sulabhkatiyar/indic-tts-multilingual-prepared`. Tambien se menciona el dataset `ai4bharat/Rasa` como fuente. No se detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables tipicamente a TTS).
+La model card no especifica la topologia interna del modelo (si es un VITS, un FastSpeech, un modelo basado en difusion o un transformer acustico). Lo que si documenta es el pipeline de entrenamiento: el modelo se entrena sobre sulabhkatiyar/indic-tts-mini-24k, un subconjunto derivado de sulabhkatiyar/indic-tts-multilingual-prepared que contiene las voces femenina y masculina de telugu del corpus AI4Bharat Rasa a 24 kHz. Es decir, el modelo aprende dos identidades de voz a partir de un dataset de un solo corpus de referencia, lo que explica que su evaluacion comparativa incluya como control a ai4bharat/vits_rasa_13, entrenado sobre las mismas voces.
 
-La innovacion tecnica destacable es la optimizacion extrema del tamano del modelo para inferencia en CPU, con soporte para PyTorch y ONNX Runtime. El modelo incluye dos voces (femenina y masculina) seleccionables mediante el parametro `voice`. No se proporcionan detalles sobre la funcion de perdida, el vocoder utilizado ni la tecnica de alineacion texto-audio.
+El dato mas llamativo del entrenamiento es la eficiencia: la model card reporta 22,5 M de parametros y un repositorio de 0,2 GB, con pesos reales de 8,9 M de parametros en safetensors. No se documentan el numero de tokens de audio, las horas de entrenamiento, ni si hubo ajuste por RLHF (no aplicable en TTS) o decodificacion especulativa. La innovacion tecnica declarada es la relacion calidad/tamano y la velocidad: factor de tiempo real de 0,136 en un hilo de CPU x86, 0,026 en un hilo de CPU Apple M1 y 0,016 en GPU T4, es decir, entre 7 y 62 veces mas rapido que el tiempo real segun hardware.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto en escritura telugu.
-- Dos voces seleccionables: femenina (`voice="female"`) y masculina (`voice="male"`).
-- Inferencia en CPU sin necesidad de GPU, con soporte para PyTorch y ONNX Runtime.
-- Ejecucion en dispositivo (on-device) gracias a su tamano reducido y formato ONNX.
-- Generacion de audio a 24 kHz (segun el dataset de entrenamiento).
-- No se mencionan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio de entrada ni modo thinking, ya que es un modelo puramente TTS.
-- Capacidad multilingue limitada exclusivamente al telugu.
+- Sintesis de voz a partir de texto en escritura telugu, con salida de audio a 24 kHz.
+- Dos voces seleccionables, femenina y masculina, mediante el parametro `voice`.
+- Inferencia en CPU sin GPU, con soporte para PyTorch y ONNX Runtime.
+- Ejecucion en un solo hilo de CPU, lo que permite despliegue en dispositivos de bajos recursos.
+- Generacion de audio mas rapida que el tiempo real en todos los entornos medidos (7x en Xeon, 38x en M1, 62x en T4).
+- No soporta tool calling, function calling, agentes, vision, audio de entrada ni modo de razonamiento: es exclusivamente un modelo texto-a-voz.
+- Capacidad multilingue limitada al telugu; no traduce ni procesa otros idiomas.
 
 ## Casos de uso
 
-- **Lectura de noticias y articulos en telugu**: el modelo puede integrarse en aplicaciones de lectura por voz para convertir articulos de noticias en audio, aprovechando su bajo coste computacional para ejecutarse en servidores modestos o incluso en dispositivos.
-- **Accesibilidad para personas con discapacidad visual**: su capacidad de ejecucion en CPU y formato ONNX permite integrarlo en lectores de pantalla y aplicaciones de accesibilidad en dispositivos moviles sin depender de conectividad a la nube.
-- **Sistemas de respuesta de voz interactiva (IVR) en telugu**: el modelo puede generar respuestas habladas en call centers automatizados, con la ventaja de que su velocidad (7x tiempo real en CPU x86) permite generar audio en tiempo real durante la conversacion.
-- **Aplicaciones educativas offline**: para entornos con conectividad limitada, el modelo puede empaquetarse en aplicaciones educativas que lean contenido en telugu sin conexion, usando ONNX Runtime en el dispositivo.
-- **Generacion de audiolibros y contenido bajo demanda**: con una tasa de error de caracteres del 1,99 % en frases de noticias, es adecuado para narrar textos largos en telugu donde la inteligibilidad es prioritaria y el coste de sintesis debe ser minimo.
-- **Prototipado rapido y pruebas de concepto**: al ser un modelo pequeno (8,9 M de parametros en safetensors) y con licencia CC-BY-4.0, es ideal para investigadores que necesiten un TTS de telugu para experimentos sin grandes recursos de GPU.
-- **Integracion en asistentes de voz embebidos**: su tamano reducido permite incluirlo en dispositivos IoT o sistemas embebidos que necesiten sintesis de voz en telugu sin conexion.
+- Lectura de noticias y articulos en telugu: el modelo obtiene su mejor CER (1,99 %) precisamente en frases de noticias de FLORES-200, por lo que es adecuado para sistemas de lectura automatica de prensa digital o boletines.
+- Asistentes de voz para personas con discapacidad visual: al ejecutarse en CPU a 7x tiempo real en un Xeon y 38x en un M1, puede integrarse en lectores de pantalla sin depender de servicios en la nube.
+- Audiolibros y contenido educativo: las dos voces permiten alternar narradores en materiales didacticos o cuentos, con sintesis por lotes a 62x tiempo real en una T4.
+- Sistemas de anuncios y megafonia en transporte publico: la baja latencia en CPU y el formato ONNX permiten desplegar el modelo en dispositivos empotrados junto a los altavoces, sin conexion a internet.
+- Integracion en aplicaciones moviles offline: el repositorio de 0,2 GB y los 8,9 M de parametros reales hacen viable empaquetar el modelo en una app Android o iOS para sintesis local.
+- Generacion de voz para contenidos de accesibilidad web: convertir articulos y formularios administrativos en telugu a audio en el servidor con un solo hilo de CPU, reduciendo costes frente a APIs comerciales.
+- Prototipado e investigacion en TTS para lenguas indias: sirve como linea base ligera y reproducible para comparar con modelos mayores en experimentos academicos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card del autor. CER = character error rate (menor es mejor).
+Resultados de CER (menor es mejor) en 100 frases de noticias de FLORES-200, segun la model card:
 
-**FLORES-200 (100 frases de noticias):**
-
-| Modelo | Tamano | CER (%) | Resultado frente a este modelo |
-|---|---:|---:|---|
-| **Este modelo** | 22,5 M | **1,99** | — |
-| `ai4bharat/IndicF5` | 350,6 M | 1,29 | El suyo mejor |
-| `github.com/AI4Bharat/Indic-TTS` (te.zip) | 65,6 M | 2,00 | Igual |
-| `ai4bharat/indic-parler-tts` | 937,8 M | 2,12 | Igual |
-| `SYSPIN/vits_Telugu_Female` + `Male` | 29,1 M | 2,39 | Igual |
-| `rhasspy/piper-voices` (te_IN-padmavathi, venkatesh) | 15,9 M | 2,97 | El nuestro mejor |
-| `ai4bharat/vits_rasa_13` | 31,3 M | 3,56 | El nuestro mejor |
-| `facebook/mms-tts-tel` | 29,1 M | 4,59 | El nuestro mejor |
-
-**Frases de test retenidas (300):**
-
-| Modelo | Tamano | CER (%) | Resultado frente a este modelo |
-|---|---:|---:|---|
-| **Este modelo** | 22,5 M | **4,66** | — |
-| `github.com/AI4Bharat/Indic-TTS` (te.zip) | 65,6 M | 5,20 | Igual |
-| `rhasspy/piper-voices` | 15,9 M | 6,67 | El nuestro mejor |
-| `SYSPIN/vits_Telugu_Female` + `Male` | 29,1 M | 8,82 | El nuestro mejor |
-| `facebook/mms-tts-tel` | 29,1 M | 10,02 | El nuestro mejor |
-| `ai4bharat/vits_rasa_13` (mismas voces) | 31,3 M | 6,78 | El nuestro mejor |
-
-**Comparacion con modelos grandes (mismas frases retenidas):**
-
-| Modelo | Tamano | CER (%) | Este modelo, mismas frases (%) | Resultado |
+| Modelo | Tamano | CER, % | Diferencia frente a este modelo (IC 95 %) | Resultado |
 |---|---:|---:|---:|---|
-| `ai4bharat/IndicF5` | 350,6 M | 2,64 | 4,69 | Igual |
-| `ai4bharat/indic-parler-tts` | 937,8 M | 3,15 | 4,69 | El suyo mejor |
+| Este modelo | 22,5 M | 1,99 | | |
+| ai4bharat/IndicF5 | 350,6 M | 1,29 | -0,70 [-1,10, -0,22] | mejor el suyo |
+| AI4Bharat/Indic-TTS (te.zip) | 65,6 M | 2,00 | +0,01 [-0,37, +0,40] | equivalente |
+| ai4bharat/indic-parler-tts | 937,8 M | 2,12 | +0,13 [-0,29, +0,54] | equivalente |
+| SYSPIN/vits_Telugu_Female + Male | 29,1 M | 2,39 | +0,41 [-0,01, +0,83] | equivalente |
+| rhasspy/piper-voices (te_IN) | 15,9 M | 2,97 | +0,98 [+0,43, +1,58] | mejor el nuestro |
+| ai4bharat/vits_rasa_13 | 31,3 M | 3,56 | +1,57 [+0,91, +2,24] | mejor el nuestro |
+| facebook/mms-tts-tel | 29,1 M | 4,59 | +2,60 [+1,97, +3,25] | mejor el nuestro |
 
-**Velocidad:**
+Resultados en 300 frases de test reservadas:
 
-| Hardware | Configuracion | Mas rapido que tiempo real | Factor de tiempo real |
+| Modelo | Tamano | CER, % | Diferencia frente a este modelo (IC 95 %) | Resultado |
+|---|---:|---:|---:|---|
+| Este modelo | 22,5 M | 4,66 | | |
+| AI4Bharat/Indic-TTS (te.zip) | 65,6 M | 5,20 | +0,53 [-0,48, +1,66] | equivalente |
+| rhasspy/piper-voices (te_IN) | 15,9 M | 6,67 | +2,00 [+0,81, +3,17] | mejor el nuestro |
+| SYSPIN/vits_Telugu_Female + Male | 29,1 M | 8,82 | +4,16 [+2,15, +6,33] | mejor el nuestro |
+| facebook/mms-tts-tel | 29,1 M | 10,02 | +5,36 [+3,87, +7,09] | mejor el nuestro |
+| ai4bharat/vits_rasa_13 (mismas voces) | 31,3 M | 6,78 | +2,12 [+1,17, +3,08] | mejor el nuestro |
+
+Comparacion con modelos mayores en las mismas frases reservadas:
+
+| Modelo | Tamano | Frases | CER, % | Este modelo, mismas frases, % | Diferencia (IC 95 %) | Resultado |
+|---|---:|---:|---:|---:|---:|---|
+| ai4bharat/IndicF5 | 350,6 M | 40 | 2,64 | 4,69 | -2,04 [-4,13, +0,14] | equivalente |
+| ai4bharat/indic-parler-tts | 937,8 M | 40 | 3,15 | 4,69 | -1,53 [-2,94, -0,45] | mejor el suyo |
+
+Velocidad medida (factor de tiempo real, menor es mas rapido):
+
+| Hardware | Configuracion | Veces mas rapido que tiempo real | Factor de tiempo real |
 |---|---|---:|---:|
-| CPU x86 (Intel Xeon @ 2,20 GHz, 4 vCPU) | PyTorch, 1 hilo | 7x | 0,136 |
+| CPU x86 (Intel Xeon @ 2,20 GHz, 4 vCPU, Kaggle) | PyTorch, 1 hilo | 7x | 0,136 |
 | Apple M1, CPU | PyTorch, 1 hilo | 38x | 0,026 |
-| NVIDIA T4 | PyTorch | 62x | 0,016 |
+| NVIDIA T4, GPU | PyTorch | 62x | 0,016 |
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: no requiere GPU; el modelo puede ejecutarse integramente en CPU. Para ejecucion en GPU, el consumo de VRAM es minimo (inferior a 1 GB dado el tamano del modelo de 8,9 M de parametros en safetensors).
-- **GPU recomendadas**: NVIDIA T4 es suficiente y alcanza 62x tiempo real. Cualquier GPU consumer moderna (RTX 3060, RTX 4090) puede ejecutarlo sin problemas, aunque no es necesario.
-- **Cabe en GPU consumer**: si, en cualquier GPU consumer, e incluso en CPU sin GPU.
-- **Opciones de despliegue**: PyTorch, ONNX Runtime. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS). El formato ONNX esta pensado para despliegue en dispositivo.
-- **Latencia y throughput**: factor de tiempo real de 0,136 en 1 hilo de CPU x86 (7x mas rapido que tiempo real), 0,026 en Apple M1 (38x), y 0,016 en T4 (62x). En la model card se indica que es ~120x mas rapido que `ai4bharat/indic-parler-tts` en T4 y ~169x mas rapido que `ai4bharat/IndicF5` en T4.
+- VRAM estimada para inferencia: inferior a 1 GB en todos los formatos; el modelo cabe en memoria RAM de cualquier dispositivo moderno. Los pesos safetensors ocupan del orden de decenas de MB (8,9 M de parametros).
+- GPU recomendadas: no requiere GPU. Funciona en CPU x86 y Apple Silicon. En GPU, una NVIDIA T4 es suficiente y ofrece 62x tiempo real.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer (RTX 3060, RTX 4090, etc.), aunque no es necesario usarla.
+- Opciones de despliegue: PyTorch nativo y ONNX Runtime, ambos documentados en la model card. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo TTS de este tipo.
+- Latencia y throughput: factor de tiempo real de 0,136 en un hilo de CPU Xeon, 0,026 en un hilo de M1 y 0,016 en T4. En la comparacion con modelos mayores, la model card afirma que es aproximadamente 120 veces mas rapido que indic-parler-tts en T4 y unas 169 veces mas rapido que IndicF5 en T4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER FLORES-200 (%) | Licencia | Disponibilidad |
+| Modelo | Parametros | Idioma | CER FLORES-200, % | Licencia | Disponibilidad |
 |---|---:|---|---:|---|---|
-| **Indic Tiny TTS: Telugu** | 8,9 M (safetensors) / 22,5 M (model card) | no disponible | 1,99 | CC-BY-4.0 | Hugging Face, ONNX |
-| `ai4bharat/IndicF5` | 350,6 M | no disponible | 1,29 | no disponible | Hugging Face |
-| `ai4bharat/indic-parler-tts` | 937,8 M | no disponible | 2,12 | no disponible | Hugging Face |
-| `rhasspy/piper-voices` (te_IN) | 15,9 M | no disponible | 2,97 | no disponible | Hugging Face, Piper |
-| `facebook/mms-tts-tel` | 29,1 M | no disponible | 4,59 | no disponible | Hugging Face |
+| Indic Tiny TTS: Telugu (este) | 22,5 M (8,9 M reales) | Telugu | 1,99 | CC-BY-4.0 | Hugging Face, ONNX + safetensors |
+| ai4bharat/IndicF5 | 350,6 M | Multiples idiomas indios | 1,29 | no disponible en la informacion | Hugging Face |
+| ai4bharat/indic-parler-tts | 937,8 M | Multiples idiomas indios | 2,12 | no disponible en la informacion | Hugging Face |
+| AI4Bharat/Indic-TTS (te.zip) | 65,6 M | Telugu | 2,00 | no disponible en la informacion | GitHub |
+| rhasspy/piper-voices (te_IN) | 15,9 M | Telugu | 2,97 | no disponible en la informacion | Hugging Face / GitHub |
 
-La ventaja principal de este modelo frente a las alternativas es la combinacion de tamano reducido, velocidad en CPU y licencia CC-BY-4.0 permisiva para uso comercial. `ai4bharat/IndicF5` obtiene mejor CER pero es 16 veces mas grande y presumiblemente mas lento; `indic-parler-tts` es 40 veces mas grande y obtiene un CER ligeramente peor en FLORES-200.
+El modelo se posiciona como la opcion mas ligera con calidad equivalente a modelos 15-40 veces mayores, superando a Piper y a mms-tts-tel en inteligibilidad. Solo IndicF5 lo supera de forma estadisticamente significativa en FLORES-200, a costa de 15 veces mas parametros y una velocidad mucho menor.
 
 ## Limitaciones y advertencias
 
-- **Idioma unico**: el modelo solo soporta telugu; no es multilingue ni puede sintetizar otros idiomas indios.
-- **Sesgos**: no se documentan sesgos especificos, pero al entrenarse con las voces de AI4Bharat Rasa, puede heredar las caracteristicas y posibles sesgos de esos hablantes (genero, dialecto, prosodia).
-- **Riesgo de alucinacion**: en TTS, el riesgo se manifiesta como pronunciacion incorrecta o distorsion en palabras fuera del dominio de entrenamiento; no se proporcionan datos sobre robustez ante palabras extranas, numeros o siglas.
-- **Limitaciones de contexto**: no aplica contexto de texto largo; el modelo procesa frases o fragmentos, no documentos extensos de forma nativa.
-- **Licencia**: CC-BY-4.0 permite uso comercial con atribucion, pero es necesario verificar los terminos de los datasets de entrenamiento (AI4Bharat Rasa) para produccion.
-- **Caveat de produccion**: el dato de parametros totales en safetensors (8.932.745) no coincide con el indicado en la model card (22,5 M); se recomienda verificar el checkpoint real antes de desplegar. No se especifican los tipos de cuantizacion disponibles ni la arquitectura exacta, lo que limita la reproducibilidad.
-- **Calidad en dominios especificos**: los benchmarks se basan en frases de noticias (FLORES-200) y frases retenidas; el rendimiento en dominios como medicina, legal o conversacional no esta documentado.
+- Solo soporta telugu; no procesa otros idiomas ni transliteraciones de forma fiable.
+- El CER en frases reservadas (4,66 %) es mas del doble que en noticias (1,99 %), lo que indica degradacion fuera del dominio periodistico.
+- Entrenado unicamente con las voces de AI4Bharat Rasa; la variedad de hablantes, acentos regionales y estilos es limitada a dos voces.
+- No se documentan sesgos especificos, pero al derivar de un corpus unico puede reproducir caracteristicas prosodicas y de pronunciacion de esos hablantes.
+- Riesgo de alucinacion acustica: como todo TTS, puede generar pronunciaciones erroneas en palabras poco frecuentes, nombres propios y numeros.
+- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero obliga a citar al autor y no permite imponer restricciones adicionales.
+- La model card declara 22,5 M de parametros mientras que el safetensors contiene 8,932,745; conviene verificar el conteo real antes de dimensionar infraestructura.
+- No se documenta la arquitectura interna ni el proceso de entrenamiento, lo que dificulta la reproducibilidad y la auditoria tecnica.
+- El campo `inference: false` en los metadatos de Hugging Face sugiere que el widget de inferencia no esta habilitado, aunque el modelo es ejecutable localmente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sulabhkatiyar/indic-tiny-tts-telugu
+- Modelo en Hugging Face: https://huggingface.co/sulabhkatiyar/indic-tiny-tts-telugu
 - Coleccion Indic Tiny TTS Models: https://huggingface.co/collections/sulabhkatiyar/indic-tiny-tts-models-6aeae36f954418631a68676d
 - Dataset de entrenamiento: https://huggingface.co/datasets/sulabhkatiyar/indic-tts-mini-24k
-- Dataset completo: https://huggingface.co/datasets/sulabhkatiyar/indic-tts-multilingual-prepared
-- Dataset AI4Bharat Rasa: https://huggingface.co/datasets/ai4bharat/Rasa
-- Benchmark FLORES-200 (imagen): https://huggingface.co/sulabhkatiyar/indic-tiny-tts-telugu/resolve/main/assets/bench_flores.png
-- Benchmark frases retenidas (imagen): https://huggingface.co/sulabhkatiyar/indic-tiny-tts-telugu/resolve/main/assets/bench_rasa.png
-- Benchmark modelos grandes (imagen): https://huggingface.co/sulabhkatiyar/indic-tiny-tts-telugu/resolve/main/assets/bench_big.png
-- Muestra de audio femenina: https://huggingface.co/sulabhkatiyar/indic-tiny-tts-telugu/resolve/main/samples/female_1.wav
-- Modelo comparable `ai4bharat/IndicF5`: https://huggingface.co/ai4bharat/IndicF5
-- Modelo comparable `ai4bharat/indic-parler-tts`: https://huggingface.co/ai4bharat/indic-parler-tts
-- Modelo comparable `rhasspy/piper-voices`: https://huggingface.co/rhasspy/piper-voices
-- Modelo comparable `facebook/mms-tts-tel`: https://huggingface.co/facebook/mms-tts-tel
+- Dataset multilingue preparado: https://huggingface.co/datasets/sulabhkatiyar/indic-tts-multilingual-prepared
+- Corpus AI4Bharat Rasa: https://huggingface.co/datasets/ai4bharat/Rasa
+- Repositorio AI4Bharat Indic-TTS: https://github.com/AI4Bharat/Indic-TTS
+- Modelo ai4bharat/IndicF5: https://huggingface.co/ai4bharat/IndicF5
+- Modelo ai4bharat/indic-parler-tts: https://huggingface.co/ai4bharat/indic-parler-tts
+- Voces Piper para telugu: https://huggingface.co/rhasspy/piper-voices
+- Modelo facebook/mms-tts-tel: https://huggingface.co/facebook/mms-tts-tel

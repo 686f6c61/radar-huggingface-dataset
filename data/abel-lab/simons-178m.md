@@ -2,104 +2,107 @@
 
 ## Resumen
 
-Simons-178M es un modelo fundacional de series temporales desarrollado por Abel AI Lab, disenado especificamente para forecasting probabilistico. Con 177,7 millones de parametros, se posiciona como una alternativa de peso medio dentro de la familia Simons 1, que incluye cuatro tamanos. El modelo aborda la prediccion de series temporales univariantes y multivariantes, con soporte para covariates conocidas en el futuro (numericas o categoricas), lo que lo hace adecuado para escenarios donde se dispone de informacion exogena planificada.
+Simons-178M es un modelo fundacional de series temporales desarrollado por Abel AI Lab, orientado a la previsión probabilística. Con 177,7 millones de parámetros, resuelve el problema de generar pronósticos con incertidumbre cuantificada (9 cuantiles entre 0,1 y 0,9) sobre series univariantes y multivariantes, admitiendo además covariables conocidas en el futuro. Es relevante porque combina una ventana de contexto muy amplia (hasta 32.768 pasos temporales) con soporte nativo para hasta 32 variables y 16 covariables por serie, algo poco habitual en modelos de este tamaño.
 
-Arquitectonicamente, Simons-178M emplea un transformer causal que opera sobre parches de 32 pasos temporales, seguido de una capa de atencion entre las variates de una serie. Dispone de 12 capas, anchura 1024 y 16 cabezas de atencion. La longitud de contexto alcanza hasta 32.768 pasos temporales de historial, con un horizonte de 512 pasos por pasada forward y la posibilidad de extender horizontes mayores bloque a bloque.
+La arquitectura es un transformer causal que opera sobre parches de 32 pasos temporales y añade después una capa de atención entre las variables de una misma serie. El modelo se distribuye con pesos en safetensors y una librería propia (`simons`), con integraciones para GluonTS y TimeCopilot, lo que facilita su adopción en pipelines de forecasting existentes.
 
-Su relevancia actual radica en que combina contexto largo, soporte de covariates y salida probabilistica (9 cuantiles) en un unico modelo open weight, con un rendimiento competitivo en los leaderboards publicos de referencia (GIFT-Eval, fev-bench y TIME) y una eficiencia de inferencia notable: segun el autor, aproximadamente diez veces mas rapido que modelos de tamano similar en una A100.
+Su publicación incluye resultados declarados en tres leaderboards públicos (GIFT-Eval, fev-bench y TIME), lo que permite situarlo frente a alternativas de la categoría. La licencia openmdw-1.1 y el hecho de que el código de la librería sea Apache-2.0 simplifican su evaluación y uso comercial, aunque conviene revisar los términos concretos de openmdw-1.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal sobre parches de 32 pasos + capa de atencion entre variates; 12 capas, anchura 1024, 16 cabezas |
+| Arquitectura | Transformer causal sobre parches de 32 pasos + atencion entre variables; 12 capas, anchura 1024, 16 cabezas |
 | Parametros totales | 177.746.208 (177,7M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Hasta 32.768 pasos temporales de historial; 512 pasos por pasada forward |
+| Longitud de contexto | hasta 32.768 pasos temporales de historia; 512 pasos por pasada forward |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de series temporales) |
-| Licencia | openmdw-1.1 |
+| Idiomas soportados | no disponible (modelo numerico de series temporales, no linguistico) |
+| Licencia | openmdw-1.1 (pesos); codigo de la libreria Apache-2.0 |
 | Formato de pesos | safetensors |
+| Entradas | hasta 32 variables y 16 covariables futuras conocidas por serie (numericas o categoricas); NaN marca valores faltantes |
+| Salidas | 9 cuantiles (0,1 a 0,9) |
+| Horizonte | 512 pasos por pasada; horizontes mayores por bloques |
+| Framework de inferencia | PyTorch (CPU o GPU), paquete `simons` >= 0.1.0 |
+| Tamano del repositorio | 0,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en un transformer causal que tokeniza la serie temporal en parches de 32 pasos. Sobre esa representacion opera una capa de atencion adicional entre las distintas variates de una misma serie, lo que permite modelar dependencias multivariantes. El modelo acepta hasta 32 variates y hasta 16 covariates conocidas en el futuro por serie, tanto numericas como categoricas; los valores faltantes se marcan con NaN y las covariates solo pasadas se aceptan pero se descartan. La salida son 9 cuantiles (0,1 a 0,9), lo que habilita forecasting probabilistico directamente.
+El modelo es un transformer causal que tokeniza la serie en parches de 32 pasos temporales y procesa la secuencia de parches con 12 capas de anchura 1024 y 16 cabezas de atención. Sobre esa representación aplica una segunda capa de atención entre las distintas variables (variates) de una misma serie, lo que le permite modelar dependencias multivariantes de hasta 32 variables. Admite covariables conocidas en el futuro (hasta 16 por serie, numéricas o categóricas) y descarta las covariables solo pasadas. La salida son 9 cuantiles, lo que habilita previsión probabilística directa sin muestreo.
 
-El entrenamiento consta de cuatro etapas, desde un preentrenamiento sintetico hasta un post-entrenamiento sobre datos reales. Los pesos publicados son la media uniforme de dos continuaciones del entrenamiento (Model soups). El conjunto de datos de preentrenamiento, en su parte publica, esta disponible como abel-lab/Simons-Pretrain. El autor no detalla en la informacion proporcionada el numero exacto de tokens de entrenamiento, la composicion completa del dataset ni si se emplearon tecnicas de RLHF o DPO (no aplicables de forma estandar en este dominio).
+El entrenamiento consta de cuatro etapas, desde un preentrenamiento sintético hasta un post-entrenamiento sobre datos reales. Los pesos publicados son la media uniforme de dos continuaciones del entrenamiento (model soup), una técnica de promediado de pesos que suele mejorar robustez y calibración. El corte de conocimiento de los datos reales es octubre de 2026, con la mayoría de conjuntos terminando antes; el autor publica un desglose por dominio del corte temporal. El conjunto de preentrenamiento es `abel-lab/Simons-Pretrain`. No se detalla en la información disponible el número total de tokens ni la composición exacta del dataset.
 
 ## Capacidades
 
-- Forecasting probabilistico: genera 9 cuantiles (0,1 a 0,9) por paso temporal, lo que permite construir intervalos de prediccion.
-- Series univariantes y multivariantes: soporta hasta 32 variates por serie.
-- Covariates conocidas en el futuro: hasta 16 por serie, numericas o categoricas, con posibilidad de incluir covariates solo pasadas (que se descartan).
-- Manejo de valores faltantes mediante marcado con NaN.
-- Contexto largo: hasta 32.768 pasos de historial.
-- Horizontes extensibles: 512 pasos por pasada forward, con extension bloque a bloque para horizontes mayores.
-- Inferencia en CPU y GPU mediante el paquete `simons` (version 0.1.0 o superior) sobre PyTorch.
-- No soporta generacion de texto, codigo, vision, audio ni tool calling; es un modelo especializado exclusivamente en series temporales.
+- Previsión probabilística de series temporales con 9 cuantiles de salida.
+- Soporte de series univariantes y multivariantes (hasta 32 variables).
+- Manejo de covariables futuras conocidas (hasta 16 por serie), numéricas y categóricas.
+- Tratamiento de valores faltantes mediante NaN.
+- Contexto largo de hasta 32.768 pasos temporales, útil para estacionalidades largas y series de alta frecuencia.
+- Horizontes largos mediante predicción por bloques de 512 pasos.
+- Integración con GluonTS (`SimonsPredictor`) y TimeCopilot (`FoundationForecast`).
+- Inferencia en CPU o GPU vía PyTorch.
+- No es un modelo de lenguaje: no soporta tool calling, agentes ni capacidades multilingües en sentido textual.
 
 ## Casos de uso
 
-- Prediccion de demanda energetica: con hasta 32.768 pasos de historial y covariates como calendario o temperatura prevista, el modelo puede generar curvas de demanda con intervalos de confianza para planificacion de red.
-- Gestion de inventario y cadena de suministro: forecasting probabilistico de ventas por producto, incorporando covariates categoricas (promociones, festivos) conocidas de antemano para anticipar picos y ajustar stocks.
-- Prediccion de trafico y movilidad: series multivariantes (sensores de distintas vias) con contexto largo permiten capturar estacionalidades semanales y anuales, y las covariates futuras (eventos planificados) mejoran la precision.
-- Monitorizacion de infraestructura: deteccion temprana de anomalias mediante la comparacion de valores observados con los intervalos cuantilicos predichos, gracias al manejo nativo de NaN para datos faltantes.
-- Planificacion financiera y presupuestaria: prediccion de ingresos o gastos con bandas de incertidumbre, util para escenarios de stress testing donde se necesitan distribuciones, no solo puntos.
-- Investigacion en series temporales: al ser open weight y con codigo de entrenamiento e inferencia disponible, sirve como base para fine-tuning en dominios especificos y como referencia en comparativas academicas sobre GIFT-Eval, fev-bench y TIME.
-- Demos interactivas: el Simons Forecast Explorer permite visualizar predicciones de los cuatro tamanos de la familia directamente en el navegador, util para validacion rapida antes de integrar el modelo.
+- Previsión de demanda energética: el modelo puede consumir series horarias de consumo con covariables de calendario y temperatura, y devolver cuantiles para planificación de capacidad y gestión de picos, aprovechando su contexto de hasta 32.768 pasos para capturar estacionalidades anuales.
+- Planificación de inventario en retail: con series de ventas por producto y covariables de promociones conocidas de antemano, genera distribuciones de demanda que alimentan políticas de stock con niveles de servicio objetivo.
+- Predicción de tráfico y movilidad: series multivariantes de sensores con covariables de festivos permiten pronosticar flujos por franja horaria y cuantificar la incertidumbre para enrutamiento y gestión de incidentes.
+- Monitorización de infraestructura y capacity planning: series de métricas (CPU, latencia, throughput) con contexto largo para detectar patrones estacionales y anticipar saturación con bandas de confianza.
+- Previsión financiera de series agregadas: modelado de métricas de negocio (ingresos, transacciones) con cuantiles para escenarios pesimista/base/optimista en reporting y presupuestación.
+- Integración en pipelines de MLOps de forecasting: uso vía GluonTS o TimeCopilot dentro de frameworks existentes, sustituyendo o complementando modelos estadísticos clásicos en backtesting automatizado.
+- Análisis de series con datos faltantes: el tratamiento nativo de NaN permite trabajar con sensores intermitentes o registros incompletos sin imputación previa manual.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor (no verificados de forma independiente en la información disponible). Las métricas MASE y CRPS se expresan relativas a Seasonal Naive; en fev-bench se reportan como skill score porcentual.
 
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| GIFT-Eval | MASE (relativo a Seasonal Naive) | 0,6754 |
-| GIFT-Eval | CRPS (relativo a Seasonal Naive) | 0,4609 |
-| fev-bench | SQL skill score (%, relativo a Seasonal Naive) | 48,57 |
-| fev-bench | MASE skill score (%, relativo a Seasonal Naive) | 37,43 |
-| TIME | MASE (relativo a Seasonal Naive) | 0,6393 |
-| TIME | CRPS (relativo a Seasonal Naive) | 0,5347 |
+| Benchmark | Metrica | Valor | Fuente |
+|---|---|---|---|
+| GIFT-Eval | MASE (relativo a Seasonal Naive) | 0,6754 | Leaderboard GIFT-Eval |
+| GIFT-Eval | CRPS (relativo a Seasonal Naive) | 0,4609 | Leaderboard GIFT-Eval |
+| fev-bench | SQL skill score (%) | 48,57 | Leaderboard fev-bench |
+| fev-bench | MASE skill score (%) | 37,43 | Leaderboard fev-bench |
+| TIME | MASE (relativo a Seasonal Naive) | 0,6393 | Leaderboard TIME |
+| TIME | CRPS (relativo a Seasonal Naive) | 0,5347 | Leaderboard TIME |
 
-El autor indica que en los tres leaderboards las posiciones se refieren a entradas open weight. En cuanto a eficiencia, afirma que Simons-297M (el tamano superior de la familia) predice un benchmark completo en minutos en una A100, aproximadamente diez veces mas rapido que modelos de tamano similar. No se proporcionan cifras de latencia o throughput especificas para el modelo de 178M.
+No se han publicado en la información disponible resultados comparativos directos frente a modelos concretos de la misma categoría; las cifras anteriores son las declaradas por el autor y marcadas como no verificadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 177,7M parametros en precision completa (fp32) los pesos ocupan aproximadamente 0,7 GB, por lo que la huella es modesta y el cuello de botella sera la longitud de contexto y el tamano del batch.
-- GPU recomendadas: el autor menciona la A100 para benchmarks de eficiencia; cualquier GPU con suficiente memoria para el contexto y batch deseados es valida.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas como RTX 3090, RTX 4090 o superiores, dado el reducido tamano del modelo (no confirmado por el autor para configuraciones concretas).
-- Opciones de despliegue: paquete `simons` (version 0.1.0 o superior) sobre PyTorch, con soporte de CPU y GPU. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables de forma estandar a este tipo de modelo).
-- Latencia y throughput: no se publican cifras concretas para el 178M; la referencia cualitativa del autor es que la familia es aproximadamente diez veces mas rapida que modelos de tamano similar en una A100.
+- VRAM estimada para inferencia: con 177,7M de parámetros en fp32, aproximadamente 0,7 GB de pesos; en fp16/bf16, en torno a 0,35 GB. El consumo real depende del tamaño del lote, del número de series y de la longitud de contexto (hasta 32.768 pasos), que es el factor dominante en memoria de activaciones.
+- GPU recomendadas: cualquier GPU con suficiente memoria para el lote y contexto elegidos; para lotes grandes y contextos largos se recomiendan A100 o H100. Para uso moderado, RTX 4090 o GPUs consumer con 8-24 GB son suficientes.
+- Cabe en GPU consumer: sí, dado el reducido tamaño de pesos; la limitación práctica es la memoria de activaciones con contextos muy largos o lotes grandes.
+- Opciones de despliegue: paquete `simons` sobre PyTorch (CPU o GPU), con integraciones para GluonTS y TimeCopilot. No se documentan en la información disponible soportes específicos para vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos especificos de parametros, contexto o licencia de modelos comparables (el autor menciona "cuatro modelos ampliamente usados" en las graficas de leaderboards, pero sin nombrarlos ni detallar sus especificaciones). Por tanto:
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Simons-178M | 177,7M | 32.768 pasos | openmdw-1.1 | Hugging Face, open weight |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la información proporcionada de datos de parámetros, contexto, rendimiento o licencia de modelos comparables de la misma categoría (modelos fundacionales de series temporales). Por tanto, la comparativa se indica como no disponible. Para contextualizar, el modelo declara resultados en GIFT-Eval, fev-bench y TIME, que son los leaderboards de referencia donde pueden contrastarse sus cifras frente a otras propuestas de la categoría.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre datos reales en la fase de post-entrenamiento, puede heredar sesgos de las series utilizadas.
-- Riesgo de alucinacion: en el contexto de series temporales, se traduce en predicciones confiadas pero incorrectas; los intervalos cuantilicos deben validarse en el dominio de aplicacion antes de usarlos en produccion.
-- Limitaciones de contexto: el historial maximo es de 32.768 pasos y el horizonte por pasada forward es de 512 pasos; horizontes mayores requieren extension bloque a bloque, lo que puede acumular error.
-- Limite de variates y covariates: maximo 32 variates y 16 covariates conocidas en el futuro por serie.
-- Idiomas: no aplica; el modelo no procesa texto.
-- Licencia: openmdw-1.1; conviene revisar los terminos exactos para uso comercial, ya que la informacion proporcionada no detalla las restricciones concretas de esta licencia.
-- Caveat de produccion: los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente (`verified: false` en la model-index); la eficiencia reportada se refiere al modelo de 297M, no al de 178M.
-- Madurez: el paquete `simons` esta en version 0.1.0 o superior y el modelo se publico en octubre de 2026, por lo que el ecosistema y la documentacion pueden ser limitados.
+- Los resultados de benchmarks son declarados por el autor y están marcados como no verificados; conviene contrastarlos en los leaderboards oficiales antes de tomar decisiones.
+- El corte de conocimiento de los datos reales es octubre de 2026, con la mayoría de conjuntos terminando antes; series con dinámicas posteriores o cambios de régimen recientes pueden no estar bien representadas.
+- Límite de 32 variables y 16 covariables futuras por serie; series más anchas requieren estrategias de agregación o particionado.
+- El horizonte por pasada es de 512 pasos; horizontes mayores dependen de la predicción por bloques, lo que puede acumular error.
+- No es un modelo de lenguaje: no admite instrucciones en lenguaje natural, tool calling ni razonamiento multi-paso simbólico.
+- Riesgo de mala calibración en dominios poco representados en el preentrenamiento; se recomienda backtesting por dominio antes de producción.
+- Sesgos potenciales derivados de la composición del dataset de preentrenamiento (no detallada en la información disponible).
+- Licencia openmdw-1.1 para los pesos: es necesario revisar sus términos concretos para uso comercial; el código de la librería es Apache-2.0.
+- La librería requiere `simons` >= 0.1.0 y Python 3.10+; versiones anteriores pueden no ser compatibles con los pesos publicados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/abel-lab/Simons-178M
-- Repositorio GitHub (codigo de inferencia y entrenamiento): https://github.com/Abel-ai-lab/Simons
 - Dataset de preentrenamiento: https://huggingface.co/datasets/abel-lab/Simons-Pretrain
-- Coleccion Simons 1 (cuatro tamanos y datos): https://huggingface.co/collections/abel-lab/simons-1-6ae3d4ce9705938e293c52dd
-- Demo Simons Forecast Explorer: https://huggingface.co/spaces/abel-lab/simons-forecast-explorer
-- Guia de inicio: https://github.com/Abel-ai-lab/Simons/blob/main/docs/GETTING_STARTED.md
-- Documentacion del modelo: https://github.com/Abel-ai-lab/Simons/blob/main/docs/MODEL.md
+- Repositorio GitHub: https://github.com/Abel-ai-lab/Simons
+- Paquete PyPI: https://pypi.org/project/simons-forecasting/
+- Blog de lanzamiento: https://abel.ai/research/introducing-simons/
+- Proyecto base nanoTSFM: https://github.com/Abel-ai-lab/nanoTSFM
 - Leaderboard GIFT-Eval: https://huggingface.co/spaces/Salesforce/GIFT-Eval
 - Leaderboard fev-bench: https://huggingface.co/spaces/autogluon/fev-bench
 - Leaderboard TIME: https://huggingface.co/spaces/Real-TSF/TIME-leaderboard
+- Integracion TimeCopilot: https://github.com/TimeCopilot/foundationforecast
+- Documentacion de inicio (GluonTS): https://github.com/Abel-ai-lab/Simons/blob/main/docs/GETTING_STARTED.md

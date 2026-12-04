@@ -2,96 +2,109 @@
 
 ## Resumen
 
-`1bit-MONSTER/gemma-3-1b-it-GGUF` es una redistribución en formato GGUF del modelo `google/gemma-3-1b-it`, la variante instructiva más pequeña de la familia Gemma 3 de Google. El repositorio lo publica el usuario 1bit-MONSTER y no contiene una cuantización propia: según la model card, se trata del fichero Q4_K_M generado por el proyecto llama.cpp (publicado originalmente en `ggml-org/gemma-3-1b-it-GGUF`) y re-alojado junto con métricas de rendimiento medidas en hardware Strix Halo.
+`1bit-MONSTER/gemma-3-1b-it-GGUF` es un repositorio de redistribucion del archivo GGUF cuantizado en Q4_K_M del modelo `google/gemma-3-1b-it`, publicado por el usuario 1bit-MONSTER. No se trata de un modelo entrenado por este autor: los bytes son los mismos que produce el proyecto `ggml-org/gemma-3-1b-it-GGUF` en la revision `f9c28bcd85737ffc5aef028638d3341d49869c27`, rehospedados sin conversion ni recuantizacion. El valor anadido del repo es la medicion de rendimiento del archivo sobre hardware AMD Strix Halo (Ryzen AI Max+ 395 con Radeon 8060S) usando su motor propio, el 1bit engine.
 
-El modelo base cuenta con 999.885.952 parámetros (aproximadamente 1.000 millones) y está diseñado para tareas conversacionales y de generación de texto con un coste de inferencia muy bajo. Es relevante para desarrolladores que necesitan ejecutar un modelo de instrucciones en hardware de consumo o en dispositivos con recursos limitados, y que prefieren un artefacto GGUF listo para usar con llama.cpp u otros motores compatibles.
+El modelo subyacente es Gemma 3 1B instruct, un transformer decoder-only de Google con 999.885.952 parametros reales (segun safetensors del modelo base), pensado para generacion de texto conversacional en entornos con recursos limitados. Este repo concreto esta orientado a inferencia en CPU/GPU integrada mediante llama.cpp y al ecosistema del motor 1bit.
 
-La ficha se centra en el artefacto publicado. La información disponible sobre el modelo base es limitada en esta fuente: no se detallan la longitud de contexto, los idiomas soportados ni los datos de entrenamiento, por lo que esos campos se marcan como no disponibles.
+Es relevante ahora por dos motivos: primero, porque documenta de forma transparente una advertencia de calidad —el propio autor senala que el Q4_K_M queda por debajo de su umbral de calidad (87,5 % de coincidencia top-1 y KLD medio de 0,0676 frente al BF16)—, algo poco habitual en mirrors de GGUF; segundo, porque ofrece cifras de throughput medibles (6.646 tok/s en prefill y 139 tok/s en generacion) sobre una APU consumer, utiles para quien planifique despliegues en hardware sin GPU dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: google/gemma-3-1b-it) |
-| Parametros totales | 999.885.952 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unico fichero incluido) |
-| Idiomas soportados | no disponible |
-| Licencia | gemma (Google Gemma Terms of Use) |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer decoder-only (Gemma 3), inferido del modelo base; no detallado en la model card del repo |
+| Parametros totales | 999.885.952 (modelo base, safetensors) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (unico archivo incluido); se recomienda Q8_0 o superior para calidad |
+| Idiomas soportados | no disponible en la informacion proporcionada |
+| Licencia | Gemma Terms of Use (Google) |
+| Formato de pesos | GGUF (`gemma-3-1b-it-Q4_K_M.gguf`) |
+| Tamano del repo | 0,8 GB |
+| Modelo base | google/gemma-3-1b-it |
+| Fuente de cuantizacion | ggml-org/gemma-3-1b-it-GGUF (revision f9c28bcd85737ffc5aef028638d3341d49869c27) |
+| Descargas / likes | 510 / 0 |
+| Fecha de creacion / actualizacion | 2026-09-26 / 2026-12-02 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base en la documentación proporcionada. El artefacto publicado es una conversión a GGUF del checkpoint instructivo `google/gemma-3-1b-it`, con cuantización Q4_K_M realizada por el proyecto llama.cpp. No se detallan el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+La arquitectura corresponde integramente al modelo base `google/gemma-3-1b-it`; este repositorio no aporta entrenamiento, fine-tuning ni modificacion de pesos. Se limita a redistribuir el GGUF Q4_K_M generado por el proyecto `ggml-org`, por lo que cualquier detalle sobre composicion del dataset, numero de tokens de entrenamiento, fases de RLHF/DPO o innovaciones de atencion debe consultarse en la model card oficial de Google, no incluida en la informacion disponible.
 
-La model card indica que el fichero se redistribuye con métricas medidas en un motor propio (1bit engine) sobre Strix Halo con backend Vulkan. Esas cifras (pp512: 5791 tok/s, tg128: 83,3 tok/s) corresponden a septiembre de 2026 y el propio autor advierte que el backend Vulkan se ha eliminado del motor, por lo que no deben tomarse como referencia actual del rendimiento.
+La unica contribucion tecnica propia del repo es la medicion del archivo con el 1bit engine y su backend llama.cpp (build `5776842df`, flags `--device HRX0 -ngl 99`), ejecutando `llama-bench -p 512 -n 128 -r 3`. El autor documenta tambien una medicion anterior con un backend Vulkan ya retirado, lo que permite observar la evolucion del rendimiento del motor (de 5.791 a 6.646 tok/s en prefill, y de 83,3 a 139 tok/s en generacion).
 
 ## Capacidades
 
-- Generación de texto conversacional en modo instructivo, heredado de `gemma-3-1b-it`.
-- Ejecución local en formato GGUF mediante llama.cpp y motores compatibles.
-- Integración con el motor propietario 1bit engine (`1bit serve -m ... --device hrx`).
-- Compatibilidad declarada con endpoints (`endpoints_compatible` en los tags del repositorio).
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio, modo thinking ni multilingüismo específico.
+- Generacion de texto conversacional en formato instruct, heredada de `gemma-3-1b-it`.
+- Razonamiento basico y respuesta a preguntas de dominio general, limitado por el tamano de 1B parametros.
+- Capacidades multilingues: no detalladas en la informacion proporcionada; deben consultarse en la model card de Google.
+- Tool calling / function calling: no documentado en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado; el tamano del modelo lo hace poco adecuado para tareas agenticas complejas.
+- Capacidades multimodales (vision, audio): no disponibles en esta variante.
+- Modo thinking explicito: no documentado en la informacion proporcionada.
 
 ## Casos de uso
 
-- Prototipado rápido de asistentes conversacionales: al ser un GGUF Q4_K_M de ~0,8 GB, se puede cargar en llama.cpp en cuestión de segundos y probar flujos de chat sin infraestructura GPU dedicada.
-- Inferencia en hardware de consumo: el tamaño cuantizado permite ejecutar el modelo en equipos con poca VRAM o incluso en CPU, útil para demos locales y entornos de desarrollo sin acceso a la nube.
-- Clasificación y extracción de texto simple: tareas de etiquetado, resumen corto o reescritura de frases donde un modelo de 1B parámetros es suficiente y el coste por token es determinante.
-- Componente de preprocesado en pipelines mayores: por ejemplo, normalizar o reformatear entradas antes de pasarlas a un modelo de mayor tamaño.
-- Pruebas de integración de motores GGUF: el repositorio incluye instrucciones para el 1bit engine, lo que lo hace útil para validar compatibilidad de despliegue con ese runtime.
-- Educación y experimentación: reproduce el flujo completo de descarga, cuantización y ejecución de un modelo instructivo pequeño sin necesidad de GPUs de datacenter.
+- Prototipado rapido en local: sirve para validar pipelines de inferencia con llama.cpp o con el 1bit engine antes de escalar a modelos mayores, dado su tamano de 0,8 GB y su bajo coste de carga.
+- Despliegue en APUs y equipos sin GPU dedicada: las cifras medidas en Strix Halo (139 tok/s de generacion) permiten interacciones conversacionales en tiempo real sobre hardware integrado.
+- Clasificacion y extraccion de informacion simple: tareas de etiquetado, resumen corto o reformulacion de texto donde la precision fina no es critica y prima la latencia baja.
+- Asistente embebido en aplicaciones de escritorio: el archivo Q4_K_M cabe en memoria compartida de un portatil y puede servirse con `1bit serve -m gemma-3-1b-it-Q4_K_M.gguf --device hrx`.
+- Benchmarking de motores de inferencia: el repo incluye comandos reproducibles (`llama-bench -p 512 -n 128 -r 3`) utiles para comparar backends (llama.cpp, Vulkan, HRX) sobre el mismo archivo.
+- Filtrado previo o enrutado de consultas: usar el modelo como primera capa para decidir si una peticion requiere un modelo mayor, aprovechando su bajo coste por token.
+- Educacion y experimentacion: por su licencia Gemma y su tamano reducido, es adecuado para cursos y talleres donde se ensena cuantizacion GGUF y despliegue local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+El autor no publica resultados de benchmarks de calidad estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Si documenta una evaluacion de fidelidad de la cuantizacion y metricas de throughput:
 
-Las únicas métricas presentes son de inferencia, medidas por el autor en Strix Halo con backend Vulkan en septiembre de 2026:
-
-| Metrica | Valor | Contexto |
+| Metrica | Valor | Condiciones |
 |---|---|---|
-| pp512 (prefill) | 5791 tok/s | Strix Halo, Vulkan, Q4_K_M |
-| tg128 (generacion) | 83,3 tok/s | Strix Halo, Vulkan, Q4_K_M |
+| Coincidencia top-1 vs BF16 | 87,5 % | 16 x 512 wikitext-2, CPU, 2026-11-29 |
+| KLD medio vs BF16 | 0,0676 | Misma evaluacion |
+| Umbral de calidad del autor | 95 % | No alcanzado por este archivo |
+| Prefill pp512 | 6.646 ± 58 tok/s | AMD Ryzen AI Max+ 395 (Radeon 8060S), llama.cpp build 5776842df, `--device HRX0 -ngl 99` |
+| Generacion tg128 | 139 ± 4,0 tok/s | Mismas condiciones |
+| Prefill pp512 (Vulkan, retirado) | 5.791 tok/s | Medicion 2026-09, backend Vulkan |
+| Generacion tg128 (Vulkan, retirado) | 83,3 tok/s | Medicion 2026-09, backend Vulkan |
 
-El autor advierte que el backend Vulkan se ha eliminado del motor y que las cifras con la ruta HRX están pendientes de re-medición.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: alrededor de 0,8 GB para el fichero Q4_K_M; la carga completa en memoria ronda 1 GB incluyendo overhead del runtime.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; también es viable en CPU.
-- GPU de consumo: cabe holgadamente en RTX 3060, RTX 4060, RTX 4090 y en iGPU tipo Strix Halo (el autor reporta mediciones en esta última).
-- Opciones de despliegue: llama.cpp, motores compatibles con GGUF y el 1bit engine del autor (`1bit serve -m gemma-3-1b-it-Q4_K_M.gguf --device hrx`). No se confirma soporte de vLLM, TGI u Ollama en la información disponible.
-- Latencia y throughput: ver tabla de benchmarks; 83,3 tok/s de generación en Strix Halo con Vulkan (medición histórica).
+- VRAM/RAM estimada: el archivo Q4_K_M ocupa aproximadamente 0,8 GB, por lo que la inferencia cabe holgadamente en memoria unificada de APUs o en GPUs con 2 GB o mas.
+- GPU recomendadas: el autor mide sobre AMD Ryzen AI Max+ 395 con Radeon 8060S (memoria unificada). Cualquier GPU consumer moderna (RTX 3060 en adelante) puede ejecutarlo sin problema; tambien funciona en CPU pura.
+- Cabe en GPU consumer: si, en practicamente todas las GPU consumer de los ultimos anos, e incluso en sistemas con memoria compartida.
+- Opciones de despliegue: llama.cpp (ruta usada por el autor), 1bit engine (`1bit serve`), y en general cualquier runtime compatible con GGUF (Ollama, LM Studio, etc., aunque no se citan explicitamente en la model card).
+- Latencia y throughput: 6.646 tok/s en prefill y 139 tok/s en generacion sobre Strix Halo con el 1bit engine; 5.791 y 83,3 tok/s respectivamente con el backend Vulkan retirado. Las cifras se tomaron con una ventana en una maquina compartida, por lo que pueden variar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Calidad de cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| 1bit-MONSTER/gemma-3-1b-it-GGUF | ~1,0 B | no disponible | GGUF Q4_K_M | Gemma Terms of Use | Redistribucion del Q4_K_M de llama.cpp |
-| google/gemma-3-1b-it | ~1,0 B | no disponible | safetensors | Gemma Terms of Use | Modelo base original en precision completa |
-| ggml-org/gemma-3-1b-it-GGUF | ~1,0 B | no disponible | GGUF (varias cuantizaciones) | Gemma Terms of Use | Fuente original de la cuantizacion |
+| 1bit-MONSTER/gemma-3-1b-it-GGUF (Q4_K_M) | 999.885.952 | no disponible | 87,5 % top-1 vs BF16 (bajo umbral propio del 95 %) | Gemma Terms of Use | Hugging Face, 510 descargas |
+| google/gemma-3-1b-it (BF16) | 999.885.952 | no disponible | Referencia de calidad | Gemma Terms of Use | Hugging Face, modelo oficial |
+| ggml-org/gemma-3-1b-it-GGUF | 999.885.952 | no disponible | Fuente original; misma cuantizacion Q4_K_M | Gemma Terms of Use | Hugging Face, proyecto oficial de llama.cpp |
+| Q8_0 del mismo modelo (recomendado por el autor) | 999.885.952 | no disponible | Superior al Q4_K_M segun el propio autor | Gemma Terms of Use | Disponible en ecosistema GGUF |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+La comparativa relevante no es frente a otros modelos de 1B, sino frente al mismo modelo en otras cuantizaciones y al archivo original de `ggml-org`: el repo de 1bit-MONSTER anade mediciones de rendimiento pero no mejora la calidad del archivo, y de hecho advierte que este Q4_K_M no alcanza su estandar de calidad.
 
 ## Limitaciones y advertencias
 
-- Es una redistribución, no una cuantización original: el valor añadido se limita al re-alojamiento y a las métricas del motor del autor.
-- Las métricas de rendimiento publicadas corresponden a un backend (Vulkan) que el propio autor indica que ya no existe en su motor; no son representativas del estado actual.
-- El modelo base tiene ~1B parámetros, por lo que su capacidad de razonamiento, conocimiento factual y seguimiento de instrucciones complejas es limitada en comparación con modelos mayores.
-- Riesgo de alucinación inherente a modelos pequeños; no se documentan evaluaciones de fidelidad.
-- No se especifican los idiomas soportados ni la longitud de contexto; conviene verificar ambos contra la documentación oficial de Gemma 3 antes de usarlo en producción.
-- La licencia es la Gemma Terms of Use, que impone restricciones de uso comercial y obligaciones de atribución; es necesario revisar sus términos antes de desplegarlo.
-- El repositorio tiene un número muy bajo de descargas (16) y ningún like, lo que reduce la validación comunitaria del artefacto.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la información disponible.
+- Calidad de cuantizacion por debajo del umbral declarado por el propio autor: 87,5 % de coincidencia top-1 y KLD de 0,0676 frente al BF16, lejos del 95 % que el autor exige para una cuantizacion publicitada. Para uso en produccion se recomienda Q8_0 o superior.
+- No es un modelo entrenado ni ajustado por 1bit-MONSTER: es un mirror; cualquier limitacion del modelo base (sesgos, alucinaciones, conocimiento desactualizado) se hereda sin cambios.
+- Riesgo de alucinacion elevado por el tamano de 1B parametros: no es adecuado para tareas que requieran alta fidelidad factual sin verificacion externa.
+- Idiomas soportados y longitud de contexto no documentados en la informacion proporcionada; deben consultarse en la model card oficial de Google.
+- Licencia Gemma Terms of Use: impone restricciones de uso comercial y obligaciones de atribucion; revisar los terminos antes de integrar en productos.
+- Cifras de rendimiento medidas en una unica maquina compartida y con una sola ventana; no deben tomarse como garantia de throughput en otros sistemas.
+- La model card cita un backend Vulkan ya eliminado del motor; la ruta soportada actual es HRX con llama.cpp.
+- Sin senales de comunidad: 0 likes y 510 descargas, por lo que no hay validacion externa de los datos publicados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/gemma-3-1b-it-GGUF
-- Modelo base: https://huggingface.co/google/gemma-3-1b-it
-- Cuantización original: https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF
-- Motor del autor: https://github.com/1bit-MONSTER/engine
-- Familia 1bit: https://huggingface.co/1bit-MONSTER#families
-- Punto de entrada de la familia: https://huggingface.co/1bit-MONSTER#start-here
+- Repositorio en Hugging Face: https://huggingface.co/1bit-MONSTER/gemma-3-1b-it-GGUF
+- Modelo base oficial: https://huggingface.co/google/gemma-3-1b-it
+- Fuente de la cuantizacion: https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF
+- Revision exacta rehospedada: `f9c28bcd85737ffc5aef028638d3341d49869c27`
+- Motor 1bit engine: https://github.com/1bit-MONSTER/engine
 - Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
+- Familias del autor: https://huggingface.co/1bit-MONSTER#families
+- Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here

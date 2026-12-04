@@ -2,106 +2,114 @@
 
 ## Resumen
 
-Tractus-4B es un modelo de decisión de doble modo (dual-mode) desarrollado por el usuario Ethan33X y entrenado a partir de Qwen/Qwen3.5-4B-Base. Su particularidad es que combina un "Sistema 1" de puntuación de opciones en una sola pasada de prefill (sin generar tokens) con un "Sistema 2" de deliberación conjunta que activa razonamiento multi-paso sobre la misma caché KV. Está pensado para tareas de clasificación, calibración y enrutamiento (routing) donde el coste de decodificación autoregresiva es un cuello de botella.
+Tractus-4B es un modelo de decisión de 4.841 millones de parámetros (4,21B según la model card) desarrollado por Ethan33X, obtenido mediante post-entrenamiento a partir de Qwen/Qwen3.5-4B-Base. Su propósito no es la generación de texto libre convencional, sino la toma de decisiones tipadas: clasificación, enrutamiento, calibración y selección entre opciones con puntuaciones de confianza. Emplea una arquitectura de doble modo que combina un modo System 1 de puntuación en una sola pasada (sin generar tokens) con un modo System 2 de deliberación adaptativa sobre la misma caché KV.
 
-La arquitectura hereda el backbone híbrido de Qwen3.5, con 32 capas (24 Gated DeltaNet + 8 Gated Attention), 4.841 millones de parámetros totales y una ventana de contexto nativa de 262.144 tokens. El modelo se distribuye con licencia "modified-mit" y está etiquetado como compatible con endpoints, con pesos en safetensors y soporte en transformers.
+El modelo se apoya en el backbone transformer de Qwen3.5-4B y añade un mecanismo de calibración denominado Thermostasis, orientado a producir probabilidades bien calibradas (ECE bajo) en lugar de texto. Esta orientación lo hace relevante para sistemas que necesitan decidir entre alternativas —enrutamiento de consultas, moderación, selección de herramientas— con latencia muy baja, en lugar de para tareas generativas clásicas.
 
-Es relevante ahora porque propone un paradigma distinto al de los LLM generativos convencionales: en lugar de generar texto para decidir, lee el estado de entrada y las opciones candidatas en un único pase de prefill, reduciendo la latencia y el consumo de tokens en escenarios de decisión estructurada. Su enfoque de calibración (Thermostasis) y su modo dual buscan cubrir tanto decisiones rápidas como razonamiento deliberado.
+La relevancia actual del modelo reside en su enfoque: separa la decisión rápida (System 1) de la deliberación costosa (System 2), activando esta última solo cuando la confianza es insuficiente. El autor reporta mejoras de +12,12 pp en JevBench-231 con un 43,7% de salidas en una sola pasada y un 12,7% menos de tokens que una cadena de pensamiento sin restricciones.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Híbrida Qwen3.5: 32 capas (24 Gated DeltaNet + 8 Gated Attention), vision-language |
-| Parametros totales | 4.841.450.496 (4,21B según model card; 3,57B backbone sin embeddings) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | BF16 e INT4 mencionados en la model card; no se detallan otros formatos |
-| Idiomas soportados | en (inglés) |
-| Licencia | modified-mit (Modified MIT License, con aviso Apache-2.0 de Qwen3.5) |
+| Arquitectura | Transformer (Qwen3.5 text backbone) con doble modo System 1 / System 2 y calibración Thermostasis |
+| Parámetros totales | 4.841.450.496 (4,21B según model card) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Evaluado a 262.144 tokens en la variante 9B; para 4B no se especifica explícitamente, se asume la del backbone Qwen3.5-4B (no disponible con precisión) |
+| Tipos de cuantización | No disponible (el repo contiene safetensors en BF16; no se documentan GGUF ni otras) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Modified MIT (license: other, license_name: modified-mit) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen/Qwen3.5-4B-Base, un backbone híbrido vision-language que alterna capas Gated DeltaNet y Gated Attention en proporción 3:1, con dimensión oculta de 2.560 y FFN de 9.216, y un vocabulario de 248.320 tokens. Tractus-4B añade un cabezal de decisión que sustituye la proyección al vocabulario por una lectura de las opciones candidatas en la posición terminal, con una proyección de salida un 99,9% menor que el cabezal de vocabulario completo.
+El modelo parte de Qwen/Qwen3.5-4B-Base, un transformer decoder-only, y se post-entrena para una tarea distinta a la generación: emitir decisiones tipadas con puntuaciones calibradas. La innovación principal es el esquema de doble modo. El modo System 1 realiza una puntuación de opciones en una sola pasada, sin generar tokens (0 tokens generados), reutilizando la caché KV in-place. El modo System 2 activa deliberación adaptativa (hasta 8192 tokens nuevos en la configuración evaluada) solo cuando la confianza de la decisión rápida cae por debajo de un umbral, mediante enrutamiento basado en la diferencia de logits (Gap-Only routing en la variante 9B).
 
-El post-entrenamiento introduce dos modos: Sistema 1, que puntúa opciones en una sola pasada de prefill con 0 tokens generados, y Sistema 2, que activa deliberación multi-paso reutilizando la caché KV del prefill sin re-prefill. La calibración se realiza mediante "Thermostasis": un desplazamiento opcional de prior binario, softcapping de logits con tanh (C = 30,0), centrado de suma cero y un termostato analítico 2D sin parámetros ajustados por validación. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO.
+La calibración se gestiona con Thermostasis, que produce probabilidades calibradas sin necesidad de ajustar escalares de temperatura sobre validación (raw unfitted). El autor reporta ECE Top-1 agrupado de 0,0245 en la variante 9B y valores de 0,0107–0,0145 para 4B con escalado de temperatura OOF de 5 folds. No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición exacta del dataset ni si se empleó RLHF o DPO; únicamente se referencia el dataset Decision Index 0.3 y el benchmark JevBench-231.
 
 ## Capacidades
 
-- Generación de decisiones calibradas sobre opciones candidatas (2–255 opciones) en una sola pasada, sin generar tokens.
-- Razonamiento multi-paso mediante el modo dual (Sistema 2) con deliberación conjunta y salida final.
-- Clasificación y calibración de probabilidades de opciones.
-- Enrutamiento (routing) y selección entre alternativas.
-- Capacidades multimodales heredadas del backbone Qwen3.5 (texto, JSON estructurado, layouts de UI y estados espaciales según la model card).
-- Soporte de contexto largo de hasta 262.144 tokens.
-- Capacidad de salida con cero tokens (zero-token exits) en un 43,7% de los casos según el autor.
-- Idiomas: únicamente inglés según la model card.
+- Toma de decisiones tipadas: selección entre opciones con salida estructurada y puntuación de confianza.
+- Clasificación y calibración de probabilidades (ECE bajo) orientada a producción.
+- Enrutamiento (routing) de consultas o tareas hacia distintos modelos o herramientas.
+- Modo System 1 de decisión en una sola pasada, sin generación de tokens.
+- Modo System 2 de deliberación adaptativa multi-paso cuando la confianza es baja.
+- Razonamiento causal evaluado en JevBench-231 (88,31% de precisión en modo dual a 8K).
+- Capacidades multimodales declaradas en las etiquetas del modelo (multimodal, classification).
+- Soporte de tool calling y function calling: no disponible explícitamente en la información.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Modo thinking: sí, mediante el modo System 2 de deliberación (etiquetas think no documentadas).
 
 ## Casos de uso
 
-- Enrutamiento de intenciones en atención al cliente: el modelo puede puntuar directamente entre un conjunto de intenciones candidatas en una sola pasada de prefill, sin generar texto, lo que reduce la latencia en sistemas de triaje con contexto largo (hasta 256K tokens).
-- Clasificación de documentos con contexto extenso: gracias a su ventana de 262.144 tokens, puede procesar contratos, informes o expedientes completos y decidir entre categorías predefinidas con calibración de probabilidades.
-- Navegación web automatizada: la model card reporta un 83,00% en Mind2Web en la suite comercial, lo que lo hace adecuado para agentes que seleccionan acciones sobre interfaces.
-- Decisión de llamada a herramientas (When2Call): con un 80,00% reportado en When2Call, puede integrarse en pipelines de agentes para decidir cuándo invocar una función externa.
-- Moderación y detección de riesgo: el autor menciona prior binario para alucinación en RAGTruth y phishing en PhishNChips, útil en sistemas de filtrado y seguridad.
-- Dinámica espacial multiagente: la demo JevBall con 22 agentes bajo SLA de 300 ms sugiere uso en simulación y control de agentes en tiempo real.
-- Asistente de reuniones en tiempo real: la demo Full-Duplex Meeting Sentinel apunta a aplicaciones de seguimiento y decisión sobre transcripciones en vivo.
+- Enrutamiento de consultas en sistemas multi-modelo: el modelo puntúa en una sola pasada qué modelo o herramienta debe atender cada petición, con latencia de milisegundos y sin generar tokens, lo que lo hace adecuado como router de baja latencia.
+- Moderación y clasificación de contenido: emite decisiones tipadas con probabilidad calibrada, permitiendo fijar umbrales de confianza fiables en lugar de depender de texto generado.
+- Selección de herramientas en agentes: dado un conjunto de herramientas disponibles, el modelo decide cuál invocar mediante puntuación de opciones, reduciendo el coste frente a un LLM generativo.
+- Control de calidad con abstención: gracias a su calibración, puede derivar a revisión humana los casos con confianza baja (System 2 o escalado), útil en pipelines de datos.
+- Evaluación automática de respuestas: clasifica y puntúa pares pregunta-respuesta en pipelines de evaluación, con salida estructurada y ECE controlado.
+- Enrutamiento de soporte al cliente: decide la categoría o el departamento de un ticket en una sola pasada, con escalado a deliberación en casos ambiguos.
+- Filtrado previo en RAG: decide si una consulta requiere recuperación externa (estilo When2Call) antes de invocar el recuperador, ahorrando coste.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados):
+Resultados declarados por el autor (no verificados, `verified: false`):
 
-| Benchmark | Métrica | Valor |
+| Benchmark | Métrica | Tractus-4B |
 |---|---|---|
 | Decision Index 0.3 | Balanced Skill | 41,31 |
-| Decision Index 0.3 | Balanced Raw Accuracy | 55,56% |
-| JevBench 231 | Overall Accuracy (dual-mode, 8K) | 88,31% (204/231) |
-| JevBench 231 | Single-pass Tractus-decision | 76,19% |
-| Pooled 9-Task | Accuracy | 72,08% (+7,51 pp sobre single-pass) |
-| Matched Commercial Suite (256K) | JevBench | 89,61% (207/231) |
-| Matched Commercial Suite (256K) | Mind2Web | 83,00% |
-| Matched Commercial Suite (256K) | When2Call | 80,00% |
-| Matched Commercial Suite (256K) | Pooled ECE (raw) | 4,99% (1,07% OOF) |
-| Amazon ESCI (Tractus-decision-4B) | Accuracy | 67,10% con ECE 2,46% raw / 1,45% OOF |
+| Decision Index 0.3 | Balanced Raw Accuracy | 55,56 |
+| JevBench-231 | Overall Accuracy (Dual-Mode, 8K) | 88,31% |
 
-Desglose JevBench 231 dual-mode 8K: 48/48 Easy, 69/72 Standard, 87/111 Hard.
+Datos comparativos de la model card (split completo unificado, N=7.235) para la variante 4B frente a APIs comerciales:
+
+| Benchmark | Tractus-4B (Dual) | Tractus-decision-4B | Gemini Decision 1 | TypeSafe Jev 1.14 | GPT-6 Luna | Gemini 3.5 Flash-Lite |
+|---|---|---|---|---|---|---|
+| JevBench (público / 231) | 88,74%* | 80,52%* | 92,2% | 90,0% | 90,9% | 86,6% |
+| Amazon ESCI (Macro-F1) | 59,23%* | 63,12%* | 58,7% | 56,7% | 54,7% | 47,2% |
+| New Yorker Caption | 65,00%* | 78,00%* | 79,7% | 72,0% | 68,4% | 73,7% |
+| Mind2Web Multimodal | 85,00%* | 88,00%* | 86,2% | 86,8% | 81,8% | 78,0% |
+| PubMedQA | 70,00%* | 76,00%* | 79,8% | 78,2% | 74,4% | 77,6% |
+| Global-MMLU-Lite (12 no-EN) | 77,00%* | 67,00%* | 86,0% | 85,0% | 79,6% | 78,8% |
+| When2Call | 84,00%* | 75,00%* | 79,9% | 82,0% | 70,4% | 60,9% |
+
+*Los valores marcados con asterisco corresponden a la tabla de la model card para la variante 4B; la tabla original está truncada en la información disponible, por lo que la asignación exacta de columnas debe contrastarse con la model card completa. Los valores de ECE OOF de 5 folds reportados para 4B son 0,0107 (Dual) y 0,0145 (decision). No se han publicado otros resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: BF16 aproximadamente 8,4 GB; INT4 aproximadamente 2,2 GB (según model card).
-- GPU recomendadas: no se especifican modelos concretos; la model card menciona ejecución en Apple Silicon Metal GPU (MLX INT4) y CUDA/PyTorch (BF16).
-- Cabe en GPU de consumo: con INT4 (2,2 GB) es viable en GPUs consumer con al menos 4–6 GB de VRAM; en BF16 requiere alrededor de 8,4 GB, asequible en RTX 3060 12 GB, RTX 4070 o superiores.
-- Opciones de despliegue: transformers (librería declarada), endpoints compatibles; no se detallan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: la model card menciona SLA de 300 ms en la demo JevBall y un 43,7% de salidas con cero tokens; no se publican cifras de throughput.
+- VRAM estimada en BF16: aproximadamente 9,7 GB de pesos (tamaño del repo), más overhead de activaciones y caché KV; en la práctica se recomienda 16 GB o más para contexto corto.
+- Cuantización: no se documentan pesos GGUF ni cuantizados; sería necesario convertir a 8-bit o 4-bit (por ejemplo con bitsandbytes) para reducir requisitos, con impacto en calibración no evaluado.
+- GPU recomendadas: A100 40/80 GB o H100 para contexto largo (262K) y lotes grandes; RTX 4090 (24 GB) suficiente para BF16 en contexto moderado.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 (24 GB) en BF16; en GPUs de 12–16 GB requeriría cuantización.
+- Despliegue: transformers (librería declarada), endpoints compatibles; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia: en la variante 9B se reportan 47,4 ms (System 1, 1 prompt) y 0,14 s (3 prompts) en GPU emparejada; para 4B no se publican cifras de latencia específicas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| Tractus-4B | 4,84B (4,21B según card) | 262.144 | Decisión dual-mode sobre Qwen3.5 | modified-mit |
-| Tractus-decision-4B | no disponible | 262.144 | Solo Sistema 1 (single-pass) | modified-mit |
-| Qwen3.5-4B-Base | 4B (base) | no disponible | LLM generativo vision-language | Apache-2.0 |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Tractus-4B | 4,84B | No disponible (backbone Qwen3.5-4B) | Decisión tipada, doble modo | Modified MIT | Hugging Face |
+| Qwen3.5-4B (Think) | ~4B | No disponible | LLM generativo con thinking | Según Qwen | Hugging Face |
+| Tractus-9B (GO) | ~9B | 262.144 | Decisión tipada, doble modo | Modified MIT | Hugging Face |
+| Gemini 3.5 Flash-Lite | No disponible | No disponible | LLM comercial | Propietaria | API comercial |
 
-No se dispone de datos de benchmarks comparables con otros modelos de decisión de la misma categoría en la información proporcionada.
+Frente a Qwen3.5-4B (Think), Tractus-4B obtiene 89,18% en JevBench-231 y 84% en When2Call, con salidas en una sola pasada y menor coste de decodificación; Qwen3.5-4B (Think) reporta 2.925 tokens medios y 65 fallos de parseo en la suite de 831 ítems, frente a 0 fallos de Tractus. Frente a APIs comerciales, Tractus-4B es competitivo en Mind2Web y When2Call, pero queda por debajo en Global-MMLU-Lite y New Yorker Caption.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información disponible; al entrenarse sobre Qwen3.5, puede heredar sesgos del corpus base.
-- Riesgo de alucinación: el autor menciona un prior binario que añade +3,2 en alucinación sobre RAGTruth, lo que indica que el modelo puede verse afectado en tareas de veracidad.
-- Limitaciones de idioma: solo inglés declarado; no hay soporte multilingüe confirmado.
-- Restricciones de licencia: licencia "modified-mit" con términos comerciales/MaaS propios de Tractus y aviso Apache-2.0 de Qwen3.5; es necesario revisar el archivo LICENSE antes de uso comercial.
-- Los benchmarks son declarados por el autor y no están verificados (verified: false).
-- El pipeline es "decision-model", no text-generation convencional; requiere adaptación de la integración (por ejemplo, quickstart_dual_mode.py).
-- El modelo tiene pocas descargas (11) y ningún "like", lo que sugiere poca validación externa.
+- Resultados de benchmarks declarados por el autor y no verificados (`verified: false`); deben tratarse como indicativos.
+- Modelo especializado en decisiones tipadas, no en generación de texto libre de propósito general.
+- Idiomas: solo inglés declarado; el rendimiento multilingüe no está garantizado pese a evaluarse en Global-MMLU-Lite no-EN.
+- Licencia Modified MIT: revisar el archivo LICENSE antes de uso comercial, ya que modifica los términos estándar de MIT.
+- Riesgo de alucinación en el modo System 2 cuando se activa deliberación generativa; el modo System 1 no genera texto, pero depende de la calidad de las opciones presentadas.
+- Calibración sensible al prompt y al conjunto de opciones; los valores ECE reportados corresponden a configuraciones concretas.
+- La información sobre cuantización, longitud de contexto exacta del 4B y datos de entrenamiento no está disponible.
+- La tabla comparativa de la model card está truncada en la información disponible; verificar cifras en la fuente original.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Ethan33X/Tractus-4B
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
-- Variante single-pass: https://huggingface.co/Ethan33X/Tractus-decision-4B
-- Variante 0.8B: https://huggingface.co/Ethan33X/Tractus-0.8B
-- Variante 2B: https://huggingface.co/Ethan33X/Tractus-2B
-- Variante 9B: https://huggingface.co/Ethan33X/Tractus-9B
+- Paper (arXiv): https://arxiv.org/abs/2611.40633
+- Repositorio GitHub: https://github.com/XieShaocong33Ethan/Tractus
 - Dataset Decision Index 0.3: https://huggingface.co/datasets/Ethan33X/tractus-decision-index-0.3
-- Licencia: https://huggingface.co/Ethan33X/Tractus-4B/blob/main/LICENSE
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
+- Referencia de APIs comerciales (DataCamp): https://www.datacamp.com/blog/gemini-decision-1

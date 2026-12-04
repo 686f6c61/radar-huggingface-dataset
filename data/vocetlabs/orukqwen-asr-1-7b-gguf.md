@@ -2,48 +2,50 @@
 
 ## Resumen
 
-OrukQwen-ASR 1.7B GGUF es un modelo publicado por el usuario vocetlabs en Hugging Face bajo licencia Apache 2.0. Por el identificador y el sufijo del repositorio, se trata de una conversión al formato GGUF de un modelo de reconocimiento automático del habla (ASR) de aproximadamente 1.700 millones de parámetros, presumiblemente derivado de la familia Qwen. El repositorio no incluye model card sustantiva: la única información disponible es la declaración de licencia.
+OrukQwen-ASR 1.7B GGUF (Q4_K_M) es una conversión cuantizada del modelo de reconocimiento automático del habla `oruk/orukqwen-asr-1.7b`, publicada por vocetlabs como artefacto de distribución para Vocet, una aplicación de dictado para macOS. El modelo original es un ajuste fino (fine-tune) de Qwen3-ASR 1.7B, desarrollado por el equipo Qwen de Alibaba bajo licencia Apache 2.0, y especializado en transcripción de voz en inglés. Esta variante GGUF no introduce entrenamiento adicional: solo convierte los pesos originales a formato GGUF y los cuantiza a Q4_K_M para su uso en inferencia local.
 
-No se dispone de datos sobre arquitectura concreta, longitud de contexto, idiomas soportados, proceso de entrenamiento ni resultados de benchmarks. La ficha se limita, por tanto, a lo verificable en la información proporcionada, marcando explícitamente como no disponible todo aquello que el autor no ha documentado.
+El interés de esta ficha radica en que ejemplifica el patrón de despliegue de modelos ASR pequeños en dispositivos de consumo: un modelo de aproximadamente 2.038 millones de parámetros (2,038 mil millones), empaquetado en un único fichero de 1,32 GB, pensado para ejecutarse en local con el runtime transcribe.cpp. No es un modelo conversacional de propósito general ni funciona con llama.cpp; su único cometido es transcribir audio a texto en inglés.
 
-La relevancia del modelo es difícil de evaluar sin documentación: el formato GGUF sugiere orientación a inferencia local con llama.cpp y derivados, pero la ausencia de especificaciones y de ejemplos de uso limita seriamente su adopción en producción sin una validación previa por parte del integrador.
+La relevancia actual es doble: por un lado, demuestra la madurez de las herramientas de conversión a GGUF aplicadas a modelos de audio (no solo a LLM de texto); por otro, ilustra cómo un modelo base de ASR puede redistribuirse como artefacto de aplicación concreta, con licencia permisiva y trazabilidad de revisión y hash del fichero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer orientado a ASR, sin confirmar) |
-| Parametros totales | 1.7B (según el identificador del repositorio) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base derivado de Qwen3-ASR 1.7B; arquitectura del transformer de audio no detallada en la informacion proporcionada) |
+| Parametros totales | 2.038.078.608 (dato real de safetensors del modelo base) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato GGUF; niveles concretos no especificados) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | Q4_K_M (unica version publicada en este repositorio) |
+| Idiomas soportados | ingles (en); el modelo original esta ajustado para ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (fichero `orukqwen-asr-1.7b-Q4_K_M.gguf`, 1.319.830.656 bytes) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card del repositorio no contiene descripción de arquitectura, composición del dataset, número de tokens de entrenamiento ni detalles sobre fases de ajuste (RLHF, DPO u otras). El sufijo "Qwen" en el nombre sugiere un origen o destilación a partir de modelos de esa familia, pero el autor no lo confirma en la documentación publicada.
+El modelo base es un ajuste fino de Qwen3-ASR 1.7B, el sistema de reconocimiento automático del habla del equipo Qwen de Alibaba. Según la model card, el ajuste fino (realizado por el autor original, oruk) está orientado al inglés y no produce por sí mismo mayúsculas ni puntuación; esa normalización se delega a un paso de limpieza posterior en la aplicación que lo consume. No se detalla en la información proporcionada la composición del dataset de ajuste fino, el número de tokens de audio empleados, ni si hubo etapas de RLHF o DPO.
 
-Tampoco se documenta si el modelo incorpora codificador de audio, tokenizador específico, ni qué variante de arquitectura ASR emplea (por ejemplo, encoder-decoder tipo Whisper, o un LLM multimodal con proyección de audio). Cualquier afirmación al respecto sería especulativa.
+La conversión a GGUF se realizó con transcribe.cpp en el commit `db678a03`, aplicando cuantización Q4_K_M. No se realizó ningún entrenamiento ni modificación de los pesos más allá de la conversión y cuantización. El fichero resultante tiene un SHA-256 documentado (`057471662f060800a6374708ad679d4abe51775e52ca591a88ea4ade78b273bb`), lo que permite verificar la integridad de la descarga. Es importante subrayar que este modelo no es un modelo de chat de llama.cpp: requiere el runtime transcribe.cpp, específico para transcripción de audio.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR): inferido del nombre del repositorio; no documentado en la model card.
-- Generación de texto, razonamiento, código o matemáticas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio adicional): no disponible.
+- Transcripción de voz a texto en inglés (speech-to-text).
+- Reconocimiento automático del habla en modo dictado, orientado a audio de micrófono de un solo hablante.
+- No genera puntuación ni mayúsculas de forma nativa; requiere un paso de postprocesado externo.
+- No soporta tool calling ni function calling (no es un modelo de lenguaje conversacional).
+- No soporta razonamiento multi-paso ni uso como agente.
+- Capacidades multilingües limitadas al inglés; no se documentan otros idiomas.
+- No dispone de modo thinking, visión ni audio de salida.
+- Inferencia local en dispositivo mediante transcribe.cpp.
 
 ## Casos de uso
 
-- Transcripción local de audio en entornos sin conectividad: el formato GGUF permite ejecutar el modelo con llama.cpp u otros runners compatibles en máquinas sin GPU dedicada, siempre que el integrador valide previamente la calidad de transcripción, no documentada por el autor.
-- Prototipado rápido de pipelines ASR: al ser un único fichero GGUF de ~1.7B parámetros, puede integrarse en scripts de prueba para evaluar latencia y calidad antes de comprometerse con un modelo mayor.
-- Subtitulado automático de vídeo en flujos de postproducción: requiere validación empírica de la precisión y de los idiomas soportados, ya que el autor no los especifica.
-- Preprocesado de notas de voz en aplicaciones de productividad: el tamaño reducido facilita el despliegue en portátiles y estaciones de trabajo de gama media.
-- Investigación comparativa de modelos ASR: útil como punto de referencia adicional en experimentos de evaluación, siempre que se documenten las condiciones de prueba.
-- Filtrado y clasificación de audio en pipelines de datos: la transcripción previa puede alimentar etapas posteriores de búsqueda o etiquetado, condicionada a la calidad real del modelo.
+- Dictado en aplicaciones de escritorio: es el caso de uso nativo del artefacto, que alimenta la app Vocet en macOS; el modelo transcribe la voz del usuario en local y un paso de limpieza añade puntuación y mayúsculas.
+- Transcripción de notas de voz en local: integrable en herramientas de productividad que necesiten convertir grabaciones cortas en texto sin enviar audio a la nube, gracias a su tamaño de 1,32 GB en Q4_K_M.
+- Subtitulado o indexación de audio de un solo hablante en inglés: útil para generar borradores de transcripción que luego se revisan, dado que no produce puntuación automática.
+- Prototipado de pipelines ASR embebidos: sirve como modelo de referencia para evaluar transcribe.cpp en hardware de consumo antes de escalar a modelos mayores.
+- Aplicaciones de accesibilidad: dictado por voz para usuarios con movilidad reducida en entornos de escritorio, con inferencia totalmente offline.
+- Investigación en cuantización de modelos de audio: al ser un GGUF Q4_K_M documentado con hash y commit de conversión, permite reproducir experimentos de calidad frente al modelo original en safetensors.
 
 ## Benchmarks y rendimiento
 
@@ -51,27 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 1.7B en GGUF, las cuantizaciones de 4 bits suelen ocupar del orden de 1-1,5 GB de pesos, y las de 8 bits en torno a 2 GB, aunque el autor no confirma estos valores ni los niveles de cuantización incluidos.
-- GPU recomendadas: no disponible. Por tamaño, cabría esperar ejecución viable en GPU consumer con 4-8 GB de VRAM, pero no está verificado.
-- Cabe en GPU consumer: probablemente sí en modelos con 6-8 GB de VRAM o más, sujeto a validación.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) por el formato GGUF; compatibilidad con vLLM o TGI no confirmada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1,3-2 GB en Q4_K_M (el fichero pesa 1,32 GB; el runtime añade overhead de contexto y buffers de audio).
+- GPU recomendadas: no se especifican en la información proporcionada; por tamaño, cualquier GPU con 2-4 GB de VRAM libre es suficiente en teoría.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU moderna con al menos 2-4 GB de VRAM; también es viable en CPU.
+- Opciones de despliegue: exclusivamente transcribe.cpp (commit `db678a03` documentado); no es compatible con llama.cpp, vLLM, TGI ni Ollama como modelo de chat.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparación rigurosa con alternativas ASR de tamaño similar.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / runtime |
+|---|---|---|---|---|---|
+| orukqwen-asr-1.7b-gguf (este) | ~2,04 B | no disponible | en | Apache 2.0 | GGUF / transcribe.cpp |
+| oruk/orukqwen-asr-1.7b (original) | ~2,04 B | no disponible | en | Apache 2.0 | safetensors / no disponible |
+| Whisper large-v3 (referencia ASR) | ~1,55 B | 30 s de audio por ventana | multilingue | MIT | safetensors, GGUF (whisper.cpp) |
+| Qwen3-ASR 1.7B (modelo base) | ~1,7 B | no disponible | multilingue | Apache 2.0 | safetensors |
+
+Nota: los datos de Whisper large-v3 y Qwen3-ASR 1.7B se incluyen como referencia de categoría; no se dispone de comparación de rendimiento publicada entre ellos y este modelo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card prácticamente vacía: solo declara la licencia; no hay información sobre arquitectura, entrenamiento, idiomas ni uso previsto.
-- Sin benchmarks ni evaluación publicada: imposible estimar calidad de transcripción, WER ni robustez ante ruido o acentos.
-- Idiomas soportados desconocidos: no se puede asumir cobertura multilingüe ni siquiera monolingüe concreta.
-- Riesgo de alucinación y errores de transcripción: inherente a cualquier modelo ASR, agravado por la falta de documentación sobre mitigaciones.
-- Sesgos desconocidos: al no documentarse la composición del dataset, no es posible evaluar sesgos de dominio, acento o género.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el integrador asume toda la responsabilidad sobre el cumplimiento y la calidad; conviene verificar la procedencia de los pesos base (posible modelo Qwen subyacente) por si arrastrara condiciones adicionales.
-- Repositorio sin descargas ni interacción: sin señales de validación por parte de la comunidad; tratar como material experimental.
-- Fecha de creación futura en los metadatos (2026-11-21): inconsistencia que conviene tener en cuenta al evaluar la trazabilidad del repositorio.
+- Solo inglés: el modelo está ajustado para inglés y no se documentan otros idiomas.
+- No genera puntuación ni mayúsculas de forma nativa; cualquier uso en producción requiere un paso de postprocesado.
+- Riesgo de alucinación en audio con ruido, acentos no cubiertos por el ajuste fino o habla solapada; no se documentan métricas de error (WER) en la información disponible.
+- No es un modelo conversacional: no admite tool calling, agentes ni instrucciones de sistema.
+- Dependencia estricta del runtime transcribe.cpp; no funciona en ecosistemas llama.cpp/Ollama.
+- La licencia Apache 2.0 permite uso comercial, pero exige conservar avisos de atribución a los autores originales (oruk y el equipo Qwen).
+- Este repositorio es una redistribución de un tercero; la responsabilidad sobre cambios en el modelo original recae en sus autores.
+- No se dispone de información sobre sesgos demográficos o acústicos del ajuste fino.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vocetlabs/orukqwen-asr-1.7b-gguf
+- Repositorio Hugging Face: https://huggingface.co/vocetlabs/orukqwen-asr-1.7b-gguf
+- Modelo base: https://huggingface.co/oruk/orukqwen-asr-1.7b
+- Runtime de inferencia: https://github.com/handy-computer/transcribe.cpp
+- Aplicación Vocet: https://vocetlabs.com

@@ -2,55 +2,50 @@
 
 ## Resumen
 
-`distributedcognition/Ternary-Bonsai-2-27B-abliterated` es un repositorio publicado en Hugging Face por el usuario `distributedcognition`. La informacion disponible en la ficha publica es minima: unicamente figura la etiqueta `gguf`, la region `us`, un contador de 12 descargas y 0 likes, y una fecha de creacion y ultima actualizacion del 19 de septiembre de 2026 (con una diferencia de menos de 30 segundos entre ambas, lo que sugiere una subida automatizada o incompleta).
+Ternary-Bonsai-2-27B-abliterated es una variante "abliterated" (sin censura) del modelo Ternary-Bonsai-2-27B, un modelo de lenguaje de aproximadamente 26.900 millones de parametros desarrollado originalmente por prism-ml y redistribuido por el usuario distributedcognition. La caracteristica principal del modelo es el uso de pesos ternarios (valores -1, 0 y +1), una tecnica de cuantizacion extrema que reduce drasticamente el espacio de almacenamiento y el coste computacional en inferencia a costa de cierta perdida de precision. El nombre "Bonsai" y la referencia a "qwen3.8" en los tags sugieren una base derivada de la familia Qwen3.
 
-El nombre del repositorio sugiere que se trata de una variante del modelo "Bonsai 2" de 27.000 millones de parametros, cuantizada en formato ternario (posiblemente pesos de {-1, 0, +1}, un esquema habitual en cuantizacion extrema tipo 1.58 bits) y sometida a un proceso de "abliteration" (eliminacion o reduccion de las capas de rechazo alineadas). Ninguno de estos extremos esta confirmado por la informacion proporcionada: la model card no incluye pipeline, licencia, idiomas ni descripcion tecnica.
+La version abliterated elimina los mecanismos de rechazo del modelo original mediante la tecnica de abliteration, que identifica y suprime la direccion del espacio de activaciones asociada al comportamiento de negativa. El resultado es un modelo que responde a practicamente cualquier peticion sin filtros de seguridad incorporados, lo que lo hace adecuado para investigacion sobre alineamiento, red teaming y estudios de seguridad, pero problematico para despliegues en produccion orientados al publico general.
 
-La relevancia de este repositorio es hoy muy limitada y debe tratarse con cautela. El campo de parametros totales reportado en safetensors es de 327.680, una cifra incompatible con un modelo de 27B y que apunta a un artefacto de indexacion, a un repositorio vacio o a un fallo en el proceso de publicacion. El tamano del repositorio se indica como 0.0 GB, pese a la etiqueta GGUF, lo que refuerza la hipotesis de que los pesos no estan efectivamente alojados o lo estan de forma incompleta. No se ha localizado documentacion tecnica, paper ni anuncio asociado.
+El modelo se distribuye exclusivamente en formato GGUF (19,4 GB de repositorio) bajo licencia Apache 2.0, con acceso restringido que requiere aceptar condiciones en Hugging Face. Su relevancia actual radica en que combina tres tendencias recientes: cuantizacion ternaria para eficiencia extrema, modelos sin censura para investigacion de seguridad y el ecosistema GGUF para inferencia local en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere transformer denso, sin confirmar) |
-| Parametros totales | 327.680 segun el dato de safetensors del repositorio; el nombre indica 27B, dato no confirmado |
-| Parametros activos | no disponible (no hay evidencia de que sea MoE) |
+| Arquitectura | Transformer (derivada de Qwen3, segun tags "qwen3.8") |
+| Parametros totales | 26.895.998.464 (~26,9 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la etiqueta `gguf` sugiere cuantizacion GGUF; el nombre apunta a ternaria, sin confirmar) |
+| Tipos de cuantizacion | Ternaria (pesos en {-1, 0, +1}); empaquetado GGUF |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | etiqueta `gguf` en Hugging Face; el repositorio declara 0.0 GB de contenido, por lo que la disponibilidad real de pesos no esta confirmada |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura, el proceso de entrenamiento, el volumen de tokens, la composicion del dataset ni el uso de tecnicas de alineacion como RLHF o DPO. La unica pista disponible es el propio nombre del repositorio: "Ternary" apunta a un esquema de cuantizacion de pesos ternarios (pesos restringidos a tres valores, con escalas de cuantizacion asociadas), una linea de trabajo popularizada por aproximaciones tipo BitNet b1.58; "Bonsai-2-27B" apunta a un modelo base de aproximadamente 27.000 millones de parametros; y "abliterated" hace referencia a la practica de modificar o eliminar las direcciones de activacion responsables del rechazo, de modo que el modelo responde a peticiones que el modelo original declinaria.
+La arquitectura subyacente es un transformer denso de aproximadamente 26,9 mil millones de parametros, presumiblemente derivado de la familia Qwen3 segun los tags del repositorio ("qwen3.8"). La innovacion central es la cuantizacion ternaria: los pesos se restringen a tres valores discretos (-1, 0, +1), lo que reduce el coste de almacenamiento a aproximadamente 2 bits por peso en lugar de 16 bits en FP16. Esto explica que un modelo de 27B ocupe solo 19,4 GB en el repositorio, frente a los ~54 GB que ocuparia en FP16.
 
-Ninguna de estas inferencias esta respaldada por documentacion del autor. Tampoco hay evidencia de innovaciones tecnicas adicionales (atencion lineal, decodificacion especulativa, decodificacion por mezcla de expertos o arquitecturas hibridas). Si el modelo es efectivamente una cuantizacion ternaria de un transformer denso de 27B, el interes tecnico residiria en la reduccion de huella de memoria a aproximadamente 2-3 bits por peso efectivo, pero este extremo no puede verificarse con la informacion disponible.
+El proceso de abliteration consiste en calcular la direccion media de las activaciones en las capas que producen el comportamiento de rechazo (habitualmente identificado mediante pares de prompts maliciosos y benignos), y restar esa direccion de los pesos o de las activaciones durante la inferencia. Esto elimina la tendencia del modelo a negarse a responder sin necesidad de reentrenamiento. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad especifica del modelo.
-- No hay informacion sobre generacion de texto, razonamiento, codigo o matematicas.
-- No hay informacion sobre soporte de tool calling o function calling.
-- No hay informacion sobre capacidades de agente o razonamiento multi-paso.
-- No hay informacion sobre cobertura multilingue.
-- No hay informacion sobre modos especiales (thinking mode, vision, audio).
-- La unica capacidad que el nombre sugiere, y que no esta confirmada, es la ausencia o reduccion de rechazos ante peticiones sensibles derivada del proceso de abliteration.
+- Generacion de texto conversacional multi-turno, segun el tag "conversational".
+- Razonamiento y respuesta a instrucciones sin filtros de rechazo incorporados (efecto de la abliteration).
+- Generacion de codigo y matematicas, heredadas presumiblemente de la base Qwen3 (no confirmado en la informacion disponible).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; el repositorio no declara idiomas.
+- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos con la informacion disponible. El repositorio no presenta model card descriptiva, no declara pesos utilizables (0.0 GB de contenido) y no aporta benchmark alguno que permita situar sus capacidades. Cualquier escenario de produccion propuesto seria especulativo.
-
-A modo de orientacion general, un modelo hipotetico de 27B cuantizado en ternario con contexto largo se emplearia tipicamente en:
-
-- Inferencia en GPU de gama media o incluso CPU con requisitos de memoria muy reducidos, si la cuantizacion ternaria esta correctamente implementada.
-- Despliegue en entornos con restricciones severas de VRAM, donde un 27B en FP16 no cabria.
-- Experimentacion en investigacion sobre cuantizacion extrema y su impacto en calidad.
-- Analisis de sesgos y de comportamiento tras tecnicas de abliteration.
-- Evaluaciones de robustez frente a contenido sensible en entornos controlados de laboratorio.
-- Comparativas academicas entre cuantizacion ternaria y cuantizaciones de 4 y 8 bits.
-
-Estos puntos son genericos y no constituyen una recomendacion de uso de este repositorio concreto, cuyo contenido no ha podido verificarse.
+- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como responde un LLM sin mecanismos de rechazo, comparando sus salidas con las del modelo base para analizar que comportamientos quedan suprimidos por el alineamiento y como se distribuyen en el espacio de activaciones.
+- Red teaming y evaluacion de robustez: util para generar ataques adversariales y prompts maliciosos que luego se prueban contra modelos alineados, aprovechando que este modelo no bloquea la generacion de contenido sensible.
+- Inferencia local en hardware de consumo: gracias a los pesos ternarios (~19,4 GB en GGUF), el modelo puede ejecutarse en GPUs con 24 GB de VRAM como la RTX 4090, o incluso en configuraciones con menos memoria mediante offloading parcial a CPU con llama.cpp.
+- Experimentacion con cuantizacion ternaria: sirve como banco de pruebas para medir la degradacion de calidad frente al modelo en FP16 y para validar kernels de inferencia ternaria en entornos de investigacion.
+- Generacion de contenido creativo sin restricciones: escritura de ficcion, guiones o narrativa que aborde temas sensibles sin las negativas tipicas de modelos alineados, en contextos donde el operador asume la responsabilidad del contenido.
+- Fine-tuning posterior sobre dominios especializados: al estar bajo Apache 2.0 y en formato GGUF, puede servir de base para experimentos de ajuste en tareas donde se requiera un modelo sin sesgo de rechazo, aunque el fine-tuning sobre GGUF requiere conversion previa a safetensors.
+- Analisis de sesgos y toxicidad: estudiar que tipo de contenido emerge cuando se eliminan las barreras de seguridad, como insumo para disenar mejores filtros en sistemas en produccion.
 
 ## Benchmarks y rendimiento
 
@@ -58,34 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la etiqueta `gguf` sugiere compatibilidad potencial con llama.cpp u Ollama, pero el repositorio declara 0.0 GB, por lo que no hay pesos descargables verificados.
-- Latencia y throughput: no disponible.
-
-Como referencia puramente orientativa, y sin que pueda atribuirse a este repositorio, un transformer denso de 27B en FP16 requeriria del orden de 54 GB solo para pesos, lo que exige A100 80GB, H100 o multiples GPU de consumo; en cuantizaciones de 4 bits la cifra bajaria a unos 14-16 GB, apta para RTX 4090 o RTX 3090; y una hipotetica representacion ternaria podria reducir la huella a unos 7-10 GB, aunque el soporte de kernels para este formato es limitado y el rendimiento real depende de la implementacion. Estas cifras son estimaciones genericas y no estan confirmadas para este modelo.
+- VRAM estimada para inferencia: aproximadamente 19,4 GB para los pesos en formato ternario GGUF; el overhead de contexto y cache KV anade varios GB adicionales segun la longitud de contexto configurada.
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 (24 GB) para carga completa en una sola GPU; A100 40/80 GB y H100 para despliegues con contexto largo o batched inference.
+- Cabe en GPU de consumo: si, en GPUs con 24 GB o mas (RTX 3090, 4090, 5090). En GPUs de 16 GB requeriria offloading parcial a CPU.
+- Opciones de despliegue: llama.cpp y Ollama son las opciones naturales para GGUF ternario; vLLM y TGI no soportan de forma estandar kernels ternarios, por lo que su uso requeriria validacion previa.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible establecer una comparativa rigurosa sin especificaciones confirmadas del modelo (parametros reales, contexto, licencia, idiomas y resultados de evaluacion). Las alternativas habituales en el espacio de cuantizacion extrema, como las implementaciones de BitNet b1.58 o las cuantizaciones GGUF de familias de 27B, no pueden contrastarse con este repositorio al no existir datos verificables sobre el mismo.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ternary-Bonsai-2-27B-abliterated | ~26,9B | no disponible | Ternaria (GGUF) | Apache 2.0 | Gated en HF |
+| Ternary-Bonsai-2-27B (base) | ~26,9B | no disponible | Ternaria (GGUF) | Apache 2.0 | Publico en HF |
+| Qwen3-32B (referencia de familia) | 32,8B | no disponible | FP16/BF16, GPTQ, AWQ, GGUF | Apache 2.0 | Publico en HF |
+
+La comparativa con modelos de la misma categoria es limitada porque los modelos ternarios de esta escala son poco comunes; la mayoria de alternativas con cuantizacion agresiva usan 4 bits (Q4_K_M) en lugar de 2 bits ternarios. El modelo base sin abliteration es la referencia mas directa para medir el efecto de la eliminacion de rechazos.
 
 ## Limitaciones y advertencias
 
-- El repositorio declara 0.0 GB de contenido, por lo que los pesos pueden no estar disponibles o estar incompletos. Verificar antes de cualquier uso.
-- El campo de parametros totales (327.680) es incompatible con el nombre del modelo (27B) y sugiere un error de indexacion o un repositorio mal construido.
-- Sin licencia declarada, el uso comercial es juridicamente indeterminado y, en la practica, no autorizado de forma explicita.
-- La ausencia de model card impide conocer el dataset de entrenamiento, los sesgos y las limitaciones idiomaticas.
-- Un modelo "abliterated" elimina o reduce los mecanismos de rechazo, lo que incrementa el riesgo de generar contenido danino, sesgado o ilegal. No es adecuado para aplicaciones orientadas al publico sin filtros adicionales.
-- Riesgo elevado de alucinacion y de degradacion de calidad si la cuantizacion ternaria es agresiva; no hay evaluaciones publicadas que cuantifiquen esta perdida.
-- La fecha de publicacion indicada (2026) y la diferencia de 29 segundos entre creacion y actualizacion son anomalas y aconsejan tratar la ficha como no fiable.
-- Los resultados de la busqueda web realizada no guardan ninguna relacion con el modelo: son hilos de foro sobre restauracion del sistema en Windows. No se ha localizado paper, blog, repositorio de codigo ni demo asociados.
+- Ausencia total de filtros de seguridad: la abliteration elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido danino, ilegal o toxico sin advertencia. No es apto para despliegues orientados al publico sin una capa externa de moderacion.
+- Degradacion por cuantizacion ternaria: la restriccion de pesos a tres valores introduce perdida de precision frente al modelo en FP16; se espera un deterioro en tareas de razonamiento complejo, matematicas y codigo, aunque no se han publicado mediciones concretas.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible, pero previsiblemente elevado en un modelo de 27B con cuantizacion extrema.
+- Idiomas no declarados: el repositorio no especifica que idiomas soporta; el rendimiento en castellano es incierto y requiere evaluacion empirica.
+- Longitud de contexto desconocida: no se indica la ventana de contexto, lo que impide planificar casos de uso que requieran contextos largos.
+- Acceso restringido: el modelo es gated y requiere aceptar condiciones en Hugging Face, lo que anade friccion a la reproducibilidad y a la integracion en pipelines automatizados.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero el operador asume toda la responsabilidad legal sobre el contenido generado, especialmente critico dado el caracter sin censura del modelo.
+- Procedencia y mantenimiento: el autor es un usuario individual (distributedcognition) que redistribuye un modelo de terceros (prism-ml); no hay garantias de soporte, actualizaciones ni documentacion tecnica detallada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/distributedcognition/Ternary-Bonsai-2-27B-abliterated
-- Paper: no disponible
-- Repositorio de codigo: no disponible
-- Blog o anuncio: no disponible
-- Demo: no disponible
-- La busqueda web no devolvio ningun resultado relevante sobre este modelo; los enlaces recuperados corresponden a foros de soporte tecnico de Windows sin relacion con el repositorio.
+- Modelo en Hugging Face: https://huggingface.co/distributedcognition/Ternary-Bonsai-2-27B-abliterated
+- Modelo base en Hugging Face: https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf

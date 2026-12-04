@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Persistent-Exploration-Gemma4-E4B-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo Persistent-Exploration-Gemma4-E4B, publicado por el usuario gsarch en Hugging Face. El repositorio lo mantiene mradermacher, conocido por generar y distribuir versiones cuantizadas de modelos abiertos para su uso con llama.cpp y herramientas compatibles. El modelo base parece derivarse de la familia Gemma, concretamente de una variante con nomenclatura E4B, aunque no se dispone de documentacion tecnica que confirme su arquitectura exacta.
+Persistent-Exploration-Gemma4-E4B es un modelo multimodal de razonamiento visual desarrollado por gsarch, afinado mediante aprendizaje por refuerzo (RL) sobre una base Gemma 4 de tipo MoE con 8.189 millones de parametros totales (aproximadamente 8,19 mil millones). El modelo esta especializado en busqueda visual persistente y razonamiento visual multi-paso con uso de herramientas, es decir, la capacidad de explorar iterativamente una imagen o entorno visual hasta resolver una tarea, en lugar de dar una respuesta unica en un solo paso.
 
-La relevancia de este repositorio es practica: ofrece el modelo base en multiples niveles de cuantizacion (desde Q2_K hasta Q8_0, ademas de F16), lo que permite desplegarlo en hardware con distintos presupuestos de memoria. Sin embargo, la informacion publicada es extremadamente escasa: no hay model card descriptiva, no se declara licencia, no se indican idiomas soportados ni se documentan capacidades, datos de entrenamiento o resultados de benchmarks.
+El repositorio aqui documentado, publicado por mradermacher, contiene unicamente cuantizaciones estaticas en formato GGUF del modelo original, lo que permite ejecutarlo en hardware de consumo mediante llama.cpp y derivados. Las cuantizaciones van desde Q2_K (3,3 GB) hasta f16 (16,5 GB), pasando por Q4_K_M (5,1 GB) o Q8_0 (8,8 GB).
 
-Por tanto, esta ficha debe interpretarse como una descripcion del artefacto de cuantizacion disponible, no del modelo subyacente. Cualquier evaluacion rigurosa requeriria consultar el repositorio del modelo base en gsarch/Persistent-Exploration-Gemma4-E4B, que no forma parte de la informacion proporcionada.
+La relevancia de este modelo radica en su enfoque en RL aplicado a exploracion visual persistente con tool use, una linea de investigacion activa para agentes multimodales. No obstante, la informacion publica disponible es escasa: no se detallan licencia, idiomas, contexto ni resultados de benchmarks en la model card del repositorio de cuantizaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere familia Gemma, sin confirmar) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer multimodal (base Gemma 4, variante E4B; detalles no disponibles) |
+| Parametros totales | 8.189.157.930 (dato real de safetensors) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
+| Idiomas soportados | en (segun la model card) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas, quantize_version 2, convert_type hf) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base. El nombre "Gemma4-E4B" sugiere una variante de la familia Gemma de Google, y el sufijo E4B podria indicar un tamano efectivo de aproximadamente 4 mil millones de parametros, pero esto es una inferencia a partir de la nomenclatura y no un dato confirmado. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El modelo se construye sobre una base Gemma 4 E4B, presumiblemente una variante de mezcla de expertos (MoE) por la nomenclatura "E4B", aunque la model card no detalla la configuracion exacta de expertos ni el numero de parametros activos. El modelo es multimodal, con capacidades de vision integradas para tareas de busqueda y razonamiento visual.
 
-Respecto al proceso de cuantizacion, la model card incluye metadatos tecnicos: quantize_version 2, output_tensor_quantised 1, convert_type hf y skip_mmproj 1. Este ultimo indica que no se ha incluido el proyector multimodal (mmproj) en las cuantizaciones, lo que sugiere que el modelo base podria tener componentes de vision no empaquetados en este repositorio, o simplemente que se ha omitido por defecto. Las cuantizaciones se han generado con la toolchain habitual de mradermacher sobre el checkpoint en formato Hugging Face del modelo original.
+El entrenamiento se realizo mediante aprendizaje por refuerzo sobre el dataset gsarch/Persistent-Exploration-RL-Data, orientado a la exploracion persistente en tareas visuales y al uso de herramientas. La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas adicionales como DPO o RLHF. Tampoco se documentan innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. La informacion sobre el proceso de entrenamiento es, por tanto, muy limitada.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes ni razonamiento multi-paso.
-- No se confirma capacidad multilingue ni se listan idiomas.
-- No se confirma modo thinking, vision ni audio.
-- El flag skip_mmproj sugiere que, si el modelo base tiene capacidad multimodal, esta no esta incluida en estas cuantizaciones.
+- Razonamiento visual multi-paso: el modelo esta disenado para tareas de exploracion visual persistente, donde necesita iterar sobre la informacion de una imagen hasta alcanzar una conclusion.
+- Busqueda visual (visual search): localizacion y seguimiento de elementos dentro de imagenes o entornos visuales.
+- Uso de herramientas (tool use): integrado en el flujo de razonamiento para consultar herramientas externas durante la resolucion de tareas.
+- Aprendizaje por refuerzo aplicado: el afinado con RL sugiere capacidades de razonamiento orientado a objetivos y toma de decisiones secuencial.
+- Multimodalidad: procesa entradas de imagen y texto de forma conjunta.
+- Idiomas: unicamente ingles segun la model card.
+- No se documentan capacidades de generacion de codigo, matematicas avanzadas, audio ni modo de pensamiento explicito.
 
 ## Casos de uso
 
-- Despliegue en llama.cpp: las cuantizaciones GGUF permiten ejecutar el modelo con llama.cpp en CPU o GPU, seleccionando el nivel de cuantizacion segun la memoria disponible.
-- Pruebas locales en hardware consumer: las variantes Q4_K_M y Q5_K_M son adecuadas para equipos con 8-16 GB de VRAM o RAM unificada, aunque el rendimiento real no se puede estimar sin conocer el tamano del modelo.
-- Integracion con Ollama o LM Studio: al ser GGUF, el modelo puede importarse en estos entornos para prototipado rapido, siempre que se valide previamente su calidad.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 niveles distintos, lo que permite medir la degradacion de calidad frente al modelo en F16 en tareas concretas.
-- Experimentacion en investigación: util para estudiar el comportamiento de un modelo derivado de Gemma en entornos con recursos limitados, una vez verificada su procedencia y licencia.
-- Servido con vLLM o TGI: no aplicable directamente, ya que estas herramientas consumen pesos en safetensors, no GGUF; seria necesario usar el modelo base original.
+- Analisis de imagenes medicas o tecnicas con exploracion iterativa: el modelo puede examinar distintas regiones de una imagen de forma secuencial para localizar anomalias, aprovechando su entrenamiento en busqueda visual persistente.
+- Inspeccion visual industrial: revision automatizada de imagenes de productos o componentes, donde el modelo explora zonas concretas para detectar defectos antes de emitir un veredicto.
+- Agentes visuales con tool use: integracion en pipelines donde el modelo consulta herramientas externas (por ejemplo, APIs de vision o bases de datos) durante el razonamiento visual, gracias a su entrenamiento especifico en tool use.
+- Automatizacion de tareas de UI testing: analisis de capturas de pantalla para localizar elementos de interfaz y verificar su estado mediante exploracion visual iterativa.
+- Asistentes de accesibilidad: descripcion detallada y exploracion guiada de imagenes para usuarios con discapacidad visual, con capacidad de responder preguntas de seguimiento sobre regiones concretas.
+- Investigacion en RL multimodal: uso como base para experimentos de aprendizaje por refuerzo en entornos visuales, dado que se publica el dataset de RL asociado.
+- Despliegue en local con cuantizacion: gracias a las versiones GGUF (desde 3,3 GB en Q2_K), puede ejecutarse en equipos de consumo para prototipos y pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
@@ -51,28 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el numero de parametros del modelo base.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: no confirmada; depende del tamano real del modelo, que no se documenta.
-- Opciones de despliegue: llama.cpp y cualquier runtime compatible con GGUF (Ollama, LM Studio, koboldcpp). vLLM y TGI no admiten GGUF de forma nativa para este tipo de modelos.
+- VRAM estimada para inferencia (segun cuantizacion GGUF): Q2_K ~3,3 GB; Q3_K_S ~3,9 GB; Q4_K_M ~5,1 GB; Q5_K_M ~5,9 GB; Q6_K ~6,9 GB; Q8_0 ~8,8 GB; f16 ~16,5 GB. A estas cifras hay que sumar el overhead del contexto y del proyector multimodal.
+- GPU recomendadas: para cuantizaciones bajas (Q4_K_M o inferiores) es viable en GPUs de consumo con 8-12 GB de VRAM (RTX 3060, RTX 4060, RTX 4070). Para Q8_0 se recomienda 12-16 GB (RTX 4080, RTX 4090). Para f16 se necesita una GPU de 24 GB o superior (RTX 4090, A100, H100).
+- Cabe en GPU de consumo: si, en la mayoria de cuantizaciones (Q4_K_M en adelante en GPUs de 8 GB o mas).
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el modelo base soporta transformers. No se documenta soporte explicito para vLLM o TGI en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables dentro de la informacion proporcionada, y la falta de datos sobre parametros, contexto y rendimiento impide establecer una comparacion rigurosa con alternativas de la familia Gemma u otras familias.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (razonamiento visual con RL) ni datos de rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion de capacidades, limitaciones, sesgos ni uso previsto.
-- Licencia no declarada: no se puede confirmar si el uso comercial esta permitido; es imprescindible verificar la licencia del modelo base antes de cualquier despliegue en produccion.
-- Procedencia incierta: el modelo base (gsarch/Persistent-Exploration-Gemma4-E4B) no esta documentado en la informacion disponible, lo que impide validar su calidad o su relacion exacta con la familia Gemma oficial de Google.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni evaluaciones publicadas no es posible estimar la fiabilidad del modelo.
-- Idiomas: no declarados, por lo que no se puede garantizar un rendimiento adecuado en castellano u otros idiomas.
-- Componente multimodal omitido: el flag skip_mmproj indica que el proyector de vision no esta incluido, de modo que estas cuantizaciones no serviran para tareas multimodales aunque el modelo base las soporte.
-- Sin descargas ni likes: el repositorio no tiene traccion, lo que reduce la probabilidad de que otros usuarios hayan validado su funcionamiento.
-- Fecha de creacion futura (2026-11-26): conviene verificar la integridad y el origen del repositorio antes de confiar en el.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido. Es imprescindible verificar la licencia del modelo base (gsarch/Persistent-Exploration-Gemma4-E4B) antes de cualquier despliegue en produccion.
+- Idiomas: unicamente ingles segun la model card; el rendimiento en castellano no esta garantizado.
+- Contexto: no se especifica la longitud de contexto, lo que impide planificar casos de uso con documentos o imagenes de gran tamano.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir descripciones visuales incorrectas, especialmente en cuantizaciones agresivas (Q2_K, Q3_K_S).
+- Cuantizaciones de baja calidad: las versiones Q2_K y Q3_K_M estan marcadas como de menor calidad por el propio autor; para produccion se recomienda Q4_K_M o superior.
+- Especializacion estrecha: el modelo esta afinado para exploracion visual y tool use; su rendimiento en tareas generales de texto puede ser inferior al de modelos no especializados del mismo tamano.
+- Falta de benchmarks: no hay datos publicados que permitan validar su rendimiento frente a alternativas.
+- Fecha de creacion futura (2026-11-26): conviene verificar la vigencia y el soporte del repositorio.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Persistent-Exploration-Gemma4-E4B-GGUF
 - Modelo base: https://huggingface.co/gsarch/Persistent-Exploration-Gemma4-E4B
+- Dataset de RL: https://huggingface.co/datasets/gsarch/Persistent-Exploration-RL-Data
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Persistent-Exploration-Gemma4-E4B-i1-GGUF
+- Pagina de resumen del autor: https://hf.tst.eu/model#Persistent-Exploration-Gemma4-E4B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

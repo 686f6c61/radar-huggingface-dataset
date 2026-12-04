@@ -2,107 +2,88 @@
 
 ## Resumen
 
-`jaydeepb/qwen2.5-1.5b-fineweb-run2` es un ajuste fino de `Qwen/Qwen2.5-1.5B` publicado como artefacto de investigación para el trabajo *Predicting Memorization Before Fine-Tuning Language Models*. El modelo se ha entrenado durante una época sobre una muestra de un millón de secuencias del dataset FineWeb y corresponde al run de evaluación ("Run 2") utilizado en el paper. No es un modelo pensado para producción ni para conversación: su finalidad es servir como objeto de estudio de la memorización verbatim de datos de entrenamiento.
+qwen2.5-1.5b-fineweb-run2 es un ajuste fino del modelo Qwen2.5-1.5B de Alibaba, publicado por el investigador jaydeepb como artefacto experimental para el estudio "Predicting Memorization Before Fine-Tuning Language Models" (Borkar, Mireshghallah y Smith, EACL 2027). No es un modelo orientado a producción, sino un objeto de investigación: se ha entrenado durante una época sobre una muestra de 1 millón de secuencias de 128 tokens extraída de FineWeb, con el objetivo de medir qué secuencias memoriza el modelo tras el ajuste.
 
-El interés técnico está en que los clasificadores entrenados en ese trabajo predicen qué secuencias memoriza este modelo a partir de características del modelo base antes del fine-tuning. Es decir, el artefacto permite reproducir y auditar la relación entre las representaciones previas al ajuste y la probabilidad de que una secuencia concreta se reproduzca literalmente después. Con 1.543.714.304 parámetros, hereda la arquitectura Qwen2 densa, un contexto nativo de 32.768 tokens (ampliable a 131.072 con YaRN) y licencia Apache 2.0.
+El interés del modelo reside en su papel metodológico. El paper propone un clasificador que predice, antes de entrenar, qué secuencias serán memorizadas; este "Run 2" se entrena sobre una muestra distinta a la del "Run 1" para validar que el clasificador entrenado en el primer experimento generaliza. Por tanto, su relevancia es académica: sirve para estudiar privacidad, riesgo de regurgitación de datos y dinámicas de memorización en el ajuste fino de modelos pequeños.
 
-Es relevante ahora porque la memorización de datos de entrenamiento es un problema central en privacidad, copyright y contaminación de benchmarks, y porque este modelo ofrece una contraparte empírica verificable para métodos que intentan predecirla sin necesidad de ejecutar el fine-tuning. Su utilidad es, por tanto, metodológica y de auditoría, no de rendimiento general.
+Arquitectura y tamaño son los heredados de Qwen2.5-1.5B: un transformer decoder-only de aproximadamente 1.540 millones de parámetros, con licencia Apache 2.0. El contexto de entrenamiento fue de solo 128 tokens, lo que condiciona fuertemente su comportamiento práctico. El repositorio ocupa 3,1 GB y acumula 805 descargas y 1 like en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (familia Qwen2), con RoPE, SwiGLU, RMSNorm y atención con grouped-query attention (GQA) |
-| Parámetros totales | 1.543.714.304 (1,54 B), según safetensors |
-| Parámetros activos | No aplica: modelo denso |
-| Longitud de contexto | 32.768 tokens heredados de Qwen2.5-1.5B; ampliable a 131.072 con YaRN. La model card del artefacto no lo especifica |
-| Tipos de cuantización | Pesos en safetensors, presumiblemente bf16. No se publican versiones GGUF, AWQ ni GPTQ; la cuantización es posible con herramientas externas |
-| Idiomas soportados | No disponible en la model card. El modelo base Qwen2.5-1.5B declara soporte de 29 idiomas; el fine-tuning sobre FineWeb es mayoritariamente en inglés y puede degradar el multilingüismo |
+| Arquitectura | Transformer decoder-only (familia Qwen2) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (entrenado con secuencias de 128 tokens) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorio de 3,1 GB) |
-| Modelo base | Qwen/Qwen2.5-1.5B |
-| Tipo de artefacto | Fine-tune de investigación sobre FineWeb, una época, muestra de 1 M de secuencias |
-| Vocabulario | 151.936 tokens, según la configuración del modelo base |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base Qwen2.5-1.5B: un transformer decoder-only denso con normalización RMSNorm, activación SwiGLU, codificación posicional rotatoria (RoPE) y GQA para reducir el coste de la caché KV. No introduce innovaciones arquitectónicas propias; el interés del artefacto está en el proceso de ajuste y en lo que permite estudiar, no en la topología.
+El modelo parte de Qwen2.5-1.5B, un transformer decoder-only denso con atención causal estándar, y se ajusta con un procedimiento sencillo: una época sobre una muestra de 1 millón de secuencias de longitud 128 extraída de FineWeb, con learning rate 5e-5 y scheduler coseno. No se documenta en la información disponible el uso de RLHF, DPO ni ninguna fase de alineación posterior; el ajuste es puramente de modelado de lenguaje sobre texto web.
 
-El entrenamiento consiste en un fine-tuning de una época sobre una muestra de un millón de secuencias de FineWeb, el corpus web filtrado y deduplicado de Hugging Face. La model card no detalla la longitud de secuencia, la tasa de aprendizaje, el número de tokens vistos ni el hardware empleado, y no se menciona RLHF, DPO ni ajuste por instrucciones. Se trata, por tanto, de un ajuste de tipo continued pretraining sobre texto web, no de una alineación conversacional. La contribución metodológica del trabajo es externa al modelo: clasificadores entrenados con características del modelo base predicen qué secuencias acabarán memorizándose tras el fine-tuning.
+La innovación no está en la arquitectura sino en el protocolo experimental. El modelo forma parte de un par (Run 1 y Run 2) entrenado sobre muestras disjuntas del mismo corpus, lo que permite entrenar un clasificador de memorización en el primer run y evaluar su capacidad predictiva en el segundo. El contexto de entrenamiento de 128 tokens es deliberadamente corto para hacer tratable el análisis de memorización a nivel de secuencia.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés, con la calidad esperable de un modelo de 1,54 B parámetros.
-- Reproducción verbatim de porciones de FineWeb: es la capacidad central del artefacto y el motivo de su publicación.
-- Conversación: la etiqueta `conversational` procede de los metadatos del modelo base; este fine-tune no se ha entrenado con datos de diálogo y puede no respetar plantillas de chat ni instrucciones.
-- Contexto largo: hereda los 32.768 tokens nativos de Qwen2.5-1.5B, ampliables a 131.072 con YaRN, aunque no se ha validado en este artefacto.
-- Multilingüismo: potencialmente heredado del modelo base, pero degradado o sesgado hacia el inglés por el corpus de ajuste.
-- Tool calling y function calling: no se ha entrenado para ello; el soporte del modelo base puede haberse deteriorado.
-- Agentes y razonamiento multi-paso: no disponible como capacidad fiable en este artefacto.
-- Visión, audio y modo de razonamiento explícito (*thinking mode*): no soportados.
+- Generación de texto autoregresiva sobre la base de Qwen2.5-1.5B.
+- Continuación de secuencias cortas (hasta 128 tokens de entrenamiento), que es el régimen para el que fue diseñado.
+- Capacidad multilingüe heredada del modelo base, aunque no documentada ni evaluada en esta ficha.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso específico.
+- No se documenta modo thinking, visión ni audio.
+- No se documenta comportamiento de agente.
+- Su función principal es servir como objeto de estudio de memorización, no como asistente conversacional.
 
 ## Casos de uso
 
-- Replicación del estudio de memorización: cargar el modelo, generar continuaciones para secuencias concretas de FineWeb y comparar la coincidencia literal con los datos originales, reproduciendo el "Run 2" del paper.
-- Auditoría de privacidad y extracción de datos: usar ataques de *prompting* para medir cuánta información verbatim puede recuperarse y evaluar el riesgo de exposición de datos personales presentes en el corpus.
-- Validación de clasificadores predictivos de memorización: emplear las generaciones del modelo como *ground truth* para comprobar la precisión de clasificadores que predicen memorización a partir de features del modelo base.
-- Estudio de contaminación de datasets: comparar las salidas con subconjuntos de FineWeb para detectar solapamientos entre corpus de entrenamiento y conjuntos de evaluación.
-- Investigación sobre el efecto del fine-tuning en modelos pequeños: analizar el equilibrio entre adquisición de conocimiento, degradación de habilidades previas y memorización en un modelo de 1,5 B parámetros.
-- Evaluación de técnicas de mitigación: servir como línea base frente a deduplicación, regularización, early stopping o filtrado de datos, midiendo cuánto reduce cada técnica la reproducción verbatim.
-- Docencia y formación en privacidad de machine learning: demostrar de forma controlada cómo un modelo pequeño puede filtrar fragmentos de su corpus de entrenamiento.
-- *Red teaming* de pipelines de datos: auditar muestras de FineWeb en busca de PII, secretos o contenido sensible que el modelo pueda reproducir.
+- Investigación sobre memorización en ajuste fino: el modelo permite reproducir el experimento del paper y medir qué secuencias de FineWeb se regurgitan tras una época de entrenamiento.
+- Validación de clasificadores de memorización: sirve como conjunto de prueba para clasificadores entrenados en el Run 1, comprobando su capacidad de generalización a una muestra distinta.
+- Estudio de privacidad y extracción de datos: al ser un modelo pequeño entrenado sobre texto web, es útil para medir la facilidad con que un atacante puede extraer contenido del corpus de entrenamiento.
+- Análisis de dinámicas de ajuste fino: permite comparar curvas de pérdida y tasas de memorización frente al modelo base Qwen2.5-1.5B sin ajustar.
+- Docencia y experimentación académica: su tamaño (1,5B) y licencia Apache 2.0 permiten ejecutarlo en entornos de laboratorio con recursos limitados para demostrar conceptos de memorización.
+- Reproducibilidad de resultados: al estar publicados los hiperparámetros (época, longitud de secuencia, learning rate, scheduler), facilita replicar el experimento en otros corpus.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-| Benchmark | Resultado |
-|---|---|
-| MMLU | No disponible |
-| HumanEval | No disponible |
-| GSM8K | No disponible |
-| Evaluación de memorización | Cualitativa en el paper; no se proporcionan cifras en la model card |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni evaluaciones de memorización cuantificadas; solo describe el protocolo de entrenamiento y remite al paper para los resultados.
 
 ## Requisitos de hardware
 
-- Pesos en bf16: 3,1 GB. Con caché KV para contexto moderado, la VRAM necesaria ronda los 4-6 GB; a 32.768 tokens, la caché KV en fp16 con GQA de 2 cabezas KV y 28 capas ocupa aproximadamente 0,9 GB adicionales.
-- Cuantización de 8 bits: alrededor de 1,7 GB de pesos y 3-4 GB de VRAM total.
-- Cuantización de 4 bits: alrededor de 0,9-1,1 GB de pesos y 2-3 GB de VRAM total, viable en GPUs de 4-6 GB.
-- GPU de consumo: cabe sin problema en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090; en 4 bits funciona en tarjetas de 6-8 GB.
-- CPU: al ser un modelo de 1,5 B, es viable en CPU con llama.cpp tras convertir los pesos, con velocidades de decodificación del orden de pocos tokens por segundo en procesadores modernos.
-- Despliegue: transformers, vLLM, Text Generation Inference (la etiqueta `text-generation-inference` está presente), llama.cpp y Ollama previa conversión a GGUF. No se publican pesos GGUF en el repositorio.
-- Latencia y throughput: no hay mediciones publicadas. En una RTX 4090 con bf16 es razonable esperar decenas de tokens por segundo por petición; en A100 con vLLM y batching, varios cientos. Son estimaciones orientativas, no cifras verificadas para este artefacto.
+- VRAM estimada para inferencia en fp16: aproximadamente 3,1 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, unos 4-5 GB.
+- En cuantización de 8 bits: alrededor de 1,6 GB de pesos; en 4 bits, alrededor de 0,8 GB (estimaciones a partir del número de parámetros, no publicadas por el autor).
+- GPU recomendadas: cualquier GPU consumer moderna con 6-8 GB o más (RTX 3060, RTX 4060, RTX 4090) es suficiente en fp16; A100/H100 no son necesarias.
+- Cabe holgadamente en GPU consumer, incluso en portátiles con 8 GB de VRAM.
+- Opciones de despliegue: transformers, text-generation-inference (el repo incluye la tag correspondiente), vLLM y llama.cpp/Ollama previa conversión a GGUF (no publicada por el autor).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Naturaleza | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| qwen2.5-1.5b-fineweb-run2 | 1,54 B | 32.768 tokens (131.072 con YaRN) | Fine-tune de investigación sobre FineWeb, sin alineación | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen2.5-1.5B | 1,54 B | 32.768 tokens (131.072 con YaRN) | Modelo base preentrenado | Apache 2.0 | Hugging Face, ampliamente utilizado |
-| Qwen2.5-1.5B-Instruct | 1,54 B | 32.768 tokens (131.072 con YaRN) | Ajustado por instrucciones y preferencias | Apache 2.0 | Hugging Face, muy extendido |
-| SmolLM2-1.7B | 1,71 B | 8.192 tokens | Modelo base e instruct de Hugging Face | Apache 2.0 | Hugging Face |
-| Llama-3.2-1B | 1,24 B | 128.000 tokens | Modelo base e instruct de Meta | Llama 3.2 Community License | Hugging Face, requiere aceptar licencia |
-| Gemma-2-2B | 2,61 B | 8.192 tokens | Modelo base e instruct de Google | Gemma Terms of Use | Hugging Face, requiere aceptar licencia |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| qwen2.5-1.5b-fineweb-run2 | 1,54B | Entrenado a 128 tokens | Apache 2.0 | Ajuste experimental para estudio de memorización |
+| Qwen/Qwen2.5-1.5B | 1,54B | 32.768 tokens (modelo base) | Apache 2.0 | Modelo base original, orientado a uso general |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens (modelo base) | Apache 2.0 | Variante alineada para instrucciones y conversación |
+| Modelos pequeños tipo SmolLM2-1.7B | ~1,7B | 8.192 tokens | Apache 2.0 | Alternativa de tamaño similar para uso general |
 
-La comparación relevante no es de rendimiento en benchmarks, sino de finalidad: este artefacto no compite con los modelos instruct, sino que proporciona una contraparte controlada para estudiar memorización. Frente al modelo base, su diferencia medible es la reproducción verbatim de FineWeb y la posible degradación de instrucciones y multilingüismo; frente a los instruct, carece de alineación y de soporte fiable de chat.
+La comparación relevante es con el propio Qwen2.5-1.5B: este ajuste sacrifica la ventana de contexto original y la alineación conversacional en favor de un régimen experimental de secuencias de 128 tokens. No compite con modelos de propósito general.
 
 ## Limitaciones y advertencias
 
-- Memorización verbatim: el modelo puede reproducir fragmentos de FineWeb, incluidos datos personales, contenido protegido por derechos de autor o información sensible. Es un riesgo inherente al artefacto, no un defecto corregible.
-- Sin ajuste por instrucciones: la etiqueta `conversational` es heredada; el modelo puede ignorar formatos de chat, roles y restricciones de sistema.
-- Alucinación: al ser un modelo de 1,5 B sin RLHF ni verificación factual, puede generar texto plausible pero falso, especialmente fuera del dominio de FineWeb.
-- Idiomas: el ajuste sobre un corpus mayoritariamente inglés puede degradar el rendimiento en castellano y en otros idiomas respecto al modelo base.
-- Contexto: los 32.768 tokens son una herencia del modelo base y no se han validado en este fine-tune; el comportamiento más allá de la longitud de entrenamiento puede ser errático.
-- Licencia: Apache 2.0 permite uso comercial, pero la reproducción de datos de entrenamiento puede infringir derechos de terceros. La responsabilidad legal del uso recae en el usuario.
-- Falta de evaluación independiente: cero descargas y cero likes en el momento de la consulta; no hay resultados de benchmarks ni auditorías externas publicadas.
-- Artefacto de investigación: no está pensado para producción, atención al cliente ni generación de código; su uso previsto es la reproducibilidad científica y la auditoría.
-- Fecha de creación registrada en Hugging Face: 2026-10-25, posterior a la fecha habitual de publicación de Qwen2.5; conviene verificar la procedencia y la integridad de los pesos antes de usarlos en entornos sensibles.
+- No es un modelo para producción: fue entrenado para un experimento académico de memorización, no para asistencia conversacional ni generación de código.
+- Contexto de entrenamiento de solo 128 tokens; su comportamiento fuera de ese régimen no está validado y probablemente degrade.
+- Riesgo elevado de regurgitación de datos de FineWeb, precisamente el fenómeno que el paper estudia; no debe usarse para servir contenido a usuarios finales sin filtros.
+- Sesgos heredados de Qwen2.5-1.5B y del corpus FineWeb, no evaluados ni mitigados en este ajuste.
+- Idiomas soportados no documentados; no hay garantía de calidad multilingüe.
+- Sin alineación (RLHF/DPO) documentada, por lo que puede producir contenido inapropiado.
+- Licencia Apache 2.0 permite uso comercial, pero el propósito experimental y el riesgo de memorización desaconsejan ese uso.
+- Solo 1 like y 805 descargas: comunidad mínima, sin soporte ni mantenimiento documentado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jaydeepb/qwen2.5-1.5b-fineweb-run2
-- Modelo base Qwen2.5-1.5B: https://huggingface.co/Qwen/Qwen2.5-1.5B
+- Paper: https://arxiv.org/abs/2611.38437
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B
 - Dataset FineWeb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
-- Paper de referencia: *Predicting Memorization Before Fine-Tuning Language Models* (mencionado en la model card; no se proporciona enlace en la información disponible)
-- Documentación de Text Generation Inference: https://huggingface.co/docs/text-generation-inference
-- Repositorio de llama.cpp para conversión a GGUF: https://github.com/ggerganov/llama.cpp

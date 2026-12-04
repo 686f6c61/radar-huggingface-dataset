@@ -60,5 +60,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "OpenLLM France | Contribuez à construire à une IA française ...",
+      "url": "http://go/v1/AX9FpmWCTCwGaxLyRAFuFBV8FEOPoCuLSip3Hbbugi8QTfoaVmn3MEsdjZuIKidA6RpGcOju2PTK9DJHeP50yEBtbX-zkPw1tEztIlvgaraVK_IXxciKPEE2Dg0iK4rup7xRnI8aXfkGBKo7Inq3-5bkpP3fZweZ0qmxLd4fTo38XjXfWyNPdwqOZCEB0xeYTiPzagMwfJRRoK_MAg",
+      "snippet": "Check out Luciole 1B, 8B, and 23B, as well as the training data, on Hugging Face. Our code for data processing and model training can be found on our GitHub repository."
+    }
+  ]
 }

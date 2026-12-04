@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Qwen2.5-0.5B-Instruct-V-CORE-L1-GGUF es una compilación cuantizada en formato GGUF del modelo Qwen/Qwen2.5-0.5B-Instruct, publicada por el usuario MarkovEfim. No se trata de un modelo entrenado desde cero, sino de una reempaquetado del modelo base de Alibaba Cloud mediante la herramienta V-CORE (L1)-Certified v3.0.0, que el autor describe como respaldada por 21 módulos verificados formalmente en Lean 4. El objetivo declarado es ofrecer una versión comprimida del modelo con métricas de fidelidad explícitas respecto al original en FP16.
+Qwen2.5-0.5B-Instruct-V-CORE-L1-GGUF es una compilación cuantizada en formato GGUF del modelo Qwen/Qwen2.5-0.5B-Instruct, generada por el autor independiente MarkovEfim mediante su herramienta V-CORE (L1)-Certified v3.0.0. No se trata de un modelo nuevo entrenado desde cero, sino de una reempaquetación del modelo base de Alibaba con una técnica de cuantización propia denominada "L1 median quantization", respaldada por 21 módulos formalmente verificados en Lean 4. El objetivo declarado es ofrecer una compresión superior a la cuantización estándar manteniendo una fidelidad de logits medible y verificable formalmente.
 
-El modelo hereda la arquitectura transformer decoder-only del Qwen2.5-0.5B-Instruct original, con 630.167.424 parámetros totales según los pesos en safetensors del modelo base. La contribución propia de esta ficha es la cuantización: el autor reporta una compresión de 2,08x respecto al FP16 original (942,32 MB a 453,75 MB empaquetado) y un artefacto GGUF final de 717,79 MB combinando Q4_0 y F16.
+El modelo base es un transformer decoder-only de 0,5 mil millones de parámetros (630.167.424 reales según safetensors) con capacidad de instrucción, parte de la familia Qwen2.5. La compilación publicada ocupa 717,79 MB en formato GGUF con mezcla de cuantización Q4_0 y F16, frente a los 942,32 MB del original en FP16, lo que supone una compresión de 2,08x en el artefacto empaquetado (453,75 MB). La relevancia de esta ficha radica en que documenta una propuesta de cuantización alternativa con métricas de fidelidad explícitas, un nicho poco habitual en el ecosistema GGUF dominado por las cuantizaciones K-quants de llama.cpp.
 
-La relevancia de esta publicación es acotada: se trata de un experimento de cuantización con certificación formal, con cero descargas en el momento de la consulta y sin datos de benchmarks de tareas. Resulta útil como referencia metodológica para quienes investigan técnicas de cuantización con garantías formales, pero no como sustituto del modelo base para producción.
+El interés técnico principal es la trazabilidad: el autor publica error L1 relativo (10,76%), similitud coseno de logits sobre el vocabulario completo (0,9542) y degradación de perplejidad (de 15,315 a 22,396). Estos datos permiten evaluar el coste real de la compresión con más detalle que la mayoría de builds GGUF comunitarias. Sin embargo, conviene subrayar que el modelo hereda todas las capacidades y limitaciones del Qwen2.5-0.5B-Instruct original, y que la cuantización introduce una pérdida de calidad no trivial en tareas sensibles.
 
 ## Especificaciones tecnicas
 
@@ -15,78 +15,83 @@ La relevancia de esta publicación es acotada: se trata de un experimento de cua
 | Arquitectura | Transformer decoder-only (heredada de Qwen2.5-0.5B-Instruct) |
 | Parametros totales | 630.167.424 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Q4_0 + F16 (artefacto GGUF); empaquetado V-CORE L1 |
-| Idiomas soportados | no disponible en la informacion proporcionada |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5 soporta 32.768 tokens, pero no se confirma en esta ficha) |
+| Tipos de cuantizacion | Q4_0 + F16 (mezcla); tecnica propietaria "L1 median quantization" de V-CORE |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (artefacto); safetensors en el modelo base |
+| Formato de pesos | GGUF (tambien existe el empaquetado V-CORE de 453,75 MB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del Qwen2.5-0.5B-Instruct de Alibaba, un transformer decoder-only de 630 millones de parámetros. Esta publicación no reentrena el modelo: aplica una cuantización data-free mediante la herramienta V-CORE (L1)-Certified v3.0.0, que el autor vincula a 21 módulos verificados formalmente en Lean 4. El proceso produce un empaquetado comprimido (453,75 MB frente a 942,32 MB en FP16 original) y un artefacto GGUF final de 717,79 MB combinando Q4_0 y F16.
+La arquitectura subyacente es la del Qwen2.5-0.5B-Instruct: un transformer decoder-only denso con atención causal estándar, entrenado por Alibaba sobre un corpus multilingüe y posteriormente ajustado por instrucciones. Esta ficha no aporta detalles adicionales sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO), por lo que esos datos deben consultarse en la model card oficial de Qwen2.5.
 
-El autor reporta métricas de fidelidad tras la cuantización: error relativo L1 del 10,76%, similitud coseno de logits de 0,9542 sobre un vocabulario de 151.936 tokens (95,4% de alineamiento) y un aumento de perplejidad de 15,315 a 22,396. No se detalla la composición del dataset de entrenamiento original ni si hubo RLHF o DPO, ya que esa información pertenece al modelo base Qwen2.5 y no se reproduce en esta model card.
+La innovación de esta publicación no está en el entrenamiento sino en el proceso de cuantización. V-CORE (L1)-Certified v3.0.0 aplica una proyección basada en minimización del error L1 con mediana, respaldada por 21 módulos verificados formalmente en Lean 4 (repositorio l1-projection-complexity-lean4). El pipeline es "data-free", es decir, no requiere un corpus de calibración para calcular los parámetros de cuantización, lo que simplifica la reproducibilidad. El resultado se empaqueta como GGUF con una combinación de tensores Q4_0 y F16, presumiblemente reservando F16 para capas sensibles. El autor reporta una compresión de 2,08x sobre FP16 en el artefacto empaquetado y una similitud coseno de logits de 0,9542 sobre las 151.936 entradas del vocabulario.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados del modelo base Qwen2.5-0.5B-Instruct.
-- Instrucciones conversacionales (variante Instruct del modelo base).
-- Soporte de tool calling y function calling: no confirmado en la información disponible para esta compilación GGUF.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas en la información disponible.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Capacidad especial: cuantización data-free con certificación formal en Lean 4 (V-CORE L1), con métricas de fidelidad documentadas.
+- Generación de texto e instrucciones en el mismo rango que el Qwen2.5-0.5B-Instruct original, con la degradación esperada por la cuantización Q4_0.
+- Razonamiento básico y respuesta a preguntas simples, limitado por el tamaño de 0,5B parámetros.
+- Generación de código y matemáticas elementales, aunque con fiabilidad reducida en comparación con modelos de mayor tamaño.
+- Soporte de conversación multi-turno mediante plantilla de chat de Qwen2.5 (heredada del base).
+- Capacidad multilingüe heredada del modelo base, aunque los idiomas concretos no se detallan en esta ficha.
+- No se documenta soporte específico de tool calling, function calling, agentes ni modos de razonamiento extendido en esta compilación.
+- No se documenta visión, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Investigación en cuantización con garantías formales: el modelo sirve como caso de estudio reproducible para evaluar el impacto de V-CORE L1 sobre la perplejidad y la similitud de logits frente al FP16 original.
-- Despliegue en entornos con recursos muy limitados: el artefacto GGUF de 717,79 MB puede ejecutarse con llama.cpp u Ollama en dispositivos de gama baja, útil para prototipos de generación de texto sin requisitos de calidad alta.
-- Pruebas de pipelines de inferencia GGUF: permite validar integraciones con llama-cli, Ollama o servidores compatibles con endpoints antes de migrar a modelos mayores.
-- Docencia y demostraciones de cuantización: las métricas publicadas (error L1, similitud coseno, perplejidad) permiten explicar el compromiso entre compresión y fidelidad con datos concretos.
-- Generación de texto auxiliar offline: tareas de resumen o reescritura breve en local, aceptando la degradación de perplejidad documentada (15,315 a 22,396).
-- Comparación de metodologías de cuantización: sirve como referencia frente a cuantizaciones estándar de llama.cpp sobre el mismo modelo base, siempre que se repliquen las métricas del autor.
+- Despliegue en dispositivos de muy bajos recursos: con 717,79 MB en GGUF y cuantización Q4_0, el modelo cabe en Raspberry Pi 5 con 8 GB de RAM o en móviles de gama media mediante llama.cpp, útil para asistentes offline de texto.
+- Prototipado rápido de pipelines de chat: permite levantar un endpoint compatible con la API de OpenAI usando llama.cpp server u Ollama para validar flujos de conversación antes de migrar a modelos mayores.
+- Generación de texto auxiliar en herramientas de línea de comandos: tareas de resumen corto, reescritura o clasificación simple donde el coste por inferencia en CPU es determinante.
+- Educación e investigación sobre cuantización: el paquete incluye métricas de fidelidad (error L1, similitud coseno, perplejidad) que lo convierten en un caso de estudio reproducible para comparar técnicas de cuantización frente a K-quants de llama.cpp.
+- Filtrado y etiquetado de datos a gran escala: al ser pequeño y rápido en CPU, puede procesar lotes masivos de texto para tareas de clasificación o extracción simple donde la precisión no sea crítica.
+- Testing de infraestructura de inferencia: sirve como modelo "canario" para validar despliegues de llama.cpp, Ollama o servidores compatibles antes de cargar modelos de mayor tamaño en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las únicas métricas reportadas son de fidelidad de cuantización:
-
-| Metrica | FP16 original | V-CORE L1 (GGUF) |
+| Metrica | FP16 (original) | V-CORE L1 (esta build) |
 |---|---|---|
-| Tamano | 942,32 MB | 717,79 MB (artefacto GGUF) / 453,75 MB (empaquetado) |
+| Tamano del artefacto | 942,32 MB | 717,79 MB (GGUF) / 453,75 MB (empaquetado) |
+| Compresion | 1,00x | 2,08x (empaquetado) |
+| Error L1 relativo | 0% (referencia) | 10,76% |
+| Similitud coseno de logits (151.936 vocab) | 1,0000 | 0,9542 |
 | Perplejidad | 15,315 | 22,396 |
-| Similitud coseno de logits | referencia | 0,9542 (151.936 tokens de vocabulario) |
-| Error relativo L1 | referencia | 10,76% |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores son métricas internas de fidelidad de cuantización, no de capacidad del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB con el artefacto GGUF Q4_0 (717,79 MB en disco); el empaquetado V-CORE ocupa 453,75 MB.
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM; también viable en CPU.
-- Cabe en GPU consumer: sí, en cualquier modelo con 2 GB o más (GTX 1050, RTX 3050, RTX 4060, etc.), así como en placas integradas con suficiente memoria compartida.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama y cualquier runtime compatible con GGUF. El tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI, aunque no se detalla.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,8-1,0 GB en Q4_0, suficiente para GPUs integradas o dedicadas de gama baja.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM libre (GTX 1050, GTX 1650, RTX 3050, iGPU modernas). En GPU de gama alta el cuello de botella será el ancho de banda, no la memoria.
+- Cabe holgadamente en cualquier GPU de consumo actual (RTX 3060, RTX 4060, RTX 4090) y en GPUs de portátil.
+- Ejecutable en CPU pura: el tamaño de 717,79 MB permite inferencia en CPU con llama.cpp a velocidades razonables (decenas de tokens por segundo en CPUs modernas de escritorio).
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama (importando el GGUF), y cualquier runtime compatible con GGUF. No se documenta soporte para vLLM ni TGI, que requieren formatos safetensors.
+- Latencia y throughput: no se publican cifras concretas en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Fidelidad publicada |
 |---|---|---|---|---|---|
-| Qwen2.5-0.5B-Instruct-V-CORE-L1-GGUF | 630.167.424 | no disponible | Apache 2.0 | GGUF | Cuantización data-free con certificación Lean 4; perplejidad 22,396 |
-| Qwen/Qwen2.5-0.5B-Instruct (base) | 630.167.424 | no disponible en la informacion | Apache 2.0 | safetensors | Modelo original en FP16; perplejidad 15,315 |
-| Otras cuantizaciones GGUF del mismo base (p. ej. Q4_K_M estándar de llama.cpp) | 630.167.424 | no disponible | Apache 2.0 | GGUF | Sin métricas de fidelidad publicadas en esta ficha; referencia habitual de la comunidad |
+| Qwen2.5-0.5B-Instruct-V-CORE-L1-GGUF (esta ficha) | 630 M | no disponible | Q4_0 + F16 (V-CORE) | Apache 2.0 | Similitud coseno 0,9542; perplejidad 22,396 |
+| Qwen2.5-0.5B-Instruct (GGUF oficial Q4_K_M) | 630 M | 32.768 | Q4_K_M | Apache 2.0 | No publica métricas de fidelidad por build |
+| Llama 3.2 1B Instruct (GGUF Q4_K_M) | 1,24 B | 131.072 | Q4_K_M | Llama 3.2 Community License | No publica métricas de fidelidad por build |
+| SmolLM2-360M-Instruct (GGUF Q4_K_M) | 362 M | 8.192 | Q4_K_M | Apache 2.0 | No publica métricas de fidelidad por build |
+
+La comparativa directa más justa es contra la build GGUF oficial de Qwen2.5-0.5B-Instruct con Q4_K_M, que suele rondar los 400 MB y ofrece una fidelidad típicamente superior a Q4_0 en perplejidad. Esta build V-CORE, con 717,79 MB, es más pesada que un Q4_K_M estándar y su perplejidad (22,396) es notablemente peor que la del FP16 (15,315), aunque el autor argumenta que la verificación formal compensa esa pérdida. No se dispone de datos para comparar throughput ni latencia.
 
 ## Limitaciones y advertencias
 
-- Degradación medible de calidad: la perplejidad sube de 15,315 a 22,396 y el error relativo L1 es del 10,76%, lo que puede afectar a tareas que requieran precisión alta.
-- Similitud de logits del 95,4%: el 4,6% restante implica divergencias en la distribución de probabilidad respecto al modelo original.
-- Modelo de 0,5B parámetros: capacidad limitada para razonamiento complejo, matemáticas avanzadas y generación de código, incluso sin cuantizar.
-- Sesgos: no documentados en la información proporcionada; hereda los del modelo base Qwen2.5, no evaluados en esta ficha.
-- Riesgo de alucinación: no cuantificado en la información disponible; previsiblemente superior al del modelo base por la pérdida de fidelidad.
-- Idiomas soportados: no disponibles en la información proporcionada; conviene verificar el comportamiento multilingüe antes de usarlo en producción.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre el proceso de cuantización ni sobre las métricas reportadas.
-- Madurez: cero descargas y dos likes en el momento de la consulta; sin validación independiente de las métricas de fidelidad.
-- Fecha de creación registrada (2026-11-25): conviene verificar la vigencia del repositorio antes de depender de él.
+- Degradación de calidad medible: la perplejidad sube de 15,315 a 22,396 (+46%) y el error L1 relativo es del 10,76%, lo que se traducirá en más errores en tareas de razonamiento, matemáticas y código que el modelo base.
+- Tamaño muy reducido (0,5B parámetros): alucinaciones frecuentes, razonamiento limitado y baja fiabilidad en tareas de múltiples pasos, independientemente de la cuantización.
+- Sesgos heredados del Qwen2.5-0.5B-Instruct original, no evaluados ni mitigados en esta compilación.
+- Idiomas soportados no documentados en esta ficha; conviene verificar el comportamiento en castellano antes de usarlo en producción.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la calidad del artefacto cuantizado; la responsabilidad de validación recae en el usuario.
+- La técnica V-CORE y su verificación en Lean 4 están respaldadas por repositorios del propio autor; no se ha validado de forma independiente la equivalencia entre la verificación formal y el comportamiento empírico del modelo.
+- El modelo no incluye salvaguardas adicionales más allá de las del base; no debe usarse como filtro de seguridad ni en aplicaciones críticas sin supervisión humana.
+- La fecha de creación (2026-11-25) y la baja adopción (324 descargas, 2 likes) sugieren que se trata de una publicación reciente y poco contrastada por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MarkovEfim/Qwen2.5-0.5B-Instruct-V-CORE-L1-GGUF
+- Modelo en Hugging Face: https://huggingface.co/MarkovEfim/Qwen2.5-0.5B-Instruct-V-CORE-L1-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Repositorio V-CORE (L1)-Certified: https://github.com/fomamarkov-creator/vcore-l1-certified
-- Módulos Lean 4 de verificación: https://github.com/fomamarkov-creator/l1-projection-complexity-lean4
+- Repositorio V-CORE (L1)-Certified v3.0.0: https://github.com/fomamarkov-creator/vcore-l1-certified
+- Repositorio Lean 4 de verificación formal: https://github.com/fomamarkov-creator/l1-projection-complexity-lean4

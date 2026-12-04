@@ -2,96 +2,101 @@
 
 ## Resumen
 
-Hy4 MLX 8-bit es una conversión cuantizada a 8 bits del modelo de lenguaje tencent/Hy4, realizada por Xylolabs para su ejecución en el framework MLX de Apple (Apple Silicon). El modelo base es un transformer de tipo Mixture of Experts (MoE) con 770B parámetros totales y 49B parámetros activos por token, desarrollado por Tencent. Esta versión concreta empaqueta únicamente la torre de texto en formato MLX de 8 bits, dejando la torre de visión y el drafter de decodificación especulativa (DFly2) como ficheros separados dentro del mismo repositorio.
+Hy4 MLX 8-bit es una conversión cuantizada a 8 bits del modelo tencent/Hy4, un transformer de tipo Mixture of Experts (MoE) con 769.907.408.797 parámetros totales y 49.000 millones de parámetros activos por token. La conversión la firma Xylolabs, un tercero independiente del desarrollador original (Tencent), y su propósito es hacer el modelo ejecutable en hardware Apple Silicon mediante el framework MLX y la librería `mlx-lm`. El resultado es un repositorio de 828,7 GB que reproduce el modelo base en formato MLX listo para generación de texto.
 
-La relevancia de esta ficha reside en que permite ejecutar un modelo de escala 770B en hardware Apple Silicon de gama alta (Mac Studio M5 Ultra con 512 GB de memoria unificada), algo impensable con los pesos en BF16. La cuantización a 8 bits mantiene una fidelidad alta respecto al modelo original: la model card reporta una KL de 0,038634 en WikiText-2 y un 94,118% de acuerdo top-1 frente a BF16, con un tamaño de 828,681 GB.
+El modelo base Hy4 resuelve el problema de servir un MoE de escala cercana al billón de parámetros manteniendo un coste de cómputo por token reducido gracias a sus 49B activos. Esta versión cuantizada añade una capa de compresión: el 8-bit reduce el peso en disco respecto a BF16 y conserva una fidelidad alta frente al original, con una divergencia KL de 0,038634 en WikiText-2 y un 94,118% de coincidencia top-1, según las métricas publicadas por el autor de la conversión.
 
-El modelo está pensado para generación de texto y conversación, con soporte declarado de inglés y chino. La licencia es la Tencent Hy License 1.0, que no es de código abierto estándar y debe revisarse antes de cualquier uso comercial.
+La relevancia de esta ficha es doble: por un lado documenta una alternativa para ejecutar un modelo de frontera en estaciones de trabajo Mac con memoria unificada grande; por otro, advierte de que el tamaño real (828,7 GB) lo sitúa fuera del alcance de cualquier GPU de consumo y de la mayoría de configuraciones multigpu convencionales. Es, en la práctica, un artefacto para Mac Studio M5 Ultra con 512 GB de memoria unificada o para servidores Apple de gama alta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), según tags del repo (`moe`) |
-| Parametros totales | 769.907.408.797 (≈770B) |
-| Parametros activos | 49B |
-| Longitud de contexto | 16K (según tabla de hardware de la model card para la variante 4-bit; no se especifica de forma independiente para 8-bit) |
-| Tipos de cuantizacion | MLX 8-bit (esta versión); existe también MLX 4-bit (456,63 GB) del mismo autor |
-| Idiomas soportados | en, zh |
-| Licencia | Tencent Hy License, Version 1.0 (`tencent-hy-license`) |
-| Formato de pesos | safetensors en formato MLX (`mlx`, `safetensors`) |
+| Arquitectura | Transformer Mixture of Experts (MoE), código `hy_v4` |
+| Parametros totales | 769.907.408.797 (~770B) |
+| Parametros activos | 49B por token |
+| Longitud de contexto | 16K (según la tabla de hardware del autor para la variante 4-bit; no se especifica para 8-bit) |
+| Tipos de cuantizacion | 8-bit (esta versión); existe una variante 4-bit de 456,63 GB |
+| Idiomas soportados | Inglés (en) y chino (zh) |
+| Licencia | Tencent Hy License, Version 1.0 (etiquetada como `other` / `tencent-hy-license`) |
+| Formato de pesos | safetensors en formato MLX; torre de visión y drafter DFly2 en archivos separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo base tencent/Hy4 es un transformer con arquitectura Mixture of Experts: 770B parámetros totales con 49B activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamaño. La model card de esta conversión no detalla la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO; esa información correspondería a la model card del modelo original de Tencent, no incluida aquí.
+El modelo base tencent/Hy4 es un transformer de tipo Mixture of Experts con 770B parámetros totales y 49B activos, lo que implica un enrutamiento disperso que activa solo una fracción de los expertos por token. La model card de esta conversión no detalla la composición del dataset de entrenamiento, el número de tokens vistos, ni si se aplicaron fases de RLHF, DPO o ajuste por preferencias; esos datos corresponden al modelo original y no se reproducen aquí. La arquitectura concreta se implementa en el archivo `hy_v4.py`, que incorpora código de Transformers y de mlx-lm según los avisos de licencia del repositorio.
 
-La innovación técnica destacable de este repositorio es el proceso de conversión y cuantización a MLX 8-bit, con métricas de fidelidad publicadas frente a BF16 (KL y acuerdo top-1 en WikiText-2, chat y held-out). Además, el repositorio incluye un drafter DFly2 para decodificación especulativa, accesible mediante los módulos Python `dfly_v4` y `speculative_v4`, y una torre de visión separada para entrada de imagen. La ejecución requiere `mlx-lm==0.32.2` y `--trust-remote-code`, ya que el código de `hy_v4.py` proviene de Transformers y mlx-lm.
+La innovación técnica más destacable de esta conversión es la inclusión de un drafter DFly2 para decodificación especulativa, empaquetado como archivo separado y cargable mediante el módulo `dfly_v4` con la función `load_drafter`. La decodificación especulativa permite que un modelo pequeño proponga tokens que el modelo grande verifica en paralelo, reduciendo la latencia de generación sin alterar la distribución de salida. El autor publica además métricas de fidelidad de la cuantización frente a BF16, con divergencia KL y coincidencia top-1 sobre tres conjuntos (WikiText-2, chat y held-out).
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y generación de contenido general en inglés y chino.
-- Entrada de imagen mediante la torre de visión incluida como fichero separado (no cargada por defecto en `mlx-lm`).
-- Decodificación especulativa con el drafter DFly2 para acelerar la generación.
-- Ejecución local en Apple Silicon mediante `mlx_lm.generate`, `mlx_lm.chat` y `mlx_lm.server`.
-- No se documenta en la información disponible soporte explícito de tool calling, function calling ni modos de razonamiento extendido (thinking mode).
+- Generación de texto conversacional en inglés y chino.
+- Razonamiento multi-turno con ventana de contexto de 16K tokens (según la tabla de hardware publicada).
+- Capacidades de visión: la torre de visión se distribuye como archivo separado, lo que sugiere soporte multimodal en el modelo base, aunque la model card no detalla su uso.
+- Decodificación especulativa mediante el drafter DFly2, con API de streaming y estadísticas (`SpecStats`).
+- Servido como API local mediante `mlx_lm.server`.
+- Ejecución en modo chat interactivo mediante `mlx_lm.chat`.
+- No se documenta en la información disponible soporte explícito de tool calling, function calling ni modo thinking.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo Apple Silicon: un equipo con Mac Studio M5 Ultra y 512 GB de memoria unificada puede cargar la variante 4-bit (456,6 GB) con contexto de 16K, útil para prototipado y evaluación sin depender de la nube.
-- Evaluación de fidelidad de cuantización: los datos de KL y top-1 publicados permiten comparar el impacto de 8 bits frente a 4 bits antes de decidir qué variante desplegar en producción.
-- Generación de texto bilingüe inglés-chino: adecuado para tareas de redacción y traducción entre ambos idiomas en entornos donde no se requiere un modelo multilingüe amplio.
-- Aceleración con decodificación especulativa: el drafter DFly2 integrado permite reducir la latencia en flujos de generación larga mediante `stream_generate`.
-- Servicio HTTP local: `mlx_lm.server` permite exponer el modelo como endpoint compatible para integrarlo en herramientas internas de desarrollo.
-- Investigación sobre MoE a gran escala: con 49B parámetros activos, sirve para estudiar el comportamiento de modelos dispersos en hardware de consumo profesional Apple.
+- Inferencia local en Mac Studio de gama alta: con 512 GB de memoria unificada y el límite de memoria GPU de macOS elevado, el modelo puede cargarse y servirse localmente para prototipado y experimentación sin depender de la nube.
+- Generación de texto bilingüe inglés-chino: útil para equipos que necesitan un único modelo que cubra ambos idiomas en tareas de redacción, resumen o traducción asistida.
+- Servicio de API interna con `mlx_lm.server`: permite exponer el modelo como endpoint compatible con flujos de generación de texto en una red local, aprovechando la decodificación especulativa para reducir latencia.
+- Investigación sobre cuantización: las métricas de KL y top-1 publicadas permiten estudiar el impacto de la cuantización 8-bit frente a BF16 en un MoE de gran escala.
+- Evaluación de decodificación especulativa: el drafter DFly2 y la API `stream_generate` sirven para medir aceleraciones reales en hardware Apple.
+- Procesamiento de documentos largos: con 16K de contexto puede resumir o extraer información de documentos técnicos de extensión media en inglés o chino.
+- Experimentación multimodal: la torre de visión separada permite probar tareas de imagen-texto si se integra correctamente con el resto del pipeline.
 
 ## Benchmarks y rendimiento
 
-Métricas de fidelidad de la cuantización frente a BF16 publicadas en la model card:
+El autor publica métricas de fidelidad de cuantización frente a BF16 (no benchmarks de capacidad como MMLU o HumanEval):
 
-| Cuantización | Tamaño | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 |
+| Cuantización | Tamano | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | MLX 4-bit | 456,63 GB | 0,142528 | 88,549% | 0,193011 | 90,126% | 0,066185 | 92,363% |
 | MLX 8-bit | 828,681 GB | 0,038634 | 94,118% | 0,119845 | 93,565% | 0,016506 | 96,088% |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 828,681 GB para los pesos en 8 bits; la variante 4-bit ocupa 456,63 GB.
-- La tabla de hardware de la model card solo recomienda fichero para Mac Studio M5 Ultra de 80 núcleos GPU con 512 GB de memoria unificada, y en ese caso apunta a la variante 4-bit con contexto de 16K y el límite de memoria GPU de macOS elevado.
-- Para el resto de configuraciones listadas (M5 Max con 36, 48, 64 y 128 GB; M5 Ultra con 96 y 256 GB) la tabla indica "none", es decir, ningún fichero de este repositorio cabe en esas máquinas.
-- No cabe en GPU de consumo tipo RTX 4090 ni en A100/H100 de 80 GB en esta cuantización; requeriría agregación de memoria multi-GPU no documentada.
-- Despliegue: `mlx-lm==0.32.2` con `--trust-remote-code`; comandos `mlx_lm.generate`, `mlx_lm.chat` y `mlx_lm.server`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este formato MLX.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria estimada: el repositorio ocupa 828,7 GB en 8-bit; se requiere memoria unificada o VRAM agregada de al menos ese tamaño, más overhead para el contexto y el drafter.
+- GPU recomendadas: no aplica en el sentido convencional; el formato MLX está pensado para Apple Silicon. La tabla del autor solo contempla Mac Studio M5 Max y M5 Ultra.
+- ¿Cabe en GPU de consumo? No. Ni siquiera la variante 4-bit (456,63 GB) cabe en una RTX 4090 (24 GB) ni en configuraciones multigpu típicas de 4×80 GB.
+- Configuraciones válidas según el autor: Mac Studio M5 Ultra con 512 GB de memoria unificada y 80 núcleos de GPU, con el límite de memoria GPU de macOS elevado, para la variante 4-bit con 16K de contexto. Para 8-bit no se indica una configuración válida en la tabla.
+- Opciones de despliegue: `mlx-lm` 0.32.2 con `--trust-remote-code`; comandos `mlx_lm.generate`, `mlx_lm.chat` y `mlx_lm.server`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor no publica cifras de tokens por segundo ni de aceleración del drafter.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Activos | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Xylolabs/Hy4-MLX-8bit | 770B | 49B | 16K (referencia 4-bit) | MLX 8-bit | Tencent Hy License 1.0 | Hugging Face, 270 descargas |
-| Xylolabs/Hy4-MLX-4bit | 770B | 49B | 16K | MLX 4-bit | Tencent Hy License 1.0 | Hugging Face (mismo autor) |
-| tencent/Hy4 | 770B | 49B | no disponible | safetensors (BF16) | Tencent Hy License 1.0 | Hugging Face (modelo base) |
+| Xylolabs/Hy4-MLX-8bit | ~770B | 49B | 16K (según tabla) | MLX 8-bit | Tencent Hy License | Hugging Face, 453 descargas |
+| tencent/Hy4 (base) | ~770B | 49B | no disponible | safetensors BF16 | Tencent Hy License | Hugging Face |
+| Xylolabs/Hy4-MLX-4bit | ~770B | 49B | 16K | MLX 4-bit | Tencent Hy License | Hugging Face |
 
-No se dispone de datos de benchmarks de tareas para comparar el rendimiento frente a alternativas de otros autores; la comparación se limita a parámetros, formato, licencia y disponibilidad.
+No se dispone de datos de benchmarks de capacidad para comparar el rendimiento frente a alternativas de la misma categoría; la comparación se limita a parámetros, formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Solo se declaran inglés y chino; el rendimiento en castellano no está garantizado ni documentado.
-- La licencia Tencent Hy License 1.0 no es una licencia de código abierto permisiva; es imprescindible revisar sus términos antes de cualquier uso comercial o redistribución.
-- La cuantización introduce degradación medible: el 8-bit baja al 94,118% de acuerdo top-1 en WikiText-2 y al 93,565% en chat respecto a BF16.
-- El repositorio ocupa 828,7 GB, lo que exige almacenamiento y ancho de banda considerables; la descarga y carga son costosas.
-- Requiere `--trust-remote-code`, lo que implica ejecutar código del repositorio; conviene auditar `hy_v4.py` antes de usarlo en entornos sensibles.
-- La torre de visión y el drafter DFly2 no se cargan por defecto con `mlx-lm`; necesitan módulos Python específicos.
-- Riesgo de alucinación y sesgos: no se documentan evaluaciones de sesgo ni tasas de alucinación en la información disponible.
-- La longitud de contexto de 16K solo aparece asociada a la variante 4-bit en la tabla de hardware; no se confirma de forma independiente para 8-bit.
-- No hay soporte documentado para vLLM, TGI, llama.cpp u Ollama, lo que limita las opciones de despliegue en servidor.
+- Tamaño prohibitivo: 828,7 GB en 8-bit lo excluyen de cualquier GPU de consumo y de la mayoría de servidores multigpu estándar; solo es viable en hardware Apple con memoria unificada muy grande.
+- Dependencia de hardware: el formato MLX solo se ejecuta en Apple Silicon; no hay conversión a GGUF, vLLM ni otros runtimes en este repositorio.
+- Idiomas limitados: solo inglés y chino; no se documenta soporte de castellano ni de otras lenguas.
+- Contexto modesto para su escala: 16K tokens es reducido frente a modelos contemporáneos con 128K o más, lo que limita tareas de documento largo.
+- Riesgo de alucinación: no se publican evaluaciones de veracidad ni de sesgos; al ser una conversión de un modelo base sin datos de alineación documentados, el riesgo persiste.
+- Licencia restrictiva: la Tencent Hy License, Version 1.0, puede imponer condiciones al uso comercial; es necesario revisar el archivo `LICENSE` antes de desplegar en producción.
+- Fidelidad de cuantización: aunque el 8-bit conserva un 94,118% de coincidencia top-1 en WikiText-2, existe degradación medible frente a BF16 (KL de 0,038634), que puede acumularse en cadenas de razonamiento largas.
+- `--trust-remote-code` obligatorio: la ejecución requiere cargar código remoto (`hy_v4.py`), lo que implica un riesgo de seguridad que debe evaluarse en entornos controlados.
+- Sin datos de tool calling ni de agentes: no se documenta soporte de function calling, lo que limita su uso en pipelines de agentes.
+- Repositorio de terceros: la conversión la mantiene Xylolabs, no Tencent; la calidad y el soporte dependen de ese tercero.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Hy4-MLX-8bit
+- Hugging Face: https://huggingface.co/Xylolabs/Hy4-MLX-8bit
 - Modelo base: https://huggingface.co/tencent/Hy4
-- Licencia: https://huggingface.co/Xylolabs/Hy4-MLX-8bit/blob/main/LICENSE
-- Repositorio de código de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
-- mlx-lm: https://github.com/ml-explore/mlx-lm
 - Variante 4-bit: https://huggingface.co/Xylolabs/Hy4-MLX-4bit
+- Licencia: https://huggingface.co/Xylolabs/Hy4-MLX-8bit/blob/main/LICENSE
+- Librería mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio de Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Gráfico de divergencia KL: https://huggingface.co/Xylolabs/Hy4-MLX-8bit/resolve/main/accuracy-kl-dark.png
+- Gráfico de coincidencia top-1: https://huggingface.co/Xylolabs/Hy4-MLX-8bit/resolve/main/accuracy-top1-dark.png

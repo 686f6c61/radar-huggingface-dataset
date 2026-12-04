@@ -2,98 +2,97 @@
 
 ## Resumen
 
-LFM2.5-8B-A1B-GGUF es la distribucion en formato GGUF del modelo LFM2.5-8B-A1B desarrollado por Liquid AI, un transformer hibrido con arquitectura de mezcla de expertos (MoE) que combina 8.467.856.832 parametros totales con aproximadamente 1.000 millones de parametros activos por token. El repositorio analizado es un re-host realizado por el usuario 1bit-MONSTER que empaqueta la cuantizacion Q4_K_M oficial de Liquid AI y anade mediciones de rendimiento sobre hardware AMD Strix Halo (Ryzen AI Max+ 395 con grafica integrada Radeon 8060S) para el motor de inferencia propio del autor.
+LFM2.5-8B-A1B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por Liquid AI, con 8.467.856.832 parámetros totales y aproximadamente 1.000 millones de parámetros activos por token (de ahí la denominación A1B). Pertenece a la familia LFM2.5, que combina capas de atención con capas convolucionales en una arquitectura híbrida orientada a eficiencia en inferencia. El modelo se distribuye bajo la licencia LFM Open License v1.0.
 
-El modelo resuelve el problema de ejecutar un MoE de 8B en hardware de consumo con requisitos de memoria reducidos: gracias a la cuantizacion Q4_K_M el fichero ocupa aproximadamente 5,2 GB, lo que permite su despliegue en equipos con GPU integrada de altas prestaciones o GPUs discretas de gama media. La relevancia actual radica en la popularizacion de los MoE eficientes (muchos parametros totales, pocos activos) que ofrecen calidad cercana a modelos densos mayores con coste de inferencia mucho menor.
+El repositorio analizado, 1bit-MONSTER/LFM2.5-8B-A1B-GGUF, no es una conversión propia: es un espejo (re-host) de los bytes GGUF originales publicados por Liquid AI en LiquidAI/LFM2.5-8B-A1B-GGUF, en la revisión 49c14831707011e64d70b2ebd8462ba08d608434. El autor declara explícitamente que no ha cuantizado, convertido ni reescrito la model card original.
 
-El modelo base emplea una arquitectura hibrida que combina capas de atencion con capas de estado recurrente (SSM/hybrid), una tendencia consolidada en la familia LFM de Liquid AI. La licencia LFM Open License v1.0 permite uso no comercial e investigacion sin coste, y uso comercial para empresas con ingresos anuales inferiores a 10 millones de dolares. No se dispone de informacion publicada sobre la longitud de contexto, idiomas soportados ni datos de entrenamiento en la documentacion proporcionada.
+La relevancia de este repositorio es doble: por un lado, ofrece el fichero Q4_K_M listo para usar con llama.cpp y con el motor propietario 1bit engine sobre hardware Strix Halo; por otro, incluye mediciones de rendimiento y de degradación por cuantización (78,5 % de coincidencia top-1 frente al GGUF de precisión completa del proveedor), un dato poco habitual y útil para evaluar si merece la pena usar el Q4_K_M o subir a Q8_0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con mezcla de expertos (MoE); combinacion de atencion y capas de estado recurrente segun la familia LFM |
+| Arquitectura | MoE híbrida (familia LFM2.5, atención + capas convolucionales) |
 | Parametros totales | 8.467.856.832 |
-| Parametros activos | Aproximadamente 1.000 millones (segun la designacion A1B) |
+| Parametros activos | ~1.000 millones (denominación A1B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unica variante incluida en este repositorio) |
+| Tipos de cuantizacion | Q4_K_M (fichero incluido); se recomienda Q8_0 o superior para calidad |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (uso no comercial e investigacion libre; uso comercial permitido por debajo de 10 millones de dolares de ingresos anuales) |
+| Licencia | LFM Open License v1.0 (lfm1.0) |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LFM2.5-8B-A1B es un transformer hibrido con mezcla de expertos. La designacion "A1B" indica que, pese a contar con 8.467 millones de parametros totales, solo se activan aproximadamente 1.000 millones por token, lo que reduce drasticamente el coste computacional de la inferencia frente a un modelo denso del mismo tamano. La familia LFM de Liquid AI se caracteriza por combinar capas de atencion clasica con capas de estado recurrente (arquitecturas hibridas tipo SSM-transformer), una eleccion de diseno orientada a mejorar la eficiencia en contextos largos y a reducir el coste de atencion cuadratico.
+El modelo base es LiquidAI/LFM2.5-8B-A1B, un transformer MoE híbrido de la familia LFM2.5 de Liquid AI. La arquitectura combina mecanismos de atención con capas convolucionales, un diseño que la familia LFM emplea para reducir el coste computacional y de memoria en inferencia manteniendo calidad de generación. Con 8,47 mil millones de parámetros totales y alrededor de 1.000 millones activos por token, el modelo busca el equilibrio típico de los MoE: capacidad de un modelo grande con coste de cómputo cercano al de uno pequeño.
 
-No se dispone de informacion publicada en la documentacion proporcionada sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO. Tampoco se detallan innovaciones especificas de decodificacion (como decodificacion especulativa) mas alla de la propia arquitectura MoE hibrida. El repositorio analizado se limita a re-empaquetar la cuantizacion Q4_K_M oficial de Liquid AI y a anadir mediciones de rendimiento del motor 1bit sobre hardware Strix Halo; no documenta el proceso de entrenamiento del modelo base.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron fases de RLHF, DPO u otras técnicas de alineación. Tampoco se detalla la longitud de contexto nativa ni innovaciones específicas de decodificación. El repositorio es únicamente un espejo de los pesos cuantizados, no una publicación técnica del modelo.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el modelo esta etiquetado como "conversational" en Hugging Face, lo que indica un ajuste orientado a dialogos multi-turno.
-- Razonamiento y generacion de codigo: no se documentan capacidades especificas en la model card proporcionada; no disponible.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; la model card no enumera idiomas soportados.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la documentacion proporcionada.
-- Eficiencia de inferencia: al ser un MoE con aproximadamente 1B parametros activos, ofrece un throughput alto en hardware modesto, lo que lo hace adecuado para despliegues con requisitos de latencia estrictos.
+- Generación de texto conversacional: la model card etiqueta el repositorio como "conversational" y el autor verificó que el fichero responde correctamente a una pregunta conocida.
+- Razonamiento y generación de código: capacidades esperables en un modelo de la familia LFM2.5, aunque no se documentan explícitamente en la información disponible.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; no se listan idiomas soportados.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en equipos de sobremesa: gracias a la cuantizacion Q4_K_M (unos 5,2 GB) y a los aproximadamente 1B parametros activos, el modelo puede ejecutarse en un PC con GPU integrada Strix Halo o una GPU discreta de gama media, ofreciendo un asistente privado sin dependencia de la nube.
-- Prototipado de agentes conversacionales en investigacion: la licencia permite uso libre en investigacion, por lo que es adecuado para experimentar con pipelines de dialogo multi-turno y evaluar el comportamiento de arquitecturas MoE hibridas.
-- Despliegue en entornos con restricciones de memoria: el fichero GGUF de 5,2 GB cabe en GPUs consumer de 8 GB o superiores, permitiendo servir el modelo en estaciones de trabajo sin aceleradores de datacenter.
-- Generacion de texto en aplicaciones de escritorio: integrable mediante llama.cpp u Ollama en aplicaciones de escritorio que requieran generacion de texto local con baja latencia (139 tok/s de generacion medidos en Strix Halo).
-- Evaluacion comparativa de motores de inferencia: el repositorio incluye mediciones reproducibles con `llama-bench`, lo que lo convierte en un banco de pruebas util para comparar backends (llama.cpp, Vulkan, HRX) sobre el mismo modelo.
-- Fine-tuning o experimentacion con modelos MoE pequenos: al ser un modelo de 8B totales con 1B activos, sirve como base para estudiar tecnicas de adaptacion (LoRA, QLoRA) en arquitecturas hibridas sin requerir grandes clusters.
-- Servicio de chat en produccion para empresas por debajo del umbral de licencia: empresas con ingresos anuales inferiores a 10 millones de dolares pueden desplegar el modelo comercialmente sin coste de licencia adicional.
+- Inferencia local en hardware de consumo con memoria unificada: el Q4_K_M ocupa parte de un repo de 5,2 GB y está medido sobre un AMD Ryzen AI Max+ 395 (Radeon 8060S) con 99 capas descargadas a GPU, lo que lo hace viable en equipos compactos con memoria compartida.
+- Prototipado de asistentes conversacionales: al ser un modelo conversacional con ~1B de parámetros activos, permite iterar rápido en local antes de escalar a un despliegue mayor.
+- Evaluación de cuantizaciones: el repositorio documenta la degradación del Q4_K_M (78,5 % de coincidencia top-1, KLD medio 0,1748), lo que sirve como referencia para decidir entre Q4_K_M y Q8_0 en un pipeline de producción.
+- Despliegue con llama.cpp: el fichero GGUF es compatible con la ruta estándar de llama.cpp y con el motor 1bit engine (`1bit serve -m ... --device hrx`), lo que facilita integraciones sin dependencias de frameworks pesados.
+- Procesamiento por lotes en CPU/GPU integrada: con 4.560 tok/s en prefill y 139 tok/s en generación sobre Strix Halo, es adecuado para tareas de resumen o clasificación de documentos de tamaño moderado en un solo equipo.
+- Investigación sobre arquitecturas MoE híbridas: permite estudiar el comportamiento de un MoE con ~1B activos frente a densos del mismo tamaño en tareas de razonamiento y generación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card unicamente proporciona mediciones de rendimiento de inferencia sobre hardware AMD Strix Halo:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos medidos son de rendimiento de inferencia y de fidelidad de la cuantización:
 
-| Metrica | Valor | Hardware / configuracion |
+| Metrica | Valor | Contexto |
 |---|---|---|
-| pp512 (prefill) | 4.560 ± 45 tok/s | AMD Ryzen AI Max+ 395 (Radeon 8060S), llama.cpp build 5776842df, `--device HRX0 -ngl 99` |
-| tg128 (generacion) | 139 ± 1.4 tok/s | Mismo hardware y configuracion |
-| pp512 (backend Vulkan, retirado) | 3.448 tok/s | Mismo hardware, medicion de 2026-09 |
-| tg128 (backend Vulkan, retirado) | 166 tok/s | Mismo hardware, medicion de 2026-09 |
+| pp512 (prefill) | 4.560 ± 45 tok/s | Strix Halo, llama.cpp build 5776842df, `-ngl 99`, 2026-11-27 |
+| tg128 (generación) | 139 ± 1,4 tok/s | Mismo entorno, `llama-bench -p 512 -n 128 -r 3` |
+| pp512 (backend Vulkan, retirado) | 3.448 tok/s | 2026-09 |
+| tg128 (backend Vulkan, retirado) | 166 tok/s | 2026-09 |
+| Coincidencia top-1 vs. GGUF de precisión completa | 78,5 % | 16 × 512 wikitext-2, CPU, 2026-11-29 |
+| KLD medio vs. GGUF de precisión completa | 0,1748 | Mismo test |
 
-Las mediciones se realizaron el 2026-11-27 con `llama-bench -p 512 -n 128 -r 3` sobre una ventana compartida del equipo. No se proporcionan comparaciones con otros modelos en la informacion disponible.
+El propio autor califica el Q4_K_M como por debajo de su umbral de calidad del 95 % y recomienda Q8_0 o superior para uso en producción.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 5,2 GB para la cuantizacion Q4_K_M (tamano del repositorio); se recomienda al menos 6-8 GB de memoria de GPU para dejar margen para el contexto y el runtime.
-- GPU recomendadas: AMD Ryzen AI Max+ 395 con Radeon 8060S (medido), GPUs consumer con 8 GB o mas (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, etc.), y GPUs de datacenter (A100, H100) para mayor throughput.
-- Cabe en GPU consumer: si, en cualquier GPU con 8 GB o mas de VRAM; tambien puede ejecutarse en CPU con llama.cpp aunque con menor throughput.
-- Opciones de despliegue: llama.cpp (ruta GGUF estandar), motor 1bit (`1bit serve -m ... --device hrx`), Ollama y otros runners compatibles con GGUF; el repositorio esta etiquetado como `endpoints_compatible`.
-- Latencia y throughput: 139 tok/s de generacion y 4.560 tok/s de prefill medidos en Strix Halo con el motor 1bit; en GPUs discretas de gama alta se espera un throughput superior, aunque no se proporcionan mediciones.
+- VRAM estimada: el repo completo pesa 5,2 GB; el fichero Q4_K_M de 8,47B parámetros MoE requiere aproximadamente 5 GB de memoria para pesos, más overhead de contexto y caché KV.
+- GPU recomendadas: AMD Ryzen AI Max+ 395 (Radeon 8060S) con memoria unificada, validada por el autor; en el ecosistema NVIDIA, una RTX 4090 (24 GB) o superior permite holgura para contextos largos; A100/H100 no son necesarias para este tamaño.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM para Q4_K_M; con Q8_0 el requisito sube a unos 9-10 GB.
+- Opciones de despliegue: llama.cpp (ruta estándar), 1bit engine (`1bit serve`), y cualquier runtime compatible con GGUF; no se documenta soporte de vLLM ni TGI en la información disponible.
+- Latencia y throughput: 4.560 tok/s de prefill y 139 tok/s de generación medidos en Strix Halo con llama.cpp; en GPU dedicada los valores serán distintos y no están documentados.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones completas (contexto, idiomas) de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros y licencia:
+| Modelo | Parámetros totales / activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| LFM2.5-8B-A1B (este) | 8,47B / ~1B | no disponible | LFM Open License v1.0 | GGUF (Q4_K_M) |
+| LiquidAI/LFM2.5-8B-A1B-GGUF | 8,47B / ~1B | no disponible | LFM Open License v1.0 | GGUF (precisión completa / MXFP4) |
+| Alternativas MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| LFM2.5-8B-A1B (este) | 8.467.856.832 | ~1.000 millones | no disponible | LFM Open License v1.0 | GGUF (Q4_K_M) |
-| Alternativas de la familia LFM | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Otros MoE de ~8B | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se han identificado en la informacion proporcionada modelos comparables concretos con datos verificables; se indica "no disponible" para evitar inferencias sin respaldo.
+La comparación más directa es con el GGUF oficial de Liquid AI, que sirve como referencia de calidad (el Q4_K_M alcanza un 78,5 % de coincidencia top-1 frente a él). No se dispone de datos de benchmarks que permitan comparar con otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion proporcionada; como todo modelo de lenguaje, puede reflejar sesgos presentes en sus datos de entrenamiento.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad factual para este modelo.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan documentados en la model card, lo que impide garantizar un comportamiento adecuado en contextos largos o en castellano.
-- Restricciones de licencia: la LFM Open License v1.0 limita el uso comercial a empresas con ingresos anuales inferiores a 10 millones de dolares; por encima de ese umbral se requiere una licencia separada de Liquid AI. El uso no comercial e investigacion es libre.
-- Caveats para produccion: el repositorio es un re-host de terceros (1bit-MONSTER) y no el repositorio oficial de Liquid AI; para produccion se recomienda verificar la integridad del fichero GGUF frente al original de `LiquidAI/LFM2.5-8B-A1B-GGUF`. Las mediciones de rendimiento provienen de una unica configuracion de hardware y de una ventana compartida, por lo que no deben extrapolarse sin validacion propia.
-- Solo se distribuye la cuantizacion Q4_K_M; no hay variantes Q8, Q5 o Q2 en este repositorio, lo que limita el ajuste fino entre calidad y memoria.
+- Calidad de cuantización insuficiente para producción: el Q4_K_M obtiene un 78,5 % de coincidencia top-1 y un KLD medio de 0,1748, por debajo del umbral del 95 % que el propio autor considera aceptable; para uso real se recomienda Q8_0 o superior.
+- Licencia restrictiva: la LFM Open License v1.0 permite uso no comercial y de investigación, y uso comercial solo por debajo de 10 millones de dólares de ingresos anuales; por encima se requiere licencia separada de Liquid AI.
+- Riesgo de alucinación: no se documentan evaluaciones de fiabilidad ni de tasas de alucinación.
+- Sesgos conocidos: no disponible.
+- Limitaciones de contexto e idioma: no se especifican la longitud de contexto ni los idiomas soportados.
+- Repositorio espejo: el autor no ha cuantizado ni modificado los pesos; cualquier problema de calidad del fichero debe atribuirse a la cuantización original de Liquid AI, no a este repositorio.
+- Soporte de tooling limitado: no se documenta soporte de tool calling, agentes ni integración con vLLM o TGI, lo que restringe su uso en pipelines de producción complejos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/LFM2.5-8B-A1B-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-8B-A1B
 - GGUF oficial de Liquid AI: https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-GGUF
-- Motor 1bit: https://github.com/1bit-MONSTER/engine
-- Familia 1bit: https://huggingface.co/1bit-MONSTER#families
-- Licencia LFM Open License v1.0: fichero `LICENSE` incluido en el repositorio
+- Motor 1bit engine: https://github.com/1bit-MONSTER/engine
+- Familia 1bit-MONSTER: https://huggingface.co/1bit-MONSTER#families
+- Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here

@@ -2,118 +2,116 @@
 
 ## Resumen
 
-alkove-spot-1-preview es un modelo de deteccion de palabras clave (keyword spotting) de vocabulario abierto, desarrollado por alkove-ai como parte del SDK de voz on-device Alkove. A diferencia de los wake-word detectors clasicos, que requieren entrenar un modelo especifico por palabra, Spot detecta cualquier palabra escrita por el desarrollador o el usuario (una wake word, un comando, un nombre propio o una palabra en mitad de una frase) sin reentrenamiento, a partir de audio mono a 16 kHz. Forma parte de un ecosistema mas amplio que incluye alkove-lex (fonemizador) y alkove-focus (aislamiento de voz).
+alkove-spot-1-preview es un modelo de detección de palabras clave de vocabulario abierto (open-vocabulary keyword spotting) desarrollado por alkove-ai, pensado para ejecutarse en el dispositivo (on-device) dentro del SDK de voz Alkove. A diferencia de los detectores de wake word tradicionales, que requieren entrenar un modelo por palabra, este modelo convierte cualquier palabra escrita por el desarrollador o el usuario en una secuencia de fonemas y la busca en un flujo continuo de probabilidades fonéticas, sin reentrenamiento. Detecta palabras en siete idiomas (francés, inglés, español, italiano, portugués, catalán y rumano) a partir de audio mono a 16 kHz y, además, estima la probabilidad de que haya alguien hablando (voice activity detection).
 
-El modelo no transcribe: emite log-probabilidades sobre un inventario de 58 fonemas (mas el blank de CTC) y una probabilidad de actividad de voz, y es el SDK quien busca la secuencia fonetica objetivo en ese flujo. Esa separacion entre el modelo acustico y la logica de busqueda es lo que permite el vocabulario abierto. El modelo es extremadamente compacto (2.8 MB en pesos de 4 bits e int8), pensado para ejecutarse en un solo hilo de CPU, de forma nativa o en WebAssembly, en navegador, movil o escritorio, sin enviar audio a ningun servidor.
+El modelo es extremadamente compacto: pesa 2,8 MB con pesos de 4 bits e int8, y procesa audio en tiempo real con un consumo de CPU muy bajo (unos 7,5 ms por segundo de audio en un Galaxy Z Fold8 y unos 13 ms por segundo en un Apple M1 Max, con un solo hilo). Se distribuye en formato propietario `.alk` para el motor Alkove (Rust, Apache-2.0), que funciona de forma nativa o en WebAssembly, y se integra mediante SDKs para navegador, Python, Android y Swift.
 
-Se distribuye como preview bajo licencia Apache-2.0, con soporte declarado para frances, ingles, espanol, italiano, portugues, catalan y rumano. Su relevancia actual radica en que cubre un hueco practico: wake words y comandos de voz personalizables en produccion, con latencia de milisegundos y sin dependencia de la nube, sobre un formato de pesos propio (`.alk`) y un motor Rust abierto.
+Esta versión es una preview (0.5 y anteriores) reemplazada por alkove-spot-1 a partir de Alkove 0.6; se mantiene por compatibilidad con versiones anteriores, que la descargan en una revisión fija. Su relevancia actual reside en que demuestra un enfoque de detección de palabras por fonemas viable en el navegador y en el móvil, con métricas de falsa alarma controladas, sin enviar audio a ningún servidor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo acustico con salida CTC sobre 58 fonemas + blank; detalles de capas no publicados) |
+| Arquitectura | Modelo acústico con salida CTC de fonemas (58 fonemas + blank) y salida de actividad de voz; arquitectura concreta no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (streaming por tramas de 30 ms; estado recurrente de 19672 floats) |
-| Tipos de cuantizacion | 4 bits e int8 (incluidos en el fichero `.alk`) |
+| Longitud de contexto | no aplica; procesa audio por tramas de 480 muestras (30 ms) con estado recurrente de 19 672 floats |
+| Tipos de cuantizacion | 4 bits e int8 |
 | Idiomas soportados | fr, en, es, it, pt, ca, ro |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.alk` (formato propio del motor Alkove, documentado en el repositorio) |
-
-Otros datos tecnicos: entrada `audio` float32 `[1, 480]` (30 ms a 16 kHz, mono, rango -1..1); salidas `logp` float32 `[1, 1, 59]` (blank + 58 fonemas, con 3 pasos de retardo, 90 ms) y `speech` float32 `[1, 1]` (probabilidad de voz activa, 1 paso de retardo, 30 ms). Tamano del repositorio: 0.0 GB segun Hugging Face; fichero del modelo: 2.8 MB.
+| Formato de pesos | `.alk` (formato propietario del motor Alkove, documentado); manifiesto JSON y `phonemes.json` |
+| Tamano del modelo | 2,8 MB |
+| Frecuencia de muestreo | 16 kHz mono, float32 en el rango -1..1 |
+| Entrada / salida | `audio` [1, 480] → `logp` [1, 1, 59] y `speech` [1, 1] |
+| Libreria | alkove |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna (numero de capas, tipo de bloques, atencion o convoluciones). Lo que si se documenta es la interfaz: el modelo procesa tramas de 480 muestras (30 ms) y mantiene estado entre llamadas (19672 floats, inicializados a cero), lo que implica un modelo de tipo streaming con estado recurrente. La cabeza de salida es compatible con CTC: 59 clases correspondientes al blank (indice 0) y 58 fonemas definidos en `phonemes.json`. Adicionalmente produce una salida auxiliar de deteccion de actividad de voz.
+El modelo emite, por cada trama de 30 ms, un vector de log-probabilidades sobre un blank CTC y 58 fonemas (salida `logp`, con 3 pasos de retardo, 90 ms), además de una probabilidad de que haya habla (salida `speech`, con 1 paso de retardo, 30 ms). La detección de una palabra se realiza fuera del modelo: se fonetiza la palabra con alkove-lex-1-preview, se busca esa secuencia en el flujo de `logp` y el SDK fija un umbral por palabra para una tasa de falsa alarma objetivo. La opción *only after a pause* usa la salida `speech` para aceptar una palabra solo si nadie hablaba justo antes, lo que elimina la mayoría de falsas alarmas en mitad de frases.
 
-No se han publicado datos sobre el volumen de entrenamiento, la composicion del dataset, el uso de RLHF/DPO (no aplica en un modelo acustico de este tipo) ni innovaciones de decodificacion mas alla de la busqueda de secuencias foneticas que realiza el SDK. La evaluacion se hizo sobre MOCKS (fr, en, es, it) y los conjuntos de test de Common Voice (ca, pt), con 40 palabras escritas por idioma fonetizadas por alkove-lex (primera pronunciacion mas variantes con al menos 25 % de probabilidad). El umbral se calibra sobre la mitad de los hablantes y la recall se mide sobre la otra mitad; las falsas alarmas se cuentan sobre todo el habla que no contiene la palabra.
+El motor mantiene estado entre llamadas (19 672 floats, inicializados a cero), lo que permite procesar audio de forma continua y en streaming. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; se trata de un modelo acústico, no de un modelo generativo de lenguaje. La evaluación se realizó sobre MOCKS (fr, en, es, it; CC BY 4.0 / MPL 2.0) y los conjuntos de test de Common Voice (ca, pt; CC0), con 40 palabras por idioma fonetizadas únicamente con alkove-lex.
 
 ## Capacidades
 
-- Deteccion de palabras clave de vocabulario abierto: cualquier palabra introducida por el desarrollador o el usuario, sin entrenamiento especifico.
-- Wake words personalizables y comandos de voz (nombres de producto, contactos, acciones).
-- Deteccion de palabras en mitad de una frase, no solo al inicio del enunciado.
-- Fonemizacion integrada via alkove-lex para convertir texto a la secuencia fonetica buscada.
-- Deteccion de actividad de voz (VAD) mediante la salida `speech`.
-- Modo "solo tras una pausa": acepta una palabra solo si no habia habla en los 300 ms previos, lo que reduce drasticamente las falsas alarmas en frases continuas.
-- Umbral configurable por palabra para una tasa de falsas alarmas objetivo (0.5 o 1 por hora).
-- Ejecucion en tiempo real en un solo hilo de CPU, nativa o en WebAssembly.
-- Soporte multilingue en 7 idiomas: fr, en, es, it, pt, ca, ro.
-- Integracion con alkove-focus para ignorar otras voces.
-- No realiza transcripcion ni reconocimiento de habla general.
+- Detección de palabras clave de vocabulario abierto: cualquier palabra escrita por el desarrollador o el usuario, sin entrenamiento específico.
+- Funciona con wake words, comandos de voz, nombres de productos o contactos y palabras en mitad de una frase.
+- Reconocimiento de fonemas con salida CTC de 58 fonemas más blank.
+- Detección de actividad de voz (VAD) mediante la salida `speech`.
+- Procesamiento en tiempo real en streaming, trama a trama, con estado persistente entre llamadas.
+- Ejecución on-device: nativa o en WebAssembly, en un solo hilo, sin envío de audio a servidores.
+- Siete idiomas: francés, inglés, español, italiano, portugués, catalán y rumano.
+- Integración con alkove-lex para fonetizar palabras y con alkove-focus para ignorar otras voces.
+- No realiza transcripción: solo encuentra las palabras que se le indican.
 
 ## Casos de uso
 
-- Wake word en asistentes on-device: el SDK busca la palabra de activacion elegida en el flujo de `logp` con un umbral calibrado a una tasa de falsas alarmas concreta; al ser un modelo de 2.8 MB y ~7.5-13 ms por segundo de audio, puede permanecer siempre activo en segundo plano sin coste apreciable de bateria.
-- Comandos de voz en aplicaciones moviles: con la SDK de Android o el paquete Swift se pueden definir comandos como "enviar", "borrar" o "siguiente" sin reentrenar; el modo "solo tras una pausa" evita activaciones accidentales durante conversaciones.
-- Navegador sin backend: mediante WebAssembly y el paquete npm `alkove`, una web puede detectar palabras pronunciadas por el usuario sin enviar audio a ningun servidor, util para requisitos de privacidad o RGPD.
-- Deteccion de nombres propios o marcas en audio: al aceptar cualquier palabra fonetizada con alkove-lex, sirve para monitorizar menciones de productos o contactos en grabaciones o flujos en directo, contando falsas alarmas por hora.
-- Control por voz en dispositivos embebidos o de bajo consumo: el modelo corre en un solo hilo de CPU y en formato int8/4 bits, por lo que es viable en telefonos de gama media (referencia medida: Galaxy Z Fold8) y en hardware sin GPU.
-- Segmentacion por VAD en pipelines de audio: la salida `speech` permite trocear audio en tramos de habla antes de pasarlo a un ASR o a un sistema de diarizacion, con solo 30 ms de retardo.
-- Accesibilidad: activacion de funciones de una aplicacion mediante palabras clave personalizadas para usuarios con movilidad reducida, con la ventaja de que la palabra puede definirse en tiempo de ejecucion sin reentrenamiento.
+- Wake word personalizable en el navegador: el usuario escribe la palabra de activación y el SDK la detecta en el micrófono mediante WebAssembly, sin reentrenar ni descargar modelos adicionales y sin enviar audio al servidor.
+- Comandos de voz en aplicaciones móviles: con los SDK de Android y Swift, el modelo detecta comandos concretos (por ejemplo, "siguiente", "cancelar") en tiempo real con un consumo de CPU mínimo, adecuado para dispositivos de gama media.
+- Activación por nombre de producto o contacto: en asistentes o apps de mensajería, el modelo permite detectar el nombre de un contacto en mitad de una frase para iniciar una acción, gracias al modo *only after a pause* que reduce falsas alarmas.
+- Control por voz en dispositivos embebidos o de bajo consumo: el tamaño de 2,8 MB y el procesamiento en un solo hilo permiten integrarlo en hardware limitado, como wearables o electrodomésticos conectados.
+- Filtrado y segmentación de audio previo a ASR: la salida `speech` actúa como VAD para activar un sistema de transcripción solo cuando hay habla, ahorrando cómputo y batería.
+- Atención al cliente y kioscos interactivos: detección de palabras de activación o de comandos en varios idiomas (fr, en, es, it, pt, ca, ro) en el propio dispositivo, lo que reduce la latencia y mejora la privacidad.
+- Aplicaciones de accesibilidad: activación de funciones por palabras clave pronunciadas por el usuario, con umbrales ajustables por palabra para controlar la tasa de falsas alarmas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) para deteccion de palabras escritas, con 40 palabras por idioma y umbral calibrado sobre la mitad de los hablantes:
+Resultados declarados por el autor (no verificados) para detección de palabras clave de vocabulario abierto. 40 palabras por idioma, fonetizadas con alkove-lex; el umbral se fija en la mitad de los hablantes y se mide el recall en la otra mitad.
 
 | Recall | fr | en | es | it | ca | pt | media |
 |---|---|---|---|---|---|---|---|
-| A 1 falsa alarma/hora | 89.9 | 66.9 | 69.9 | 78.8 | 91.3 | 85.3 | **80.4 %** |
-| A 0.5 falsas alarmas/hora | 85.3 | 62.2 | 61.9 | 74.0 | 86.8 | 72.2 | **73.7 %** |
+| a 1 falsa alarma/hora | 89,9 | 66,9 | 69,9 | 78,8 | 91,3 | 85,3 | **80,4 %** |
+| a 0,5 falsas alarmas/hora | 85,3 | 62,2 | 61,9 | 74,0 | 86,8 | 72,2 | **73,7 %** |
 
-Modo "solo tras una pausa" (palabra dicha tras 300 ms sin habla), a 1 falsa alarma/hora: **85.9 %** de media; a 0.5: 81.3 % (media de fr, en, es, it, ca, pt). Rumano queda fuera de la tabla porque su conjunto de test de Common Voice es demasiado corto para calibrar el umbral a esas tasas.
+Modo *only after a pause* (palabra dicha tras 300 ms sin habla), a 1 falsa alarma/hora: **85,9 %** de media (fr, en, es, it, ca, pt); a 0,5: 81,3 %. Rumano está soportado pero su conjunto de test de Common Voice es demasiado corto para fijar umbrales a estas tasas, por lo que queda fuera de la tabla.
 
-Rendimiento de inferencia declarado:
+Rendimiento de ejecución declarado:
 
-| Plataforma | Coste |
+| Plataforma | Consumo |
 |---|---|
-| CPU nativa, 1 hilo, Galaxy Z Fold8 (Android 17) | ~7.5 ms por segundo de audio |
+| CPU nativa, 1 hilo, Galaxy Z Fold8 (Android 17) | ~7,5 ms por segundo de audio |
 | CPU nativa, 1 hilo, Apple M1 Max (macOS) | ~13 ms por segundo de audio |
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo esta pensado para CPU. El fichero de pesos ocupa 2.8 MB.
-- GPU recomendadas: no aplica; no se documenta soporte de aceleracion por GPU.
-- Cabe en cualquier dispositivo con CPU moderna: telefonos Android (medido en Galaxy Z Fold8), Apple Silicon (M1 Max), y por extension cualquier portatil o movil actual; tambien en navegador via WebAssembly.
-- Despliegue: motor Alkove en Rust (nativo o WebAssembly), SDK npm `alkove` para navegador, paquete Python `alkove` para uso nativo, SDK de Android y paquete Swift para iOS. No se documenta integracion con vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de modelo).
-- Latencia: salida `logp` con 3 pasos de retardo (90 ms) y `speech` con 1 paso (30 ms). Throughput medido de aproximadamente 7.5-13 ms de CPU por segundo de audio en un solo hilo, es decir, dos ordenes de magnitud por debajo del tiempo real.
+- VRAM: no aplica; el modelo (2,8 MB) se ejecuta en CPU, no requiere GPU.
+- GPU recomendadas: no aplica; el motor está optimizado para CPU en un solo hilo.
+- Cabe en cualquier dispositivo consumer: móviles Android e iOS, navegadores (WebAssembly) y equipos de sobremesa.
+- Opciones de despliegue: motor Alkove (Rust, nativo o WebAssembly), SDK de navegador (`alkove` en npm), paquete Python (`alkove` en PyPI), SDK de Android y paquete Swift para iOS.
+- Latencia: salida `logp` con 3 pasos de retardo (90 ms) y `speech` con 1 paso (30 ms).
+- Throughput: aproximadamente 7,5 ms de CPU por segundo de audio en un Galaxy Z Fold8 y 13 ms por segundo en un Apple M1 Max, lo que deja amplio margen para tiempo real.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparables de otros modelos de keyword spotting de vocabulario abierto en la informacion proporcionada. A modo de contexto cualitativo:
+No se dispone de datos de benchmarks comparables en la información proporcionada para modelos de detección de palabras clave de vocabulario abierto con las mismas condiciones de evaluación (tasas de falsa alarma por hora, 40 palabras por idioma). Los modelos de wake word tradicionales suelen requerir entrenamiento por palabra y no ofrecen vocabulario abierto, por lo que la comparación directa no está disponible.
 
-| Modelo | Tipo | Vocabulario | Idiomas | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| alkove-spot-1-preview | Keyword spotting de vocabulario abierto + VAD | Cualquier palabra fonetizada | 7 | Apache-2.0 | CPU, nativo y WASM |
-| Porcupine (Picovoice) | Wake word por palabra entrenada | Palabras preentrenadas | Multiples | Comercial | On-device |
-| openWakeWord | Wake word con modelos entrenados | Frases entrenadas | Principalmente en | Apache-2.0 | On-device |
-| Whisper (tiny/base) + busqueda de texto | ASR completo con busqueda | Cualquier palabra | Multiples | MIT | CPU/GPU |
-
-La diferencia principal de Spot frente a los detectores de wake word clasicos es que no requiere entrenamiento por palabra; frente a usar un ASR completo, su huella (2.8 MB) y su coste computacional son mucho menores, a cambio de no transcribir.
+| alkove-spot-1-preview | no disponible (2,8 MB) | no aplica (streaming) | 80,4 % recall a 1 FA/h (media 6 idiomas) | Apache-2.0 | Hugging Face, motor Alkove |
+| Alternativas de wake word cerradas | no disponible | no aplica | no disponible | variable | no disponible |
+| Alternativas de vocabulario abierto | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es una preview: los pesos y la interfaz pueden cambiar antes de la version 1; no se recomienda congelar una integracion de produccion sobre esta version sin prever migracion.
-- No transcribe: solo detecta las palabras que se le indican; no sirve como ASR.
-- Solo soporta 7 idiomas (fr, en, es, it, pt, ca, ro); fuera de ellos no hay garantia.
-- El rendimiento es desigual por idioma: a 1 falsa alarma/hora, el recall va del 66.9 % en ingles al 91.3 % en catalan, por lo que el ingles y el espanol son los casos mas debiles en la tabla publicada.
-- Las falsas alarmas existen a la tasa elegida; el autor desaconseja explicitamente activar acciones criticas para la seguridad o irreversibles con una sola deteccion.
-- El rumano esta soportado pero no evaluado con umbrales calibrados por falta de datos de test suficientes.
-- Los benchmarks son declarados por el autor y no estan verificados (`verified: false` en el model-index).
-- La licencia Apache-2.0 permite uso comercial, pero conviene revisar el fichero NOTICE por si hay atribuciones adicionales.
-- Depende del ecosistema Alkove (motor `.alk`, SDK y fonemizador alkove-lex) para el flujo completo; el formato de pesos es propio y no es directamente consumible por otros runtimes.
-- No se documentan sesgos especificos; como modelo acustico dependiente de la fonemizacion, puede fallar con acentos, ruido o pronunciaciones alejadas de las variantes cubiertas por alkove-lex.
+- Es una versión preview: los pesos y la interfaz pueden cambiar antes de la versión 1; ha sido reemplazada por alkove-spot-1 para Alkove 0.6 y posteriores.
+- No realiza transcripción; solo detecta las palabras que se le proporcionan.
+- El rendimiento varía notablemente por idioma: el recall a 1 falsa alarma/hora va del 66,9 % en inglés al 91,3 % en catalán, lo que condiciona su uso en producción según el idioma.
+- El rumano está soportado pero no evaluado con umbrales a estas tasas de falsa alarma por falta de datos de test suficientes.
+- La precisión depende de la fonetización con alkove-lex; palabras con pronunciaciones ambiguas o variantes no cubiertas pueden reducir el recall.
+- Requiere el motor y el SDK de Alkove; el formato `.alk` es propietario y no es directamente compatible con otros runtimes de inferencia.
+- Los benchmarks son declarados por el autor y no están verificados de forma independiente.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar el archivo NOTICE por requisitos de atribución.
+- El modelo está pensado para audio de 16 kHz mono; otras frecuencias o canales requieren preprocesado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alkove-ai/alkove-spot-1-preview
-- Demo en el navegador (Space): https://huggingface.co/spaces/alkove-ai/alkove
-- Fonemizador alkove-lex: https://huggingface.co/alkove-ai/alkove-lex-1-preview
-- Web oficial de Alkove: https://alkove.ai
-- Motor Alkove (Rust, Apache-2.0): https://github.com/alkove-ai/alkove/tree/main/crates/engine
-- Documentacion del formato `.alk`: https://github.com/alkove-ai/alkove/blob/main/crates/engine/FORMAT.md
-- SDK npm: https://www.npmjs.com/package/alkove
-- Paquete Python: https://pypi.org/project/alkove/
-- SDK Android: https://github.com/alkove-ai/alkove/tree/main/android
+- Versión sucesora: https://huggingface.co/alkove-ai/alkove-spot-1
+- Modelo de fonetización: https://huggingface.co/alkove-ai/alkove-lex-1-preview
+- Demo en el navegador: https://huggingface.co/spaces/alkove-ai/alkove
+- Sitio de Alkove: https://alkove.ai
+- Motor Alkove (Rust): https://github.com/alkove-ai/alkove/tree/main/crates/engine
+- Formato `.alk`: https://github.com/alkove-ai/alkove/blob/main/crates/engine/FORMAT.md
+- SDK de Android: https://github.com/alkove-ai/alkove/tree/main/android
 - Paquete Swift (iOS): https://github.com/alkove-ai/alkove/tree/main/ios
+- Paquete npm: https://www.npmjs.com/package/alkove
+- Paquete Python: https://pypi.org/project/alkove/

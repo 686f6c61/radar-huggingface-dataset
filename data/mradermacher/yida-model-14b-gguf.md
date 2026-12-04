@@ -2,59 +2,50 @@
 
 ## Resumen
 
-Yida-Model-14B-GGUF es la version cuantizada en formato GGUF del modelo rwang220/Yida-Model-14B, un modelo de lenguaje de 14.768.307.200 parametros (aproximadamente 14,77 mil millones) orientado al ambito medico y a conversacion. Las cuantizaciones han sido generadas por mradermacher, un autor conocido por publicar versiones GGUF de modelos abiertos para su uso con llama.cpp y herramientas derivadas. El modelo original esta construido sobre la arquitectura Qwen3 y ha sido ajustado mediante SFT con LoRA usando el framework ms-swift, segun las etiquetas declaradas en la model card.
+Yida-Model-14B-GGUF es la distribucion en formato GGUF del modelo Yida-Model-14B, un ajuste fino (SFT) del modelo base Qwen3-14B orientado al dominio medico. El modelo original lo desarrolla el usuario rwang220, mientras que esta version cuantizada la publica mradermacher, un conocido distribuidor de cuantizaciones GGUF para la comunidad. El modelo esta pensado para conversacion (chat) en chino e ingles, con especial enfasis en terminologia y tareas clinicas.
 
-El problema que resuelve esta publicacion es puramente practico: el repositorio original se distribuye en safetensors, un formato poco adecuado para inferencia en CPU o en GPUs de gama de consumo con poca VRAM. Esta version ofrece once cuantizaciones distintas, desde Q2_K (5,9 GB) hasta Q8_0 (15,8 GB), lo que permite desplegar el modelo en equipos que van desde un portatil con 8 GB de VRAM hasta estaciones de trabajo con GPU profesionales.
+La relevancia de esta ficha radica en que combina la arquitectura Qwen3 (transformer denso de 14.768.307.200 parametros) con un ajuste supervisado sobre datos medicos, empaquetado en cuantizaciones que van desde Q2_K (5,9 GB) hasta Q8_0 (15,8 GB). Esto permite desplegar un modelo de 14B en hardware de consumo, algo impensable con los pesos originales en precision completa.
 
-La relevancia actual del modelo radica en su combinacion de dominio especializado (medico), tamano moderado (14B, manejable en hardware de consumo con cuantizacion) y licencia Apache-2.0, que permite uso comercial sin restricciones adicionales. No obstante, la informacion publica disponible es muy limitada: no se detallan los datos de entrenamiento, la longitud de contexto soportada ni resultados de benchmarks.
+Al tratarse de una cuantizacion estatica (sin imatrix ni weighted quants en el momento de la publicacion), el objetivo es ofrecer una via sencilla de ejecutar el modelo con llama.cpp u Ollama. La licencia Apache 2.0 heredada de Qwen3-14B facilita su uso comercial, aunque el dominio medico exige validacion adicional antes de cualquier despliegue en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como qwen3; transformer denso, sin confirmacion explicita en la informacion proporcionada) |
-| Parametros totales | 14.768.307.200 (14,77B) |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer denso (familia Qwen3) |
+| Parametros totales | 14.768.307.200 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
-| Idiomas soportados | zh (chino), en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (el modelo base se distribuye en safetensors) |
-| Tamano del repositorio | 102,0 GB |
-| Modelo base | rwang220/Yida-Model-14B |
-| Metodo de ajuste | SFT con LoRA mediante ms-swift |
-| Dominio declarado | medico (tag medical), chat |
-| Fecha de creacion | 2026-09-20 |
-| Ultima actualizacion | 2026-09-20 |
-| Descargas / likes | 0 / 0 |
+| Idiomas soportados | chino (zh) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repo de 102 GB con todos los quants); pesos originales en safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada sobre la arquitectura interna es escasa. El repositorio se etiqueta con qwen3, lo que apunta a que el modelo base emplea la arquitectura transformer densa de la familia Qwen3, con 14,77 mil millones de parametros. La licencia enlazada corresponde al fichero LICENSE de Qwen/Qwen3-14B, lo que refuerza esa correspondencia. No se especifica el numero de capas, dimensiones ocultas, mecanismo de atencion ni si se emplean tecnicas como GQA o decodificacion especulativa.
+El modelo subyacente es Qwen3-14B, un transformer denso de 14.768.307.200 parametros. Sobre esa base, rwang220 aplico un ajuste supervisado (SFT) mediante ms-swift, segun las etiquetas de la model card, con datos orientados al dominio medico. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO posteriores al SFT.
 
-En cuanto al entrenamiento, la model card indica que el modelo rwang220/Yida-Model-14B fue sometido a un ajuste supervisado (SFT) mediante LoRA con el framework ms-swift, partiendo presumiblemente de un modelo base Qwen3-14B. No se detalla el volumen de tokens de entrenamiento, la composicion del dataset, si hubo fases de RLHF o DPO, ni el origen de los datos medicos utilizados. Tampoco se documenta ninguna innovacion tecnica adicional (atencion lineal, decodificacion especulativa, modo de razonamiento explicito, etc.). La cuantizacion de mradermacher se ha realizado con el pipeline habitual de llama.cpp, segun las etiquetas internas de la model card (quantize_version 2, convert_type hf, output_tensor_quantised 1).
+La contribucion de mradermacher es exclusivamente de cuantizacion: convierte los pesos en formato Hugging Face a GGUF mediante cuantizacion estatica (quantize_version 2, output_tensor_quantised 1, convert_type hf). No se han publicado weighted quants ni imatrix quants para este modelo en el momento de la publicacion, lo que implica que las cuantizaciones de baja precision (Q2_K, Q3_K) pueden degradar mas la calidad que sus equivalentes con imatrix. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en chino e ingles (tags chat y conversational).
-- Respuesta a consultas de dominio medico, presumiblemente derivada del ajuste SFT sobre datos del area (tag medical); no se detalla el alcance clinico cubierto.
-- Soporte de conversaciones multi-turno a traves de plantillas de chat compatibles con Qwen3.
-- Inferencia local en CPU y GPU gracias al formato GGUF y a las once cuantizaciones publicadas.
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- No se documenta soporte explicito de tool calling o function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad de vision, audio ni modo thinking.
-- No se documentan capacidades multilingues mas alla de zh y en.
+- Generacion de texto conversacional en chino e ingles, con ajuste especifico para el dominio medico.
+- Razonamiento clinico basico: interpretacion de sintomas, terminologia medica y preguntas de salud, segun el ajuste SFT recibido.
+- Soporte de chat multi-turno (tag conversational en Hugging Face).
+- Compatibilidad con endpoints (tag endpoints_compatible), lo que facilita su integracion en servicios HTTP.
+- Ejecucion local mediante llama.cpp y derivados (Ollama, LM Studio) gracias al formato GGUF.
+- Capacidades multilingues limitadas a zh y en; no se declaran otros idiomas.
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling ni modo de razonamiento explicito (thinking mode) para este ajuste concreto.
 
 ## Casos de uso
 
-- Triaje de consultas medicas en ingles o chino: el modelo puede clasificar sintomas y orientar al usuario hacia el especialista adecuado, siempre con supervision humana y sin sustituir el diagnostico profesional. Su tamano de 14B permite ejecutarlo en local, lo que facilita el cumplimiento de requisitos de privacidad sobre datos de salud.
-- Asistente de documentacion clinica: redaccion y resumen de notas de paciente en entornos donde los datos no pueden salir de la infraestructura propia, usando la cuantizacion Q5_K_M o Q6_K para preservar calidad.
-- Despliegue en equipos sin GPU dedicada: la cuantizacion Q4_K_S (8,7 GB) o Q2_K (5,9 GB) permite ejecutar el modelo en portatiles con CPU moderna y 16 GB de RAM, util para prototipos y demos offline.
-- Investigacion academica sobre ajuste fino en dominio medico: al estar liberado bajo Apache-2.0, el modelo puede servir como punto de partida para LoRA adicionales sobre datasets clinicos propios, partiendo de la version safetensors del repositorio original.
-- Chatbot de educacion sanitaria en chino: atencion a usuarios sinohablantes sobre habitos saludables, interpretacion de analiticas basicas o preparacion de preguntas para consulta medica.
-- Traduccion asistida de material medico entre chino e ingles: aunque no esta declarado como modelo de traduccion, su entrenamiento bilingue permite borradores de traduccion de prospectos o articulos, con revision profesional posterior.
-- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio ofrece once niveles distintos del mismo modelo, lo que lo convierte en un banco de pruebas para medir la degradacion de perplejidad y calidad entre cuantizaciones en tareas de dominio especifico.
+- Asistente de triaje clinico en chino e ingles: el modelo puede mantener conversaciones multi-turno para recoger sintomas y orientar al paciente, aprovechando su ajuste sobre datos medicos. Requiere supervision humana y validacion regulatoria antes de uso real.
+- Educacion medica y simulacion de casos: generacion de preguntas de examen, explicaciones de fisiopatologia y dialogos de practica para estudiantes, ejecutandose en local con cuantizacion Q5_K_M o Q6_K para preservar calidad.
+- Documentacion clinica asistida: resumen y reformulacion de notas medicas en entornos con requisitos de privacidad, donde el despliegue on-premise con llama.cpp evita enviar datos a la nube.
+- Traduccion tecnica zh-en en ambito sanitario: traduccion de articulos, prospectos o historiales entre chino e ingles, los dos idiomas declarados por el modelo.
+- Prototipado rapido de chatbots de salud: gracias a las cuantizaciones Q4_K_S y Q4_K_M (8,7 y 9,1 GB), cabe en una GPU de consumo y permite iterar sobre prompts y flujos sin infraestructura dedicada.
+- Investigacion en NLP medico: evaluacion comparativa de ajustes SFT frente a Qwen3-14B base en tareas clinicas, usando las distintas cuantizaciones para medir el impacto de la precision en la calidad de las respuestas.
+- Despliegue en entornos con recursos limitados: la version Q2_K (5,9 GB) permite ejecutar el modelo en equipos con 8 GB de VRAM o RAM, a costa de una perdida de calidad notable.
 
 ## Benchmarks y rendimiento
 
@@ -62,57 +53,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las cifras de VRAM que se indican a continuacion son estimaciones basadas en el tamano de fichero de cada cuantizacion mas un margen para el contexto (KV cache) y overhead del runtime; deben tomarse como orientativas.
-
-| Cuantizacion | Tamano del fichero | VRAM estimada | Perfil de hardware |
-|---|---|---|---|
-| Q2_K | 5,9 GB | ~7 GB | GTX 1660 6 GB (parcial offload), RTX 3060 12 GB |
-| Q3_K_S | 6,8 GB | ~8 GB | RTX 3060 12 GB, RTX 4060 Ti 8 GB (ajustado) |
-| Q3_K_M | 7,4 GB | ~8,5 GB | RTX 4060 Ti 8 GB, RTX 3070 8 GB |
-| Q3_K_L | 8,0 GB | ~9 GB | RTX 3080 10 GB |
-| IQ4_XS | 8,3 GB | ~9,5 GB | RTX 3080 10 GB, RTX 4070 12 GB |
-| Q4_K_S | 8,7 GB | ~10 GB | RTX 4070 12 GB, RTX 3060 12 GB |
-| Q4_K_M | 9,1 GB | ~10,5 GB | RTX 4070 12 GB |
-| Q5_K_S | 10,4 GB | ~12 GB | RTX 4070 Ti 12 GB |
-| Q5_K_M | 10,6 GB | ~12,5 GB | RTX 4080 16 GB |
-| Q6_K | 12,2 GB | ~14 GB | RTX 4080 16 GB, RTX 4090 24 GB |
-| Q8_0 | 15,8 GB | ~18 GB | RTX 4090 24 GB, A100 40 GB, H100 80 GB |
-
-- Si cabe en GPU de consumo: si, en todas las cuantizaciones con una GPU de 8 GB o mas, siempre que se ajuste el tamano de contexto. Q4_K_M es el punto de equilibrio recomendado por el propio autor.
-- GPU profesionales: A100 40 GB, H100 80 GB y L40S 48 GB pueden alojar Q8_0 con contexto amplio y varias sesiones concurrentes.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, LM Studio, kobold.cpp y bindings de llama-cpp-python. Para vLLM o TGI el soporte de GGUF es limitado o nulo, por lo que en esos entornos conviene partir del repositorio original en safetensors.
-- Latencia y throughput: no se han publicado mediciones en la informacion disponible.
-- Nota sobre cuantizaciones ponderadas: el autor indica que no ha generado cuantizaciones weighted/imatrix para este modelo, solo las estaticas listadas.
+- VRAM estimada segun cuantizacion: Q2_K ~5,9 GB; Q3_K_S ~6,8 GB; Q3_K_M ~7,4 GB; Q3_K_L ~8,0 GB; IQ4_XS ~8,3 GB; Q4_K_S ~8,7 GB; Q4_K_M ~9,1 GB; Q5_K_S ~10,4 GB; Q5_K_M ~10,6 GB; Q6_K ~12,2 GB; Q8_0 ~15,8 GB. Anadir 1-2 GB adicionales para el contexto KV cache.
+- GPU recomendadas: RTX 4090 (24 GB) para Q6_K y Q8_0 con contexto amplio; RTX 4080/4070 Ti (16 GB) para Q5_K_M; RTX 4060 Ti 16 GB o RTX 3060 12 GB para Q4_K_M y Q5_K_S; GPUs de 8 GB para Q2_K y Q3_K_S.
+- Cabe en GPU de consumo: si, desde Q2_K hasta Q8_0 en funcion de la VRAM disponible. Q8_0 requiere 16 GB o mas; Q4_K_M es la opcion recomendada por el autor para velocidad y calidad equilibradas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con endpoints OpenAI (tag endpoints_compatible). vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que para esos motores convendria usar los pesos originales en safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Como referencia cualitativa, el autor marca Q4_K_S y Q4_K_M como "fast, recommended" y Q8_0 como "fast, best quality".
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Contexto | Licencia | Idiomas | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Yida-Model-14B-GGUF (este) | 14,77B | GGUF (11 cuantizaciones) | no disponible | Apache-2.0 | zh, en | Hugging Face, 0 descargas |
-| rwang220/Yida-Model-14B | 14,77B | safetensors | no disponible | Apache-2.0 | zh, en | Hugging Face (modelo original) |
-| Qwen3-14B | 14,77B (referencia de arquitectura) | safetensors y GGUF | no disponible en la informacion proporcionada | Apache-2.0 (segun el enlace de licencia del propio repositorio) | multilingue segun documentacion del fabricante | Hugging Face |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Formato |
+|---|---|---|---|---|---|
+| Yida-Model-14B-GGUF | 14,77B | no disponible | Medico (SFT) | Apache 2.0 | GGUF |
+| Qwen3-14B (base) | 14,77B | no disponible | General | Apache 2.0 | safetensors, GGUF |
+| Meditron-7B | 7B | no disponible | Medico | Llama 2 (uso restringido) | safetensors, GGUF |
+| BioMistral-7B | 7B | no disponible | Medico | Apache 2.0 | safetensors, GGUF |
 
-No se dispone de datos de rendimiento comparado ni de contexto maximo para establecer una comparacion cuantitativa fiable con alternativas de la misma categoria.
+La comparativa con Meditron-7B y BioMistral-7B es orientativa: ambos son modelos medicos de 7B, la mitad de tamano, y no se dispone de datos de benchmarks del Yida-Model-14B para establecer una comparacion cuantitativa. Qwen3-14B base comparte arquitectura y licencia, por lo que sirve como referencia del efecto del ajuste SFT medico.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio medico sin validacion clinica documentada: no debe utilizarse como sustituto de diagnostico, prescripcion o consejo medico profesional. No se especifica si el ajuste SFT conto con supervision de profesionales sanitarios.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual ni tasas de error en el dominio medico, donde las consecuencias de una respuesta incorrecta pueden ser graves.
-- Cobertura limitada a chino e ingles: no hay soporte declarado de castellano ni de otras lenguas, por lo que su uso en entornos hispanohablantes requeriria traduccion previa o ajuste adicional.
-- Longitud de contexto desconocida: al no documentarse, no se puede garantizar el comportamiento en conversaciones largas ni en procesamiento de documentos extensos.
-- Datos de entrenamiento no publicados: se desconoce la procedencia del corpus medico, lo que impide evaluar sesgos, inclusion de datos sinteticos o posibles problemas de derechos.
-- Degradacion por cuantizacion: las cuantizaciones de 2 y 3 bits (Q2_K, Q3_K_S) reducen notablemente la calidad; el propio autor marca Q3_K_M como "lower quality". Para uso sanitario se recomienda Q5_K_M o superior.
-- Trazabilidad y mantenimiento: el repositorio registra 0 descargas y 0 likes, sin historial de uso comunitario ni validacion independiente. Las fechas de creacion y actualizacion son identicas, lo que sugiere que no ha habido revisiones posteriores.
-- Licencia: Apache-2.0 permite uso comercial, modificacion y redistribucion siempre que se conserve el aviso de licencia y se indiquen los cambios. No incluye garantia alguna ni exencion de responsabilidad por el uso en contextos regulados (producto sanitario, diagnostico, etc.).
-- Aviso adicional: el modelo ha sido cuantizado por un tercero (mradermacher) a partir del modelo original; cualquier problema derivado de la cuantizacion no afecta al repositorio base, y viceversa.
+- Dominio medico sin validacion clinica documentada: el modelo no debe usarse para diagnostico o decision terapeutica sin supervision profesional y cumplimiento regulatorio (por ejemplo, MDR en la UE).
+- Riesgo de alucinacion: como todo modelo generativo, puede inventar referencias, dosis o sintomas con aparente seguridad. El ajuste SFT no elimina este riesgo.
+- Idiomas limitados a chino e ingles; no hay soporte declarado de castellano, lo que limita su uso directo en el mercado espanol.
+- Cuantizaciones estaticas sin imatrix: las variantes Q2_K y Q3_K pueden degradar notablemente la calidad frente a los pesos originales. Se recomienda Q4_K_M o superior para uso serio.
+- Longitud de contexto no documentada en la informacion disponible; conviene verificar la configuracion de Qwen3-14B antes de disenar flujos con contextos largos.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-14B incluye terminos adicionales en su LICENSE enlazada; revisarlos antes de redistribuir.
+- Sin likes ni apenas traccion (593 descargas): comunidad pequena, menor probabilidad de que los fallos esten detectados y corregidos.
+- No se documentan capacidades de tool calling ni agentes; no asumir su disponibilidad en produccion sin pruebas.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/Yida-Model-14B-GGUF
-- Modelo base (safetensors): https://huggingface.co/rwang220/Yida-Model-14B
-- Pagina de resumen y descargas del cuantizador: https://hf.tst.eu/model#Yida-Model-14B-GGUF
-- Licencia del modelo base Qwen3-14B: https://huggingface.co/Qwen/Qwen3-14B/blob/main/LICENSE
-- Guia de uso de ficheros GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de calidad entre cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Preguntas frecuentes y solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Repositorio GGUF: https://huggingface.co/mradermacher/Yida-Model-14B-GGUF
+- Modelo base original: https://huggingface.co/rwang220/Yida-Model-14B
+- Licencia Qwen3-14B: https://huggingface.co/Qwen/Qwen3-14B/blob/main/LICENSE
+- Pagina de descargas del autor: https://hf.tst.eu/model#Yida-Model-14B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

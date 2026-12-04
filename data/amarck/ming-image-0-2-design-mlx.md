@@ -2,111 +2,110 @@
 
 ## Resumen
 
-Ming-Image-0.2-Design-MLX es un port no oficial del modelo de generacion de imagenes inclusionAI/Ming-Image-0.2-Design, reimplementado de forma nativa en MLX para Apple Silicon. Lo publica el usuario amarck en Hugging Face y su objetivo es permitir inferencia pura en MLX (sin PyTorch, transformers ni diffusers) sobre chips de Apple, manteniendo la fidelidad numerica respecto a la implementacion original en PyTorch.
+Ming-Image-0.2-Design-MLX es un port no oficial del modelo de generación de imágenes inclusiónAI/Ming-Image-0.2-Design, adaptado de forma nativa a MLX para su ejecución en Apple Silicon. Lo desarrolla el usuario independiente amarck y no tiene relación con inclusiónAI, que es el autor original de los pesos. El problema que resuelve es claro: permitir que un modelo de difusión de gran tamaño con capacidades avanzadas de renderizado de texto se ejecute en hardware de Apple sin depender de PyTorch, transformers ni diffusers, usando exclusivamente MLX.
 
-El modelo subyacente es un sistema text-to-image orientado a diseno grafico y renderizado de texto, con un encoder de texto BailingMoeV2 (16B totales, 0,8B activos, arquitectura MoE con 256 expertos enrutados), un conector Qwen2 de 1,5B, un diffusion transformer de 6B y un decoder VAE Qwen-Image que produce salida RGBA. Este port cubre unicamente la ruta text-to-image y omite la torre de vision, el LM head y el encoder VAE, reduciendo la descarga a unos 30 GB (32,4 GB de repositorio).
+El modelo combina un codificador de texto BailingMoeV2 de 16B parámetros totales con 0,8B activos (MoE con 256 expertos enrutados), un conector Qwen2 de 1,5B, un transformer de difusión de 6B y un decodificador VAE de Qwen-Image que produce imágenes RGBA. La inferencia es pura en MLX y está pensada solo para text-to-image, con resoluciones cuadradas de 1024² o 2048² y 12 pasos por defecto.
 
-Es relevante porque demuestra que un pipeline de difusion con un encoder MoE de gran tamano puede ejecutarse de forma eficiente en memoria unificada de Apple Silicon: reduce el pico de memoria de 65 GiB a unos 19 GiB a 1024x1024 y acelera la generacion entre un 30% y un 45% frente a la implementacion PyTorch sobre MPS. La licencia es MIT, la misma que el modelo original.
+Es relevante porque demuestra que un modelo de difusión de esta escala puede ejecutarse en un MacBook con memoria unificada de 32-48 GB con un consumo de memoria de aproximadamente 19 GiB a 1024² y 24 GiB a 2048², muy por debajo de los 65-121 GiB que requiere la implementación PyTorch sobre MPS. Además, mantiene una fidelidad alta respecto al modelo original, incluyendo el renderizado de texto en las imágenes generadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline text-to-image: encoder de texto MoE (BailingMoeV2) + conector Qwen2 + diffusion transformer + VAE decoder (Qwen-Image, RGBA) |
-| Parametros totales | 16B (encoder de texto) + 1,5B (conector) + 6B (DiT); total no disponible de forma agregada |
-| Parametros activos | 0,8B en el encoder de texto (MoE con 256 expertos enrutados) |
+| Arquitectura | Difusión (DiT) con codificador de texto MoE BailingMoeV2 y VAE Qwen-Image RGBA |
+| Parametros totales | Codificador de texto: 16B; conector: 1,5B; DiT: 6B |
+| Parametros activos | 0,8B en el codificador de texto (MoE con 256 expertos enrutados) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit affine (group 64) en el encoder de texto; BF16 en conector, DiT y VAE; se probaron 8-bit/4-bit en el DiT y se descartaron |
+| Tipos de cuantizacion | Codificador de texto en 8-bit affine (grupo 64); conector, proyecciones, DiT y VAE en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | MLX (pesos convertidos, repositorio de 32,4 GB) |
+| Formato de pesos | MLX (repositorio de 32,4 GB; descarga aproximada de 30 GB) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline combina cuatro componentes. El encoder de texto es un BailingMoeV2 de 16B parametros totales con 0,8B activos, un transformer disperso con 256 expertos enrutados por capa; en este port sus atenciones, MLPs y todos los expertos estan cuantizados a 8 bits (affine, group 64), mientras que routers, normalizaciones y embeddings se mantienen en BF16. El conector es un Qwen2 de 1,5B en BF16 y el diffusion transformer (6B) tambien opera en BF16, ya que las variantes de 8 y 4 bits no aportaron velocidad y degradaron la calidad. El decoder VAE, basado en Qwen-Image con salida RGBA, colapsa exactamente las convoluciones causales 3D a 2D para frames individuales.
+El modelo es un pipeline de difusión para generación de imágenes compuesto por varias piezas: un codificador de texto BailingMoeV2 con arquitectura Mixture of Experts (16B totales, 0,8B activos, 256 expertos enrutados), un conector basado en Qwen2 de 1,5B, un transformer de difusión de 6B y un decodificador VAE de Qwen-Image que genera imágenes en formato RGBA. En este port, las convoluciones causales 3D del VAE se colapsan exactamente a 2D para fotogramas únicos, lo que permite procesar una sola imagen sin la dimensión temporal.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni si hubo RLHF o DPO, ya que la model card del port no los detalla. La innovacion tecnica principal de este repositorio es la implementacion MLX: un kernel Metal fusionado para RMSNorm por cabeza mas RoPE de 3 ejes, la eliminacion (no el enmascarado) del padding de alineacion con mascara cero, el uso de `mx.compile` y la liberacion del encoder de texto tras la codificacion de prompts. Los seeds siguen la semantica de `torch.manual_seed` y reproducen el ruido inicial de la implementacion CUDA.
+El port se validó componente a componente contra la implementación original en PyTorch (CUDA A100 BF16, MPS BF16 y una referencia FP32). Los token ids, los position ids del RoPE 3D, el scheduler y el ruido sembrado son exactos (diferencia menor a 5e-7 frente a CUDA). El decodificador VAE alcanza 50-55 dB de PSNR, la velocidad del DiT en el paso 0 tiene coseno mayor o igual a 0,9996 frente a CUDA y el conector supera 0,99999. Las optimizaciones incluyen un kernel Metal fusionado para RMSNorm por cabeza más RoPE de 3 ejes, la eliminación del padding de alineación enmascarado, `mx.compile` y la liberación del codificador de texto tras la codificación. No se dispone de información sobre el dataset de entrenamiento original ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image) a resoluciones cuadradas de 1024x1024 o 2048x2048.
-- Renderizado de texto dentro de la imagen con alta fidelidad: 94,4% de coincidencia exacta OCR a 1024x1024 y 100% a 2048x2048 sobre 18 cadenas objetivo en 3 prompts.
+- Generación de imágenes a partir de texto (text-to-image) en resoluciones cuadradas de 1024² y 2048².
+- Renderizado de texto dentro de la imagen con alta fidelidad: 94,4% de coincidencia exacta OCR a 1024² y 100% a 2048² en la prueba del autor.
 - Salida en formato RGBA (canal alfa incluido).
-- Generacion con 12 pasos por defecto y CFG 1.0 (valor por defecto del modelo original).
-- Procesamiento por lotes de prompts desde fichero, codificando primero todos los textos y liberando el encoder para mantener el pico de memoria constante.
-- No soporta edicion de imagen, descomposicion en capas ni otras tareas distintas de text-to-image.
-- No dispone de tool calling, agentes ni capacidades multimodales de entrada.
+- Generación por lotes mediante archivo de prompts, con liberación del codificador de texto entre codificaciones para mantener el pico de memoria constante.
+- Reproducibilidad de semillas con semántica de `torch.manual_seed`, equivalente al ruido inicial de la referencia CUDA.
+- No soporta edición de imágenes ni descomposición en capas.
+- No soporta tool calling, agentes ni razonamiento multi-paso (es un modelo de difusión, no un LLM de propósito general).
 
 ## Casos de uso
 
-- Generacion de material grafico de marketing en macOS: creacion de carteles, banners y piezas con texto legible integrado, aprovechando el 100% de coincidencia OCR a 2048x2048 para rotulos y titulares.
-- Prototipado de diseno en equipos con portatiles Apple: iteracion rapida de conceptos visuales en local sin GPU dedicada, con imagenes de 1024x1024 en 17-24 segundos en un M5 Max.
-- Generacion de assets con transparencia: la salida RGBA permite integrar directamente los resultados en flujos de composicion sin postprocesado de mascara.
-- Creacion de ilustraciones para documentacion tecnica o blogs: el modelo renderiza texto dentro de la imagen, util para diagramas rotulados o portadas con titulos.
-- Procesamiento por lotes de prompts en pipelines editoriales: la opcion `--prompts-file` permite generar series completas manteniendo el consumo de memoria de una sola imagen.
-- Investigacion y experimentacion con MLX: el repositorio incluye scripts de conversion y cuantizacion (`convert.py`, `quantize.py`) que permiten reproducir el checkpoint y estudiar el comportamiento de un encoder MoE de 16B en memoria unificada.
-- Evaluacion comparativa de backends: util para medir fidelidad numerica entre CUDA, MPS y MLX con los mismos seeds e inputs.
+- Generación de material gráfico para diseño: el modelo está orientado a graphic design y renderiza texto legible dentro de la imagen, lo que permite crear carteles, portadas o mockups con titulares integrados sin postprocesado.
+- Prototipado rápido de assets en macOS: un desarrollador puede generar imágenes de 1024² en 17-24 segundos en un M5 Max sin salir del ecosistema Apple ni instalar PyTorch.
+- Producción de banners y creatividades con texto: gracias al 100% de coincidencia OCR a 2048², es adecuado para piezas donde el copy debe ser exacto.
+- Generación por lotes de imágenes para catálogos o datasets sintéticos: el flag `--prompts-file` permite procesar muchos prompts manteniendo el pico de memoria de una sola imagen.
+- Integración en flujos de diseño con transparencia: la salida RGBA facilita la composición sobre fondos en herramientas de diseño.
+- Experimentación e investigación en Apple Silicon: sirve como referencia para estudiar la fidelidad de ports MLX frente a CUDA en modelos de difusión de gran escala.
+- Generación de ilustraciones cuadradas para redes sociales o documentación técnica a 1024² con 12 pasos.
 
 ## Benchmarks y rendimiento
 
 Rendimiento medido en MacBook Pro M5 Max con 128 GB y 12 pasos:
 
-| Metrica | PyTorch upstream en MPS (BF16) | Este repositorio (MLX) |
+| Metrica | PyTorch en MPS (BF16) | Este repo (MLX) |
 |---|---|---|
 | s/paso a 1024² (prompt corto / largo / cabin) | 1,84 / 2,11 / 2,90 | 1,31 / 1,37 / 1,88 |
-| Tiempo por imagen 1024² (incluye carga, codificacion y decodificacion) | 27-37 s | 17-24 s |
-| s/paso a 2048² | 12,6 | 7,3 en frio; 9,8-12,6 sostenido (limitado termicamente) |
-| Pico de memoria | 65 GiB (1024²), 121 GiB (2048²) | ~19 GiB (1024²), ~24 GiB (2048²) |
+| Tiempo por imagen 1024² (incluye carga, codificación y decodificación) | 27-37 s | 17-24 s |
+| s/paso a 2048² | 12,6 | 8,2 |
+| Memoria a 1024² | 65 GiB | ≈ 19 GiB |
+| Memoria a 2048² | 121 GiB | ≈ 24 GiB |
 
-Fidelidad frente a la implementacion original:
+Fidelidad y calidad:
 
-| Componente | Resultado |
+| Prueba | Resultado |
 |---|---|
-| Token ids, position ids de RoPE 3D, scheduler, ruido con seed | Exacto (diferencia < 5e-7 frente a CUDA) |
-| Decoder VAE | 50-55 dB PSNR |
-| Velocidad del DiT en el paso 0 | coseno >= 0,9996 frente a CUDA |
-| Conector | coseno >= 0,99999 |
-| DiT + VAE en FP32 | 38-51 dB frente a PyTorch FP32 en los 12 pasos |
-| Encoder de texto BF16 | coseno de capa final 0,988 frente a FP32 (upstream: 0,897) |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, al tratarse de un modelo generativo de imagenes.
+| Token ids, position ids RoPE 3D, scheduler, ruido sembrado | Exacto (|Δ| < 5e-7 vs CUDA) |
+| Decodificador VAE | 50-55 dB PSNR |
+| Velocidad DiT paso 0 | cos ≥ 0,9996 vs CUDA |
+| Conector | cos ≥ 0,99999 |
+| DiT+VAE MLX vs PyTorch FP32 (12 pasos) | 38-51 dB |
+| Codificador de texto 8-bit vs FP32 | cos 0,985-0,995 |
+| Renderizado de texto (OCR exact-match) | 94,4% a 1024², 100% a 2048² |
 
 ## Requisitos de hardware
 
-- Memoria unificada minima: 32 GB para 1024x1024; 48 GB recomendados para 2048x2048.
-- Pico de memoria medido: ~19 GiB a 1024x1024 y ~24 GiB a 2048x2048.
-- Hardware probado: MacBook Pro con M5 Max de 128 GB, macOS 26 y MLX 0.32.5. Otros chips Apple Silicon deberian funcionar pero no estan verificados.
-- No requiere GPU dedicada; se ejecuta sobre Metal via MLX.
-- Despliegue mediante el paquete `ming_mlx` incluido en el repositorio (no usa vLLM, llama.cpp, Ollama ni TGI, al ser un pipeline de difusion en MLX).
-- Requiere Python >= 3.10 y las dependencias de `requirements.txt`.
-- Latencia: 17-24 s por imagen a 1024x1024 y 7,3-12,6 s por paso a 2048x2048 en el hardware de referencia.
+- Memoria unificada mínima de 32 GB para 1024²; 48 GB recomendados para 2048².
+- Consumo real medido: aproximadamente 19 GiB a 1024² y 24 GiB a 2048².
+- Probado en macOS 26 con MLX 0.32.5 sobre un M5 Max; otros chips Apple Silicon deberían funcionar pero no están probados.
+- No requiere GPU dedicada; se ejecuta sobre la GPU integrada de Apple Silicon mediante Metal.
+- Despliegue mediante el paquete `ming_mlx` incluido en el repositorio (comando `python -m ming_mlx.generate`), con opciones `--resolution`, `--steps`, `--seed`, `--prompts-file` y `--no-compile`.
+- Requiere Python 3.10 o superior.
+- Latencia estimada: 17-24 s por imagen a 1024² y aproximadamente 8,2 s por paso a 2048² (con limitación térmica en ejecuciones sostenidas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Resolucion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ming-Image-0.2-Design-MLX (este) | 16B MoE (0,8B activos) + 1,5B + 6B DiT | 1024² o 2048², cuadradas | 17-24 s/imagen a 1024² en M5 Max; OCR 94,4-100% | MIT | Hugging Face (port no oficial) |
-| inclusionAI/Ming-Image-0.2-Design | Misma arquitectura | 1024² o 2048² | 27-37 s/imagen a 1024² en MPS; referencia CUDA | MIT | Hugging Face (oficial) |
-| Alternativas text-to-image con renderizado de texto | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Ming-Image-0.2-Design-MLX (este) | 16B texto (0,8B activos) + 6B DiT | no disponible | 1024²/2048² | MIT | MLX, Apple Silicon |
+| Ming-Image-0.2-Design (original) | 16B texto (0,8B activos) + 6B DiT | no disponible | 1024²/2048² | MIT | PyTorch, CUDA/MPS |
+| Alternativas de difusión para texto en imagen | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa directa con otros modelos de generacion de imagenes con renderizado de texto no esta disponible en la informacion proporcionada; la unica comparacion documentada es frente al modelo original en PyTorch sobre MPS y CUDA.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo text-to-image: no admite edicion de imagen ni descomposicion en capas.
-- Solo resoluciones cuadradas de 1024x1024 o 2048x2048; no se soportan otras proporciones.
-- Solo funciona con CFG 1.0, el valor por defecto del modelo original.
-- Los pesos en 8 y 4 bits del DiT se descartaron por perdida de calidad y ausencia de mejora en velocidad; el DiT debe ejecutarse en BF16.
-- Los tokens de consulta aprendidos del encoder de texto pueden enrutarse de forma distinta a PyTorch en caso de empates exactos de score en algunas capas MoE, aunque las caracteristicas que consume el DiT mantienen coseno >= 0,9997 frente a FP32.
-- Las imagenes individuales difieren en detalle fino entre backends (CUDA, MPS, MLX) por la naturaleza caotica de la trayectoria de difusion; incluso una ejecucion exacta en FP32 queda a 22-25 dB de una imagen CUDA BF16.
-- Port no oficial, no afiliado ni respaldado por inclusionAI; posibles sesgos del modelo original no documentados en esta ficha.
-- Riesgo de alucinacion visual y de errores en el texto renderizado fuera de las condiciones evaluadas (resolucion, idioma y longitud de cadena no especificados).
-- Idiomas soportados no disponibles; el rendimiento multilingue no esta verificado.
-- Licencia MIT, que permite uso comercial, pero conviene revisar la licencia y condiciones del modelo base inclusionAI/Ming-Image-0.2-Design.
-- Probado unicamente en macOS 26 con MLX 0.32.5 sobre M5 Max; otros chips Apple Silicon no estan verificados.
+- Solo text-to-image: no admite edición de imágenes ni descomposición en capas.
+- Solo resoluciones cuadradas de 1024² o 2048².
+- Solo funciona con CFG 1.0 (el valor por defecto del modelo original).
+- Los tokens de consulta aprendidos del codificador de texto pueden enrutarse de forma distinta a PyTorch en algunos empates exactos de score en capas MoE, aunque las características que consume el DiT siguen coincidiendo con FP32 a cos ≥ 0,9997.
+- Las imágenes BF16 de 12 pasos de cualquier backend difieren en detalle fino; la trayectoria es caótica y ni siquiera una ejecución FP32 exacta queda por encima de 22-25 dB respecto a una imagen CUDA BF16.
+- La prueba de renderizado de texto es de una sola semilla y debe tratarse como canario de regresión, no como benchmark.
+- Solo probado en macOS 26 con MLX 0.32.5 y M5 Max; otros chips no están verificados.
+- El repositorio tiene 390 descargas y 1 like, lo que indica una validación comunitaria muy limitada.
+- Licencia MIT, lo que permite uso comercial, pero el autor del port no ofrece garantías y no está afiliado a inclusiónAI.
+- No se dispone de información sobre sesgos del modelo original ni sobre limitaciones idiomáticas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/amarck/Ming-Image-0.2-Design-MLX
 - Modelo base: https://huggingface.co/inclusionAI/Ming-Image-0.2-Design
-- MLX (framework): https://github.com/ml-explore/mlx
+- Repositorio MLX: https://github.com/ml-explore/mlx

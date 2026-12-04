@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "veripazari/turkish-base-bert-capitalization-correction",
+  "slug": "veripazari-turkish-base-bert-capitalization-correction",
+  "author": "veripazari",
+  "url": "https://huggingface.co/veripazari/turkish-base-bert-capitalization-correction",
+  "created_at": "2026-12-04T20:13:55.000Z",
+  "updated_at": "2026-12-04T20:13:57.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "tf",
+    "safetensors",
+    "bert",
+    "Turkish",
+    "turkish",
+    "token-classification",
+    "tr",
+    "arxiv:2307.14134",
+    "base_model:ytu-ce-cosmos/turkish-base-bert-uncased",
+    "base_model:finetune:ytu-ce-cosmos/turkish-base-bert-uncased",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 110029059,
+  "parameters_human": "110.0M",
+  "storage_bytes": 880529168,
+  "storage_human": "881 MB",
+  "context_length": null,
+  "base_model": "ytu-ce-cosmos/turkish-base-bert-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

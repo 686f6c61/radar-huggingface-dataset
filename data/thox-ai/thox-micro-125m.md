@@ -2,100 +2,90 @@
 
 ## Resumen
 
-thox-micro-125m es un modelo de lenguaje de tipo base/completion entrenado desde cero por THOX.ai LLC, con 123,6 millones de parámetros y una arquitectura decoder-only de la familia Llama. Forma parte de la línea de investigación de modelos pequeños de THOX orientada a inferencia en dispositivo (edge y on-device), y se publica como modelo de investigación, no como asistente alineado. Su relevancia radica en ser un artefacto completamente propio del fabricante (sin modelo base upstream) con licencia Apache-2.0 y pesos disponibles en safetensors y GGUF.
+thox-micro-125m es un modelo de lenguaje de tipo base/completion entrenado desde cero por THOX.ai LLC, con 123,6 millones de parámetros (123.587.328 según los pesos en safetensors). Se trata de un decoder transformer con arquitectura LlamaForCausalLM pensado para ejecución en dispositivo (edge/on-device) dentro del stack propietario de THOX, y no de un asistente alineado para instrucciones: para uso conversacional el autor remite a la variante instruct.
 
-El modelo emplea 12 capas, dimensión oculta de 768, 12 cabezas de atención con MHA completo (sin GQA), FFN de 2048 y vocabulario de 50.304 tokens con embeddings atados. La ventana de contexto máxima es de solo 1024 tokens, un límite reducido que condiciona fuertemente sus casos de uso. Se distribuye en float16 junto con cuantizaciones Q4_0 y Q4_K_M, lo que permite ejecutarlo en hardware muy modesto.
+El modelo emplea una configuración compacta: 12 capas, dimensión oculta de 768, 12 cabezas de atención con MHA completo (sin GQA), FFN de 2048 y vocabulario de 50.304 tokens con embeddings atados. Su ventana de contexto máxima es de 1024 tokens, lo que lo sitúa en el rango bajo de los modelos actuales y lo orienta a completaciones cortas más que a razonamiento de contexto largo.
 
-Al tratarse de un modelo base sin ajuste por instrucciones, su comportamiento es de completado de texto: continúa secuencias más que responder preguntas. THOX publica por separado una variante instruct (thox-micro-125m-instruct) para uso conversacional. El modelo se enmarca en un informe técnico sobre programación en espacio de pesos (weight-space programming) que lo usa como objetivo interno de investigación.
+Es relevante por su planteamiento local-first: se distribuye con pesos safetensors y builds GGUF (Q4_0, Q4_K_M y F16) en el propio repositorio, además de un Modelfile para Ollama, bajo licencia Apache-2.0. Con un tamaño de repositorio de 0,7 GB y builds cuantizados de unos 80 MB, está diseñado para caber en dispositivos con presupuestos de memoria muy reducidos, incluidos los propios dispositivos de la familia THOX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LlamaForCausalLM (transformer decoder-only) |
+| Arquitectura | LlamaForCausalLM (transformer decoder) |
 | Parametros totales | 123.587.328 (123M) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | float16, Q4_0, Q4_K_M (GGUF) |
-| Idiomas soportados | ingles (entrenamiento mayoritariamente en ingles) |
+| Tipos de cuantizacion | GGUF Q4_0, Q4_K_M, F16; pesos safetensors en float16 |
+| Idiomas soportados | en (ingles; calidad inferior en otros idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, GGUF (F16, Q4_0, Q4_K_M), Modelfile de Ollama |
-| Capas | 12 |
-| Dimension oculta | 768 |
-| Cabezas de atencion | 12 (MHA completo, sin GQA; KV heads = 12) |
-| FFN / intermedio | 2048 |
-| Vocabulario | 50.304 |
-| Embeddings atados | si |
-| dtype | float16 |
-| Tamano del repo | 0,7 GB |
+| Formato de pesos | safetensors, GGUF (Q4_0, Q4_K_M, F16), Modelfile de Ollama |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only estándar con la implementación LlamaForCausalLM de Hugging Face. Usa atención multi-cabeza completa (12 cabezas de atención y 12 de KV, sin grouped-query attention), 12 capas con dimensión oculta de 768, FFN de 2048 y embeddings atados entre entrada y salida. No incorpora innovaciones arquitectónicas destacables como atención lineal, decodificación especulativa o mezcla de expertos; es una arquitectura densa convencional dimensionada para ejecución en dispositivo.
+El modelo es un transformer decoder denso con la arquitectura LlamaForCausalLM: 12 capas, hidden size de 768, 12 cabezas de atención (12 KV heads, es decir, MHA completo sin grouped-query attention), FFN con dimensión intermedia de 2048, vocabulario de 50.304 tokens y embeddings atados. Los pesos se publican en float16. No incorpora innovaciones de atención lineal, decodificación especulativa ni mecanismos híbridos SSM.
 
-El entrenamiento se realizó desde cero por THOX.ai LLC, sin modelo base externo, como parte de su línea de investigación de modelos pequeños. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del corpus; solo indica que los datos son mayoritariamente en inglés y que el procedimiento es el descrito en la tarjeta en el momento del lanzamiento. No se documenta el uso de RLHF, DPO u otras fases de alineación para esta variante base. La mejor pérdida de validación reportada es 2,6099; no se publica ningún resultado de la evaluación interna THOX GATE49 para este modelo.
+Según la model card, fue entrenado desde cero por THOX.ai LLC como parte de su línea de investigación de modelos pequeños, sin modelo base externo. La card no detalla el número de tokens de entrenamiento, la composición del corpus ni si se aplicaron fases de RLHF o DPO; únicamente indica que el corpus y el procedimiento son los descritos en la propia card en el momento del lanzamiento. El mejor loss de validación reportado es 2,6099. El autor indica que no se ha publicado ningún resultado de THOX GATE49 para este modelo.
 
 ## Capacidades
 
-- Generación de texto por completado: continúa secuencias dado un prefijo, comportamiento típico de un modelo base.
-- Razonamiento y conocimiento factual limitados: al ser un modelo base de 123M, su fiabilidad factual es baja.
-- Generación de código: capacidad básica de completado, sin garantías de corrección.
-- Multilingüismo: únicamente inglés; el rendimiento en otros idiomas es inferior según el autor.
-- Tool calling / function calling: no documentado; no disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado; no disponible.
+- Generación de texto de tipo completion (continuación de texto), no diálogo instruido: el modelo base no está alineado como asistente.
+- Razonamiento y conocimiento factual limitados por su tamaño; la propia card advierte de fiabilidad factual débil.
+- Generación de código y matemáticas: no se documentan capacidades específicas ni evaluaciones en estas áreas.
+- Tool calling / function calling: no disponible según la información publicada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: el modelo está entrenado mayoritariamente en inglés; el rendimiento en otros idiomas es inferior.
 - Capacidades especiales (modo thinking, visión, audio): no disponibles.
-- Ejecución local vía Ollama y llama.cpp gracias a los builds GGUF incluidos.
+- Ejecución local en dispositivo mediante GGUF y Ollama, con builds de ~80 MB en Q4.
 
 ## Casos de uso
 
-- Completado de texto en dispositivo: el modelo puede generar continuaciones de texto corto en entornos con recursos muy limitados (móviles, Raspberry Pi, microcontroladores de gama alta) gracias a sus 123M de parámetros y builds Q4 de ~81-85 MB.
-- Autocompletado en editores y herramientas de escritura: útil para sugerir continuaciones de frases o párrafos breves dentro de su ventana de 1024 tokens, con latencia baja en CPU.
-- Prototipado e investigación de modelos pequeños: sirve como base reproducible para experimentos de entrenamiento desde cero, ablaciones y estudios de cuantización, dado que el autor documenta pesos, hashes y configuración.
-- Pruebas de pipelines de despliegue: útil para validar integraciones con transformers, llama.cpp, Ollama y TGI en entornos de CI sin coste de GPU.
-- Generación de texto sintético a pequeña escala: puede producir borradores o datos de relleno en tareas donde no se requiera precisión factual, siempre con revisión humana.
-- Filtrado y clasificación ligera por completado: mediante prompts de completado se pueden construir clasificadores rudimentarios o etiquetadores de bajo coste, aunque con fiabilidad limitada.
-- Educación y demostraciones: adecuado para explicar el funcionamiento de un transformer decoder-only en cursos y talleres, por su tamaño manejable y su licencia permisiva.
+- Autocompletado de texto en dispositivo: el modelo puede generar continuaciones de texto en aplicaciones locales con presupuesto de memoria mínimo, gracias a sus builds Q4 de unos 80 MB y su contexto de 1024 tokens.
+- Prototipado de pipelines de generación: sirve como modelo de referencia ligero para validar infraestructura de inferencia (transformers, llama.cpp, Ollama) antes de escalar a modelos mayores.
+- Investigación sobre modelos pequeños entrenados desde cero: su licencia Apache-2.0 y sus pesos completos permiten estudiar el comportamiento de un decoder de 123M parámetros en tareas de completion.
+- Filtrado y clasificación de texto ligera: mediante generación condicionada se pueden construir clasificadores simples o etiquetadores de texto en entornos con recursos limitados.
+- Experimentación con cuantización: al incluir Q4_0, Q4_K_M y F16 en el mismo repositorio, permite comparar la degradación de calidad entre niveles de cuantización en un modelo pequeño.
+- Integración en dispositivos de la familia THOX: la card incluye una tabla de encaje por dispositivo (ThoxAir, ThoxMini, ThoxClip, ThoxUltra, ThoxKey) calculada a partir del tamaño de archivo frente al presupuesto de memoria de cada dispositivo.
+- Generación de texto en entornos air-gapped o local-first: al ejecutarse con Ollama o llama.cpp sin dependencias de red, encaja en despliegues donde los datos no pueden salir del dispositivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta una mejor pérdida de validación de 2,6099 y declara que no se publica ningún resultado de THOX GATE49 para este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta un loss de validación de 2,6099 y señala que no existe resultado de THOX GATE49 para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en float16, aproximadamente 0,25 GB de pesos (247 MB) más overhead de activaciones y KV cache; en Q4_K_M, ~85 MB; en Q4_0, ~81 MB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona en GTX 1050, RTX 3050, RTX 4090, A100 o H100 sin aprovechar su capacidad.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer moderna e incluso en iGPU y CPU.
-- Despliegue: transformers (PyTorch), llama.cpp, Ollama (Modelfile incluido), text-generation-inference (tag text-generation-inference) y endpoints compatibles.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño, se espera inferencia en tiempo real en CPU y muy rápida en GPU, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: aproximadamente 0,08 GB para los builds Q4_0 y Q4_K_M, y 0,23 GB para el build F16 (según los tamaños de archivo publicados).
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer con 1 GB o más de memoria libre es suficiente, e incluso la inferencia en CPU es viable.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (por ejemplo, series GTX/RTX con al menos 1 GB de VRAM); también en CPU.
+- Opciones de despliegue: transformers (AutoModelForCausalLM), llama.cpp mediante los GGUF, Ollama (Modelfile incluido y comando `ollama run hf.co/Thox-ai/thox-micro-125m:Q4_K_M`), y text-generation-inference según los tags del repositorio.
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- Encaje por dispositivo según la card: ThoxAir (4 GB), ThoxMini (12 GB), ThoxClip (12 GB), ThoxUltra (16 GB) y ThoxKey (host con 4 GB+ de RAM) admiten los tres builds; estas cifras están calculadas a partir del tamaño de archivo, no medidas en dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| thox-micro-125m | 123M | 1024 | Apache-2.0 | safetensors, GGUF | Base, entrenado desde cero, solo inglés |
-| SmolLM-135M (HuggingFaceTB) | 135M | 2048 | Apache-2.0 | safetensors, GGUF | Base e instruct, multilingüe parcial |
-| GPT-2 small (OpenAI) | 124M | 1024 | MIT (pesos) | safetensors, GGUF | Base histórico, solo inglés |
-| TinyLlama-1.1B | 1,1B | 2048 | Apache-2.0 | safetensors, GGUF | Mayor tamaño y capacidad, mismo nicho edge |
+| thox-micro-125m | 123M | 1024 | Apache-2.0 | Hugging Face, GGUF, Ollama | Base/completion desde cero, solo inglés |
+| Modelos de ~125M de la familia GPT-2 | ~124M | 1024 | MIT (GPT-2) | Amplia | Referencia histórica de tamaño similar; no se dispone de comparación de rendimiento publicada con thox-micro-125m |
+| Modelos tipo TinyLlama (1.1B) | 1.1B | 2048 | Apache-2.0 | Amplia | Aproximadamente 9 veces más parámetros; categoría superior en tamaño |
 
-Los datos de SmolLM-135M, GPT-2 small y TinyLlama-1.1B se incluyen como referencia de categoría; no se dispone de comparaciones de rendimiento publicadas entre thox-micro-125m y estos modelos en la información proporcionada.
+No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas de la misma categoría; la comparación anterior es únicamente de especificaciones publicadas.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin alineación: no es un asistente seguro; su uso conversacional requiere la variante instruct o guardrails externos.
-- Fiabilidad factual baja: al ser un modelo de 123M, tiende a producir contenido incorrecto o incoherente; hay que verificar respuestas importantes.
-- Ventana de contexto muy corta (1024 tokens): limita conversaciones multi-turno, documentos largos y tareas de recuperación aumentada.
-- Solo inglés: el rendimiento en castellano u otros idiomas es inferior según el propio autor.
-- Sesgos: el comportamiento y los sesgos reflejan los datos de entrenamiento, mayoritariamente en inglés; no se detalla la composición del corpus.
-- Cuantización: los formatos de menor precisión degradan más la calidad; Q4_0 es el más agresivo.
-- Licencia Apache-2.0: permite uso comercial, pero el autor declara el modelo como de investigación y no ofrece garantías.
-- Uso fuera de alcance: decisiones médicas, legales, financieras o de seguridad crítica sin revisión humana, y control no supervisado de dispositivos físicos sin paso de confirmación.
-- No se publican resultados de benchmarks ni de la evaluación interna GATE49, lo que impide comparar su calidad de forma objetiva.
+- Es un modelo base de completion, no un asistente alineado: no debe desplegarse como asistente público sin barreras de seguridad adicionales, según la propia card.
+- Fiabilidad factual débil y riesgo elevado de alucinación por su tamaño; el autor recomienda verificar las respuestas importantes.
+- Sesgos y comportamiento reflejan los datos de entrenamiento, mayoritariamente en inglés; la calidad en otros idiomas es inferior.
+- Contexto máximo de 1024 tokens, insuficiente para tareas que requieran documentos largos o conversaciones multi-turno extensas.
+- La cuantización degrada la precisión; los archivos de menor número de bits pierden más calidad.
+- Uso fuera de alcance según el autor: decisiones médicas, legales, financieras o de seguridad crítica sin revisión humana, y control no supervisado de dispositivos físicos sin paso de confirmación.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo se publica como modelo de investigación y sin resultados de benchmarks publicados.
+- No se documentan capacidades de tool calling, agentes ni multimodalidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thox-ai/thox-micro-125m
+- Hugging Face: https://huggingface.co/Thox-ai/thox-micro-125m
 - Variante instruct: https://huggingface.co/Thox-ai/thox-micro-125m-instruct
 - Repositorio GGUF: https://huggingface.co/Thox-ai/thox-micro-125m-GGUF
-- Informe técnico (DOI): https://doi.org/10.5281/zenodo.23955394
-- Página del paper: https://thox.ai/research/papers/weight-space-programming
-- PDF del paper: https://huggingface.co/datasets/Thox-ai/thox-whitepapers/resolve/main/weight-space-programming/Weight-Space-Programming-for-THOX-Edge-Models_v1.1.0.pdf
+- Sitio del autor: https://www.thox.ai
+- Resultados de búsqueda web: no se han encontrado enlaces adicionales relevantes (el único resultado devuelto fue la página de Microsoft Copilot, sin relación con el modelo).

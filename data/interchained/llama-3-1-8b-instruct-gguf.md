@@ -2,102 +2,101 @@
 
 ## Resumen
 
-Llama-3.1-8B-Instruct-GGUF es la conversión a formato GGUF del modelo Meta Llama 3.1 8B Instruct, publicada por Interchained LLC. No se trata de un modelo nuevo, sino de una redistribución cuantizada del instruct model de referencia de Meta, generada con la herramienta Hearth sobre un fork propio de llama.cpp (aiassistsecure/llama.cpp). El repositorio ofrece una escalera completa de nueve ficheros: un maestro en precisión completa (F16) y ocho cuantizaciones que van desde Q8_0 hasta TQ1_0, pensadas para cubrir desde servidores con GPU dedicada hasta dispositivos de borde con pocos recursos.
+Llama-3.1-8B-Instruct-GGUF es la conversion a formato GGUF del modelo Meta Llama 3.1 8B Instruct, publicada por Interchained LLC a traves de su herramienta Hearth y su fork de llama.cpp. Se trata de un transformer decoder-only denso de 8.030 millones de parametros, cuantizado en ocho niveles que van desde un F16 maestro de 16,1 GB hasta un TQ1_0 ternario de 2,21 GB. El objetivo es ofrecer el modelo instructivo de referencia de Meta en un formato listo para inferencia local con llama.cpp, con una escalera de cuantizaciones documentada y verificada.
 
-El modelo base es un transformer denso de 8.030.261.312 parámetros con una ventana de contexto de 128.000 tokens, capacidad de tool use e instrucciones en ocho idiomas (inglés, alemán, francés, hindi, italiano, portugués, español y tailandés). Su relevancia radica en que empaqueta uno de los modelos abiertos más desplegados del ecosistema en un formato directamente ejecutable con llama.cpp, con una verificación empírica publicada (prueba de haiku con conteo silábico sobre Q4_K_M) y métricas de rendimiento medidas en una Tesla V100 de 32 GB.
+El modelo base, Llama 3.1 8B Instruct, es uno de los modelos abiertos mas desplegados del ecosistema, con 128.000 tokens de contexto, soporte de tool calling y seguimiento de instrucciones en ocho idiomas. Esta version GGUF conserva esas capacidades y anade una verificacion practica sobre hardware real (Tesla PG500-216, clase V100 con 32 GB) con metricas de throughput publicadas.
 
-El valor añadido del repositorio no está en la innovación arquitectónica —el modelo es idéntico al que publicó Meta— sino en la trazabilidad de la conversión: el autor documenta explícitamente un fallo del pipeline (el tipo de cuantización `AUTO` no es aceptado por llama-quantize) y cómo lo resolvió ejecutando la escalera de cuantizaciones de forma independiente desde los pesos originales. Es una ficha útil para quien necesite desplegar Llama 3.1 8B Instruct en local con garantías de fidelidad respecto al original.
+La relevancia de esta ficha radica en que permite desplegar el modelo en hardware de consumo y en entornos edge sin depender de infraestructura de GPU de datacenter, manteniendo la licencia Llama 3.1 y la compatibilidad con el ecosistema llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (decoder-only), basado en Llama 3.1 8B Instruct de Meta |
+| Arquitectura | Transformer decoder-only denso (Llama 3.1) |
 | Parametros totales | 8.030.261.312 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | 128.000 tokens |
-| Tipos de cuantizacion | F16 (maestro), Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_0, Q3_K_M, Q2_K, TQ1_0 |
+| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_0, Q3_K_M, Q2_K, TQ1_0 |
 | Idiomas soportados | en, de, fr, hi, it, pt, es, th |
-| Licencia | Llama 3.1 Community License Agreement |
+| Licencia | llama3.1 |
 | Formato de pesos | GGUF (llama.cpp) |
-| Tamano del repo | 39,9 GB |
-| Herramienta de conversion | Hearth sobre fork aiassistsecure/llama.cpp |
-| Fecha de publicacion | 2026-11-25 |
+| Tamano del repo | 55,9 GB |
+| Modelo base | meta-llama/Llama-3.1-8B-Instruct |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Llama 3.1 8B Instruct de Meta: un transformer decoder-only denso de aproximadamente 8.000 millones de parámetros, entrenado por Meta con su pipeline estándar (pretraining sobre corpus multilingüe, seguido de fine-tuning supervisado y optimización por preferencias humanas). Interchained no aporta información sobre el número de tokens de entrenamiento, la composición del dataset ni los detalles de RLHF/DPO, ya que su contribución es exclusivamente la conversión de formato; para esos datos habría que remitirse a la model card original de Meta.
+La arquitectura subyacente es la de Llama 3.1 8B: un transformer decoder-only denso con atencion por grupos (GQA), normalizacion RMSNorm y activacion SwiGLU, entrenado por Meta sobre un corpus multilingue de gran escala. Esta publicacion no reentrena ni modifica los pesos; se limita a la conversion de formato y a la cuantizacion. El proceso parte de un maestro F16 generado en una pasada independiente y desde el cual se derivan las ocho cuantizaciones restantes, ejecutadas rung por rung desde los pesos originales.
 
-La innovación técnica del repositorio reside en el proceso de conversión, no en el modelo. Se generó un maestro F16 de 16,1 GB y, a partir de los pesos originales, se produjeron ocho cuantizaciones con llama-quantize. El autor documenta que el primer intento de cuantizar el maestro falló porque Hearth pasó el tipo `AUTO`, que llama-quantize no reconoce; el maestro quedó intacto en disco y la escalera se completó ejecutando cada cuantización de forma independiente desde los pesos de origen. La verificación se realizó sobre Q4_K_M usando la plantilla de chat propia del modelo (flag `--jinja`), lo que confirma que el template se preserva en la conversión.
+La model card documenta una incidencia durante el pipeline: la primera pasada intento cuantizar el maestro con un tipo llamado `AUTO` que llama-quantize no acepta, lo que detuvo la cadena sin afectar al maestro ya escrito en disco. La solucion fue regenerar el F16 como pasada independiente y ejecutar cada nivel de la escalera por separado. No se detallan en la informacion disponible datos sobre composicion del dataset de entrenamiento original, numero exacto de tokens ni fases de RLHF o DPO, mas alla de lo que corresponde al modelo base de Meta.
 
 ## Capacidades
 
-- Generación de texto conversacional e instrucciones multi-turno, con la plantilla de chat original de Llama 3.1 Instruct.
-- Razonamiento y resolución de tareas de complejidad media, incluyendo matemáticas y lógica básica.
-- Generación de código y asistencia en programación.
-- Soporte de tool calling / function calling, heredado del modelo base de Meta.
-- Capacidades multilingües en ocho idiomas: inglés, alemán, francés, hindi, italiano, portugués, español y tailandés.
-- Conteo de contexto largo: hasta 128.000 tokens de ventana, útil para documentos extensos y conversaciones prolongadas.
-- Capacidad de seguir instrucciones con restricciones de formato estrictas (el ejemplo verificado exige un haiku 5-7-5 y exactamente dos frases de explicación).
-- No incluye visión, audio ni modo de razonamiento extendido (thinking mode); son capacidades no disponibles en este modelo.
+- Generacion de texto conversacional con seguimiento de instrucciones, incluyendo restricciones de formato estrictas (por ejemplo, haikus con conteo silabico y explicaciones de longitud fija).
+- Razonamiento y respuesta a preguntas en ocho idiomas oficiales: ingles, aleman, frances, hindi, italiano, portugues, espanol y tailandes.
+- Soporte de tool calling y function calling, segun las capacidades del modelo base Llama 3.1 Instruct.
+- Uso mediante plantilla de chat propia del modelo; la model card insiste en emplear `--jinja` para que llama.cpp aplique la plantilla correcta.
+- Compatibilidad con endpoints y despliegue en llama.cpp, llama-server y llama-cli.
+- Capacidad de ejecucion en hardware de gama baja gracias al nivel TQ1_0 de 2,21 GB, pensado para entornos edge.
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido (thinking mode) en la informacion disponible.
 
 ## Casos de uso
 
-- **Atención al cliente automatizada en local**: el modelo gestiona conversaciones multi-turno con hasta 128.000 tokens de contexto, lo que permite mantener el historial completo de un cliente y documentación de producto en la misma ventana sin truncar. La cuantización Q4_K_M (4,92 GB) cabe en una GPU de consumo y permite desplegar el servicio sin depender de APIs externas.
-- **Generación de código en pipelines de CI/CD**: con soporte de tool calling, puede integrarse como agente que invoca herramientas de build, tests o linters. La variante Q8_0 (8,54 GB) ofrece calidad casi sin pérdida para tareas donde la corrección sintáctica es crítica.
-- **Asistente de documentación técnica multilingüe**: al cubrir español, inglés, alemán, francés, italiano, portugués, hindi y tailandés, sirve para redactar y traducir documentación en equipos distribuidos, con la ventaja de ejecutarse en infraestructura propia y no enviar contenido confidencial a terceros.
-- **Procesamiento de contratos y documentos largos**: la ventana de 128.000 tokens permite analizar contratos completos o informes extensos en una sola pasada, extrayendo cláusulas, resumiendo secciones o respondiendo preguntas sobre el contenido.
-- **Despliegue en dispositivos de borde**: las cuantizaciones Q3_K_M (4,02 GB), Q2_K (3,18 GB) y TQ1_0 (2,21 GB) permiten ejecutar el modelo en máquinas con poca RAM o incluso en entornos tipo teléfono, a costa de cierta pérdida de coherencia. Útil para prototipos offline o sistemas embebidos con requisitos de privacidad estrictos.
-- **Prototipado rápido de aplicaciones LLM**: con llama-server y el flag `--jinja`, se levanta un endpoint compatible con la API de chat en minutos, lo que facilita validar prompts, plantillas y flujos de agente antes de invertir en infraestructura mayor.
-- **Investigación y evaluación de cuantizaciones**: la escalera completa de nueve ficheros permite estudiar empíricamente el impacto de cada nivel de cuantización en la calidad de salida sobre una misma tarea de referencia (el haiku verificado), algo útil para trabajos académicos sobre compresión de modelos.
+- Asistente conversacional local: el modelo puede mantener dialogos multi-turno con hasta 128.000 tokens de contexto, adecuado para escritorios de ayuda o chatbots internos que no pueden enviar datos a la nube.
+- Generacion de codigo en entornos con recursos limitados: con Q4_K_M (4,92 GB) cabe en GPUs de consumo y permite autocompletado y explicacion de codigo en IDE sin conexion.
+- Procesamiento de documentos largos: la ventana de 128K tokens permite resumir contratos, informes o transcripciones extensas en una sola pasada, especialmente con Q8_0 para minimizar perdida de calidad.
+- Despliegue en edge y dispositivos con poca memoria: el nivel TQ1_0 (2,21 GB) y Q2_K (3,18 GB) permiten ejecutar el modelo en mini-PC, Raspberry Pi de gama alta o telefonos de gama alta, priorizando disponibilidad sobre fidelidad.
+- Traduccion y atencion multilingue: al cubrir ocho idiomas, sirve para traduccion asistida y respuestas en centros de soporte con usuarios en espanol, portugues, frances, italiano, aleman, hindi y tailandes.
+- Prototipado rapido con llama-server: la invocacion `llama-server -m ... --jinja --port 8080` expone una API compatible con OpenAI, util para integrar el modelo en pipelines de CI/CD o en pruebas de agentes con tool calling.
+- Fine-tuning ligero y evaluacion: el maestro F16 de 16,1 GB sirve como punto de partida para experimentos de adaptacion o para comparar el efecto de cada cuantizacion sobre tareas concretas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor solo documenta una prueba cualitativa de humo (haiku con conteo silábico y explicación en dos frases sobre Q4_K_M) y métricas de inferencia medidas en una Tesla PG500-216 (clase V100, 32 GB):
+La model card no publica resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) para esta conversion. Si incluye una verificacion cualitativa y metricas de throughput medidas en una Tesla PG500-216 (clase V100, 32 GB) con el fork de llama.cpp del autor:
 
-| Metrica | Valor | Hardware / cuantizacion |
-|---|---|---|
-| Procesamiento de prompt | 636,5 tokens/s | Tesla PG500-216, Q4_K_M |
-| Generacion de tokens | 117,3 tokens/s | Tesla PG500-216, Q4_K_M |
-| Prueba cualitativa | Haiku 5-7-5 correcto + 2 frases exactas | Q4_K_M, plantilla de chat |
+| Metrica | Valor |
+|---|---|
+| Prompt processing (V100 32 GB) | 636,5 tokens/s |
+| Generacion (V100 32 GB) | 117,3 tokens/s |
+| Prueba cualitativa | Haiku 5-7-5 con explicacion de dos frases en Q4_K_M, correcta |
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia** (aproximada, según tamaño del fichero más overhead de contexto): F16 ~16-18 GB; Q8_0 ~9-10 GB; Q6_K ~7-8 GB; Q5_K_M ~6-7 GB; Q4_K_M ~5-6 GB; Q4_0 ~5 GB; Q3_K_M ~4,5 GB; Q2_K ~3,5 GB; TQ1_0 ~2,5 GB.
-- **GPU recomendadas**: A100, H100 o V100 de 32 GB para F16 y Q8_0 con contexto largo; RTX 4090 (24 GB) para Q8_0 o Q6_K con contexto amplio; RTX 3090/4080 (16-24 GB) para Q5_K_M o Q4_K_M con margen; RTX 3060 (12 GB) o inferiores para Q4_K_M y cuantizaciones menores.
-- **Cabe en GPU de consumo**: sí. Q4_K_M (4,92 GB) y Q4_0 (4,66 GB) caben en GPUs de 8 GB; Q3_K_M y Q2_K caben en 6 GB o incluso en RAM de sistema; TQ1_0 (2,21 GB) es viable en dispositivos de borde.
-- **Opciones de despliegue**: llama.cpp (llama-server, llama-cli), Ollama (importando el GGUF), y cualquier runtime compatible con GGUF. El autor recomienda específicamente su build del fork aiassistsecure/llama.cpp, aunque el formato es estándar.
-- **Latencia y throughput**: 636,5 tokens/s de prompt processing y 117,3 tokens/s de generación sobre V100 con Q4_K_M. En GPUs de consumo se espera un throughput menor, no cuantificado en la información disponible.
+- VRAM estimada para inferencia segun cuantizacion: TQ1_0 ~2,2 GB; Q2_K ~3,2 GB; Q3_K_M ~4,0 GB; Q4_0 ~4,7 GB; Q4_K_M ~4,9 GB; Q5_K_M ~5,7 GB; Q6_K ~6,6 GB; Q8_0 ~8,5 GB; F16 ~16,1 GB. A estas cifras hay que sumar el espacio para el contexto KV cache, que crece con la longitud de secuencia.
+- GPU recomendadas: V100 de 32 GB (verificada por el autor), A100 o H100 para maxima concurrencia y contexto completo; RTX 4090 (24 GB) para Q8_0 o F16 con contexto moderado; RTX 3090/4080 para Q6_K y Q5_K_M.
+- Cabe en GPU de consumo: si, desde Q4_K_M en adelante en tarjetas de 8 GB o mas; Q3_K_M y Q2_K en GPUs de 6 GB; TQ1_0 en entornos de 4 GB o menos, incluyendo CPU.
+- Opciones de despliegue: llama.cpp (llama-server, llama-cli) con el fork aiassistsecure/llama.cpp recomendado por el autor; tambien es compatible con el llama.cpp upstream y con Ollama importando el GGUF.
+- Latencia y throughput: 117,3 tokens/s de generacion y 636,5 tokens/s de prompt processing en una V100 de 32 GB con Q4_K_M; el rendimiento en GPUs de consumo sera inferior y no se ha publicado.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Interchained/Llama-3.1-8B-Instruct-GGUF | 8,03 B | 128 K | Llama 3.1 Community | GGUF (9 cuantizaciones) | Conversión verificada de Llama 3.1 8B Instruct |
-| meta-llama/Llama-3.1-8B-Instruct | 8,03 B | 128 K | Llama 3.1 Community | safetensors | Modelo original de Meta, sin cuantizar |
-| Otros GGUF de Llama 3.1 8B Instruct (p. ej. bartowski, QuantFactory) | 8,03 B | 128 K | Llama 3.1 Community | GGUF | Mismo modelo base; varían las cuantizaciones y la verificación publicada |
+| Llama-3.1-8B-Instruct-GGUF (Interchained) | 8,03 B | 128K | llama3.1 | GGUF (9 niveles) | Verificado en V100, escalera completa desde F16 hasta TQ1_0 |
+| Llama-3.1-8B-Instruct (Meta, safetensors) | 8,03 B | 128K | llama3.1 | safetensors | Pesos originales; requiere conversion para llama.cpp |
+| Mistral-7B-Instruct | 7,2 B | 32K | Apache 2.0 | safetensors, GGUF | Menor contexto; licencia mas permisiva para uso comercial |
+| Qwen2.5-7B-Instruct | 7,6 B | 128K | Apache 2.0 | safetensors, GGUF | Contexto comparable; licencia Apache 2.0 |
 
-No se dispone de datos de benchmarks comparativos en la información proporcionada, por lo que la comparación se limita a parámetros, contexto, licencia y disponibilidad. Cualquier conversión GGUF de Llama 3.1 8B Instruct debería producir resultados equivalentes en calidad dado el mismo nivel de cuantización; la diferencia entre repositorios está en la documentación del proceso y en la verificación empírica publicada.
+La comparativa con Mistral-7B y Qwen2.5-7B se ofrece como referencia de categoria; los datos de rendimiento comparativo no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **No es un modelo nuevo**: es una conversión de Meta Llama 3.1 8B Instruct. Cualquier limitación del original (sesgos, alucinaciones, conocimiento con fecha de corte) se hereda sin cambios.
-- **Riesgo de alucinación**: como todo LLM de 8B, puede inventar hechos, citas o APIs. No debe usarse como fuente de verdad sin verificación externa.
-- **Pérdida de calidad en cuantizaciones bajas**: Q3_K_M, Q2_K y especialmente TQ1_0 degradan la coherencia y el seguimiento de instrucciones. El autor reconoce que TQ1_0 "funciona, y ese es el punto", no que iguale la calidad del maestro.
-- **Restricciones de licencia**: el uso está sujeto a la Llama 3.1 Community License Agreement y a la Acceptable Use Policy de Meta. Para uso comercial a gran escala (más de 700 millones de usuarios mensuales) se requiere licencia adicional de Meta. Es obligatorio mantener la atribución "Built with Llama".
-- **Idiomas**: aunque soporta ocho idiomas oficialmente, el rendimiento en hindi y tailandés es previsiblemente inferior al de inglés. No hay datos de evaluación por idioma en la información disponible.
-- **Contexto largo**: la ventana de 128.000 tokens es nominal; el rendimiento efectivo en los extremos del contexto puede degradarse y el coste de memoria crece con la longitud.
-- **Dependencia de la plantilla de chat**: el autor advierte explícitamente que se debe usar la plantilla del modelo (flag `--jinja`); la completación en crudo no es el modo para el que fue ajustado.
-- **Repositorio sin tracción**: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria independiente.
-- **Fallo documentado del pipeline**: el proceso de conversión encontró un error con el tipo `AUTO`; aunque el autor lo explica y afirma que la escalera se completó correctamente, conviene validar los ficheros descargados antes de usarlos en producción.
+- Riesgo de alucinacion inherente al modelo base: no se ha realizado verificacion factual especifica en esta conversion.
+- Sesgos conocidos del modelo Llama 3.1 de Meta; no se documentan evaluaciones de sesgo en esta publicacion.
+- Licencia llama3.1: el uso comercial esta sujeto a la politica de licencia de Meta, que incluye restricciones y obligaciones de atribucion; revisar los terminos antes de desplegar en produccion.
+- La cuantizacion introduce perdida de calidad creciente: TQ1_0 y Q2_K son niveles de compromiso para entornos con memoria muy limitada y pueden degradar la coherencia y el seguimiento de instrucciones.
+- La ventana de 128K tokens requiere memoria KV cache considerable; en GPUs de consumo el contexto practico sera mucho menor que el maximo teorico.
+- El uso correcto exige aplicar la plantilla de chat del modelo (flag `--jinja`); la completion en crudo no es el modo para el que fue ajustado.
+- La model card no documenta evaluaciones de seguridad, red teaming ni filtros de contenido para esta conversion.
+- El repositorio tiene 0 likes y 1.304 descargas en el momento de la consulta; es una publicacion reciente (noviembre de 2026) sin validacion independiente de terceros.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Interchained/Llama-3.1-8B-Instruct-GGUF
-- Modelo base original: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Fork de llama.cpp usado: https://github.com/aiassistsecure/llama.cpp
-- Runtime llama.cpp (ggml-org): https://github.com/ggml-org/llama.cpp
-- Portfolio de Interchained: https://interchained.tech
-- Plataforma AiAssistSecure: https://aiassistsecure.com
-- Modelos de Interchained en Hugging Face: https://huggingface.co/Interchained
-- Código de Interchained: https://github.com/aiassistsecure
+- Hugging Face: https://huggingface.co/Interchained/Llama-3.1-8B-Instruct-GGUF
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- Perfil del autor: https://huggingface.co/Interchained-LLC
+- Herramienta Hearth: https://github.com/aiassistsecure
+- Fork de llama.cpp del autor: https://github.com/aiassistsecure/llama.cpp
+- llama.cpp upstream: https://github.com/ggml-org/llama.cpp

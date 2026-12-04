@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "kjarni-ai/all-MiniLM-L6-v2",
+  "slug": "kjarni-ai-all-minilm-l6-v2",
+  "author": "kjarni-ai",
+  "url": "https://huggingface.co/kjarni-ai/all-MiniLM-L6-v2",
+  "created_at": "2026-12-04T15:29:11.000Z",
+  "updated_at": "2026-12-04T15:29:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "kjarni",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "kjarni",
+    "safetensors",
+    "bert",
+    "embeddings",
+    "sentence-similarity",
+    "semantic-search",
+    "offline",
+    "en",
+    "base_model:sentence-transformers/all-MiniLM-L6-v2",
+    "base_model:finetune:sentence-transformers/all-MiniLM-L6-v2",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 22713728,
+  "parameters_human": "22.7M",
+  "storage_bytes": 90868376,
+  "storage_human": "91 MB",
+  "context_length": null,
+  "base_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

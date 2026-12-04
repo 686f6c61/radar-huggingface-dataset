@@ -2,112 +2,109 @@
 
 ## Resumen
 
-Glimpse C1 2B es un adaptador LoRA especializado en la limpieza de dictado por voz: convierte transcripciones en bruto (con muletillas, reinicios, correcciones sobre la marcha y falta de puntuación) en texto limpio y bien formateado, ejecutándose íntegramente en el dispositivo del usuario. Lo desarrolla Glimpse (tryglimpse.cc) como componente del motor de dictado de su aplicación para macOS (Metal) y Windows (Vulkan), y se publica en Hugging Face bajo el identificador `Glimpse-Dictation/Glimpse-C1-2B`.
+Glimpse C1 2B es un adaptador LoRA especializado en la limpieza de dictado por voz, desarrollado por Glimpse-Dictation para su aplicación Glimpse. El modelo transforma transcripciones en bruto en texto limpio y bien puntuado: elimina muletillas y falsos arranques, resuelve autocorrecciones del hablante, aplica puntuación y obedece comandos dictados como "haz esto una lista con viñetas". Está pensado para ejecutarse íntegramente en el dispositivo del usuario, sin enviar audio ni texto a servidores externos.
 
-El adaptador se monta sobre Ternary Bonsai 2 2B de PrismML, un modelo ternario derivado de Qwen3.5 y cuantizado a 2 bits en formato MLX. El repositorio incluye tanto el adaptador (`adapter.safetensors`) como los pesos del modelo base ya empaquetados (`model.safetensors`), con los tensores de visión eliminados, lo que da un total de 1.882.232.640 parámetros y un tamaño de repositorio de 0,6 GB. La versión actual del adaptador es C1.2, una iteración que reduce errores de significado y mejora la eliminación de muletillas respecto a C1.1.
+El adaptador se monta sobre Ternary Bonsai 2 2B de PrismML, un modelo ternario derivado de Qwen3.5 con cuantización de 2 bits en formato MLX. El resultado es un modelo de 1.882.232.640 parámetros que ocupa 0,6 GB en el repositorio, lo que permite inferencia local en hardware de consumo. La versión actual del adaptador es C1.2, publicada en noviembre de 2026 y entrenada específicamente con el prompt de limpieza de Glimpse.
 
-Su relevancia radica en el nicho: no es un modelo conversacional ni de propósito general, sino una herramienta afinada para una tarea concreta (limpieza de dictado) con latencia muy baja (0,27 s típicos en un M2 Pro) y despliegue local. La licencia del adaptador es propia (`glimpse-c1`), restrictiva para redistribución y hosting, mientras que los pesos del modelo base quedan bajo Apache 2.0.
+La relevancia del modelo radica en su especialización estrecha: no es un modelo conversacional generalista, sino una pieza de un pipeline de dictado que compite directamente con soluciones propietarias como Superwhisper S1-mini o Apple Intelligence en tareas de limpieza de texto hablado, con un rendimiento superior en las pruebas publicadas por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen3.5), cuantización ternaria/2-bit MLX; adaptador LoRA sobre Ternary Bonsai 2 2B |
+| Arquitectura | Transformer (base Ternary Bonsai 2 2B, derivado de Qwen3.5) con adaptador LoRA |
 | Parametros totales | 1.882.232.640 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 2-bit MLX (modelo base ternario); adaptador LoRA en safetensors |
-| Idiomas soportados | no disponible en la model card; las evaluaciones cubren 24 idiomas y un conjunto "non-English" de 55 casos |
-| Licencia | Adaptador: `glimpse-c1` (licencia propia, ver LICENSE-C1.md). Modelo base: Apache 2.0 |
-| Formato de pesos | safetensors (`adapter.safetensors`, `model.safetensors`), configuración y tokenizer JSON |
+| Tipos de cuantizacion | 2 bits ternario (MLX) en el modelo base; el adaptador se distribuye en safetensors |
+| Idiomas soportados | no disponible oficialmente; el autor reporta pruebas en 24 idiomas y un conjunto de evaluación no ingles de 55 casos |
+| Licencia | glimpse-c1 para el adaptador; Apache 2.0 para los ficheros del modelo base |
+| Formato de pesos | safetensors (adapter.safetensors y model.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA entrenado sobre Ternary Bonsai 2 2B de PrismML, un modelo ternario derivado de Qwen3.5 y distribuido en formato MLX de 2 bits. El adaptador se publica con alpha y r plegados en la matriz B (`adapter.safetensors`), y el repositorio incluye el modelo base completo con los tensores de visión eliminados. El entrenamiento se realizó con el prompt de limpieza propio de Glimpse, con el dictado en bruto encapsulado en el turno de usuario como `<transcript>…</transcript>`; la model card advierte que con otros prompts el rendimiento decae.
+El modelo es un adaptador LoRA entrenado sobre Ternary Bonsai 2 2B, un modelo ternario de PrismML derivado de Qwen3.5 y cuantizado a 2 bits en formato MLX. El adaptador se distribuye con alpha y r plegados en la matriz B, de modo que se aplica directamente sobre los pesos del modelo base. Los tensores de visión del modelo original se han eliminado, por lo que la distribución resultante es solo de texto.
 
-No se detallan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card sí especifica que la evaluación de C1.2 se hizo sobre habla nueva en 24 idiomas y dictados reales reservados (held-out), comparando contra C1.1 mediante jueces ciegos en los 316 casos en que las salidas diferían.
+El entrenamiento se realizó con el prompt de limpieza propietario de Glimpse, con la transcripción del usuario envuelta en etiquetas transcript. El autor advierte que con otros prompts los resultados son peores. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La evaluación se hizo sobre 535 dictados reales retenidos, comparando contra la limpieza de un editor humano, y mediante jueces ciegos que compararon versiones sucesivas: C1.2 frente a C1.1 en 316 casos (preferida 84 a 73, con 28 errores de significado frente a 48) y C1.1 frente a C1 en 606 casos (preferida 185 a 98).
 
 ## Capacidades
 
-- Limpieza de dictado: eliminación de muletillas y reinicios abandonados.
+- Limpieza de dictado: eliminación de muletillas, falsos arranques y repeticiones.
 - Resolución de autocorrecciones: convierte "a las dos, no, en realidad a las tres" en "a las tres".
-- Puntuación automática: inserta signos de puntuación en la posición correcta.
-- Comandos hablados: interpreta instrucciones como "convierte esto en una lista de viñetas" y las aplica.
-- Modos de escritura: sigue instrucciones de estilo, desde un correo formal hasta un mensaje informal.
-- Multilingüe: evaluado en 24 idiomas, con un conjunto específico de 55 casos no ingleses.
-- Ejecución en dispositivo: pensado para Mac (Metal) y Windows (Vulkan), sin dependencia de servidores.
-- No es un modelo conversacional: la model card indica explícitamente que no debe usarse como chat.
+- Puntuación automática: inserta signos de puntuación en las posiciones correctas.
+- Comandos hablados: interpreta instrucciones como "convierte esto en una lista con viñetas" y las aplica.
+- Modos de escritura: sigue instrucciones de estilo, desde un correo formal hasta un mensaje de chat rápido.
+- Multilingüe: el autor reporta evaluación en 24 idiomas y un conjunto específico de 55 casos no ingleses.
+- Ejecución en dispositivo: diseñado para Mac (Metal) y Windows (Vulkan) dentro de la aplicación Glimpse.
+- No soporta tool calling, function calling ni razonamiento multi-paso; no es un modelo de chat.
 
 ## Casos de uso
 
-- Dictado en aplicaciones de escritorio: integrado en Glimpse para Mac y Windows, transforma la transcripción del reconocimiento de voz en texto listo para pegar en un correo, un documento o un chat, con una latencia típica de 0,27 s en un M2 Pro.
-- Redacción de correos por voz: el modo de escritura formal permite dictar un mensaje desordenado y obtener un correo con puntuación y estructura adecuadas, sin salir del dispositivo.
-- Notas rápidas y listas: los comandos hablados convierten un dictado continuo en listas de viñetas o pasos numerados, útil en reuniones y captura de ideas.
-- Documentación técnica dictada: la resolución de autocorrecciones y la eliminación de reinicios reducen el ruido típico del dictado largo, lo que facilita generar borradores de documentación o comentarios de código.
-- Accesibilidad: usuarios con movilidad reducida o dificultades de escritura pueden dictar texto limpio y publicable sin corrección manual posterior.
-- Flujos multilingües: al estar evaluado en 24 idiomas, sirve para equipos que dictan en distintos idiomas y necesitan una capa de limpieza común antes de traducir o publicar.
-- Procesamiento por lotes de transcripciones: al ser un modelo de 2B en 2 bits (0,6 GB de repositorio), puede ejecutarse en portátiles convencionales para limpiar lotes de transcripciones sin coste de API.
+- Dictado en herramientas de productividad: el modelo limpia la transcripción de voz antes de insertarla en un correo, un documento o un mensaje, eliminando muletillas y aplicando puntuación sin intervención del usuario.
+- Notas de reuniones: convierte intervenciones habladas desordenadas en texto legible con autocorrecciones resueltas, adecuado porque el modelo está entrenado específicamente con habla real y no con texto escrito.
+- Accesibilidad: personas con dificultades motoras que dictan en lugar de teclear obtienen texto limpio y puntuado en local, sin depender de servicios en la nube.
+- Redacción de mensajes rápidos: el modo de escritura permite dictar un mensaje informal y obtener un texto conciso y bien formateado para chat.
+- Documentación técnica por voz: el comando de lista con viñetas permite dictar pasos de un procedimiento y obtener una lista estructurada directamente.
+- Privacidad en entornos sensibles: al ejecutarse en el dispositivo, es apto para profesionales que dictan información confidencial (sanidad, legal, finanzas) sin enviar datos a terceros.
+- Limpieza por lotes de transcripciones: integrado en un pipeline local, puede procesar transcripciones de audio ya generadas para normalizar su formato antes de archivarlas.
 
 ## Benchmarks y rendimiento
 
-Resultados de la suite de limpieza de Glimpse en el primer lanzamiento de C1, ejecutados en un M2 Pro con el prompt recomendado de cada modelo:
+Resultados publicados por el autor en la suite de limpieza de Glimpse, ejecutados en un M2 Pro con el prompt recomendado de cada modelo:
 
-| Modelo | Suite de limpieza (171) | Autocorrecciones (24) | Habla en bruto (52) | No inglés (55) |
+| Modelo | Suite de limpieza (171) | Autocorrecciones (24) | Habla en bruto (52) | No ingles (55) |
 |---|---|---|---|---|
-| Glimpse C1 2B | 162 | 22 | 47 | 54 |
+| Glimpse C1 2B (C1 inicial) | 162 | 22 | 47 | 54 |
 | Superwhisper S1-mini | 123 | 20 | 39 | 35 |
 | SimpleWords v2 | 118 | 15 | 24 | 40 |
 | Apple Intelligence | 114 | 15 | 27 | 36 |
 | Bonsai 2B sin entrenar | 88 | 1 | 15 | 33 |
 
-Métricas adicionales de C1.2 frente a C1.1 (datos de la model card):
+Evolución de versiones del adaptador:
 
-| Métrica | C1.2 | C1.1 |
-|---|---|---|
-| Errores de significado (jueces ciegos, 316 casos con salidas distintas) | 28 | 48 |
-| Preferencia de jueces ciegos | 84 | 73 |
-| Palabras eliminadas que un editor cuidadoso quitaría | 74,6 % | 71,0 % |
-| Palabras correctas eliminadas por error | 0,55 % | 0,75 % |
-| Puntuación de la suite de limpieza | 160/171 | 160/171 |
+| Version | Suite de limpieza (171) | Autocorrecciones (24) | Habla en bruto (52) | No ingles (55) | Muletillas eliminadas | Palabras reales cortadas |
+|---|---|---|---|---|---|---|
+| C1.2 (actual) | 159 | 21 | 46 | 54 | 74,6% | 0,55% |
+| C1.1 | 160 | 22 | 44 | 54 | 71,0% | 0,75% |
+| C1 | 162 | 22 | 47 | 54 | 53,5% | 0,71% |
 
-La model card indica además que C1.2 es ligeramente más débil en puntuación cuando la transcripción llega sin ningún signo. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Una limpieza típica tarda 0,27 s en un M2 Pro. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio completo ocupa 0,6 GB, con pesos en 2 bits; la inferencia cabe holgadamente en GPUs de consumo y en memoria unificada de Apple Silicon.
-- GPU recomendadas: no se especifican modelos concretos; la model card cita ejecución en Mac con Metal y Windows con Vulkan. Un M2 Pro se usa como referencia de latencia (0,27 s por limpieza típica).
-- GPU de consumo: sí cabe en cualquier GPU moderna con al menos 2-4 GB de memoria libre, y en equipos Apple Silicon.
-- Opciones de despliegue: el formato es MLX de 2 bits, por lo que el ecosistema natural es MLX en macOS; en Windows se usa a través de la aplicación Glimpse con Vulkan. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 0,27 s por limpieza típica en un M2 Pro según la model card; no se publican cifras de throughput.
+- VRAM estimada: el repositorio ocupa 0,6 GB y el modelo base está cuantizado a 2 bits, por lo que la inferencia cabe holgadamente en GPUs de consumo con 4-8 GB de memoria.
+- GPU recomendadas: Apple Silicon (M2 Pro o superior, vía Metal) y GPUs de Windows con soporte Vulkan; no se especifican modelos concretos de NVIDIA o AMD.
+- Cabe en GPU de consumo: sí, gracias a la cuantización ternaria de 2 bits del modelo base.
+- Opciones de despliegue: la aplicación Glimpse en Mac (Metal) y Windows (Vulkan); el adaptador se distribuye en safetensors para su uso con el runtime de MLX del modelo base.
+- Latencia: 0,27 s por limpieza típica en un M2 Pro según el autor. No se publica throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Suite de limpieza (171) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Suite de limpieza (171) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Glimpse C1 2B | 1,88 B (2-bit) | no disponible | 162 | `glimpse-c1` (restrictiva) | Hugging Face, uso vía app Glimpse |
-| Superwhisper S1-mini | no disponible | no disponible | 123 | no disponible | producto comercial |
+| Glimpse C1 2B | 1,88 B | no disponible | 162 | glimpse-c1 (adaptador) + Apache 2.0 (base) | Hugging Face, app Glimpse |
+| Superwhisper S1-mini | no disponible | no disponible | 123 | propietaria | producto comercial |
 | SimpleWords v2 | no disponible | no disponible | 118 | no disponible | no disponible |
 | Apple Intelligence | no disponible | no disponible | 114 | propietaria | integrado en macOS/iOS |
-| Bonsai 2B sin entrenar | 2 B (aprox.) | no disponible | 88 | Apache 2.0 | Hugging Face (PrismML) |
-
-La comparación se limita a la suite de limpieza de dictado del propio autor; no hay datos públicos de benchmarks estándar para estos modelos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de 2B: dictados largos o muy enrevesados pueden devolver una corrección sin aplicar o conservar una frase que debería eliminarse.
-- Los modos de escritura se siguen en aproximadamente el 80 % de los casos reservados.
-- Está afinado para limpieza de dictado; no es un modelo de chat y su uso conversacional dará resultados pobres.
-- El rendimiento depende del prompt de limpieza de Glimpse con el formato `<transcript>…</transcript>`; con otros prompts se debilita.
-- La puntuación empeora ligeramente en C1.2 cuando la transcripción llega sin ningún signo.
-- Licencia del adaptador restrictiva: uso gratuito a través de la app Glimpse (incluido trabajo comercial) y uso personal en dispositivos propios; distribuirlo en otro producto, compartirlo, alojarlo, otros usos comerciales o entrenar con sus salidas requiere permiso escrito de Glimpse.
-- No se documentan sesgos conocidos ni evaluación de alucinación fuera de la tarea de limpieza; al ser un modelo pequeño, cabe esperar errores de fidelidad en entradas ambiguas.
-- Los pesos del modelo base son de PrismML bajo Apache 2.0, con aviso de atribución en `NOTICE.txt`.
+- Es un modelo de 2B: los dictados largos o muy enrevesados pueden devolver una corrección omitida o conservar una frase que debería eliminarse.
+- Los modos de escritura se siguen en aproximadamente el 80% de los casos retenidos.
+- Está ajustado para limpieza de dictado; no es un modelo de chat y su uso fuera de ese dominio produce resultados deficientes.
+- La puntuación empeora ligeramente en C1.2 cuando la transcripción llega sin ningún signo de puntuación.
+- Está entrenado con el prompt de limpieza de Glimpse; con otros prompts se esperan resultados peores.
+- La licencia del adaptador permite uso gratuito a través de la app Glimpse, incluido trabajo comercial, y uso personal en dispositivos propios; distribuirlo en otro producto, alojarlo, compartirlo, otros usos comerciales o entrenar con sus salidas requiere permiso escrito de Glimpse.
+- No se han publicado datos sobre sesgos, riesgo de alucinación ni comportamiento fuera de los conjuntos de evaluación del autor.
+- No se especifican la longitud de contexto ni la lista oficial de idiomas soportados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Glimpse-Dictation/Glimpse-C1-2B
-- Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2-2B-mlx-2bit
-- Anuncio del modelo de limpieza C1: https://tryglimpse.cc/blog/c1-cleanup-model
+- Modelo base Ternary Bonsai 2 2B: https://huggingface.co/prism-ml/Ternary-Bonsai-2-2B-mlx-2bit
+- Anuncio del modelo C1: https://tryglimpse.cc/blog/c1-cleanup-model
 - Aplicación Glimpse: https://tryglimpse.cc
 - Licencia del adaptador: https://huggingface.co/Glimpse-Dictation/Glimpse-C1-2B/blob/main/LICENSE-C1.md
-- Contacto para permisos: hello@tryglimpse.cc
+- Versión C1.2: https://huggingface.co/Glimpse-Dictation/Glimpse-C1-2B/tree/5d79ce62394e9ba1b2c0dbe77dd20bd3551daa7a
+- Versión C1.1: https://huggingface.co/Glimpse-Dictation/Glimpse-C1-2B/tree/5edd492637fe4098df74fec4959d82f72b56a932
+- Versión C1: https://huggingface.co/Glimpse-Dictation/Glimpse-C1-2B/tree/d424cc981fa7817f2d677533bd5fa01f625fa195

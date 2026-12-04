@@ -2,92 +2,92 @@
 
 ## Resumen
 
-Qwen3-0.6B-ExecuTorch es un conjunto de exportaciones del modelo Qwen3-0.6B de Alibaba Qwen, preparadas por el usuario experimentalmachines para inferencia en dispositivo (on-device) mediante el runtime ExecuTorch 1.5.1. El repositorio no contiene un modelo nuevo, sino artefactos `.pte` compilados para tres backends distintos: XNNPACK sobre CPU arm64, Qualcomm QNN sobre el acelerador HTP del Snapdragon 8 Elite (SM8750) y MediaTek NeuroPilot sobre el Dimensity 9400 (MT6991). El objetivo es ejecutar un LLM de 0,6 mil millones de parametros directamente en telefonos Android, sin depender de la nube.
+Qwen3-0.6B-ExecuTorch es una exportación del modelo Qwen3-0.6B de Alibaba Qwen a formato ExecuTorch (.pte), preparada por el usuario experimentalmachines para inferencia en dispositivos Android. El modelo base es un transformer denso de 0,6 mil millones de parámetros con capacidades de razonamiento, generación de texto y modo thinking, y esta exportación lo empaqueta para ejecutarse en CPU (XNNPACK), GPU (Vulkan) y NPU (Qualcomm QNN y MediaTek NeuroPilot) de telefonos de gama alta.
 
-La relevancia de esta publicacion radica en que cubre el hueco practico entre un modelo open weights y su despliegue real en movil: incluye ventanas de contexto fijas de 2k a 32k tokens segun backend, presupuesto de memoria estimado contra un limite de 5 GB, tokenizador copiado del repositorio original y un informe de exportacion por cada fichero. Los artefactos XNNPACK han pasado una prueba de humo generando "Paris"; los de QNN y NeuroPilot solo han sido verificados estructuralmente, ya que el autor no disponia de un runtime NPU en el host de exportacion.
+El interés de esta ficha no esta en el modelo en si, sino en el formato: permite llevar un LLM de 0,6B parámetros a un movil con ventanas de contexto fijas que van desde 2.048 hasta 32.768 tokens según backend. Los ficheros XNNPACK (CPU) ocupan entre 2,55 y 2,61 GB en fp32; los de NPU Qualcomm rondan los 0,70-0,75 GB en cuantizacion hibrida; y los de MediaTek usan cuantizacion GPTQ a 4 bits de pesos (a16w4kv8) con ficheros fragmentados en cuatro chunks que suman entre 0,32 y 0,86 GB por ventana.
 
-El repositorio ocupa 30,2 GB y acumula 771 descargas y 2 "me gusta" en el momento de la consulta. La licencia es Apache 2.0, heredada del modelo base Qwen3-0.6B.
+Es relevante ahora porque demuestra un pipeline real de despliegue on-device de LLMs en Android con soporte para aceleradores NPU de Qualcomm y MediaTek, algo poco habitual en el ecosistema open source. La licencia Apache 2.0 del modelo base se hereda, y la app de referencia (openweights) es abierta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-0.6B), exportado a ExecuTorch |
+| Arquitectura | Transformer denso (modelo base Qwen3-0.6B), exportado a ExecuTorch |
 | Parametros totales | 0,6 mil millones (modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Fija por fichero: 2.048, 4.096, 8.192, 16.384 o 32.768 tokens (XNNPACK); 2.048, 4.096 u 8.192 (QNN); 4.096 u 8.192 (NeuroPilot) |
-| Tipos de cuantizacion | XNNPACK: fp32 en pesos y activaciones, embeddings int8 per-channel; QNN: hibrido (cuantizacion parcial, detalles no disponibles); NeuroPilot: a16w8 (activaciones 16 bits, pesos 8 bits) |
-| Idiomas soportados | no disponible (no declarados en la model card) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 2.048, 4.096, 8.192, 16.384 o 32.768 tokens según fichero (ventana fija embebida en cada .pte) |
+| Tipos de cuantizacion | fp32 (XNNPACK); hibrida QNN (Qualcomm); a16w4kv8 GPTQ (MediaTek MT6989); a16w8 (MediaTek MT6991) |
+| Idiomas soportados | no disponible (no declarados en la model card; hereda los del modelo base Qwen3) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pte` (ExecuTorch); tokenizador en `tokenizer.json`; tabla de embeddings en `.bin` fp32 para NeuroPilot |
+| Formato de pesos | ExecuTorch `.pte` (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3-0.6B, un transformer decoder-only denso de la familia Qwen3. Esta ficha no aporta informacion sobre el entrenamiento original (numero de tokens, composicion del dataset, RLHF/DPO); esos datos corresponden a la model card de Qwen/Qwen3-0.6B, no a este repositorio. Lo que si documenta el autor es el proceso de exportacion: ExecuTorch 1.5.1 con `export_llm` para XNNPACK (fp32 en todas las capas lineales, embeddings int8 per-channel, chunk de prefill de 2048, cache KV en fp32) y el script Qualcomm static LLM (`examples/qualcomm/oss_scripts/llama`) para QNN. Para MediaTek se emplea el formato a16w8 con pesos divididos en cuatro fragmentos por ventana de contexto.
+El modelo base Qwen3-0.6B es un transformer denso de 0,6B parámetros desarrollado por Alibaba Qwen, con capacidad de razonamiento en modo thinking mediante etiquetas think. Esta exportación no reentrena el modelo: convierte los pesos originales (revision `c1899de289a0`) a grafos ExecuTorch optimizados por backend. Los detalles de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) no se documentan en esta model card y deben consultarse en la ficha del modelo base.
 
-La innovacion tecnica destacable no esta en el modelo sino en el empaquetado: cada fichero `.pte` fija su ventana de contexto en el momento de la exportacion, porque el runtime reserva la cache KV completa al cargar. El repositorio documenta el coste exacto de esa cache en XNNPACK: 229.376 bytes por token en fp32, lo que supone 469,7 MB para 2k tokens y 7,5 GB para 32k. Cada carpeta de backend incluye un `config.json` con el campo `fits_phone_budget`, que estima si la variante cabe en un presupuesto de 5 GB.
+La innovación técnica está en el empaquetado: cada fichero `.pte` lleva embebida una ventana de contexto fija, y el runtime reserva la totalidad del KV cache al cargar, por lo que el usuario debe elegir el fichero con la ventana más grande que quepa en el presupuesto de memoria del dispositivo (la model card usa una estimación de 5 GB vía el campo `fits_phone_budget` de cada `config.json`). Se ofrecen tres backends: XNNPACK para CPU arm64 genérica (fp32, 2,55-2,61 GB), Qualcomm QNN HTP para Snapdragon 8 Elite SM8750 (híbrido, 0,70-0,75 GB) y MediaTek NeuroPilot para Dimensity 9300 MT6989 y Dimensity 9400 MT6991 (GPTQ 4 bits, ficheros en 4 chunks). Los ficheros XNNPACK y Vulkan funcionan en cualquier runtime ExecuTorch 1.5.1; los de NPU requieren el runner específico de cada plataforma.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, heredada de Qwen3-0.6B.
-- Razonamiento basico y respuesta a instrucciones, limitado por el tamano del modelo.
-- Generacion de codigo y tareas matematicas sencillas, segun las capacidades del modelo base.
-- Ejecucion totalmente local en Android, sin conectividad de red.
-- Aceleracion por hardware: CPU arm64 via XNNPACK, NPU Qualcomm Hexagon via QNN, NPU MediaTek via NeuroPilot.
-- Soporte de tool calling y agentes: no documentado en esta ficha; depende del modelo base y del runner, no del export.
-- Capacidades multilingues: no documentadas en esta ficha.
-- Modo thinking: no documentado en esta ficha.
+- Generación de texto autoregresiva en dispositivo, sin conexión a red.
+- Razonamiento en modo thinking mediante etiquetas think (heredado de Qwen3).
+- Ejecución en CPU arm64 (XNNPACK), GPU Vulkan y NPU Qualcomm/MediaTek.
+- Contexto configurable por fichero: 2k, 4k, 8k, 16k o 32k tokens según backend y dispositivo.
+- Integración con la app Android openweights para inferencia on-device.
+- Capacidades multilingües: no detalladas en esta model card; dependen del modelo base Qwen3-0.6B.
+- Tool calling, function calling y comportamiento agente: no documentados en esta exportación.
 
 ## Casos de uso
 
-- Asistentes de texto sin conexion en Android: el `.pte` de XNNPACK a 2k o 4k tokens (2,55 GB) permite generar respuestas en un telefono arm64 sin acceso a red, util en entornos con conectividad intermitente o requisitos de privacidad estrictos.
-- Autocompletado y sugerencias en teclados o editores moviles: con 0,6B de parametros y una ventana de 2k tokens, la latencia en CPU es compatible con sugerencias de frase corta dentro de una app.
-- Clasificacion y extraccion de informacion en local: procesar notas, correos o formularios en el dispositivo antes de enviarlos a un backend, reduciendo la exposicion de datos personales.
-- Prototipado de funciones LLM en apps Android antes de invertir en infraestructura: el repositorio ofrece artefactos listos para el runtime ExecuTorch 1.5.1 y la app openweights, lo que permite validar la experiencia de usuario sin montar servidores.
-- Demostraciones de inferencia en NPU: las variantes QNN para Snapdragon 8 Elite (0,70-0,75 GB) y NeuroPilot para Dimensity 9400 (0,14-0,30 GB por fragmento) sirven para medir el rendimiento de los aceleradores moviles con un LLM real.
-- Evaluacion de estrategias de cuantizacion: comparar fp32 (XNNPACK), hibrido QNN y a16w8 (NeuroPilot) sobre el mismo modelo base permite estudiar el compromiso entre calidad, tamano y velocidad en hardware movil.
-- Generacion de texto en dispositivos embebidos arm64: al ser XNNPACK independiente del SoC, el artefacto de 2k tokens puede desplegarse en placas arm64 con Linux y ExecuTorch, no solo en telefonos.
+- Asistentes de texto offline en Android: el fichero XNNPACK de 2k (2,55 GB) permite generar texto sin conexión en cualquier dispositivo arm64, útil para apps de notas o dictado.
+- Autocompletado y resumen local en el movil: con ventanas de 4k u 8k en CPU se pueden procesar correos o mensajes largos sin enviar datos a la nube.
+- Prototipado de apps LLM on-device: la app openweights sirve como referencia para integrar ExecuTorch en un proyecto Android propio.
+- Inferencia acelerada en Snapdragon 8 Elite: los ficheros QNN de 0,70-0,75 GB permiten ejecutar el modelo en la NPU HTP con menor consumo que en CPU.
+- Despliegue en Dimensity 9300/9400: los ficheros NeuroPilot GPTQ de 4 bits (0,32-0,86 GB por ventana) habilitan el modelo en NPU MediaTek con huella de memoria reducida.
+- Evaluación de pipelines de cuantizacion on-device: útil para investigadores que comparan fp32 (XNNPACK) frente a cuantizacion hibrida (QNN) y GPTQ 4 bits (MediaTek) en el mismo modelo.
+- Chatbot embebido en apps de campo: escenarios sin conectividad (logística, campo, zonas rurales) donde un LLM de 0,6B con contexto de 2k-4k cubre consultas cortas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica validacion reportada es una prueba de humo cualitativa: los cinco ficheros XNNPACK generan "Paris" correctamente. Los artefactos QNN y NeuroPilot solo han sido verificados estructuralmente, sin ejecucion en NPU.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta un smoke test cualitativo: los cinco ficheros XNNPACK generan "Paris" como respuesta de prueba. Los ficheros QNN y MediaTek solo han sido verificados estructuralmente ("structure checked"), sin runtime NPU en el host de exportación.
 
 ## Requisitos de hardware
 
-- XNNPACK (CPU arm64): fichero de 2,55-2,61 GB; cache KV de 469,7 MB (2k) a 7,5 GB (32k) reservada integra al cargar. La variante de 32k excede con holgura el presupuesto de 5 GB de un telefono tipico.
-- Qualcomm QNN: requiere SoC SM8750 (Snapdragon 8 Elite) con acelerador Hexagon HTP; ficheros de 0,70-0,75 GB para ventanas de 2k a 8k.
-- MediaTek NeuroPilot: requiere SoC MT6991 (Dimensity 9400); cuatro fragmentos de 0,14-0,30 GB por ventana (4k u 8k) mas la tabla de embeddings fp32 leida desde disco.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica; estos artefactos estan pensados para CPU arm64 y NPU moviles, no para CUDA.
-- Despliegue: runtime ExecuTorch 1.5.1 y la app Android openweights; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no consumen formato `.pte`.
+- VRAM/RAM para XNNPACK (CPU): 2,55-2,61 GB de fichero más el KV cache de la ventana elegida; la model card estima el presupuesto contra 5 GB.
+- VRAM/RAM para QNN (Snapdragon 8 Elite SM8750): 0,70-0,75 GB de fichero; requiere NPU HTP y runtime ExecuTorch con backend QNN.
+- VRAM/RAM para MediaTek MT6989 (Dimensity 9300): 0,32-0,36 GB por ventana (4 chunks de 0,06-0,14 GB); requiere NeuroPilot.
+- VRAM/RAM para MediaTek MT6991 (Dimensity 9400): 0,72-0,86 GB por ventana (4 chunks de 0,14-0,30 GB); requiere NeuroPilot.
+- GPU de escritorio: no aplica; el target es arm64 Android. Los ficheros Vulkan no se detallan en la tabla de la model card.
+- Cabe en consumer GPU: no es el objetivo; el despliegue es en movil.
+- Opciones de despliegue: runtime ExecuTorch 1.5.1 (XNNPACK y Vulkan), runner QNN para SM8750, runner NeuroPilot para MT6989/MT6991, app Android openweights.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / despliegue | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Target |
 |---|---|---|---|---|---|
-| Qwen3-0.6B-ExecuTorch (este) | 0,6B | 2k-32k fijo por fichero | `.pte` para ExecuTorch, CPU y NPU moviles | Apache 2.0 | Exportaciones listas para Android; sin benchmarks publicados |
-| Qwen/Qwen3-0.6B (original) | 0,6B | no disponible en esta ficha | safetensors, ecosistema PyTorch/HF | Apache 2.0 | Modelo fuente; requiere conversion para movil |
-| Gemma 3 270M | 0,27B | no disponible | safetensors y variantes cuantizadas | Gemma Terms of Use | Alternativa de menor tamano para on-device; licencia no Apache |
-| Llama 3.2 1B | 1,0B | 128k (modelo base) | safetensors y GGUF | Llama 3.2 Community License | Mayor capacidad pero mas pesado para movil; licencia con restricciones |
+| Qwen3-0.6B-ExecuTorch (esta ficha) | 0,6B | 2k-32k según fichero | ExecuTorch .pte | Apache 2.0 | Android CPU/GPU/NPU |
+| Qwen/Qwen3-0.6B (base) | 0,6B | 32.768 tokens (nativo) | safetensors | Apache 2.0 | Servidor/GPU |
+| Qwen2.5-0.5B-Instruct | 0,5B | 32.768 tokens | safetensors, GGUF | Apache 2.0 | Servidor/edge |
+| Llama 3.2 1B Instruct | 1,2B | 128.000 tokens | safetensors, GGUF | Llama 3.2 Community | Servidor/edge |
 
-La comparacion con alternativas en formato ExecuTorch equivalentes no esta disponible en la informacion proporcionada.
+La comparativa directa en formato ExecuTorch es limitada: esta exportación es específica para Android y no compite en benchmarks con los modelos base, sino en portabilidad. Frente a GGUF/llama.cpp, ofrece aceleración NPU nativa en Qualcomm y MediaTek a cambio de ventanas de contexto fijas y menor flexibilidad de cuantización en tiempo de carga.
 
 ## Limitaciones y advertencias
 
-- El modelo base tiene 0,6B de parametros: la calidad en razonamiento complejo, matematicas y codigo es limitada en comparacion con modelos de mayor tamano.
-- Riesgo de alucinacion inherente a un modelo de este tamano; no debe usarse como fuente de verdad sin verificacion.
-- La ventana de contexto esta fijada en el fichero: no es configurable en tiempo de ejecucion y obliga a elegir entre memoria y contexto antes del despliegue.
-- La cache KV se reserva completa al cargar; en XNNPACK a 32k tokens son 7,5 GB solo de cache, inviable en la mayoria de telefonos.
-- Los artefactos QNN y NeuroPilot no se han ejecutado en NPU real durante la exportacion; su correccion funcional no esta verificada mas alla de la estructura.
-- Idiomas soportados no declarados; el comportamiento multilingue depende del modelo base y no esta documentado aqui.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base Qwen3-0.6B para confirmar obligaciones de atribucion.
-- El repositorio ocupa 30,2 GB, lo que puede ser un problema para entornos con almacenamiento limitado.
-- Dependencia de ExecuTorch 1.5.1: versiones distintas del runtime pueden no cargar los `.pte`.
+- Ventana de contexto fija por fichero: no se puede ampliar en tiempo de ejecución; hay que elegir el `.pte` adecuado antes de cargar.
+- Reserva completa del KV cache al cargar: un fichero de 32k puede agotar la memoria de dispositivos con menos de 5 GB disponibles.
+- Los ficheros NPU (QNN y MediaTek) solo han pasado verificación estructural, no ejecución real en dispositivo; el comportamiento en producción no está validado por el autor.
+- Dependencia de runtimes específicos: QNN para SM8750 y NeuroPilot para MT6989/MT6991; no son portables a otros SoCs.
+- Modelo de 0,6B: capacidad de razonamiento y conocimiento limitados frente a modelos de 7B o superiores; riesgo alto de alucinación en dominios especializados.
+- Idiomas soportados no declarados en esta exportación; verificar el comportamiento multilingüe contra el modelo base.
+- Sesgos: no documentados en esta model card; hereda los del modelo base Qwen3.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar los términos del modelo base y de los runtimes NPU (QNN, NeuroPilot) que pueden tener sus propias licencias.
+- Repo de 33,8 GB: incluye todas las variantes y ventanas; descargar solo los ficheros necesarios.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/experimentalmachines/Qwen3-0.6B-ExecuTorch
+- Hugging Face: https://huggingface.co/experimentalmachines/Qwen3-0.6B-ExecuTorch
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3-0.6B/blob/main/LICENSE
 - App openweights: https://github.com/alpharomercoma/openweights
-- ExecuTorch: https://github.com/pytorch/executorch

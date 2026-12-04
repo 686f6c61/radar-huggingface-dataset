@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Solar-Awakening-26B-A4B-i1-GGUF es una cuantizacion en formato GGUF del modelo Solar-Awakening-26B-A4B, publicada por el usuario mradermacher. El modelo base es un merge creado por Sorihon mediante mergekit, con un total de 25.971.339.550 parametros (aproximadamente 26B). La nomenclatura "A4B" sugiere una arquitectura de mezcla de expertos (MoE) con unos 4B de parametros activos por token, aunque este dato no esta confirmado en la informacion disponible.
+Solar-Awakening-26B-A4B-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo base Sorihon/Solar-Awakening-26B-A4B, un merge creado con mergekit. El modelo base es un transformer de aproximadamente 26.000 millones de parametros totales (25.971.339.550 exactos, segun los safetensors del repositorio), y el sufijo "A4B" del nombre sugiere una arquitectura de mezcla de expertos con alrededor de 4000 millones de parametros activos por token, aunque esta informacion no se confirma en la documentacion disponible.
 
-La relevancia de esta publicacion radica en que facilita el despliegue local del modelo mediante cuantizaciones GGUF de distinto tamano y calidad, incluyendo variantes con imatrix (calibracion basada en importancia) que mejoran la fidelidad respecto a las cuantizaciones estaticas. El repositorio incluye unicamente el fichero imatrix en la version i1; las cuantizaciones estaticas estan en un repositorio separado del mismo autor.
+El repositorio es relevante porque ofrece el modelo en formato GGUF con cuantizaciones ponderadas mediante fichero imatrix, lo que permite ejecutar un modelo de este tamano en hardware de consumo con perdidas de calidad controladas. Las cuantizaciones van desde IQ1_S (8,6 GB) hasta Q6_K (23,3 GB), cubriendo un rango amplio de presupuestos de memoria.
 
-La model card indica que se trata de un modelo de vision ("This is a vision model"), por lo que los ficheros mmproj, si existen, se alojan en el repositorio de cuantizaciones estaticas. El idioma declarado es unicamente ingles. No se dispone de informacion sobre licencia ni sobre el pipeline de la libreria.
+La model card indica que se trata de un modelo de vision, con ficheros mmproj disponibles en el repositorio estatico del mismo autor. La licencia no esta declarada en la informacion disponible, lo que constituye una advertencia importante para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el nombre "A4B" sugiere MoE con ~4B activos, sin confirmar) |
-| Parametros totales | 25.971.339.550 |
-| Parametros activos | No disponible (posiblemente ~4B segun nomenclatura, sin confirmar) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_NL (small), IQ4_XS, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, imatrix |
-| Idiomas soportados | Ingles (en) |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (el repositorio i1 contiene el fichero imatrix; las cuantizaciones estaticas estan en repositorio aparte) |
+| Arquitectura | Transformer tipo mezcla de expertos (MoE), segun el sufijo A4B del nombre; no confirmado en la model card |
+| Parametros totales | 25.971.339.550 (segun safetensors) |
+| Parametros activos | Aproximadamente 4000 millones, inferido del sufijo A4B; no confirmado |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, Q2_K_S, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (ponderadas con imatrix) |
+| Idiomas soportados | en (ingles) |
+| Licencia | no disponible |
+| Formato de pesos | GGUF (con fichero imatrix adicional de 0,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base. La nomenclatura "26B-A4B" es coherente con un transformer de mezcla de expertos (MoE) con aproximadamente 26B de parametros totales y unos 4B activos por token, pero este extremo no se confirma en la informacion proporcionada. El modelo base es un merge generado con mergekit, lo que implica que se ha construido combinando los pesos de otros modelos en lugar de entrenarse desde cero con un corpus propio.
+El modelo base Sorihon/Solar-Awakening-26B-A4B es un merge generado con mergekit, segun las etiquetas del repositorio. No se dispone de informacion sobre los modelos de origen del merge, la receta de fusion, el numero de tokens de entrenamiento ni si hubo fases de RLHF o DPO. El sufijo A4B del nombre apunta a una arquitectura de mezcla de expertos con aproximadamente 4000 millones de parametros activos, pero la model card no lo confirma explicitamente.
 
-No hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre si se aplicaron tecnicas de RLHF o DPO. La model card del repositorio cuantizado no aporta informacion adicional sobre el proceso de entrenamiento del modelo original; se limita a describir las cuantizaciones generadas. El autor del cuantizado indica el uso de imatrix para las variantes i1, una tecnica que calibra la cuantizacion segun la importancia de cada peso y suele reducir la perplejidad respecto a las cuantizaciones estaticas de tamano similar.
+La model card de esta cuantizacion indica que se trata de un modelo de vision, y que los ficheros mmproj (proyector multimodal) se encuentran en el repositorio estatico del mismo autor (mradermacher/Solar-Awakening-26B-A4B-GGUF). Las cuantizaciones i1 se han generado con fichero imatrix, lo que mejora la calidad respecto a cuantizaciones estaticas del mismo tamano. El autor advierte que las cuantizaciones de menor tamano (IQ1, Q2_K_S) tienen calidad muy reducida y solo deberian usarse en escenarios con restricciones severas de memoria.
 
 ## Capacidades
 
 - Generacion de texto en ingles.
-- Capacidades de vision segun la model card ("This is a vision model"), si bien los ficheros mmproj no estan incluidos en este repositorio i1.
-- Razonamiento y generacion de codigo: no confirmado explicitamente en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Procesamiento de vision, con soporte de imagenes mediante ficheros mmproj (disponibles en el repositorio estatico).
+- Razonamiento y generacion de codigo: capacidades esperables en un modelo de este tamano, aunque no documentadas en la informacion disponible.
+- Soporte de tool calling y function calling: no disponible en la documentacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la documentacion.
 - Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Modo thinking u otras capacidades especiales: no disponible en la documentacion.
 
 ## Casos de uso
 
-- Despliegue local en entornos con recursos limitados: las cuantizaciones de baja precision (Q2, IQ2, IQ3) permiten ejecutar un modelo de ~26B en hardware de consumo, aunque con perdida de calidad.
-- Prototipado de aplicaciones de vision-lenguaje: el modelo base esta marcado como modelo de vision, por lo que podria usarse para tareas de descripcion de imagenes o VQA, siempre que se obtengan los ficheros mmproj del repositorio de cuantizaciones estaticas.
-- Experimentacion con tecnicas de merge: util para investigadores que quieran evaluar el comportamiento de un modelo fusionado con mergekit frente a sus componentes originales.
-- Generacion de texto en ingles en pipelines offline: con llama.cpp u Ollama se puede integrar en herramientas de escritorio sin dependencia de la nube.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece multiples variantes (Q2 a Q6, IQ e imatrix) para medir el impacto de la cuantizacion en tareas concretas.
-- Investigacion sobre eficiencia de MoE: si se confirma la arquitectura A4B, sirve para estudiar el equilibrio entre parametros totales y activos en inferencia local.
+- Despliegue local en estaciones de trabajo con GPU de consumo: las cuantizaciones Q4_K_M (17,3 GB) y Q4_K_S (16,0 GB) caben en GPUs con 24 GB de VRAM, como la RTX 4090, permitiendo ejecutar un modelo de 26B parametros de forma local.
+- Prototipado de aplicaciones de vision-lenguaje: con los ficheros mmproj del repositorio estatico, el modelo puede procesar imagenes junto a texto para tareas de descripcion, extraccion de informacion o respuesta a preguntas sobre documentos visuales.
+- Evaluacion de merges comunitarios: util para investigadores que quieran probar el resultado de un merge de mergekit sin necesidad de descargar los pesos completos en precision original.
+- Entornos con memoria muy limitada: las cuantizaciones IQ2 e IQ3 (entre 9,6 y 14,2 GB) permiten ejecutar el modelo en GPUs de 12 a 16 GB, como la RTX 3060 de 12 GB o la RTX 4060 Ti de 16 GB, aceptando una perdida de calidad notable.
+- Servicio de inferencia en CPU o configuraciones hibridas: el formato GGUF es compatible con llama.cpp y Ollama, lo que permite desplegar el modelo en servidores sin GPU para cargas de baja concurrencia.
+- Generacion de texto en ingles para tareas generales: el modelo esta etiquetado unicamente para ingles, por lo que es adecuado para asistentes de redaccion, resumen o clasificacion en ese idioma.
+- Creacion de cuantizaciones propias: el fichero imatrix incluido (0,2 GB) permite generar cuantizaciones personalizadas con llama.cpp para ajustar el equilibrio entre tamano y calidad.
 
 ## Benchmarks y rendimiento
 
@@ -52,32 +53,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa a partir del tamano del repositorio (10,9 GB), las cuantizaciones de mayor precision rondarian esa cifra; las de menor precision serian considerablemente menores.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probable para cuantizaciones bajas (Q2/IQ2/IQ3) en GPUs con 8-12 GB de VRAM, aunque no confirmado.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia segun cuantizacion:
+  - IQ1_S: 8,6 GB
+  - IQ2_M: 10,8 GB
+  - IQ3_S: 12,6 GB
+  - IQ4_XS: 14,4 GB
+  - Q4_K_S: 16,0 GB
+  - Q4_K_M: 17,3 GB
+  - Q5_K_M: 19,7 GB
+  - Q6_K: 23,3 GB
+- GPUs recomendadas: RTX 4090 (24 GB) para Q4_K_M o Q6_K; RTX 4060 Ti de 16 GB para Q4_K_S; RTX 3060 de 12 GB para IQ3_S o IQ3_M; A100 o H100 para despliegues de mayor concurrencia con cuantizaciones altas.
+- Cabe en GPU de consumo: si, con cuantizaciones desde IQ1_S hasta Q6_K segun la VRAM disponible.
+- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF. El repositorio esta etiquetado como endpoints_compatible y usa la libreria transformers para la definicion del modelo base.
+- Latencia y throughput estimados: no disponible. Al ser un modelo MoE con aproximadamente 4000 millones de parametros activos (segun el nombre), el throughput deberia ser considerablemente mayor que el de un modelo denso de 26B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion rigurosa.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar el uso comercial ni las restricciones de redistribucion.
-- Idioma limitado al ingles; no se garantiza un rendimiento adecuado en castellano.
-- Al ser un merge sin datos de entrenamiento publicos, el riesgo de sesgos y alucinaciones es dificil de evaluar.
-- Las cuantizaciones de baja precision (Q2, IQ1, IQ2) degradan notablemente la calidad; se recomienda Q4_K_M o superior para uso en produccion.
-- El repositorio i1 contiene unicamente el fichero imatrix; para obtener cuantizaciones listas para usar hay que acudir al repositorio estatico del mismo autor.
-- La funcionalidad de vision requiere ficheros mmproj que no estan en este repositorio.
-- No hay informacion sobre la longitud de contexto efectiva, lo que impide planificar casos de uso con contextos largos.
+- Licencia no declarada: no se puede confirmar si el uso comercial esta permitido. Es imprescindible verificar la licencia del modelo base Sorihon/Solar-Awakening-26B-A4B antes de cualquier despliegue en produccion.
+- Modelo unicamente en ingles: no se debe esperar un rendimiento fiable en castellano u otros idiomas.
+- Modelo resultante de un merge con mergekit: la calidad puede ser irregular y no ha pasado por un proceso de alineacion documentado (RLHF/DPO no confirmados).
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay evaluaciones publicadas que lo cuantifiquen.
+- Cuantizaciones de baja calidad: el propio autor advierte que IQ1_S, IQ1_M y Q2_K_S son de calidad muy reducida y solo para escenarios desesperados. IQ3_XXS y Q3_K_S tambien se marcan como de calidad inferior.
+- Ficheros mmproj no incluidos en este repositorio: para usar la capacidad de vision hay que descargarlos del repositorio estatico del mismo autor.
+- Longitud de contexto desconocida: no se puede planificar el uso en conversaciones largas o documentos extensos sin verificar este dato en el modelo base.
+- Sesgos conocidos: no documentados en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Solar-Awakening-26B-A4B-i1-GGUF
+- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/mradermacher/Solar-Awakening-26B-A4B-i1-GGUF
 - Modelo base: https://huggingface.co/Sorihon/Solar-Awakening-26B-A4B
-- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Solar-Awakening-26B-A4B-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#Solar-Awakening-26B-A4B-i1-GGUF
-- FAQ y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones estaticas (incluye ficheros mmproj): https://huggingface.co/mradermacher/Solar-Awakening-26B-A4B-GGUF
+- Pagina de descargas del autor para este modelo: https://hf.tst.eu/model#Solar-Awakening-26B-A4B-i1-GGUF
+- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafico comparativo de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Ejemplo de README de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Empresa del autor: https://www.nethype.de/

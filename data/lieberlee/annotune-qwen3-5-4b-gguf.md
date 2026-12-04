@@ -2,89 +2,96 @@
 
 ## Resumen
 
-annotune-qwen3.5-4b-gguf es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.5-4B, publicado por el usuario lieberlee, especializado en la anotacion de tipos celulares a nivel de cluster en datos de scRNA-seq (RNA de celula unica). Forma parte del agente AnnoTuneAgent y resuelve la tarea concreta de asignar nombres de tipo celular a clusters de expresion genica. Es, por tanto, un modelo de dominio muy especifico y no un asistente generalista.
+annotune-qwen3.5-4b-gguf es un ajuste fino (LoRA) del modelo Qwen/Qwen3.5-4B, publicado por el usuario lieberlee, especializado en una tarea muy concreta: la anotación de tipos celulares a nivel de clúster en datos de scRNA-seq (transcriptómica de célula única). Dado un conjunto de evidencias agregadas por clúster, el modelo emite una etiqueta de tipo celular o, alternativamente, se abstiene o escala cuando la evidencia es insuficiente. No es un modelo de propósito general ni un evaluador: la model card lo describe explícitamente como un asistente que acompaña a comprobaciones basadas en reglas.
 
-El modelo base Qwen3.5-4B es un transformer denso de aproximadamente 4.326 millones de parametros (4,3 mil millones), cuantizado a Q6_K en formato GGUF para su uso con llama.cpp. El ajuste se realizo mediante LoRA (r=16, alpha=32) sobre los pesos bf16 sin cuantizar del modelo base, entrenado con Unsloth, y posteriormente se fusiono y cuantizo. La tarea cubierta es unicamente la de "name" (asignacion de nombre de tipo celular); la variante de machine learning (v9j ml) fue retirada.
+El modelo base es un transformer denso de aproximadamente 4.326 millones de parámetros (4,3B), del que hereda la licencia Apache-2.0. La distribución se ofrece en formato GGUF cuantizado Q6_K listo para ejecutar con llama.cpp, además de los adaptadores LoRA en formato PEFT (safetensors) y en GGUF LoRA (f16). El repositorio ocupa 19,2 GB en total, aunque el fichero principal Q6_K pesa unos 3,56 GB.
 
-Su relevancia es acotada pero clara: ofrece una via de despliegue local y ligera (un solo fichero GGUF de ~3,56 GB) para pipelines de anotacion celular, con licencia Apache-2.0 y compatibilidad con llama.cpp mediante `llama-server`. No dispone de vision ni de capacidades generalistas mas alla del modelo base subyacente.
+Su relevancia es de nicho pero clara: automatiza parcialmente una fase tediosa del análisis bioinformático (la asignación manual de tipos celulares) con una métrica de cobertura explícita y una tasa de abstención medible, lo que permite integrarlo en flujos con revisión humana en lugar de sustituirlos. La model card reporta un 75,9 % de acierto exacto en un conjunto de test congelado de 999 filas, frente a un 62,7 % de la línea base basada en reglas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen/Qwen3.5-4B) |
-| Parametros totales | 4.326.350.848 (4,3 mil millones) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 4096 tokens en la configuracion de despliegue recomendada (`-c 4096`); entrenado con max_seq_len 2048 |
-| Tipos de cuantizacion | Q6_K (unico fichero publicado); KV-cache opcional en q8_0 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Arquitectura | transformer denso (base Qwen3.5-4B), ajuste fino LoRA |
+| Parametros totales | 4.326.350.848 (~4,3B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 4096 tokens en la configuración de uso recomendada (`-c 4096`) |
+| Tipos de cuantizacion | Q6_K (fichero principal); LoRA en f16; KV-cache opcional q8_0 |
+| Idiomas soportados | no disponibles (la tarea es de etiquetado técnico; la model card no detalla idiomas) |
+| Licencia | Apache-2.0 (igual que el modelo base) |
+| Formato de pesos | GGUF (merged Q6_K y LoRA GGUF f16) y safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer densa de Qwen3.5-4B. Sobre los pesos bf16 sin cuantizar (no sobre una version de 4 bits) se entreno un adaptador LoRA con Unsloth, con rango r=16, alpha=32 y aplicado a las proyecciones q/k/v/o/gate/up/down. El entrenamiento duro 2 epocas, con batch 2 y acumulacion de gradiente 4, learning rate 2e-4, evaluacion cada 25 pasos y seleccion del mejor checkpoint por eval_loss. El modo "thinking" del modelo base se desactivo durante el entrenamiento.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer denso de unos 4,3 mil millones de parámetros, y se especializa mediante un ajuste fino con LoRA (adaptador SFT de la versión v10.1). El adaptador PEFT ocupa 169,9 MB en safetensors y su versión LoRA GGUF f16 pesa 84,95 MB, lo que confirma que se trata de un ajuste de bajo rango sobre los pesos del modelo base, no de un reentrenamiento completo. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
 
-La tarea de nombre (v9k) conto con 788 ejemplos de entrenamiento y 43 de validacion, con max_seq_len de 2048, 198 pasos y un mejor eval_loss de 0,3935 en el paso 198. El adaptador se fusiono a bf16 con `llama-export-lora` y despues se cuantizo a Q6_K con llama.cpp (build b94959a). El resultado es un unico fichero fusionado de 3.563.025.664 bytes con SHA256 `4a90320205c32472b94172837499883322d360d80388998ca476a543fe0f43a5`. La variante de ML (v9j) esta retirada.
+La innovación técnica principal no está en la arquitectura, sino en el diseño de la tarea: el modelo está entrenado para producir tres comportamientos distintos (nombrar un tipo celular, abstenerse o escalar) y se evalúa con métricas específicas de cobertura y de recall de abstención. El uso recomendado desactiva el modo de razonamiento (`--reasoning off`) y emplea la plantilla de chat vía `--jinja`, lo que indica que el modelo base incorpora etiquetas think que aquí se desactivan deliberadamente para reducir latencia y evitar cadenas de razonamiento innecesarias en una tarea de clasificación.
 
 ## Capacidades
 
-- Anotacion de tipos celulares a nivel de cluster en datos de scRNA-seq (tarea "name").
-- Generacion de texto conversacional, heredada del modelo base Qwen3.5-4B.
-- Razonamiento y codigo basicos del modelo base (no validados especificamente para este fine-tune).
-- Modo texto unicamente: sin vision.
-- Modo thinking desactivado en el ajuste (`--reasoning off`).
-- Soporte de plantillas de chat mediante `--jinja` en llama.cpp.
-- Soporte de tool calling / function calling: no disponible (no documentado para este fine-tune).
-- Capacidades de agente multi-paso: no disponibles como tales; el modelo se integra como componente de AnnoTuneAgent, no como agente autonomo.
+- Anotación de tipos celulares a nivel de clúster en scRNA-seq a partir de evidencia agregada.
+- Abstención controlada: devuelve una salida de abstención cuando la evidencia es insuficiente, en lugar de forzar una etiqueta.
+- Escalado: puede derivar casos ambiguos a revisión, comportamiento evaluado mediante la métrica de recall de abstención.
+- Salida estructurada y validable: la métrica "Invalid" (0 en el test reportado) sugiere que el modelo produce etiquetas conformes al formato esperado.
+- Conversacional: la model card lo etiqueta como conversational y se sirve mediante `llama-server` con plantilla de chat.
+- Solo texto: no tiene capacidades de visión.
+- No se documentan tool calling, function calling, soporte de agentes multi-paso ni capacidades multilingües explícitas.
 
 ## Casos de uso
 
-- Anotacion automatizada de clusters en analisis de scRNA-seq: el modelo recibe la informacion de expresion de un cluster y devuelve el nombre del tipo celular, sustituyendo la revision manual inicial en pipelines de analisis transcriptomico.
-- Preetiquetado en flujos de anotacion supervisada: genera una primera propuesta de nombre por cluster que un biologo revisa y corrige, reduciendo el tiempo de curacion manual.
-- Integracion en AnnoTuneAgent: se usa como el componente de asignacion de nombres dentro del agente, con contexto de hasta 4096 tokens para incluir marcadores y metadatos del cluster.
-- Despliegue local en estaciones de trabajo con GPU de consumo: al ser un GGUF Q6_K de ~3,56 GB, cabe en GPUs de gama media y permite anotar sin enviar datos genomicos a servicios externos.
-- Procesamiento por lotes de multiples clusters: mediante `llama-server` se pueden encolar peticiones de anotacion para cientos de clusters en un mismo experimento.
-- Reproducibilidad de analisis: al publicarse checksum SHA256 y los hiperparametros de entrenamiento, se puede auditar y replicar la anotacion en estudios que requieran trazabilidad.
+- Anotación asistida de clústeres en pipelines de scRNA-seq: tras el clustering y el cálculo de marcadores por clúster, el modelo recibe la evidencia agregada y propone una etiqueta de tipo celular, reduciendo el trabajo manual del analista.
+- Triaje con revisión humana: gracias a su capacidad de abstención (recall de abstención del 58,6 % en el test), los clústeres ambiguos se derivan automáticamente a revisión experta en lugar de recibir una etiqueta dudosa.
+- Preetiquetado en estudios de gran volumen: en experimentos con decenas de clústeres, el modelo genera una primera pasada de anotaciones que el biólogo valida y corrige, acelerando la curación.
+- Control de calidad frente a reglas: al compararse con una línea base de reglas (62,7 % de acierto exacto), puede usarse como segunda opinión que señala discrepancias entre la regla y la propuesta del modelo.
+- Despliegue local en estaciones de análisis: el fichero Q6_K de 3,56 GB se ejecuta con llama.cpp en un servidor `llama-server` con contexto de 4096 tokens, sin necesidad de infraestructura GPU de gran escala.
+- Integración en flujos reproducibles: los checksums SHA256 publicados y los adaptadores separados permiten fijar versiones exactas del modelo y del adaptador en pipelines bioinformáticos auditables.
+- Prototipado rápido con LoRA sobre el base: el adaptador GGUF f16 (84,95 MB) puede aplicarse sobre un Qwen3.5-4B ya desplegado, evitando descargar el modelo fusionado completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es el eval_loss de validacion de la tarea de nombre (0,3935 en el paso 198).
+Test congelado de 999 filas, según la model card:
+
+| Modelo | Exact | Exact when named | Coverage | Abstain recall | Invalid |
+|---|---|---|---|---|---|
+| v10.1 (annotune) | 75,9 % | 76,0 % | 80,5 % | 58,6 % | 0 |
+| Línea base de reglas | 62,7 % | — | — | — | — |
+
+No se han publicado en la información disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero Q6_K ocupa ~3,56 GB; con contexto de 4096 y KV-cache en q8_0 se estima un uso adicional moderado, por lo que un total en torno a 5-6 GB de VRAM es suficiente (estimacion, no dato publicado).
-- GPU recomendadas: cualquier GPU con al menos ~6 GB de VRAM; tarjetas como RTX 3060/4060 (8 GB) o superiores son adecuadas. Para mayor throughput, A100 o H100, aunque el modelo es pequeno y no las aprovecha intensivamente.
-- Cabe en GPU de consumo: si, en la mayoria de GPUs consumer con 8 GB o mas.
-- Opciones de despliegue: llama.cpp (`llama-server`), tal como documenta el autor. Otras opciones (vLLM, TGI, Ollama) no estan documentadas para este fichero GGUF.
-- Opcion de bajo consumo de VRAM: anadir `-ctk q8_0 -ctv q8_0` para reducir a la mitad la memoria de la KV-cache.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el fichero Q6_K ocupa 3,56 GB; con contexto de 4096 tokens y KV-cache en q8_0 (`-ctk q8_0 -ctv q8_0`) el consumo adicional es reducido, por lo que cabe holgadamente en GPUs de 8 GB.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o más (RTX 3060/4060 en adelante); en entornos profesionales, A100 o H100 son sobredimensionadas para este tamaño y solo tendrían sentido para servir muchas peticiones en paralelo.
+- Cabe en GPU consumer: sí, en la mayoría de tarjetas con 8 GB o más; también puede ejecutarse en CPU con llama.cpp, aunque con mayor latencia.
+- Opciones de despliegue: llama.cpp (`llama-server`), con soporte de LoRA vía `--lora`; el formato GGUF es compatible con el ecosistema llama.cpp, incluido Ollama si se importa el fichero.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| annotune-qwen3.5-4b-gguf | 4,3 mil millones | 4096 (despliegue) | GGUF Q6_K | Apache-2.0 | Anotacion scRNA-seq (name) |
-| Qwen/Qwen3.5-4B (base) | 4,3 mil millones | No disponible | safetensors/bf16 | Apache-2.0 | Modelo generalista |
-| Modelos especializados en anotacion scRNA-seq | No disponible | No disponible | No disponible | No disponible | Anotacion celular |
+| annotune-qwen3.5-4b-gguf | ~4,3B | 4096 (uso recomendado) | Anotación scRNA-seq con abstención | Apache-2.0 | GGUF + LoRA PEFT |
+| Qwen/Qwen3.5-4B (base) | ~4,3B | no disponible en la información | Propósito general | Apache-2.0 | safetensors y GGUF |
+| Línea base de reglas (referencia de la model card) | no aplica | no aplica | Reglas heurísticas de anotación | no aplica | interna |
 
-El unico comparable directo con datos disponibles es el modelo base Qwen3.5-4B, del que este fine-tune hereda arquitectura y licencia. No se dispone de informacion sobre alternativas especializadas en anotacion de scRNA-seq para una comparacion cuantitativa.
+No se dispone en la información proporcionada de otros modelos especializados en anotación de scRNA-seq con los que establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio muy restringido: solo cubre la tarea de asignacion de nombre de tipo celular; no es un asistente generalista fiable fuera de ese contexto.
-- Sin vision: es texto unicamente.
-- Sin datos de benchmarks publicados: el rendimiento real en produccion no esta validado mas alla del eval_loss de validacion.
-- Conjunto de validacion pequeno (43 ejemplos): el eval_loss puede no reflejar bien el comportamiento en dominios biologicos distintos.
-- Riesgo de alucinacion: como todo modelo generativo, puede producir nombres de tipos celulares plausibles pero incorrectos; requiere revision experta.
-- Idiomas soportados no documentados; el modelo base es multilingue, pero el fine-tune se entreno presumiblemente en ingles tecnico.
-- Contexto limitado a 4096 tokens en despliegue (2048 en entrenamiento): clusters con muchas marcas o metadatos extensos pueden exceder la ventana.
-- Modo thinking desactivado: no se debe activar el razonamiento extendido, ya que el ajuste se realizo con thinking off.
-- Licencia Apache-2.0 permite uso comercial, pero conviene revisar el NOTICE y la licencia del modelo base Qwen3.5-4B.
-- La variante de ML (v9j) esta retirada; solo esta disponible la tarea de nombre (v9k).
+- Modelo de nicho: está entrenado exclusivamente para anotación de tipos celulares a nivel de clúster; su uso fuera de esa tarea no está validado.
+- No es un evaluador: la model card advierte explícitamente que debe usarse como asistente junto a comprobaciones basadas en reglas, no como scorer autónomo.
+- Cobertura limitada: con un 80,5 % de cobertura, aproximadamente uno de cada cinco casos queda sin etiqueta, lo que exige un flujo de revisión o escalado posterior.
+- Recall de abstención moderado (58,6 %): parte de los casos en los que debería abstenerse pueden acabar con una etiqueta, por lo que la supervisión humana sigue siendo necesaria.
+- Solo texto: no procesa imágenes ni datos en bruto de expresión; requiere que la evidencia se le presente ya agregada por clúster.
+- Idiomas no documentados: la model card no especifica idiomas soportados ni el comportamiento multilingüe.
+- Riesgo de alucinación: como todo modelo generativo, puede producir etiquetas plausibles pero incorrectas; la métrica "Invalid" de 0 no garantiza corrección semántica.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar también la licencia y el NOTICE del modelo base Qwen3.5-4B.
+- Sesgos: no se documentan sesgos conocidos en la información disponible; el rendimiento puede variar según el tejido, la plataforma de secuenciación y la nomenclatura de tipos celulares del dataset de entrenamiento.
+- Fecha de creación del repositorio (2026-11-09) y actualización (2026-12-04): verificar que la versión v10.1 sigue siendo la vigente antes de fijarla en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lieberlee/annotune-qwen3.5-4b-gguf
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
+- llama.cpp: https://github.com/ggml-org/llama.cpp

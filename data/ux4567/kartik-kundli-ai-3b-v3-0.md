@@ -2,104 +2,88 @@
 
 ## Resumen
 
-Kartik-Kundli-AI-3B-v3.0 es un ajuste fino de dominio del modelo Qwen2.5-3B-Instruct, desarrollado por el usuario UX4567, orientado a astrologia vedica, analisis de cartas natales (kundli) y orientacion conversacional. El modelo conserva la arquitectura transformer decoder-only de Qwen2, con 3.085.938.688 parametros totales (aproximadamente 3,09 mil millones), y ha sido especializado mediante QLoRA en 4 bits sobre 5.000 pares de instruccion-contexto-respuesta de elaboracion propia.
+Kartik-Kundli-AI-3B-v3.0 es un ajuste fino (fine-tuning) de dominio especifico sobre Qwen2.5-3B-Instruct, desarrollado por el usuario UX4567 y orientado a astrologia vedica (jyotish), analisis de cartas natales (kundli) y orientacion astrologica conversacional. El modelo parte de la arquitectura transformer densa de Qwen2.5-3B y se entrena mediante QLoRA con el framework Unsloth, lo que permite un ajuste eficiente en VRAM manteniendo el tokenizador y la ventana de contexto del modelo base.
 
-El problema que aborda es muy concreto: conseguir que un modelo pequeno mantenga conversaciones multi-turno coherentes en hindi, ingles y Hinglish sobre terminologia astrologica vedica (planetas, casas, dashas, yogas), algo que un modelo generalista de 3B parametros no cubre con la terminologia y el tono adecuados. El repo pesa 6,2 GB y la licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+El modelo resuelve un nicho concreto: conversaciones multi-turno en hindi, ingles e hinglish sobre interpretacion de cartas astrales, con un tono culturalmente adaptado al publico del sur de Asia. Con 3.085.938.688 parametros y licencia Apache 2.0, es un candidato realista para despliegues ligeros en GPU de consumo, aunque su alcance queda limitado a la tarea astrologica y a los idiomas entrenados.
 
-Su relevancia es limitada pero clara dentro del nicho: es un ejemplo de fine-tuning de bajo coste con Unsloth sobre una base pequena, reproducible en una unica GPU de consumo. Cabe senalar que el modelo tiene un historial de adopcion practicamente nulo (0 descargas, 1 like en el momento de la consulta) y que no se han publicado evaluaciones objetivas, por lo que su calidad real no esta verificada de forma independiente.
+Es relevante ahora porque demuestra el patron habitual de la comunidad: adaptar un modelo base pequeno y bien instruido (Qwen2.5-3B-Instruct) a un dominio vertical mediante LoRA de bajo rango, publicando pesos en safetensors y GGUF. Su adopcion es todavia muy baja (357 descargas, 1 like), por lo que debe evaluarse con cautela antes de usarlo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) con ajuste fino QLoRA |
-| Parametros totales | 3.085.938.688 (3,09 B) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No especificada en la informacion proporcionada; el ejemplo de inferencia del autor usa `max_seq_length = 2048`. El modelo base Qwen2.5-3B-Instruct soporta 32.768 tokens |
-| Tipos de cuantizacion | Entrenado con QLoRA en 4 bits. Los pesos publicados estan en safetensors de precision completa (BF16/FP16, ~6,2 GB); no se publican versiones GGUF ni AWQ/GPTQ |
-| Idiomas soportados | Hindi (hi), ingles (en), con soporte conversacional Hinglish |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
-| Modelo base | unsloth/Qwen2.5-3B-Instruct |
-| Framework de ajuste | Unsloth (QLoRA, 4-bit) |
-| Tamano del repositorio | 6,2 GB |
-| Fecha de creacion (segun Hugging Face) | 2026-09-19 |
-| Ultima actualizacion (segun Hugging Face) | 2026-09-19 |
+| Arquitectura | Transformer denso decoder-only (Qwen2), ajuste fino con QLoRA |
+| Parametros totales | 3.085.938.688 (3B) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de inferencia usa max_seq_length = 2048 |
+| Tipos de cuantizacion | 4-bit (QLoRA durante entrenamiento); pesos en safetensors y GGUF publicados |
+| Idiomas soportados | hindi (hi), ingles (en); soporte conversacional hinglish segun el autor |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen2.5-3B-Instruct: un transformer decoder-only con atencion causal, normalizacion RMSNorm, activacion SwiGLU y sesgo de atencion QKV, sin componentes MoE ni mecanismos de atencion lineal. Sobre esa base se aplico un ajuste fino supervisado con QLoRA en 4 bits usando Unsloth, con los siguientes hiperparametros declarados por el autor: rango (r) = 8, LoRA alpha = 16, LoRA dropout = 0.0 (optimizado para los kernels rapidos de Unsloth) y modulos objetivo `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`, es decir, todas las proyecciones de atencion y del MLP. Se activo gradient checkpointing para reducir el consumo de VRAM durante el entrenamiento.
+El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-3B-Instruct, con atencion por causalidad estandar y sin componentes MoE ni SSM. Sobre esa base se aplica un ajuste fino supervisado con QLoRA en 4 bits usando Unsloth: rango r=8, alpha=16, dropout 0.0 y modulos objetivo q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. Se activa gradient checkpointing para reducir el consumo de VRAM durante el entrenamiento.
 
-El conjunto de datos consiste en mas de 5.000 pares de instruccion-contexto-respuesta curados especificamente para el dominio, con el usuario aportando datos de nacimiento (nombre, lugar, fecha) y una pregunta, y el modelo generando una respuesta astrologica. No se documentan el numero total de tokens de entrenamiento, la composicion exacta del dataset, la procedencia de los datos ni si se aplicaron fases posteriores de RLHF, DPO o preferencias. Tampoco se declara ninguna innovacion tecnica mas alla del propio ajuste QLoRA; no hay decodificacion especulativa, atencion lineal ni modulos adicionales. El prompt del ejemplo de inferencia esta redactado en Hinglish, lo que sugiere que el entrenamiento se hizo predominantemente en ese registro mixto.
+El dataset de ajuste consta, segun el autor, de mas de 5.000 pares instruccion-contexto-respuesta curados manualmente en hindi e ingles. No se documenta el numero de tokens de entrenamiento, la composicion exacta del corpus, ni si se aplicaron fases de RLHF o DPO posteriores al SFT. Tampoco se detallan innovaciones tecnicas propias mas alla del uso de los kernels rapidos de Unsloth para acelerar la inferencia.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en hindi, ingles y Hinglish sobre tematica astrologica.
-- Interpretacion de cartas natales vedicas a partir de datos de nacimiento aportados por el usuario (nombre, lugar, fecha y hora cuando se facilitan).
-- Explicacion de conceptos de astrologia vedica: planetas, casas, signos, dashas, yogas y periodos planetarios.
-- Orientacion y "guias" personalizadas sobre carrera, cambios laborales, relaciones y otras cuestiones planteadas con contexto natal.
-- Capacidad generica de instruccion y conversacion heredada del modelo base Qwen2.5-3B-Instruct (no evaluada especificamente en este ajuste).
-- Soporte de tool calling o function calling: no documentado en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el ajuste esta orientado a respuesta directa en un unico turno con contexto.
-- Capacidades multimodales (vision, audio): no disponibles; el modelo es exclusivamente de texto.
-- Modo "thinking" o razonamiento explicito: no disponible.
+- Generacion de texto conversacional multi-turno centrada en astrologia vedica y analisis de cartas natales.
+- Interpretacion de datos de nacimiento (nombre, lugar, fecha) y respuesta a preguntas sobre carrera, relaciones o timing astrologico.
+- Soporte de hindi, ingles e hinglish en el mismo hilo de conversacion.
+- Formato de prompt instruccional heredado de Qwen2.5-Instruct (rol de sistema, contexto y respuesta).
+- Capacidad de generacion de codigo, matematicas o razonamiento general: limitada y degradada respecto al modelo base por el ajuste de dominio.
+- Tool calling / function calling: no documentado en la model card; no disponible como capacidad garantizada.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional de astrologia vedica en hindi o Hinglish: el modelo puede mantener dialogos multi-turno donde el usuario aporta sus datos natales en el primer mensaje y va refinando preguntas sobre distintos ambitos de su carta, manteniendo la terminologia y el tono del dominio.
-- Generacion de informes natales basicos: a partir de una plantilla con datos de nacimiento, producir un texto interpretativo estructurado (por ejemplo, secciones por casa o por planeta) que luego un astrologo humano revisa y edita.
-- Contenido editorial para blogs o aplicaciones de astrologia: redaccion de descripciones de yogas, dashas o combinaciones planetarias en hindi e ingles, reduciendo el trabajo de redaccion manual repetitivo.
-- Chatbot de engagement en aplicaciones de consumo: por su tamano de 3B parametros puede servirse con coste bajo por consulta en un servicio con muchos usuarios recurrentes que preguntan sobre periodos favorables o cambios de trabajo.
-- Prototipado e investigacion sobre adaptacion de dominio: sirve como caso de estudio reproducible de fine-tuning QLoRA con Unsloth sobre Qwen2.5-3B, util para equipos que quieran replicar el pipeline en otros dominios verticales.
-- Traduccion y reformulacion hindi-ingles de terminologia astrologica: el soporte de Hinglish permite generar la misma interpretacion en registro hindi, ingles o mixto segun el publico objetivo.
-- Educacion y divulgacion: generar explicaciones introductorias de conceptos vedicos para lectores sin base previa, siempre que un experto valide el contenido antes de su publicacion.
+- Asistente astrologico conversacional: el modelo gestiona dialogos multi-turno en hinglish donde el usuario aporta datos de nacimiento y consulta sobre su carta, manteniendo el rol de astrologo vedico definido en el prompt de sistema.
+- Generacion de informes de kundli: a partir de un contexto estructurado (nombre, lugar, pregunta), produce lecturas breves y positivas aptas para publicar en webs o apps de astrologia.
+- Chatbot de nicho para comunidades del sur de Asia: su combinacion de hindi e ingles lo hace util para atencion en plataformas donde el publico alterna ambos idiomas.
+- Prototipado rapido de productos verticales: con 3B parametros y licencia Apache 2.0, sirve para validar una idea de producto astrologico antes de invertir en modelos mayores.
+- Educacion y divulgacion: explicar conceptos basicos de jyotish (signos, casas, dashas) en conversaciones guiadas con contexto acotado.
+- Despliegue en GPU de consumo: al caber en 4 bits en tarjetas de 8-12 GB, permite demos locales o en servidores modestos con llama.cpp u Ollama usando los GGUF publicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no reporta metricas de MMLU, HumanEval, GSM8K ni ninguna evaluacion especifica del dominio (por ejemplo, exactitud de calculo de cartas natales o fidelidad terminologica). Tampoco hay evaluaciones de terceros ni comparaciones con otros modelos astrologicos. Cualquier afirmacion sobre su calidad relativa seria especulativa.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en BF16/FP16: aproximadamente 6,2 GB solo para los pesos, mas el cache KV. En la practica se necesitan entre 8 y 10 GB de VRAM para una ventana de contexto moderada (2K-4K tokens).
-- VRAM para inferencia en 4 bits: aproximadamente 2-3 GB para los pesos, por lo que cabe holgadamente en GPUs de 6-8 GB.
-- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM. Una RTX 3060 de 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 o RTX 4090 ejecutan el modelo sin problema. En el entorno profesional, una A100 o H100 lo sirven con un uso de memoria minimo, aunque son sobredimensionadas para este tamano.
-- GPU de consumo: si, cabe en practicamente cualquier GPU de consumo moderna con 8 GB o mas, y en 4 bits incluso en GPUs de 6 GB.
-- CPU: es viable en CPU mediante llama.cpp u Ollama, pero requiere convertir previamente los pesos a formato GGUF, ya que el repositorio solo publica safetensors. El autor no ofrece esas conversiones.
-- Opciones de despliegue: Transformers (con `load_in_4bit`), Unsloth para inferencia rapida, vLLM o TGI para servir en produccion, y llama.cpp/Ollama tras conversion a GGUF. No se han publicado plantillas de chat especificas para Ollama ni Modelfiles.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de tokens por segundo ni de latencia en ningun hardware.
-- Nota de despliegue: el ejemplo del autor esta pensado para GPU CUDA (`inputs.to("cuda")`), por lo que en entornos sin CUDA habria que adaptar el codigo o tirar de llama.cpp.
+- VRAM estimada: en 4 bits, aproximadamente 2-3 GB para los pesos, con 4-6 GB adicionales para KV cache y contexto segun la longitud de secuencia; en fp16, unos 6-7 GB solo para pesos.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para mayor throughput.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas usando cuantizacion de 4 bits.
+- Opciones de despliegue: Unsloth (via FastLanguageModel), llama.cpp, Ollama y servidores compatibles con endpoints (el repo incluye la etiqueta endpoints_compatible); vLLM y TGI no estan documentados para esta variante.
+- Latencia y throughput: no disponibles; el autor solo indica que el modelo esta optimizado para inferencia rapida con kernels de Unsloth.
 
 ## Comparativa con modelos similares
 
-No se conocen modelos publicos comparables especializados en astrologia vedica sobre una base de 3B parametros, por lo que la comparacion se hace contra alternativas generalistas del mismo rango de tamano que podrian servir como base para un ajuste equivalente.
-
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Especializacion |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kartik-Kundli-AI-3B-v3.0 | 3,09 B | No especificado en la ficha (ejemplo con 2.048); base con 32.768 | hi, en | Apache 2.0 | Astrologia vedica (fine-tune QLoRA) |
-| Qwen2.5-3B-Instruct (base) | 3,09 B | 32.768 tokens | Multilingue (incluye hi y en) | Apache 2.0 | Generalista con instrucciones |
-| Llama-3.2-3B-Instruct | 3,21 B | 128.000 tokens | Multilingue (8 idiomas oficiales; hindi no figura entre los principales) | Licencia comunitaria Llama 3.2 | Generalista con instrucciones |
-| Gemma-2-2B-it | 2,6 B | 8.192 tokens | Multilingue | Terminos de uso de Gemma | Generalista con instrucciones |
+| Kartik-Kundli-AI-3B-v3.0 | 3B | no disponible (ejemplo a 2048) | Astrologia vedica, hi/en | Apache 2.0 | Hugging Face |
+| Qwen2.5-3B-Instruct (base) | 3B | 32.768 tokens (segun Qwen) | Instrucciones generales multilingues | Apache 2.0 | Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens (segun Qwen) | Instrucciones generales, mas ligero | Apache 2.0 | Hugging Face |
+| Llama 3.2 3B Instruct | 3B | 128.000 tokens (segun Meta) | Instrucciones generales multilingues | Llama 3.2 Community License | Hugging Face |
 
-La ventaja diferencial del modelo de UX4567 es exclusivamente la especializacion de dominio y el soporte de Hinglish; en contexto, licencia y madurez del ecosistema de despliegue queda por detras de las alternativas generalistas. No hay datos de rendimiento que permitan afirmar que la especializacion compensa esa diferencia.
+El modelo de Kartik se diferencia del resto por su especializacion vertical; en capacidades generales, el Qwen2.5-3B-Instruct original conserva mejor el rendimiento fuera del dominio astrologico y una ventana de contexto documentada mucho mayor.
 
 ## Limitaciones y advertencias
 
-- Dominio no cientifico: la astrologia vedica no tiene respaldo cientifico. El modelo produce contenido que puede interpretarse como prediccion o consejo personal; cualquier despliegue deberia incluir avisos claros de que el contenido es de entretenimiento o cultural y no asesoramiento profesional.
-- Riesgo de alucinacion elevado: en un modelo de 3B parametros ajustado sobre solo 5.000 ejemplos, es esperable que invente combinaciones planetarias, fechas de dashas o interpretaciones inexistentes. No se ha medido la tasa de alucinacion.
-- Sin verificacion independiente: 0 descargas y 1 like en Hugging Face en el momento de la consulta; no hay evaluaciones de terceros, ni benchmarks, ni informes de usuarios.
-- Idiomas limitados: solo hindi e ingles (con Hinglish). No hay evidencia de un rendimiento aceptable en castellano ni en otros idiomas.
-- Contexto de entrenamiento corto: el ejemplo del autor fija 2.048 tokens, muy por debajo de los 32.768 que soporta la base. El comportamiento mas alla de esa longitud no esta documentado y podria degradarse.
-- Dataset no auditado: no se especifica la procedencia de los 5.000 pares, ni si contienen sesgos de casta, genero, religion o region. La astrologia vedica puede incorporar sesgos culturales y deterministas que conviene revisar.
-- Riesgo de consejo sensible: el prompt del autor pide "margdarshan" (orientacion) sobre carrera y cambios laborales. Usado sin supervision, el modelo podria dar recomendaciones sobre decisiones vitales o economicas carentes de base.
-- Licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion sin restricciones adicionales, pero el despliegue sigue sujeto a la licencia del modelo base Qwen2.5-3B-Instruct (tambien Apache 2.0), por lo que conviene conservar los avisos de atribucion.
-- Coste de integracion: no hay versiones GGUF, AWQ ni GPTQ publicadas, ni plantilla de chat documentada mas alla del prompt de ejemplo, lo que anade trabajo de conversion y validacion antes de un despliegue en produccion.
-- Fecha de publicacion inusual: los metadatos de Hugging Face indican creacion en septiembre de 2026, posterior a la fecha de la consulta; conviene verificar la vigencia del repositorio antes de depender de el.
+- Riesgo alto de alucinacion en contenido astrologico: el modelo puede inventar interpretaciones o datos de carta sin base real; no debe presentarse como asesoramiento profesional.
+- Sesgos derivados del dataset curado por el autor: 5.000 pares no documentados pueden introducir sesgos culturales, de genero o de tono no evaluados.
+- Degradacion de capacidades generales: el ajuste de dominio puede reducir el rendimiento en codigo, matematicas o razonamiento fuera de la astrologia respecto al modelo base.
+- Cobertura linguistica limitada a hindi e ingles; el castellano no esta soportado de forma fiable.
+- Ventana de contexto no documentada; el ejemplo de inferencia fija 2048 tokens, muy por debajo de los 32.768 del Qwen2.5 base.
+- Adopcion y validacion minimas: 357 descargas y 1 like, sin evaluaciones independientes publicadas.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene auditar los pesos y el dataset antes de integrarlo en produccion.
+- No se documentan capacidades de tool calling ni de agentes, por lo que no debe asumirse su funcionamiento en pipelines automatizados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/UX4567/Kartik-Kundli-AI-3B-v3.0
 - Perfil del autor: https://huggingface.co/UX4567
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-3B-Instruct
-- Familia Qwen2.5 (documentacion y modelos): https://huggingface.co/Qwen
-- Unsloth (framework de ajuste utilizado): https://github.com/unslothai/unsloth
-- Los resultados de la busqueda web no aportaron enlaces relevantes al modelo: solo devolvieron paginas genericas del buscador, sin papers, blogs ni repos asociados.
+- Framework de ajuste: https://github.com/unslothai/unsloth

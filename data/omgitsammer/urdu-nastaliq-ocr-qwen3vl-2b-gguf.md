@@ -2,105 +2,114 @@
 
 ## Resumen
 
-El modelo `urdu-nastaliq-ocr-qwen3vl-2b-GGUF` es un ajuste fino mediante LoRA del modelo multimodal Qwen3-VL-2B-Instruct, especializado en el reconocimiento óptico de caracteres (OCR) de texto en urdu escrito en la variante caligráfica Nastaliq. Lo desarrolla el usuario de Hugging Face OmgItsAmmer y se distribuye en formato GGUF para su ejecución con llama.cpp, lo que permite inferencia completamente local sobre CPU, sin conexión a internet ni claves de API. El repositorio incluye tanto los pesos cuantizados del modelo de lenguaje como el proyector visual (mmproj) necesario para procesar imágenes.
+Urdu Nastaliq OCR es un modelo especializado en reconocimiento óptico de caracteres (OCR) para texto urdu escrito en caligrafía nastaliq, desarrollado por el usuario independiente OmgItsAmmer. Se trata de un ajuste fino mediante LoRA del modelo multimodal Qwen3-VL-2B-Instruct, distribuido en formato GGUF para su ejecución con llama.cpp en CPU, sin necesidad de GPU ni conexión a internet. El modelo está diseñado para una única tarea: recibir una imagen (foto, escaneo o manuscrito) de texto urdu y devolver el texto transcrito en escritura urdu.
 
-El problema que aborda es concreto: el urdu lo leen unos 230 millones de personas y se escribe mayoritariamente en Nastaliq, una grafía en la que las letras se enlazan y las palabras descienden en diagonal hacia la izquierda. Esa geometría rompe las herramientas de OCR convencionales, como Tesseract, y también hace fallar al modelo base Qwen3-VL-2B, que tiende a entrar en bucles de generación hasta agotar el límite de tokens. El ajuste busca un modelo pequeño, barato y local que realice una única tarea con precisión suficiente para documentos privados.
+La relevancia del modelo radica en la dificultad intrínseca del nastaliq, un estilo caligráfico en el que las letras se unen y las palabras descienden hacia la izquierda, lo que rompe la mayoría de herramientas OCR convencionales. El autor documenta que Tesseract, el modelo base Qwen3-VL-2B sin ajuste y el modelo Qaari 0.1 fallan en distintos escenarios (manuscritos, fotos de páginas tipográficas, bucles de generación). Este ajuste busca resolver esos fallos con un modelo pequeño (~1.720 millones de parámetros) y desplegable localmente, preservando la privacidad de documentos.
 
-La relevancia actual reside en que demuestra que un modelo de 2B de parámetros, ajustado con LoRA sobre datos sintéticos y reales cuidadosamente preparados, puede superar a alternativas específicas de OCR en urdu y ejecutarse en hardware de consumo. El repositorio ocupa 4,0 GB e incluye cuantizaciones Q8_0 (1,83 GB) y Q4_K_M (1,11 GB) junto con el proyector visual en f16 (0,82 GB) y el adaptador LoRA (0,20 GB).
+El modelo se entrenó en tres rondas incrementales (v1, v2, v3) sobre un total de aproximadamente 130.000 ejemplos, combinando líneas sintéticas, páginas de noticias, manuscritos de tableta re-renderizados como fotos de cuaderno y una segunda tipografía (Noto Nastaliq Urdu). La versión actual (v3) alcanzó una pérdida de evaluación final de 0,127.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-language) Qwen3-VL-2B-Instruct con adaptador LoRA r=32 / alpha=64 sobre todas las capas lineales (lenguaje y vision) |
-| Parametros totales | 1.720.574.976 (modelo base, segun safetensors) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens configurados en el ejemplo de llama-server; entrenamiento con longitud maxima de 2.560 tokens |
-| Tipos de cuantizacion | Q8_0 (1,83 GB) y Q4_K_M (1,11 GB); proyector visual en f16 (0,82 GB) |
-| Idiomas soportados | urdu (ur) |
+| Arquitectura | Transformer multimodal (Qwen3-VL-2B-Instruct) con adaptador LoRA r=32, alpha=64 sobre todas las capas lineales (modelo de lenguaje y visión) |
+| Parametros totales | 1.720.574.976 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens en la configuración de inferencia recomendada (`-c 8192`); entrenamiento con longitud máxima de 2.560 tokens |
+| Tipos de cuantizacion | Q8_0 (1,83 GB) y Q4_K_M (1,11 GB); proyector de visión en f16 (0,82 GB) |
+| Idiomas soportados | Urdu (ur) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) y safetensors (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-VL-2B-Instruct, un transformer multimodal que procesa imágenes en parches de 32 píxeles y las combina con el modelo de lenguaje para generar texto. Sobre esa base se aplicó un ajuste LoRA con rango 32 y alpha 64 en todas las capas lineales, tanto del codificador visual como del modelo de lenguaje, en precisión bf16, con batches empaquetados por presupuesto de tokens y longitud máxima de 2.560 tokens. El entrenamiento se realizó en tres rondas sucesivas sobre una única RTX 3090: la v1 (82.670 ejemplos, 5,4 h, 18,0 GB de VRAM máxima) con líneas sintéticas de Nastaliq en una tipografía, páginas de noticias y escritura manual de tableta; la v2 (22.366 ejemplos, 2,6 h, 17,8 GB) re-renderizó los mismos datos como fotografías, con escritura sobre papel rayado y páginas multilínea; y la v3 (25.569 ejemplos, 1,9 h, 11,4 GB) añadió una segunda tipografía, Noto Nastaliq Urdu (OFL), en forma de líneas y páginas. La pérdida de evaluación final de la v3 fue de 0,127 frente a 0,146 de la v2.
+El modelo parte de Qwen3-VL-2B-Instruct, un transformer multimodal que procesa imágenes en parches de 32 píxeles y las proyecta al espacio del modelo de lenguaje. Sobre esta base se aplicó un ajuste fino con LoRA (r=32, alpha=64) en todas las capas lineales, tanto del modelo de lenguaje como del codificador visual, en precisión bf16, con batches empaquetados por presupuesto de tokens y longitud máxima de 2.560 tokens. El entrenamiento se realizó con transformers 5.24, PEFT 0.22 y torch 2.14 sobre una única RTX 3090.
 
-Dos hallazgos técnicos guiaron el proceso. El primero es el tamaño de letra: como Qwen-VL lee imágenes en parches de 32 píxeles, las letras de Nastaliq en imágenes pequeñas resultan ilegibles; ampliar la imagen hasta que las letras midan unos 48 píxeles de alto redujo el CER de una página tipográfica de 13 líneas del 163 % (con bucle repetitivo) a aproximadamente el 12 %, y en una foto de escritura manual de cuaderno del 54 % al 8 %, sin entrenamiento adicional. El segundo es que aproximadamente un tercio de las líneas sintéticas de origen estaban erosionadas, con fragmentos de letras ausentes pero etiquetas completas, lo que enseñaba al modelo a adivinar palabras; las páginas de la v2 y la v3 solo conservan líneas con tinta sólida. Los datos de entrenamiento proceden de fuentes con licencia abierta (PuristanLabs1/urdu-ocr-1M, oddadmix Qaari 0.1, OUHD-L con CC BY 4.0 y Noto Nastaliq Urdu con SIL OFL 1.1), y el conjunto de evaluación de un libro de 1908 nunca se usó para entrenar.
+El entrenamiento se estructuró en tres rondas incrementales: v1 (82.670 ejemplos, 5,4 h, 18,0 GB de VRAM pico) con líneas sintéticas nastaliq de una tipografía, páginas de noticias y manuscritos de tableta; v2 (22.366 ejemplos, 2,6 h, 17,8 GB) re-renderizando los mismos datos como fotos (manuscrito sobre papel rayado, líneas apiladas en páginas multilínea); y v3 (25.569 ejemplos, 1,9 h, 11,4 GB) añadiendo una segunda tipografía (Noto Nastaliq Urdu, licencia OFL). Las fuentes de datos son abiertas: PuristanLabs1/urdu-ocr-1M (MIT), oddadmix Qaari 0.1 news (MIT) y OUHD-L (CC BY 4.0, 311 escritores, división por escritor). Un hallazgo técnico destacable es el preprocesado de ampliación de imagen: al medir la altura de las letras a partir de las manchas de tinta conectadas (eliminando las líneas del papel) y ampliar la imagen hasta que las letras alcancen unos 48 píxeles, el CER de una página tipográfica de 13 líneas pasó del 163 % (bucle repetitivo) a aproximadamente el 12 %, y el de una foto de manuscrito en cuaderno del 54 % al 8 %, sin reentrenamiento. También se documenta que cerca de un tercio de las líneas sintéticas originales estaban erosionadas (con letras incompletas pero etiquetas completas), lo que enseñaba al modelo a adivinar palabras; las rondas v2 y v3 conservaron solo líneas con tinta sólida.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres en urdu Nastaliq sobre imágenes de texto impreso, líneas sueltas, páginas completas y escritura manual.
-- Procesamiento de imágenes en formato image-text-to-text mediante el proyector visual incluido (mmproj-f16).
-- Generación de texto en escritura urdu respetando palabras y puntuación originales.
-- Ejecución completamente local en CPU con llama.cpp, sin conexión ni servicios externos.
-- Limpieza de salida integrada: colapsa palabras repetidas cuatro o más veces seguidas y caracteres repetidos treinta o más veces, sin alterar textos de referencia normales (0 de 651 textos modificados).
-- Compatibilidad con endpoints compatibles con la API de OpenAI (`/v1/chat/completions`) a través de llama-server.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, agentes, audio ni visión general más allá del OCR.
+- Reconocimiento de texto urdu en escritura nastaliq a partir de imágenes: líneas impresas, páginas completas y manuscritos.
+- Transcripción de manuscritos sobre papel rayado y de líneas apiladas en páginas multilínea.
+- Procesamiento de texto tipográfico en al menos dos tipografías (la sintética original y Noto Nastaliq Urdu).
+- Ejecución completamente local en CPU con llama.cpp, sin conexión a internet ni clave de API.
+- Interfaz conversacional mediante `/v1/chat/completions` con prompt de sistema para transcripción literal.
+- Limpieza de salida integrada: colapso de palabras repetidas (4 o más veces seguidas) y caracteres repetidos (30 o más veces), sin alterar texto normal (0 de 651 textos de referencia modificados).
+- Capacidad multimodal heredada del modelo base Qwen3-VL-2B (visión y texto), aunque el ajuste está orientado exclusivamente a OCR urdu.
+- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento explícito en la información disponible.
 
 ## Casos de uso
 
-- Digitalización de documentos privados en urdu: el modelo se ejecuta íntegramente en local sobre CPU, de modo que contratos, cartas o expedientes personales nunca salen del dispositivo, algo crítico para datos sensibles.
-- Procesamiento por lotes de archivos escaneados: con llama-server y el prompt fijo de OCR a temperatura 0, se puede automatizar la extracción de texto de colecciones de páginas tipográficas, aceptando latencias de unos 31 s por página de 1 a 5 líneas impresas en CPU.
-- Reconocimiento de escritura manual en cuadernos: la v2 se entrenó específicamente con fotos de escritura sobre papel rayado, lo que permite transcribir apuntes y libretas de estudiantes o investigadores con una tasa de error medida del 8 % en una muestra de prueba.
-- Preservación de patrimonio impreso antiguo: el conjunto de evaluación de un libro de 1908 (nunca usado en entrenamiento) permite validar la robustez frente a tipografías envejecidas y ampliar la digitalización de fondos históricos en urdu.
-- Aplicaciones móviles o de escritorio sin conectividad: al caber la cuantización Q4_K_M en 1,11 GB y requerir 5,6 GB de RAM en pico, es viable integrarlo en entornos con recursos limitados o sin red.
-- Investigación en OCR de lenguas de bajos recursos: el repositorio incluye configuraciones, el adaptador LoRA y una aplicación web de comparación (`make demo`), lo que facilita reproducir el ajuste y comparar con Tesseract o Qaari 0.1.
-- Verificación y control de calidad de digitalizaciones: la limpieza de repeticiones y la salida restringida a texto urdu simplifican la integración en pipelines de revisión posteriores.
+- Digitalización de archivos y bibliotecas: procesar escaneos de libros y documentos urdu antiguos o modernos en nastaliq para generar texto buscable, aprovechando la ejecución local en CPU que permite procesar lotes sin coste de API.
+- Digitalización de prensa histórica: transcribir páginas de noticias urdu (el modelo se entrenó con páginas del dataset Qaari 0.1 news) para construir hemerotecas digitales consultables.
+- Procesamiento de manuscritos personales: transcribir fotos de cuadernos y notas manuscritas en papel rayado, un escenario específicamente cubierto en la ronda v2 con datos de 311 escritores.
+- Preservación de documentos privados: al ejecutarse íntegramente en local sin conexión, es adecuado para digitalizar documentos confidenciales (legales, médicos, administrativos) sin enviarlos a servicios en la nube.
+- Evaluación de calidad de impresión y OCR: usar el modelo como referencia para comparar la legibilidad de distintas tipografías o calidades de escaneo, dado que el autor publica comparativas frente a Tesseract y Qaari 0.1.
+- Integración en pipelines de digitalización con llama.cpp: desplegar el servidor `llama-server` con el GGUF Q4_K_M (1,11 GB) en máquinas sin GPU para procesar imágenes por lotes vía API compatible con OpenAI.
+- Aplicaciones educativas o de accesibilidad: convertir material impreso en urdu a texto digital para lectores de pantalla o para búsqueda, con latencia de unos 3,5 s por línea manuscrita en CPU.
 
 ## Benchmarks y rendimiento
 
-La model card no presenta una tabla formal de benchmarks estandarizados (MMLU, HumanEval, GSM8K), pero sí incluye mediciones de tasa de error de caracteres (CER) sobre muestras propias y latencias medidas en CPU:
+La model card no presenta una tabla formal de benchmarks estándar (MMLU, HumanEval, GSM8K), pero sí datos de evaluación propios y mediciones de rendimiento en CPU:
 
-| Medicion | Resultado |
+| Metrica | Valor |
 |---|---|
-| CER en pagina tipografica de 13 lineas (imagen ampliada a ~48 px de altura de letra) | ~12 % (frente a 163 % con bucle repetitivo en imagen pequena) |
-| CER en foto de escritura manual de cuaderno | 8 % (frente a 54 % en imagen pequena) |
-| Perdida de evaluacion final v3 | 0,127 (v2: 0,146) |
-| RAM en pico (Q8_0 y Q4_K_M) | 5,6 GB |
-| Latencia, una linea manuscrita (CPU, 8 hilos) | ~3,5 s (Q8_0) / ~2,7 s (Q4_K_M) |
-| Latencia, 1-5 lineas impresas (CPU, 8 hilos) | ~31 s (Q8_0) / ~24 s (Q4_K_M) |
+| Perdida de evaluacion final (v3) | 0,127 (v2: 0,146) |
+| CER en pagina tipografica de 13 lineas (tras ampliacion a ~48 px) | ~12 % (frente a 163 % con bucle repetitivo sin ampliacion) |
+| CER en foto de manuscrito de cuaderno (tras ampliacion) | 8 % (frente a 54 % sin ampliacion) |
+| Textos de referencia alterados por la limpieza de salida | 0 de 651 |
 
-El autor afirma que el modelo supera a Tesseract 5 con el modelo `urd`, al Qwen3-VL-2B base (que entra en bucles) y al modelo Qaari 0.1 en sus pruebas, aunque no se detallan en la información disponible los valores completos de esas comparaciones.
+Rendimiento medido solo en CPU (Intel i7-13700KF, 8 hilos, sin GPU, una petición a la vez):
+
+| Escenario | Q8_0 (1,8 GB) | Q4_K_M (1,1 GB) |
+|---|---|---|
+| RAM pico | 5,6 GB | 5,6 GB |
+| Una linea manuscrita | ~3,5 s | ~2,7 s |
+| 1-5 lineas impresas | ~31 s | ~24 s |
+| Pagina tipografica de 13 lineas | no disponible (tabla truncada) | no disponible (tabla truncada) |
+
+No se han publicado resultados de benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; la inferencia documentada se realizó solo en CPU. En GPU, el modelo completo en Q8_0 más el proyector f16 ocupa aproximadamente 2,65 GB de memoria.
-- RAM en pico: 5,6 GB tanto para Q8_0 como para Q4_K_M.
-- CPU de referencia: Intel i7-13700KF con 8 hilos, una petición a la vez.
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU con al menos 4 GB de VRAM podría alojarlo, aunque no hay datos de rendimiento en GPU publicados.
-- Cabe en GPU de consumo: sí, por tamaño (Q4_K_M de 1,11 GB más mmproj de 0,82 GB), aunque las cifras publicadas son de CPU.
-- Opciones de despliegue: llama.cpp mediante `llama-server` con `--mmproj` y `-ngl 0`; el repositorio incluye una aplicación web de comparación (`make demo`). No se documentan otras opciones como vLLM, Ollama o TGI.
-- Latencia y throughput: ~3,5 s por línea manuscrita y ~31 s por página de 1 a 5 líneas impresas en Q8_0 sobre la CPU indicada; el throughput en GPU no está disponible.
+- VRAM estimada para inferencia: no requiere GPU; el modelo está pensado para CPU. En GPU, el GGUF Q8_0 (1,83 GB) más el proyector de visión f16 (0,82 GB) caben holgadamente en cualquier GPU consumer con 4 GB o más.
+- RAM pico medida: 5,6 GB tanto para Q8_0 como para Q4_K_M en CPU.
+- GPU recomendadas: cualquiera con al menos 4 GB de VRAM si se desea acelerar con `-ngl`; el autor entrenó en una RTX 3090, pero la inferencia documentada es en CPU.
+- Cabe en GPU consumer: sí, en RTX 3060, RTX 4060, RTX 4090 y similares, aunque el diseño prioriza CPU.
+- Opciones de despliegue: llama.cpp mediante `llama-server` con `--mmproj` y `--jinja`; el repositorio incluye una aplicación web de comparación (`make demo`).
+- Latencia y throughput: ~2,7-3,5 s por línea manuscrita y ~24-31 s para 1-5 líneas impresas en CPU (i7-13700KF, 8 hilos); no se documenta throughput con GPU.
+- Recomendación de preprocesado: ampliar imágenes pequeñas hasta que las letras midan ~48 px de alto (`uocr.pages.prepare_for_reading` en el repositorio de código).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| urdu-nastaliq-ocr-qwen3vl-2b (este) | 1,72 B | 8.192 tokens configurados | OCR urdu Nastaliq, GGUF para CPU | Apache 2.0 | Hugging Face |
-| Qwen3-VL-2B-Instruct (base) | 1,72 B | no disponible en la informacion | Vision-lenguaje general | Apache 2.0 | Hugging Face |
-| Qaari 0.1 Urdu OCR VL 2B Instruct | ~2 B | no disponible en la informacion | OCR urdu | no disponible en la informacion | Hugging Face |
-| Tesseract 5 con modelo `urd` | no aplica (motor clasico) | no aplica | OCR urdu | Apache 2.0 | Open source |
+| Urdu Nastaliq OCR (este modelo) | ~1.720 M | 8.192 tokens (inferencia) | OCR urdu nastaliq, GGUF para CPU | Apache 2.0 | Hugging Face (GGUF + LoRA) |
+| Qwen3-VL-2B-Instruct (base) | ~1.720 M | no disponible en la informacion | Multimodal general | Apache 2.0 | Hugging Face |
+| Qaari 0.1 Urdu OCR VL 2B Instruct | ~2.000 M (según nombre) | no disponible en la informacion | OCR urdu | no disponible en la informacion | Hugging Face (oddadmix) |
+| Tesseract 5 con `urd` | no aplica (motor OCR clásico) | no aplica | OCR urdu clásico | Apache 2.0 | open source |
 
-Según las pruebas del autor, este modelo supera a Tesseract 5, al Qwen3-VL-2B base (que no se detiene y supera el 100 % de error en páginas) y a Qaari 0.1 (que falla en fotos distintas de sus fuentes de entrenamiento y sobreescribe en páginas tipográficas). No se dispone de cifras completas de esos modelos en la información proporcionada.
+Según la model card, el modelo supera a los tres en sus pruebas: Tesseract falla en manuscritos y líneas impresas; el Qwen3-VL-2B base entra en bucles hasta el límite de tokens (tasa de error superior al 100 % en páginas); y Qaari 0.1 falla en fotos distintas de sus fuentes de entrenamiento y sobreescribe en páginas tipográficas. No se dispone de cifras comparativas completas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especializado exclusivamente en urdu Nastaliq; no debe esperarse buen rendimiento en otros idiomas o alfabetos, ni en árabe o persa aunque compartan escritura.
-- Riesgo de alucinación y bucles: el modelo base ya mostraba tendencia a repetir hasta el límite de tokens; aunque el ajuste lo mitiga, se recomienda temperatura 0 y `repeat_penalty` 1.05, y la limpieza de repeticiones es un parche, no una garantía.
-- Dependencia del tamaño de letra: si las letras miden menos de unos 48 píxeles de alto, el CER se dispara; es necesario ampliar las imágenes antes de la inferencia.
-- El entrenamiento con líneas sintéticas erosionadas enseñó al modelo a adivinar palabras; aunque las páginas de v2 y v3 lo corrigen, persiste el riesgo en entradas de baja calidad.
-- Los datos de escritura manual provienen de una única fuente (OUHD-L, 311 escritores) y los tipográficos de dos fuentes; la generalización a otras caligrafías o imprentas no está validada.
-- El conjunto de evaluación de 1908 es pequeño y solo de evaluación; no hay benchmarks estandarizados publicados.
-- Licencia Apache 2.0 permite uso comercial, pero los datos de entrenamiento incluyen OUHD-L con CC BY 4.0, que exige atribución; conviene revisar las obligaciones de crédito indicadas por el autor.
-- El rendimiento medido es solo en CPU y con una petición simultánea; no hay datos de concurrencia ni de throughput en GPU.
+- Especializado exclusivamente en urdu nastaliq; no está pensado para otros idiomas ni para otras escrituras urdu (p. ej., naskh).
+- Riesgo de bucles repetitivos si la imagen es demasiado pequeña: es imprescindible el preprocesado de ampliación a ~48 px de altura de letra para evitar tasas de error superiores al 100 %.
+- El modelo puede "adivinar" palabras cuando las letras están incompletas o erosionadas; el autor documenta este sesgo derivado de datos sintéticos con letras rotas.
+- La limpieza de salida colapsa repeticiones, lo que podría enmascarar errores reales de repetición en el texto fuente (aunque el autor verifica que no altera texto normal en 651 referencias).
+- Los datos de entrenamiento incluyen conjuntos sintéticos y de noticias; el rendimiento en dominios muy distintos (documentos legales, caligrafía decorativa, texto muy antiguo) no está validado, salvo una muestra de evaluación de un libro de 1908 que nunca se usó en entrenamiento.
+- Las mediciones de CER proceden de transcripciones propias del autor en imágenes individuales, no de un benchmark público estandarizado.
+- Licencia Apache 2.0 permite uso comercial, pero deben respetarse las atribuciones de los datasets de origen (MIT, CC BY 4.0, SIL OFL 1.1).
+- No se documentan evaluaciones de sesgos sociales ni de robustez frente a imágenes degradadas más allá de los casos descritos.
+- La tabla de rendimiento en CPU está truncada en la información disponible para el caso de página tipográfica de 13 líneas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OmgItsAmmer/urdu-nastaliq-ocr-qwen3vl-2b-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct
 - Dataset PuristanLabs1/urdu-ocr-1M: https://huggingface.co/datasets/PuristanLabs1/urdu-ocr-1M
-- Dataset oddadmix Qaari 0.1 news: https://huggingface.co/datasets/oddadmix/qaari-0.1-ocr-urdu-news-dataset-small
-- Dataset OUHD-L handwriting (DOI 10.5281/zenodo.20642162): https://huggingface.co/datasets/saad2002/ouhd-l-online-urdu-nastaliq-handwriting
-- Tipografia Noto Nastaliq Urdu: https://fonts.google.com/noto/specimen/Noto+Nastaliq+Urdu
-- Muestra de evaluacion libro de 1908: https://huggingface.co/datasets/vettedlance/urdu-nastaliq-1908-eval-sample
+- Dataset Qaari 0.1 news: https://huggingface.co/datasets/oddadmix/qaari-0.1-ocr-urdu-news-dataset-small
+- Dataset OUHD-L (manuscrito urdu, DOI 10.5281/zenodo.20642162): https://huggingface.co/datasets/saad2002/ouhd-l-online-urdu-nastaliq-handwriting
+- Tipografía Noto Nastaliq Urdu: https://fonts.google.com/noto/specimen/Noto+Nastaliq+Urdu
+- Muestra de evaluación libro de 1908: https://huggingface.co/datasets/vettedlance/urdu-nastaliq-1908-eval-sample
 - Baseline Qaari 0.1: https://huggingface.co/oddadmix/Qaari-0.1-Urdu-OCR-VL-2B-Instruct

@@ -2,85 +2,102 @@
 
 ## Resumen
 
-`ukhy89/field-atlas-reader-qwen3.5-2b` es un modelo publicado en Hugging Face por el usuario ukhy89 bajo licencia Apache 2.0. Por el identificador se deduce que se trata de un ajuste fino (fine-tuning) o derivado del modelo Qwen3.5 de 2 mil millones de parametros, orientado presumiblemente a tareas de lectura de atlas de campo o documentacion tecnica de terreno, aunque el autor no proporciona ninguna descripcion funcional en la model card.
+Field Atlas Reader es un ajuste fino de Qwen3.5-2B publicado por el usuario ukhy89 en Hugging Face, orientado a una tarea muy concreta: responder preguntas a partir de un conjunto acotado de pasajes numerados (hasta 8) y citar cada afirmacion con referencias del tipo `[S2]`, o abstenerse explicitamente cuando las fuentes no contienen la respuesta. El modelo se distribuye como cuantizacion GGUF Q4_K_M de 1,28 GB y esta pensado para ejecutarse con llama.cpp en un telefono Android de 6 GB de RAM, dentro de la aplicacion Field Atlas.
 
-La informacion disponible es minima: la model card publicada se limita a la declaracion de licencia, sin README descriptivo, sin pipeline declarado, sin idiomas especificados y sin resultados de evaluacion. El repositorio registra cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado en la misma fecha (24 de noviembre de 2026), lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad.
+El modelo base es Qwen3.5-2B (2,27B parametros declarados, 1.881.825.088 parametros reales en safetensors), con licencia Apache-2.0. El ajuste se realizo mediante QLoRA (4-bit NF4, LoRA r=16, alpha=32) sobre las proyecciones del modelo de lenguaje, con el tower de vision congelado, seguido de una ronda de DPO. El objetivo no es aportar conocimiento nuevo, sino ensenar un formato de respuesta extractivo, con citas verificables y abstencion controlada.
 
-Por tanto, esta ficha se construye a partir de los metadatos del repositorio y de las caracteristicas conocidas de la familia Qwen3.5, marcando explicitamente como "no disponible" todo aquello que el autor no ha documentado. Cualquier uso en produccion deberia ir precedido de una evaluacion propia del checkpoint.
+Su relevancia actual radica en el nicho: lectura aumentada offline en dispositivos de gama baja, con requisitos estrictos de fidelidad (no inventar pasos de primeros auxilios, no citar mal, no rechazar cuando la respuesta esta presente). El autor reporta un 70,0% en un dev set de 60 preguntas frente al 36,7% del modelo base, aunque con un margen de ruido amplio declarado por el propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer decoder-only, heredada de Qwen3.5-2B; no confirmado por el autor) |
-| Parametros totales | 2 000 millones (aprox., segun el identificador del modelo; no confirmado en la model card) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se listan ficheros en la informacion proporcionada) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3.5-2B), ajuste con LoRA sobre proyecciones del LM |
+| Parametros totales | 1.881.825.088 (safetensors); el autor declara 2,27B para el base |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrenamiento con secuencia 2048) |
+| Tipos de cuantizacion | Q4_K_M (unico archivo publicado) |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (`model-q4_k_m.gguf`, 1.285.207.712 bytes); scripts de entrenamiento en el repo |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El nombre del repositorio indica una base Qwen3.5 de 2B parametros, lo que situaria al modelo en la familia de transformers decoder-only de Qwen con atencion causal estandar, pero el autor no confirma ni la arquitectura exacta ni si se han introducido modificaciones estructurales.
+El modelo parte de Qwen3.5-2B, un transformer decoder-only de la familia Qwen3.5, e incorpora un adaptador LoRA entrenado con QLoRA en 4-bit NF4, r=16, alpha=32, aplicado a las proyecciones del modelo de lenguaje con el tower de vision congelado. El entrenamiento usa perdida solo en la completacion, secuencia de 2048 tokens, 2 epocas y batch efectivo de 16. El dataset SFT consta de 2.528 ejemplos en el formato exacto de `reader_bench` (SYSTEM + INSTRUCTIONS + pasajes numerados + QUESTION), con 102 ejemplos reservados; la mezcla es 1.578 respondibles, 550 no respondibles y 400 parciales. Las fuentes son Wikipedia/Wikivoyage (CC BY-SA 4.0), abstracts de acceso abierto de Europe PMC (CC BY / CC0), EIPs de Ethereum (CC0) y las guias de emergencia de la propia app.
 
-Tampoco hay datos sobre el proceso de entrenamiento: no se especifica el numero de tokens de ajuste, la composicion del dataset, si se emplearon tecnicas de RLHF, DPO o SFT supervisado, ni si el fine-tuning fue completo o mediante adaptadores (LoRA/QLoRA). El nombre "field-atlas-reader" sugiere un ajuste orientado a lectura e interpretacion de documentacion de campo, pero es una inferencia a partir del identificador, no un dato documentado.
+Tras el SFT se aplico una ronda de DPO (beta 0,3, lr 5e-6, 1 epoca, 63 pasos) sobre 1.000 pares de preferencia minados de las respuestas defectuosas del modelo SFT: la opcion elegida es la respuesta extractiva verificada y la rechazada es la respuesta del modelo cuando respondia en lugar de abstenerse o solapaba mal con la respuesta de referencia. El autor declara que las 2.630 filas de entrenamiento fueron verificadas de forma independiente (validez de citas, frase exacta de abstencion, ausencia de numeros no presentes en los pasajes, respuestas literales, maximo 150 palabras) con 0 filas defectuosas. El dev set de 60 preguntas nunca se uso en entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: capacidad heredada de la base Qwen3.5-2B, no verificada en este checkpoint concreto.
-- Razonamiento y comprension lectora: el nombre del modelo apunta a tareas de lectura de documentacion tipo atlas, sin especificar el autor el alcance real.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el autor no declara idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Capacidad de codigo y matematicas: no disponible para este checkpoint.
+- Generacion de texto extractiva: responde copiando literalmente frases de los pasajes proporcionados, sin parafrasear ni anadir contenido externo.
+- Citacion por pasaje: cada afirmacion factual se marca con referencias `[S1]`...`[S8]`.
+- Abstencion controlada: si los pasajes no contienen la respuesta, emite la frase exacta "The saved sources don't say." y se detiene.
+- Question answering sobre contexto recuperado (RAG): disenado para el prompt SYSTEM + INSTRUCTIONS + pasajes numerados + QUESTION.
+- Modo conversacional basico segun los tags del repo, aunque el uso previsto es de un solo turno por consulta.
+- Capacidad multilingue: limitada al ingles segun el campo `language` de la model card.
+- Sin soporte documentado de tool calling, function calling ni razonamiento multi-paso con agentes.
+- Sin modo thinking documentado ni uso de etiquetas think en el prompt de referencia.
 
 ## Casos de uso
 
-- Lectura asistida de documentacion de campo: el modelo podria emplearse para resumir y extraer datos estructurados de atlas, fichas tecnicas o manuales de terreno, si su ajuste especifico esta orientado a ese dominio. Requiere validacion previa con muestras reales del corpus objetivo.
-- Extraccion de entidades en textos tecnicos: dado su tamano de 2B, es viable en entornos con recursos limitados para tareas de NER o extraccion de campos sobre documentos largos, siempre que se confirme la ventana de contexto.
-- Prototipado rapido en local: al tratarse de un modelo de 2B parametros, puede ejecutarse en GPU de consumo para pruebas de concepto de asistentes documentales antes de escalar a modelos mayores.
-- Clasificacion y etiquetado de documentos: uso como clasificador zero-shot o few-shot de fragmentos de atlas y manuales, con ajuste de prompt, en pipelines de ingestion documental.
-- Generacion de respuestas sobre un corpus cerrado (RAG): integrable como generador en un sistema de recuperacion aumentada para consultas sobre documentacion tecnica, con la cautela de que no hay datos de contexto maximo publicados.
-- Fine-tuning posterior sobre dominio especifico: al estar bajo Apache 2.0, sirve como punto de partida para ajustes adicionales en dominios de geografia, cartografia o ingenieria civil sin restricciones de uso comercial.
-- Despliegue en entornos con privacidad estricta: su tamano permite inferencia on-premise o en dispositivos con GPU modesta, util cuando los documentos no pueden salir de la organizacion.
+- Lectura offline en Android: integrado en la app Field Atlas con llama.cpp sobre un telefono de 6 GB de RAM, responde consultas del usuario usando solo los pasajes guardados, sin conexion a red.
+- Primeros auxilios y guias de emergencia: responde exclusivamente con frases literales de las guias incluidas como pasajes, evitando inventar pasos clinicos no documentados.
+- Asistente de documentacion tecnica curada: sobre un corpus de EIPs o manuales internos, cita la seccion exacta que respalda cada afirmacion, lo que facilita la auditoria.
+- Verificacion de respuestas en RAG: al abstenerse cuando la evidencia es insuficiente, sirve como capa de control para evitar respuestas no fundamentadas en pipelines de recuperacion.
+- Resumenes extractivos de abstracts cientificos: con abstracts de Europe PMC como pasajes, extrae frases literales sobre resultados y limita la respuesta a 150 palabras.
+- Evaluacion de calidad de recuperacion: la metrica de citas invalidas (0,0% reportado en dev) permite usar el modelo para detectar pasajes irrelevantes en un sistema de retrieval.
+- Prototipado rapido en local: al caber en 1,28 GB, permite probar flujos de QA con citas en portatiles modestos o en CI sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Datos reportados por el autor sobre el dev set de 60 preguntas (`reader_bench.py`), evaluado el 30 de noviembre de 2026 con llama-server sobre el GGUF Q4_K_M y re-verificado localmente:
+
+| Metrica | Field Atlas Reader | Qwen3.5-2B base |
+|---|---|---|
+| Dev score (60 preguntas) | 70,0% (42/60) | 36,7% |
+| Recall de hechos clave | 81,0% | no disponible |
+| Huecos admitidos correctamente | 83,3% | no disponible |
+| Falsos rechazos | 0,0% | no disponible |
+| Citas invalidas | 0,0% | no disponible |
+| Longitud mediana de respuesta | 148 palabras | no disponible |
+| Held-out (123 preguntas) | 97,6% | no disponible |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible. El propio autor advierte que el dev set de 60 preguntas tiene un ruido aproximado de mas o menos 12 puntos porcentuales y que el conjunto de test sellado consta de 68 preguntas distintas, por lo que la puntuacion de dev no garantiza la del test sellado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no confirmada por el autor. Como referencia orientativa para un modelo de 2B parametros, en FP16 se requeririan aproximadamente 4-5 GB de VRAM, y en cuantizacion de 4 bits alrededor de 1,5-2,5 GB, pero estos valores son estimaciones genericas y no datos del repositorio.
-- GPU recomendadas: no disponible. Para un modelo de este tamano, GPU de consumo como RTX 3060, RTX 4060 o superiores serian suficientes en cuantizacion, pero no hay confirmacion oficial.
-- Cabe en GPU de consumo: presumiblemente si, dado el tamano de 2B, aunque no esta verificado.
-- Opciones de despliegue: no disponible. No se especifica compatibilidad con vLLM, llama.cpp, Ollama o TGI, ni se listan formatos GGUF en la informacion proporcionada.
-- Latencia y throughput estimados: no disponible.
+- VRAM/RAM para inferencia: aproximadamente 1,3 GB para el archivo Q4_K_M; con overhead de llama.cpp se recomienda al menos 2 GB libres.
+- Dispositivos objetivo: telefonos Android con 6 GB de RAM, segun declara el autor.
+- GPU de escritorio: cabe holgadamente en cualquier GPU consumer con 4 GB o mas (GTX 1650, RTX 3050, RTX 4060, etc.); tambien en A100/H100 sin aprovechar su capacidad.
+- CPU: viable en inferencia solo-CPU con llama.cpp dado el tamano reducido.
+- Opciones de despliegue: llama.cpp (`llama-server -m model-q4_k_m.gguf --temp 0`); no se documentan otros runners (vLLM, TGI, Ollama) en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ukhy89/field-atlas-reader-qwen3.5-2b | ~2B (segun identificador) | no disponible | Apache 2.0 | Hugging Face, sin descargas registradas |
-| Qwen3.5-2B (base presumible) | ~2B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
-| Alternativas de 2B de la familia Qwen | ~2B | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Field Atlas Reader (este) | 1,88B (2,27B base) | no disponible (entreno 2048) | QA extractivo con citas y abstencion, GGUF para Android | Apache-2.0 | Hugging Face (GGUF) |
+| Qwen3.5-2B base | 2,27B | no disponible | Modelo generalista | Apache-2.0 | Hugging Face |
+| Otros ajustes de QA con citas de ~2B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento ni de especificaciones verificadas de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros y licencia.
+La unica comparacion con datos publicados es frente al modelo base, con 70,0% frente a 36,7% en el dev set del autor. No se dispone de comparaciones con otros modelos de QA extractivo de tamano similar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe el modelo, su entrenamiento ni sus capacidades, lo que impide evaluar su idoneidad sin pruebas propias.
-- Riesgo de alucinacion: no cuantificado por el autor; en modelos de 2B el riesgo es habitualmente mayor que en modelos de mayor escala, especialmente en dominios especializados.
-- Sesgos conocidos: no documentados. Al desconocerse el dataset de ajuste, no puede evaluarse la presencia de sesgos de dominio, geograficos o linguisticos.
-- Idiomas: no declarados; no puede asumirse soporte multilingue mas alla de lo que herede de la base.
-- Contexto: longitud maxima no publicada, lo que impide planificar su uso en documentos largos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion, pero el autor no aporta garantias ni condiciones adicionales; conviene verificar la licencia de la base Qwen3.5 si el derivado la hereda con clausulas adicionales.
-- Madurez: cero descargas y cero likes, creado y actualizado el mismo dia; no hay evidencia de validacion por la comunidad.
-- Para produccion: se recomienda evaluacion exhaustiva en el dominio objetivo, verificacion de la tokenizacion y del contexto real, y pruebas de robustez antes de cualquier despliegue.
+- Las preguntas de entrenamiento son generadas por plantilla a partir de fuentes enciclopedicas, mas rigidas que las preguntas humanas del dev set; el SFT ensena principalmente el formato (citar cada frase, no rechazar en falso, abstenerse de forma exacta) y no conocimiento nuevo del mundo.
+- El dev set tiene solo 60 preguntas (ruido aproximado de mas o menos 12 puntos porcentuales) y el test sellado son 68 preguntas distintas; la puntuacion de dev no garantiza la del test sellado.
+- Las respuestas de primeros auxilios son copias literales de las guias incluidas en los pasajes; el modelo no aporta criterio clinico propio y no debe usarse como sustituto de atencion medica.
+- Riesgo de alucinacion mitigado por diseno (respuesta extractiva y abstencion), pero no eliminado: el modelo puede fallar al seleccionar el pasaje correcto o citar de forma ambigua.
+- Idioma limitado al ingles; no se declara soporte de castellano ni de otros idiomas.
+- Uso comercial permitido por Apache-2.0, sin restricciones adicionales declaradas por el autor; conviene verificar la licencia del modelo base Qwen3.5-2B.
+- Solo se publica una cuantizacion (Q4_K_M); no hay versiones en safetensors del modelo ajustado ni otras precisiones.
+- No hay soporte documentado de tool calling ni de razonamiento multi-paso, por lo que no es adecuado como motor de agentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ukhy89/field-atlas-reader-qwen3.5-2b
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/ukhy89/field-atlas-reader-qwen3.5-2b
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Repositorio de la app Field Atlas: https://github.com/0x94t3z/field-atlas
+- Bounty de origen (poidh, creador 0x94t3z.eth): no disponible como enlace directo en la informacion proporcionada
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada

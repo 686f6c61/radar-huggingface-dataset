@@ -2,86 +2,86 @@
 
 ## Resumen
 
-ThoxLLM-327M-v2-GGUF es la distribucion en formato GGUF del modelo base ThoxLLM-327M-v2, un modelo de lenguaje de 327 millones de parametros entrenado desde cero por THOX.ai LLC (Thox-ai) como parte de su linea de investigacion de modelos pequenos. Este repositorio no contiene pesos nuevos: ofrece compilaciones k-quant del modelo original para su ejecucion en llama.cpp, Ollama y LM Studio, lo que lo convierte en la via practica para desplegar el modelo en entornos de borde y dispositivos locales.
+ThoxLLM-327M-v2-GGUF es la distribucion en formato GGUF de ThoxLLM-327M-v2, un modelo de lenguaje de 327 millones de parametros entrenado desde cero por Thox-ai (THOX.ai LLC). Se trata de un modelo base (no instruct) pensado para generacion de texto en dispositivos de borde ("edge") dentro del ecosistema propietario de la compania (ThoxOS, MeshStack). Esta publicacion concreta no aporta pesos nuevos: ofrece builds k-quant del modelo original para su uso con llama.cpp, Ollama y LM Studio.
 
-El modelo pertenece a la categoria de modelos base (no instruct), por lo que se usa con prompts de completacion de texto y no con plantillas de chat. Con 324.162.560 parametros reales y un repositorio de 1,8 GB que incluye cinco variantes de cuantizacion (F16, Q2_K, Q3_K_M, Q4_K_M y Q5_K_M), su interes principal es el despliegue local-first dentro del stack THOX, no la competicion en benchmarks de razonamiento o conocimiento factual.
+La relevancia de esta ficha es acotada: el modelo es pequeno (324.162.560 parametros reales segun safetensors), esta entrenado solo en ingles y no cuenta con resultados de evaluacion publicados (la propia model card indica que no hay resultado GATE49 disponible). Su interes practico radica en el tamano reducido de los ficheros (entre 0,24 GB y 0,61 GB) y en que cabe en cualquier dispositivo con 4 GB de RAM, lo que lo hace apto para pruebas de inferencia local en hardware muy limitado.
 
-La relevancia actual del modelo es acotada y muy especifica: sirve como pieza de infraestructura para aplicaciones de generacion de texto en dispositivo con requisitos minimos de memoria (la variante Q4_K_M ocupa unos 299 MB) y licencia Apache-2.0 sin restricciones de uso comercial. No se han publicado resultados de evaluacion (el autor indica que no existe resultado GATE49 para este modelo), y la model card advierte explicitamente de sus limitaciones de razonamiento y fiabilidad factual.
+No se dispone de informacion sobre arquitectura interna detallada, longitud de contexto, composicion del corpus de entrenamiento ni proceso de alineacion. La model card remite al repositorio principal del modelo base como "model card of record", pero los datos alli contenidos no forman parte de la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo transformer base entrenado desde cero; detalles de capas y atencion no publicados) |
+| Arquitectura | Transformer decoder-only (inferido de la pipeline text-generation; no se detalla en la model card) |
 | Parametros totales | 324.162.560 (327M nominales) |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q2_K, Q3_K_M, Q4_K_M, Q5_K_M (solo k-quants; no hay Q4_0 ni Q8_0) |
-| Idiomas soportados | en (ingles; el entrenamiento es mayoritariamente en ingles) |
+| Tipos de cuantizacion | F16, Q2_K, Q3_K_M, Q4_K_M, Q5_K_M (solo k-quants; Q4_0 y Q8_0 no disponibles porque el tamano intermedio no es divisible por 32) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp, Ollama, LM Studio); el modelo base original se distribuye en safetensors |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que el modelo fue entrenado desde cero por THOX.ai LLC como parte de su linea de investigacion de modelos pequenos, sin utilizar ningun modelo base externo. No se publican detalles sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni composicion exacta del corpus; el unico dato tecnico concreto sobre la arquitectura es que el tamano intermedio del modelo no es divisible por 32, lo que impide generar cuantizaciones legacy Q4_0 y Q8_0 y limita las builds disponibles a k-quants.
+La model card no describe la arquitectura interna mas alla de identificarlo como modelo de lenguaje de 327M entrenado "from scratch" (sin modelo base externo) dentro de la linea de investigacion de modelos pequenos de THOX. No se especifican numero de capas, dimensiones ocultas, mecanismo de atencion ni si emplea alguna innovacion como atencion lineal o decodificacion especulativa. El unico detalle tecnico relevante es que el tamano intermedio no es divisible por 32, lo que impide generar cuantizaciones legacy Q4_0 y Q8_0 y limita los builds a la familia k-quant.
 
-No se documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones. El modelo es explicitamente un base model, no un modelo alineado para asistencia publica, y el autor remite a la model card del repositorio principal (Thox-ai/ThoxLLM-327M-v2) como fuente de referencia definitiva. Tampoco se describen innovaciones tecnicas como decodificacion especulativa, atencion lineal o arquitecturas hibridas.
+Tampoco se publican datos sobre el corpus de entrenamiento (numero de tokens, composicion, proporciones de codigo o matematicas) ni sobre el proceso de alineacion. No hay mencion a RLHF, DPO ni SFT; de hecho, el modelo se distribuye explicitamente como base (no instruct) y la model card advierte que debe usarse con prompts de completado plano, no con formato de chat. No se ha publicado ningun resultado de evaluacion GATE49 para este modelo.
 
 ## Capacidades
 
-- Generacion de texto por completacion: al ser un modelo base, funciona con prompts de continuacion, no con formato conversacional.
-- Razonamiento y conocimiento factual limitados por su tamano (327M), segun advierte el propio autor.
-- Capacidades multilingues muy restringidas: el entrenamiento es mayoritariamente en ingles y la calidad en otros idiomas es inferior.
-- Sin soporte documentado de tool calling ni function calling.
-- Sin soporte documentado de agentes ni razonamiento multi-paso.
-- Sin capacidades de vision, audio ni modo thinking.
-- Ejecucion en dispositivo y en el borde mediante llama.cpp, Ollama y LM Studio.
-- Integracion dentro del stack THOX (ThoxOS, MeshStack) como componente de generacion local-first.
+- Generacion de texto por completado (modelo base, no instruct): no responde a instrucciones en formato conversacional sin adaptacion previa.
+- Razonamiento y conocimiento factual limitados por el tamano (327M), con fiabilidad baja en tareas que requieren varios pasos.
+- Capacidad multilingue practicamente inexistente: entrenado principalmente en ingles, con calidad inferior en otros idiomas segun la propia model card.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio.
+- Ejecutable en llama.cpp, Ollama y LM Studio mediante los builds GGUF publicados.
 
 ## Casos de uso
 
-- Generacion de texto en dispositivo de bajos recursos: la variante Q4_K_M ocupa unos 299 MB y Q2_K unos 254 MB, lo que permite ejecutar el modelo en moviles, Raspberry Pi o sistemas embebidos con RAM limitada usando llama.cpp.
-- Completado de texto y autocompletado local en editores o herramientas de escritorio: al ser un modelo base, encaja en tareas de continuacion de texto sin necesidad de plantilla de chat, con latencia muy baja por su tamano.
-- Prototipado rapido de pipelines de generacion de texto: sirve como modelo de prueba en fases de desarrollo de aplicaciones THOX antes de escalar a modelos mayores, gracias a su licencia Apache-2.0 y a la disponibilidad de builds en Ollama.
-- Componente de generacion dentro de arquitecturas mesh o local-first (MeshStack): su huella de memoria minima permite desplegarlo en nodos perifericos de una malla de dispositivos sin GPU dedicada.
-- Experimentacion academica con modelos entrenados desde cero: util para estudiar el comportamiento de modelos base de escala 300M y comparar el efecto de distintas cuantizaciones k-quant sobre la calidad de salida.
-- Filtrado o etiquetado de texto de bajo coste en local: para tareas simples de clasificacion por completacion o generacion de borradores en entornos sin conectividad, siempre con revision humana.
-- Pruebas de integracion en CI/CD de herramientas de inferencia local: validar flujos de llama.cpp, Ollama y LM Studio con un artefacto GGUF pequeno y de descarga rapida.
+- Pruebas de inferencia local en hardware minimo: con el build Q4_K_M (0,28 GB) se puede validar un pipeline de generacion en un equipo con 4 GB de RAM o en dispositivos de la familia THOX (ThoxAir, ThoxMini, ThoxClip, ThoxUltra), util para desarrollo y prototipado.
+- Completado de texto acotado dentro de ThoxOS: el modelo encaja como generador de continuaciones cortas en flujos internos del ecosistema THOX, siempre detras de los guardrails de la plataforma.
+- Baseline de investigacion en modelos pequenos: sirve como referencia "from scratch" de 327M para comparar tecnicas de entrenamiento o de cuantizacion en un rango de tamano poco cubierto por modelos abiertos.
+- Evaluacion de cuantizaciones k-quant: al publicar F16, Q2_K, Q3_K_M, Q4_K_M y Q5_K_M del mismo modelo, permite medir la degradacion de calidad por nivel de cuantizacion en un modelo diminuto.
+- Pruebas de integracion con Ollama y LM Studio: el repositorio incluye un Modelfile y el comando `ollama run hf.co/Thox-ai/ThoxLLM-327M-v2-GGUF:Q4_K_M`, lo que facilita incorporarlo a entornos de prueba locales.
+- Generacion de texto en dispositivos con memoria muy restringida: el build Q2_K (0,24 GB) permite experimentar con generacion en el limite de memoria, aunque la model card lo califica como "experimento de tamano, no build de calidad".
+- No es adecuado para atencion al cliente, generacion de codigo en produccion, agentes ni tareas de alto riesgo: la model card excluye explicitamente el uso medico, legal, financiero o de seguridad critica sin revision humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no existe resultado THOX GATE49 publicado para este modelo y no incluye cifras de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica literalmente que no hay resultado GATE49 publicado para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia (aproximada segun el tamano de cada fichero GGUF): F16 unos 650 MB, Q5_K_M unos 324 MB, Q4_K_M unos 299 MB, Q3_K_M unos 275 MB, Q2_K unos 254 MB.
-- GPU recomendadas: cualquier GPU consumer con al menos 1-2 GB de memoria libre es suficiente; el modelo cabe holgadamente en GTX 1650, RTX 3060, RTX 4090 y en GPUs integradas con memoria compartida. Tambien es viable en CPU pura.
-- Cabe en GPU consumer: si, en practicamente todas las GPU consumer modernas e incluso en dispositivos de borde sin GPU dedicada.
-- Opciones de despliegue: llama.cpp (llama-cli), Ollama (`ollama run hf.co/Thox-ai/ThoxLLM-327M-v2-GGUF:Q4_K_M`) y LM Studio. No se documenta soporte para vLLM ni TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada: entre 0,24 GB (Q2_K) y 0,61 GB (F16) solo para los pesos; el consumo real anade el contexto y el overhead del runtime.
+- Cabe en cualquier GPU de consumo: el build F16 (0,61 GB) entra en tarjetas con 2 GB o mas; los builds cuantizados son aun mas ligeros.
+- Dispositivos THOX: todos los builds caben en ThoxAir (presupuesto de 2 GB para modelos), ThoxMini y ThoxClip (7 GB), ThoxUltra (10 GB) y en ThoxKey ejecutando en el host con 4 GB o mas de RAM.
+- Despliegue: llama.cpp (`llama-cli`), Ollama y LM Studio; no se mencionan vLLM ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles. No se han publicado mediciones en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| ThoxLLM-327M-v2-GGUF | 327M | no disponible | Apache-2.0 | GGUF | Base model, solo ingles, sin benchmarks publicados |
-| Modelos base de ~300M de la familia GPT-2 (referencia historica) | ~124M-355M | 1024 tokens (GPT-2) | MIT (segun variante) | safetensors, GGUF | Ampliamente soportados; contexto y datos de entrenamiento documentados publicamente |
-| Modelos instruct pequenos de ~0,5B (familia Qwen2.5-0.5B) | ~494M | 32.768 tokens | Apache-2.0 | safetensors, GGUF | Modelo instruct con contexto largo y benchmarks publicados; requiere mas memoria |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| ThoxLLM-327M-v2-GGUF | 324M | no disponible | en | Apache-2.0 | GGUF (F16, Q2_K-Q5_K_M) | Base, from scratch, sin benchmarks publicados |
+| Modelos comparables de ~300M | no disponible | no disponible | no disponible | no disponible | no disponible | No se han identificado alternativas concretas en la informacion proporcionada |
 
-La comparacion cuantitativa con alternativas no es posible con los datos disponibles: no hay benchmarks publicados para ThoxLLM-327M-v2 y la model card no ofrece cifras de contexto ni de calidad que permitan situarlo frente a modelos de tamano similar.
+No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada que permitan una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Modelo base de 327M: razonamiento y fiabilidad factual limitados; el autor recomienda verificar las respuestas importantes.
-- No es un asistente publico alineado en seguridad salvo que se despliegue detras de los guardrails de THOX.
-- Las cuantizaciones de menor bit degradan mas la calidad; Q2_K se describe como un experimento de tamano, no como una build de calidad.
-- El comportamiento y los sesgos reflejan los datos de entrenamiento, mayoritariamente en ingles; la calidad en otros idiomas es inferior.
-- Uso fuera de alcance segun el autor: decisiones medicas, legales, financieras o de seguridad critica sin revision humana, y control no supervisado de dispositivos fisicos sin paso de confirmacion.
-- No se dispone de datos publicos de contexto, composicion del dataset ni evaluaciones, lo que dificulta la validacion en produccion.
-- Al ser un modelo base, no responde a formatos de chat ni a instrucciones; usarlo con plantillas conversacionales produce resultados pobres.
-- Licencia Apache-2.0: permite uso comercial sin restricciones adicionales, pero no exime de las advertencias de fiabilidad anteriores.
+- Modelo base de 327M: razonamiento y fiabilidad factual limitados; hay que verificar cualquier respuesta importante.
+- No es un asistente alineado en seguridad salvo que se despliegue detras de los guardrails de THOX.
+- Las cuantizaciones de baja precision degradan mas la calidad; Q2_K se describe como experimento de tamano, no como build de calidad.
+- Sesgos y comportamiento reflejan un corpus mayoritariamente en ingles; la calidad en otros idiomas es inferior.
+- Solo admite prompts de completado; no debe usarse con formato de chat sin un ajuste previo.
+- Uso fuera de alcance: decisiones medicas, legales, financieras o de seguridad critica sin revision humana, y control no supervisado de dispositivos fisicos sin paso de confirmacion.
+- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; el modelo se distribuye "tal cual".
+- El repositorio no incluye resultados de evaluacion, lo que impide estimar su calidad objetiva antes de desplegarlo.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/Thox-ai/ThoxLLM-327M-v2-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/Thox-ai/ThoxLLM-327M-v2
+- Repositorio GGUF: https://huggingface.co/Thox-ai/ThoxLLM-327M-v2-GGUF
+- Modelo base: https://huggingface.co/Thox-ai/ThoxLLM-327M-v2
+- Whitepapers y datasets de THOX: https://huggingface.co/datasets/Thox-ai/thox-whitepapers
+- Sitio de THOX: https://www.thox.ai

@@ -2,108 +2,107 @@
 
 ## Resumen
 
-Sage-Interaction es un modelo omnicanal de interacción desarrollado por InternLM (vinculado al Shanghai Artificial Intelligence Laboratory) y construido sobre MiniCPM-o 4.5. Su propósito es gestionar conversaciones en tiempo real con audio y vídeo en streaming, generando voz de forma simultánea y manteniendo un comportamiento de full-duplex: puede ser interrumpido, retomar el turno tras breves confirmaciones del usuario y reaccionar a cambios en un flujo de vídeo en directo. Con 9.371.795.858 parámetros (aproximadamente 9B), se posiciona como un modelo any-to-any orientado a interacción conversacional más que a generación de texto puro.
+Sage-Interaction es un modelo de interacción ómnibus (any-to-any) de 9.371.795.858 parámetros (~9B) desarrollado por InternLM (Shanghai Artificial Intelligence Laboratory). Se construye sobre MiniCPM-o 4.5 y está diseñado específicamente para interacción en tiempo real: procesa audio y vídeo en streaming y genera voz de forma simultánea, con capacidad de reaccionar a interrupciones, reanudar el habla tras breves confirmaciones del usuario y responder a cambios en un flujo de vídeo en directo.
 
-La innovación central es la delegación agéntica de tareas: el modelo actúa como frontend de interacción en tiempo real mientras deriva tareas de razonamiento largo o con uso de herramientas a un backend externo (API compatible con `/chat/completions` y salida JSON estructurada). Cuando el backend devuelve el resultado, el frontend lo incorpora a la conversación en curso. Esto separa la latencia de respuesta conversacional de la latencia de razonamiento profundo.
+Su característica diferencial es la delegación agéntica de tareas: el modelo actúa como frontend conversacional en tiempo real mientras delega tareas de razonamiento largo o con uso de herramientas a un backend (API compatible con `/chat/completions`), que devuelve el resultado para incorporarlo a la conversación en curso. Resuelve así el compromiso entre baja latencia conversacional y profundidad de razonamiento, un problema habitual en asistentes de voz.
 
-El modelo es relevante porque aborda un problema práctico de los asistentes por voz: mantener naturalidad conversacional (baja latencia, gestión de interrupciones) sin sacrificar capacidad de razonamiento. Su licencia no está declarada en la información disponible, lo que condiciona su adopción en producción. El repositorio ocupa 20 GB e incluye pesos en safetensors y ONNX.
+La relevancia actual radica en su enfoque full-duplex con streaming multimodal nativo, una categoría aún poco cubierta por modelos abiertos. El modelo se publica bajo licencia Apache 2.0, con pesos en safetensors y ONNX, y un paper asociado (arXiv:2612.02084).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal omnicanal basada en MiniCPM-o 4.5 (transformer multimodal con codificadores de audio y vídeo; detalles internos no disponibles) |
-| Parámetros totales | 9.371.795.858 (~9B) |
-| Parámetros activos | no disponible |
+| Arquitectura | Basada en MiniCPM-o 4.5 (multimodal any-to-any, full-duplex); detalles internos no disponibles |
+| Parametros totales | 9.371.795.858 (~9B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors y ONNX; el demo requiere GPU NVIDIA con soporte BF16) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors y ONNX; la demo usa BF16) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-Sage-Interaction se construye sobre MiniCPM-o 4.5, un modelo omnicanal que integra percepción de audio y vídeo con generación de voz. La arquitectura combina componentes de reconocimiento y síntesis de voz (la model card cita Qwen3-TTS, Qwen3-ASR y Whisper entre las dependencias y agradecimientos) con el núcleo multimodal de MiniCPM-o. El sistema está diseñado para operar en modo streaming: procesa audio y vídeo continuos y emite habla en paralelo, con gestión explícita de turnos, interrupciones y reanudación del habla.
+Sage-Interaction parte de MiniCPM-o 4.5, un modelo multimodal ómnibus, y le añade capacidades de interacción full-duplex sobre audio y vídeo en streaming, síntesis de voz (integrando componentes de Qwen3-TTS y Qwen3-ASR, según los agradecimientos de la model card) y un mecanismo de delegación de tareas hacia un backend externo. La arquitectura concreta (número de capas, atención, mecanismo de streaming) no se detalla en la información disponible.
 
-La capa de delegación de tareas es una innovación de diseño a nivel de sistema más que de pesos: el modelo frontend detecta cuándo una petición excede su capacidad de respuesta inmediata y la envía a un backend configurable mediante API compatible con OpenAI (`/models`, `/chat/completions`, salida JSON estructurada). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card tampoco detalla innovaciones de atención (lineal, especulativa u otras) más allá del comportamiento full-duplex.
+No se especifican en la model card el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. La innovación técnica destacable es el esquema frontend/backend: el modelo mantiene la conversación en tiempo real y, cuando detecta una tarea que excede su latencia objetivo, la deriva a un servicio backend compatible con la API de chat completions, cuyos resultados reintegra en el diálogo. También se menciona soporte de structured JSON output en el backend.
 
 ## Capacidades
 
-- Interacción por voz full-duplex en tiempo real: respuesta hablada simultánea a la escucha, con gestión de turnos.
-- Tolerancia a interrupciones: el modelo puede ser cortado y retomar el discurso tras confirmaciones breves o habla de fondo.
-- Comprensión de vídeo en streaming: reacción a cambios en un flujo de vídeo en directo y respuestas proactivas.
-- Percepción omnicanal (any-to-any): entrada de audio y vídeo, salida de voz y texto.
-- Delegación agéntica de tareas: derivación de tareas largas o con herramientas a un backend externo y reincorporación del resultado a la conversación.
-- Recordatorios temporizados (evaluado en el benchmark Time Speak).
-- Integración con herramientas a través del backend (tool calling delegado, no necesariamente nativo en el modelo frontend).
+- Interacción de voz full-duplex en tiempo real con generación de habla simultánea a la escucha.
+- Gestión de interrupciones: el modelo se detiene y reanuda el turno según el comportamiento del usuario.
+- Comprensión de vídeo en streaming y respuesta proactiva ante cambios en el flujo visual.
+- Delegación agéntica de tareas a un backend con razonamiento largo y uso de herramientas.
+- Recordatorios temporizados (benchmark Time Speak) y gestión de delegaciones diarias (Daily Delegation).
+- Síntesis de voz con referencia de voz (prompt WAV de referencia para el timbre).
+- Reconocimiento de voz integrado (componentes ASR).
 - Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de voz para atención al cliente: el modelo mantiene conversaciones multi-turno por voz con gestión de interrupciones, adecuado para entornos donde el usuario necesita corregir o cortar al asistente sin reiniciar el diálogo.
-- Recordatorios y avisos temporizados: con un F1 de 85,96 en Time Speak, puede programar y emitir recordatorios hablados en contextos domésticos o de asistencia.
-- Asistencia en laboratorio o entornos manos libres: la combinación de vídeo en streaming y voz permite guiar procedimientos mientras el operario tiene las manos ocupadas, reaccionando a lo que muestra la cámara.
-- Planificación de viajes conversacional: el frontend gestiona el diálogo en tiempo real y delega la búsqueda y composición del itinerario al backend, que devuelve el resultado estructurado.
-- Alertas de seguridad proactivas: la comprensión de vídeo en streaming permite detectar cambios relevantes en la escena y emitir avisos hablados sin esperar una pregunta explícita.
-- Recuperación de información con razonamiento delegado: consultas que requieren cálculo científico o recuperación documental se envían al backend; el frontend mantiene la conversación fluida mientras se procesa.
-- Demos interactivas y prototipos de agentes de voz: el stack de despliegue incluido (Linux, GPU NVIDIA BF16, CUDA 12.8, Python 3.12) facilita montar un prototipo funcional con una GPU.
+- Asistencia por voz en tiempo real: el modelo mantiene una conversación hablada continua con latencia de turno de 1,29 s (FD-Bench v1) y permite interrupciones naturales, adecuado para interfaces de voz de baja fricción.
+- Atención al cliente telefónica: gestiona diálogos multi-turno con audio en streaming y puede delegar consultas complejas (por ejemplo, comprobación de pedidos) a un backend con acceso a herramientas.
+- Recordatorios y agenda: el rendimiento en Time Speak (85,96 F1) lo hace apto para asistentes que fijan y disparan recordatorios por voz mientras conversan.
+- Asistencia en laboratorio o entornos manos libres: la model card ilustra escenarios de asistencia de laboratorio con vídeo en directo y respuesta proactiva ante eventos visuales.
+- Alertas de seguridad en vídeo: con comprensión de vídeo en streaming y respuesta proactiva, puede detectar y avisar de cambios relevantes en una cámara en directo.
+- Planificación de viajes conversacional: delega la búsqueda y composición de itinerarios al backend mientras mantiene el diálogo hablado con el usuario.
+- Cálculo científico y consultas de información: escenarios mostrados en la model card donde el frontend conversa y el backend resuelve el cómputo o la recuperación de datos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Métrica | Resultado |
+| Benchmark | Metrica | Resultado |
 |---|---|---|
-| FD-Bench v1 | Latencia de turno (turn-taking latency) | 1,29 s |
-| FD-Bench v1.5 | Puntuación global | 80,73 |
+| FD-Bench v1 | Latencia de turno | 1,29 s |
+| FD-Bench v1.5 | Puntuacion | 80,73 |
 | Daily Delegation | F1 | 80,47 |
 | Time Speak | F1 | 85,96 |
-| Charades | mIoU | no disponible (valor no incluido en la información) |
-| ProactiveQA | PAUC | no disponible (valor no incluido en la información) |
-| StreamingBench | Accuracy | no disponible (valor no incluido en la información) |
-| DailyOmni | Accuracy | no disponible (valor no incluido en la información) |
-| OmniVideoBench | Accuracy | no disponible (valor no incluido en la información) |
-| LVOmniBench | Accuracy | no disponible (valor no incluido en la información) |
-| Llama Questions | no disponible | no disponible (resultados mostrados en figura, sin cifras en texto) |
-| AlpacaEval | no disponible | no disponible (resultados mostrados en figura, sin cifras en texto) |
+| Charades | mIoU | no disponible (valor no incluido en el texto) |
+| ProactiveQA | PAUC | no disponible (valor no incluido en el texto) |
+| StreamingBench | Accuracy | no disponible (valor no incluido en el texto) |
+| DailyOmni | Accuracy | no disponible (valor no incluido en el texto) |
+| OmniVideoBench | Accuracy | no disponible (valor no incluido en el texto) |
+| LVOmniBench | Accuracy | no disponible (valor no incluido en el texto) |
 
-No se han publicado en la información disponible resultados numéricos de MMLU, HumanEval o GSM8K.
+Los resultados de Charades, ProactiveQA, StreamingBench, DailyOmni, OmniVideoBench y LVOmniBench se presentan en la model card únicamente como figuras, sin cifras textuales en la información disponible. Tampoco se han publicado en la información disponible resultados de MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Con 9,37B parámetros en BF16, los pesos ocupan aproximadamente 18,7 GB, por lo que se necesita una GPU con al menos 24 GB de VRAM para inferencia en BF16 sin cuantizar, más memoria para cachés de audio/vídeo y estados de conversación.
-- GPU recomendadas: el demo requiere una GPU NVIDIA con soporte BF16; la model card no especifica modelos concretos. Por capacidad de memoria, encajan A100, H100, L40S o RTX 4090 (24 GB, al límite).
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en BF16 ajustado; en GPUs de 16 GB requeriría cuantización, cuyos formatos no están documentados.
-- Opciones de despliegue: el repositorio oficial incluye un demo propio (Linux, Python 3.12, CUDA 12.8, flash-attn 2.8.3, utilidad `patch` del sistema) que sirve una interfaz web en `http://127.0.0.1:18080/`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: latencia de turno de 1,29 s en FD-Bench v1. No se publica throughput.
+- La demo de voz requiere Linux, GPU NVIDIA con soporte BF16, Python 3.12 y CUDA 12.8.
+- VRAM estimada: no disponible de forma explícita; con ~9,4B parámetros en BF16 los pesos ocupan aproximadamente 18,7 GB, por lo que se necesita una GPU con al menos 24 GB (por ejemplo, RTX 4090, A100 40 GB, H100) para inferencia BF16 con margen para el resto del pipeline.
+- Cabe en GPU de consumo de gama alta (RTX 4090 de 24 GB) en BF16; no se confirma soporte de cuantización para GPUs de menor VRAM.
+- Opciones de despliegue: scripts de demo del repositorio oficial (start_demo.sh), transformers, ONNX; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Requiere además un backend compatible con `/models`, `/chat/completions` y structured JSON output para la delegación de tareas.
+- Latencia de turno medida: 1,29 s (FD-Bench v1). Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sage-Interaction | ~9,37B | no disponible | Omnicanal full-duplex con delegación de tareas | no disponible | Hugging Face + GitHub |
-| MiniCPM-o 4.5 (base) | no disponible en la información | no disponible | Omnicanal (audio, vídeo, voz) | no disponible | GitHub OpenBMB/MiniCPM-V |
-| JoyAI-VL-Interaction | no disponible en la información | no disponible | Interacción visión-lenguaje | no disponible | GitHub jd-opensource |
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| Sage-Interaction | ~9,4B | no disponible | Omni full-duplex + delegacion agéntica | Apache 2.0 |
+| MiniCPM-o 4.5 | no disponible | no disponible | Omni multimodal (base de Sage) | no disponible |
+| JoyAI-VL-Interaction | no disponible | no disponible | Interaccion VL (citado como referencia) | no disponible |
 
-La información proporcionada no incluye especificaciones detalladas de los modelos comparables (parámetros, contexto, benchmarks), por lo que la comparación cuantitativa no está disponible.
+No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada. Las alternativas citadas en la model card (MiniCPM-o 4.5, JoyAI-VL-Interaction) se mencionan como base y trabajo relacionado, no como comparativa de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar el uso comercial ni las condiciones de redistribución; es un bloqueo potencial para producción.
-- Idiomas soportados no documentados: no hay garantía de cobertura multilingüe ni de calidad fuera de los idiomas de entrenamiento.
-- Longitud de contexto no publicada: limita la planificación de conversaciones largas o documentos extensos.
-- Dependencia de un backend externo para razonamiento profundo y tool calling: la calidad de las tareas delegadas depende del modelo y la infraestructura del backend, no de Sage-Interaction.
-- Requisitos de despliegue estrictos: Linux, CUDA 12.8, Python 3.12, flash-attn 2.8.3 y GPU NVIDIA con BF16; no hay soporte documentado para stacks de inferencia estándar como vLLM o llama.cpp.
-- Riesgo de alucinación: no cuantificado en la información disponible; como modelo generativo de voz, los errores pueden ser más difíciles de detectar por el usuario que en texto.
-- Sesgos: no documentados.
-- Madurez temprana: 1 descarga y 11 likes en Hugging Face en el momento de la consulta; el ecosistema de terceros es mínimo.
-- Los resultados de benchmarks de vídeo (Charades, ProactiveQA, StreamingBench, DailyOmni, OmniVideoBench, LVOmniBench) solo se presentan en figuras sin cifras en el texto de la model card.
+- No se documentan sesgos conocidos ni evaluaciones de sesgo en la información disponible.
+- Riesgo de alucinación inherente a modelos generativos; la delegación a backend no elimina errores del frontend conversacional.
+- Idiomas soportados no especificados; no se garantiza calidad multilingüe.
+- Longitud de contexto no disponible, lo que dificulta planificar conversaciones o vídeos de larga duración.
+- La delegación de tareas depende de un backend externo con API compatible; sin él, se pierden las capacidades agénticas.
+- La demo exige un stack concreto (Linux, CUDA 12.8, flash-attn 2.8.3, Python 3.12) y utilidad `patch` del sistema, lo que añade complejidad de despliegue.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los componentes subyacentes (MiniCPM-o, Qwen3-TTS/ASR, Whisper) antes de producción.
+- No se publican cifras de benchmarks de vídeo en texto, solo en figuras, lo que limita la verificación reproducible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/internlm/Sage-Interaction
+- Paper: https://huggingface.co/papers/2612.02084
 - GitHub: https://github.com/InternLM/Sage-Interaction
-- Página del proyecto: https://internlm.github.io/Sage-Interaction/
 - Guía de despliegue: https://github.com/InternLM/Sage-Interaction/tree/main/demo#readme
-- MiniCPM-o 4.5 (base): https://github.com/OpenBMB/MiniCPM-V
+- Página del proyecto: https://internlm.github.io/Sage-Interaction/
+- MiniCPM-o 4.5: https://github.com/OpenBMB/MiniCPM-V
 - Qwen3-TTS: https://github.com/QwenLM/Qwen3-TTS
 - Qwen3-ASR: https://github.com/QwenLM/Qwen3-ASR
 - Whisper: https://github.com/openai/whisper

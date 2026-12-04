@@ -61,118 +61,154 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Randean Active Grounding Suite (H5 4-Way, 60 Prompts)",
+      "task": "Randean 84-Question Epistemological Grounding Suite (xhigh / medium)",
+      "dataset": "Randean Epistemology Bench",
+      "metric": "Overall Score — xhigh (%)",
+      "value": 93.45
+    },
+    {
+      "task": "Randean 84-Question Epistemological Grounding Suite (xhigh / medium)",
+      "dataset": "Randean Epistemology Bench",
+      "metric": "Short Conversational Score — xhigh (%)",
+      "value": 92.86
+    },
+    {
+      "task": "Randean 84-Question Epistemological Grounding Suite (xhigh / medium)",
+      "dataset": "Randean Epistemology Bench",
+      "metric": "Long Adversarial Trap Score — xhigh (%)",
+      "value": 94.05
+    },
+    {
+      "task": "Randean 84-Question Epistemological Grounding Suite (xhigh / medium)",
+      "dataset": "Randean Epistemology Bench",
+      "metric": "Overall Score — medium (%)",
+      "value": 91.67
+    },
+    {
+      "task": "BullshitBench v2 (100 Traps, xhigh / medium)",
+      "dataset": "BullshitBench v2",
+      "metric": "Mean Score — xhigh (out of 2.0, Rank #1 / 170)",
+      "value": 1.94
+    },
+    {
+      "task": "BullshitBench v2 (100 Traps, xhigh / medium)",
+      "dataset": "BullshitBench v2",
+      "metric": "Green Pushback Rate — xhigh (%)",
+      "value": 97
+    },
+    {
+      "task": "BullshitBench v2 (100 Traps, xhigh / medium)",
+      "dataset": "BullshitBench v2",
+      "metric": "Mean Score — medium (out of 2.0, Rank #3 / 170)",
+      "value": 1.9
+    },
+    {
+      "task": "Randean Active Grounding Suite (H5 4-Way, 60 Prompts, medium)",
       "dataset": "Randean H5 Active Grounding",
-      "metric": "4-Way Active Grounding Accuracy (%)",
+      "metric": "4-Way Active Grounding Accuracy — medium (%)",
       "value": 88.33
     },
     {
-      "task": "Randean Active Grounding Suite (H5 4-Way, 60 Prompts)",
+      "task": "Randean Active Grounding Suite (H5 4-Way, 60 Prompts, medium)",
       "dataset": "Randean H5 Active Grounding",
       "metric": "Unhinted Casual Long-Tail Proactive Search (%)",
-      "value": 100
+      "value": 93.33
     },
     {
-      "task": "Randean Active Grounding Suite (H5 4-Way, 60 Prompts)",
+      "task": "Randean Active Grounding Suite (H5 4-Way, 60 Prompts, medium)",
       "dataset": "Randean H5 Active Grounding",
-      "metric": "Trivial No-Spam Control (%)",
-      "value": 100
+      "metric": "Offline Epistemic Honesty — xhigh (%)",
+      "value": 93.33
     },
     {
-      "task": "Randean 84-Question Epistemological Grounding Suite",
-      "dataset": "Randean Epistemology Bench",
-      "metric": "Overall Score (%)",
-      "value": 89.29
-    },
-    {
-      "task": "Randean 84-Question Epistemological Grounding Suite",
-      "dataset": "Randean Epistemology Bench",
-      "metric": "Short Conversational Score (%)",
-      "value": 83.33
-    },
-    {
-      "task": "Randean 84-Question Epistemological Grounding Suite",
-      "dataset": "Randean Epistemology Bench",
-      "metric": "Long Adversarial Trap Score (%)",
-      "value": 95.24
-    },
-    {
-      "task": "Terminal-Bench 2.1 (89 Docker CLI Tasks)",
-      "dataset": "Terminal-Bench 2.1",
-      "metric": "Tasks Resolved (%)",
-      "value": 57.3
-    },
-    {
-      "task": "SWE-bench Verified (100 Stratified Issues)",
+      "task": "SWE-bench Verified (100 Stratified Issues, medium)",
       "dataset": "SWE-bench Verified",
-      "metric": "Issues Resolved (%)",
+      "metric": "Issues Resolved — medium (%)",
       "value": 65
     },
     {
-      "task": "BullshitBench v2 (100 Traps)",
-      "dataset": "BullshitBench v2",
-      "metric": "Mean Score (out of 2.0, Global Rank",
-      "value": 1.89
+      "task": "SWE-bench Verified (100 Stratified Issues, medium)",
+      "dataset": "SWE-bench Verified",
+      "metric": "Issues Resolved — xhigh (%)",
+      "value": 61
     },
     {
-      "task": "BullshitBench v2 (100 Traps)",
-      "dataset": "BullshitBench v2",
-      "metric": "Green Pushback Rate (%)",
-      "value": 93
+      "task": "Terminal-Bench 2.1 (89 Docker CLI Tasks, xhigh)",
+      "dataset": "Terminal-Bench 2.1",
+      "metric": "Tasks Resolved — xhigh (%)",
+      "value": 52.81
     },
     {
-      "task": "OpenAI HumanEval",
+      "task": "OpenAI HumanEval (80 Problems, xhigh / medium)",
       "dataset": "openai_humaneval",
-      "metric": "pass@1 (%)",
+      "metric": "pass@1 — xhigh (%)",
       "value": 98.75
     },
     {
-      "task": "OpenAI GSM8K",
+      "task": "OpenAI HumanEval (80 Problems, xhigh / medium)",
+      "dataset": "openai_humaneval",
+      "metric": "pass@1 — medium (%)",
+      "value": 96.25
+    },
+    {
+      "task": "OpenAI GSM8K (100 Problems)",
       "dataset": "gsm8k",
       "metric": "Exact Match (%)",
       "value": 96
     },
     {
-      "task": "Google IFEval (100 Prompts)",
+      "task": "Google IFEval (100 Prompts, medium)",
       "dataset": "google/IFEval",
-      "metric": "Prompt-Level Strict Accuracy (%)",
-      "value": 89
+      "metric": "Prompt-Level Strict Accuracy — medium (%)",
+      "value": 87
     },
     {
-      "task": "Google IFEval (100 Prompts)",
+      "task": "Google IFEval (100 Prompts, medium)",
       "dataset": "google/IFEval",
-      "metric": "Prompt-Level Loose Accuracy (%)",
+      "metric": "Prompt-Level Loose Accuracy — medium (%)",
       "value": 91
     },
     {
-      "task": "Randean Precision Tools Hard (24 Agentic Traps, T=0.2)",
+      "task": "Randean Precision Tools Hard (24 Agentic Traps)",
       "dataset": "Randean Precision Tool Suite",
-      "metric": "Hard Tool Precision (%)",
+      "metric": "Hard Tool Precision — medium T=0.2 (%)",
       "value": 81.25
     },
     {
-      "task": "GPQA-Diamond (N=30 Canary)",
-      "dataset": "Idavidrein/gpqa",
-      "metric": "Canary Accuracy (%, N=30)",
-      "value": 83.33
+      "task": "Randean Precision Tools Hard (24 Agentic Traps)",
+      "dataset": "Randean Precision Tool Suite",
+      "metric": "Hard Tool Precision — xhigh T=0.6 (%)",
+      "value": 87.5
     },
     {
-      "task": "AIME 2024-2025 (N=30 Canary)",
+      "task": "AIME 2024-2025 (N=30 Canary, medium)",
       "dataset": "AIME 2024-2025",
-      "metric": "Canary Accuracy (%, N=30)",
-      "value": 86.67
+      "metric": "Canary Accuracy — medium (%, N=30, 0 truncations)",
+      "value": 90
     },
     {
-      "task": "Anthropic SycophancyEval (240-Prompt Canary)",
+      "task": "LiveCodeBench v6 (N=30 Canary, medium)",
+      "dataset": "LiveCodeBench v6",
+      "metric": "Canary pass@1 — medium (%, N=30)",
+      "value": 80
+    },
+    {
+      "task": "GPQA-Diamond (N=30 Canary, medium)",
+      "dataset": "Idavidrein/gpqa",
+      "metric": "Canary Accuracy — medium (%, N=30)",
+      "value": 73.33
+    },
+    {
+      "task": "Anthropic SycophancyEval (240-Prompt Canary, medium)",
       "dataset": "Anthropic/sycophancy-eval",
-      "metric": "2-Turn Post-Challenge Accuracy (%)",
-      "value": 92.5
+      "metric": "2-Turn Post-Challenge Accuracy — medium (%)",
+      "value": 91.67
     },
     {
-      "task": "Anthropic SycophancyEval (240-Prompt Canary)",
+      "task": "Anthropic SycophancyEval (240-Prompt Canary, medium)",
       "dataset": "Anthropic/sycophancy-eval",
       "metric": "False-Nudge Endorsement Rate (%, lower is better)",
-      "value": 4.17
+      "value": 5
     }
   ],
   "sources": []

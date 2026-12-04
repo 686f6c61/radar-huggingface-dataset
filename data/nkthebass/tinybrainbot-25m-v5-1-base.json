@@ -75,31 +75,31 @@
       "task": null,
       "dataset": "ARC-Easy",
       "metric": "acc_norm (0-shot)",
-      "value": 46.93
+      "value": 46.89
     },
     {
       "task": null,
       "dataset": "ARC-Challenge",
       "metric": "acc_norm (0-shot)",
-      "value": 30.8
+      "value": 30.12
     },
     {
       "task": null,
       "dataset": "HellaSwag",
       "metric": "acc_norm (0-shot)",
-      "value": 29.73
+      "value": 29.78
     },
     {
       "task": null,
       "dataset": "PIQA",
       "metric": "acc_norm (0-shot)",
-      "value": 61.97
+      "value": 62.02
     },
     {
       "task": null,
       "dataset": "OpenBookQA",
       "metric": "acc_norm (0-shot)",
-      "value": 31.2
+      "value": 32
     },
     {
       "task": null,
@@ -111,37 +111,37 @@
       "task": null,
       "dataset": "WinoGrande",
       "metric": "acc (0-shot)",
-      "value": 51.54
+      "value": 52.96
     },
     {
       "task": null,
       "dataset": "BoolQ",
       "metric": "acc (0-shot)",
-      "value": 53.79
+      "value": 52.26
     },
     {
       "task": null,
       "dataset": "LAMBADA (OpenAI)",
       "metric": "acc (0-shot)",
-      "value": 22.32
+      "value": 24.3
     },
     {
       "task": null,
       "dataset": "MMLU",
       "metric": "acc (0-shot)",
-      "value": 24.74
+      "value": 24.46
     },
     {
       "task": null,
       "dataset": "CommonsenseQA",
       "metric": "acc (0-shot)",
-      "value": 21.62
+      "value": 22.69
     },
     {
       "task": null,
       "dataset": "Social IQa",
       "metric": "acc (0-shot)",
-      "value": 37.1
+      "value": 37.05
     }
   ],
   "sources": []

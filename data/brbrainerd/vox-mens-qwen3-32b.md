@@ -2,84 +2,105 @@
 
 ## Resumen
 
-Vox MENS Qwen3-32B es un repositorio reservado en Hugging Face para un adaptador QLoRA sobre el modelo base Qwen/Qwen3-32B. Lo publica el usuario brbrainerd dentro de un proyecto denominado "Vox MENS", cuyo propósito declarado es alojar adaptadores entrenados con QLoRA (mediante la herramienta "vox mens") sobre distintas tallas de modelos Qwen3. En el momento de redactar esta ficha, el repositorio no contiene ningún adaptador publicado: la model card indica explícitamente que no hay pesos entrenados disponibles y que el contenido se escribirá cuando finalice una ejecución local.
+Vox MENS Qwen3-32B es un adaptador QLoRA de tipo "spoke" que especializa el modelo base Qwen3-32B de Alibaba en la generacion de codigo del lenguaje de programacion Vox (vox-lang). Lo desarrolla el proyecto brbrainerd dentro de la iniciativa Vox Mens, un sistema de adaptadores por tamano ("rungs") que van desde modelos pequenos hasta este escalon de 32B, pensado para estaciones de trabajo unificadas de alta memoria y GPUs de estudio. El adaptador se publica con licencia Apache 2.0 y hereda la arquitectura del Qwen3-32B original.
 
-El modelo base, Qwen3-32B, es un transformer denso de 32 mil millones de parámetros desarrollado por el equipo Qwen de Alibaba, con licencia Apache 2.0 y capacidades de razonamiento, generación de código y soporte multilingüe. Este repositorio no aporta pesos nuevos ni modificaciones: es un contenedor vacío a la espera de que se publique un archivo `candle_qlora_adapter.safetensors` etiquetado como `v1`. Cualquier evaluación de capacidades, rendimiento o calidad debe remitirse al modelo base Qwen3-32B.
+El modelo resuelve un problema muy concreto: el Qwen3-32B base no genera codigo Vox sintacticamente valido ni semanticamente correcto, mientras que este adaptador corrige parte de esos fallos. Segun la model card, de los 52 items del benchmark held-out el adaptador arregla 14 y rompe 1, con un pass@1 de 0,3462 en generacion de codigo en modo no-thinking. Es, por tanto, un modelo de nicho orientado a desarrolladores que trabajan con Vox, no un modelo de proposito general.
 
-La relevancia actual del repositorio es, por tanto, nula desde el punto de vista práctico: no hay descargas, no hay likes y no hay artefactos utilizables. Se documenta aquí como referencia de un pipeline de adaptación QLoRA en curso, no como un modelo listo para producción.
+Es relevante ahora por dos motivos. Primero, la model card lo marca explicitamente como "superseded": ha sido reemplazado por la linea Vox Mens Qwen3.5 / Qwen3.8 (0,8B-27B), y se conserva solo por compatibilidad hacia atras. Segundo, sirve como caso de estudio de como un adaptador pequeno sobre un modelo grande mejora sustancialmente una tarea de dominio estrecho, manteniendo las capacidades de razonamiento del modelo base en modo thinking.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen/Qwen3-32B); el adaptador sería QLoRA |
-| Parametros totales | 32B (modelo base); adaptador no publicado |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (depende del modelo base Qwen3-32B) |
-| Tipos de cuantizacion | QLoRA implica cuantizacion del base durante el entrenamiento; no se detallan formatos de inferencia |
-| Idiomas soportados | no disponibles |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-32B) con adaptador QLoRA |
+| Parametros totales | 32B (modelo base); el adaptador QLoRA anade una fraccion no especificada |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | QLoRA (entrenamiento); cuantizaciones de inferencia no disponibles |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | `candle_qlora_adapter.safetensors` (anunciado, no publicado) |
+| Formato de pesos | adaptador (libreria vox); tamano de repo 2,2 GB; safetensors no confirmado para este checkpoint |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado. La model card describe un adaptador QLoRA sobre Qwen/Qwen3-32B, fijado al commit `9216db5781bf21249d130ec9da846c4624c16137`. El entrenamiento se realizaría con una herramienta propia del autor ("vox mens") que produce un archivo `candle_qlora_adapter.safetensors`, lo que sugiere un stack basado en Candle (framework de Rust para machine learning) y cuantización de bajo rango sobre el modelo base. No se especifican tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO.
+El modelo es un adaptador QLoRA sobre Qwen3-32B, un transformer decoder-only de 32 mil millones de parametros. El adaptador se entrena con la libreria "vox" y se distribuye como un "spoke" dentro de la arquitectura hub-and-spoke de Vox Mens: un modelo base compartido y adaptadores especializados por lenguaje o tarea. El entrenamiento se realizo sobre un corpus verificado de Vox (vox-mens-data-vox-lang) y se valido contra un banco de evaluacion especifico (vox-mens-eval-vox-lang-bench).
 
-La model card indica que las ejecuciones cuyo "eval gate" no haya pasado se publican como baseline sin gating, y que en ese caso la tarjeta lo hará constar. No hay información sobre qué métrica compone ese eval gate ni sobre los hiperparámetros del adaptador.
+La innovacion principal no esta en la arquitectura, sino en el metodo de evaluacion y en el concepto de "gate": el adaptador solo se publica si supera una puerta de calidad (tag "gate-passed"), y la model card reporta tanto los items que arregla como los que rompe respecto al base. El pico de memoria de entrenamiento medido para este escalon es de 101.635 MiB (unos 99,3 GiB), lo que da una idea del hardware necesario para reproducir el entrenamiento. No se detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset en la informacion disponible.
 
 ## Capacidades
 
-- No hay capacidades verificables en este repositorio: el adaptador no está publicado.
-- Las capacidades heredables serían las del modelo base Qwen3-32B (generación de texto, razonamiento, código, matemáticas, multilingüismo), pero no se confirman en la información proporcionada.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Generacion de codigo en el lenguaje Vox (vox-lang): funciones, tests, componentes de UI y logica de control.
+- Razonamiento en modo thinking: mantiene capacidades de matematicas y razonamiento del Qwen3-32B base.
+- Generacion de tests con anotaciones `@test` y aserciones.
+- Generacion de componentes de interfaz (`component`, `view`, `heading`).
+- Soporte de tipos del lenguaje Vox: `int`, `list[int]`, `Result[Unit]`, `len()`, operador `is`.
+- Capacidades multilingues: limitadas al ingles segun la metadata (language: en).
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Capacidades especiales: modo thinking y modo no-thinking (el benchmark de codigo usa no-thinking; los de razonamiento usan thinking).
 
 ## Casos de uso
 
-- Evaluación de pipelines QLoRA: el repositorio sirve como ejemplo de estructura de publicación para adaptadores entrenados con la herramienta "vox mens", útil para quien quiera replicar el flujo `vox mens hub pull --size 32B`.
-- Reserva de espacio en el hub: el repositorio actúa como marcador de posición para la talla 32B dentro de una familia de adaptadores (Vox MENS) que presumiblemente cubre otras tallas.
-- Integración en Candle: si se publica el adaptador, podría cargarse en aplicaciones Rust que usen Candle para inferencia con adaptadores QLoRA, aunque no hay documentación que lo confirme.
-- Pruebas de sincronización con el hub: el comando `vox mens hub sync --push` descrito en la tarjeta permite validar el flujo de publicación y etiquetado (`v1`) de artefactos.
-- Referencia de licencia y pin de base: útil para auditar la procedencia (commit fijo del base Qwen3-32B) en entornos que exijan trazabilidad de dependencias de modelos.
-- No se recomienda su uso en producción, atención al cliente, generación de código ni ninguna tarea de inferencia real, dado que no contiene pesos.
+- Generacion de codigo Vox en produccion: el adaptador transforma descripciones en lenguaje natural en programas Vox validos, como demuestra el ejemplo de busqueda binaria, util para equipos que adopten vox-lang y necesiten acelerar el desarrollo.
+- Generacion de tests automatizados: a partir de una descripcion, produce funciones `@test` con aserciones correctas (ejemplo `test_smoke`), adecuado para pipelines de CI que requieran cobertura de tests en Vox.
+- Refactorizacion arquitectonica multi-archivo: segun la model card, este escalon de 32B esta dimensionado para "razonamiento profundo entre archivos" y refactorizaciones arquitectonicas, por lo que encaja en tareas de reestructuracion de bases de codigo Vox grandes.
+- Sintesis multi-modulo: la model card indica que maneja "sintesis multi-modulo Vox sin cluster", util para generar modulos completos de una aplicacion Vox.
+- Generacion de componentes de interfaz: el ejemplo `page_index` muestra que puede producir componentes con titulo y estructura de vista, aplicable a la generacion de pantallas en frameworks Vox.
+- Razonamiento matematico en modo thinking: con un 94,53 % en gsm8k_think y 50 % en math500_think, sirve para tareas de calculo y verificacion dentro de flujos de desarrollo que requieran razonamiento paso a paso.
+- Fallback y compatibilidad: al estar marcado como "superseded", su uso principal actual es como respaldo en sistemas que ya integraban este adaptador y aun no han migrado a la linea Qwen3.5/3.8.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Datos declarados por el autor en el model-index (no verificados, `verified: false`):
+
+| Benchmark | Metrica | Resultado |
+|---|---|---|
+| Vox held-out bench (52 items) | pass@1 (qwen3_non_thinking_codegen_v1) | 0,3462 |
+| gsm8k_think (128 items) | accuracy | 0,9453 |
+| math500_think (128 items) | accuracy | 0,5000 |
+| vox_think (128 items) | accuracy | 0,9688 |
+
+Ademas, la model card reporta que de los 52 items del held-out bench el adaptador arregla 14 y rompe 1 respecto al Qwen3-32B base. No se han publicado resultados comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para el adaptador (no publicado). Para el modelo base Qwen3-32B en FP16 se requieren del orden de 64 GB de VRAM; en cuantizaciones de 8 bits o 4 bits, aproximadamente 32 GB o 16-20 GB respectivamente (estimaciones generales para un modelo denso de 32B, no confirmadas en la información proporcionada).
-- GPU recomendadas: no disponible en la información proporcionada; para el base, GPUs con 80 GB (A100, H100) en FP16 o GPUs consumer de 24 GB (RTX 4090) con cuantización agresiva.
-- Compatibilidad con GPU consumer: no confirmada para este repositorio; el base podría caber en RTX 4090 con cuantización de 4 bits.
-- Opciones de despliegue: el stack sugerido es Candle (Rust) con adaptadores QLoRA; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible para el adaptador; el modelo base Qwen3-32B en FP16 requiere aproximadamente 64 GB, y en cuantizacion de 4 bits en torno a 18-20 GB (estimacion estandar para 32B, no confirmada en la informacion).
+- Memoria de entrenamiento medida: 101.635 MiB (unos 99,3 GiB) de pico, segun `run_summary` de la model card.
+- GPU recomendadas: la model card menciona "high-memory unified workstations and studio GPUs"; para el base en FP16 se necesitan A100 80GB o H100; en 4 bits podria caber en RTX 4090 (24 GB) o RTX 3090.
+- Cabe en consumer GPU: probablemente en RTX 4090/3090 solo con cuantizacion agresiva del base; no confirmado.
+- Opciones de despliegue: la libreria es "vox" (propietaria del proyecto); no se confirma soporte de vLLM, llama.cpp, Ollama o TGI para este adaptador.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| brbrainerd/vox-mens-qwen3-32b | 32B (base) | no disponible | Apache 2.0 | Adaptador no publicado | Repositorio reservado, sin pesos |
-| Qwen/Qwen3-32B | 32B | no disponible en la informacion | Apache 2.0 | Pesos publicados | Modelo base del adaptador |
-| Otros adaptadores QLoRA sobre Qwen3-32B | 32B (base) | depende del base | según autor | variable | No se dispone de comparativas concretas en la información proporcionada |
+| vox-mens-qwen3-32b | 32B (adaptador) | no disponible | pass@1 0,3462 en Vox held-out | apache-2.0 | Hugging Face (superseded) |
+| Qwen3-32B (base) | 32B | no disponible | falla en Vox (no parsea / errores de tipo) | apache-2.0 | Hugging Face |
+| Vox Mens Qwen3.5 / Qwen3.8 (0,8B-27B) | 0,8B-27B | no disponible | no disponible | no disponible | Hugging Face (linea actual) |
 
-No se dispone de datos de rendimiento para comparar; la única comparación posible es estructural (mismo base, distinto adaptador), y en este caso el adaptador no existe todavía.
+La comparativa mas directa es con el propio Qwen3-32B base: el adaptador mejora la generacion de codigo Vox (14 items arreglados frente a 1 roto) pero no es un modelo de proposito general competitivo. Frente a la linea sucesora Qwen3.5/3.8, este checkpoint queda obsoleto por diseno.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: no es utilizable para inferencia ni para fine-tuning adicional tal como está.
-- No hay información sobre sesgos, alucinación o limitaciones idiomáticas del adaptador, porque no existe.
-- La licencia Apache 2.0 se declara a nivel de repositorio, pero al no haber artefactos no puede confirmarse su aplicabilidad a pesos futuros; el modelo base Qwen3-32B es Apache 2.0.
-- El pin del modelo base está fijado a un commit concreto, lo que es positivo para reproducibilidad, pero no garantiza que el adaptador futuro sea compatible con otras revisiones del base.
-- La model card advierte de que las ejecuciones sin eval gate superado se publican como baseline sin gating; esto implica que, cuando aparezca un adaptador, podría no haber pasado controles de calidad.
-- No hay garantía de que el adaptador llegue a publicarse; el repositorio es una reserva de espacio.
-- El resultado de búsqueda web proporcionado no guarda relación con el modelo y no aporta información técnica.
+- Modelo marcado como "superseded": el autor recomienda migrar a la linea Vox Mens Qwen3.5 / Qwen3.8; este adaptador solo se mantiene por compatibilidad.
+- Pass@1 de solo 0,3462 en generacion de codigo Vox: mas de la mitad de los items del held-out bench no se resuelven correctamente.
+- Rompe 1 de los 52 items que el base resolvia, por lo que la sustitucion no es monotona.
+- Idiomas: solo ingles segun la metadata; no se garantiza soporte de castellano.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: inherente a los modelos generativos; no cuantificado para este adaptador.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3-32B tiene sus propios terminos que deben respetarse.
+- Dependencia de la libreria "vox": el adaptador no es un checkpoint safetensors + PEFT estandar (la model card remite a la linea sucesora para esos formatos), lo que puede complicar el despliegue en stacks convencionales.
+- Resultados de benchmarks no verificados (`verified: false`): deben tomarse como declaraciones del autor.
+- Longitud de contexto no documentada en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/brbrainerd/vox-mens-qwen3-32b
+- Modelo en Hugging Face: https://huggingface.co/brbrainerd/vox-mens-qwen3-32b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-32B
-- Commit del base fijado: `9216db5781bf21249d130ec9da846c4624c16137` (referenciado en la model card)
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la búsqueda web proporcionada.
+- Indice Vox Mens: https://huggingface.co/vox-foundation/vox-mens-index
+- Playground: https://huggingface.co/spaces/vox-foundation/vox-mens-playground
+- Suite de evaluacion: https://huggingface.co/datasets/vox-foundation/vox-mens-eval-vox-lang-bench
+- Corpus de entrenamiento: https://huggingface.co/datasets/vox-foundation/vox-mens-data-vox-lang
+- Referencia de modelos Vox Mens: https://voxlang.org/reference/mens-models/
+- Documentacion del lenguaje Vox: https://voxlang.org/

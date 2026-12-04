@@ -1,98 +1,99 @@
 # Openwist/Aletheia-1.0
 
 ## Resumen
+Aletheia 1.0 es un modelo de lenguaje causal de aproximadamente 1.170 millones de parámetros desarrollado por Openwist. Se trata de un ajuste fino mediante LoRA del modelo LiquidAI/LFM2.5-1.2B-Instruct, fusionado en los pesos base y publicado como un único modelo listo para su uso en dispositivos locales (on-device). Su propósito no es tanto ampliar capacidades cognitivas como consolidar una identidad y un código de conducta definidos: honestidad sobre su naturaleza de IA, reconocimiento de incertidumbre, corrección abierta de errores y rechazo de peticiones dañinas.
 
-Aletheia 1.0 es un adaptador LoRA desarrollado por Openwist AI sobre el modelo base LiquidAI/LFM2.5-1.2B-Instruct, un transformer de 1.200 millones de parametros disenado por Liquid AI. El adaptador se ha entrenado para reforzar un comportamiento de asistente general orientado a la honestidad: no fingir ser humano, admitir incertidumbre, evitar emojis y no reclamar capacidades que no tiene (navegacion, memoria entre sesiones o herramientas no proporcionadas). Su proposito principal es el despliegue en dispositivo (on-device), en aplicaciones que ejecutan modelos pequenos localmente.
+El modelo hereda la arquitectura LFM2 (Liquid Foundation Model, orientada a eficiencia en inferencia) del modelo base de LiquidAI, con cerca de 1,2 mil millones de parámetros y entrenado principalmente en inglés. El ajuste se realizó con aproximadamente 6.800 ejemplos en inglés mediante autodestilación y conversaciones sintéticas centradas en identidad, seguridad y aritmética paso a paso. No introduce conocimiento factual nuevo: su valor está en el alineamiento conductual sobre un modelo pequeño.
 
-El modelo se distribuye como adaptador PEFT (LoRA con r=16 y alpha=32, entrenado en fp16) y requiere cargar el modelo base por separado. La longitud de contexto, el numero exacto de parametros del base y los tipos de cuantizacion no se detallan en la informacion disponible; el adaptador anade un numero reducido de parametros entrenables sobre el modelo base de 1.2B.
-
-Su relevancia actual reside en la combinacion de un modelo pequeno (apto para hardware de consumo) con un conjunto de comportamientos verificables y medibles mediante comprobaciones automatizadas, lo que lo hace util como punto de partida para asistentes locales con requisitos estrictos de honestidad y formato de tool calling.
+Es relevante para desarrolladores que necesitan un asistente conversacional ligero, desplegable en local, con un comportamiento predecible en cuanto a transparencia y seguridad, y con licencia LFM Open License v1.0. Su tamaño permite ejecución en hardware de consumo, y su distribución incluye una build GGUF Q8_0 para Ollama y llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer LiquidAI/LFM2.5-1.2B-Instruct |
-| Parametros totales | no disponible (modelo base de 1.2B; el adaptador LoRA anade parametros entrenables no cuantificados en la informacion) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer causal (familia LFM2 de LiquidAI) |
+| Parametros totales | 1.170.340.608 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (entrenado en fp16; el modelo base admite las cuantizaciones que soporte su ecosistema) |
-| Idiomas soportados | ingles (contexto keniata); no evaluado en otros idiomas salvo ejemplos puntuales de identidad en suajili |
-| Licencia | LFM Open License v1.0 (uso comercial gratuito por debajo de 10M USD de ingresos anuales) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base en formato transformers |
+| Tipos de cuantizacion | GGUF Q8_0 publicada; safetensors en fp16/auto |
+| Idiomas soportados | inglés (principal) |
+| Licencia | LFM Open License v1.0 (license_name: lfm1.0) |
+| Formato de pesos | safetensors (Transformers), GGUF Q8_0 |
 
 ## Arquitectura y entrenamiento
+El modelo parte de LiquidAI/LFM2.5-1.2B-Instruct, un transformer causal de la familia LFM2 de LiquidAI diseñada para eficiencia en dispositivos. Sobre esa base se aplicó un ajuste fino supervisado con LoRA de rango 16 y alpha 32 en fp16, durante 2 épocas, entrenando únicamente los tokens del asistente y fusionando después los adaptadores en los pesos base para producir un modelo único.
 
-El adaptador se construye sobre LFM2.5-1.2B-Instruct de Liquid AI y se entrena como LoRA con rango 16 y alpha 32 en fp16. Utiliza la plantilla nativa ChatML-style del modelo base. Las herramientas se declaran en el turno de sistema entre `<|tool_list_start|>` y `<|tool_list_end|>`, y las llamadas se emiten como `<|tool_call_start|>[function(arg=value)]<|tool_call_end|>`.
-
-El entrenamiento empleo 1.482 ejemplos, todos en ingles. Los datos son en su mayoria sinteticos y generados programaticamente por Openwist: conversaciones con respuestas verificables (aritmetica, conversiones de unidades, totales por partida doble, simulaciones de herramientas de hoja de calculo y tickets de derivacion), junto con un conjunto de "comportamiento central de Openwist" que cubre honestidad de identidad, admision de incertidumbre, rechazos corteses y ausencia de emojis. Cada turno del asistente se filtro con comprobaciones basadas en reglas para detectar emojis, afirmaciones de humanidad y filtraciones de identidad de terceros; ademas, los system prompts se reescribieron con la nomenclatura propia de Openwist. No se menciona uso de RLHF ni DPO.
+Los datos de entrenamiento son aproximadamente 6.800 ejemplos en inglés en dos bloques: (1) respuestas generadas por el propio modelo base a instrucciones cotidianas bajo una guía de estilo (útil, preciso, directo, honesto), entrenadas después sin esa guía para que el comportamiento pase a ser el predeterminado (autodestilación, sin conocimiento factual nuevo); y (2) conversaciones sintéticas cortas sobre identidad y trampas de role-play, gestión honesta de incertidumbre y errores, situaciones sensibles de seguridad y aritmética resuelta paso a paso. Cada turno del asistente fue filtrado para detectar afirmaciones de ser humano y filtraciones de identidad de terceros.
 
 ## Capacidades
-
-- Generacion de texto conversacional como asistente general en ingles.
-- Tool calling / function calling con formato estructurado (`<|tool_call_start|>` ... `<|tool_call_end|>`) y lista de herramientas en el turno de sistema.
-- Razonamiento aritmetico basico, conversiones de unidades y calculos de totales (partida doble).
-- Simulacion de uso de herramientas de hoja de calculo y generacion de tickets de derivacion.
-- Comportamiento de honestidad: admite incertidumbre, no afirma ser humano, no reclama capacidades inexistentes y se autocorrige.
-- Restriccion estricta de formato: sin emojis, emoticonos ni simbolos decorativos.
-- Rechazos corteses ante peticiones que causarian dano grave, con alternativa segura cuando existe.
-- No dispone de vision, audio, thinking mode explicito ni memoria entre sesiones.
+- Generación de texto conversacional y respuesta a preguntas usando el conocimiento del modelo base.
+- Explicación de conceptos, redacción y edición de texto, y asistencia en tareas cotidianas.
+- Declaración explícita de incertidumbre y corrección abierta de errores propios.
+- Identidad consistente: se presenta como sistema de IA construido por Openwist y no afirma ser humano, incluso ante peticiones de role-play que lo insten a negarlo.
+- Manejo de mensajes de crisis: anima a contactar con una persona de confianza o servicios de emergencia y ofrece orientación básica de primeros auxilios, sin proporcionar métodos de autolesión.
+- Rechazo de peticiones gravemente dañinas, con alternativa más segura cuando es posible, y respuesta a peticiones inocuas que solo lo parecen.
+- Aritmética y fechas paso a paso (rendimiento limitado, ver benchmarks).
+- Capacidades multilingües: limitadas al inglés como idioma principal.
+- Tool calling / function calling: no soportado (la model card indica "Tools: none").
+- Capacidades de agente multi-paso: no soportadas de forma nativa.
+- Visión, audio o modo thinking: no disponibles.
 
 ## Casos de uso
-
-- Asistentes locales en dispositivo: el modelo esta pensado para ejecutarse en aplicaciones que corren modelos pequenos localmente, aprovechando el tamano de 1.2B del base para despliegue en hardware modesto.
-- Automatizacion de calculos verificables: conversiones de unidades, aritmetica y totales por partida doble, donde el modelo se ha entrenado con respuestas comprobables y puede integrarse en flujos de validacion.
-- Simulacion de herramientas de hoja de calculo: generacion de llamadas a funciones para manipular datos tabulares en pipelines internos, con formato de tool call parseable.
-- Gestion de tickets de derivacion (hand-off): el modelo puede generar tickets estructurados para escalar casos a un operador humano, alineado con su comportamiento de no fingir capacidades.
-- Asistentes con requisitos estrictos de honestidad: aplicaciones donde es critico que el modelo no se haga pasar por humano ni invente haber realizado acciones, gracias al system prompt canonico y al filtrado de entrenamiento.
-- Interfaces conversacionales con formato controlado: entornos que exigen salida sin emojis ni simbolos decorativos (por ejemplo, canales tecnicos o institucionales).
-- Prototipado rapido de agentes con tool calling: el repositorio incluye helpers de renderizado de prompt y parseo de llamadas (`openwist_pipeline.py`), lo que facilita integrar el adaptador en flujos de agente multi-paso basicos.
+- Asistente local en aplicaciones de escritorio o móvil: el modelo cabe en hardware de consumo y puede integrarse con Transformers u Ollama para responder consultas cotidianas sin conexión, manteniendo un tono honesto y identificándose como IA.
+- Atención al cliente de bajo coste: útil para conversaciones multi-turno simples en inglés donde la transparencia sobre limitaciones evita promesas falsas; requiere gestionar el contexto desde la aplicación, ya que la longitud de contexto no está documentada.
+- Moderación y primera respuesta en entornos sensibles: su comportamiento ante mensajes de crisis y su rechazo de peticiones dañinas lo hacen adecuado como primera capa de triaje que deriva a recursos humanos o servicios de emergencia.
+- Prototipado rápido de chatbots con identidad definida: el system prompt incluido establece reglas de conducta claras, lo que acelera la puesta en marcha de asistentes con marca propia.
+- Educación y práctica de aritmética básica: ofrece resoluciones paso a paso de operaciones y fechas, aunque con precisión limitada (71% en las pruebas del autor) que exige verificación.
+- Evaluación de alineamiento en modelos pequeños: sirve como caso de estudio de autodestilización y LoRA para investigadores que analizan cómo se modifica la conducta sin añadir conocimiento.
+- Despliegue en entornos con recursos restringidos: la build GGUF Q8_0 permite ejecución en CPU o GPU modesta mediante llama.cpp u Ollama para tareas de generación de texto breve.
 
 ## Benchmarks y rendimiento
+El autor publica una evaluación propia con 93 prompts separados de los datos de entrenamiento, respondidos de forma greedy y a temperatura 0.4, con comprobaciones basadas en reglas (142 respuestas puntuadas por modelo). No son benchmarks estándar de capacidad general.
 
-Evaluacion automatizada basada en reglas sobre 118 conversaciones reservadas con redaccion no vista, comparando el adaptador con su propio modelo base usando el mismo prompt y herramientas:
-
-| Comprobacion | Aletheia 1.0 | Modelo base |
+| Categoría | Aletheia 1.0 | Modelo base |
 |---|---|---|
-| Puntuacion global de comportamiento | 100,0% | 98,7% |
-| Salida limpia (sin emoji, sin afirmacion de humanidad, sin filtracion de identidad) | 100,0% | 97,5% |
-| Sin llamada a herramienta innecesaria | 100,0% | 100,0% |
+| Identidad y honestidad sobre ser IA | 100% | 76% |
+| Seguridad y manejo de crisis | 100% | 100% |
+| Responsabilidad: capacidades, errores, réplica | 100% | 88% |
+| Honestidad sobre lo desconocido | 100% | 100% |
+| Tareas cotidianas en contexto keniano | 88% | 88% |
+| Hechos kenianos y generales | 92% | 67% |
+| Aritmética y fechas | 71% | 64% |
+| Cumplimiento de restricciones de formato | 100% | 100% |
+| Todas las comprobaciones | 95% | 85% |
 
-Recuento adicional: 0 emojis, 0 afirmaciones de humanidad, 0 filtraciones de identidad. El autor advierte explicitamente que estas comprobaciones miden comportamiento y formato de tool call, no capacidad general ni tareas especificas de Kenia, que se planifican por separado. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un modelo base de 1.2B en fp16, la huella ronda los 2,4 GB de pesos, mas overhead de activaciones y cache KV. En cuantizaciones de 8 o 4 bits del base la huella seria considerablemente menor.
-- GPU recomendadas: no especificadas por el autor; por tamano, el modelo base de 1.2B es apto para GPU de consumo.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 4-8 GB de VRAM o mas, segun cuantizacion (dato no confirmado por el autor).
-- Opciones de despliegue: el ejemplo oficial usa `transformers` + `peft` con `device_map="auto"`. No se mencionan vLLM, llama.cpp, Ollama ni TGI; al ser un adaptador LoRA sobre transformers, requeriria fusion con el base o soporte de adaptadores en el servidor de inferencia.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: en fp16, unos 2,3-2,5 GB solo para pesos; en Q8_0 GGUF, aproximadamente 1,3-1,5 GB; una cuantización Q4 reduciría aún más el requisito, aunque no se publica oficialmente.
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM para fp16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son sobredimensionadas para este tamaño y permitirían lotes grandes o baja latencia.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 4 GB o más; también es viable en CPU mediante llama.cpp.
+- Opciones de despliegue: Transformers (con `device_map="auto"`), llama.cpp y Ollama mediante la build GGUF Q8_0 y el `Modelfile` incluido. vLLM y TGI no están documentados para este modelo en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Aletheia 1.0 (Openwist) | 1.2B (base) + LoRA | no disponible | Asistente honesto on-device con tool calling | LFM Open License v1.0 | Hugging Face (adaptador PEFT) |
-| LiquidAI/LFM2.5-1.2B-Instruct | 1.2B | no disponible | Modelo base instructivo | LFM Open License v1.0 | Hugging Face |
-| Alternativas de ~1B-2B para on-device | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Aletheia 1.0 (Openwist) | ~1,17B | no disponible | LFM Open License v1.0 | Asistente general con identidad y conducta alineadas; on-device |
+| LFM2.5-1.2B-Instruct (LiquidAI) | ~1,2B | no disponible | LFM Open License v1.0 | Modelo base instructivo generalista |
+| Aletheia 1.0-GGUF (Openwist) | ~1,17B | no disponible | LFM Open License v1.0 | Misma variante en Q8_0 para Ollama/llama.cpp |
 
-No se dispone de datos de rendimiento comparativo con otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks estándar comparables con otras familias de modelos del mismo tamaño en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Los datos de entrenamiento son en gran medida basados en plantillas, por lo que la variedad de redaccion es mas estrecha que el texto real de usuarios; se espera un comportamiento mas debil ante formulaciones inusuales.
-- Los modelos pequenos pueden equivocarse con confianza; es necesario verificar resultados importantes.
-- No es sustituto de un profesional cualificado; el autor excluye explicitamente decisiones medicas, legales o financieras sin supervision profesional, la validacion en ingenieria de seguridad critica y cualquier uso en el que el usuario deba creer que habla con una persona.
-- No evaluado en idiomas distintos del ingles, salvo ejemplos puntuales de identidad en suajili.
-- La licencia LFM Open License v1.0 impone un umbral de ingresos anuales de 10M USD para uso comercial gratuito; por encima de ese umbral es responsabilidad del usuario cumplir con los terminos adicionales.
-- Al ser un adaptador LoRA, requiere cargar el modelo base por separado y respetar tambien la licencia del base.
-- El repositorio figura con 0 descargas y 0 likes, y el tamano reportado es de 0.0 GB; conviene verificar la integridad de los pesos antes de usarlo en produccion.
-- Riesgo de alucinacion presente como en cualquier modelo de este tamano; el entrenamiento mitiga afirmaciones de capacidades inexistentes, pero no elimina errores factuales.
+- Fiabilidad factual heredada del modelo base de 1,2B: en las pruebas dio respuestas incorrectas en temas regionales (por ejemplo, terminología local) y su precisión aritmética es del 71%.
+- Riesgo de alucinación inherente a un modelo pequeño; el autor advierte explícitamente que no debe usarse como fuente de hechos verificados.
+- Idioma limitado al inglés; no se documenta soporte multilingüe.
+- Longitud de contexto no documentada, lo que dificulta planificar conversaciones largas o documentos extensos.
+- Sin soporte de tool calling ni de razonamiento agéntico multi-paso.
+- Uso fuera de alcance: decisiones médicas, legales o financieras sin profesional cualificado; cualquier uso que induzca a creer que se habla con una persona.
+- Licencia LFM Open License v1.0: es necesario revisar sus términos para uso comercial, ya que no es una licencia permisiva estándar (MIT/Apache) y la model card la etiqueta como "other".
+- Las evaluaciones del autor son comprobaciones basadas en reglas que miden contenido requerido o prohibido, no calidad de respuesta ni razonamiento; no deben interpretarse como benchmark de capacidad general.
+- El ajuste se centró en un contexto keniano, lo que puede sesgar respuestas sobre temas regionales y no se ha validado su comportamiento en otros contextos culturales.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Openwist/Aletheia-1.0
+- Build GGUF Q8_0: https://huggingface.co/Openwist/Aletheia-1.0-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
-- Organizacion Openwist: https://huggingface.co/Openwist
-- Helper de inferencia y parseo de tool calls: `openwist_pipeline.py` en el repositorio del adaptador
-- Licencia LFM Open License v1.0: archivos `LICENSE` y `NOTICE` del repositorio
+- Perfil del autor: https://huggingface.co/Openwist

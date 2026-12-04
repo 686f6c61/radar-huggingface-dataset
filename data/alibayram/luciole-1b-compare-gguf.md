@@ -2,95 +2,95 @@
 
 ## Resumen
 
-Luciole 1B compare GGUF es un repositorio de cuantizaciones en formato GGUF publicadas por el usuario alibayram a partir de Luciole-1B-Instruct-1.1, el modelo instructivo de 1.581 millones de parametros desarrollado por OpenLLM-France. El repositorio contiene dos variantes: el modelo base sin adaptador y la misma base con un adaptador LoRA (r16-v3-notes-lr25e6) fusionado, entrenado para planificar rutas de senderismo mediante el uso de herramientas. Ambas se distribuyen en cuantizacion Q8_0 y estan pensadas para ejecutarse en una instalacion estandar de Ollama con el runner de llama.cpp.
+Luciole 1B compare GGUF es un repositorio de pesos cuantizados en formato GGUF Q8_0 derivados del modelo base OpenLLM-France/Luciole-1B-Instruct-1.1, un transformer decoder-only de aproximadamente 1.580 millones de parametros (1.581.453.312 exactos) entrenado principalmente para frances e ingles. El autor, alibayram, publica tres variantes que comparten arquitectura y solo difieren en si llevan fusionado un adaptador LoRA orientado a planificacion de rutas a pie con uso de herramientas (tool use): el modelo sin adaptador, uno con el adaptador `r16-v1` (tres epocas) y otro con `r16-v3-notes-lr25e6` (una epoca).
 
-El interes del artefacto es doble. Por un lado, demuestra el flujo completo de conversion de pesos MLX de 8 bits a GGUF pasando por bf16, y documenta una limitacion concreta de la herramienta: llama.cpp no puede convertir el tokenizador de Luciole, por lo que los metadatos de tokenizador y arquitectura se copian del GGUF oficial de OpenLLM-France. Por otro, sirve como comparativa reproducible entre un modelo instructivo pequeno y su version ajustada con LoRA para una tarea de tool calling, con resultados declarados de 24 de 40 tareas resueltas frente a 0 de 40 del modelo sin adaptador, medidos sobre los pesos MLX originales y no sobre estos GGUF.
+El interes del repositorio no es tanto el modelo en si como el ejercicio de reproducibilidad y evaluacion comparativa: los tres ficheros se construyeron con el mismo pipeline (decuantizacion a bf16, fusion opcional del adaptador, conversion a Q8_0 con llama.cpp en el commit `9c003a97`), de modo que el adaptador es la unica variable. El autor documenta ademas una limitacion relevante del proceso: llama.cpp no puede convertir el tokenizer de Luciole, por lo que el tokenizer y los metadatos de arquitectura se copiaron del GGUF oficial de OpenLLM-France, lo que aproxima el tokenizer original.
 
-La relevancia actual reside en la ventana de ejecucion local: un modelo de 1.6 mil millones de parametros en Q8_0 ocupa aproximadamente 1.7 GB, lo que permite desplegar asistentes con soporte de herramientas en hardware de consumo y en entornos sin GPU dedicada, con licencia Apache 2.0 y soporte declarado de frances e ingles.
+La relevancia actual es doble: por un lado, ofrece una version ejecutable en Ollama estandar (runner de llama.cpp) de un modelo pequeno y multilingue con licencia Apache 2.0; por otro, documenta con honestidad que la recuantizacion y el tokenizer aproximado alteran las salidas greedy y, por tanto, los resultados de evaluacion, algo que cualquier equipo que convierta modelos a GGUF deberia tener en cuenta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Luciole-1B-Instruct-1.1; metadatos copiados del GGUF oficial de OpenLLM-France) |
+| Arquitectura | Transformer decoder-only (arquitectura de Luciole 1B; metadatos copiados del GGUF oficial de OpenLLM-France) |
 | Parametros totales | 1.581.453.312 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (unica incluida en el repositorio) |
-| Idiomas soportados | frances, ingles |
+| Tipos de cuantizacion | Q8_0 (unico formato publicado en el repo) |
+| Idiomas soportados | frances (fr), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dos ficheros); pesos origen en MLX 8 bits y safetensors del adaptador LoRA |
+| Formato de pesos | GGUF (tres ficheros Q8_0); el modelo base en safetensors y pesos MLX 8-bit |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Luciole-1B-Instruct-1.1, un transformer decoder-only de 1.581 millones de parametros afinado para instrucciones por OpenLLM-France. Sobre esa base, alibayram entreno un adaptador LoRA con rango 16 (checkpoint `r16-v3-notes-lr25e6`, paso 0002197) sobre los pesos MLX de 8 bits de `alibayram/Luciole-1B-Instruct-1.1-mlx-8bit`, con el objetivo de planificar rutas de senderismo invocando herramientas. El adaptador se entreno durante una epoca, segun se indica en la model card.
+El modelo subyacente es Luciole-1B-Instruct-1.1 de OpenLLM-France, un transformer decoder-only denso de unos 1.580 millones de parametros. Los ficheros de este repositorio no reentrenan el modelo: parten de los pesos MLX 8-bit de `alibayram/Luciole-1B-Instruct-1.1-mlx-8bit` (sha256 de `model.safetensors` `a71e2ca4…`), fusionan opcionalmente un adaptador LoRA y decuantizan a bf16 para convertir a Q8_0 con llama.cpp. Los adaptadores proceden de `alibayram/luciole-1b-distill-v2`: `r16-v1/adapters.safetensors` (sha256 `0e744641…`, tres epocas) y `r16-v3-notes-lr25e6/0002197_adapters.safetensors` (sha256 `312443ef…`, una epoca), ambos entrenados sobre los pesos MLX 8-bit para la tarea de planificar rutas a pie con herramientas.
 
-El proceso de publicacion es el elemento tecnico mas relevante. Para cada variante se parte de los pesos MLX de 8 bits, se fusiona o no el adaptador, se dequantiza a bf16 y se convierte a Q8_0 con llama.cpp (commit `9c003a97`). Como llama.cpp no puede convertir el tokenizador de Luciole, el tokenizador y los metadatos de arquitectura se copian del fichero `Luciole-1B-Instruct-1.1-Q8_0.gguf` de OpenLLM-France, lo que constituye una aproximacion, y `output.weight` se reemplaza por una copia exacta de la tabla de embeddings, igual que en ese fichero oficial. El script de construccion es `build_gguf.py`, alojado en el Space asociado.
-
-Es importante subrayar que los resultados reportados no se midieron sobre estos GGUF: se obtuvieron con los pesos MLX de 8 bits y el tokenizador nativo de Luciole sobre una version parcheada de Ollama. La recuantizacion y el tokenizador aproximado alteran las salidas greedy a partir de unos pocos tokens, por lo que el comportamiento de estos ficheros puede diferir del reportado.
+La innovacion tecnica destacable no esta en la arquitectura sino en el proceso de conversion y en su documentacion: el tokenizer de Luciole no es convertible por llama.cpp, de modo que se copiaron tokenizer y metadatos de arquitectura del GGUF oficial `Luciole-1B-Instruct-1.1-Q8_0.gguf` de OpenLLM-France, y `output.weight` es una copia exacta de la tabla de embeddings, igual que en ese fichero. El autor indica que dos construcciones independientes del fichero v1 en dos Mac distintos produjeron el mismo sha256 (`8ed1c8f8…`), lo que respalda la reproducibilidad del pipeline. No se detallan en la informacion disponible el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en frances e ingles, con plantilla de chat instructiva.
-- Uso de herramientas (tool calling / function calling), capacidad sobre la que se entreno especificamente el adaptador fusionado.
-- Planificacion de tareas multi-paso orientada a itinerarios de senderismo: seleccion de herramientas, encadenamiento de llamadas y sintesis de resultados.
-- Razonamiento basico y respuesta a instrucciones heredados del modelo Instruct 1.1 de OpenLLM-France.
-- Ejecucion local en CPU o GPU de gama baja mediante llama.cpp u Ollama, gracias al tamano reducido y a la cuantizacion Q8_0.
-- No se declaran capacidades de vision, audio, modo de razonamiento explicito ni contextos extendidos; no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en frances e ingles, con plantilla de chat propia (debe usarse la del `luciole-1b.Modelfile` del Space).
+- Uso de herramientas (tool calling): los adaptadores v1 y v3 estan entrenados para emitir llamadas a herramientas en el escenario de planificacion de rutas a pie; el modelo sin adaptador tambien intenta emitir llamadas, aunque con JSON incompleto en la mayoria de los casos.
+- Razonamiento multi-paso orientado a planificacion: seleccion de herramientas y argumentos para tareas de itinerario.
+- Capacidades multilingues limitadas a frances e ingles segun los metadatos de la model card.
+- No se documentan capacidades de vision, audio, modo thinking explicito ni function calling generico fuera del dominio de entrenamiento de los adaptadores.
 
 ## Casos de uso
 
-- Planificacion de rutas de senderismo con herramientas: el adaptador se entreno para descomponer una peticion en llamadas a funciones (geocodificacion, calculo de distancias, consulta meteorologica) y componer un itinerario; es el escenario de referencia del repositorio y el unico con evaluacion declarada.
-- Asistente conversacional local en frances: al ser un modelo de 1.6B en Q8_0 (unos 1.7 GB), puede desplegarse en un portatil sin GPU para tareas de atencion al usuario en entornos con requisitos de privacidad, siempre que el contexto requerido sea corto.
-- Prototipado de pipelines de tool calling: sirve como banco de pruebas barato para validar plantillas de chat, prompts de sistema y definiciones de herramientas antes de migrar a modelos mayores, comparando directamente la variante con adaptador frente a la base.
-- Evaluacion de tecnicas de ajuste eficiente: el par de ficheros (con y sin LoRA fusionado) permite medir el efecto de un adaptador r16 entrenado una epoca sobre una tarea concreta, con la salvedad de que las metricas originales se obtuvieron en MLX.
-- Generacion de texto y resumenes breves en ingles y frances: util para tareas de clasificacion, extraccion o redaccion acotada en dispositivos con recursos limitados.
-- Educacion e investigacion sobre cuantizacion: el repositorio documenta el flujo MLX a bf16 a GGUF Q8_0 y las limitaciones de llama.cpp con tokenizadores no soportados, lo que lo convierte en material didactico para quienes replican conversiones.
-- Despliegue en entornos air-gapped: al ser un unico fichero GGUF con licencia Apache 2.0, puede instalarse en infraestructura aislada sin dependencias de servicios externos.
+- Prototipado de agentes de planificacion de rutas: el fichero v1, con el adaptador fusionado, esta entrenado especificamente para emitir llamadas a herramientas de mapas y planificacion de caminatas; sirve para validar un bucle agente-motor en local antes de invertir en un modelo mayor.
+- Evaluacion de pipelines de cuantizacion: al publicar tres variantes construidas de forma identica salvo el adaptador, el repositorio permite medir cuanto afecta la fusion de LoRA y la recuantizacion Q8_0 a las salidas greedy en un runner de llama.cpp.
+- Despliegue ligero en Ollama: los ficheros se instalan en un Ollama estandar (probado con la version 0.40.18), lo que facilita probar un asistente conversacional frances/ingles en maquinas sin GPU dedicada.
+- Asistente conversacional en frances para entornos con recursos limitados: con 1.580 millones de parametros y cuantizacion Q8_0, el modelo cabe en equipos de gama consumer y puede servir de base para demos internas en francais.
+- Comparacion de adaptadores en investigacion: los ficheros v1 y v3 permiten estudiar el efecto del numero de epocas de un LoRA (tres frente a una) sobre la tasa de exito y la tasa de falsos positivos en tareas con herramientas.
+- Docencia y reproducibilidad: el script `build_gguf.py` del Space y los hashes documentados permiten reproducir la conversion paso a paso como ejercicio de ingenieria de modelos.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Modelo con adaptador | Modelo sin adaptador | Condiciones |
-|---|---|---|---|
-| Tareas de desarrollo resueltas | 24 de 40 | 0 de 40 | Pesos MLX 8 bits, tokenizador nativo de Luciole, Ollama parcheado |
+Los unicos datos publicados en la informacion disponible son las evaluaciones del propio autor sobre las 106 tareas de entrenamiento del Space (semilla 0, datos de mapa congelados, una ejecucion por tarea, Ollama 0.40.18 estandar, 26 de noviembre de 2026) y sobre las 40 tareas de desarrollo con pesos MLX. No son benchmarks estandar (MMLU, HumanEval, GSM8K) y no se han publicado resultados de esos benchmarks en la informacion disponible.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores corresponden a una evaluacion propia del autor sobre 40 tareas de desarrollo y no fueron medidas sobre los ficheros GGUF de este repositorio.
+| Variante | Tareas superadas (106, Ollama estandar) | Falsos SUCCESS declarados | Tareas superadas (40 dev, pesos MLX) |
+|---|---|---|---|
+| Sin adaptador (Q8_0) | 0 | 0 | 0 |
+| v1 (r16-v1, 3 epocas) | 35 | 43 | 14 |
+| v3-notes (r16-v3-notes-lr25e6, 1 epoca) | 5 | 84 | 24 |
+
+El autor advierte que, con los pesos MLX, el tokenizer propio y un Ollama parcheado, los resultados cambian (9, 0 y 0 tareas superadas respectivamente en las 106 tareas), y que una sola semilla no permite ordenar modelos separados por pocas tareas. Ademas, en 69 de sus 106 ejecuciones el fichero sin adaptador escribio llamadas a herramientas con argumentos JSON incompletos que Ollama rechaza con HTTP 500.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1.7 GB para Q8_0, mas el espacio de contexto y las estructuras de KV cache.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; tarjetas como RTX 3050, RTX 4060, RTX 4090 o superiores pueden alojarlo con holgura. Tambien es viable en CPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU discreta moderna e incluso en iGPU con memoria unificada suficiente.
-- Opciones de despliegue: Ollama (escenario previsto por el autor, con el Modelfile del Space), llama.cpp, y cualquier runtime compatible con GGUF como LM Studio; vLLM y TGI no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponibles. Al tratarse de Q8_0, la decodificacion es mas lenta que en cuantizaciones de 4 bits, pero el modelo es lo bastante pequeno para mantener velocidades interactivas en CPU.
+- VRAM estimada para inferencia: con Q8_0 y 1.580 millones de parametros, el peso ocupa aproximadamente 1,6 GB; sumando overhead de contexto y runtime, el consumo tipico se situa en torno a 2-3 GB, aunque no se publica una cifra oficial.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (por ejemplo, RTX 3050, RTX 4060, RTX 4090) es suficiente; tambien es viable en CPU.
+- Cabe en GPU consumer: si, en practicamente toda la gama actual, y en Apple Silicon mediante los pesos MLX del modelo base.
+- Opciones de despliegue: Ollama estandar (probado con 0.40.18), llama.cpp (commit de referencia `9c003a97`) y cualquier runtime compatible con GGUF; el modelo base tambien esta disponible en MLX 8-bit.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Luciole-1B-compare GGUF (este) | 1.581 M | no disponible | fr, en | Apache 2.0 | GGUF Q8_0 |
-| OpenLLM-France/Luciole-1B-Instruct-1.1 | 1.581 M | no disponible | fr, en | Apache 2.0 (segun este repo) | safetensors, GGUF Q8_0 oficial |
-| alibayram/Luciole-1B-Instruct-1.1-mlx-8bit | 1.581 M | no disponible | fr, en | Apache 2.0 (segun este repo) | MLX 8 bits |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Luciole 1B compare GGUF (este repo) | 1.581 M | no disponible | fr, en | Apache 2.0 | GGUF Q8_0 | Variantes con y sin LoRA de planificacion con herramientas |
+| OpenLLM-France/Luciole-1B-Instruct-1.1 | 1.581 M | no disponible | fr, en | Apache 2.0 | safetensors, GGUF oficial | Modelo base sin adaptadores; tokenizer original |
+| alibayram/Luciole-1B-Instruct-1.1-mlx-8bit | 1.581 M | no disponible | fr, en | Apache 2.0 | MLX 8-bit | Pesos de partida para los adaptadores; orientado a Apple Silicon |
 
-No se dispone de datos de rendimiento comparables entre estas variantes mas alla de la evaluacion de 40 tareas citada, y no se han proporcionado alternativas de otros desarrolladores en la informacion disponible.
+No se dispone en la informacion proporcionada de datos de benchmarks estandar que permitan comparar el rendimiento con modelos de otros autores del mismo tamano.
 
 ## Limitaciones y advertencias
 
-- Los resultados reportados (24 de 40 frente a 0 de 40) no se midieron sobre estos GGUF: la recuantizacion y el tokenizador aproximado modifican las salidas greedy tras unos pocos tokens.
-- El tokenizador no es el nativo de Luciole: se copia del GGUF oficial de OpenLLM-France, lo que puede introducir discrepancias en la tokenizacion de entradas y en el comportamiento en produccion.
-- El adaptador esta especializado en una unica tarea (planificacion de rutas de senderismo con herramientas); su ventaja no es necesariamente transferible a otros dominios de tool calling.
-- Modelo de 1.581 millones de parametros: capacidad de razonamiento limitada, mayor propension a alucinaciones y menor robustez que modelos de mayor escala.
-- Cobertura linguistica restringida a frances e ingles; el rendimiento en castellano no esta documentado.
-- Longitud de contexto no declarada; no debe asumirse una ventana amplia para conversaciones multi-turno largas.
-- Es imprescindible usar la plantilla de chat, el prompt de sistema y las secuencias de parada del `luciole-1b.Modelfile` del Space; omitirlos degrada la calidad de las respuestas.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, por lo que no existe validacion independiente de su funcionamiento.
-- Aunque la licencia declarada es Apache 2.0, conviene verificar los terminos del modelo base y del adaptador antes de un uso comercial.
+- El tokenizer y los metadatos de arquitectura son aproximados: se copiaron del GGUF oficial de OpenLLM-France porque llama.cpp no puede convertir el tokenizer de Luciole, lo que altera las salidas greedy tras unos pocos tokens.
+- La recuantizacion a Q8_0 modifica los resultados respecto a los pesos MLX originales; el autor lo documenta explicitamente y desaconseja tratar estos ficheros como equivalentes a los evaluados con MLX.
+- Tasa elevada de falsos positivos: el fichero v1 declaro SUCCESS en 43 de 106 tareas no superadas y el v3-notes en 84, lo que lo hace poco fiable como sistema autonomo sin verificacion externa.
+- El modelo sin adaptador genera JSON incompleto en la mayoria de las llamadas a herramientas (69 de 106 ejecuciones), rechazadas por Ollama con HTTP 500.
+- Los adaptadores estan entrenados para un dominio muy concreto (planificacion de rutas a pie con herramientas); no hay evidencia de buen rendimiento en tool calling generico.
+- Idiomas limitados a frances e ingles; no se documenta soporte de castellano.
+- Riesgo de alucinacion y sesgos: no se publican evaluaciones de sesgo ni de factualidad; al ser un modelo de 1B, la tasa de alucinacion en conocimiento factual es previsiblemente alta.
+- Evaluacion con una sola semilla: el autor advierte que no permite ordenar modelos separados por pocas tareas.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento de los adaptadores antes de desplegar en produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/alibayram/luciole-1b-compare-gguf
 - Space de comparacion: https://huggingface.co/spaces/alibayram/luciole-1b-compare
 - Modelo base: https://huggingface.co/OpenLLM-France/Luciole-1B-Instruct-1.1
-- Pesos MLX de 8 bits: https://huggingface.co/alibayram/Luciole-1B-Instruct-1.1-mlx-8bit
-- Repositorio del adaptador: https://huggingface.co/alibayram/luciole-1b-distill-v2
-- GGUF oficial de referencia: https://huggingface.co/OpenLLM-France/Luciole-1B-Instruct-1.1-Q8_0.gguf
+- GGUF oficial del modelo base: https://huggingface.co/OpenLLM-France/Luciole-1B-Instruct-1.1-Q8_0.gguf
+- Pesos MLX 8-bit: https://huggingface.co/alibayram/Luciole-1B-Instruct-1.1-mlx-8bit
+- Adaptadores LoRA: https://huggingface.co/alibayram/luciole-1b-distill-v2

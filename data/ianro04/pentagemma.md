@@ -2,55 +2,51 @@
 
 ## Resumen
 
-PentaGemma es un ajuste fino de Gemma 4 E2B IT, el modelo instructivo de Google de la familia Gemma 4, especializado en resúmenes de texto de exactamente cinco frases. Lo desarrolla ianro04 como proyecto personal de aficionado y se distribuye principalmente en formato GGUF cuantizado Q4_K_S para su uso con llama.cpp. El modelo base es un transformer denso de aproximadamente 4.650 millones de parámetros, según los pesos en safetensors del repositorio.
+PentaGemma es un ajuste fino (fine-tune) del modelo Gemma 4 E2B IT de Google, desarrollado por el usuario ianro04 como proyecto personal de aficionado. Su proposito declarado es la generacion de resumenes de texto de exactamente cinco frases, una especializacion deliberadamente estrecha que el autor presenta tambien como una "obsesion por el numero 5". El modelo parte de la variante instructiva E2B de la familia Gemma 4 y se ha entrenado sobre el dataset `abisee/cnn_dailymail`, un corpus clasico de resumen de noticias.
 
-El problema que aborda es acotado pero concreto: producir resúmenes con una restricción de longitud fija y estricta (cinco frases), algo que los modelos generalistas no garantizan de forma consistente sin prompting elaborado. El ajuste se realizó sobre el dataset abisee/cnn_dailymail, un corpus clásico de resumen de noticias, lo que orienta el modelo hacia documentos periodísticos en inglés.
+El ajuste se realizo con la libreria Unsloth y se distribuye principalmente en formato GGUF para su uso con llama.cpp; el repositorio ocupa 27,8 GB e incluye un archivo cuantizado Q4_K_S como artefacto principal y un proyector multimodal F16 separado. El dato de safetensors indica 4.647.450.147 parametros totales, lo que situa el modelo en la gama de ~4,6 mil millones de parametros, coherente con una variante compacta de Gemma 4.
 
-Su relevancia es limitada y fundamentalmente práctica: sirve como ejemplo reproducible de fine-tuning con Unsloth y conversión a GGUF, y como utilidad de resumen ligera que puede ejecutarse en CPU o en GPU consumer. No está pensado como modelo de propósito general ni compite con modelos frontera; su interés reside en la especialización y en la simplicidad del despliegue local.
+La relevancia de esta ficha es limitada pero ilustrativa: muestra el flujo tipico de adaptacion de un modelo base abierto a una tarea concreta mediante fine-tuning ligero y cuantizacion para despliegue local. No es un modelo de proposito general ni compite con los grandes modelos de resumen; es una pieza de demostracion con 877 descargas y sin likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivada de Gemma 4 E2B IT) |
+| Arquitectura | Transformer decoder-only (familia Gemma 4, variante E2B) |
 | Parametros totales | 4.647.450.147 |
-| Parametros activos | no disponible (no es MoE según los datos disponibles) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_S (GGUF); F16 para el proyector multimodal (mmproj) |
-| Idiomas soportados | no disponible (entrenado sobre CNN/DailyMail, en inglés) |
+| Tipos de cuantizacion | Q4_K_S (GGUF), F16 para el proyector multimodal |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (Q4_K_S, F16-mmproj); safetensors en el repositorio base |
-| Modelo base | google/gemma-4-E2B-it |
-| Dataset de ajuste | abisee/cnn_dailymail |
-| Tamano del repositorio | 27,8 GB |
-| Descargas | 111 |
-| Pipeline declarado | summarization |
+| Formato de pesos | GGUF (safetensors disponible en el repo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base Gemma 4 E2B IT, un transformer denso de unos 4.650 millones de parámetros en formato instructivo. No se dispone de información detallada sobre la composición del corpus de preentrenamiento del modelo original ni sobre el número de tokens utilizados en el ajuste fino; la model card solo indica que se empleó el dataset abisee/cnn_dailymail, compuesto por artículos de noticias y sus resúmenes de referencia.
+PentaGemma hereda la arquitectura del modelo base `unsloth/gemma-4-E2B-it`, un transformer decoder-only de la familia Gemma 4 en su variante E2B. No se dispone de detalles publicados sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni ventana de contexto en la informacion proporcionada; estos datos deben consultarse en la model card del modelo base.
 
-El ajuste fino y la conversión a GGUF se realizaron con Unsloth, una herramienta orientada a fine-tuning eficiente en memoria y a la exportación de pesos cuantizados para llama.cpp. La model card no documenta si hubo RLHF, DPO ni otras etapas de alineación posteriores al ajuste supervisado, ni detalla hiperparámetros, número de épocas o tamaño efectivo del conjunto de entrenamiento. Tampoco se especifican innovaciones técnicas propias más allá de la especialización en la restricción de cinco frases.
+El entrenamiento consistio en un fine-tuning supervisado sobre el dataset `abisee/cnn_dailymail`, orientado a producir resumenes de cinco frases. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable es de proceso, no de arquitectura: el uso de Unsloth para el ajuste y la conversion a GGUF, y la publicacion de un proyector multimodal separado (`gemma-4-e2b-it.F16-mmproj.gguf`) que permite reutilizar la parte visual del modelo base de forma independiente.
 
 ## Capacidades
 
-- Generación de resúmenes de texto con una restricción estricta de cinco frases, su función principal.
-- Resumen de documentos largos de tipo noticia o artículo, en línea con el dataset de entrenamiento.
-- Conversación multi-turno heredada del modelo base instructivo, aunque no es su objetivo declarado.
-- Soporte multimodal parcial: se incluye un archivo F16-mmproj para el proyector, lo que sugiere capacidad de entrada de imágenes heredada del base, sin documentación sobre su calidad tras el ajuste.
-- Ejecución local mediante llama.cpp, incluido el modo CLI con plantilla Jinja (`--jinja`).
-- No se documenta soporte específico de tool calling, function calling ni razonamiento agéntico multi-paso.
-- Capacidades multilingües no documentadas; el entrenamiento se realizó sobre un corpus en inglés.
+- Generacion de resumenes de texto de cinco frases, su tarea principal y para la que fue ajustado.
+- Generacion de texto general heredada del modelo base instructivo Gemma 4 E2B IT.
+- Capacidades multimodales parciales: el repo incluye un proyector F16 para uso multimodal separado, aunque el autor no detalla su alcance.
+- Soporte de conversacion multi-turno (tag `conversational` en el repo).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Resumen de noticias en pipelines editoriales: el modelo recibe un artículo y devuelve un resumen de cinco frases, útil para generar sinopsis breves y homogéneas en portales de contenido, gracias a su ajuste específico sobre CNN/DailyMail.
-- Boletines y newsletters automatizados: integrado en un script que procesa fuentes RSS y produce un resumen de longitud fija por cada noticia, lo que simplifica el diseño de plantillas y el control de espacio.
-- Preprocesado para sistemas de recuperación: generar resúmenes compactos de documentos antes de indexarlos, reduciendo el coste de almacenamiento y de cómputo en la fase de búsqueda.
-- Herramienta de escritorio o local sin conexión: al distribuirse en GGUF Q4_K_S, puede ejecutarse en CPU con llama.cpp para resumir documentos sin enviar datos a servicios externos.
-- Prototipado y docencia: sirve como ejemplo completo y reproducible de fine-tuning con Unsloth y exportación a GGUF, útil en talleres sobre ajuste de modelos pequeños.
-- Resumen de actas o informes internos: para documentos con estructura similar a noticias (informes, comunicados), puede generar un extracto de cinco frases como primer borrador revisable por una persona.
-- Experimentación multimodal: el archivo mmproj permite probar entradas de imagen combinadas con texto, aunque sin garantías documentadas sobre la calidad del resumen resultante.
+- Resumen de articulos de noticias: el modelo se entreno sobre CNN/DailyMail, por lo que es adecuado para condensar noticias en cinco frases, su escenario natural.
+- Generacion de resumenes ejecutivos en pipelines de contenido: puede integrarse en un flujo que reciba texto largo y devuelva un resumen acotado de longitud fija, util cuando se exige formato uniforme.
+- Preprocesado para busqueda y RAG: resumir documentos antes de indexarlos reduce el ruido y el coste de almacenamiento en sistemas de recuperacion.
+- Demostracion educativa de fine-tuning: sirve como ejemplo reproducible de ajuste con Unsloth y despliegue en GGUF para talleres y cursos.
+- Prototipado local en CPU: al distribuirse en GGUF Q4_K_S, puede ejecutarse con llama.cpp en equipos sin GPU, util para pruebas de concepto.
+- Resumen de actas o correos en entornos con recursos limitados: su tamano compacto permite desplegarlo en un portatil o servidor modesto para tareas de sintesis de texto corto.
+- Integracion en la Space de demostracion del autor: el modelo esta pensado para su Space dedicado, con ZeroGPU cuando esta disponible y CPU como respaldo.
 
 ## Benchmarks y rendimiento
 
@@ -58,41 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo principal Q4_K_S de un modelo de ~4,65 mil millones de parámetros ocupa del orden de 3 GB; con overhead de contexto, un presupuesto de 4 a 6 GB de VRAM o RAM es razonable.
-- GPU recomendadas: cualquier GPU consumer con 6 GB o más (RTX 3060, RTX 4060, RTX 4090) puede alojar el modelo cuantizado; en centros de datos, A100 o H100 lo ejecutan con holgura, aunque están sobredimensionadas para este tamaño.
-- Cabe en GPU consumer: sí, en la mayoría de tarjetas con 6 GB o más; también en CPU, aunque la model card advierte que en CPU puede ser muy lento con documentos largos.
-- Opciones de despliegue: llama.cpp (llama-cli con `--jinja`), y por extensión entornos compatibles con GGUF como Ollama o servidores basados en llama.cpp; el Space del autor usa ZeroGPU con reserva a CPU.
-- Latencia y throughput: no disponibles de forma numérica; la model card solo indica que el modo CPU puede ser muy lento para documentos grandes.
+- VRAM estimada para inferencia: con cuantizacion Q4_K_S, un modelo de ~4,6 mil millones de parametros requiere aproximadamente 3-4 GB de memoria, mas overhead de contexto y del proyector multimodal si se usa.
+- GPU recomendadas: no especificadas por el autor; por tamano, una RTX 3060 de 12 GB o superior es suficiente para la variante cuantizada.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas para Q4_K_S; el proyector F16 y contextos largos incrementan el requisito.
+- Opciones de despliegue: llama.cpp (comando de ejemplo `llama-cli -hf ianro04/PentaGemma --jinja`), y por extension cualquier frontal compatible con GGUF como Ollama o LM Studio; no se documenta soporte de vLLM o TGI.
+- Latencia y throughput: no disponibles; el autor advierte que el fallback a CPU en su Space puede ser "muy lento" para documentos grandes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PentaGemma | 4,65 B | no disponible | Resumen de 5 frases | Apache-2.0 | GGUF |
-| google/gemma-4-E2B-it | no disponible en esta ficha | no disponible | Propósito general instructivo | Términos de Gemma (no disponibles aquí) | safetensors, GGUF |
-| Modelos de resumen tipo BART/T5 (p. ej. facebook/bart-large-cnn) | ~0,4 B | ~1.024 tokens | Resumen abstractivo | MIT / Apache-2.0 según variante | safetensors |
+| PentaGemma | 4.647.450.147 | no disponible | Resumen de 5 frases | Apache-2.0 | GGUF en HF |
+| Gemma 4 E2B IT (base) | ~4,6 B (variante E2B) | no disponible | Proposito general instructivo | Apache-2.0 | safetensors y GGUF |
+| Modelos de resumen genericos (p. ej. BART, PEGASUS) | 0,4-0,6 B tipico | 1.024 tokens tipico | Resumen abstractivo | MIT / Apache-2.0 | HF |
 
-La comparación con modelos de resumen clásicos como BART-large-CNN es la más directa por tarea: PentaGemma ofrece una ventana de contexto presumiblemente mayor y una restricción explícita de cinco frases, pero carece de benchmarks publicados que permitan comparar calidad. Frente a su modelo base, la diferencia es la especialización, a costa de perder generalidad.
+La comparativa con modelos de resumen clasicos es orientativa: PentaGemma es mucho mayor en parametros que BART o PEGASUS, pero su ventaja es la instruccion explicita de cinco frases y la herencia de capacidades conversacionales del modelo base. No se dispone de datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- Proyecto de aficionado: la model card lo describe explícitamente como hobby, sin evaluación formal ni garantías de calidad.
-- Ausencia total de benchmarks publicados; no hay evidencia cuantitativa de su rendimiento frente a alternativas.
-- Entrenado sobre CNN/DailyMail, en inglés: el comportamiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
-- Riesgo de alucinación inherente a los modelos generativos pequeños; en resúmenes de documentos largos puede omitir información o introducir detalles no presentes en el texto.
-- La restricción de cinco frases puede incumplirse en entradas atípicas o muy largas, y puede forzar resúmenes incompletos en documentos complejos.
-- El modo CPU puede ser muy lento con documentos grandes, según advierte el autor.
-- Aunque la licencia declarada es Apache-2.0, el modelo deriva de Gemma 4, cuyos términos de uso pueden imponer condiciones adicionales; conviene verificar la compatibilidad antes de un uso comercial.
-- Capacidades multimodales presentes pero sin documentación de calidad tras el ajuste.
-- Contexto máximo no documentado; no debe asumirse una ventana larga sin verificación empírica.
+- Proyecto de aficionado sin validacion formal: no hay evaluacion publicada de calidad, coherencia ni fidelidad de los resumenes.
+- Especializacion estrecha: el ajuste fuerza resumenes de cinco frases; puede degradar el comportamiento en otras tareas respecto al modelo base.
+- Riesgo de alucinacion: como todo modelo generativo, puede introducir datos no presentes en el texto original, especialmente en documentos largos.
+- Sesgos: no documentados; hereda los del modelo base Gemma 4 y los del corpus CNN/DailyMail, centrado en noticias en ingles.
+- Idioma: el dataset de entrenamiento es en ingles; el rendimiento en castellano no esta garantizado ni documentado.
+- Contexto: la longitud de contexto no se especifica en la informacion disponible; documentos muy largos pueden truncarse.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Gemma 4 y de los datos de entrenamiento.
+- Despliegue en CPU: el autor advierte de latencia muy alta en el fallback a CPU de su Space.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ianro04/PentaGemma
-- Space de demostración: https://huggingface.co/spaces/ianro04/PentaGemma
+- Space de demostracion: https://huggingface.co/spaces/ianro04/PentaGemma
 - Notebook de Kaggle: https://www.kaggle.com/code/cloudeerie/pentagemma/
 - Repositorio GitHub: https://github.com/CloudEerie/PentaGemma
+- Modelo base: https://huggingface.co/unsloth/gemma-4-E2B-it
 - Unsloth: https://github.com/unslothai/unsloth
-- Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Dataset de ajuste: https://huggingface.co/datasets/abisee/cnn_dailymail
+- Dataset: https://huggingface.co/datasets/abisee/cnn_dailymail
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

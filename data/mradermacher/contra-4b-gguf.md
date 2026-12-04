@@ -2,49 +2,49 @@
 
 ## Resumen
 
-ConTra-4B-GGUF es la distribucion en formato GGUF del modelo ConTra-4B, un modelo orientado a la recuperacion contextual de documentos (contextual retrieval) y a pipelines de generacion aumentada por recuperacion (RAG). El modelo original lo desarrolla JJHou1 y esta cuantizado por mradermacher, un autor habitual en la publicacion de versiones GGUF de modelos open source. El repositorio se publico el 27 de noviembre de 2026 y esta etiquetado con los casos de uso `contextual-retrieval`, `rag` y `document-retrieval`.
+ConTra-4B-GGUF es la distribucion en formato GGUF del modelo ConTra-4B, un modelo de 4.205 millones de parametros desarrollado originalmente por JJHou1 y cuantizado por mradermacher. El modelo esta disenado especificamente para tareas de recuperacion contextual (contextual retrieval) y recuperacion de documentos en pipelines de RAG (Retrieval-Augmented Generation). Su proposito es mejorar la fase de recuperacion de informacion, probablemente reordenando o puntuando documentos candidatos en funcion de su relevancia respecto a una consulta, dentro de un contexto conversacional.
 
-La informacion disponible sobre el modelo es escasa. La model card del repositorio GGUF es fundamentalmente una plantilla de cuantizacion de mradermacher y no describe la arquitectura, los datos de entrenamiento ni el rendimiento del modelo base. El dato de parametros en safetensors del repositorio (333.514.240) no concuerda con el nombre comercial "4B", por lo que debe tratarse con cautela: probablemente corresponda a un componente parcial o a un error de metadatos. El unico idioma declarado es el ingles.
+La relevancia de esta publicacion radica en que ofrece el modelo en multiples niveles de cuantizacion GGUF (desde Q2_K hasta f16, ademas de complementos multi-modales mmproj), lo que permite desplegarlo en hardware de consumo con requisitos de VRAM moderados. El modelo base cuenta con aproximadamente 4.200 millones de parametros, lo que lo situa en la gama media de modelos desplegables localmente.
 
-A pesar de la falta de documentacion, el modelo resulta relevante para quien necesite desplegar un recuperador/reranker contextual en entornos con recursos limitados, ya que la disponibilidad de cuantizaciones GGUF (desde Q2_K hasta Q8_0, mas variantes IQ) permite ejecutarlo en CPU o en GPU de consumo mediante llama.cpp u Ollama.
+La informacion disponible sobre la arquitectura interna, el proceso de entrenamiento y los datos de evaluacion es muy limitada: la model card del repositorio GGUF es fundamentalmente una guia de cuantizaciones y no detalla el diseno del modelo base. Se referencia el paper arXiv 2611.34366 como fuente tecnica del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base orientado a contextual retrieval; detalles no publicados en la informacion disponible) |
-| Parametros totales | 333.514.240 segun safetensors del repo (el nombre indica "4B"; discrepancia no aclarada) |
+| Arquitectura | no disponible (modelo base de tipo transformer, segun tags de transformers) |
+| Parametros totales | 4.205.751.296 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS; ademas mmproj-Q8_0 y mmproj-f16 (suplemento multimodal) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj-Q8_0 y mmproj-f16 |
 | Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado en la informacion disponible detalles sobre la arquitectura del modelo base (tipo de transformer, atencion, capas, dimensiones), el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El modelo esta etiquetado como `contextual-retrieval`, `rag` y `document-retrieval`, lo que sugiere un entrenamiento orientado a tareas de recuperacion de documentos y contextualizacion de fragmentos para pipelines RAG, pero no se dispone de la metodologia concreta.
+No se dispone de informacion detallada sobre la arquitectura del modelo base ConTra-4B en la documentacion proporcionada. Los tags del repositorio indican que se trata de un modelo de tipo transformer (libreria transformers), orientado a tareas de recuperacion contextual y recuperacion de documentos para RAG. El nombre "ConTra" sugiere una especializacion en contextual retrieval, aunque no se detalla si emplea mecanismos de atencion especificos, decodificacion especulativa u otras innovaciones tecnicas.
 
-El repositorio incluye archivos `mmproj` (multi-modal supplement) en Q8_0 y f16, lo que indica que el modelo base podria tener capacidades multimodales (proyeccion de vision), aunque no se documenta su funcionamiento. Las cuantizaciones publicadas son estaticas; el autor indica que las cuantizaciones ponderadas/imatrix no estan disponibles en el momento de la publicacion.
+Respecto al entrenamiento, no se especifican el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card unicamente referencia el paper arXiv 2611.34366 como documentacion tecnica del modelo original, sin reproducir sus contenidos. La presencia de archivos mmproj (multi-modal supplement) en el repositorio GGUF sugiere que el modelo base podria tener capacidades multimodales, aunque no se confirma en el texto disponible.
 
 ## Capacidades
 
-- Recuperacion contextual de documentos y fragmentos para pipelines RAG, segun las etiquetas del repositorio.
-- Generacion de representaciones o puntuaciones orientadas a `document-retrieval` (funcion exacta no documentada).
-- Soporte multimodal potencial mediante los archivos `mmproj` incluidos (vision), aunque no se detalla su alcance.
-- Idiomas: unicamente ingles declarado.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Modo thinking explicito: no disponible en la informacion.
+- Recuperacion contextual: disenado para puntuar o reordenar documentos en funcion de su relevancia respecto a una consulta dentro de un contexto conversacional.
+- Recuperacion de documentos para RAG: integrable en pipelines de generacion aumentada por recuperacion.
+- Procesamiento en ingles: el modelo declara unicamente el idioma ingles.
+- Posible soporte multimodal: la presencia de archivos mmproj (multi-modal supplement) sugiere capacidad de procesamiento de imagenes, aunque no se confirma explicitamente.
+- Compatibilidad con endpoints: el tag endpoints_compatible indica que puede desplegarse en infraestructuras de inferencia compatibles.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Recuperacion aumentada en chatbots documentales: el modelo puede emplearse como componente de recuperacion/contextualizacion en un pipeline RAG sobre corpus en ingles, integrado con un generador independiente.
-- Busqueda semantica en bases de conocimiento internas: adecuado para indexar y recuperar fragmentos relevantes de documentacion tecnica o legal en ingles, dado su enfoque en `document-retrieval`.
-- Reranking de resultados: puede utilizarse para reordenar candidatos recuperados por un buscador vectorial antes de pasarlos al modelo generador.
-- Despliegue en entornos con recursos limitados: las cuantizaciones Q2_K a Q8_0 permiten ejecucion en CPU o GPU de consumo mediante llama.cpp u Ollama, util para prototipos y entornos sin GPU dedicada.
-- Procesamiento de documentos con imagenes: si se confirma la funcionalidad del `mmproj`, podria extraer contexto de documentos escaneados o con contenido visual en ingles.
-- Evaluacion comparativa de tecnicas de contextual retrieval: util como referencia reproducible en experimentos academicos gracias a su formato GGUF y a la referencia arXiv indicada.
+- Reordenacion de documentos en RAG: el modelo puede utilizarse como reranker para reordenar los documentos recuperados por un buscador vectorial antes de pasarlos al modelo generador, mejorando la precision de las respuestas.
+- Recuperacion contextual en atencion al cliente: integrado en un sistema de soporte, permite localizar los fragmentos de documentacion mas relevantes para cada consulta del usuario dentro de una conversacion multi-turno.
+- Busqueda semantica en bases de conocimiento internas: desplegado con llama.cpp u Ollama, permite construir un motor de busqueda sobre documentacion corporativa en ingles.
+- Filtrado de candidatos en pipelines de QA documental: puntua pares pregunta-documento para descartar recuperaciones irrelevantes antes de la generacion.
+- Prototipado local de sistemas RAG: gracias a las cuantizaciones Q4_K_M (2,8 GB) puede ejecutarse en equipos de desarrollo sin GPU dedicada para validar pipelines de recuperacion.
+- Evaluacion de relevancia en conjuntos de datos: uso como modelo de puntuacion para anotar o validar la relevancia de documentos en tareas de evaluacion de sistemas de recuperacion.
+- Despliegue en entornos con recursos limitados: las cuantizaciones Q2_K (2,1 GB) permiten ejecutar el modelo en hardware muy modesto para pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
@@ -52,33 +52,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision al no confirmarse el tamano real (el nombre sugiere 4B; los safetensors del repo indican ~333M parametros). Como referencia orientativa, un modelo de 4B en Q4_K_M ocupa aproximadamente 2,5-3 GB y en Q8_0 unos 4,5 GB; un modelo de ~333M en Q4_K_M ocuparia del orden de 200-300 MB.
-- GPU recomendadas: no disponible. Para un modelo de 4B cuantizado bastaria una RTX 3060/4060 (8-12 GB) o superior; para ~333M cualquier GPU consumer moderna es suficiente.
-- GPU de consumo: probablemente si, en funcion del tamano real; las cuantizaciones Q4_K_M y Q5_K_M son las mas habituales para este perfil.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el repo declara `endpoints_compatible` y libreria `transformers`.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia (segun cuantizacion):
+  - Q2_K: ~2,1 GB de pesos; ~2,5-3 GB de VRAM total con contexto moderado.
+  - Q4_K_M: ~2,8 GB de pesos; ~3,5-4 GB de VRAM total.
+  - Q8_0: ~4,6 GB de pesos; ~5,5-6 GB de VRAM total.
+  - f16: ~8,5 GB de pesos; ~9-10 GB de VRAM total.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o mas de VRAM para cuantizaciones Q4/Q5; RTX 3060, RTX 4060, RTX 4090 para cuantizaciones superiores; A100/H100 solo necesarias para despliegues de alta concurrencia.
+- Cabe en GPU consumer: si, en practicamente todas las GPU modernas con 6 GB o mas de VRAM usando Q4_K_M o inferiores.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers y endpoints compatibles.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan una comparacion rigurosa.
+No se dispone de informacion suficiente sobre modelos comparables de recuperacion contextual del mismo tamano en la documentacion proporcionada. Los datos de rendimiento del modelo base no estan publicados en la informacion disponible, lo que impide una comparacion cuantitativa fiable.
+
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| ConTra-4B-GGUF | 4.205 M | no disponible | no disponible | GGUF |
+| Alternativas de reranking/RAG | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Documentacion muy escasa: la model card del repo GGUF no describe arquitectura, entrenamiento ni evaluacion del modelo base.
-- Discrepancia de parametros: el nombre indica "4B" pero safetensors reporta 333.514.240 parametros; conviene verificar el modelo base antes de usarlo en produccion.
-- Licencia no disponible: no se puede confirmar el uso comercial; es imprescindible consultar la licencia del modelo base JJHou1/ConTra-4B.
-- Solo ingles declarado: no apto para produccion en castellano u otros idiomas sin evaluacion adicional.
-- Riesgo de alucinacion: inherente a modelos generativos; en tareas de recuperacion, verificar la relevancia de los fragmentos devueltos.
-- Cuantizaciones estaticas: el autor no ha publicado versiones ponderadas/imatrix, lo que puede afectar a la calidad en cuantizaciones bajas (Q2_K, Q3_K_S).
-- Funcionalidad multimodal no documentada: los archivos `mmproj` estan presentes pero no se especifica su uso ni su calidad.
-- Sin senales de adopcion: 0 descargas y 0 likes en el momento de la consulta, lo que limita la validacion por parte de la comunidad.
+- Idioma: el modelo declara unicamente soporte de ingles; su rendimiento en castellano no esta documentado y probablemente sea limitado.
+- Licencia no disponible: no se especifica la licencia del modelo base ni de la cuantizacion, lo que impide confirmar si el uso comercial esta permitido. Es imprescindible verificar la licencia en el repositorio del modelo base (JJHou1/ConTra-4B) antes de usarlo en produccion.
+- Informacion tecnica escasa: no se documentan contexto maximo, datos de entrenamiento ni benchmarks, lo que dificulta evaluar su calidad frente a alternativas.
+- Riesgo de alucinacion: como modelo de recuperacion, puede puntuar como relevantes documentos que no lo son; se recomienda validacion humana en flujos criticos.
+- Cuantizaciones de baja calidad: las variantes Q2_K y Q3_K pueden degradar la calidad de las puntuaciones; se recomienda Q4_K_M o superior para uso en produccion.
+- Especializacion: el modelo esta disenado para recuperacion, no para generacion de texto general; no debe emplearse como modelo conversacional.
+- Sesgos: no se documentan sesgos conocidos, pero al entrenarse presumiblemente con datos en ingles puede reflejar sesgos culturales y linguisticos de dichos datos.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/ConTra-4B-GGUF
 - Modelo base: https://huggingface.co/JJHou1/ConTra-4B
-- Referencia arXiv indicada en la model card: arxiv:2611.34366
-- Pagina de descargas del autor: https://hf.tst.eu/model#ConTra-4B-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#ConTra-4B-GGUF
+- Paper de referencia: arXiv 2611.34366
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Analisis de cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del cuantizador: https://www.nethype.de/

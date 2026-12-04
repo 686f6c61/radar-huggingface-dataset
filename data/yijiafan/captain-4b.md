@@ -1,103 +1,93 @@
 # YijiaFan/CaPtain-4B
 
 ## Resumen
+CaPtain-4B es un agente robótico de código abierto desarrollado por YijiaFan, resultado del post-entrenamiento de Qwen3.5-4B mediante supervisión fina (SFT) y aprendizaje por refuerzo (RL) con un crítico físico. A diferencia de los modelos visión-lenguaje-acción (VLA) convencionales, este modelo no emite acciones ni consignas articulares directamente: en cada petición escribe Python para un único tool `python` dentro de un entorno sandbox persistente (Python 3.11) que expone 22 capacidades robóticas de bajo nivel (percepción, medición geométrica, movimiento protegido a nivel de cinemática inversa) más `finish()`.
 
-CaPtain-4B es un modelo de lenguaje y visión (VLM) afinado a partir de Qwen3.5-4B por YijiaFan, presentado como el modelo final del pipeline "CaPtain: A Pipeline for Post-Training Code-as-Policy Robot Agents". No es un modelo de acción directa (VLA): es un agente que escribe código Python para controlar un robot a través de un arnés externo denominado CaPtain-Harness, lee los recibos de sus propias llamadas al robot y decide por sí mismo cuándo la tarea ha terminado.
+El modelo resuelve el problema de controlar un robot mediante un bucle agente-código: observa imágenes de cámara, su propio código y una línea de recibo por cada llamada robótica, y decide por sí mismo cuándo la tarea ha terminado. La percepción se delega a servicios externos (SAM 3 para segmentación y Molmo2-8B para marcado de puntos), combinados con retroproyección de profundidad. Su relevancia radica en que demuestra que un modelo pequeño (5.170 millones de parámetros) puede superar a modelos frontera en tareas robóticas simuladas cuando se le dota de un arnés adecuado y se le entrena con RL sobre ejecuciones reales.
 
-El modelo parte de la arquitectura Qwen3_5ForConditionalGeneration (transformer multimodal con torre de visión) y ha pasado por un proceso de ajuste supervisado (SFT) seguido de aprendizaje por refuerzo (RL). Durante el SFT la torre de visión se mantuvo congelada. El `lm_head` está desvinculado del embeddings de entrada. Los pesos se distribuyen en bf16 safetensors con un total de 5.174.964.736 parámetros, y el repositorio ocupa 10,4 GB.
-
-Su relevancia actual reside en que propone un paradigma distinto para la robótica encarnada: en lugar de predecir acciones o posiciones articulares, el modelo genera programas Python que invocan 22 capacidades de bajo nivel (percepción, medición geométrica, movimiento protegido a nivel de cinemática inversa) más una función `finish()`. El modelo solo funciona correctamente dentro de su arnés específico; fuera de él se comporta como un VLM pequeño convencional sin capacidad robótica.
+La arquitectura es `Qwen3_5ForConditionalGeneration` con `lm_head` desligado, torre de visión congelada durante el SFT y pesos en bf16 safetensors. Se distribuye bajo licencia Apache 2.0 y su uso efectivo requiere el arnés CaPtain-Harness; fuera de él el modelo se comporta como un VLM pequeño ordinario sin capacidad robótica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con torre de visión) |
-| Parametros totales | 5.174.964.736 |
+| Parametros totales | 5.174.964.736 (5,17 mil millones) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 81.920 tokens en el servidor vLLM configurado; ventana de 64k tokens con compactación del arnés durante la evaluación |
+| Longitud de contexto | 81.920 tokens en servicio (ventana de evaluación de 64k con compactación del arnés) |
 | Tipos de cuantizacion | no disponible (pesos publicados en bf16 safetensors) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (bf16) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen3.5-4B, un transformer multimodal con torre de visión, y se somete a un proceso de post-entrenamiento en dos fases: SFT sobre el dataset `YijiaFan/CaPtain-SFT-Data` (que superó las 18.000 descargas en Hugging Face) y RL con un crítico físico descrito en el artículo "CaPtain: Post-Training Open Robot-Use Agents with a Physics Critic". Durante el SFT la torre de visión permaneció congelada y el `lm_head` se mantuvo desligado. El checkpoint SFT se publica por separado como `YijiaFan/CaPtain-4B-SFT` y sirve de inicialización y referencia KL para el RL.
 
-El modelo se construye sobre Qwen3.5-4B, un transformer multimodal con torre de visión. La innovación principal no está en la arquitectura base sino en el paradigma de entrenamiento: el modelo aprende a escribir código Python como política (code-as-policy) en lugar de predecir acciones directamente. El proceso de post-entrenamiento consta de dos fases: un ajuste supervisado (SFT) sobre el dataset `YijiaFan/CaPtain-SFT-Data`, que inicializa el modelo y sirve como referencia KL, y una fase posterior de aprendizaje por refuerzo (RL) cuyos puntos de partida, warm start del crítico, configuraciones y entradas de evaluación están publicados en `YijiaFan/CaPtain-artifacts`.
-
-Durante el SFT la torre de visión permaneció congelada. El modelo utiliza la plantilla de chat estándar de Qwen3.5, con razonamiento en `<think>` y llamadas a herramientas en XML, pero espera contenido específico del arnés: el prompt de sistema y el contexto de entorno que envía el arnés, el archivo `TASK.md` incrustado en el prompt de sistema, el esquema de la herramienta `python` (contrato `python-runtime/v1`), los recibos de llamadas al robot, las notas de compactación de contexto y la colocación de imágenes. El modelo no ve posiciones de objetos, contactos ni el predicado de éxito; estos permanecen en el host. La percepción se ejecuta como servicios externos: las herramientas `segment` y `mark_point` del arnés llaman a SAM 3 y Molmo2-8B, y las posiciones provienen de retroproyección de profundidad.
+La innovación técnica principal es el enfoque "code-as-policy": el modelo no genera acciones de bajo nivel sino código Python que invoca las 22 capacidades del arnés. El RL se apoya en un crítico físico que evalúa la plausibilidad de las ejecuciones y en ablaciones documentadas en la versión 2 del artículo. El entrenamiento se validó en el benchmark LIBERO y sus variantes (LIBERO-PRO, LIBERO-Plus, LIBERO-MAX), usando estados iniciales oficiales reservados (11–16 de las 40 tareas de las cuatro suites estándar) que nunca se emplearon durante el RL. El artículo reporta además un estudio de velocidad en el gemelo simulado SO-101 y ejecución en un brazo SO-101 real sin datos del mundo real.
 
 ## Capacidades
-
-- Generación de código Python como política robótica: escribe programas para una sesión persistente y aislada de Python 3.11 con 22 capacidades de bajo nivel (percepción, medición geométrica, movimiento protegido a nivel de cinemática inversa) más `finish()`.
-- Lectura e interpretación de recibos: procesa una línea de texto de recibo por cada llamada al robot y adapta su comportamiento en consecuencia.
-- Decisión autónoma de finalización: determina por sí mismo cuándo la tarea ha terminado e invoca `finish()`.
-- Razonamiento multimodal: procesa imágenes de cámara junto con su propio código y salida.
-- Modo de razonamiento (`<think>`) con llamadas a herramientas en XML.
-- Soporte de tool calling mediante el parser `qwen3_xml` en vLLM.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- No es un VLA: no emite acciones ni objetivos articulares directamente.
+- Generación de código Python como política robótica: escribe programas que llaman a las 22 capacidades del arnés (percepción, medición geométrica, movimiento protegido, `finish()`).
+- Razonamiento multi-paso y agentes: planifica secuencias de llamadas, lee los recibos de cada llamada robótica y decide cuándo finalizar la tarea.
+- Tool calling: usa el esquema del tool `python` (contrato `python-runtime/v1`) con llamadas XML y etiquetas think para razonamiento.
+- Percepción multimodal: procesa imágenes de cámara y delega segmentación y marcado de puntos a SAM 3 y Molmo2-8B.
+- Autoevaluación: interpreta sus propios resultados y detecta fallos a partir de los recibos de ejecución.
+- Capacidades multilingües: limitadas al inglés.
+- Capacidad especial: modo de razonamiento (thinking) activado por defecto en la evaluación, con parser `qwen3`.
 
 ## Casos de uso
-
-- Manipulación robótica en simulación LIBERO: el modelo controla un robot en los entornos LIBERO escribiendo código Python que invoca percepción, medición y movimiento, leyendo los recibos de cada llamada para decidir el siguiente paso. Es adecuado porque ha sido entrenado específicamente sobre la plantilla de petición del arnés y evalúa con éxito del 73,8 % en estados oficiales retenidos.
-- Evaluación de generalización en benchmarks de robótica: permite medir la transferencia a LIBERO-PRO, LIBERO-Plus y LIBERO-MAX, nunca vistos en entrenamiento, con tasas de éxito del 78,5 % y 68,6 % en las variantes Pos+Task de LIBERO-PRO.
-- Investigación en code-as-policy: sirve como referencia reproducible para estudiar cómo un agente que escribe código puede sustituir a un VLA tradicional, con pipeline de SFT y RL publicado en GitHub.
-- Desarrollo de agentes encarnados con percepción como servicio: el modelo demuestra cómo delegar segmentación (SAM 3) y marcado de puntos (Molmo2-8B) a servicios externos mientras el LLM orquesta las llamadas.
-- Automatización de tareas de pick-and-place sin macros: al no existir macros de agarre o colocación, el modelo debe componer primitivas de bajo nivel, lo que resulta útil para estudiar la composición de habilidades.
-- Experimentación con aprendizaje por refuerzo sobre agentes de código: los artefactos de RL publicados permiten reproducir el entrenamiento y analizar la mejora respecto al modelo SFT (del 55,4 % al 73,8 % en LIBERO).
+- Manipulación robótica simulada en LIBERO: el modelo ejecuta episodios completos en las suites LIBERO, LIBERO-PRO, LIBERO-Plus y LIBERO-MAX escribiendo código que invoca percepción y movimiento; es adecuado porque fue entrenado y evaluado exactamente con ese protocolo (60 peticiones, 1.080 s y 150 acciones físicas por episodio).
+- Control de un brazo SO-101 real: según el artículo, el modelo funciona en un SO-101 físico sin datos del mundo real, lo que permite desplegarlo en laboratorios con hardware de bajo coste.
+- Investigación en agentes encarnados: sirve como base para estudiar RL con crítico físico, ablaciones de componentes y comparativas frente a modelos frontera en el arnés Codex.
+- Automatización de tareas de pick-and-place sin macros: al no existir macros de agarre o colocación, el modelo compone primitivas geométricas y de movimiento, útil para tareas que requieren precisión milimétrica.
+- Evaluación de pipelines de percepción: al delegar en SAM 3 y Molmo2-8B, permite medir el impacto de cada servicio de percepción en el éxito final de la tarea.
+- Generación de datos de entrenamiento robótico: las ejecuciones y recibos del modelo pueden reutilizarse para ampliar el dataset SFT o para entrenar críticos físicos.
 
 ## Benchmarks y rendimiento
+La model card incluye una tabla de resultados LIBERO (host / strict) que quedó truncada en la información disponible, por lo que no se pueden reproducir las cifras completas. Los datos cualitativos confirmados son:
 
-Todas las cifras son tasas de éxito (%) en simulación bajo el protocolo del autor: muestreo T = 1,0, top_p = 1,0, thinking activado, presupuestos de 60 peticiones al modelo, 1.080 s de tiempo real y 150 acciones físicas por episodio, ventana de contexto de 64k tokens con compactación del arnés. "Host" indica que el predicado de éxito oculto del benchmark se cumple al final del episodio; "Strict" indica éxito del host y que el agente además llamó a `finish()` por sí mismo.
+| Benchmark | Resultado |
+|---|---|
+| LIBERO (estados 11–16, 40 tareas) | tabla truncada en la fuente; no disponible |
+| LIBERO-PRO | no disponible (nunca usado en entrenamiento) |
+| LIBERO-Plus | no disponible (nunca usado en entrenamiento) |
+| LIBERO-MAX | no disponible (nunca usado en entrenamiento) |
+| Velocidad en SO-101 simulado | 4–15× más rápido que modelos frontera en el arnés Codex (según el artículo) |
 
-| Benchmark | Episodios | Qwen3.5-4B | CaPtain-4B-SFT | CaPtain-4B |
-|---|:-:|:-:|:-:|:-:|
-| LIBERO, estados oficiales retenidos 11–16 | 240 | 0,0 / 0,0 | 55,4 / 52,1 | 73,8 / 67,5 |
-| LIBERO-PRO Pos+Task, media de 6 celdas | 600 | 0,3 / 0,2 | 59,5 / 56,7 | 78,5 / 71,5 |
-| LIBERO-PRO Pos+Task, media de 8 celdas | 800 | 0,2 / 0,1 | 49,2 / 45,1 | 68,6 / 58,9 |
-
-Los resultados de LIBERO-Plus y LIBERO-MAX no están completos en la información disponible.
+No se han publicado en la información disponible resultados numéricos completos de MMLU, HumanEval o GSM8K para este modelo.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita; con 5.174.964.736 parámetros en bf16 se requieren aproximadamente 10,4 GB solo para los pesos, más memoria para el contexto (hasta 81.920 tokens en vLLM) y las imágenes (hasta 12 por prompt).
-- GPU recomendadas: no disponible en la información proporcionada.
-- ¿Cabe en GPU de consumo? No confirmado; el tamaño de pesos en bf16 (≈10,4 GB) sugiere que podría caber en GPUs con 16 GB o más, pero no hay confirmación del autor.
-- Opciones de despliegue: vLLM 0.29 con endpoint compatible con OpenAI, usando los flags `--dtype bfloat16 --max-model-len 81920 --enable-prefix-caching --limit-mm-per-prompt '{"image":12}' --max-num-seqs 16 --reasoning-parser qwen3 --enable-auto-tool-choice --tool-call-parser qwen3_xml`. El arnés envuelve este comando como `services/serve_policy.sh`.
-- Servicios adicionales requeridos: SAM 3 en el puerto 8114 y Molmo2-8B en el puerto 8122, más un entorno Python 3.11 aislado para el sandbox del agente.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: en bf16, los 5,17 mil millones de parámetros ocupan aproximadamente 10,4 GB de pesos, por lo que se necesitan al menos 12–16 GB de VRAM para inferencia con overhead; el repositorio pesa 10,4 GB.
+- GPU recomendadas: A100, H100 o L40S para servir con vLLM a máxima longitud de contexto (81.920 tokens); RTX 4090 (24 GB) es suficiente para bf16 con contexto reducido.
+- GPU de consumo: cabe en RTX 4090 y en GPUs de 16 GB si se reduce la longitud de contexto o se cuantiza (aunque no se publican pesos cuantizados oficiales).
+- Despliegue: vLLM 0.29 con flags específicos (`--max-model-len 81920`, `--enable-prefix-caching`, `--limit-mm-per-prompt '{"image":12}'`, `--max-num-seqs 16`, `--reasoning-parser qwen3`, `--enable-auto-tool-choice`, `--tool-call-parser qwen3_xml`). Requiere además CaPtain-Harness y los servicios de percepción (SAM 3 en :8114, Molmo2-8B en :8122).
+- Latencia y throughput: no disponible; el artículo reporta ventajas de velocidad de 4–15× frente a modelos frontera en el arnés Codex, pero sin cifras absolutas en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CaPtain-4B | 5.174.964.736 | 81.920 (vLLM) / 64k con compactación | Code-as-policy sobre Qwen3.5-4B con SFT + RL | apache-2.0 | Hugging Face, requiere CaPtain-Harness |
-| Qwen3.5-4B (base) | no disponible | no disponible | VLM generalista | no disponible | Hugging Face |
-| CaPtain-4B-SFT | no disponible | no disponible | Solo SFT, inicialización y referencia KL | no disponible | Hugging Face |
+| CaPtain-4B | 5,17B | 81.920 | Agente robótico code-as-policy | Apache 2.0 | Hugging Face |
+| Qwen3.5-4B (base) | ~4B | no disponible | VLM generalista | no disponible | Hugging Face |
+| Modelos frontera en arnés Codex | no disponible | no disponible | Agente general | propietaria | API |
 
-La comparación principal es con su propio modelo base Qwen3.5-4B, que obtiene 0,0 % de éxito en LIBERO frente al 73,8 % de CaPtain-4B, y con la versión intermedia CaPtain-4B-SFT, que alcanza el 55,4 %. No se dispone de comparación con otros agentes robóticos de la misma categoría en la información proporcionada.
+La comparación cuantitativa con alternativas de la misma categoría (agentes robóticos open source) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- El modelo solo funciona correctamente dentro de CaPtain-Harness. Fuera de él se comporta como un VLM pequeño ordinario sin capacidad robótica.
-- No debe escribirse el prompt a mano: el modelo espera la plantilla exacta del arnés (prompt de sistema, `TASK.md`, esquema de la herramienta `python`, recibos, notas de compactación y colocación de imágenes).
-- No debe modificarse el texto visible para el modelo (TASK.md, descripciones de herramientas, recibos, plantilla de petición) al evaluarlo, ya que altera los resultados.
-- Idioma limitado al inglés según la model card.
-- Riesgo de alucinación: no cuantificado en la información disponible.
-- Sesgos conocidos: no documentados en la información disponible.
-- Restricciones de licencia: apache-2.0 permite uso comercial, pero el modelo depende de servicios externos (SAM 3, Molmo2-8B) cuyas licencias no se detallan.
-- El modelo no ve posiciones de objetos, contactos ni el predicado de éxito; estos permanecen en el host, lo que limita su aplicabilidad fuera del arnés.
-- Los resultados reportados son en simulación (LIBERO y variantes); no hay datos de transferencia a robot real en la información disponible.
-- La torre de visión se mantuvo congelada durante el SFT, lo que puede limitar la adaptación de la percepción a dominios nuevos.
+- Solo funciona correctamente dentro de CaPtain-Harness: fuera del arnés se comporta como un VLM pequeño sin capacidad robótica y no debe usarse con prompts escritos a mano.
+- Idioma: únicamente inglés; no se garantiza rendimiento en castellano ni en otros idiomas.
+- No es un VLA: no emite acciones ni consignas articulares directamente, lo que limita su uso en pilas de control que esperen salidas de acción.
+- Dependencia de servicios externos: requiere SAM 3 y Molmo2-8B para percepción; sin ellos el bucle agente-código no puede operar.
+- Riesgo de alucinación en la planificación de código: aunque los recibos mitigan errores, el modelo puede generar llamadas inválidas o secuencias incompletas.
+- Restricciones de evaluación: no debe modificarse el texto visible al modelo (TASK.md, descripciones de tools, recibos, plantilla de petición) si se quieren reproducir los resultados del artículo.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre seguridad física en robots reales; el despliegue en hardware físico requiere supervisión.
+- Sesgos: no documentados en la información disponible.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/YijiaFan/CaPtain-4B
-- Paper: https://arxiv.org/pdf/2610.40799
+- Hugging Face: https://huggingface.co/YijiaFan/CaPtain-4B
+- Artículo: https://arxiv.org/pdf/2610.40799
 - Página del proyecto: https://waltstephen.github.io/captain/
 - Código del pipeline (SFT, RL): https://github.com/waltstephen/CaPtain
 - Arnés (requerido para ejecutar el modelo): https://github.com/waltstephen/CaPtain-Harness
-- Modelo SFT (inicialización y referencia KL): https://huggingface.co/YijiaFan/CaPtain-4B-SFT
+- Checkpoint SFT: https://huggingface.co/YijiaFan/CaPtain-4B-SFT
 - Dataset SFT: https://huggingface.co/datasets/YijiaFan/CaPtain-SFT-Data
-- Artefactos RL (puntos de partida, warm start del crítico, configuraciones, entradas de evaluación): https://huggingface.co/datasets/YijiaFan/CaPtain-artifacts
+- Artefactos RL: https://huggingface.co/datasets/YijiaFan/CaPtain-artifacts

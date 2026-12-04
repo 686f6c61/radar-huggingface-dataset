@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "richardyoung/Olmo-3-7B-Think-heretic · Hugging Face",
-      "url": "https://huggingface.co/richardyoung/Olmo-3-7B-Think-heretic",
-      "snippet": "We introduce Olmo 3, a new family of 7B and 32B models both Instruct and Think variants. Long chain-of-thought thinking improves reasoning tasks like math and coding."
-    },
-    {
-      "title": "richardyoung/Olmo-3-7B-Think-heretic-GGUF · Hugging Face",
-      "url": "https://huggingface.co/richardyoung/Olmo-3-7B-Think-heretic-GGUF",
-      "snippet": "richardyoung / Olmo-3-7B-Think-heretic-GGUF Like 0 GGUF llama.cpp ollama uncensored abliterated conversational Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this model"
-    },
-    {
-      "title": "Olmo from Ai2 - AllenAI",
-      "url": "https://allenai.org/olmo",
-      "snippet": "Machine unlearning with Olmo-7B Researchers used Olmo-7B as a testbed for developing machine unlearning methods—removing specific data influence without retraining from scratch."
-    },
-    {
-      "title": "allenai/olmo-3-7b-think • LM Studio",
-      "url": "https://lmstudio.ai/models/allenai/olmo-3-7b-think",
-      "snippet": "Custom model by allenai Olmo3 7B Think by AllenAI AllenAI introduces Olmo 3, a new family of 7B and 32B models. This suite includes Base, Instruct, and Think variants. The Base models were trained using a staged training approach. Olmo is a series of Open language models designed to enable the science of language models. These models are trained on the Dolma 3 dataset. All code, checkpoints ..."
-    },
-    {
-      "title": "richardyoung/olmo-3-7b-think-heretic",
-      "url": "https://ollama.com/richardyoung/olmo-3-7b-think-heretic",
-      "snippet": "Get up and running with large language models."
-    }
-  ]
+  "sources": []
 }

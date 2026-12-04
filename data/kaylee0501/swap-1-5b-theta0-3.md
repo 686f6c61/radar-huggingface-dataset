@@ -2,99 +2,97 @@
 
 ## Resumen
 
-SwAP-1.5B-theta0.3 es un ajuste fino de razonamiento sobre deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B, publicado por el usuario Kaylee0501 en Hugging Face. El modelo aplica SwAP (Step-wise Adaptive Penalization), el metodo presentado en el articulo de NeurIPS 2026 "Stepwise Penalization for Length-Efficient Chain-of-Thought Reasoning", cuyo objetivo es reducir la longitud de las cadenas de razonamiento sin sacrificar precision. La idea central es penalizar cada paso de razonamiento en funcion de su contribucion real a la respuesta correcta, estimada a partir de la mejora de log-probabilidad on-policy del propio modelo.
+SwAP-1.5B-theta0.3 es un ajuste fino por aprendizaje por refuerzo de DeepSeek-R1-Distill-Qwen-1.5B, desarrollado por Kaylee0501 y presentado en el articulo "Stepwise Penalization for Length-Efficient Chain-of-Thought Reasoning" (NeurIPS 2026). El modelo aborda un problema concreto de los modelos de razonamiento: el exceso de pensamiento, es decir, la generacion de pasos de cadena de pensamiento que alargan la respuesta sin aportar progreso hacia la solucion. La propuesta, denominada SwAP, introduce una penalizacion de longitud distribuida por pasos en lugar de aplicada al total.
 
-El modelo conserva la arquitectura Qwen2 del modelo base, con 1.777.088.000 parametros totales (aproximadamente 1,5B en nomenclatura comercial) y pesos en formato safetensors. El repositorio ocupa 3,6 GB. Esta pensado para tareas de matematicas de competicion y razonamiento de multiples pasos, y su propuesta de valor es clara: mantener o mejorar la precision del modelo base reduciendo de forma drastica los tokens generados, lo que abarata la inferencia y reduce la latencia.
+La innovacion tecnica consiste en medir la contribucion de cada paso mediante la ganancia de log-probabilidad que el propio modelo asigna a la respuesta correcta y redistribuir la penalizacion global de modo que los pasos menos informativos reciban penalizaciones mayores. Segun los resultados del articulo, esto reduce los tokens generados un 56,3 % mientras la precision media mejora del 42,3 % al 46,5 % sobre seis benchmarks de matematicas, ciencia y codigo.
 
-El checkpoint corresponde al paso 1240 de entrenamiento con theta = 0.3, el hiperparametro que pondera la ventaja de proceso a nivel de paso dentro de GRPO. Segun la model card, el modelo mejora la precision media en cinco benchmarks de razonamiento (de 47,6 a 51,6) mientras reduce la longitud media de respuesta de 9.383 a 3.630 tokens, una reduccion de aproximadamente el 61 por ciento. La licencia es MIT, lo que facilita su uso comercial.
+El modelo tiene 1.777.088.000 parametros, se distribuye en safetensors y esta pensado para generacion de texto con razonamiento explicito. Es relevante ahora porque demuestra que es posible recortar de forma agresiva el coste de inferencia de los modelos de razonamiento sin sacrificar calidad, un punto critico para desplegar modelos de cadena de pensamiento en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), derivada de DeepSeek-R1-Distill-Qwen-1.5B |
+| Arquitectura | Transformer decoder-only (Qwen2), ajuste fino por RL sobre DeepSeek-R1-Distill-Qwen-1.5B |
 | Parametros totales | 1.777.088.000 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen2) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada; el repositorio solo publica safetensors |
-| Idiomas soportados | Ingles (en) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de generacion usa max_new_tokens=32768) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada; los pesos se publican en safetensors (bfloat16 en el ejemplo) |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base DeepSeek-R1-Distill-Qwen-1.5B, es decir, un transformer decoder-only de la familia Qwen2 con 1.777.088.000 parametros. El ajuste no modifica la topologia: se parte del checkpoint destilado de DeepSeek-R1 y se aplica un entrenamiento de refuerzo adicional orientado a eficiencia de longitud. El modelo conserva la plantilla de chat del modelo base.
+El modelo parte de DeepSeek-R1-Distill-Qwen-1.5B, un transformer decoder-only denso de la familia Qwen2 con 1.777 millones de parametros, destilado a partir de DeepSeek-R1. Sobre esa base se aplica aprendizaje por refuerzo con GRPO utilizando el dataset agentica-org/DeepScaleR-Preview-Dataset, orientado a problemas de matematicas y razonamiento. El identificador theta0.3 del nombre sugiere un hiperparametro de intensidad de la penalizacion, aunque su significado exacto no se detalla en la informacion disponible.
 
-El entrenamiento usa GRPO con una ventaja unificada de resultado y proceso: A = beta * A_outcome + theta * 1[correcto] * A_process, con beta = 1 y theta = 0.3. Los datos son DeepScaleR (40.000 problemas de matematicas de competicion, dataset agentica-org/DeepScaleR-Preview-Dataset). La recompensa de paso se calcula como la ganancia de log-probabilidad de la respuesta tras cada paso de razonamiento de aproximadamente 350 tokens, con un maximo de 20 pasos; el peso de la recompensa de paso es 0.5, el de la penalizacion de paso 0.3, el coeficiente de penalizacion de longitud 1.0 y la penalizacion maxima por paso 0.15. La optimizacion emplea lotes de 64 prompts, mini-lotes PPO de 32, tasa de aprendizaje 1e-6, perdida KL de 1e-3 (KL de baja varianza), temperatura de rollout 1.0 y longitud maxima de respuesta de 12.000 tokens, con 16 rollouts por prompt. El framework de entrenamiento es verl.
-
-La innovacion tecnica es la redistribucion de la masa de penalizacion por longitud: los pasos de baja importancia reciben penalizaciones mayores y los pasos de alta importancia se preservan, lo que produce cadenas de razonamiento mas cortas sin eliminar el razonamiento critico.
+La innovacion central es SwAP (Stepwise Penalization for Length-Efficient Chain-of-Thought Reasoning). En lugar de penalizar la longitud total de la respuesta, el metodo estima la contribucion de cada paso de razonamiento mediante la ganancia de log-probabilidad que ese paso aporta a la respuesta correcta, y redistribuye la penalizacion global para castigar con mayor intensidad los pasos poco informativos. Asi se preservan los pasos utiles y se eliminan los redundantes. El entrenamiento emplea las etiquetas think propias del formato de razonamiento de DeepSeek-R1.
 
 ## Capacidades
 
-- Generacion de texto conversacional con plantilla de chat compatible con el modelo base.
-- Razonamiento matematico de multiples pasos con cadenas de pensamiento (chain-of-thought) y respuesta final en formato \boxed{}.
-- Razonamiento eficiente en longitud: produce cadenas de pensamiento sustancialmente mas cortas que el modelo base con precision igual o superior en los benchmarks reportados.
-- Resolucion de problemas de matematicas de competicion (MATH-500, AMC23, AIME24, AIME25).
-- Razonamiento cientifico de nivel graduado (GPQA-Diamond).
-- Compatible con text-generation-inference y con endpoints compatibles segun los tags del repositorio.
-- No se documenta soporte de tool calling ni function calling en la informacion proporcionada.
-- No se documenta soporte explicito de agentes o razonamiento multi-paso con herramientas.
-- Capacidades multilingues limitadas al ingles segun el campo language de la model card.
-- No se documenta vision, audio ni modo thinking separado mas alla de la cadena de pensamiento generada.
+- Generacion de texto y razonamiento explicito con cadena de pensamiento en formato de etiquetas think.
+- Razonamiento matematico y resolucion de problemas con salida final en cajas \boxed{}.
+- Razonamiento cientifico y generacion de codigo, segun los benchmarks evaluados en el articulo.
+- Razonamiento eficiente en longitud: produce cadenas de pensamiento mas cortas que el modelo base sin perder precision.
+- Generacion conversacional mediante plantilla de chat (apply_chat_template).
+- Compatible con text-generation-inference y endpoints compatibles segun los tags del repositorio.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Resolucion de problemas de matematicas de competicion en produccion: el modelo genera cadenas de razonamiento de unos 3.630 tokens de media frente a los 9.383 del modelo base, lo que reduce el coste por consulta en escenarios de evaluacion masiva de problemas tipo MATH o AMC.
-- Tutoria matematica automatizada: puede recibir un problema del usuario con la instruccion de razonar paso a paso y devolver la respuesta en \boxed{}, con cadenas mas cortas que facilitan la lectura y la supervision humana.
-- Generacion de soluciones en pipelines de evaluacion de modelos: sirve como referencia eficiente para medir pass@1 en benchmarks de razonamiento sin incurrir en el coste de tokens de modelos de razonamiento mas verbosos.
-- Preprocesado de datos sinteticos de razonamiento: al producir cadenas de pensamiento compactas, es util para generar trazas de entrenamiento de bajo coste para modelos menores o para destilacion.
-- Despliegue en entornos con presupuesto de tokens limitado: la reduccion de longitud permite servir mas peticiones por GPU y cumplir limites estrictos de max_tokens en APIs.
-- Investigacion sobre eficiencia de razonamiento: el checkpoint permite reproducir y comparar el efecto de theta en la relacion precision-longitud frente al modelo base, usando el mismo script de evaluacion.
-- Aplicaciones educativas de respuesta breve: para preguntas cientificas de nivel graduado (GPQA-Diamond) donde se prefiere una justificacion concisa a una cadena de miles de tokens.
+- Resolucion de problemas matematicos en produccion: el modelo genera cadenas de pensamiento con formato de respuesta final en \boxed{}, adecuado para sistemas de tutoria o correccion automatica donde importa el resultado final y no el desarrollo completo.
+- Evaluacion de razonamiento a bajo coste: al reducir los tokens generados un 56,3 % frente al modelo base, permite procesar lotes grandes de problemas en pipelines de evaluacion o generacion de datasets sinteticos con menor factura de inferencia.
+- Generacion de codigo asistida: el modelo conserva capacidades de codigo del modelo base y puede integrarse en asistentes de programacion que necesitan explicaciones breves del razonamiento.
+- Servicio de chat tecnico con contexto de razonamiento: la plantilla de chat y la compatibilidad con TGI permiten desplegarlo como endpoint conversacional para consultas tecnicas de una sola vuelta o multi-turno corto.
+- Investigacion en eficiencia de razonamiento: sirve como referencia reproducible del metodo SwAP para comparar tecnicas de penalizacion de longitud en modelos pequenos.
+- Despliegue en hardware modesto: con 1.777 millones de parametros, es viable en una unica GPU de consumo para prototipos y demos interactivas.
+- Filtrado y verificacion de soluciones: puede usarse para comprobar respuestas candidatas en sistemas de ensayo multiple, generando justificaciones cortas y verificables.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (pass@1 en % / longitud media de respuesta en tokens; temperatura 0.8, top-p 0.95, maximo 16.384 tokens nuevos, 16 muestras por problema):
+Resultados publicados en la tabla 1 del articulo, promediados sobre seis benchmarks de matematicas, ciencia y codigo:
 
-| Modelo | MATH-500 | AMC23 | AIME24 | AIME25 | GPQA-Diamond | Media |
-|---|---|---|---|---|---|---|
-| DeepSeek-R1-Distill-Qwen-1.5B | 85,0 / 4832 | 69,5 / 8055 | 26,5 / 12281 | 22,3 / 12312 | 34,5 / 9437 | 47,6 / 9383 |
-| SwAP-1.5B-theta0.3 | 87,1 / 1464 | 76,6 / 2518 | 34,2 / 4975 | 22,5 / 4405 | 37,8 / 4788 | 51,6 / 3630 |
+| Modelo | Precision media | Tokens generados |
+|---|---:|---:|
+| DeepSeek-R1-Distill-Qwen-1.5B | 42,3 % | 9.988 |
+| SwAP-1.5B | 46,5 % | 4.367 |
+
+El articulo indica una reduccion del 56,3 % en tokens generados con una mejora de precision de 4,2 puntos porcentuales. No se detallan en la informacion proporcionada los resultados por benchmark individual ni comparaciones con otros modelos de razonamiento; el desglose completo se remite al repositorio de GitHub del proyecto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (bf16/fp16): aproximadamente 3,6 GB solo para pesos, mas memoria para cache KV y activaciones; en la practica, entre 5 y 8 GB segun longitud de contexto y tamano de lote.
-- VRAM estimada con cuantizacion de 8 bits: alrededor de 2 GB para pesos; con 4 bits, alrededor de 1 GB para pesos. Estas cifras son estimaciones a partir del numero de parametros, no datos publicados en la model card.
-- GPU recomendadas: A100, H100 o L40S para despliegues con concurrencia alta y contextos largos; RTX 4090, RTX 3090 o RTX 4080 para inferencia individual.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en bf16 y en tarjetas con 4-6 GB con cuantizacion.
-- Opciones de despliegue: vLLM (usado en el ejemplo oficial de la model card), text-generation-inference (tag del repositorio) y transformers. No se documenta soporte verificado de llama.cpp u Ollama en la informacion proporcionada.
-- Latencia y throughput: no disponibles en la informacion proporcionada. La reduccion de longitud de respuesta (de 9.383 a 3.630 tokens de media) implica una reduccion proporcional del tiempo de generacion y del coste por consulta en decodificacion autoregresiva.
+- VRAM estimada: en bfloat16 los pesos ocupan aproximadamente 3,5 GB; con cuantizacion a 8 bits alrededor de 1,8 GB y a 4 bits alrededor de 1 GB (estimaciones a partir del numero de parametros, no publicadas por el autor).
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para bfloat16 con contexto moderado; A100 o H100 para lotes grandes y contextos largos.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090.
+- Opciones de despliegue: transformers (version 4.54.1 segun el ejemplo), text-generation-inference; llama.cpp, Ollama o vLLM no se mencionan en la informacion disponible, aunque el formato safetensors requeriria conversion para llama.cpp.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El ahorro de tokens del 56,3 % reduce proporcionalmente el coste de decodificacion frente al modelo base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Media benchmarks (pass@1) | Longitud media | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| SwAP-1.5B-theta0.3 | 1,777B | No disponible | 51,6 | 3.630 tokens | MIT | Hugging Face |
-| DeepSeek-R1-Distill-Qwen-1.5B | 1,5B (aprox.) | No disponible | 47,6 | 9.383 tokens | No disponible en la informacion proporcionada | Hugging Face |
-| Alternativas de razonamiento de ~1,5B | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Precision media (6 benchmarks) | Tokens generados | Licencia |
+|---|---|---:|---:|---:|---|
+| SwAP-1.5B-theta0.3 | 1,78 B | no disponible | 46,5 % | 4.367 | MIT |
+| DeepSeek-R1-Distill-Qwen-1.5B | 1,78 B | no disponible | 42,3 % | 9.988 | MIT |
+| Otros modelos de 1,5 B con razonamiento | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La unica comparacion con datos verificables en la informacion proporcionada es frente al modelo base. No se dispone de resultados de otros modelos de razonamiento de tamano similar (por ejemplo, destilados de Qwen2.5-Math) en la documentacion facilitada, por lo que no se incluyen cifras que no esten respaldadas.
+La unica comparacion con datos publicados es frente al modelo base, del que SwAP mejora tanto precision como eficiencia. No hay datos en la informacion proporcionada para comparar con alternativas como Qwen2.5-1.5B-Instruct u otros destilados de razonamiento de tamano similar.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea inferior.
-- Esta especializado en matematicas de competicion y razonamiento cientifico; su rendimiento en tareas generales de texto, codigo o dialogo abierto no esta evaluado en la model card.
-- Riesgo de alucinacion inherente a los modelos de razonamiento destilados: las cadenas de pensamiento pueden contener pasos plausibles pero incorrectos, y la respuesta final en \boxed{} no garantiza correccion.
-- La penalizacion de longitud puede, en problemas que requieren razonamiento muy extenso, truncar pasos necesarios; el propio benchmark AIME25 muestra una mejora marginal (22,3 a 22,5) frente a mejoras mayores en otros conjuntos.
-- El modelo es un checkpoint de investigacion con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion independiente de los resultados reportados.
-- La licencia MIT permite uso comercial, pero el modelo base DeepSeek-R1-Distill-Qwen-1.5B tiene sus propias condiciones que conviene verificar antes de un despliegue en produccion.
-- No se documentan medidas de seguridad, filtros de contenido ni evaluaciones de sesgo; en produccion habria que anadir capas de moderacion.
-- El contexto maximo no esta especificado en la model card; conviene consultar la configuracion del modelo base antes de fijar limites de max_tokens.
+- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta evaluado.
+- La evaluacion se limita a seis benchmarks de matematicas, ciencia y codigo; no hay datos sobre tareas abiertas, conversacion general ni seguridad.
+- Riesgo de alucinacion inherente a los modelos de razonamiento destilados: las cadenas de pensamiento pueden contener pasos plausibles pero incorrectos.
+- La penalizacion por pasos puede eliminar razonamiento necesario en problemas muy complejos; el equilibrio depende del hiperparametro theta, cuyo efecto no se detalla en la informacion disponible.
+- No se documentan capacidades de tool calling, agentes, vision ni audio, por lo que no es adecuado para pipelines de agentes sin verificacion adicional.
+- Aunque la licencia es MIT, conviene revisar las condiciones del modelo base DeepSeek-R1-Distill-Qwen-1.5B y del dataset DeepScaleR antes de un uso comercial.
+- El modelo tiene 0 likes y 628 descargas en el momento de la consulta; es un artefacto de investigacion con validacion externa limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Kaylee0501/SwAP-1.5B-theta0.3
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
 - Dataset de entrenamiento: https://huggingface.co/datasets/agentica-org/DeepScaleR-Preview-Dataset
-- Framework de entrenamiento verl: https://github.com/volcengine/verl
-- Paper citado (NeurIPS 2026): Stepwise Penalization for Length-Efficient Chain-of-Thought Reasoning (Li et al.); no se proporciona URL en la informacion disponible.
+- Paper en arXiv: https://arxiv.org/abs/2603.00296
+- Blog del proyecto: https://xintongli.notion.site/Stepwise-Penalization-for-Length-Efficient-Chain-of-Thought-Reasoning-4271c056671980a29a35c9aeb7ba4813
+- Codigo en GitHub: https://github.com/Kaylee0501/SwAP
+- Resultados completos: https://github.com/Kaylee0501/SwAP#results
+- Licencia del modelo base: https://github.com/deepseek-ai/DeepSeek-R1/blob/main/LICENSE

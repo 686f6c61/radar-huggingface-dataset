@@ -2,100 +2,102 @@
 
 ## Resumen
 
-ViExtract-EC 1.5B es un modelo de extraccion de informacion estructurada en vietnamita, publicado por el usuario cbc-528a, que se distribuye en formato GGUF para su despliegue con llama.cpp en CPU y GPU de gama baja. Se trata de un ajuste fino del modelo base Qwen/Qwen2.5-1.5B-Instruct (1.543.714.304 parametros) especializado en la tarea de "schema-guided extraction": a partir de un esquema (frame) que declara la forma de la salida y de una conversacion de entrada, el modelo devuelve un JSON con los valores extraidos de forma literal.
+ViExtract-EC 1.5B GGUF es una compilación en formato GGUF del modelo ViExtract-EC 1.5B, un ajuste fino de Qwen2.5-1.5B-Instruct orientado a la extracción de información estructurada en vietnamita. Lo publica el usuario cbc-528a y está pensado para despliegue en CPU y GPU de gama baja mediante llama.cpp, lo que lo hace accesible sin necesidad de hardware especializado.
 
-El modelo resuelve un problema concreto: la extraccion de datos estructurados a partir de conversaciones de comercio electronico y atencion al cliente en vietnamita, manteniendo la forma del esquema declarado (escalares, objetos o arrays de prototipos) y evitando la normalizacion o la coercion de tipos. La variante de 1.5B se posiciona como el tier para esquemas complejos (arrays y chats de grupo), donde la version de 0.5B del mismo autor pierde precision.
+El modelo resuelve un problema concreto: convertir texto libre en vietnamita (conversaciones de comercio electrónico y atención al cliente) en JSON que respeta un esquema declarado por el usuario. El esquema puede incluir escalares nulos, objetos anidados o arrays con prototipos de ítem, y el modelo debe devolver valores literales sin normalización ni coerción de tipos.
 
-La relevancia actual del modelo radica en su enfoque de despliegue ligero: se publica en tres cuantizaciones GGUF (Q4_K_M, Q5_K_M y Q8_0) que ocupan entre 941 MiB y 1.53 GiB, lo que permite ejecutarlo en CPU de escritorio o en GPUs con 2-4 GB de VRAM. La ficha se publica bajo licencia Apache-2.0 y esta entrenada con una longitud maxima de 1536 tokens.
+Es relevante para equipos que necesitan extracción de datos fiable en vietnamita con un modelo pequeño (1.543.714.304 parámetros, aproximadamente 1,5B) que quepa en 2-4 GB de VRAM o funcione directamente en CPU. La ventana de entrenamiento es de 1536 tokens como máximo, y la model card recomienda configurar `-c 2560` en llama.cpp para dar margen al prompt y la respuesta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-1.5B-Instruct) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-1.5B-Instruct) |
 | Parametros totales | 1.543.714.304 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | Entrenado a 1536 tokens; en la invocacion de ejemplo se usa `-c 2560` |
-| Tipos de cuantizacion | GGUF Q4_K_M (941 MiB), Q5_K_M (1.05 GiB), Q8_0 (1.53 GiB); no se publica GGUF fp16 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Entrenado a un máximo de 1536 tokens; la model card sugiere `-c 2560` en llama.cpp |
+| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q8_0 (no se publica GGUF fp16) |
 | Idiomas soportados | Vietnamita (vi) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (libreria llama.cpp); el repositorio de referencia en transformers no se detalla |
+| Formato de pesos | GGUF (llama.cpp); el repositorio de referencia en transformers usa safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del transformer decoder-only Qwen2.5-1.5B-Instruct, orientado a una tarea de extraccion guiada por esquema. El contrato de la tarea define que el frame de entrada declara la forma de la salida: `null` para escalares, `{...}` para objetos y `[{...}]` para arrays de prototipos de item. El modelo debe devolver unicamente valores literales presentes en la conversacion, con `null` para valores ausentes y `[]` para arrays ausentes, aplicando el ultimo valor acordado en caso de correcciones, y sin normalizacion ni coercion de tipos.
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de aproximadamente 1,5B parámetros, y se ajusta de forma supervisada para una tarea de extracción guiada por esquema. No se documenta en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO; la model card solo indica que los datos son sintéticos y del dominio de comercio electrónico y atención al cliente en vietnamita.
 
-El entrenamiento se realizo sobre datos sinteticos, en dominio, de comercio electronico y servicios en vietnamita, con una longitud maxima de 1536 tokens. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El prompt no utiliza plantilla de chat: el modelo espera el bloque literal `### Instruction:` / `### Response:`, y el frame se renderiza con `json.dumps(frame, ensure_ascii=False, indent=2)`, con una linea por turno de conversacion y decodificacion greedy (`temperature=0.0`, `stop=["### Instruction:"]`). Se menciona un guard opcional que anula cualquier valor no encontrado en el chat (afecta a aproximadamente el 0.4% de los slots nulos).
+La innovación principal no está en la arquitectura sino en el contrato de salida: el prompt declara la forma esperada mediante un frame en JSON (`null` para escalar, `{...}` para objeto, `[{...}]` para array de prototipos), y el modelo debe devolver JSON codicioso con valores literales, `null` para campos ausentes y `[]` para arrays ausentes, sin normalizar ni convertir tipos. El modelo espera el bloque literal `### Instruction:` / `### Response:` y no debe usarse con plantilla de chat. Existe un guard opcional que anula los valores no encontrados en la conversación, que afecta a aproximadamente el 0,6% de las ranuras nulas.
 
 ## Capacidades
 
-- Extraccion de informacion estructurada guiada por esquema en vietnamita, con salida JSON.
-- Soporte de tres formas de esquema: escalares (`null`), objetos (`{...}`) y arrays de prototipos de item (`[{...}]`).
-- Respeto del contrato de valores literales: sin normalizacion ni coercion de tipos; valores ausentes como `null` y arrays ausentes como `[]`.
-- Resolucion de correcciones en conversaciones multiturno: aplica el ultimo valor acordado.
-- Generacion de JSON en modo greedy, lo que favorece la reproducibilidad de la extraccion.
-- Capacidad de conversacion multiturno con el formato literal de instruccion/respuesta (sin plantilla de chat).
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, vision, audio ni modo thinking.
+- Extracción de información guiada por esquema en vietnamita: genera JSON que respeta la forma declarada (escalares, objetos y arrays).
+- Manejo de esquemas complejos: arrays y conversaciones de grupo, donde el modelo de 0,5B pierde precisión.
+- Salida determinista con decodificación codiciosa (`temperature=0.0`) y parada en `### Instruction:`.
+- Respeto del contrato de valores literales: sin normalización, sin coerción de tipos, `null` para ausente y `[]` para array ausente.
+- Resolución de correcciones: ante valores corregidos en la conversación, devuelve el último valor acordado.
+- Capacidad multilingüe limitada al vietnamita; no se documenta soporte de otros idiomas.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Extraccion de pedidos en atencion al cliente: el modelo recibe un esquema con los campos del pedido (producto, cantidad, direccion, metodo de pago) y una conversacion multiturno; devuelve un JSON con los valores literales, lo que permite poblar un sistema de gestion de pedidos sin postprocesado de normalizacion.
-- Procesamiento de chats de grupo: gracias al soporte de arrays de prototipos de item, puede extraer una lista de participantes o de items acordados en una conversacion grupal, escenario para el que el tier de 0.5B no es suficiente.
-- Enriquecimiento de tickets de soporte: a partir de un esquema de incidencia (categoria, producto, sintomas, notas), el modelo rellena los campos del ticket en vietnamita para su clasificacion posterior.
-- Despliegue en CPU de escritorio: con la cuantizacion Q4_K_M (941 MiB) y `llama-server`, se puede ejecutar en un i7 de escritorio a unos 15-25 tok/s, suficiente para extracciones de hasta 200 tokens de salida en pocos segundos.
-- Extraccion en GPUs de gama baja: con `n_gpu_layers=-1` y 2-4 GB de VRAM, el modelo se descarga por completo en GPU, lo que reduce la latencia en pipelines de ingesta de conversaciones.
-- Normalizacion de datos de comercio electronico: al devolver valores literales sin coercion, el JSON resultante sirve como capa de captura fiel que un sistema posterior puede validar y normalizar segun reglas de negocio.
-- Integracion en pipelines de datos por lotes: el formato GGUF y la API de `llama_cpp` permiten procesar lotes de conversaciones con decodificacion determinista, lo que facilita la auditoria de extracciones.
+- Extracción de pedidos desde chats de comercio electrónico: el modelo recibe la conversación y un esquema con campos como producto, cantidad, dirección y método de pago, y devuelve un JSON con los valores literales. Es adecuado porque está entrenado sobre datos sintéticos de este dominio y mantiene una validez de forma del 99,5%.
+- Procesamiento de conversaciones de grupo: con esquemas de array de prototipos, extrae un ítem por participante o por pedido, con un Item F1 de 0,863 en la referencia fp16.
+- Normalización de formularios de atención al cliente en CPU: con Q4_K_M (941 MiB) se ejecuta en un i7 de sobremesa a 15-25 tok/s, suficiente para extracciones de hasta 200 tokens de salida en pocos segundos.
+- Enriquecimiento de tickets de soporte: extrae campos estructurados (motivo, producto, estado, notas) de transcripciones y los inserta en una base de datos, aplicando el guard opcional para anular valores no presentes en el texto.
+- Preprocesado para pipelines de analítica: convierte texto libre en vietnamita en registros JSON tabulares antes de cargarlos en un almacén de datos, con salida determinista y repetible.
+- Despliegue en entornos con recursos limitados: al caber en 2-4 GB de VRAM o ejecutarse enteramente en CPU, sirve para prototipos y servicios de bajo volumen donde no hay GPU disponible.
+- Validación de extracciones en producción: la alta validez de forma permite usar la salida directamente en parsers JSON sin capas de reparación, y el 0,6% de fabricación acota la revisión manual.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados corresponden al modelo de referencia en fp16, evaluado sobre los mismos registros que la version de 0.5B:
+Resultados de la model card sobre el modelo de referencia fp16, con los mismos registros que el 0,5B:
 
 | Metrica | 0.5B | 1.5B |
 |---|---|---|
-| Validez de forma | 99.8% | 99.6% |
-| Leaf F1 estricto | 0.805 | 0.833 |
-| Leaf F1 tolerante | 0.869 | 0.892 |
-| Item F1 | 0.817 | 0.851 |
-| Conteo exacto de items | 67.3% | 72.9% |
-| Fabricacion | 0.6% | 0.4% |
+| Validez de forma | 99,5% | 99,5% |
+| Leaf F1 estricto | 0,815 | 0,839 |
+| Leaf F1 tolerante | 0,880 | 0,897 |
+| Item F1 | 0,828 | 0,863 |
+| Conteo exacto de items | 69,9% | 74,7% |
+| Fabricacion | 0,4% | 0,6% |
 
-Por dificultad (F1 tolerante): D1 0.944, D2 0.831, D3 0.912, D4 0.925. En CPU con Q4_K_M se estiman unos 15-25 tok/s de generacion en un i7 de escritorio, con extracciones tipicas de pocos segundos para salidas de hasta 200 tokens.
+Por dificultad (F1 tolerante): D1 0,946; D2 0,844; D3 0,912; D4 0,939.
+
+Rendimiento en CPU con Q4_K_M: aproximadamente 15-25 tok/s de generación en un i7 de sobremesa; una extracción típica de hasta 200 tokens de salida tarda unos pocos segundos. La descarga de capas a GPU (`n_gpu_layers=-1`) escala directamente si hay VRAM disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 2-4 GB para Q4_K_M (941 MiB de pesos), aproximadamente 1.05 GiB de pesos para Q5_K_M y 1.53 GiB para Q8_0, mas el espacio de contexto y de cache KV.
-- GPU recomendadas: no se especifican modelos concretos en la informacion disponible; el autor indica que la descarga en GPU escala directamente con `n_gpu_layers=-1` si la VRAM lo permite.
-- GPU de consumo: cabe en GPUs de consumo con 2-4 GB de VRAM libres; el autor no detalla modelos concretos.
-- CPU: viable en CPU de escritorio (referencia: i7) a 15-25 tok/s con Q4_K_M.
-- Opciones de despliegue: `llama.cpp` mediante `llama-server` y la libreria Python `llama_cpp`; el autor no menciona vLLM, TGI ni Ollama.
-- Latencia y throughput: 15-25 tok/s en CPU con Q4_K_M; una extraccion tipica de hasta 200 tokens de salida se completa en pocos segundos.
+- VRAM estimada: 2-4 GB con Q4_K_M (941 MiB de pesos más overhead de contexto); 1,05 GiB con Q5_K_M; 1,53 GiB con Q8_0.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM para Q4_K_M; con `n_gpu_layers=-1` se descargan todas las capas si la VRAM lo permite. No se requieren A100 ni H100.
+- Cabe en GPU consumer: sí, en tarjetas con 4 GB o más (por ejemplo, GTX 1650, RTX 3050, RTX 4060).
+- Opciones de despliegue: llama.cpp (`llama-server`, `llama_cpp.Llama`), GGUF compatible con Ollama y otros runners de llama.cpp. No se documenta soporte de vLLM ni TGI para este formato.
+- Latencia y throughput: 15-25 tok/s en CPU con Q4_K_M en un i7; extracciones típicas de hasta 200 tokens en pocos segundos.
+- Configuración recomendada: `-c 2560 -n 512 --temp 0`, sin plantilla de chat.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ViExtract-EC 1.5B (este) | 1.543.714.304 | Entrenado a 1536 tokens | Leaf F1 tolerante 0.892; Item F1 0.851 | Apache-2.0 | GGUF en Hugging Face |
-| ViExtract-EC 0.5B | 0.5B (segun nombre) | No disponible | Leaf F1 tolerante 0.869; Item F1 0.817 | No disponible | GGUF en Hugging Face |
-| Qwen2.5-1.5B-Instruct (base) | 1.5B | No disponible | No disponible para esta tarea | No disponible | Hugging Face |
+| ViExtract-EC 1.5B GGUF | 1,54B | Entrenado a 1536 tokens | Extracción guiada por esquema en vietnamita | Apache-2.0 | GGUF en Hugging Face |
+| ViExtract-EC 0.5B | 0,5B (aprox.) | No disponible | Extracción guiada por esquema en vietnamita | No disponible en la información | Referenciado en la model card; pierde precisión en esquemas complejos |
+| Qwen2.5-1.5B-Instruct | 1,54B | No disponible en la información | Modelo generalista de instrucciones | Apache-2.0 | Safetensors en Hugging Face |
 
-La comparativa se limita a los modelos del mismo autor y al modelo base, ya que la informacion disponible no incluye otros modelos de extraccion de informacion en vietnamita comparables.
+La comparación con el 0,5B se basa en la tabla de evaluación de la model card: el 1,5B mejora el Leaf F1 estricto de 0,815 a 0,839, el Item F1 de 0,828 a 0,863 y el conteo exacto de ítems de 69,9% a 74,7%, a costa de subir la fabricación de 0,4% a 0,6%. Frente a Qwen2.5-1.5B-Instruct, el ajuste fino especializa el modelo en el contrato de extracción, pero no se dispone de benchmarks comparativos directos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado con datos sinteticos y en dominio (comercio electronico y servicios en vietnamita); el rendimiento fuera de ese dominio no esta evaluado.
-- Los arrays son la forma mas debil: solo el 72.9% de conteo exacto de items, que el autor atribuye a un limite de definicion del etiquetado y no de capacidad.
-- Los campos de hora y notas concentran la mayoria de los errores de span restantes.
-- Entrenado a una longitud maxima de 1536 tokens; conversaciones mas largas pueden degradar la extraccion.
-- El modelo espera el bloque literal `### Instruction:` / `### Response:`; usar una plantilla de chat puede romper el formato de salida.
-- Riesgo de fabricacion estimado en 0.4% de los slots; se recomienda el guard opcional que anula valores no presentes en el chat.
-- No se documentan sesgos especificos en la informacion disponible.
-- Licencia Apache-2.0, lo que permite uso comercial; el modelo base es Qwen2.5-1.5B-Instruct, cuyos terminos deben respetarse igualmente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la model card referencia un repositorio fp16 con una URL de organizacion generica (`YOUR_ORG`), lo que sugiere que la publicacion puede estar incompleta.
+- Dominio limitado: entrenado con datos sintéticos de comercio electrónico y atención al cliente en vietnamita; el rendimiento fuera de ese dominio no está documentado.
+- Arrays: siguen siendo la forma más débil incluso en el dominio, con un 73% de conteo exacto de ítems, atribuido a un límite de definición de etiquetado y no a capacidad del modelo.
+- Campos de tiempo y notas: concentran la mayoría de los errores de span restantes.
+- Contexto corto: entrenado a un máximo de 1536 tokens; conversaciones más largas requieren truncado o segmentación.
+- Fabricación: 0,6% de valores inventados en la referencia fp16; se recomienda el guard opcional que anula valores no encontrados en la conversación.
+- Plantilla de chat: no debe usarse plantilla de chat; el modelo espera el bloque literal `### Instruction:` / `### Response:`, y usar la plantilla por defecto de llama.cpp puede degradar la salida.
+- Idioma: solo vietnamita; no se documenta soporte de castellano ni de otros idiomas.
+- Licencia: Apache-2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen2.5-1.5B-Instruct.
+- Formato: no se publica GGUF fp16; para precisión de referencia hay que usar el repositorio de transformers.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/cbc-528a/vietextract-1.5b-gguf
-- Hugging Face (0.5B GGUF): https://huggingface.co/cbc-528a/vietextract-0.5b-gguf
-- Coleccion del autor: https://huggingface.co/collections/cbc-528a/ai-powered-tools
+- Modelo en Hugging Face: https://huggingface.co/cbc-528a/vietextract-1.5b-gguf
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Repositorio de referencia fp16 (enlace de la model card, sin verificar): https://huggingface.co/YOUR_ORG/vietextract-1.5b
+- llama.cpp: https://github.com/ggerganov/llama.cpp

@@ -56,5 +56,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "10 Machine Learning Algorithms to Know in 2027 - Coursera",
+      "url": "https://www.coursera.org/articles/machine-learning-algorithms?msockid=396fad2987496d1d0122b50c86526caa",
+      "snippet": "4 days ago · Machine learning algorithms are like instructions that allow computers to learn from data, identify patterns and …"
+    }
+  ]
 }

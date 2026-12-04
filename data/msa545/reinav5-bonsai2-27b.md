@@ -2,52 +2,51 @@
 
 ## Resumen
 
-Reinav5-bonsai2-27b es un modelo publicado en Hugging Face por el usuario MSA545 bajo licencia Apache 2.0. La model card asociada al repositorio no contiene ninguna descripción técnica: únicamente declara la licencia, sin información sobre arquitectura, datos de entrenamiento, capacidades ni uso previsto. El nombre sugiere un modelo de aproximadamente 27.000 millones de parámetros y una posible orientación a tareas de refuerzo (el prefijo "Reina" podría remitir a RL, aunque esto no está confirmado por el autor), pero se trata de una inferencia a partir del identificador y no de un dato verificado.
+Reinav5-bonsai2-27b es una distribución empaquetada de un modelo multimodal de tipo image-text-to-text, publicada por el usuario MSA545 sobre los pesos del modelo base prism-ml/Ternary-Bonsai-2-27B-gguf, desarrollado por PrismML. No se trata de un modelo entrenado desde cero, sino de una configuración lista para desplegar que combina los pesos cuantizados del modelo base con un proyector multimodal, un preset de llama-server (Reinav5.ini) y un system prompt de persona (Reina.md). El objetivo del paquete es ofrecer un entorno de inferencia reproducible con parámetros de muestreo y concurrencia ya ajustados.
 
-En el momento de la consulta, el repositorio registra 0 descargas y 0 likes, y fue creado y actualizado en la misma fecha (21 de noviembre de 2026), lo que indica una publicación reciente y sin validación por parte de la comunidad. No hay pipeline declarado, ni idiomas especificados, ni resultados de benchmarks.
+El modelo cuenta con 26.895.998.464 parámetros (aproximadamente 26,9 mil millones) y se distribuye en formato GGUF con cuantización ternaria Q2_0 para los pesos principales y Q8_0 para el proyector de visión, lo que reduce el repositorio a 8,3 GB. El preset declara una ventana de contexto de 262.144 tokens con cuatro ranuras paralelas y flash-attention activada, orientada a cargas conversacionales de contexto largo.
 
-Dada la ausencia total de documentación, esta ficha se limita a reflejar los metadatos disponibles y marca explícitamente como "no disponible" cualquier dato técnico que el autor no haya publicado. Cualquier uso en producción debería posponerse hasta que exista una model card completa o una evaluación independiente.
+Su relevancia actual radica en la combinación de cuantización extrema (ternaria) con capacidades multimodales y contexto muy largo, un perfil poco habitual que permite ejecutar un modelo de casi 27B en hardware más modesto que su equivalente en precisión completa. La licencia Apache 2.0 del modelo base facilita su uso comercial, aunque el paquete en sí no documenta benchmarks ni detalles de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 27 000 millones (inferido del nombre; no confirmado por el autor) |
+| Arquitectura | no disponible (modelo base multimodal image-text-to-text; arquitectura interna no documentada en la información proporcionada) |
+| Parametros totales | 26.895.998.464 (~26,9B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | 262.144 tokens (según preset Reinav5.ini) |
+| Tipos de cuantizacion | GGUF Q2_0 (pesos principales, ternaria), Q8_0 (proyector multimodal mmproj) |
+| Idiomas soportados | inglés (en), indonesio (id) según la model card; campo de idiomas del repo: no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card del repositorio no incluye información sobre la arquitectura (transformer, MoE, SSM o híbrida), el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal.
+No se dispone de información sobre la arquitectura interna del modelo base Ternary-Bonsai-2-27B más allá de su etiqueta de pipeline image-text-to-text, que implica un transformer multimodal con un proyector de visión separado (mmproj). El nombre "Ternary" sugiere pesos de precisión ternaria, coherente con la cuantización Q2_0 empleada en el GGUF distribuido, pero no se documenta el esquema exacto de cuantización ternaria ni el proceso de entrenamiento.
+
+Tampoco se detallan el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones. El paquete Reinav5 añade únicamente artefactos de configuración: un preset de llama-server con `ctx-size = 262144`, `parallel = 4`, `kv-unified = true` y `flash-attn = on`, y parámetros de muestreo (`temp = 1.0`, `top-p = 0.95`, `top-k = 20`, `min-p = 0.05`). No se documenta ninguna innovación técnica adicional (decodificación especulativa, atención lineal, etc.).
 
 ## Capacidades
 
-- Generación de texto: no confirmada por el autor.
-- Razonamiento, código y matemáticas: no confirmado.
-- Soporte de tool calling o function calling: no disponible.
+- Generación de texto conversacional multi-turno, con soporte de contexto largo (hasta 262.144 tokens según el preset).
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el proyector mmproj Q8_0.
+- Idiomas: inglés e indonesio según la model card; cobertura multilingüe adicional no disponible.
+- Despliegue en llama.cpp / llama-server con preset incluido y compatibilidad con endpoints.
+- Persona configurable mediante system prompt (Reina.md).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-
-No se puede afirmar ninguna capacidad concreta a partir de la información publicada.
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin documentación técnica que los respalde. Los siguientes escenarios son hipotéticos y requerirían validación previa:
-
-- Evaluación exploratoria en investigación: serviría únicamente para inspeccionar los pesos y determinar la arquitectura real, dado que no hay model card que la describa.
-- Experimentación con fine-tuning: la licencia Apache 2.0 permite modificaciones y uso comercial, pero sin conocer el contexto ni los datos de entrenamiento el ajuste fino parte de cero.
-- Pruebas de reproducibilidad: útil como caso de estudio sobre modelos publicados sin documentación.
-- Integración en pipelines internos: solo tras una evaluación de calidad y seguridad por parte del equipo adoptante.
-- Comparativas de rendimiento: requiere generar primero una batería de benchmarks propia.
-- Desarrollo de demos: no recomendable hasta que exista una model card completa.
-
-En ningún caso se debe desplegar en producción sin una evaluación independiente.
+- Asistente conversacional con contexto largo: el preset permite 262.144 tokens de ventana, adecuado para sesiones que acumulan historial extenso o documentos largos sin truncar.
+- Procesamiento de documentos con imágenes: al ser image-text-to-text, puede extraer y razonar sobre contenido de capturas, diagramas o páginas escaneadas junto al texto asociado.
+- Despliegue en hardware limitado: la cuantización ternaria Q2_0 reduce el modelo a 8,3 GB, lo que permite servirlo en GPUs de consumo medio-alto donde un 27B en FP16 no cabría.
+- Servicio multi-usuario ligero: el preset configura `parallel = 4` con `kv-unified`, pensado para atender hasta cuatro peticiones concurrentes en un único servidor llama.cpp.
+- Prototipado de asistentes con persona definida: el archivo Reina.md permite fijar el comportamiento del asistente de forma reproducible junto al preset de muestreo.
+- Evaluación de modelos ternarios: útil como banco de pruebas para medir la calidad de la cuantización ternaria frente a cuantizaciones GGUF convencionales en tareas multimodales.
+- Inferencia local en entornos sin conectividad: al ser un GGUF autónomo con llama.cpp, puede ejecutarse en estaciones de trabajo aisladas.
 
 ## Benchmarks y rendimiento
 
@@ -55,27 +54,28 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia orientativa, un modelo denso de ~27 000 millones de parámetros en FP16 requeriría del orden de 54 GB de VRAM solo para los pesos, y en cuantización de 4 bits alrededor de 14-16 GB, pero estos cálculos son estimaciones genéricas y no están confirmados para este modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que no se ha publicado.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el repositorio ocupa 8,3 GB, por lo que los pesos caben en aproximadamente 9-10 GB de VRAM; la caché KV para 262.144 tokens con `parallel = 4` y `kv-unified` añade una demanda adicional significativa no cuantificada en la información disponible.
+- GPU recomendadas: no disponible de forma explícita; por tamaño de pesos, una RTX 4090 (24 GB) o superior (A100, H100) permitiría margen para caché KV extensa.
+- Cabe en GPU de consumo: sí, en tarjetas con al menos ~12 GB para pesos y caché reducida; con contexto completo de 262K se requiere bastante más memoria.
+- Opciones de despliegue: llama.cpp / llama-server mediante `llama-server --models-preset Reinav5.ini`; compatible con endpoints según los tags del repo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables porque se desconoce la arquitectura, el contexto y el rendimiento de Reinav5-bonsai2-27b. Cualquier comparación con modelos de ~27 000 millones de parámetros (por ejemplo, familias densas de ese orden de magnitud) sería especulativa.
+No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay información sobre datos de entrenamiento, sesgos, alineación ni uso previsto.
-- Riesgo elevado de alucinación y comportamientos no documentados al no existir evaluación publicada.
-- Sin datos sobre idiomas soportados ni longitud de contexto.
-- Sin información sobre seguridad, filtrado de contenido o moderación.
-- Licencia Apache 2.0: permite uso comercial y modificaciones, pero el adoptante asume toda la responsabilidad legal y ética sobre el modelo.
-- Repositorio sin descargas ni validación comunitaria: no hay evidencia de que los pesos funcionen o estén completos.
-- No apto para producción sin auditoría técnica previa.
+- No se documentan sesgos conocidos del modelo base ni del paquete.
+- Riesgo de alucinación no evaluado; no hay benchmarks que permitan estimarlo.
+- La cuantización ternaria Q2_0 puede degradar la calidad frente a cuantizaciones de mayor precisión; no se aportan métricas de dicha degradación.
+- Cobertura de idiomas limitada a inglés e indonesio según la model card; el rendimiento en castellano no está documentado.
+- El contexto de 262.144 tokens es una configuración del preset, no una garantía de calidad de atención en toda la ventana.
+- Licencia Apache 2.0 en el modelo base, favorable para uso comercial; conviene verificar los términos de los artefactos adicionales (preset y system prompt) aportados por el autor del paquete.
+- El paquete depende de llama.cpp y de su soporte para cuantización ternaria y proyector multimodal; la compatibilidad con otras herramientas (vLLM, TGI) no está documentada.
+- Repositorio con 0 likes y 513 descargas: escasa validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MSA545/Reinav5-bonsai2-27b
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/MSA545/Reinav5-bonsai2-27b
+- Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf

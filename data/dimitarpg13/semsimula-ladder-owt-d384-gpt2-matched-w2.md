@@ -2,110 +2,99 @@
 
 ## Resumen
 
-`semsimula-ladder-owt-d384-gpt2-matched-w2` es un modelo de lenguaje de tipo transformer, con arquitectura GPT-2, desarrollado por el usuario de Hugging Face `dimitarpg13` como parte de su estudio de investigación "Semantic Simulation ladder" (generación 3). No es un modelo destinado a producción, sino una referencia experimental: un GPT-2 de 8 capas y dimensión 384 (33,7 millones de parámetros) reentrenado desde cero sobre OpenWebText con el mismo presupuesto de tokens (532,48 millones) y el mismo schedule de learning rate (WSD, pico 1,2e-3) que los modelos de la escalera "Semantic Simulation". Su función es servir de base de comparación para tests de plantillas semánticas (semantic templates) que miden si un modelo codifica formas lógicas válidas en su flujo residual.
+El modelo `semsimula-ladder-owt-d384-gpt2-matched-w2` es un transformer tipo GPT-2 de pequeño tamaño (33,7 millones de parámetros, dimensión 384, 8 capas) entrenado por el autor independiente dimitarpg13 como referencia de control dentro de un estudio de investigación denominado "Semantic Simulation ladder". No es un modelo de propósito general pensado para producción, sino un artefacto experimental: reproduce el mismo modelo GPT-2 que el resto de la escalera, pero entrenado con el schedule exacto de los modelos "Semantic Simulation" (calentamiento-decaimiento, WSD, con pico de learning rate 1,2e-3) sobre exactamente 0,53 mil millones de tokens de OpenWebText, para que sus estados internos puedan leerse con las mismas pruebas de plantillas semánticas.
 
-El modelo resuelve un problema metodológico concreto: aislar el efecto de la arquitectura "conservative language model" (basada en potencial escalar y mecánica lagrangiana) frente a un transformer estándar entrenado exactamente con los mismos datos, el mismo número de pasos y el mismo schedule. Al compartir el presupuesto de tokens y la curva de aprendizaje, las diferencias de perplejidad y de lectura de plantillas semánticas pueden atribuirse a la arquitectura y no a la receta de entrenamiento.
+El problema que aborda es metodológico: aislar el efecto de la arquitectura "Semantic Simulation" (un modelo de lenguaje conservativo derivado de mecánica lagrangiana con potencial escalar) comparándolo contra un transformer idéntico en presupuesto de tokens y schedule de entrenamiento. Este checkpoint concreto es la referencia transformer "matched" que sirve de línea base en las pruebas de plantillas semánticas (modus ponens, modus tollens, silogismos disyuntivos y sus falacias gemelas).
 
-Es relevante ahora porque forma parte de un conjunto de ablaciones pre-registradas (mechanism ablation, ladder study) que buscan evidencia sobre si los modelos de lenguaje adquieren estructuras lógicas reconocibles en sus representaciones internas. El checkpoint es pequeño (0,1 GB), entrenado en una única sesión de Colab sobre una A100-40GB en 2,7 horas, y su perplejidad de validación asentada es 48,37 en OpenWebText a bloque 512.
+Es relevante ahora dentro de su nicho de investigación en interpretabilidad y modelos informados por física, no como alternativa a modelos generativos de uso general. Su valor está en que su perplejidad de validación (48,37 en OpenWebText, bloque 512) sirve como punto de comparación reproducible para medir si las variantes "Semantic Simulation" igualan o superan a un transformer estándar bajo condiciones controladas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer GPT-2 (d = 384, L = 8 capas) |
+| Arquitectura | Transformer decoder-only tipo GPT-2 (dimensión 384, 8 capas) |
 | Parametros totales | 33,7 millones |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (evaluado a bloque 512) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
+| Longitud de contexto | no disponible (evaluado a bloque 512; contexto máximo no declarado) |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch; no se documentan GGUF ni otras) |
+| Idiomas soportados | inglés (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (libreria pytorch; formato exacto no disponible) |
+| Formato de pesos | PyTorch (librería pytorch; no se declara safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con la arquitectura GPT-2 estándar, con dimensión de modelo 384 y 8 capas. Se entrenó desde cero sobre el dataset OpenWebText (Skylion007/openwebtext), con un presupuesto exacto de 532.480.000 tokens (32.500 pasos × batch 32 × bloque 512). El schedule de learning rate es WSD (warmup-stable-decay) con pico 1,2e-3, idéntico al de los modelos de la escalera Semantic Simulation: el autor verifica que la curva coincide con la de una ejecución de la escalera (XRB-F) en los 650 pasos registrados, con una tolerancia relativa de 5e-16. La fase de decaimiento aporta 0,338 nats de mejora (de 67,79 en el paso 21.000 a 48,37 al final).
+La arquitectura es un transformer decoder-only estándar de tipo GPT-2 con dimensión de modelo 384 y 8 capas, 33,7 millones de parámetros en total. No incorpora mecanismos de atención lineal, decodificación especulativa ni componentes de estado (SSM); es un transformer clásico. Su peculiaridad no está en la arquitectura sino en el régimen de entrenamiento: se ha reentrenado con el schedule exacto de la escalera "Semantic Simulation" (calentamiento-decaimiento, WSD, con pico de learning rate 1,2e-3), verificado paso a paso contra una ejecución de la escalera (XRB-F) con coincidencia relativa de 5e-16 en los 650 pasos registrados.
 
-No se menciona uso de RLHF, DPO ni ajuste por instrucciones; es un modelo de preentrenamiento puro orientado a investigación. La innovación metodológica no está en la arquitectura (es un GPT-2 convencional) sino en el diseño experimental: el entrenamiento replica exactamente la receta de los modelos "conservative language model" de la escalera para que las comparaciones de perplejidad y de lectura de representaciones internas sean atribuibles a la arquitectura. El autor reporta salud de ejecución: 65 evaluaciones, con una subida máxima entre evaluaciones de +0,009 nats en el paso 15.000.
+El entrenamiento consumió exactamente 532.480.000 tokens de OpenWebText (32.500 pasos × 32 × 512), el mismo presupuesto que el resto de la escalera. La ejecución se completó en una única sesión de Colab sobre una A100-40GB en 2,7 horas, con 65 evaluaciones y una subida máxima de perplejidad entre evaluaciones de +0,009 nats (paso 15.000). No se documenta RLHF, DPO ni ajuste por instrucciones; es un modelo de preentrenamiento puro orientado a experimentación.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés, con calidad de modelo pequeño (33,7M parámetros) entrenado sobre 0,53B tokens.
-- Lectura de formas lógicas en el flujo residual: el modelo demuestra capacidad de codificar la forma de premisas lógicas (modus ponens, modus tollens y dos silogismos disyuntivos) en el estado del token "Therefore", con precisión de 0,653 en la tarea A (azar 0,25) tras el bloque 7.
-- Discriminación de validez lógica frente a un gemelo (twin) con AUROC de 0,754 tras el bloque 4.
-- Control de lógica B: capacidad de seguir la cláusula ligada por una oración de contexto, con puntuaciones de 0,86 y 0,92 contra el foil y de 0,73 y 0,77 contra el gemelo.
-- Reconocimiento de premisas literales con palabras no vistas: 0,970 de identidad de token en el embedding.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo "thinking".
-- Capacidad multilingüe limitada al inglés.
+- Generación de texto autoregresiva en inglés, a nivel de modelo pequeño (33,7M parámetros); útil como línea base, no como generador de calidad.
+- Modelado de lenguaje y cálculo de perplejidad sobre OpenWebText y corpus similares.
+- Lectura de estados internos (residual stream) para pruebas de plantillas semánticas: modus ponens, modus tollens, silogismos disyuntivos y sus falacias gemelas.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: solo inglés.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Investigación sobre representaciones internas: el modelo sirve como referencia para leer el flujo residual con tests de plantillas semánticas y comparar si una arquitectura alternativa (conservative language model) codifica formas lógicas antes o mejor que un transformer estándar.
-- Ablación de mecanismos controlada: al compartir schedule, tokens y datos con los modelos de la escalera, permite aislar el efecto de la arquitectura en la perplejidad (48,37 frente a 49,81 del GPT-2 con schedule coseno, 53,12 de G2, 50,10 de L4 y 58,51 de SR2-NP).
-- Reproducción de experimentos pre-registrados: útil para replicar el estudio "ladder" y verificar las lecturas de plantillas semánticas sobre un checkpoint congelado, sin necesidad de reentrenar.
-- Estudio de schedules de learning rate: la comparación con el GPT-2 de schedule coseno (misma arquitectura, pico 6e-4) permite analizar el efecto del WSD con pico 1,2e-3 sobre la perplejidad final en un presupuesto de tokens corto.
-- Docencia y divulgación: modelo pequeño (0,1 GB) que cabe en cualquier GPU consumer, adecuado para demostrar cómo se leen estados internos de un transformer con sondas lineales o gaussianas.
-- Base para fine-tuning experimental: punto de partida ligero para probar hipótesis sobre adquisición de estructura lógica con presupuestos de cómputo mínimos.
+- Línea base en experimentos de interpretabilidad: sirve como transformer de referencia contra el que se comparan los modelos "Semantic Simulation" bajo idéntico presupuesto de tokens y schedule, permitiendo atribuir diferencias de perplejidad a la arquitectura y no al régimen de entrenamiento.
+- Reproducción de estudios de plantillas semánticas: sus estados en el token "Therefore" pueden leerse con las mismas pruebas de pattern matching que los modelos de la escalera, para comprobar si un transformer estándar codifica las formas lógicas válidas.
+- Investigación sobre razonamiento formal en modelos pequeños: permite estudiar si un modelo de 33,7M parámetros distingue modus ponens de su falacia gemela (afirmación del consecuente) a partir de la comparación entre la segunda frase y las cláusulas.
+- Control en estudios de mecánica lagrangiana aplicada a LM: al compartir schedule y datos con los modelos conservativos, aísla el efecto del potencial escalar frente a un transformer convencional.
+- Docencia y experimentación de bajo coste: cabe en una GPU de consumo y se entrena en horas, lo que lo hace útil para demostrar protocolos de ablación pre-registrados.
+- Verificación de schedules de entrenamiento: su coincidencia paso a paso con la escalera lo convierte en referencia para validar implementaciones de WSD y presupuestos de tokens.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (perplejidad de validación en OpenWebText, bloque 512, media de las tres últimas evaluaciones de 500 pasos):
-
-| Modelo | Perplejidad asentada | Diferencia frente a este modelo |
+| Modelo (OpenWebText, 0,53B tokens) | Perplejidad de validación (bloque 512) | Diferencia frente a este modelo |
 |---|---:|---:|
-| **Este modelo** (GPT-2, d=384, L=8, 33,7M) | **48,37** | — |
+| **este modelo** (GPT-2, d=384, L=8, 33,7M) | **48,37** | — |
 | GPT-2 con schedule coseno (mismo modelo, pico 6e-4) | 49,81 | +3,0% |
 | SR2-NP (Semantic Simulation, L=2) | 58,51 | +21,0% |
 | G2 (Semantic Simulation, L=2) | 53,12 | +9,8% |
 | L4 (Semantic Simulation, L=4) | 50,10 | +3,6% |
 
-Resultados de las plantillas semánticas (lectura del flujo residual, checkpoint congelado):
-
-| Modelo | Premisas literales, palabras no vistas | Tarea A: forma correcta primera (azar 0,25) | Tarea A: AUROC válido vs gemelo (azar 0,5) | Control B: contra foil | Control B: contra gemelo |
-|---|---:|---|---|---|---|
-| GPT-2 W2 | 0,970 | 0,653 (tras bloque 7) | 0,754 (tras bloque 4) | 0,86 y 0,92 | 0,73 y 0,77 |
-| SR2-NP | 0,952 | 0,621 | 0,756 (tras capa 1) | 0,90 y 0,92 | 0,76 y 0,84 |
-| G2 | 0,955 | 0,573 | 0,745 | 0,57 y 0,58 | 0,69 y 0,75 |
-| L4 | 0,976 | 0,604 | 0,753 | 0,97 y 0,96 | 0,78 y 0,78 |
-
-El autor advierte que estos resultados de plantillas son preliminares: las plantillas no disparan fuera de premisas literales y las lecturas se hacen sobre un checkpoint congelado, sin construir nada dentro del modelo.
+La perplejidad "settled" es la media de las evaluaciones en los pasos 31.500, 32.000 y 32.500 (48,65, 48,32 y 48,14); el mejor valor y el final es 48,14 en el paso 32.500. El decaimiento del schedule aporta 0,338 nats (de 67,79 en el paso 21.000 a 48,37), frente a 0,18-0,22 de los brazos Fock. Los resultados están declarados por el autor y no verificados de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (33,7M parámetros ≈ 135 MB de pesos); en fp16 ≈ 67 MB. Cabe holgadamente en cualquier GPU.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) o incluso CPU para inferencia por lotes pequeños. El entrenamiento se realizó en una A100-40GB en 2,7 horas.
-- Cabe en GPU consumer: sí, en todas las gamas actuales.
-- Opciones de despliegue: al ser un checkpoint PyTorch con arquitectura GPT-2, puede cargarse con `transformers` (clase GPT2LMHeadModel) y servirse con vLLM o TGI; para CPU, conversión a GGUF y uso con llama.cpp u Ollama es viable, aunque el autor no publica versiones cuantizadas.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (33,7M parámetros ≈ 135 MB de pesos); en la práctica cabe en cualquier GPU.
+- GPU recomendadas: entrenamiento en A100-40GB (2,7 h documentadas); inferencia en cualquier GPU, incluidas integradas.
+- Cabe en GPU de consumo: sí, en cualquier RTX o incluso CPU.
+- Opciones de despliegue: PyTorch nativo; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no hay pesos GGUF publicados).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Perplejidad (OWT, bloque 512) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Este modelo (GPT-2 W2) | 33,7M | no disponible | 48,37 | CC-BY-4.0 | Hugging Face |
-| GPT-2 coseno (matched) | 33,7M | no disponible | 49,81 | no disponible | Hugging Face |
-| SR2-NP (Semantic Simulation L=2) | no disponible | no disponible | 58,51 | no disponible | Hugging Face |
-| G2 (Semantic Simulation L=2) | no disponible | no disponible | 53,12 | no disponible | Hugging Face |
+|---|---|---|---|---|---|
+| Este modelo | 33,7M | no disponible | 48,37 | CC-BY-4.0 | Hugging Face |
+| GPT-2 matched coseno | 33,7M | no disponible | 49,81 | CC-BY-4.0 | Hugging Face |
+| L4 (Semantic Simulation) | no disponible | no disponible | 50,10 | no disponible | Hugging Face |
+| G2 (Semantic Simulation) | no disponible | no disponible | 53,12 | no disponible | Hugging Face |
+| SR2-NP (Semantic Simulation) | no disponible | no disponible | 58,51 | no disponible | Hugging Face |
 
-La comparación relevante es interna a la escalera del autor: el GPT-2 matched con WSD supera en perplejidad a todos los modelos "conservative" del mismo presupuesto de tokens, mientras que en las lecturas de plantillas semánticas queda a la par de SR2-NP en su mejor estado, pero necesita más bloques (tres) para alcanzar el nivel que SR2-NP logra tras su primera capa.
+Los modelos comparables pertenecen a la misma escalera de investigación del mismo autor; no se dispone de comparación con GPT-2 estándar de OpenAI ni con otros transformers pequeños bajo condiciones equivalentes.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: no está ajustado por instrucciones ni alineado; no es adecuado para uso en producción ni para interacción con usuarios finales.
-- Calidad de generación limitada: 33,7M parámetros y 0,53B tokens de entrenamiento producen texto de calidad baja comparado con modelos actuales; la perplejidad de 48,37 es alta en términos absolutos.
-- Solo inglés: no hay soporte multilingüe documentado.
-- Riesgo de alucinación y sesgos: al entrenarse sobre OpenWebText sin filtrado adicional documentado, hereda los sesgos y la toxicidad del corpus web; no se reportan evaluaciones de sesgo.
-- Resultados preliminares: las lecturas de plantillas semánticas son preliminares y las plantillas no disparan fuera de premisas literales; el autor lo advierte explícitamente.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero al ser un artefacto de investigación sin garantías, su uso comercial no está justificado técnicamente.
-- Sin cuantizaciones publicadas ni formatos GGUF oficiales; el despliegue requiere convertir el checkpoint PyTorch.
-- Contexto de entrenamiento corto (bloque 512); no se documenta la longitud de contexto efectiva en inferencia.
+- Modelo de investigación, no de producción: 33,7M parámetros e inglés únicamente; la calidad generativa es limitada.
+- Riesgo alto de alucinación y de texto incoherente en generaciones largas por su tamaño reducido.
+- Solo entrenado en OpenWebText; sesgos del corpus (texto web en inglés) sin mitigar, sin RLHF ni filtrado por instrucciones.
+- Contexto máximo no documentado; evaluado a bloque 512, no se garantiza funcionamiento más allá.
+- Resultados de benchmarks declarados por el autor y marcados como no verificados.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el modelo no está diseñado ni validado para ello.
+- No dispone de pesos GGUF ni cuantizaciones publicadas, lo que limita su despliegue en herramientas de inferencia ligeras.
+- Las pruebas de plantillas semánticas son preliminares (fechadas 2026-11-27) y forman parte de un estudio en curso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-gpt2-matched-w2
-- Colección "Semantic templates" (gen 3): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-semantic-templates-6b09ef3b455cc520d1d3be78
-- GPT-2 matched con schedule coseno: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
-- SR2-NP: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2
-- G2: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none
-- L4: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l4-none
+- Colección de plantillas semánticas: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-semantic-templates-6b09ef3b455cc520d1d3be78
+- GPT-2 matched coseno: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
+- SR2-NP (Semantic Simulation, L=2): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2
+- G2 (Semantic Simulation, L=2): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none
+- L4 (Semantic Simulation, L=4): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l4-none
 - Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext
-- Perfil del autor: https://huggingface.co/dimitarpg13

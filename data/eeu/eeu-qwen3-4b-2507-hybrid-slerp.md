@@ -2,85 +2,114 @@
 
 ## Resumen
 
-EEU-Qwen3-4B-2507-Hybrid-SLERP es un modelo de lenguaje publicado en Hugging Face por el usuario EEU bajo licencia Apache 2.0. Por su nombre, se trata de un modelo derivado de Qwen3-4B en su version de julio de 2025 (2507), fusionado mediante la tecnica SLERP (spherical linear interpolation) en un esquema que el autor denomina "Hybrid". Es, por tanto, un merge de pesos de un modelo base ya existente, no un modelo entrenado desde cero.
+EEU-Qwen3-4B-2507-Hybrid-SLERP es un modelo de lenguaje de 4.022 millones de parametros (4,02B) publicado por el usuario EEU en Hugging Face. Se trata de un merge de pesos que combina dos modelos de la familia Qwen3-2507: `Qwen/Qwen3-4B-Instruct-2507` y `Qwen/Qwen3-4B-Thinking-2507`. El objetivo declarado es inyectar las capacidades de razonamiento matematico, logico y de codigo del modelo Thinking en las capas intermedias y profundas del modelo Instruct, preservando la plantilla de chat directa (sin cadena de pensamiento obligatoria) y el contexto nativo de 256K tokens.
 
-La model card publicada es practicamente vacia: solo incluye la etiqueta de licencia Apache 2.0, sin descripcion, sin especificaciones tecnicas, sin datos de entrenamiento ni resultados de evaluacion. El repositorio no registra descargas ni interacciones en el momento de la consulta, lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad.
+La fusion se realizo mediante la herramienta ZLangRH (`zlrh`), que implementa un SLERP particionado por componentes con un gradiente de profundidad de capas: los embeddings y la normalizacion final se mantienen cerca del modelo Instruct (t=0,25), mientras que las capas MLP intermedias se desplazan hacia el modelo Thinking (pico en t=0,65). El resultado es un modelo que responde en modo directo, sin la sobrecarga de tokens de las etiquetas think, pero con circuitos de razonamiento reforzados.
 
-Su relevancia es limitada y de nicho: puede interesar a quienes experimentan con fusiones de modelos (model merging) sobre la familia Qwen3 y quieran reproducir o comparar el resultado de un merge SLERP concreto. Para uso en produccion no hay evidencia publica que lo respalde.
+Es relevante para desarrolladores que necesitan un modelo pequeno (4B), desplegable en hardware de consumo, con contexto largo, soporte de tool calling y un equilibrio entre velocidad de respuesta y calidad de razonamiento, sin el coste computacional de una cadena de pensamiento explicita.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer denso, heredada de Qwen3-4B) |
-| Parametros totales | no disponible (el nombre sugiere 4B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (Qwen3), fusion por SLERP particionado de dos checkpoints Qwen3-4B-2507 |
+| Parametros totales | 4.022.468.096 (4,02B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 256K tokens nativos (heredado de Qwen3-4B-2507) |
+| Tipos de cuantizacion | GGUF disponible (incluye Q4_K_M, 2,32 GiB); safetensors en bfloat16; otras cuantizaciones no especificadas |
+| Idiomas soportados | Ingles y chino (segun model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se listan archivos en la informacion proporcionada) |
+| Formato de pesos | safetensors (bfloat16), GGUF |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura en la model card. Por el identificador del modelo se infiere que parte de Qwen3-4B-2507 y que se ha generado mediante SLERP, un metodo de interpolacion esferica entre tensores de pesos de dos o mas modelos compatibles. El termino "Hybrid" en el nombre no se explica en la documentacion disponible.
+El modelo no se entrena desde cero: es un merge de pesos de dos checkpoints de Qwen3-4B-2507 (36 capas, arquitectura transformer decoder-only estandar de Qwen3). La receta de fusion, reproducible mediante `merge.toml`, aplica SLERP con un gradiente de profundidad por componente: `embed_tokens` y `model.norm` a t=0,25; `self_attn` con curva [0,20, 0,35, 0,50, 0,45, 0,25] a lo largo de las 36 capas; `mlp` con curva [0,30, 0,50, 0,65, 0,55, 0,35]; y `layernorm` a t=0,35. La fusion se realizo en streaming en bfloat16 con acumulacion esferica en f64 sobre los 398 tensores, verificando 0 NaN, 0 Inf, 0 filas nulas y 0 anomalias de norma.
 
-No se especifican datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo fases de RLHF o DPO. Tampoco se detalla que modelos se combinaron en el merge, los coeficientes de interpolacion ni si se realizo algun ajuste posterior. Toda esta informacion debe considerarse no disponible.
+La innovacion principal es la particion por componentes con gradiente de capas: en lugar de un SLERP uniforme, se concentra la contribucion del modelo Thinking en las capas MLP intermedias y profundas (donde residen los circuitos de razonamiento matematico y deductivo), mientras se ancla la entrada y la salida al modelo Instruct para preservar la calibracion de tokens, el formato JSON estricto, la precision de las etiquetas tool call y el stopping limpio con el token de fin. No se realizo RLHF ni DPO adicional; las capacidades provienen de los checkpoints base de Qwen.
 
 ## Capacidades
 
-- Generacion de texto: presumiblemente heredada del modelo base Qwen3-4B, aunque no hay confirmacion en la model card.
-- Razonamiento y codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto en modo directo (non-thinking), sin cadena de pensamiento obligatoria ni etiquetas think.
+- Razonamiento matematico de competicion y probabilidad bayesiana (se cita un caso resuelto con resultado 1/6).
+- Logica deductiva y anti-memorizacion (puzles de logica con etiquetas, casos estilo Gaokao).
+- Generacion de codigo Python con cobertura de tests unitarios (se cita un caso `LRUCache`).
+- Tool calling nativo mediante etiquetas tool call, con contencion (no invoca herramientas cuando no procede).
+- Formato IFEval con 4 restricciones y esquema JSON estricto.
+- Recuperacion multi-hop en contexto largo (needle-in-a-haystack de 8K, 100% de acierto en la suite).
+- Traduccion chino-ingles y terminologia de sistemas.
+- Conversacion multi-turno con estabilidad bajo muestreo estocastico (temp=0,65).
+- Capacidades multilingues limitadas a ingles y chino segun la model card.
 
 ## Casos de uso
 
-- Experimentacion con model merging: el modelo sirve como referencia para estudiar el efecto de SLERP sobre Qwen3-4B, comparando sus salidas con las del modelo base en tareas controladas.
-- Investigacion academica sobre fusion de pesos: util para reproducir experimentos de interpolacion esferica y medir degradacion o mejora respecto al original.
-- Pruebas de pipeline de inferencia: permite validar herramientas como vLLM o llama.cpp con un checkpoint derivado de Qwen3 antes de comprometerse con un modelo mayor.
-- Evaluacion comparativa interna: si un equipo ya usa Qwen3-4B, este merge puede incorporarse a un banco de pruebas para decidir si aporta alguna ventaja en sus tareas concretas.
-- Prototipado de bajo coste: al partir de un modelo de 4B, puede ejecutarse en hardware modesto para demos exploratorias, siempre que se validen antes las salidas.
-- Docencia sobre tecnicas de merge: ejemplo practico para explicar SLERP y sus limitaciones frente a otros metodos como TIES o DARE.
-
-En todos los casos, la ausencia de evaluacion publicada obliga a validar el modelo antes de cualquier uso real.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto de hasta 256K tokens, lo que permite mantener historiales largos y documentacion de producto en la misma ventana sin truncar.
+- Generacion de codigo en produccion: soporta tool calling y salida JSON estricta, por lo que puede integrarse en pipelines de CI/CD para generar parches, escribir tests unitarios o invocar herramientas de build con validacion de esquema.
+- Extraccion de datos estructurados: con formato JSON estricto verificado en la suite IFEval, es adecuado para convertir texto libre en registros normalizados (facturas, tickets, formularios) sin necesidad de post-procesado.
+- Razonamiento sobre documentos largos: la ventana de 256K y el 100% de acierto en needle-in-a-haystack de 8K lo hacen util para resumir contratos, informes tecnicos o expedientes con multiples saltos de referencia.
+- Asistente de analisis matematico y financiero: los circuitos de razonamiento inyectados desde Thinking-2507 permiten resolver derivaciones paso a paso y calculos de probabilidad sin el coste de tokens de una cadena de pensamiento explicita.
+- Despliegue en edge o hardware de consumo: con cuantizacion GGUF Q4_K_M (2,32 GiB) y ~33 tok/s de generacion en Apple M4, es viable en portatiles y mini-PC para asistentes locales offline.
+- Traduccion tecnica ingles-chino: util para documentacion de sistemas y localizacion de interfaces en equipos bilingues.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los datos provienen de la model card del autor, medidos en MLX bfloat16 con temperatura 0,0 sobre Apple M4 de 16 GB.
+
+Suite multidimensional de 16 tareas:
+
+| Modelo | Tasa de exito verificada | Tokens de salida (15 tareas) | Tiempo total (M4 bf16) |
+|---|---:|---:|---:|
+| EEU-Qwen3-4B-2507-Hybrid-SLERP | 14/16 (87,5%) | 5.542 | 515,8 s |
+| Qwen3-4B-Instruct-2507 | 14/16 (87,5%) | 5.862 | 558,6 s |
+
+Benchmark de concision y razonamiento de 6 tareas:
+
+| Modelo | Precision | Tokens totales | Latencia total |
+|---|---:|---:|---:|
+| EEU-Qwen3-4B-2507-Hybrid-SLERP | 6/6 | 1.267 | 112,6 s |
+| Qwen3-4B-Instruct-2507 | 6/6 | 1.482 | 140,0 s |
+| Qwen3-4B-Thinking-2507 | no completado (tope de 1.024 tokens dentro de think) | 6.144+ | 537,3 s |
+
+Rendimiento GGUF Q4_K_M (2,32 GiB) en Apple M4 con llama-bench (Metal):
+
+| Metrica | Valor |
+|---|---:|
+| Procesamiento de prompt (pp512) | 342,61 ± 2,21 tok/s |
+| Generacion de tokens (tg128) | 33,46 ± 0,04 tok/s |
+| Tiempo de carga en frio | ~1,45 s |
+
+No se han publicado resultados en benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la model card; por el tamano sugerido (4B) cabria esperar un rango de 2-3 GB en cuantizacion de 4 bits y 8-9 GB en FP16, pero son estimaciones genericas no confirmadas para este checkpoint.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; previsiblemente si en GPUs con 8 GB o mas en cuantizacion, pero sin datos oficiales.
-- Opciones de despliegue: no disponible; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: ~8 GB en bfloat16 para los 4,02B parametros; ~2,5-3 GB en cuantizacion Q4_K_M.
+- GPU recomendadas: A100 o H100 para despliegue en bfloat16 con contexto completo de 256K; RTX 4090 o RTX 3090 para bfloat16 con contexto moderado; RTX 4060 Ti 16 GB o similar para cuantizaciones de 8 bits.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en bfloat16, y en 4 GB o mas con GGUF Q4_K_M.
+- Opciones de despliegue: transformers (referencia), vLLM, TGI (el repo declara `text-generation-inference` y `endpoints_compatible`), llama.cpp/Ollama mediante el GGUF incluido, y MLX en Apple Silicon.
+- Latencia y throughput: ~33 tok/s de generacion y ~343 tok/s de procesamiento de prompt en Apple M4 con Q4_K_M; en GPU dedicada se espera un throughput notablemente superior, aunque no se han publicado cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| EEU-Qwen3-4B-2507-Hybrid-SLERP | no disponible (nombre sugiere 4B) | no disponible | Apache 2.0 | Hugging Face, sin descargas registradas |
-| Qwen3-4B (Alibaba) | 4B | no disponible en esta ficha | Apache 2.0 | Ampliamente distribuido |
-| Otros merges SLERP de la familia Qwen3 | variable | variable | variable | Depende del autor |
-
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---:|---|---|---|
+| EEU-Qwen3-4B-2507-Hybrid-SLERP | 4,02B | 256K | Apache 2.0 | Merge Instruct+Thinking; modo directo sin etiquetas think; 14/16 en suite propia |
+| Qwen3-4B-Instruct-2507 | 4,02B | 256K | Apache 2.0 | Modelo base; misma tasa 14/16 pero mas verboso (5.862 vs 5.542 tokens) y mas lento (558,6 vs 515,8 s) |
+| Qwen3-4B-Thinking-2507 | 4,02B | 256K | Apache 2.0 | Razonamiento profundo pero con cadena de pensamiento obligatoria; no completo la suite de 6 tareas por tope de tokens |
+| Qwen3-4B (generacion original) | 4,02B | 32K (nativo) | Apache 2.0 | Contexto menor; no comparable directamente en recuperacion multi-hop |
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay informacion sobre entrenamiento, evaluacion ni uso previsto.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin evaluacion publicada no puede acotarse.
-- Sesgos: no documentados; se heredarian, en su caso, los del modelo base y los de los modelos fusionados.
-- Idiomas: no se especifica que idiomas cubre el modelo.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- Ausencia de validacion comunitaria: cero descargas y cero likes en el momento de la consulta; no hay evidencia de que el merge funcione correctamente.
-- Trazabilidad del merge desconocida: se desconoce que modelos se combinaron y con que coeficientes, lo que dificulta auditar el resultado.
-- No recomendado para produccion sin una evaluacion propia previa.
+- Modelo derivado por merge, no entrenado: las capacidades y sesgos heredan de los checkpoints Qwen3-4B-2507, sin ajuste adicional de alineamiento.
+- Idiomas limitados a ingles y chino segun la model card; el rendimiento en castellano no esta documentado y probablemente sea inferior.
+- Riesgo de alucinacion inherente a modelos de 4B, especialmente en tareas de conocimiento factual extenso o razonamiento de muchos pasos.
+- La evaluacion es propia del autor, con 16 tareas y sin benchmarks estandarizados; los resultados no son directamente comparables con MMLU, HumanEval o GSM8G publicados por terceros.
+- Dos fallos conocidos a escala 4B: un caso limite con parentesis comodin en complejidad O(n) y una distincion sutil de modismos chinos estilo Gaokao.
+- No forzar prefijos de etiquetas think: el modelo esta disenado para modo directo y su uso con plantilla de pensamiento puede degradar el formato y el stopping.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones de los modelos base Qwen3-4B-2507 de los que deriva.
+- El contexto de 256K es nativo pero el rendimiento mas alla de 8K no esta verificado en la informacion disponible; la atencion a esa longitud puede degradar la calidad y aumentar el consumo de VRAM.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/EEU/EEU-Qwen3-4B-2507-Hybrid-SLERP
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/EEU/EEU-Qwen3-4B-2507-Hybrid-SLERP
+- Modelo base Instruct: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Modelo base Thinking: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
+- Herramienta de merge ZLangRH: https://github.com/YeraldoSmith/LLM-ZLangRH

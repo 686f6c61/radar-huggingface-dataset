@@ -2,86 +2,85 @@
 
 ## Resumen
 
-Quillan-Ronin-Mini es un modelo de generación de texto publicado por el usuario CrashOverrideX (repositorio GitHub asociado: leeex1/Quillan-Ronin) bajo licencia Apache 2.0. Según la model card, se presenta como el miembro compacto de una "flota" denominada Quillan, construido sobre una arquitectura propia llamada `QuillanRoninSovereign` con pesos ternarios BitNet 1.58b. El autor declara una fusión de cuatro donantes (Qwen 0.6B, Llama ~1B, BitNet 2B-4T y Falcon3 ~1B) a dimensiones compactas, aunque también admite que ese trabajo de fusión está "en progreso" y que los nombres de los donantes son cadenas identificativas, no afirmaciones de escala canónica.
+Quillan-Ronin-Mini es un modelo de generación de texto publicado por CrashOverrideX (usuario de Hugging Face vinculado al repositorio GitHub `leeex1/Quillan-Ronin`) bajo licencia Apache 2.0. La model card lo presenta como el miembro compacto de una supuesta flota "Quillan", construido mediante una fusión de cuatro donantes (Qwen 0.6B, Llama ~1B, BitNet 2B-4T y Falcon3 ~1B) con pesos ternarios BitNet 1.58b. Sin embargo, el propio autor reconoce en la model card que el trabajo está "IN PROGRESS - smoke-test gates only, no completion claim", es decir, que la fusión de donantes no está completada.
 
-El dato verificable en el repositorio de Hugging Face es un checkpoint de 494.032.768 parámetros en safetensors, con un tamaño de repo de 3,0 GB y un modelo base declarado como Qwen/Qwen2.5-0.5B-Instruct. La model card, sin embargo, afirma 815.396.270 parámetros para el artefacto `quillan-mini-sovereign-bitnet158.safetensors`; existe por tanto una discrepancia entre las cifras del Hub y las de la documentación del autor que conviene tener presente.
+El dato verificable más relevante es que el checkpoint en formato safetensors contiene 494.032.768 parámetros (aproximadamente 0,49B), mientras que la model card afirma 815.396.270 parámetros para una arquitectura propia denominada `QuillanRoninSovereign`. Esta discrepancia entre el artefacto publicado y las cifras declaradas es una señal de advertencia importante. El repositorio ocupa 3,0 GB e incluye pesos en GGUF para su uso con Ollama.
 
-El modelo se distribuye principalmente en formato GGUF y está pensado para ejecución local vía Ollama. Su relevancia práctica es limitada: se trata de un experimento de autor independiente, con 250 descargas y 0 likes en el momento de la consulta, sin benchmarks publicados y con una model card que mezcla afirmaciones verificadas con otras pendientes de confirmación. Es útil como caso de estudio de cuantización ternaria BitNet a escala sub-1B, no como modelo de producción.
+El modelo se presenta como compatible con endpoints y con Ollama, y está pensado para generación de texto en inglés. No obstante, la model card contiene afirmaciones no contrastadas (9.520.000.000 "micro-agentes virtuales", resultados "en los 99" en ARC-AGI-3, tablas de rendimiento del 95-100% que el propio autor aclara que corresponden a otro sistema, no a este modelo). Por todo ello, debe evaluarse como un experimento de investigación temprano y no como un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `QuillanRoninSovereign` (arquitectura propia declarada por el autor); pesos ternarios BitNet 1.58b; base declarada Qwen2.5-0.5B-Instruct |
-| Parametros totales | 494.032.768 (safetensors en el Hub); la model card declara 815.396.270 para el checkpoint `quillan-mini-sovereign-bitnet158.safetensors` |
-| Parametros activos | no disponible (no se declara como MoE) |
+| Arquitectura | Transformer derivado de Qwen2.5-0.5B-Instruct con pesos ternarios BitNet 1.58b (según model card); 24 tensores int8 con 24 tensores de escala |
+| Parametros totales | 494.032.768 (safetensors, dato real); la model card declara 815.396.270 para `QuillanRoninSovereign` |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BitNet 1.58b (ternario: -1, 0, +1); 24 tensores int8 con 24 tensores de escala; GGUF |
-| Idiomas soportados | inglés (etiqueta `language: en` en la model card); resto no disponible |
+| Tipos de cuantizacion | GGUF (incluido en el repo); pesos ternarios BitNet 1.58b en el checkpoint safetensors |
+| Idiomas soportados | inglés (`en` en la model card) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una arquitectura propietaria denominada `QuillanRoninSovereign` con cuantización ternaria BitNet 1.58b, es decir, pesos restringidos a los valores {-1, 0, +1}. El checkpoint verificado contiene 24 tensores int8 acompañados de 24 tensores de escala, y la carga estricta de claves reporta 530/530 sin claves faltantes ni inesperadas. El forward pass produce logits con forma `[1, 8, 151936]`, lo que sitúa el vocabulario en 151.936 tokens, coherente con la familia Qwen2.5.
+La información disponible describe una arquitectura transformer derivada de Qwen2.5-0.5B-Instruct, con una capa de pesos ternarios BitNet 1.58b (24 tensores int8 acompañados de 24 tensores de escala). El autor menciona un tokenizer "custom Qwen-based" de 151.648 tokens, aunque indica que las versiones desplegadas de 151.936 y 128.256 son "legacy until recompiled". El forward pass se verificó con logits de forma `[1, 8, 151936]` y una carga estricta de claves de 530/530 sin claves faltantes ni inesperadas.
 
-El autor afirma que el modelo recibe la misma "fusión de grupo de cuatro donantes" que el modelo Flagship, combinando Qwen 0.6B, Llama ~1B, BitNet 2B-4T y Falcon3 ~1B. No obstante, la propia model card matiza que el trabajo de cross-match de contribución por donante está en progreso y que la fracción de donante medida corresponde solo al artefacto existente, no a una fusión completa ya distribuida. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO o ajuste por instrucciones más allá del modelo base Qwen2.5-0.5B-Instruct.
+No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones más allá de la herencia del modelo base Qwen2.5-0.5B-Instruct. La model card describe una "fusión de cuatro donantes" (Qwen 0.6B, Llama ~1B, BitNet 2B-4T, Falcon3 ~1B) que, según el propio autor, está en progreso y no se ha completado en el artefacto publicado. Las afirmaciones sobre "35 swarms x 272M = 9.520.000.000 micro-agentes virtuales" y sobre una "Quillan Cognitive Harness" no constituyen características arquitectónicas verificables del checkpoint.
 
 ## Capacidades
 
 - Generación de texto en inglés, heredada del modelo base Qwen2.5-0.5B-Instruct.
+- Razonamiento básico y respuesta a instrucciones a escala de 0,5B parámetros (capacidad limitada por el tamaño).
+- Compatibilidad con Ollama mediante el comando `ollama run crashoverridex/Quillan-Ronin-mini`.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
 - Pesos ternarios BitNet 1.58b, orientados a inferencia de bajo coste computacional.
-- Distribución en GGUF y ejecución vía Ollama (`ollama run crashoverridex/Quillan-Ronin-mini`).
-- Ruta de servicio nativa en PyTorch compatible con Ollama (`09 - Projects/mcp/quillan_serve/`).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponibles.
-- Capacidades multilingües: solo inglés declarado.
-- Modo thinking, visión o audio: no disponibles.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito (etiquetas think) en la información disponible.
+- Capacidades multilingües: solo inglés declarado; no se documentan otros idiomas.
 
 ## Casos de uso
 
-- Experimentación con cuantización ternaria BitNet: el modelo sirve para estudiar el comportamiento de pesos {-1, 0, +1} en un transformer de menos de 1B parámetros y comparar la degradación frente a pesos fp16.
-- Inferencia local en hardware modesto: con 494 M parámetros y formato GGUF, puede ejecutarse en CPU o en GPUs de gama baja para pruebas de latencia y throughput en entornos sin acelerador dedicado.
-- Prototipado de pipelines con Ollama: útil para validar integraciones de la API de Ollama en aplicaciones de chat antes de migrar a modelos mayores.
-- Investigación sobre fusión de modelos: dado que el autor documenta una fusión de cuatro donantes, el checkpoint permite analizar cómo se comporta una mezcla declarada a escala compacta.
-- Docencia y divulgación: ejemplo práctico de model card con discrepancias entre métricas del Hub y del autor, útil para enseñar a auditar artefactos de Hugging Face.
-- Pruebas de compatibilidad de serving: la ruta PyTorch nativa compatible con Ollama permite evaluar la portabilidad entre backends en un modelo pequeño.
+- Experimentación con pesos ternarios BitNet: el modelo sirve como banco de pruebas para evaluar el rendimiento de la cuantización ternaria 1.58b sobre una base Qwen2.5-0.5B, comparando precisión y velocidad frente a los pesos originales en fp16.
+- Prototipado local en hardware modesto: al tratarse de un modelo de ~0,5B parámetros en GGUF, puede ejecutarse en CPU o en GPUs de gama baja para pruebas de integración de pipelines de generación de texto antes de escalar a modelos mayores.
+- Evaluación de fusión de modelos: investigadores interesados en técnicas de model merging pueden estudiar el checkpoint para analizar cómo se comporta la combinación de donantes declarada, aunque la fusión esté incompleta.
+- Generación de texto de baja latencia en inglés: para tareas simples de completado o resumen de fragmentos cortos donde el coste por token es prioritario y la calidad no es crítica.
+- Docencia y divulgación: como ejemplo práctico de publicación de modelos en Hugging Face con GGUF y Ollama, útil para talleres sobre despliegue de modelos pequeños.
+- Pruebas de compatibilidad de endpoints: verificar la integración de un modelo pequeño con infraestructuras compatibles con la API de endpoints antes de desplegar modelos mayores.
+- No se recomienda su uso en atención al cliente, generación de código en producción ni agentes autónomos, dada la falta de validación y las discrepancias documentadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona tablas "Tripartite" y resultados "ARC-AGI-3 en los 99" para el harness cognitivo Quillan (Track A), pero aclara explícitamente que esos números corresponden al harness sobre un modelo base de terceros y no a este modelo. No se ofrecen cifras propias verificables para Quillan-Ronin-Mini.
+No se han publicado resultados de benchmarks verificables en la información disponible. La model card menciona tablas con resultados "en los 99" en ARC-AGI-3 y cifras del 95-100%, pero el propio autor aclara que corresponden a "Track A: the Quillan Cognitive Harness driving a third-party frontier base, not this model". Las celdas de "hard-exam" están pendientes de re-test y la evaluación privada de ARC-AGI-3 está pendiente. Por tanto, no se presentan números de rendimiento para este checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 494 M parámetros en fp16, aproximadamente 1 GB; en GGUF Q4, en torno a 0,3-0,5 GB. La model card no publica cifras oficiales.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp16; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 y H100.
-- GPU de consumo: sí, cabe en prácticamente cualquier GPU de consumo moderna e incluso en CPU.
-- Opciones de despliegue: Ollama (soporte oficial declarado), llama.cpp para GGUF y PyTorch nativo mediante la ruta de serving del autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: al tratarse de un modelo de ~0,5B parámetros, en fp16 requiere aproximadamente 1 GB de VRAM; en cuantización de 4 bits, alrededor de 300-400 MB; los pesos ternarios BitNet reducen aún más el requisito, aunque no se dispone de cifras oficiales de consumo.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) puede ejecutarlo con holgura; también es viable en CPU.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: Ollama (`ollama run crashoverridex/Quillan-Ronin-mini`), llama.cpp mediante el GGUF incluido, y presumiblemente vLLM o TGI con los pesos safetensors (no confirmado en la información disponible).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Quillan-Ronin-Mini | 494 M (Hub) / 815 M (model card) | no disponible | Apache 2.0 | safetensors, GGUF | Pesos ternarios BitNet 1.58b; fusión declarada en progreso |
-| Qwen2.5-0.5B-Instruct | 494 M | 32.768 tokens (según documentación pública de Qwen) | Apache 2.0 | safetensors, GGUF | Modelo base declarado; benchmarks públicos disponibles |
-| BitNet b1.58 2B-4T | ~2 B | no disponible en esta ficha | MIT (según publicación de Microsoft) | safetensors | Referencia de BitNet 1.58b a mayor escala |
-| Llama 3.2 1B Instruct | 1,24 B | 128.000 tokens (según documentación pública de Meta) | Llama 3.2 Community License | safetensors, GGUF | Alternativa compacta con licencia restrictiva para algunos usos |
+| Quillan-Ronin-Mini | 494M (safetensors) / 815M declarados | no disponible | Apache 2.0 | Hugging Face, Ollama | Pesos ternarios BitNet; fusión de donantes incompleta según el autor |
+| Qwen2.5-0.5B-Instruct | 494M | 32.768 tokens (según documentación pública de Qwen) | Apache 2.0 | Hugging Face | Modelo base del que deriva; validado y ampliamente usado |
+| Qwen2.5-1.5B-Instruct | 1.540M | 32.768 tokens (según documentación pública de Qwen) | Apache 2.0 | Hugging Face | Alternativa de mayor tamaño y calidad dentro de la misma familia |
+| SmolLM2-360M-Instruct | 360M | 8.192 tokens (según documentación pública de Hugging Face) | Apache 2.0 | Hugging Face | Alternativa pequeña validada para despliegue en dispositivos |
 
-La comparación con Qwen2.5-0.5B-Instruct es la más directa por ser el modelo base declarado: Quillan-Ronin-Mini añade cuantización ternaria pero no publica mejoras medibles. Frente a BitNet b1.58 2B-4T y Llama 3.2 1B, queda por debajo en escala y carece de benchmarks públicos.
+La comparación directa con Qwen2.5-0.5B-Instruct es la más pertinente, dado que Quillan-Ronin-Mini deriva de él. El modelo base cuenta con validación comunitaria extensa, mientras que Quillan-Ronin-Mini no presenta benchmarks verificables ni un estado de finalización confirmado.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de parámetros: el Hub reporta 494 M y la model card 815 M para el checkpoint ternario; no está claro qué artefacto corresponde a cada cifra.
-- La fusión de cuatro donantes se declara "en progreso"; el propio autor advierte que los nombres de donantes son cadenas identificativas y no afirmaciones de escala.
-- Sin benchmarks publicados para este modelo; los números del README raíz corresponden al harness sobre modelos de terceros, no a este checkpoint.
-- Idioma limitado al inglés según la etiqueta de la model card; sin datos sobre calidad multilingüe.
-- Longitud de contexto no documentada; no apto para tareas que requieran ventanas largas sin verificación previa.
-- Riesgo de alucinación elevado por el tamaño reducido (sub-1B) y la falta de datos de ajuste documentados.
-- Sesgos: no documentados por el autor; heredables del modelo base Qwen2.5-0.5B-Instruct y de los donantes declarados.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluación limita su idoneidad en producción.
-- Modelo con 250 descargas y 0 likes: ecosistema mínimo, sin garantías de mantenimiento.
-- La model card incluye referencias culturales (periodo Edo, rōnin, bushidō) como marco ético; no implican capacidades adicionales.
+- Estado de desarrollo incompleto: el autor declara explícitamente "IN PROGRESS - smoke-test gates only, no completion claim"; la fusión de cuatro donantes no está terminada.
+- Discrepancia de parámetros: el checkpoint safetensors contiene 494.032.768 parámetros, frente a los 815.396.270 declarados en la model card. Esta inconsistencia debe considerarse una señal de alerta sobre la fiabilidad de la documentación.
+- Afirmaciones no verificadas: la model card incluye referencias a "9.520.000.000 micro-agentes virtuales", resultados en ARC-AGI-3 "en los 99" y tablas de rendimiento que el propio autor atribuye a otro sistema. No deben tomarse como métricas del modelo.
+- Tokenizer inconsistente: el autor indica que el tokenizer canónico tiene 151.648 tokens, pero las versiones desplegadas (151.936 y 128.256) son "legacy until recompiled", lo que puede provocar problemas de tokenización en producción.
+- Riesgo de alucinación: elevado, tanto por el tamaño reducido del modelo (~0,5B) como por la falta de evaluación publicada.
+- Idioma: solo se declara inglés; no hay soporte multilingüe documentado.
+- Licencia Apache 2.0: permite uso comercial, pero el estado experimental del modelo desaconseja su empleo en producción sin una evaluación propia exhaustiva.
+- Sin benchmarks verificables: no hay resultados de MMLU, HumanEval, GSM8K ni otras pruebas estándar que permitan comparar su calidad de forma objetiva.
+- Contexto no documentado: se desconoce la longitud máxima de contexto soportada, lo que impide planificar su uso en tareas de contexto largo.
 
 ## Enlaces
 
@@ -94,4 +93,4 @@ La comparación con Qwen2.5-0.5B-Instruct es la más directa por ser el modelo b
 - DeepWiki: https://deepwiki.com/leeex1/Quillan-Ronin
 - Grokipedia: https://grokipedia.com/page/Quillan-Ronin
 - GoFundMe: https://gofund.me/a0667596d
-- Modelo base declarado: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct

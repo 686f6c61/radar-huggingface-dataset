@@ -2,98 +2,102 @@
 
 ## Resumen
 
-RedHatAI/starcoder2-3b-quantized.w8a8 es una versión cuantizada del modelo StarCoder2-3B de BigCode, desarrollada por Neural Magic en colaboración con Red Hat AI. El modelo original es un modelo de generación de código de 3.000 millones de parámetros entrenado sobre The Stack v2, un dataset que abarca más de 600 lenguajes de programación. Esta variante aplica cuantización W8A8 (pesos y activaciones en INT8) mediante el algoritmo GPTQ, lo que reduce los requisitos de memoria GPU en aproximadamente un 50% y duplica el rendimiento de cómputo de multiplicación de matrices.
+StarCoder2-3b-quantized.w8a8 es una versión cuantizada a INT8 (pesos y activaciones) del modelo base bigcode/starcoder2-3b, un modelo de generación de código de 3.181 millones de parámetros desarrollado originalmente por BigCode. La cuantización ha sido realizada por Neural Magic (publicada bajo la organización RedHatAI en Hugging Face) utilizando la librería llm-compressor y el algoritmo GPTQ, con el objetivo de reducir a la mitad los requisitos de memoria GPU y disco, y duplicar aproximadamente el throughput de las multiplicaciones matriciales, manteniendo una precisión equivalente o ligeramente superior al modelo original en HumanEval.
 
-La relevancia de este modelo radica en su despliegue eficiente en entornos de producción: al mantener una precisión prácticamente idéntica al modelo original (de hecho, mejora ligeramente el pass@1 en HumanEval, pasando de 30.7 a 31.4), permite ejecutar inferencia de código con un coste de hardware significativamente menor. Está pensado exclusivamente para generación de código y no es un modelo de instrucciones, por lo que requiere completar prompts de código directamente en lugar de recibir órdenes en lenguaje natural. Su ventana de contexto es de 16.384 tokens, con atención deslizante de 4.096 tokens.
+El modelo está pensado exclusivamente para generación de código (autocompletado, relleno de funciones, continuación de contexto), no es un modelo de instrucciones, por lo que no responde bien a peticiones conversacionales del tipo "escribe una función que...". Su ventana de contexto es de 16.384 tokens, lo que lo hace adecuado para tareas de código con contexto amplio. La licencia bigcode-openrail-m permite uso comercial con condiciones.
+
+Es relevante ahora porque ofrece una alternativa eficiente en memoria para despliegue en producción con vLLM, manteniendo el rendimiento del modelo original con un coste de hardware notablemente menor, lo que facilita su integración en pipelines de CI/CD y asistentes de código a gran escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StarCoder2 (transformer decoder-only con Grouped Query Attention y sliding window attention) |
+| Arquitectura | StarCoder2 (transformer decoder-only) |
 | Parametros totales | 3.181.366.272 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 16.384 tokens (sliding window de 4.096) |
-| Tipos de cuantizacion | W8A8 (INT8 para pesos y activaciones) |
-| Idiomas soportados | Codigo en 600+ lenguajes de programacion; texto natural limitado (Wikipedia, Arxiv, issues de GitHub) |
-| Licencia | BigCode OpenRAIL-M |
-| Formato de pesos | safetensors |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16.384 tokens (según configuración del modelo base StarCoder2-3B) |
+| Tipos de cuantizacion | INT8 (W8A8): pesos simétricos estáticos por canal, activaciones simétricas dinámicas por token |
+| Idiomas soportados | no disponible |
+| Licencia | bigcode-openrail-m |
+| Formato de pesos | safetensors (compressed-tensors), compatible con transformers y vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base StarCoder2-3B es un transformer causal con Grouped Query Attention y sliding window attention de 4.096 tokens, entrenado sobre The Stack v2 (dataset de código con licencias permisivas) junto con texto natural de Wikipedia, Arxiv y GitHub issues. El modelo original no ha pasado por un proceso de RLHF ni DPO; es un modelo de autocompletado de código, no de instrucciones.
+El modelo base StarCoder2-3B es un transformer decoder-only con atención causal estándar, entrenado por BigCode sobre el dataset The Stack v2 (bigcode/the-stack-v2-train). La versión cuantizada mantiene la arquitectura intacta y solo modifica la representación numérica de pesos y activaciones de las capas lineales dentro de los bloques transformer; la capa lm_head queda excluida de la cuantización. La cuantización se realizó con GPTQ (damping factor del 1%, 256 secuencias de 8.192 tokens aleatorios como calibración) mediante llm-compressor, aplicando un esquema W8A8 con cuantización simétrica estática por canal para pesos y dinámica por token para activaciones.
 
-La cuantización W8A8 se aplicó con el algoritmo GPTQ implementado en la librería llm-compressor de vLLM. Solo se cuantizan los operadores lineales dentro de los bloques transformer, ignorando la capa lm_head. Los pesos se cuantizan con un esquema simétrico estático por canal (una escala lineal fija por dimensión de salida), mientras que las activaciones se cuantizan con un esquema simétrico dinámico por token (la escala se calcula en tiempo de ejecución para cada token). El proceso de calibración usó 256 secuencias de 8.192 tokens aleatorios con un factor de damping del 1%.
+No se dispone de información sobre el proceso de RLHF o DPO en la información proporcionada; el modelo base es un modelo de lenguaje de código preentrenado, no ajustado por instrucciones. La innovación principal de esta versión es la cuantización INT8 que reduce el uso de memoria aproximadamente un 50% y aumenta el throughput de matmul aproximadamente 2x, con una recuperación de precisión del 102,3% en HumanEval pass@1 respecto al modelo sin cuantizar.
 
 ## Capacidades
 
-- Generación de código en más de 600 lenguajes de programación, desde Python, Java y JavaScript hasta lenguajes más nicho como COBOL o Solidity.
-- Autocompletado de funciones, clases y bloques de código a partir de un prefijo o contexto parcial.
-- Soporte para completar código de múltiples archivos si se proporciona un contexto suficiente dentro de la ventana de 16.000 tokens.
-- No es un modelo de instrucciones: no responde a comandos en lenguaje natural como "escribe una función que calcule la raíz cuadrada".
-- No soporta tool calling ni function calling de forma nativa.
-- No tiene capacidades multimodales (ni visión ni audio).
-- Capacidad multilingüe limitada al código; el texto natural que maneja es principalmente el que aparece en comentarios y documentación dentro del código fuente.
+- Generación de código en múltiples lenguajes de programación (el modelo base StarCoder2 está entrenado sobre The Stack v2, que cubre decenas de lenguajes).
+- Autocompletado de código y continuación de funciones a partir de un prefijo.
+- Relleno de código (fill-in-the-middle) en contextos de hasta 16.384 tokens.
+- Generación de texto técnico y documentación asociada al código.
+- No es un modelo de instrucciones: no soporta de forma fiable peticiones conversacionales ni comandos en lenguaje natural.
+- Soporte de tool calling / function calling: no disponible (no es una capacidad del modelo base).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles como dato declarado; el modelo base está orientado a código, no a lenguaje natural multilingüe.
+- Capacidades especiales: no dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- **Autocompletado de código en editores y IDEs**: el modelo puede integrarse en extensiones de VS Code o JetBrains para sugerir completaciones de código en tiempo real. Su tamaño reducido permite ejecutarlo en estaciones de trabajo con GPU consumer, y la cuantización W8A8 reduce la latencia de generación.
-- **Generación de código en pipelines de CI/CD**: se puede desplegar como un servicio de generación de código mediante vLLM con API compatible con OpenAI, para generar tests unitarios o código de ejemplo en entornos de integración continua.
-- **Asistente de programación para entornos con recursos limitados**: gracias a la cuantización, cabe en GPUs con 8 GB de VRAM (por ejemplo, RTX 4070), lo que permite desplegar un asistente de código en infraestructura modesta.
-- **Completado de código en entornos de desarrollo remotos**: al ser un modelo de 3B cuantizado, puede servir a múltiples usuarios concurrentes con un throughput razonable usando vLLM con continuous batching, ideal para equipos de desarrollo que comparten un servidor de inferencia.
-- **Análisis y refactorización de código legacy**: el modelo puede completar o sugerir fragmentos de código en lenguajes antiguos o menos comunes, gracias a su entrenamiento sobre 600+ lenguajes, lo que facilita la modernización de código heredado.
-- **Generación de código para documentación técnica**: se puede usar para generar ejemplos de código que acompañen a documentación técnica, alimentando el modelo con un contexto que incluya la firma de la función y su propósito, aunque no es un modelo de instrucciones.
+- Autocompletado de código en IDE: el modelo puede generar continuaciones de código a partir de un prefijo en editores como VS Code o Neovim, aprovechando su contexto de 16.384 tokens para mantener coherencia en archivos largos y su cuantización INT8 para reducir la VRAM necesaria en estaciones de trabajo.
+- Generación de tests unitarios: dado un fragmento de código fuente, el modelo puede completar esqueletos de tests (por ejemplo, funciones de test con asserts) en pipelines de CI/CD, integrándose mediante vLLM con la API compatible con OpenAI.
+- Relleno de código en plantillas (fill-in-the-middle): útil para completar fragmentos de código incompletos en herramientas de generación automática de parches o snippets, donde el modelo predice el hueco entre dos contextos.
+- Documentación automática de funciones: el modelo puede generar docstrings y comentarios a partir de la firma y el cuerpo de una función, reduciendo el trabajo manual en bases de código grandes.
+- Migración y traducción de código entre lenguajes: aunque no es un modelo de instrucciones, puede utilizarse con prompts de continuación para transformar fragmentos de un lenguaje a otro dentro de un pipeline controlado.
+- Asistente de código en producción con vLLM: despliegue en un servidor con una sola GPU gracias a la reducción de memoria del 50%, sirviendo peticiones de generación de código con latencia baja y throughput duplicado respecto al modelo FP16.
+- Generación de código en entornos con recursos limitados: al ocupar aproximadamente la mitad del espacio en disco (4,1 GB de repo) y de VRAM, puede ejecutarse en GPUs de consumo medio para prototipado y herramientas internas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (Neural AI) en la model card:
+Datos declarados por el autor del modelo (model-index) y en la model card:
 
-| Benchmark | starcoder2-3b (original) | starcoder2-3b-quantized.w8a8 (este modelo) | Recuperacion |
+| Benchmark | starcoder2-3b (FP16) | starcoder2-3b-quantized.w8a8 | Recuperación |
 |---|---|---|---|
-| HumanEval pass@1 | 30.7 | 31.4 | 102.3% |
-| HumanEval pass@10 | 44.9 | 44.7 | 99.6% |
-| HumanEval+ pass@1 | no disponible | 26.8 | no disponible |
-
-La cuantización no solo mantiene el rendimiento, sino que en HumanEval pass@1 obtiene una recuperación del 102.3%, es decir, un resultado ligeramente superior al modelo original bajo las mismas condiciones de evaluación. La evaluación se realizó con el benchmark de la configuración del Big Code Models Leaderboard, usando el fork de evalplus de Neural Magic y el motor vLLM, con temperatura 0.2 y 50 muestras por problema.
+| HumanEval pass@1 | 30,7 | 31,4 | 102,3% |
+| HumanEval+ pass@1 | no disponible | 26,8 | no disponible |
+| HumanEval pass@10 | 44,9 | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: con pesos en INT8 y 3.181 millones de parámetros, los pesos ocupan aproximadamente 3,2 GB. Con activaciones y memoria intermedia, se estima un requisito de VRAM de 4-5 GB para inferencia con batch pequeño.
-- **GPU recomendadas**: cabe en GPUs consumer de 8 GB como la RTX 4070, RTX 3060 o RTX 4060 Ti. Para producción con batch grande, se recomienda una GPU de datacenter como A100 o L4.
-- **GPU consumer**: sí, se puede ejecutar en tarjetas de 8 GB de VRAM con cuantización W8A8, algo que no sería posible con el modelo original en FP16 (que requeriría unos 6 GB solo de pesos).
-- **Opciones de despliegue**: vLLM (soporte nativo, incluye API compatible con OpenAI), TGI (Text Generation Inference), llama.cpp, Ollama. El modelo usa el formato safetensors estándar de transformers.
-- **Latencia y throughput estimados**: la cuantización W8A8 duplica aproximadamente el throughput de multiplicación de matrices respecto al modelo FP16. En una A100, se pueden esperar decenas de tokens por segundo por request, y con continuous batching se puede servir a múltiples usuarios simultáneamente. No se dispone de cifras exactas publicadas.
+- VRAM estimada para inferencia: aproximadamente 3,2 GB para pesos INT8, más overhead de activaciones y KV cache; en la práctica, unos 5-6 GB para contexto moderado y batches pequeños.
+- GPU recomendadas: NVIDIA A100, H100, L40S para producción con vLLM; RTX 4090, RTX 3090, RTX A6000 para desarrollo y despliegue en una sola GPU.
+- Cabe en GPU de consumo: sí, en GPUs con al menos 6-8 GB de VRAM (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, etc.).
+- Opciones de despliegue: vLLM (soporte nativo y recomendado, con serving compatible con OpenAI), transformers, TGI (text-generation-inference, etiquetado en el repo), llama.cpp/Ollama no disponible como formato nativo (el repo solo incluye safetensors comprimidos).
+- Latencia y throughput estimados: no disponibles como cifras concretas; la model card indica que la cuantización INT8 duplica aproximadamente el throughput de matmul y reduce el uso de memoria un 50% respecto a FP16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | HumanEval pass@1 | Licencia |
+| Modelo | Parámetros | Contexto | HumanEval pass@1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| starcoder2-3b (original) | 3.028 M | 16.384 | FP16 | 30.7 | BigCodeOpenRAIL-M |
-| starcoder2-3b-quantized.w8a8 (este modelo) | 3.181 M | 16.384 | W8A8 INT8 | 31.4 | BigCodeOpenRAIL-M |
-| starcoder2-3b-quantized.w8a16 | 3.181 M | 16.384 | W8A16 (pesos INT8, activaciones FP16) | 31.0 | BigCodeOpenRAIL-M |
+| starcoder2-3b-quantized.w8a8 | 3.181 M | 16.384 | 31,4 | bigcode-openrail-m | Hugging Face (RedHatAI) |
+| bigcode/starcoder2-3b (FP16) | 3.181 M | 16.384 | 30,7 | bigcode-openrail-m | Hugging Face (BigCode) |
+| bigcode/starcoder2-7b | 7.000 M (aprox.) | 16.384 | no disponible en la información | bigcode-openrail-m | Hugging Face (BigCode) |
+| Qwen2.5-Coder-3B | 3.000 M (aprox.) | 32.768 (aprox.) | no disponible en la información | Apache 2.0 (según versión) | Hugging Face |
 
-Los tres modelos comparten arquitectura y licencia. La diferencia principal está en el esquema de cuantización: la variante w8a8 cuantiza tanto pesos como activaciones a INT8, mientras que la w8a16 solo cuantiza los pesos, lo que requiere más memoria pero puede ser más estable en algunos casos de uso. Ambas variantes cuantizadas superan el rendimiento del original en HumanEval pass@1.
-
-No se dispone de comparativa con otros modelos de código de 3B como CodeLlama-3B o DeepSeek-Coder-1.3B en los datos proporcionados.
+Nota: los datos de los modelos comparativos no provienen de la información proporcionada y deben verificarse en sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- **No es un modelo de instrucciones**: no responde a comandos en lenguaje natural. Es exclusivamente un modelo de autocompletado de código, y su uso para chat o generación guiada por instrucciones dará resultados pobres.
-- **Sesgos conocidos**: al entrenarse sobre código de GitHub, puede reproducir patrones de código con malas prácticas, código no seguro o vulnerabilidades presentes en el dataset de entrenamiento.
-- **Riesgo de alucinación**: como cualquier modelo de autocompletado, puede generar código sintácticamente válido pero semánticamente incorrecto, o sugerir APIs inexistentes.
-- **Licencia BigCodeOpenRAIL-M**: permite uso comercial y de investigación, pero requiere que los usuarios cumplan con las restricciones de uso responsable (no generar código malicioso, no usarlo para violar leyes). No hay obligación de compartir los pesos.
-- **Contexto limitado a 16.000 tokens**: aunque es razonable para código, proyectos muy grandes que excedan esta ventana no pueden procesarse de una sola vez.
-- **El modelo es de 2024**: los lenguajes y librerías más recientes pueden no estar bien representados en el dataset de entrenamiento.
-- **La cuantización W8A8 puede degradar ligeramente la calidad en tareas de precisión alta** (aunque en este caso la recuperación es del 99.6% en HumanEval pass@10), por lo que en aplicaciones críticas se recomienda validar el comportamiento en el dominio específico.
+- No es un modelo de instrucciones: las peticiones en lenguaje natural del tipo "escribe una función que..." no funcionan bien; debe usarse con prompts de continuación de código.
+- Riesgo de alucinación: puede generar código sintácticamente plausible pero incorrecto o APIs inexistentes; requiere validación y tests en producción.
+- Sesgos conocidos: el modelo base se entrena sobre The Stack v2, que puede contener sesgos de género, culturales o de calidad de código; no se dispone de auditoría específica en la información proporcionada.
+- Limitaciones de contexto: ventana de 16.384 tokens; contextos más largos requieren truncado o estrategias de troceado.
+- Limitaciones de idioma: no se declaran idiomas soportados; el modelo está orientado a código, no a lenguaje natural multilingüe.
+- Restricciones de licencia: bigcode-openrail-m permite uso comercial con condiciones (atribución, aceptación de términos y restricciones de uso); es necesario revisar el texto completo de la licencia antes de desplegar en producción.
+- Caveat de cuantización: la calibración GPTQ usó tokens aleatorios (no datos reales de código), lo que puede afectar a la robustez en dominios de código muy específicos; se recomienda evaluar en el dominio objetivo.
+- El modelo base no incluye ajuste por instrucciones ni alineación; no debe usarse como asistente conversacional sin un post-entrenamiento adicional.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/RedHatAI/starcoder2-3b-quantized.w8a8)
-- [Modelo original starcoder2-3b](https://huggingface.co/bigcode/starcoder2-3b)
-- [Repositorio de StarCoder2 en GitHub](https://github.com/bigcode-project/starcoder2)
-- [Paper GPTQ](https://arxiv.org/abs/2210.17323)
-- [Paper HumanEval](https://arxiv.org/abs/2107.03374)
-- [Paper HumanEval+](https://arxiv.org/abs/2305.01210)
-- [Librería llm-compressor](https://github.com/vllm-project/llm-compressor)
-- [Documentación de vLLM](https://docs.vllm.ai/en/latest/)
-- [Variante w8a16](https://huggingface.co/RedHatAI/starcoder2-3b-quantized.w8a16)
+- Modelo en Hugging Face: https://huggingface.co/RedHatAI/starcoder2-3b-quantized.w8a8
+- Modelo base: https://huggingface.co/bigcode/starcoder2-3b
+- Paper de GPTQ: https://arxiv.org/abs/2210.17323
+- Paper de HumanEval: https://arxiv.org/abs/2107.03374
+- Paper de HumanEval+: https://arxiv.org/abs/2305.01210
+- Librería llm-compressor: https://github.com/vllm-project/llm-compressor
+- Documentación de vLLM: https://docs.vllm.ai/en/latest/
+- Big Code Models Leaderboard: https://huggingface.co/spaces/bigcode/bigcode-models-leaderboard
+- Fork de evalplus de Neural Magic: https://github.com/neuralmagic/evalplus
+- Dataset The Stack v2: https://huggingface.co/datasets/bigcode/the-stack-v2-train

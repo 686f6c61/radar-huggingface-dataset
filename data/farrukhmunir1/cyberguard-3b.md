@@ -2,92 +2,90 @@
 
 ## Resumen
 
-CyberGuard-3B es un ajuste fino (fine-tune) del modelo Qwen2.5-3B-Instruct orientado a tareas de ciberseguridad. Lo desarrolla Farrukh Munir en el marco del proyecto IronLLMs, cuyo objetivo declarado es adaptar modelos cuantizados de 2-3B parametros mediante QLoRA en una GPU gratuita de Google Colab (T4). El modelo cubre cuatro dominios: analisis de amenazas, orientacion sobre vulnerabilidades, buenas practicas de seguridad y respuesta a incidentes.
+CyberGuard-3B es un ajuste fino (fine-tune) del modelo Qwen2.5-3B-Instruct orientado a tareas de ciberseguridad. Lo desarrolla Farrukh Munir dentro del proyecto personal IronLLMs y se distribuye con licencia Apache 2.0. El modelo parte de la arquitectura transformer densa de Qwen2.5, con 3.085.938.688 parámetros totales, y se ha entrenado mediante QLoRA de 4 bits sobre una GPU gratuita de Colab (T4), lo que lo convierte en un ejemplo de ajuste de bajo coste sobre un modelo base ya instruido.
 
-Tecnicamente es un transformer decoder-only denso de 3.085.938.688 parametros (3B), heredero directo de la arquitectura y el tokenizador de Qwen2.5-3B-Instruct. El entrenamiento consistio en una unica epoca de QLoRA de 4 bits con 477 pasos sobre un dataset de 5.000 ejemplos, con solo el 0,96% de los parametros entrenables (29.933.568). La longitud de contexto, los idiomas soportados y los detalles del dataset no se especifican en la informacion disponible.
+El objetivo declarado es cubrir cuatro dominios: análisis de amenazas, orientación sobre vulnerabilidades, buenas prácticas de seguridad y respuesta a incidentes. El entrenamiento consistió en una única época sobre 5.000 ejemplos (empaquetados en 3.810 filas), con 477 pasos y una pérdida media de 1,0760, alcanzando una meseta de aproximadamente 0,95-1,05 entre los pasos 340 y 470. Solo se entrenó el 0,96 % de los parámetros (29.933.568), mediante adaptadores QLoRA fusionados en los pesos finales.
 
-Su relevancia es acotada pero clara: demuestra un flujo de trabajo reproducible de especializacion en dominio con recursos minimos (54 minutos en una T4) y publica la curva de perdida y las metricas de entrenamiento. No obstante, se trata de un experimento de bajo coste sin evaluacion con benchmarks publicados, por lo que debe tratarse como una prueba de concepto y no como un asistente de seguridad listo para produccion.
+Es relevante ahora por dos motivos: por un lado, demuestra que es posible especializar un modelo de 3B en un dominio técnico con recursos muy limitados; por otro, su naturaleza de ajuste ligero implica que hereda gran parte del comportamiento, sesgos y capacidades del Qwen2.5-3B-Instruct original, con el añadido de un sesgo de persona muy marcado en el system prompt. La información pública disponible es escasa: no hay benchmarks, no se declaran idiomas soportados y la model card se limita a los resultados de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Qwen2) |
+| Arquitectura | Transformer denso (Qwen2), fine-tune QLoRA de Qwen2.5-3B-Instruct |
 | Parametros totales | 3.085.938.688 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible (heredada de Qwen2.5-3B-Instruct; no confirmada en la model card) |
-| Tipos de cuantizacion | Entrenado en QLoRA 4-bit; no se listan artefactos GGUF/AWQ/GPTQ publicados |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen2.5-3B-Instruct, no confirmada por el autor) |
+| Tipos de cuantizacion | Entrenado en 4 bits (QLoRA); pesos publicados en safetensors; no se declaran otras cuantizaciones |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (tamano del repo: 6,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-3B-Instruct, un transformer decoder-only denso con atencion causal estandar y RoPE. Sobre esa base se aplico un ajuste QLoRA: cuantizacion de 4 bits del modelo base, adaptadores de bajo rango entrenables y calculo en precision reducida, todo ello con la libreria Unsloth sobre una unica GPU T4 de Colab. Los parametros entrenables fueron 29.933.568 de un total de 3.115.872.256 (0,96%), lo que confirma que unicamente se actualizaron los adaptadores LoRA.
+El modelo es un transformer denso decoder-only de la familia Qwen2, con 3.085.938.688 parámetros, obtenido por ajuste fino del checkpoint Qwen2.5-3B-Instruct. El entrenamiento se realizó con QLoRA (cuantización de 4 bits del modelo base más adaptadores de bajo rango) usando la librería Unsloth sobre una única GPU T4 de Google Colab. Se entrenaron 29.933.568 parámetros, el 0,96 % del total, durante 477 pasos en una época, con un batch efectivo de 8 (2 por dispositivo × 4 pasos de acumulación de gradiente). El dataset constaba de 5.000 ejemplos empaquetados en 3.810 filas y el tiempo total de entrenamiento fue de aproximadamente 3.239 segundos (unos 54 minutos).
 
-El dataset consta de 5.000 ejemplos empaquetados en 3.810 filas, con un tamano efectivo de lote de 8 (2 por dispositivo y 4 pasos de acumulacion de gradiente). Se entreno durante 1 epoca y 477 pasos en 3.239 segundos (unos 54 minutos). La perdida media de entrenamiento fue 1,0760, con una curva que arranca en 2,24 en el paso 10 y se estabiliza en torno a 0,95-1,05 entre los pasos 340 y 470. No se documenta el origen, la composicion ni la licencia del dataset, ni si hubo fases de RLHF o DPO posteriores al ajuste supervisado. La model card define un system prompt de inferencia que fija el rol de asistente experto en ciberseguridad y el alcance de los cuatro dominios.
+La pérdida de entrenamiento arrancó en 2,24 en el paso 10 y descendió hasta una meseta de aproximadamente 0,95-1,05 entre los pasos 340 y 470, con una pérdida media final de 1,0760. No se documenta el uso de RLHF, DPO ni preferencias humanas; es un ajuste supervisado puro sobre instrucciones. Tampoco se detalla la composición del dataset más allá de los cuatro dominios declarados (análisis de amenazas, vulnerabilidades, buenas prácticas y respuesta a incidentes), ni el número de tokens de entrenamiento. La model card incluye un system prompt fijo que define una persona concreta (desarrollador, edad, colegio y proyecto), lo que condiciona fuertemente el estilo de respuesta.
 
 ## Capacidades
 
-- Generacion de texto y respuesta conversacional multi-turno, heredadas de la base instruct.
-- Razonamiento tecnico aplicado a analisis de amenazas, interpretacion de vulnerabilidades y guias de mitigacion.
-- Respuesta a incidentes: procedimientos, priorizacion de acciones y recomendaciones operativas.
-- Buenas practicas de seguridad (endurecimiento de configuraciones, politicas, controles).
-- Capacidad de codigo y matematicas heredada de Qwen2.5-3B-Instruct, no reforzada especificamente en el ajuste.
-- Soporte de tool calling / function calling: no documentado en la model card (la base Qwen2.5-Instruct lo soporta, pero no se verifica en este fine-tune).
-- Modo thinking, vision o audio: no disponible.
-- Capacidades multilingues: no documentadas.
+- Generación de texto y respuestas conversacionales multi-turno en el dominio de ciberseguridad (análisis de amenazas, vulnerabilidades, buenas prácticas, respuesta a incidentes).
+- Razonamiento técnico básico y explicación de conceptos de seguridad, heredado del Qwen2.5-3B-Instruct subyacente.
+- Generación de código y comandos relacionados con seguridad (scripts, consultas, configuraciones), aunque no se documenta su calidad.
+- Respuesta a instrucciones en formato chat (pipeline text-generation, librería transformers).
+- Capacidad multilingüe: no declarada; se desconoce si conserva el multilingüismo del modelo base.
+- Tool calling / function calling: no documentado por el autor; el modelo base Qwen2.5-3B-Instruct lo soporta, pero no hay confirmación de que el fine-tune lo preserve.
+- Modo thinking, visión o audio: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
 
 ## Casos de uso
 
-- Triaje de alertas de seguridad: el modelo puede resumir y clasificar alertas de SIEM o EDR en texto operativo para el analista de nivel 1, aprovechando su especializacion en analisis de amenazas y su bajo coste de inferencia.
-- Asistencia en la redaccion de informes de vulnerabilidad: dado un CVE y su descripcion, generar explicaciones de impacto, vectores de ataque plausibles y recomendaciones de mitigacion para equipos no especializados.
-- Base de conocimiento interna para equipos de TI: desplegado como chatbot sobre documentacion de politicas de seguridad, responde consultas sobre controles, configuraciones y procedimientos con el tono y alcance fijados por su system prompt.
-- Formacion y concienciacion: generar escenarios de phishing, explicaciones de incidentes simulados y material didactico adaptado a distintos perfiles dentro de la organizacion.
-- Primer borrador de runbooks de respuesta a incidentes: a partir de una descripcion de incidente, producir una secuencia de pasos inicial que el equipo de seguridad revisa y completa.
-- Prototipado rapido en entornos con GPU limitada: al caber en una T4 o en GPUs de consumo con cuantizacion, sirve para validar flujos de asistencia en seguridad antes de invertir en modelos mayores.
-- Extraccion y normalizacion de indicadores: convertir texto libre de informes en campos estructurados (IP, hash, dominio) como paso previo a enriquecimiento, aunque requiere validacion posterior por el riesgo de alucinacion.
+- Asistente interno de triaje de alertas: el modelo puede clasificar y explicar alertas de seguridad en lenguaje natural, apoyándose en su entrenamiento en análisis de amenazas; adecuado para equipos SOC que necesiten una primera capa de contextualización.
+- Guía de remediación de vulnerabilidades: dado un CVE o una descripción de fallo, generar pasos de mitigación y buenas prácticas; su especialización en vulnerabilidades lo hace apropiado para documentación técnica interna.
+- Generación de runbooks de respuesta a incidentes: redactar procedimientos paso a paso para incidentes comunes (phishing, malware, accesos no autorizados) a partir de una descripción breve.
+- Formación y concienciación: responder preguntas de empleados sobre buenas prácticas de seguridad (contraseñas, phishing, gestión de parches) en un tono accesible.
+- Revisión asistida de configuraciones: proponer mejoras de hardening para servicios y sistemas a partir de fragmentos de configuración, como apoyo a revisiones manuales.
+- Borrador de políticas y checklists de seguridad: generar listas de verificación y borradores de políticas internas que luego un humano revisa y adapta.
+- Prototipado rápido en entornos con recursos limitados: al ser un modelo de 3B, puede desplegarse en una sola GPU consumer para pruebas de concepto de asistentes de seguridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica objetiva reportada es la perdida de entrenamiento (media 1,0760; meseta de 0,95-1,05), que no es comparable con resultados de evaluacion estandarizados como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de entrenamiento: pérdida media de 1,0760, 477 pasos, una época, 29.933.568 parámetros entrenables (0,96 %) y un tiempo de entrenamiento de unos 3.239 segundos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: en torno a 6-7 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda un minimo de 8-10 GB.
-- VRAM estimada en cuantizacion de 4 bits: aproximadamente 2-3 GB de pesos, viable en GPUs de consumo con 6-8 GB.
-- GPU recomendadas: T4 (entrenamiento verificado), RTX 3060/4060 Ti o superiores para inferencia en 4 bits; A100/H100 no necesarias para este tamano.
-- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090, especialmente con cuantizacion.
-- Opciones de despliegue: transformers (libreria declarada), vLLM y TGI para servicio en FP16, llama.cpp/Ollama si se generan artefactos GGUF (no publicados en el repo).
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 6-7 GB para los pesos (3,09B parámetros) más overhead de activaciones y KV cache.
+- VRAM estimada en cuantización de 8 bits: en torno a 3,5-4 GB; en 4 bits: en torno a 2-2,5 GB, aunque el autor no publica versiones GGUF ni cuantizadas.
+- GPU recomendadas: A100 o H100 para serving de alta concurrencia; RTX 4090, RTX 3090 o L4 para despliegue en FP16; RTX 3060 de 12 GB o superiores para FP16 con contexto moderado.
+- Cabe en GPU consumer: sí, en tarjetas con 8 GB o más en FP16 y en tarjetas con 4-6 GB si se cuantiza a 4 bits (requiere convertir los pesos, no incluidos en el repo).
+- Opciones de despliegue: transformers (librería declarada), vLLM y TGI para serving; llama.cpp u Ollama solo si se generan cuantizaciones GGUF, no publicadas por el autor.
 - Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CyberGuard-3B | 3,09B | no disponible | Ciberseguridad (QLoRA) | apache-2.0 | Hugging Face, safetensors |
-| Qwen2.5-3B-Instruct (base) | 3,09B | 32.768 tokens (segun documentacion de Qwen; no confirmado aqui) | Generalista instruct | apache-2.0 | Hugging Face, amplia variedad de formatos |
-| Qwen2.5-7B-Instruct | 7,6B | 32.768 tokens (segun documentacion de Qwen) | Generalista instruct | apache-2.0 | Hugging Face, amplia variedad de formatos |
-| Llama 3.2 3B Instruct | 3,2B | 128.000 tokens (segun documentacion de Meta) | Generalista instruct | Llama 3.2 Community License | Hugging Face, formato GGUF extendido |
+| CyberGuard-3B | 3,09B | No disponible | Ciberseguridad (QLoRA) | Apache 2.0 | Hugging Face, safetensors |
+| Qwen2.5-3B-Instruct (base) | 3,09B | No confirmado en esta ficha | Generalista con instrucciones | Apache 2.0 | Hugging Face, amplia variedad de formatos |
+| Modelos de seguridad de 7B-8B (familia general) | 7-8B | Variable | Ciberseguridad o seguridad general | Variable | Variable |
 
-Frente a la base Qwen2.5-3B-Instruct, CyberGuard-3B anade especializacion de dominio a costa de un ajuste muy ligero (1 epoca, 5.000 ejemplos) y sin evaluacion publicada; para tareas generales la base es probablemente superior. Frente a modelos generalistas mayores como Qwen2.5-7B-Instruct, ofrece menor huella de VRAM pero tambien menor capacidad de razonamiento. No se dispone de datos de rendimiento comparativo para respaldar ninguna de estas afirmaciones mas alla de las metricas de entrenamiento.
+La comparación cuantitativa con alternativas no está disponible: no hay benchmarks publicados para CyberGuard-3B ni datos de rendimiento que permitan contrastarlo con otros asistentes de ciberseguridad. Frente a su modelo base, la diferencia principal es la especialización de dominio y el system prompt de persona; frente a modelos de seguridad de mayor tamaño, la ventaja es el coste de despliegue y la desventaja, la capacidad bruta y la falta de validación empírica.
 
 ## Limitaciones y advertencias
 
-- No se han publicado evaluaciones con benchmarks; el rendimiento real en tareas de ciberseguridad es desconocido.
-- Entrenamiento de una sola epoca sobre 5.000 ejemplos: riesgo alto de sobreajuste al estilo y contenido del dataset, con poca generalizacion a dominios no cubiertos.
-- Riesgo elevado de alucinacion en un dominio donde los errores tienen consecuencias graves: CVEs inexistentes, mitigaciones incorrectas o procedimientos de respuesta a incidentes invalidos. Requiere validacion humana en cualquier uso real.
-- No se documenta la procedencia ni la calidad del dataset de entrenamiento, lo que impide auditar sesgos o contaminacion.
-- Idiomas soportados no especificados; el ajuste puede haber degradado el multilingusimo de la base si el dataset era mayoritariamente en ingles.
-- Soporte de tool calling y de contexto largo no verificado en este fine-tune, aunque la base los ofrezca.
-- No se publican artefactos cuantizados (GGUF, AWQ, GPTQ), lo que limita el despliegue directo en llama.cpp u Ollama sin conversion propia.
-- La licencia apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; el modelo se presenta como parte de un proyecto experimental.
-- El system prompt de inferencia forma parte del comportamiento esperado; usarlo fuera de ese formato puede degradar la calidad de las respuestas.
+- No hay benchmarks ni evaluación independiente: el rendimiento real en tareas de ciberseguridad no está validado más allá de la pérdida de entrenamiento.
+- Riesgo de alucinación elevado en un dominio crítico: puede inventar CVEs, vectores de ataque o pasos de remediación incorrectos; requiere revisión humana obligatoria.
+- Sesgo de persona marcado: el system prompt fija una identidad concreta (desarrollador, edad, colegio), lo que puede filtrarse en las respuestas y condicionar el tono.
+- Entrenamiento muy ligero: una época sobre 5.000 ejemplos y 477 pasos con pérdida en meseta; la especialización puede ser superficial y fácilmente superada por el prompt.
+- Idiomas no declarados: se desconoce si mantiene el multilingüismo del Qwen2.5-3B-Instruct; el entrenamiento parece centrado en inglés.
+- Contexto no confirmado: aunque el modelo base soporta ventanas amplias, el autor no especifica la longitud efectiva tras el fine-tune.
+- Sin cuantizaciones publicadas (GGUF, AWQ, GPTQ): el despliegue en hardware limitado exige convertir los pesos.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-3B-Instruct también es Apache 2.0, por lo que no hay restricciones adicionales conocidas; aun así, conviene verificar la licencia del modelo base en su versión concreta.
+- Proyecto personal con un solo mantenedor y sin historial de versiones: riesgo de falta de soporte y de actualizaciones.
+- No apto como única fuente en producción para decisiones de seguridad sin validación experta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FarrukhMunir1/CyberGuard-3B
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Perfil del autor: https://huggingface.co/FarrukhMunir1
-- Unsloth (libreria de entrenamiento): https://github.com/unslothai/unsloth
-- Documentacion de Qwen2.5: https://qwen.readthedocs.io/
+- No se han encontrado en la información proporcionada papers, blogs, repositorios ni demos adicionales.

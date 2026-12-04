@@ -51,14 +51,14 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": null,
-      "dataset": "mlfoundations/dclm-baseline-1.0-parquet",
+      "task": "Language modeling",
+      "dataset": "mlfoundations/dclm-baseline-1.0-parquet (held-out splits)",
       "metric": "Test BPB",
       "value": 0.971013
     },
     {
-      "task": null,
-      "dataset": "mlfoundations/dclm-baseline-1.0-parquet",
+      "task": "Language modeling",
+      "dataset": "mlfoundations/dclm-baseline-1.0-parquet (held-out splits)",
       "metric": "Validation BPB",
       "value": 0.972742
     }

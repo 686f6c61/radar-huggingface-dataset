@@ -2,51 +2,55 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B-3MPER0RR-abliterated es un modelo de lenguaje de gran escala derivado de Huihui-Ornith-1.5-35B-A3B-abliterated, que a su vez parte de la familia Ornith 1.5. Lo publica el usuario 3MPER0RR en Hugging Face bajo licencia MIT. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 35.107.181.936 parámetros totales y la etiqueta de arquitectura `qwen3_5_moe`, lo que indica que reutiliza el diseño de la familia Qwen 3.5 MoE. El sufijo "A3B" sugiere 3.000 millones de parámetros activos por token, aunque este dato no está confirmado en la información disponible.
+Ornith-1.5-35B-A3B-3MPER0RR-abliterated es un modelo de lenguaje de tipo mezcla de expertos (MoE) derivado de la familia Ornith 1.5, en concreto de la variante ya "abliterated" publicada por huihui-ai. El autor de esta ficha, 3MPER0RR, aplica un proceso de abliteración en varias rondas sobre ese modelo base y publica los pesos resultantes en Hugging Face bajo licencia MIT. El modelo conserva la arquitectura qwen3_5_moe declarada en las etiquetas del repositorio, con 35.107.181.936 parámetros totales según los safetensors, y una designación "A3B" que sugiere del orden de 3.000 millones de parámetros activos por token, aunque el dato exacto no se detalla en la información disponible.
 
-El modelo es una variante "abliterated", es decir, se le han aplicado técnicas de ablación de direcciones de activación para reducir el comportamiento de rechazo (refusal) presente en el modelo original. El autor indica que el proceso consistió en una "abliteración multi-ronda" (multi-round abliteration), una técnica que identifica y elimina direcciones en el espacio de activaciones asociadas a la negativa a responder, repitiendo el proceso varias veces para mayor efectividad.
+La relevancia de esta ficha es doble. Por un lado, documenta un modelo de gran tamaño con activación dispersa, pensado para despliegues de inferencia eficientes en relación coste/calidad. Por otro, ejemplifica la práctica de la abliteración, una técnica de modificación de pesos que busca eliminar la dirección de rechazo aprendida durante el alineamiento, lo que cambia sustancialmente el perfil de comportamiento del modelo y sus implicaciones de seguridad. El repositorio declara compatibilidad con text-generation-inference y endpoints_compatible, lo que facilita su despliegue en infraestructura estándar de serving.
 
-Su relevancia radica en que ofrece un modelo MoE de 35B con comportamiento menos restrictivo que el original, manteniendo la licencia MIT, lo que facilita su uso comercial y su experimentación. El repositorio ocupa 70,2 GB en safetensors, lo que corresponde a pesos en precisión completa (probablemente BF16), y cuenta con 584 descargas en el momento de la consulta. No se dispone de información sobre idiomas soportados ni de resultados de benchmarks publicados por el autor.
+La información pública es escasa: la model card es mínima, no se declaran idiomas soportados ni se publican resultados de benchmarks. Esta ficha se limita por tanto a los datos verificables del repositorio y a las inferencias razonables a partir de la arquitectura declarada, marcando explícitamente como "no disponible" todo aquello que el autor no documenta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), tag `qwen3_5_moe` |
-| Parámetros totales | 35.107.181.936 |
-| Parámetros activos | no disponible (la nomenclatura A3B sugiere ~3B, sin confirmar) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors, presumiblemente BF16) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mezcla de expertos (MoE) de tipo transformer, etiqueta qwen3_5_moe |
+| Parametros totales | 35.107.181.936 |
+| Parametros activos | No disponible con cifra exacta; la denominacion "A3B" sugiere del orden de 3.000 millones activos por token |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en el repositorio; al ser safetensors en bf16/fp16 es cuantizable a GGUF/AWQ/GPTQ con herramientas externas |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
+| Tamano del repositorio | 70,2 GB |
+| Modalidad declarada | image-text-to-text y text-generation (etiquetas); la model card indica text-only |
+| Modelo base | huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated |
+| Descargas / likes | 366 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de tipo Mixture of Experts, identificada por el tag `qwen3_5_moe`, lo que indica que sigue el diseño de la familia Qwen 3.5 MoE: un transformer con capas de atención y capas feed-forward sustituidas por bloques MoE con enrutamiento por token. El número total de parámetros es de 35.107.181.936, y el nombre "A3B" apunta a aproximadamente 3.000 millones de parámetros activos por token, un ratio de activación típico en modelos MoE de esta familia. No se dispone de información detallada sobre el número de expertos, la dimensión de las capas ni la configuración exacta del enrutador.
+La arquitectura declarada es qwen3_5_moe, es decir, un transformer con capas de mezcla de expertos dispersas. Con 35.100 millones de parámetros totales y una designación A3B, el modelo activa una fracción pequeña de los expertos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamaño. El repositorio no documenta el número de expertos, el número de expertos activados por token, la dimensión oculta, el número de capas ni el mecanismo de enrutamiento, por lo que estos detalles quedan como no disponibles.
 
-El entrenamiento original del modelo base (Ornith 1.5) no está documentado en la información proporcionada: se desconoce el número de tokens de entrenamiento, la composición del dataset y si hubo fases de RLHF o DPO. La innovación principal de esta variante es la abliteración multi-ronda aplicada por 3MPER0RR sobre el modelo ya abliterado de huihui-ai. La abliteración consiste en calcular la dirección media de las activaciones en capas intermedias para prompts que provocan rechazo, y restar esa dirección de los pesos, eliminando así la tendencia a negarse a responder. Al aplicarse en múltiples rondas, se busca un efecto más profundo y estable. El autor indica que el modelo fue "tested and saved", es decir, verificado tras el proceso.
+El entrenamiento original del modelo Ornith 1.5 y su alineamiento no están descritos en la información proporcionada. Lo que sí documenta el autor es el proceso de post-entrenamiento aplicado: una abliteración en varias rondas sobre el modelo base de huihui-ai. La abliteración consiste en identificar la dirección en el espacio de activaciones asociada al comportamiento de rechazo y proyectar los pesos para eliminarla, de modo que el modelo deja de negarse a responder a ciertas peticiones. Al aplicarse en varias rondas, el proceso busca una eliminación más profunda de esa dirección, a costa de un mayor riesgo de degradación de capacidades generales. No se especifican los datasets, el número de tokens ni si hubo una fase posterior de recuperación de capacidades tras la abliteración.
 
 ## Capacidades
 
-- Generación de texto conversacional y de formato largo, heredada del modelo base Ornith 1.5.
-- Razonamiento y respuesta a instrucciones, con comportamiento menos restrictivo que el original gracias a la abliteración.
-- Capacidad multilingüe: no confirmada en la información disponible; depende del modelo base.
-- Soporte de tool calling / function calling: no confirmado explícitamente, pero plausible si el modelo base lo soporta.
-- Soporte de agentes y razonamiento multi-paso: no confirmado.
-- Modo "thinking": no disponible en la información.
-- Visión o audio: no disponible; el pipeline es text-generation, por lo que se asume solo texto.
-- Al ser un modelo abliterated, mantiene la capacidad de generar contenido que el modelo original rechazaría, lo que constituye su diferencia funcional principal.
+- Generación de texto conversacional multi-turno, según la etiqueta conversational del repositorio.
+- Razonamiento y generación de código: capacidades esperables en un modelo de esta familia y tamaño, aunque no verificadas con benchmarks en la información disponible.
+- Procesamiento de imagen y texto: la etiqueta image-text-to-text sugiere un componente multimodal, en contradicción con la model card, que indica text-only; la discrepancia no está resuelta por el autor.
+- Soporte de tool calling y function calling: no documentado explícitamente en la información disponible.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Multilingüismo: no documentado; no se declaran idiomas.
+- Modo de razonamiento extendido (etiquetas think): no documentado para esta variante.
+- Comportamiento sin rechazo: la abliteración elimina total o parcialmente las negativas aprendidas durante el alineamiento, lo que constituye la capacidad diferencial de esta variante.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo la abliteración afecta al comportamiento de rechazo y a la calidad general de las respuestas, comparándolo con el modelo base no abliterado en experimentos controlados.
-- Generación creativa sin restricciones: escritura de ficción, guiones o narrativa que aborde temas sensibles, donde el modelo original podría negarse; adecuado por su licencia MIT y su tamaño manejable en infraestructura de gama alta.
-- Evaluación de robustez de filtros: uso como modelo "adversario" para probar sistemas de moderación y clasificadores de contenido, generando respuestas que los filtros deben detectar.
-- Fine-tuning posterior: al ser un MoE de 35B con licencia MIT, sirve como base para ajuste fino en dominios especializados (legal, médico, técnico) sin las restricciones de uso que imponen otras licencias.
-- Despliegue en entornos de investigación con GPU de 80 GB: con cuantización a 4 bits o mediante offloading, puede ejecutarse en una sola A100/H100 de 80 GB o en configuraciones multi-GPU, permitiendo experimentación con un MoE de 35B.
-- Generación de datos sintéticos: producción de datasets de entrenamiento o de evaluación con diversidad temática amplia, aprovechando la menor tasa de rechazo para cubrir dominios que el modelo original evitaría.
-- Chat conversacional autoalojado: integración en interfaces de chat privadas donde el operador asume la responsabilidad del contenido generado, con la ventaja de la licencia MIT para uso comercial.
+- Investigación sobre alineamiento y seguridad: el modelo sirve como objeto de estudio para medir el efecto de la abliteración en la tasa de rechazos, la calidad de las respuestas y la degradación de capacidades frente al modelo base sin modificar.
+- Generación creativa sin restricciones de contenido: para ficción, guiones o narrativa que requieran tratar temas sensibles sin que el modelo se niegue, en entornos controlados y con revisión humana posterior.
+- Red teaming y evaluación de filtros: usar el modelo como generador adversario para probar clasificadores de contenido y sistemas de moderación en pipelines propios.
+- Asistencia conversacional de dominio interno: con 35.000 millones de parámetros totales y activación dispersa, puede atender conversaciones multi-turno en despliegues self-hosted donde la licencia MIT evita restricciones de uso comercial.
+- Generación de código en herramientas internas: integrable vía text-generation-inference en asistentes de programación de uso interno, siempre que se valide la calidad real del modelo en tareas de código, no documentada.
+- Extracción y transformación de texto a escala: tareas de resumen, reescritura y estructuración de documentos por lotes, aprovechando la eficiencia de inferencia de la arquitectura MoE frente a un denso de 35B.
+- Base para fine-tuning posterior: al publicarse en safetensors con licencia MIT, puede servir como punto de partida para ajustes específicos de dominio, teniendo en cuenta que parte de un modelo ya abliterated.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +58,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 70 GB solo para pesos, más overhead de activaciones y caché KV; requiere al menos 80 GB en total, por lo que una única GPU de 80 GB (A100, H100) es el mínimo práctico.
-- VRAM estimada en cuantización de 8 bits: alrededor de 35-40 GB, cabe en una A100 40 GB o en dos RTX 4090 de 24 GB.
-- VRAM estimada en cuantización de 4 bits: alrededor de 18-22 GB, potencialmente ejecutable en una RTX 4090 de 24 GB, aunque el overhead del enrutador MoE y la caché KV pueden superar ese margen según la longitud de contexto.
-- GPU recomendadas: H100 80 GB, A100 80 GB para BF16; A100 40 GB o 2x RTX 4090 para 8 bits; RTX 4090 única para 4 bits con contexto corto.
-- Despliegue: vLLM y TGI para serving en BF16/FP8; llama.cpp y Ollama para cuantizaciones GGUF en hardware consumer; el tag `qwen3_5_moe` sugiere soporte en versiones recientes de vLLM y SGLang.
-- Latencia y throughput: no disponibles; dependen de la cuantización, el hardware y la longitud de contexto. Un MoE con ~3B activos debería ofrecer throughput notablemente superior al de un modelo denso de 35B, pero no hay cifras publicadas.
+- VRAM para inferencia en bf16/fp16: aproximadamente 70 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se necesitan 80 GB o más, lo que encaja en una A100 80 GB, H100 80 GB o H200.
+- Cuantización a 8 bits: del orden de 35-40 GB de pesos, viable en una A100 40 GB o en dos RTX 4090 de 24 GB con tensor parallelism.
+- Cuantización a 4 bits: del orden de 18-22 GB de pesos, potencialmente viable en una RTX 4090 de 24 GB, con margen ajustado para contexto largo.
+- GPU consumer: una sola RTX 4090 o RTX 5090 puede alojar el modelo solo en cuantización de 4 bits; configuraciones de 2x24 GB son más holgadas. En GPUs de 16 GB o menos no cabe sin offloading a RAM.
+- Despliegue: text-generation-inference (declarado compatible), transformers con accelerate, vLLM y llama.cpp/GGUF previa conversión, ya que el repositorio solo incluye safetensors.
+- Latencia y throughput: no disponibles; al ser MoE con unos 3.000 millones de parámetros activos, el throughput por token debería aproximarse al de un modelo denso de ese orden, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Ornith-1.5-35B-A3B-3MPER0RR-abliterated | 35,1B totales (MoE) | no disponible | MIT | Abliteración multi-ronda; 584 descargas |
-| Huihui-Ornith-1.5-35B-A3B-abliterated | 35,1B totales (MoE) | no disponible | no disponible | Modelo base directo; abliteración de huihui-ai |
-| Ornith 1.5 35B-A3B (original) | 35,1B totales (MoE) | no disponible | no disponible | Modelo sin abliterar; comportamiento de rechazo estándar |
-| Qwen3.5 MoE de referencia | no disponible | no disponible | no disponible | Arquitectura de la que deriva el tag `qwen3_5_moe` |
+| Ornith-1.5-35B-A3B-3MPER0RR-abliterated | 35,1B totales, ~3B activos (segun denominacion) | No disponible | MIT | Variante abliterated en varias rondas |
+| Huihui-Ornith-1.5-35B-A3B-abliterated | 35,1B totales | No disponible | No disponible | Modelo base directo de esta variante |
+| Ornith 1.5 35B-A3B (original) | 35,1B totales | No disponible | No disponible | Modelo sin abliterar; referencia para medir el efecto del proceso |
+| Qwen3-30B-A3B | ~30B totales, ~3B activos | 32K-128K segun variante | Apache 2.0 | Alternativa MoE de tamano y activacion comparables, ampliamente evaluada |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+La comparación con Qwen3-30B-A3B es la más pertinente por tamaño y régimen de activación, aunque la información disponible no permite contrastar rendimiento real entre ambos. El modelo original Ornith 1.5 y su variante de huihui-ai son las referencias naturales para evaluar el coste de la abliteración.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina parcialmente el comportamiento de rechazo, pero no garantiza la ausencia total de negativas ni un comportamiento seguro; puede producir contenido dañino, ofensivo o inexacto sin advertencia.
-- Riesgo elevado de alucinación: no hay datos de benchmarks que permitan estimar su fiabilidad factual; como todo modelo de lenguaje, puede inventar información con seguridad aparente.
-- La abliteración multi-ronda puede degradar capacidades generales (razonamiento, coherencia, instrucciones) respecto al modelo original; no se han publicado evaluaciones que cuantifiquen esta degradación.
-- Idiomas soportados no documentados; el rendimiento en castellano es incierto y debe validarse empíricamente.
-- Longitud de contexto no documentada; no se debe asumir la ventana del modelo base sin verificación.
-- Licencia MIT: permite uso comercial y modificación, pero el usuario asume toda la responsabilidad legal y ética sobre el contenido generado y su distribución.
-- El modelo base es a su vez una abliteración de un modelo de terceros; la cadena de procedencia incluye huihui-ai y el autor original de Ornith 1.5, cuyas condiciones de uso deben respetarse aunque la licencia declarada sea MIT.
-- Solo 584 descargas y 0 likes: comunidad mínima, sin validación independiente conocida; tratar como modelo experimental.
-- No apto para producción en aplicaciones sensibles (salud, legal, finanzas) sin evaluación exhaustiva y salvaguardas externas.
+- La abliteración elimina o atenúa el comportamiento de rechazo, lo que incrementa el riesgo de generar contenido dañino, ilegal o sexualmente explícito; no es un modelo apto para aplicaciones de cara al público sin filtros externos.
+- El proceso de abliteración en varias rondas puede degradar capacidades generales (razonamiento, coherencia, seguimiento de instrucciones); no hay evaluaciones publicadas que cuantifiquen esa pérdida.
+- Riesgo de alucinación no medido y probablemente comparable al de otros modelos de su tamaño; sin benchmarks no puede acotarse.
+- Idiomas soportados no declarados; el comportamiento multilingüe es incierto y no debe asumirse.
+- Longitud de contexto no documentada; planificar despliegues con contexto corto hasta verificarlo empíricamente.
+- Discrepancia entre la etiqueta image-text-to-text y la model card, que indica text-only; no asumir capacidades de visión sin comprobarlas.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre el modelo ni sobre el cumplimiento legal del contenido que genere; la responsabilidad recae en el desplegador.
+- Modelo con 0 likes y 366 descargas en el momento de la consulta: sin validación comunitaria significativa, conviene tratarlo como experimental.
+- El repositorio ocupa 70,2 GB y solo incluye safetensors; no hay versiones cuantizadas oficiales, por lo que la conversión a GGUF o AWQ corre a cargo del usuario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/3MPER0RR/Ornith-1.5-35B-A3B-3MPER0RR-abliterated
-- Modelo base directo: https://huggingface.co/huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated
+- Modelo base (huihui-ai): https://huggingface.co/huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated
+- Perfil del autor: https://huggingface.co/3MPER0RR

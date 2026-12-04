@@ -2,90 +2,95 @@
 
 ## Resumen
 
-El modelo `gplsi/Gemma-3-4B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1` es un ajuste fino (fine-tuning) del modelo base Gemma 3 de 4B de parámetros, publicado por el grupo de investigación GPLSI (Grupo de Procesamiento del Lenguaje y Sistemas de Información). Su propósito declarado, deducible del propio identificador del repositorio, es el aprendizaje de ontologías (ontology learning) a partir de la arquitectura DBpedia, con una configuración de selección de términos (TDSelect) y evaluación sobre la ontología OBI limitada a los 10 términos más relevantes (Top10), en su primera época de entrenamiento (e1).
+Gemma-3-4B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1 es un checkpoint de lenguaje causal desarrollado por el grupo GPLSI de la Universidad de Alicante. Parte del modelo base google/gemma-3-4b-pt y ha recibido una epoca de preentrenamiento continuado (CPT) sobre un subconjunto curado de DBpedia Archivo, orientado especificamente a la tarea de descubrimiento de taxonomias del reto LLMs4OL Challenge 2025 para el dominio OBI (Ontology for Biomedical Investigations).
 
-El modelo cuenta con 4.300.079.472 parámetros totales en formato safetensors, con un tamaño de repositorio de 8,6 GB, lo que es coherente con pesos en precisión de 16 bits. La licencia declarada es Apache 2.0, lo que facilita su reutilización tanto en investigación como en entornos comerciales, siempre respetando los términos de la licencia del modelo base Gemma 3.
+El modelo no es un asistente conversacional final: es una pieza intermedia de una cadena de experimentacion. Su proposito es adaptar el modelo base al vocabulario y las estructuras ontologicas (RDF/OWL) antes de un ajuste fino supervisado posterior, que se distribuye como checkpoint separado (sufijo -ft). Resulta relevante para investigadores que trabajan en aprendizaje de ontologias con modelos de lenguaje y en seleccion eficiente de datos de preentrenamiento.
 
-La relevancia de este modelo radica en su especialización vertical: se trata de un artefacto de investigación orientado a la extracción y estructuración de conocimiento ontológico, un área donde los modelos de propósito general rinden de forma irregular. Al estar construido sobre Gemma 3 4B, hereda las capacidades lingüísticas y de razonamiento del modelo base, pero adaptadas a una tarea concreta y acotada. No obstante, la información pública disponible es muy limitada: no se han publicado resultados de benchmarks, idiomas soportados ni detalles del dataset de entrenamiento en la información proporcionada.
+Arquitectura transformer multimodal de la familia Gemma 3, con 4.300 millones de parametros totales y ventana de entrenamiento de 4.096 tokens. El checkpoint se publica con pesos en safetensors y licencia Gemma.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3), ajuste fino supervisado |
-| Parámetros totales | 4.300.079.472 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Arquitectura | Transformer decoder-only (familia Gemma 3, tipo gemma3, compatible con Gemma3ForConditionalGeneration) |
+| Parametros totales | 4.300.079.472 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (ventana de entrenamiento CPT: 4.096 tokens) |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; cuantizaciones GGUF no documentadas) |
+| Idiomas soportados | No disponible |
+| Licencia | Gemma Terms of Use |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Gemma 3, un transformer decoder-only con atención multi-cabeza y mecanismos de atención local/global que el modelo base emplea para gestionar contextos largos. El ajuste fino se ha realizado sobre el checkpoint de 4B de parámetros, manteniendo la estructura original y modificando únicamente los pesos mediante entrenamiento supervisado sobre una tarea de aprendizaje de ontologías.
+El checkpoint hereda la arquitectura Gemma 3 de 4B parametros, un transformer decoder-only con objetivo de modelado de lenguaje causal. La configuracion registrada en el checkpoint determina la clase de carga (Gemma3ForConditionalGeneration para model_type gemma3, o AutoModelForCausalLM en caso contrario), lo que refleja el caracter multimodal del modelo base original (image-text-to-text), aunque este checkpoint se emplea como generador de texto.
 
-Según el identificador del repositorio, el entrenamiento se ha llevado a cabo con una configuración denominada TDSelect (probablemente una estrategia de selección de términos o tripletas) sobre la arquitectura DBpedia, evaluando contra la ontología OBI y limitando el conjunto a los 10 términos más relevantes (Top10). La "e1" indica que se trata de la primera época de entrenamiento. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá del propio ajuste fino.
+El entrenamiento consistio en una epoca de preentrenamiento continuado con objetivo causal y ventana de 4.096 tokens. El corpus procede del snapshot de DBpedia Archivo del 15 de julio de 2025 en formato Turtle, fragmentado y filtrado para retener afirmaciones explicitas de subclase que coinciden con los pares dirigidos del benchmark. Los ficheros se rankearon por dominio mediante metricas de ontologia, texto y semantica ponderadas por su asociacion con el F1 downstream en corpus de entrenamiento muestreados aleatoriamente. El subconjunto Top10 incluye los ficheros mejor rankeados hasta aproximadamente el 10% del corpus filtrado en numero de tokens, dominado por Gazetteer (GAZ) y NCBI Taxonomy. Gemma reutilizo exactamente la seleccion de ficheros obtenida en los experimentos con Llama 3.2-3B y la retokenizo con el tokenizer de Gemma. No se documenta en la informacion disponible el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general heredados del modelo base Gemma 3 4B.
-- Extracción y estructuración de conocimiento ontológico a partir de textos, orientada a la tarea de ontology learning.
-- Identificación de términos y conceptos relevantes en el dominio de DBpedia y la ontología OBI.
-- Procesamiento de lenguaje natural en tareas de clasificación y selección de entidades (según la configuración TDSelect).
-- Capacidades multilingües: no disponibles de forma explícita en la información proporcionada; se heredan las del modelo base Gemma 3, pero no se documentan.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo thinking, visión o audio: no disponible.
+- Generacion de texto con objetivo de modelado de lenguaje causal.
+- Modelado de vocabulario y estructuras ontologicas (RDF, OWL, Turtle) adquirido mediante CPT.
+- Punto de partida para ajuste fino supervisado en descubrimiento de taxonomias.
+- Inicializacion de experimentos de clasificacion de relaciones de subclase.
+- Compatibilidad con la libreria transformers y con text-generation-inference (tag endpoints_compatible).
+- Capacidad multimodal heredada del modelo base Gemma 3 (image-text-to-text), no validada en este checkpoint.
+- Soporte de tool calling, agentes o modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Construcción de ontologías a partir de corpus textuales: el modelo puede emplearse para extraer conceptos y relaciones de documentos no estructurados y proponer una estructura ontológica alineada con OBI, reduciendo el trabajo manual de los ingenieros del conocimiento.
-- Enriquecimiento de bases de conocimiento tipo DBpedia: dado su entrenamiento sobre la arquitectura DBpedia, puede utilizarse para sugerir nuevas tripletas o validar las existentes en procesos de curación de datos.
-- Selección de términos relevantes en pipelines de extracción de información: la configuración TDSelect sugiere que el modelo puede filtrar candidatos a conceptos en un flujo de procesamiento, priorizando los más relevantes para una ontología de dominio.
-- Investigación académica en procesamiento del lenguaje natural: sirve como punto de partida reproducible (licencia Apache 2.0) para experimentos de ontology learning, permitiendo a otros grupos comparar y extender el trabajo de GPLSI.
-- Prototipado rápido de asistentes de modelado de dominio: un equipo puede integrar el modelo en una herramienta interna que, dado un conjunto de documentos, proponga una primera versión de la ontología del dominio para su revisión humana.
-- Evaluación de modelos base frente a ajustes finos especializados: al estar construido sobre Gemma 3 4B, permite comparar el rendimiento del modelo base con el ajustado en tareas de extracción ontológica, útil para decidir si merece la pena el fine-tuning en un proyecto concreto.
+- Investigacion en aprendizaje de ontologias: sirve como inicializacion para experimentos de descubrimiento de taxonomias sobre OBI, evitando entrenar desde cero y partiendo de un modelo ya expuesto a estructuras de subclase.
+- Reproduccion de resultados del LLMs4OL Challenge 2025: permite replicar la cadena CPT mas ajuste fino publicada por el autor y comparar con la variante -ft.
+- Seleccion eficiente de datos de preentrenamiento: el checkpoint ejemplifica una metodologia de ranking de corpus por metricas de ontologia, texto y semantica, reutilizable para estudiar el impacto del filtrado en el F1 downstream.
+- Adaptacion de dominio biomedico: el corpus dominado por NCBI Taxonomy lo hace adecuado como base para tareas de clasificacion taxonomica en ciencias de la vida.
+- Experimentos de retokenizacion entre familias: al reutilizar la seleccion de Llama 3.2-3B con el tokenizer de Gemma, permite estudiar como afecta el tokenizer a la transferencia de corpus entre modelos.
+- Base para clasificadores de relaciones ontologicas: puede inicializar clasificadores de pares subclase/superclase en pipelines de construccion semiautomatica de ontologias.
+- Docencia e investigacion doctoral: vinculado a la tesis de Miquel Canal Esteve, sirve como material reproducible para estudiar seleccion de datos en adaptacion semantica de modelos de lenguaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible para este checkpoint. La model card indica que los resultados de benchmark se reportan en la model card del checkpoint ajustado (sufijo -ft), no en este.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8,6 GB en precisión de 16 bits (tamaño del repositorio); en cuantización de 8 bits se reduciría a unos 4,5 GB y en 4 bits a unos 2,5 GB, aunque no se han publicado versiones cuantizadas oficiales.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 para inferencia en FP16 sin problemas; GPU con 8-12 GB de VRAM podrían alojar el modelo en cuantizaciones de 8 o 4 bits, pero dichas cuantizaciones no están publicadas.
-- ¿Cabe en consumer GPU? Sí, en FP16 cabe en GPUs de 12 GB o más (por ejemplo, RTX 3060 12 GB, RTX 4070 Ti, RTX 4090); en cuantizaciones de 4 bits cabría en GPUs de 6-8 GB, aunque no se ofrecen pesos cuantizados.
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama, siempre que se conviertan los pesos safetensors a los formatos correspondientes (GGUF para llama.cpp/Ollama), ya que no se publican versiones preconvertidas.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 8,6 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda 12-16 GB.
+- Cuantizacion a 8 bits: en torno a 4,3-5 GB de pesos; a 4 bits, en torno a 2,5-3 GB (estimaciones teoricas, no validadas para este checkpoint).
+- GPU recomendadas: A100, H100 o L40S para entrenamiento y ajuste fino; RTX 4090 o RTX 3090 para inferencia en precision completa.
+- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas en bf16 (RTX 3060 12 GB, RTX 4070 Ti, RTX 4090) y en tarjetas de 8 GB con cuantizacion.
+- Opciones de despliegue: transformers (ruta documentada por el autor), text-generation-inference (tag endpoints_compatible); vLLM, llama.cpp u Ollama no estan documentados para este checkpoint.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gplsi/Gemma-3-4B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1 | 4,3B | no disponible | Apache 2.0 | Hugging Face | Ajuste fino especializado en ontology learning |
-| google/gemma-3-4b-it | 4,3B | 128K (según documentación de Gemma 3) | Gemma Terms of Use | Hugging Face | Modelo base instruct; capacidades generales, sin especialización ontológica |
-| meta-llama/Llama-3.2-3B-Instruct | 3,2B | 128K | Llama 3.2 Community License | Hugging Face | Alternativa generalista de tamaño similar; requiere aceptar licencia |
-| Qwen/Qwen2.5-3B-Instruct | 3,1B | 32K | Apache 2.0 | Hugging Face | Alternativa generalista con licencia permisiva |
+| Gemma-3-4B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1 | 4,3B | No disponible | CPT para descubrimiento de taxonomias (OBI) | Gemma Terms of Use | Hugging Face |
+| google/gemma-3-4b-pt | 4,3B (aprox.) | No disponible | Modelo base generalista | Gemma Terms of Use | Hugging Face |
+| Variante -ft del mismo autor | 4,3B | No disponible | Ajuste fino supervisado para clasificacion OBI | Gemma Terms of Use | Hugging Face |
+| Experimentos Llama 3.2-3B del mismo grupo | 3B (aprox.) | No disponible | Misma seleccion de corpus, distinto tokenizer | Llama | Hugging Face |
 
-La comparativa se limita a aspectos estructurales y de licencia, ya que no se han publicado métricas de rendimiento del modelo de GPLSI que permitan una comparación cuantitativa con las alternativas.
+La comparacion con modelos genericos de proposito general no es directa: este checkpoint esta especializado en una tarea de investigacion concreta y su rendimiento debe medirse con el benchmark del LLMs4OL Challenge 2025, no con benchmarks generales.
 
 ## Limitaciones y advertencias
 
-- No se han publicado resultados de benchmarks, por lo que se desconoce su rendimiento real frente al modelo base o a alternativas especializadas.
-- El modelo está altamente especializado en una tarea y un dominio concretos (ontology learning sobre DBpedia/OBI); su rendimiento fuera de ese ámbito puede degradarse notablemente respecto al modelo base.
-- Riesgo de alucinación inherente a los modelos generativos: puede producir conceptos o relaciones ontológicas plausibles pero incorrectas, por lo que requiere validación humana en producción.
-- No se documentan los idiomas soportados; aunque Gemma 3 es multilingüe, el ajuste fino podría haber sesgado el comportamiento hacia el inglés o el idioma del corpus de entrenamiento.
-- Sesgos conocidos: no disponibles; se heredan los del modelo base Gemma 3, que no se detallan en la información proporcionada.
-- Licencia Apache 2.0 declarada, pero al derivar de Gemma 3 conviene verificar la compatibilidad con los términos de uso de Gemma para uso comercial.
-- El modelo corresponde a la primera época de entrenamiento (e1) y a una configuración Top10, lo que sugiere un alcance limitado y posiblemente no convergido; no se recomienda para producción sin evaluación previa.
-- No se ofrecen pesos cuantizados ni versiones convertidas a GGUF, lo que añade trabajo de preparación para despliegues ligeros.
+- No es un modelo listo para produccion: esta pensado como inicializacion para ajuste fino o clasificacion, no como asistente final.
+- Sesgos conocidos: no documentados en la informacion disponible; hereda los sesgos del modelo base Gemma 3 y del corpus DBpedia Archivo.
+- Riesgo de alucinacion: presente como en cualquier modelo causal; el corpus ontologico no elimina la generacion de afirmaciones de subclase incorrectas.
+- Limitaciones de idioma: los idiomas soportados no estan documentados; el corpus de CPT es fundamentalmente terminologico y en ingles tecnico.
+- Restricciones de licencia: sujeto a los Gemma Terms of Use, que imponen condiciones de uso comercial y de redistribucion; revisar antes de cualquier despliegue.
+- El corpus esta dominado por Gazetteer y NCBI Taxonomy, lo que puede sesgar el modelo hacia esos dominios y reducir la generalizacion a otras ontologias.
+- Ventana de entrenamiento de 4.096 tokens: secuencias mas largas no estan cubiertas por el CPT.
+- Los resultados de benchmark solo se publican para el checkpoint -ft; no deben extrapolarse a este checkpoint.
+- La fecha de creacion del repositorio (2026) y el snapshot de datos (2025) deben verificarse contra la documentacion oficial del reto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gplsi/Gemma-3-4B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1
-- Modelo base Gemma 3: https://huggingface.co/google/gemma-3-4b-it
-- Documentación de Gemma 3 (Google): https://ai.google.dev/gemma/docs
-- DBpedia: https://www.dbpedia.org/
-- Ontología OBI (Ontology for Biomedical Investigations): https://obi-ontology.org/
-- Grupo GPLSI (Universidad de Alicante): https://gplsi.dlsi.ua.es/
+- Modelo en Hugging Face: https://huggingface.co/gplsi/Gemma-3-4B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1
+- Checkpoint ajustado (-ft): https://huggingface.co/gplsi/Gemma-3-4B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1-ft
+- Modelo base: https://huggingface.co/google/gemma-3-4b-pt
+- Dataset OBI Full: https://huggingface.co/datasets/gplsi/DBpediaOntoTrain-for-TaxonomyDiscovery-OBI-Full
+- Dataset OBI Top10: https://huggingface.co/datasets/gplsi/DBpediaOntoTrain-for-TaxonomyDiscovery-OBI-Top10
+- Pipeline de seleccion de datos: https://github.com/gplsi/OntoSelect4CPT
+- Codigo de CPT: https://github.com/gplsi/LMTK/tree/deterministic
+- DBpedia Archivo: https://www.dbpedia.org/resources/archivo/
+- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms

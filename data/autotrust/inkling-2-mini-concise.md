@@ -2,112 +2,113 @@
 
 ## Resumen
 
-inkling-2-mini-concise es un checkpoint derivado de thinkingmachines/Inkling-2-Mini, un modelo multimodal de tipo image-text-to-text con arquitectura de transformer con bucles (looped transformer) y mezcla de expertos (MoE), desarrollado originalmente por Thinking Machines. Este checkpoint, publicado por el usuario autotrust, no introduce entrenamiento ni datos nuevos: aplica una edicion de pesos de rango uno y sin gradientes (weight-space programming) sobre seis matrices de proyeccion de salida de atencion, con el objetivo de reducir el sobrepensamiento (overthinking) del modelo base y mejorar su rendimiento en razonamiento y codigo.
+inkling-2-mini-concise es un checkpoint derivado de thinkingmachines/Inkling-2-Mini, un modelo multimodal de tipo image-text-to-text desarrollado por Thinking Machines. La variante la publica el usuario autotrust en Hugging Face y su objetivo es concreto: reducir el exceso de razonamiento (overthinking) del modelo original, que segun su propia model card tendia a quedarse atrapado en bucles de razonamiento largos o a re-verificar su trabajo sin avanzar. El resultado es un modelo que piensa entre un 6 % y un 15 % menos de tokens en las pruebas realizadas, sin perdidas significativas de precision.
 
-El problema que aborda es concreto: la model card original advierte de que el modelo tiende a quedarse atrapado en bucles de razonamiento largos o a re-verificar su propio trabajo sin avanzar. La edicion compila una direccion leida de las propias activaciones del modelo (la direccion "a punto de terminar de pensar") en las capas 18 a 23, con un factor alpha de 0.2. El resultado es una reduccion media de tokens de pensamiento de entre el 9 % y el 31 % segun el benchmark, con mejoras de +2.5 puntos en GPQA Diamond y +3.4 en LiveCodeBench v6, a costa de una caida de -4.7 en IFBench.
+Tecnicamente no es un fine-tuning ni un reentrenamiento: es una edicion de pesos de rango uno y sin gradientes (weight-space programming). Se lee una direccion a partir de las activaciones internas del propio modelo y se compila en seis matrices de pesos de las capas de atencion de la seccion coda. Todo lo demas es identico byte a byte al modelo base, incluidos los expertos en NVFP4/MXFP8, el especulador DSpark y la torre de vision.
 
-El modelo conserva el 100 % de los pesos originales salvo esas seis matrices, con un total de 26 388 646 440 parametros y un tamano de repositorio de 20.2 GB. La licencia es Apache-2.0, heredada del modelo base, y su relevancia actual radica en que demuestra una tecnica de post-procesado de pesos barata (sin GPU-dias de entrenamiento) para corregir patologias de razonamiento en modelos ya desplegados.
+Con 26.388.646.440 parametros totales y un repositorio de 20,3 GB, el modelo hereda la licencia Apache-2.0 del base y esta pensado para despliegues con vLLM en hardware Blackwell o, con ajustes, en Hopper. Es relevante ahora porque demuestra que se puede modificar el comportamiento de razonamiento de un modelo grande con una intervencion minima y reproducible, sin reentrenar y sin tocar el resto de capacidades.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer con mezcla de expertos (MoE); capas 6-17 forman el nucleo con bucles (tres pasadas) y capas 18-23 son la "coda" que se ejecuta una vez por token |
-| Parametros totales | 26 388 646 440 |
+| Arquitectura | Transformer con nucleo en bucle (looped-transformer) y mezcla de expertos (MoE); torre de vision; especulador DSpark |
+| Parametros totales | 26.388.646.440 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (los benchmarks se ejecutaron con un maximo de 32k tokens) |
-| Tipos de cuantizacion | El checkpoint se distribuye en BF16; el modelo base usa expertos en NVFP4/MXFP8. Tag de 8-bit y modelopt en el repo |
+| Longitud de contexto | no disponible (las evaluaciones usan un maximo de 32k tokens) |
+| Tipos de cuantizacion | pesos en BF16 para las capas editadas; expertos en NVFP4/MXFP8; tag 8-bit y modelopt; sin recuantizacion respecto al base |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (sujeta ademas a la Model Acceptable Use Policy de Thinking Machines) |
+| Licencia | Apache-2.0, sujeta ademas a la Model Acceptable Use Policy de Thinking Machines |
 | Formato de pesos | safetensors (model-wsp-edit.safetensors y model-stripped.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con bucles: un nucleo de capas 6 a 17 que se ejecuta tres veces por token, seguido de una "coda" de capas 18 a 23 que se ejecuta una sola vez. El modelo incorpora mezcla de expertos con expertos cuantizados en NVFP4/MXFP8, un torre de vision (vision tower) para entrada de imagenes y un especulador DSpark para decodificacion especulativa. La edicion de este checkpoint afecta unicamente a `model.llm.layers.{18..23}.attn.wo_ud.weight`, la proyeccion de salida de atencion de las seis capas de coda; el nucleo con bucles no se toca.
+El modelo base es un transformer hibrido con un nucleo en bucle: las capas 6 a 17 se ejecutan tres veces por token, mientras que las capas 18 a 23 (la seccion coda) se ejecutan una sola vez. Incorpora mezcla de expertos con pesos en NVFP4/MXFP8, una torre de vision para entrada de imagenes y un especulador DSpark para decodificacion especulativa. Esta variante no entrena: aplica una edicion de pesos de rango uno sobre las seis matrices `model.llm.layers.{18..23}.attn.wo_ud.weight`, es decir, la proyeccion de salida de la atencion de las capas coda.
 
-No hay entrenamiento ni fine-tuning en este checkpoint. La edicion sigue el metodo de weight-space programming (Takehi et al., 2026) y la replicacion con normalizacion de norma de Concept Country (2026). La direccion `d` se obtiene como la media del estado residual parcial de bloque sobre los ultimos 48 tokens de pensamiento menos el resto del pensamiento, medida sobre 283 trazas de MATH-train de nivel 5 del propio modelo. Se elimina su componente a lo largo de una direccion de seguimiento de instrucciones (IFEval pensamiento menos codigo pensamiento, medida sobre prompts disjuntos de IFBench). La direccion corregida `d″` compensa la convolucion corta de atencion (`attn_sconv`, sumas de taps por canal). La actualizacion aplicada es `W ← W + α · n · d″ uᵀ / ‖u‖²` con α = 0.2, donde `u` es la media de la entrada de `wo_ud` en tokens de pensamiento y `n` la norma media de salida de `wo_ud`. El tamano relativo de la edicion es del 0.28-0.58 % por capa. Todo lo demas es identico byte a byte al modelo base.
+La edicion sigue la formula `W ← W + α · n · d″ uᵀ / ‖u‖²` con α = 0,1, donde `d` es la direccion de "a punto de terminar de pensar", calculada como la media del estado residual parcial sobre los ultimos 48 tokens de razonamiento menos el resto del razonamiento, medida sobre 283 trazas de MATH-train de nivel 5. Se elimina la componente de `d` alineada con una direccion de seguimiento de instrucciones (IFEval menos razonamiento de codigo) y se corrige por la convolucion corta de atencion (`attn_sconv`). El tamano relativo de la modificacion es de 0,14 a 0,29 % por capa. El nucleo en bucle no se toca y el resto de tensores permanece identico al original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modo de pensamiento (thinking mode) activado por defecto, con un parametro `reasoning_effort` (0.9 por defecto en las pruebas).
-- Razonamiento cientifico y de nivel experto, evaluado en GPQA Diamond.
-- Generacion de codigo, evaluada en LiveCodeBench v6.
-- Razonamiento matematico, con trazas de MATH-train usadas en la construccion de la edicion.
-- Seguimiento de instrucciones estrictas (evaluado en IFBench), aunque con una ligera degradacion respecto al base.
-- Procesamiento de imagen y texto (pipeline image-text-to-text, torre de vision incluida).
-- Conversacion multi-turno.
-- Decodificacion especulativa mediante el especulador DSpark del modelo base.
+- Generacion de texto y razonamiento multimodal (entrada de imagen y texto) gracias a la torre de vision y al pipeline image-text-to-text.
+- Modo de razonamiento (thinking) con etiquetas think y un parametro `reasoning_effort` con valor por defecto 0,9.
+- Razonamiento mas conciso: reduce el numero de tokens de pensamiento entre un 6 % y un 15 % segun la tarea.
+- Rendimiento en codigo y matematicas: evaluado en LiveCodeBench v6 y en tareas de codigo, matematicas y ciencia.
+- Seguimiento de instrucciones: evaluado en IFBench, con una ligera perdida de 2 puntos en la configuracion conservadora.
+- Capacidades de conocimiento cientifico: evaluado en GPQA Diamond.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 - Capacidades multilingues: no disponible en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Compatibilidad con endpoints: tag endpoints_compatible.
 
 ## Casos de uso
 
-- Razonamiento cientifico de nivel experto: el modelo mejora +2.5 puntos en GPQA Diamond respecto al base y reduce un 10.4 % los tokens de pensamiento, por lo que es adecuado para pipelines de respuesta a preguntas cientificas donde el coste por consulta importa y el modelo base se quedaba sin responder por truncamiento a 32k tokens (42 casos truncados en el base frente a 37 en este checkpoint).
-- Generacion de codigo en produccion: con +3.4 puntos en LiveCodeBench v6 y un 9.3 % menos de tokens de pensamiento, encaja en asistentes de codigo y revision automatizada de parches donde la latencia y el coste de tokens de razonamiento son criticos.
-- Analisis de documentos con imagenes: al conservar la torre de vision y el pipeline image-text-to-text, puede procesar capturas, diagramas o documentos escaneados junto a texto en un mismo prompt.
-- Despliegue de agentes con presupuesto de contexto ajustado: la reduccion de tokens de pensamiento (hasta un 30.6 % en IFBench) libera ventana de contexto para el estado del agente y el historial de herramientas, aunque el soporte explicito de tool calling no esta documentado.
-- Servicio de inferencia de alta concurrencia: en una H200 con vLLM se midio un decode agregado de aproximadamente 3.6-5.3k tok/s con 100-256 peticiones concurrentes, lo que lo hace viable para endpoints multi-usuario.
-- Investigacion sobre edicion de pesos: los ficheros en `edit/` (direcciones, hook de captura para vLLM y scripts de construccion) permiten reproducir y extender la tecnica a otros modelos con la misma patologia de sobrepensamiento.
-- Evaluacion comparativa de tecnicas de post-procesado: sirve como referencia controlada (mismo base, misma licencia, un solo cambio localizado) para medir el efecto de la edicion de pesos frente a fine-tuning o RLHF.
+- Razonamiento cientifico con presupuesto de tokens ajustado: en tareas tipo GPQA Diamond el modelo mantiene o mejora la precision (+1,5 puntos) con un 7,8 % menos de tokens de pensamiento, lo que reduce coste por consulta en entornos de investigacion.
+- Generacion de codigo en produccion: en LiveCodeBench v6 mejora 2,3 puntos y recorta un 5,7 % los tokens, util para pipelines de generacion y revision de codigo donde la latencia importa.
+- Evaluacion de problemas matematicos de nivel alto: el modelo se selecciono sobre trazas de MATH-train de nivel 5, por lo que es adecuado para tutoria o resolucion asistida de problemas matematicos complejos.
+- Sistemas de razonamiento con limite de contexto: al reducir los tokens de pensamiento, disminuye la probabilidad de truncar la respuesta en ventanas de 32k tokens (de 42 a 40 casos truncados en GPQA, de 53 a 48 en LiveCodeBench).
+- Despliegue de alto rendimiento con vLLM: con decodificacion agregada de 3,6 a 5,3 mil tokens por segundo en una H200 con 100 a 256 peticiones concurrentes, encaja en servicios de inferencia con alta concurrencia.
+- Sustitucion directa del modelo base: al ser identico byte a byte salvo seis tensores, se puede desplegar con el mismo contenedor y la misma configuracion, lo que simplifica la migracion en sistemas ya en produccion con Inkling-2-Mini.
+- Analisis de documentos con imagen y texto: al conservar la torre de vision intacta, sirve para tareas de comprension de documentos escaneados o capturas con razonamiento posterior.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card. Configuracion: vLLM, thinking activado (`reasoning_effort` 0.9), temperatura 0.9, maximo 32k tokens, una H200. Delta emparejado por problema con intervalo de confianza bootstrap del 95 %.
+Resultados publicados por el autor, con vLLM, thinking activado (`reasoning_effort` 0,9), temperatura 0,9, maximo 32k tokens y una H200. Δ calculado por pares de problema con intervalo de confianza bootstrap al 95 %.
 
-| Benchmark | Base | concise | Delta precision [IC 95 %] | Delta tokens de pensamiento [IC 95 %] | Truncados a 32k |
+| Benchmark | Base | concise (α=0,1) | Δ precision [IC 95 %] | Δ tokens de pensamiento [IC 95 %] | Truncados a 32k |
 |---|---|---|---|---|---|
-| GPQA Diamond (198 x 2) | 80.8 | 83.3 | +2.5 [0.0, +5.3] | -10.4 % [-15.4, -5.6] | 42 -> 37 |
-| LiveCodeBench v6 (175, 2025-01 a 2025-04) | 65.1 | 68.6 | +3.4 [-2.3, +9.1] | -9.3 % [-14.6, -3.7] | 53 -> 43 |
-| IFBench (300, loose) | 78.3 | 73.7 | -4.7 [-9.0, 0.0] | -30.6 % [-37.6, -23.3] | 4 -> 2 |
-| 13 tareas retenidas de codigo/matematicas/ciencia x 3 | 35/39 | 34/39 | -2.6 [-12.8, +7.7] | -21.4 % | 0 -> 0 |
+| GPQA Diamond (198 × 2) | 80,8 | 82,3 | +1,5 [−1,0, +4,0] | −7,8 % [−12,9, −2,8] | 42 → 40 |
+| LiveCodeBench v6 (175, 2025-01 a 2025-04) | 65,1 | 67,4 | +2,3 [−2,9, +7,4] | −5,7 % [−10,7, −0,7] | 53 → 48 |
+| IFBench (300, loose) | 78,3 | 76,3 | −2,0 [−6,7, +2,3] | −14,5 % [−22,7, −5,6] | 4 → 4 |
+| 13 tareas held-out de codigo, matematicas y ciencia × 3 | 35/39 | 36/39 | +2,6 [−5,1, +10,3] | −13,3 % [−21,6, −1,7] | 0 → 0 |
 
-Tokens de pensamiento medios, base -> concise: GPQA 11 207 -> 10 039; LCB 14 775 -> 13 403; IFBench 4 998 -> 3 467; tareas retenidas 8 093 -> 6 359.
+Tokens de pensamiento medios, base a concise: GPQA 11.207 a 10.332; LiveCodeBench 14.775 a 13.930; IFBench 4.998 a 4.273; tareas held-out 8.093 a 7.019.
 
-Respuesta a la dosis (misma direccion, mayor alpha):
+Barrido de α realizado por el autor (columnas de precision como Δ frente al base):
 
-| alpha | GPQA | LCB v6 | IFBench | Tokens de pensamiento (GPQA / LCB / IFBench) |
-|---|---|---|---|---|
-| 0.2 (este modelo) | +2.5 | +3.4 | -4.7 | -10 % / -9 % / -31 % |
-| 0.5 | +1.5 | -6.9 | -15.3 | -42 % / -63 % / -63 % |
-| 0.7 | -16.7 | -29.1 | -33.0 | -82 % / -93 % / -85 % |
-
-El autor advierte explicitamente de no escalar la edicion por encima de alpha = 0.2.
+| α | GPQA | LCB v6 | IFBench | held-out (de 39) | Tokens de pensamiento (GPQA / LCB / IFBench / held-out) |
+|---|---|---|---|---|---|
+| 0,1 (este modelo) | +1,5 | +2,3 | −2,0 | 36 | −8 % / −6 % / −15 % / −13 % |
+| 0,2 | +2,5 | +3,4 | −4,7 | 34 | −10 % / −9 % / −31 % / −21 % |
+| 0,25 | +1,8 | +2,9 | −5,3 | 34 | −12 % / −14 % / −35 % / −35 % |
+| 0,275 | +2,3 | +2,3 | −5,3 | 31 | −13 % / −13 % / −35 % / −45 % |
+| 0,5 | +1,5 | −6,9 | −15,3 | 26 | −42 % / −63 % / −63 % / −59 % |
+| 0,7 | −16,7 | −29,1 | −33,0 | 17 | −82 % / −93 % / −85 % / −83 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 20.2 GB en BF16 (pesos en safetensors), pero el modelo base emplea expertos en NVFP4/MXFP8 y el total de parametros es de 26.4B, por lo que el despliegue real requiere una GPU con memoria suficiente para pesos mas cache KV a 32k tokens; no se especifica la VRAM exacta necesaria.
-- GPU recomendadas: H200 (medido), H100 (la model card menciona Hopper H100/H200 con parches de kernels), DGX Spark (Blackwell) para la imagen oficial.
-- Cabe en GPU consumer: no disponible en la informacion proporcionada.
-- Opciones de despliegue: vLLM con la imagen oficial `vllm/vllm-openai:inkling-2-mini` y `--reasoning-parser inkling`. En Hopper es necesario sustituir `_moe_C_stable_libtorch.abi3.so` por el de la imagen `vllm/vllm-openai:nightly-x86_64` (2026-11-21, compilada para SM90) y redirigir `ops/conv_mix.py` a su ruta de fallback SM12x para SM90. No se documentan opciones con llama.cpp, Ollama ni TGI.
-- Latencia y throughput: decode agregado de aproximadamente 3.6-5.3k tok/s en una H200 con 100-256 peticiones concurrentes. No se proporcionan cifras de latencia por peticion.
+- VRAM estimada para inferencia: el repositorio ocupa 20,3 GB en safetensors con las capas editadas en BF16 y los expertos en NVFP4/MXFP8; el autor no publica una cifra de VRAM pico.
+- GPU recomendadas: Blackwell (DGX Spark) con la imagen oficial `vllm/vllm-openai:inkling-2-mini`; tambien funciona en Hopper (H100/H200) con ajustes.
+- Ajuste necesario en Hopper: la imagen oficial en el commit 7cb5dae incluye kernels MoE solo para SM100, por lo que el autor uso `_moe_C_stable_libtorch.abi3.so` de la imagen `vllm/vllm-openai:nightly-x86_64` (2026-11-21, SM90) y redirigio `ops/conv_mix.py` a su ruta de respaldo SM12x para SM90.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: vLLM con `vllm serve autotrust/inkling-2-mini-concise --reasoning-parser inkling`. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: en una H200, decodificacion agregada de aproximadamente 3,6 a 5,3 mil tokens por segundo con 100 a 256 peticiones concurrentes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | GPQA Diamond | LiveCodeBench v6 | IFBench | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| inkling-2-mini-concise | 26.4B | no disponible (max. probado 32k) | 83.3 | 68.6 | 73.7 | Apache-2.0 | Hugging Face |
-| thinkingmachines/Inkling-2-Mini (base) | 26.4B | no disponible (max. probado 32k) | 80.8 | 65.1 | 78.3 | Apache-2.0 | Hugging Face |
-
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada; la unica comparacion documentada es contra el modelo base del que deriva.
+| Modelo | Parametros totales | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| autotrust/inkling-2-mini-concise (este) | 26,4 mil millones | no disponible (evals a 32k) | Apache-2.0 | Edicion de pesos para reducir overthinking; GPQA 82,3; LCB v6 67,4 |
+| thinkingmachines/Inkling-2-Mini (base) | 26,4 mil millones | no disponible | Apache-2.0 | GPQA 80,8; LCB v6 65,1; tiende a bucles de razonamiento largos |
+| Alternativas de mismo tamano | no disponible | no disponible | no disponible | No se proporcionan datos de otros modelos comparables |
 
 ## Limitaciones y advertencias
 
-- La edicion degrada el seguimiento estricto de instrucciones: -4.7 puntos en IFBench (limite superior del IC en 0.0), con la mayor reduccion de tokens de pensamiento (-30.6 %) precisamente en esa tarea.
-- Las tareas retenidas de codigo, matematicas y ciencia muestran una caida media de -2.6 puntos (34/39 frente a 35/39), aunque el intervalo de confianza cruza cero.
-- El autor advierte explicitamente de no escalar la edicion: con alpha = 0.5 y 0.7 el rendimiento se desploma (hasta -29.1 en LCB v6 con alpha = 0.7).
-- Parte de la mejora en benchmarks proviene de reducir generaciones desbocadas que se truncaban a 32k tokens; en escenarios con limites de contexto mas bajos o mas altos el efecto puede diferir.
-- Riesgo de alucinacion y sesgos conocidos: no disponible en la informacion proporcionada.
-- Idiomas soportados: no disponible; no se puede garantizar calidad fuera de los idiomas cubiertos por el modelo base.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el uso esta ademas sujeto a la Model Acceptable Use Policy de Thinking Machines.
-- El despliegue en Hopper requiere parches manuales de kernels (sustitucion del binario MoE y fallback de `conv_mix.py`); la imagen oficial esta pensada para Blackwell y DGX Spark.
-- El checkpoint es una modificacion no oficial del modelo base; el autor no es Thinking Machines y el modelo tiene 0 descargas y 1 like en el momento de la consulta.
-- Soporte de tool calling y de agentes multi-paso: no documentado, por lo que no debe asumirse en produccion.
+- La edicion es una intervencion sobre pesos, no un entrenamiento: no hay datos de fine-tuning ni garantia de generalizacion fuera de los benchmarks evaluados.
+- IFBench empeora 2,0 puntos (de 78,3 a 76,3), con un intervalo de confianza que incluye cero pero con tendencia negativa; el seguimiento de instrucciones es el punto mas fragil.
+- No escalar α por encima de 0,25: a 0,5 la precision cae de forma severa y a 0,7 el modelo pierde entre 16,7 y 33 puntos segun el benchmark.
+- La seleccion de α se hizo sobre MATH-train y se confirmo en benchmarks; las tareas held-out nunca se usaron para seleccion, pero el conjunto de evaluacion es limitado.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; el modelo base conserva su comportamiento en ese aspecto.
+- Idiomas soportados: no disponible; no se puede confirmar cobertura multilingue.
+- Restricciones de uso: ademas de Apache-2.0, el uso esta sujeto a la Model Acceptable Use Policy de Thinking Machines.
+- En Hopper el despliegue requiere parches manuales (kernel MoE de SM90 y ruta de respaldo de `conv_mix.py`); no es una instalacion directa con la imagen oficial.
+- Sesgos conocidos: no disponible.
+- El repositorio se distribuye en dos safetensors (`model-wsp-edit.safetensors` y `model-stripped.safetensors`); hay que cargar ambos correctamente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/autotrust/inkling-2-mini-concise
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Model Acceptable Use Policy de Thinking Machines: https://thinkingmachines.ai/model-acceptable-use-policy/
-- Referencia del metodo: weight-space programming (Takehi et al., 2026) y replicacion con normalizacion de norma de Concept Country (2026); no se proporcionan URLs en la informacion disponible.
-- Ficheros de la edicion: carpeta `edit/` del repositorio (directions.npz, hook de captura para vLLM y scripts de construccion).
+- Politica de uso aceptable de Thinking Machines: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Archivos de la edicion (directions.npz, hook de captura vLLM y scripts): carpeta `edit/` del repositorio en Hugging Face
+- Referencia metodologica: weight-space programming (Takehi et al., 2026) y replicacion con coincidencia de norma de Concept Country (2026); no se proporcionan URL directas

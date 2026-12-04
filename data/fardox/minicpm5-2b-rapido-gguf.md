@@ -2,97 +2,105 @@
 
 ## Resumen
 
-MiniCPM5-2B-rapido-GGUF es una cuantización experimental de 2 bits del modelo MiniCPM5-2B de OpenBMB, publicada por el usuario FardoX. El modelo base cuenta con 2.516.756.480 parámetros (aproximadamente 2,5 mil millones) y esta cuantización reduce su peso de 5,04 GB en bf16 a 0,63 GB, un factor de compresión de 8,1x. El objetivo declarado es explorar los límites de la compresión agresiva manteniendo un formato compatible con llama.cpp.
+MiniCPM5-2B-rapido-GGUF es una cuantización experimental a 2 bits del modelo openbmb/MiniCPM5-2B, publicada por el usuario FardoX. El objetivo declarado es reducir el peso del modelo original de 5,04 GB en bf16 a 0,63 GB, un factor de compresión de 8,1x, empleando una técnica de rotación block-Hadamard (512) combinada con GPTQ vectorial sobre la rejilla IQ2_XXS. El autor es explícito al señalar que el resultado no es apto para producción: la pérdida de calidad en un modelo de 2B es severa.
 
-La relevancia de esta ficha es doble: por un lado, documenta una técnica de cuantización novedosa (rotación block-Hadamard de 512 más GPTQ vectorial sobre la rejilla IQ2_XXS, con un nuevo tipo de peso denominado ECTV); por otro, sirve como advertencia empírica de que los métodos de 2 bits que funcionan en modelos grandes no se trasladan a modelos pequeños. El propio autor reconoce una pérdida de calidad severa y desaconseja su uso en producción.
+El modelo base, MiniCPM5-2B, cuenta con 2.516.756.480 parámetros totales según los safetensors del repositorio original. Esta ficha describe exclusivamente la derivada cuantizada, que hereda la licencia Apache-2.0 del modelo original y se distribuye en formato GGUF para llama.cpp.
 
-La licencia es Apache-2.0, heredada del modelo original, y el repositorio ocupa 1,3 GB. No se han publicado datos sobre idiomas soportados ni sobre la pipeline de la tarea.
+La relevancia de esta publicación es fundamentalmente metodológica: documenta con mediciones propias el punto en el que la cuantización agresiva a 2 bits deja de ser viable en modelos pequeños. El autor compara sistemáticamente contra bf16 y contra Q4_0, y prueba varias estrategias de mitigación (embeddings y cabeza en Q8_0, primeras y últimas capas en Q4_0, FFN gate/up en Q4_0) sin lograr acercarse a la calidad del original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base MiniCPM5-2B de OpenBMB) |
+| Arquitectura | Transformer (heredada de MiniCPM5-2B; detalles no disponibles en la informacion proporcionada) |
 | Parametros totales | 2.516.756.480 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 1,99 bits/peso (ECTV), 2,08 bits/peso (IQ2_XXS); referencia Q4_0 a 4,74 bits/peso |
+| Tipos de cuantizacion | 2-bit: ECTV (1,99 bits/peso, requiere patch propio de llama.cpp) e IQ2_XXS (2,08 bits/peso, compatible con llama.cpp estándar) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base MiniCPM5-2B en la documentación proporcionada; los tags indican que es un modelo conversacional. Lo que sí está documentado es el proceso de cuantización: se aplica una rotación block-Hadamard de tamaño 512 seguida de GPTQ vectorial sobre la rejilla IQ2_XXS, con una escala de 4 bits por cada 64 pesos y calibración generada por el propio modelo. El tipo de peso ECTV es una nueva implementación (CPU y CUDA) incluida como parche en llama.cpp y consiste en un reempaquetado sin pérdida del archivo IQ2_XXS.
+La derivada cuantizada no introduce entrenamiento nuevo: es un proceso de post-training quantization sobre los pesos de MiniCPM5-2B. El método combina una rotación block-Hadamard de tamaño 512 con GPTQ vectorial aplicado sobre la rejilla IQ2_XXS, con escalas de 4 bits por cada 64 pesos y calibración generada por el propio modelo. El tipo de peso ECTV es una novedad introducida por el autor mediante un patch de llama.cpp, descrito como un reempaquetado sin pérdida del fichero IQ2_XXS, con soporte para CPU y CUDA.
 
-El autor probó varias estrategias para mitigar la degradación: mantener embeddings y cabeza de salida en Q8_0 (PPL 25,9 frente a 30,5 de la cuantización completa), primeras y últimas 4 capas en Q4_0 (PPL 25,5) y todas las puertas/up de las FFN en Q4_0 (PPL 23,2), sin acercarse al bf16 original (PPL 15,4). Concluye que la pérdida reside en los propios pesos de 2 bits y no en el lector: los mismos pesos reconstruidos en bf16 vía PyTorch dan GSM8K 0,29.
+El recuento de "modelo completo" incluye embeddings, cabeza de salida y normas, de modo que todas las matrices quedan efectivamente a 2 bits. El autor probó varias mitigaciones parciales con mediciones de perplejidad sobre wikitext-2 (8 fragmentos, bf16 de referencia 15,4 frente a 30,5 de la cuantización): embeddings y cabeza en Q8_0 baja a 25,9; primeras y últimas 4 capas en Q4_0 baja a 25,5; todas las FFN gate/up en Q4_0 baja a 23,2. Ninguna se aproxima al bf16. Asimismo, el autor confirma que la pérdida reside en los propios pesos a 2 bits y no en el lector: los mismos pesos cuantizados ejecutados mediante un GGUF bf16 reconstruido en PyTorch dan GSM8K 0,29.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del modelo base MiniCPM5-2B.
-- Razonamiento matemático y resolución de problemas, aunque severamente degradados por la cuantización (ver benchmarks).
-- Compatibilidad con llama.cpp y su servidor `llama-server`, incluyendo soporte de plantillas Jinja (`--jinja`).
-- Compatible con endpoints (tag `endpoints_compatible`).
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo thinking en la información disponible.
-- Capacidades multilingües: no disponibles.
+- Generación de texto conversacional: el repositorio incluye la etiqueta `conversational` y el autor indica `--jinja` para el servidor, lo que sugiere soporte de plantilla de chat.
+- Razonamiento matemático: capacidad presente en el modelo base, pero gravemente degradada en esta cuantización (GSM8K 0,32 frente a 0,91 del original).
+- Resolución de problemas de matemáticas avanzadas: también degradada (MATH-500 0,13 frente a 0,56).
+- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que puede servirse mediante la API compatible de llama-server.
+- Modo thinking: el autor especifica que las mediciones se hicieron sin modo thinking, lo que implica que el modelo base lo soporta; las etiquetas think no se detallan en la información disponible.
+- Tool calling, agentes, visión, audio y capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Experimentación con cuantización extrema: el caso de uso principal es estudiar cómo se degrada un modelo de 2,5B al comprimirlo a ~2 bits, comparando con Q4_0 y bf16 sobre el mismo script de evaluación.
-- Pruebas de infraestructura en llama.cpp: validar el nuevo tipo de peso ECTV y el parche CUDA asociado en pipelines de compilación y despliegue.
-- Benchmarking de hardware con modelos mínimos: con 0,63 GB, permite medir throughput de prompt y generación en GPUs modestas (el autor reporta 213,3 tok/s de generación en una RTX A5000).
-- Demos de latencia y prototipado rápido de interfaces conversacionales donde la calidad no es crítica y prima el tamaño reducido.
-- Validación de pipelines de evaluación: servir como caso negativo de control para comprobar que un harness de benchmarks detecta degradaciones esperadas (GSM8K 0,32 frente a 0,91).
-- Distribución en entornos con almacenamiento muy limitado (por ejemplo, imágenes de contenedor pequeñas o dispositivos embebidos) donde no se pueda asumir el peso de Q4_0 (1,49 GB).
-- No se recomienda su uso en atención al cliente, generación de código en producción ni tareas matemáticas reales, dado el deterioro documentado.
+- Experimentación con cuantización extrema: el escenario principal y explícitamente recomendado por el autor. Sirve para estudiar el comportamiento de la rejilla IQ2_XXS y del tipo de peso ECTV en modelos pequeños, midiendo perplejidad y benchmarks frente a bf16 y Q4_0.
+- Pruebas de despliegue en hardware muy limitado: con 0,63 GB, permite validar pipelines de llama.cpp, plantillas Jinja y la API de llama-server en entornos con restricciones de disco o memoria, aceptando la pérdida de calidad.
+- Benchmarking de métodos de cuantización: la model card aporta una comparativa reproducible (100 ítems, greedy, mismo script) que puede reutilizarse como línea base para evaluar técnicas alternativas de compresión a 2 bits.
+- Docencia y divulgación: ilustra de forma cuantitativa por qué la cuantización a 2 bits no es adecuada para modelos de 2B, con cifras concretas de GSM8K, MATH-500 y perplejidad.
+- Pruebas de latencia y throughput: permite medir velocidad de generación (213,3 tok/s en RTX A5000 con ECTV) y de preprocesado de prompt (9606 tok/s) en un modelo mínimo antes de escalar a modelos mayores.
+- Validación de parches de llama.cpp: útil para verificar la compilación y el funcionamiento del patch `ectv-cuda-mmq-llamacpp.patch` en un commit concreto (`ad9d9e8f50e6ff9a6bfbbdd3aef6d74a8428cf4e`) antes de aplicarlo a otros modelos.
+- No recomendado para atención al cliente, generación de código en producción, agentes autónomos ni cualquier tarea donde la precisión sea requisito, dado el nivel de degradación medido.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor con 100 ítems por prueba, decodificación greedy, sin modo thinking y el mismo script para todas las columnas:
+Mediciones del autor: 100 ítems por benchmark, decodificación greedy, sin modo thinking, mismo script para todas las columnas.
 
-| Metrica | bf16 (original) | Este modelo (ECTV) | Q4_0 |
+| Métrica | bf16 (original) | Esta cuantización (ECTV) | Q4_0 |
 |---|---|---|---|
 | GSM8K | 0,91 | 0,32 | 0,78 |
 | MATH-500 (100 muestreados) | 0,56 | 0,13 | 0,40 |
-| bits/peso (modelo completo) | 16,02 | 1,99 | 4,74 |
-| Tamano | 5,04 GB | 0,63 GB | 1,49 GB |
+| bits/peso, modelo completo | 16,02 | 1,99 | 4,74 |
+| Tamaño | 5,04 GB | 0,63 GB | 1,49 GB |
 | Perplejidad wikitext-2 (24 x 512) | 14,42 | 31,53 | 16,08 |
 
-Rendimiento en NVIDIA RTX A5000, batch 1: ECTV alcanza 213,3 tok/s de generación (0,78x respecto a Q4_0) y 9606 tok/s de prompt (0,79x). IQ2_XXS en llama.cpp estándar alcanza 217,8 tok/s de generación (0,81x) y 9654 tok/s de prompt (0,84x). El autor advierte que 100 ítems implican aproximadamente ±5 puntos de ruido. Solo se probó CUDA de NVIDIA; la velocidad en CPU no se midió.
+Rendimiento en NVIDIA RTX A5000, batch 1:
+
+| Variante | Generación (tok/s) | Prompt (tok/s) |
+|---|---|---|
+| ECTV | 213,3 (0,78x Q4_0) | 9606 (0,79x Q4_0) |
+| IQ2_XXS en llama.cpp estándar | 217,8 (0,81x Q4_0) | 9654 (0,84x Q4_0) |
+
+El autor advierte que 100 ítems implican aproximadamente ±5 puntos de ruido. Solo se probó CUDA de NVIDIA; la velocidad en CPU no se midió.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en torno a 0,63 GB para los pesos en el archivo principal (ECTV); el archivo IQ2_XXS equivalente tiene un tamaño similar. Hay que añadir la memoria del contexto y del runtime de llama.cpp.
-- GPU recomendadas: cualquier GPU NVIDIA con CUDA y suficiente VRAM; el autor validó en RTX A5000. Por tamaño, cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 y H100.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer con más de 1-2 GB de VRAM.
-- Opciones de despliegue: llama.cpp con `llama-server`; el archivo ECTV requiere el commit `ad9d9e8f50e6ff9a6bfbbdd3aef6d74a8428cf4e` más el parche `ectv-cuda-mmq-llamacpp.patch`. El archivo `MiniCPM5-2B-rapido.gguf` (mismos pesos que IQ2_XXS) carga en llama.cpp estándar en ese commit o posterior. No se documenta soporte para vLLM, TGI ni Ollama.
-- Latencia y throughput: 213,3 tok/s de generación y 9606 tok/s de prompt en RTX A5000 (ECTV). No se midió en CPU.
+- VRAM estimada para inferencia: en torno a 0,63 GB de pesos más overhead de contexto y caché KV; cabe holgadamente en cualquier GPU consumer con 4 GB o más.
+- GPU recomendadas: el autor midió en NVIDIA RTX A5000; cualquier GPU CUDA compatible con llama.cpp debería funcionar. Solo se validó CUDA de NVIDIA.
+- GPU consumer: sí, cabe en GTX 1650, RTX 3050, RTX 4060 y superiores; también en iGPU y CPU, aunque la velocidad en CPU no se midió.
+- Opciones de despliegue: llama.cpp con `llama-server`. El fichero ECTV requiere compilar el patch `ectv-cuda-mmq-llamacpp.patch` sobre el commit `ad9d9e8f50e6ff9a6bfbbdd3aef6d74a8428cf4e` con `-DGGML_CUDA=ON` y `-DLLAMA_USE_PREBUILT_UI=OFF`. El fichero `MiniCPM5-2B-rapido.gguf` (mismos pesos que IQ2_XXS) carga en llama.cpp estándar en ese commit o posterior.
+- Latencia y throughput: 213,3 tok/s de generación y 9606 tok/s de prompt con ECTV en RTX A5000, batch 1.
+- Muestreo sugerido por la model card original: temperature 1.0, top_p 0.95, min_p 0.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Tamano | GSM8K | Licencia | Disponibilidad |
+| Modelo | Parámetros | Cuantización | GSM8K | MATH-500 | Tamaño | Licencia |
 |---|---|---|---|---|---|---|
-| MiniCPM5-2B-rapido (este) | 2,52B | 1,99 bits (ECTV) | 0,63 GB | 0,32 | Apache-2.0 | GGUF en HF |
-| MiniCPM5-2B Q4_0 | 2,52B | 4,74 bits | 1,49 GB | 0,78 | Apache-2.0 | GGUF derivado |
-| MiniCPM5-2B bf16 (original) | 2,52B | 16,02 bits | 5,04 GB | 0,91 | Apache-2.0 | HF (openbmb) |
+| MiniCPM5-2B (bf16, original) | 2,52B | bf16 | 0,91 | 0,56 | 5,04 GB | Apache-2.0 |
+| MiniCPM5-2B Q4_0 | 2,52B | 4,74 bits/peso | 0,78 | 0,40 | 1,49 GB | Apache-2.0 |
+| Esta cuantización (ECTV) | 2,52B | 1,99 bits/peso | 0,32 | 0,13 | 0,63 GB | Apache-2.0 |
+| Esta cuantización (IQ2_XXS) | 2,52B | 2,08 bits/peso | no medido en la model card | no medido | no disponible | Apache-2.0 |
 
-No se dispone de datos de otros modelos comparables de 2-3B en la información proporcionada.
+No se dispone en la información proporcionada de comparaciones con otros modelos de 2B de la misma categoría (por ejemplo, Qwen2.5-1.5B o Gemma-2-2B); no disponible.
 
 ## Limitaciones y advertencias
 
-- Pérdida de calidad severa y documentada: GSM8K cae al 35% del original y MATH-500 al 23%. El autor lo etiqueta explícitamente como "experimental, big quality loss" y recomienda usarlo para experimentos de tamaño y velocidad, no de calidad.
-- Mayor perplejidad: 31,53 en wikitext-2 frente a 14,42 en bf16, más del doble.
-- La degradación no se corrige con ajustes parciales de precisión (embeddings, capas extremas o FFN en Q4_0 siguen lejos del bf16).
-- Riesgo de alucinación y errores de razonamiento incrementado por la cuantización agresiva; no apto para producción.
-- El archivo principal requiere un parche no oficial de llama.cpp y un commit concreto; el archivo alternativo necesita ese commit o uno posterior. La compatibilidad futura no está garantizada.
-- Solo se ha probado en CUDA de NVIDIA; el rendimiento en CPU y en otras plataformas es desconocido.
-- No se documentan sesgos, idiomas soportados ni longitud de contexto; deben consultarse en la model card del modelo base.
-- Es un derivado no oficial; la licencia Apache-2.0 se mantiene, pero la responsabilidad de validación recae en el usuario.
-- Los benchmarks se basan en 100 ítems con ±5 puntos de ruido; las cifras deben interpretarse con esa incertidumbre.
+- Calidad gravemente degradada: GSM8K cae al 35 % del original y MATH-500 al 23 %. El autor califica el resultado como "experimental, no recomendado".
+- No apta para producción: cualquier tarea que requiera precisión matemática, razonamiento o generación fiable de código queda fuera de su ámbito.
+- Mayor riesgo de alucinación: la perplejidad en wikitext-2 se duplica con creces (31,53 frente a 14,42), lo que se traduce en mayor propensión a texto incoherente.
+- Requiere compilación manual para el fichero ECTV: patch propio, commit concreto de llama.cpp y flags específicos; no funciona con builds estándar.
+- Solo probada en CUDA de NVIDIA: la velocidad en CPU no se midió y el rendimiento en otras plataformas es desconocido.
+- Ruido de medición: los benchmarks con 100 ítems tienen aproximadamente ±5 puntos de variación, por lo que las cifras deben interpretarse como orientativas.
+- Idiomas soportados no documentados en esta derivada: se desconoce el comportamiento multilingüe tras la cuantización.
+- Licencia Apache-2.0: permite uso comercial, pero el autor desaconseja explícitamente su uso en producción por la pérdida de calidad, no por restricciones legales.
+- Derivada no oficial: no está publicada por openbmb; es una cuantización de terceros.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/FardoX/MiniCPM5-2B-rapido-GGUF
-- Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Commit de llama.cpp requerido: https://github.com/ggml-org/llama.cpp/commit/ad9d9e8f50e6ff9a6bfbbdd3aef6d74a8428cf4e
+- Repositorio Hugging Face de esta cuantización: https://huggingface.co/FardoX/MiniCPM5-2B-rapido-GGUF
+- Modelo base MiniCPM5-2B: https://huggingface.co/openbmb/MiniCPM5-2B
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp

@@ -2,103 +2,106 @@
 
 ## Resumen
 
-ampixa-talkinghead es un modelo de generacion de video talking-head a partir de una unica fotografia y un clip de audio. Dado un retrato frontal y una locucion, produce un video donde el rostro sincroniza los labios con el habla. Lo desarrolla ampixa y se distribuye bajo licencia Apache-2.0. Resuelve el problema de la animacion facial audio-driven en tiempo real sobre hardware de consumo, un espacio tradicionalmente dominado por pipelines de difusion mucho mas pesados.
+ampixa-talkinghead es un modelo de generacion de video talking-head a partir de una unica fotografia y un clip de audio, es decir, un sistema de lip-sync audio-driven con pipeline image-to-video. Lo desarrolla Ampixa y se distribuye bajo licencia Apache-2.0. El modelo resuelve el problema de animar un rostro estatico de forma sincronizada con una locucion, generando video en tiempo real en hardware de consumo: Apple silicon (Core ML) y GPUs NVIDIA (TensorRT), con un peso de descarga de apenas 168-169 MB por plataforma.
 
-La relevancia tecnica esta en su empaquetado multiplataforma: exporta el mismo modelo a Core ML (Apple silicon), ONNX/TensorRT (NVIDIA) y ONNX Runtime Web (WebGPU), con un peso de descarga de aproximadamente 170 MB por plataforma. El render nativo alcanza unos 27 fps en un M4 Pro y 25 fps en un M3 Pro, lo que lo situa en el regimen de tiempo real en portatiles.
+La propuesta diferencial es la eficiencia: alcanza 25-27 fps en un Apple M4 Pro (36,5 ms/frame), 25 fps en un M3 Pro (39,9 ms/frame) y 25 fps en una RTX 3050 Ti de portatil con TensorRT (40,0-40,5 ms/frame), con un pico de memoria de aproximadamente 1,7 GB durante la inferencia. Ademas ofrece una ruta web completa en el navegador mediante ONNX Runtime Web y WebGPU, aunque en ese caso no es en tiempo real (unos 245 ms/frame en M4 Pro).
 
-Esta construido y evaluado especificamente para nepalí e ingles, lo que lo aleja de los modelos genericos centrados solo en ingles. Deriva de Ditto (Apache-2.0) y de LivePortrait / S2G-MDDiffusion (MIT), y usa MediaPipe para el recorte facial. No es un modelo de lenguaje: es un pipeline de sintesis de video condicionado por audio.
+El modelo esta construido y evaluado especificamente para nepalí e ingles, y deriva de Ditto (Apache-2.0) y de LivePortrait / S2G-MDDiffusion (MIT). No es un modelo de lenguaje: es un generador de video condicionado por audio, por lo que sus capacidades se centran en la sintesis facial y el lip-sync, no en texto, razonamiento o codigo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de animacion facial audio-driven derivado de Ditto (LipSync + motion) y LivePortrait / S2G-MDDiffusion; renderizador neuronal con exportaciones Core ML, ONNX/TensorRT y ONNX Runtime Web |
+| Arquitectura | Pipeline de redes neuronales para talking-head: modelos de setup facial, audio y movimiento, mas un renderizador (Core ML / ONNX-TensorRT / PyTorch); derivado de Ditto y LivePortrait / S2G-MDDiffusion |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa audio por segmentos; no es un modelo de contexto textual) |
-| Tipos de cuantizacion | no disponible (se distribuyen artefactos compilados por plataforma: Core ML, ONNX, TensorRT, PyTorch) |
-| Idiomas soportados | nepalí (ne), ingles (en) |
+| Longitud de contexto | no aplica (modelo audio-driven, no de texto) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos Core ML, ONNX y PyTorch; no se documentan niveles de cuantizacion) |
+| Idiomas soportados | nepalí (ne) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Core ML, ONNX (TensorRT se compila en el primer uso), PyTorch, ONNX para onnxruntime-web (WebGPU) |
+| Formato de pesos | Core ML, ONNX, PyTorch; pesos por plataforma (common/, coreml/, onnx/, realtime/, full/, web/) |
+| Tamano del repo | 0,6 GB |
+| Descarga por maquina | 169 MB (Apple silicon), 168 MB (NVIDIA) |
+| Memoria pico | ~1,7 GB durante `speak()` |
+| Pipeline | image-to-video |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un pipeline de sintesis de video, no un transformer de lenguaje. Combina un modulo de sincronizacion labial condicionado por audio con un modulo de movimiento facial y un renderizador neuronal, siguiendo el linaje de Ditto (antgroup/ditto-talkinghead) y de LivePortrait / S2G-MDDiffusion. El recorte y la preparacion del rostro se hacen con MediaPipe. La entrada es una imagen estatica mas una pista de audio; la salida es un video con los labios sincronizados y movimiento natural de cabeza y expresion.
+El sistema se organiza en varias etapas: un modulo de setup facial (crop del rostro, con MediaPipe, Apache-2.0), modelos de audio y de movimiento, y un renderizador final. Se ofrecen dos variantes de renderizado: una en tiempo real (Core ML para Apple silicon, ONNX con motores TensorRT construidos en el primer uso para NVIDIA, y un fallback en PyTorch) y una de calidad completa en PyTorch para uso offline o en CPU. La version web empaqueta todas las redes como ONNX para onnxruntime-web con WebGPU.
 
-El repositorio distribuye varias variantes del renderizador: `common/` (setup facial y modelos de audio y movimiento), `coreml/` (render en tiempo real para Apple silicon), `onnx/` (render en tiempo real para NVIDIA, con motores TensorRT construidos en el primer uso), `realtime/` (render en tiempo real en PyTorch como fallback), `full/` (render de calidad completa en PyTorch para offline/CPU) y `web/` (redes en ONNX para onnxruntime-web con WebGPU). No se detallan en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si hubo etapas de RLHF/DPO; al tratarse de un modelo de vision y audio, esos conceptos no aplican del mismo modo. La evaluacion declarada se hizo sobre casos en nepalí e ingles (15 casos, con SyncNet LSE-C).
+El modelo deriva de Ditto (antgroup/ditto-talkinghead, Apache-2.0) y de LivePortrait / S2G-MDDiffusion (MIT), segun el fichero NOTICE del repositorio de codigo. No se detalla en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO (no procede en un modelo de sintesis de video). La innovacion tecnica destacable es la optimizacion para tiempo real en hardware de consumo, con un render loop de 36,5 ms/frame en M4 Pro y de 40 ms/frame en una RTX 3050 Ti, y una comprobacion de precision integrada que, en macOS 14, descarta el Neural Engine y usa la GPU porque la salida del Neural Engine es incorrecta en esa version del sistema.
 
 ## Capacidades
 
-- Generacion de video talking-head a partir de una foto y un clip de audio (`Avatar("photo.jpg").speak("speech.wav", "out.mp4")`).
-- Sincronizacion labial audio-driven con calidad comparable a Ditto en la evaluacion del autor.
-- Movimiento facial y de cabeza generado por el modulo de motion.
-- Ejecucion en tiempo real en Apple silicon (Core ML) y NVIDIA (ONNX/TensorRT).
-- Ejecucion en navegador via WebGPU (Chrome/Edge recientes con WebGPU, WebCodecs y JSPI), sin subir datos a servidor.
-- Soporte de dos idiomas de evaluacion: nepalí e ingles.
-- API Python simple (`ampixa_talkinghead.Avatar`) y paquete instalable desde el repositorio Git.
-- No incluye tool calling, agentes, razonamiento multi-paso ni capacidades de texto: es un modelo de sintesis de video.
+- Generacion de video talking-head a partir de una unica foto y un clip de audio (lip-sync audio-driven).
+- Inferencia en tiempo real en Apple silicon (macOS 14 o posterior; M4 Pro, M3 Pro) mediante Core ML.
+- Inferencia en tiempo real en GPUs NVIDIA mediante TensorRT (motores compilados en el primer uso).
+- Ejecucion en navegador con WebGPU, WebCodecs y JSPI (Chrome o Edge recientes), procesando todo en la GPU del visitante sin subir datos.
+- Fallback en PyTorch para CPU y renderizado de calidad completa offline.
+- Soporte de dos idiomas: nepalí e ingles.
+- API Python sencilla: `Avatar("photo.jpg").speak("speech.wav", "out.mp4")`.
+- No dispone de tool calling, function calling, razonamiento multi-paso ni capacidades de texto, codigo o matematicas.
 
 ## Casos de uso
 
-- **Locucion de avatares para contenido educativo**: dado un retrato del ponente y una locucion grabada, generar el video final sin regrabar, util para cursos en nepalí e ingles con SyncNet LSE-C ~5.2.
-- **Doblaje y localizacion de video corto**: reemplazar el audio de un clip por una version en otro idioma y regenerar la sincronizacion labial sobre el mismo rostro, aprovechando el soporte nepalí/ingles.
-- **Prototipado de asistentes conversacionales con cara**: integrar el paquete en una app de escritorio o web que muestre un avatar que responde en tiempo real (27 fps en M4 Pro) a partir de TTS como sanoTTS.
-- **Animacion de retratos historicos o de dominio publico**: el propio autor demuestra pinturas de dominio publico animadas con voces sinteticas; util en museos, divulgacion y patrimonio.
-- **Generacion de video en el navegador con privacidad**: el demo en ampixa.com/talkinghead procesa todo en la GPU del visitante via WebGPU, sin subir la foto ni el audio, adecuado para aplicaciones sensibles a la privacidad (aunque no en tiempo real: ~245 ms/frame en M4 Pro).
-- **Pipelines offline por lotes**: usar la variante `full/` en PyTorch sobre CPU para renderizar muchos videos de calidad completa sin GPU dedicada.
-- **Integracion en herramientas de accesibilidad**: generar video con sincronizacion labial para personas con dificultades de habla a partir de audio sintetizado, siempre que se respeten las restricciones eticas del autor.
+- Creacion de contenido para redes sociales: a partir de un retrato y una locucion grabada se genera un video con lip-sync en tiempo real en un portatil con Apple silicon, lo que permite iterar rapidamente sin infraestructura de GPU dedicada.
+- Doblaje y localizacion de video: dado un rostro del presentador y una pista de audio en ingles o nepalí, se produce una version sincronizada, util para adaptar contenido entre esos dos idiomas.
+- Avatares conversacionales en tiempo real: combinado con un TTS como sanoTTS (usado en las demos), el modelo puede animar un avatar en una aplicacion interactiva, gracias a los 25-27 fps y al pico de ~1,7 GB de memoria.
+- Demostraciones en navegador sin subida de datos: el pipeline web (WebGPU) procesa todo en la GPU del visitante, adecuado para aplicaciones de privacidad donde la foto y el audio no deben salir del dispositivo.
+- Animacion de material artistico: las demos incluyen pinturas de dominio publico animadas con voces, lo que sirve para museos, editoriales o contenido educativo, aunque el modelo rinde peor con pinturas estilizadas y barbas densas.
+- Generacion offline por lotes: la variante de calidad completa en PyTorch permite renderizar clips en CPU o GPU sin requisitos de tiempo real para produccion de video pregrabado.
+- Prototipado rapido de producto: la instalacion via pip y el paquete ligero (168-169 MB) facilitan integrar la funcionalidad de talking-head en una aplicacion existente con pocas lineas de codigo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Render loop, Apple M4 Pro (Core ML) | 36,5 ms/frame (~27 fps) |
+| Render loop, Apple M4 Pro (Core ML) | 36,5 ms/frame (≈27 fps) |
 | Render loop, Apple M3 Pro (Core ML) | 39,9 ms/frame (25 fps) |
-| Descarga por maquina | 169 MB (Apple silicon), 168 MB (NVIDIA) |
-| Memoria pico durante `speak()` | ~1,7 GB |
-| Sincronizacion labial (SyncNet LSE-C) vs Ditto | 5,23 vs 5,31 (15 casos, nepalí + ingles) |
+| Render loop, RTX 3050 Ti portatil (TensorRT) | 40,0-40,5 ms/frame (25 fps; solo redes 25,7 ms) |
 | Navegador, M4 Pro (WebGPU) | ~245 ms/frame (un clip de 10 s tarda ~1 min) |
-| SyncNet LSE-C navegador vs paquete Python | 5,66 vs 5,44 y 4,54 vs 4,63 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque no aplican a este tipo de modelo; las metricas relevantes son de latencia, memoria y sincronizacion labial, recogidas arriba.
+| Lip sync (build de calidad completa) | SyncNet LSE-C 5,23 frente a 5,31 de Ditto (15 casos nepalí + ingles) |
+| Lip sync (renderizador en tiempo real) | 0,51 por debajo de Ditto en una prueba de 7 casos |
+| Lip sync en navegador | LSE-C 5,66 vs 5,44 y 4,54 vs 4,63 en las mismas entradas que el paquete Python |
 
 ## Requisitos de hardware
 
-- **VRAM / memoria**: pico de ~1,7 GB durante `speak()`; descarga de ~170 MB por plataforma.
-- **Apple silicon**: Core ML en M4 Pro (~27 fps) y M3 Pro (25 fps); usa el Neural Engine.
-- **NVIDIA**: ruta ONNX con motores TensorRT construidos en el primer uso; GPU recomendadas no especificadas en la informacion disponible (se menciona soporte NVIDIA generico).
-- **Consumer GPU**: si, en Apple silicon de gama M3/M4 y en GPUs NVIDIA compatibles con TensorRT; no se detallan modelos concretos.
-- **Navegador**: Chrome o Edge recientes con WebGPU, WebCodecs y JSPI; ~245 ms/frame en M4 Pro (no tiempo real).
-- **Despliegue**: paquete Python (`pip install "git+https://github.com/Ampixa/talkinghead.git"`), extra `[tensorrt]` para NVIDIA, ONNX Runtime Web para navegador; variante `full/` en PyTorch para CPU/offline.
-- **Latencia/throughput**: ver tabla de benchmarks; el render nativo esta en regimen de tiempo real (25-27 fps), el navegador no.
+- VRAM/memoria: pico de ~1,7 GB durante `speak()`; descarga de 168-169 MB por plataforma.
+- Apple silicon: macOS 14 o posterior; medido en M4 Pro (36,5 ms/frame) y M3 Pro (39,9 ms/frame) con Core ML. En macOS 14 el decodificador usa la GPU en lugar del Neural Engine por un problema de precision.
+- NVIDIA: medido en RTX 3050 Ti de portatil con TensorRT (40 ms/frame). Los motores TensorRT se construyen en el primer uso.
+- Cabe en GPU de consumo: si, tanto en Apple silicon como en una RTX 3050 Ti de portatil.
+- Opciones de despliegue: paquete Python (`pip install`), Core ML, ONNX Runtime con TensorRT, PyTorch (fallback y calidad completa) y onnxruntime-web con WebGPU en navegador.
+- Navegador: requiere Chrome o Edge recientes con WebGPU, WebCodecs y JSPI; no es tiempo real (~245 ms/frame en M4 Pro).
+- Throughput: 25-27 fps en las plataformas nativas medidas; ~4 fps en navegador con M4 Pro.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas evaluados | Tiempo real | Licencia | Disponibilidad |
+| Modelo | Enfoque | Tiempo real | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ampixa-talkinghead | Talking-head audio-driven, multiplataforma (Core ML/ONNX/TensorRT/WebGPU) | nepalí, ingles | Si, nativo (~27 fps M4 Pro) | Apache-2.0 | HF + GitHub + demo web |
+| ampixa-talkinghead | Talking-head audio-driven, Core ML / TensorRT / WebGPU | Si (25-27 fps nativo) | nepalí, ingles | Apache-2.0 | Hugging Face, pip, demo web |
 | Ditto (antgroup/ditto-talkinghead) | Talking-head audio-driven | no disponible en la informacion | no disponible | Apache-2.0 | GitHub |
-| LivePortrait / S2G-MDDiffusion | Animacion facial | no disponible en la informacion | no disponible | MIT | Repositorios propios |
+| LivePortrait | Animacion facial por retargeting | no disponible en la informacion | no disponible | MIT | Repositorio publico |
 
-La comparacion cuantitativa disponible es la de sincronizacion labial frente a Ditto (LSE-C 5,23 vs 5,31 en 15 casos). No hay datos publicados en la informacion para comparar parametros, contexto ni rendimiento con otras alternativas.
+La comparacion cuantitativa disponible se limita al lip-sync frente a Ditto: el build de calidad completa obtuvo SyncNet LSE-C 5,23 frente a 5,31 de Ditto en 15 casos, y el renderizador en tiempo real quedo 0,51 por debajo de Ditto en una prueba de 7 casos. No se dispone de datos de benchmarks frente a LivePortrait ni a otros sistemas de talking-head en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Funciona mejor con foto frontal y boca cerrada; los dientes visibles impiden que la boca se cierre correctamente al hablar.
-- Rendimiento debil en pinturas estilizadas con barbas densas o pinceladas marcadas, en rostros muy pequenos dentro de planos de cuerpo entero y en perfiles.
-- Solo evaluado en nepalí e ingles; el comportamiento en otros idiomas no esta documentado.
+- Funciona mejor con una foto frontal y la boca cerrada; los dientes visibles impiden que la boca se cierre correctamente al hablar.
+- Rendimiento debil con pinturas estilizadas de barbas densas o pinceladas marcadas, con rostros muy pequenos en planos de cuerpo entero y con perfiles.
+- El lip-sync no iguala a Ditto: el renderizador en tiempo real queda 0,51 por debajo en la prueba de 7 casos, por lo que hay una concesion de calidad frente al build completo.
+- En navegador no es tiempo real (~245 ms/frame en M4 Pro) y exige navegadores muy recientes con WebGPU, WebCodecs y JSPI.
+- En macOS 14 el Neural Engine produce salidas incorrectas y se descarta en favor de la GPU.
+- Solo se ha construido y evaluado para nepalí e ingles; no hay evidencia de soporte para otros idiomas.
 - Riesgo de uso indebido: el autor prohibe explicitamente su uso para suplantar a personas reales o hacerles decir cosas que no dijeron.
-- En navegador no es tiempo real (~245 ms/frame en M4 Pro); requiere Chrome/Edge recientes con WebGPU, WebCodecs y JSPI.
-- Licencia Apache-2.0 permite uso comercial, pero el codigo derivado de LivePortrait / S2G-MDDiffusion (MIT) y el uso de MediaPipe (Apache-2.0) imponen obligaciones de atribucion recogidas en `NOTICE`.
-- Sin datos publicados sobre sesgos demograficos, robustez ante iluminacion adversa o calidad en audio ruidoso.
-- Modelo sin benchmark estandar de lenguaje; no debe compararse con LLMs en tareas de texto.
+- Licencia Apache-2.0 permite uso comercial, pero se deben respetar los avisos de Ditto (Apache-2.0), LivePortrait / S2G-MDDiffusion (MIT) y MediaPipe (Apache-2.0) recogidos en el NOTICE.
+- No se documentan sesgos especificos ni tasas de alucinacion (no aplica en el sentido de generacion de texto), pero al ser un modelo generativo de video puede producir artefactos faciales en entradas fuera de distribucion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ampixa/talkinghead
-- Codigo: https://github.com/Ampixa/talkinghead
+- Modelo en Hugging Face: https://huggingface.co/ampixa/talkinghead
+- Codigo en GitHub: https://github.com/Ampixa/talkinghead
 - Demo en navegador: https://ampixa.com/talkinghead
-- Video demo: https://huggingface.co/ampixa/talkinghead/resolve/main/demo/hero.mp4
-- Modelo TTS usado en demos: https://huggingface.co/ampixa/sanoTTS
-- Dataset de audio de evaluacion (FLEURS): https://huggingface.co/datasets/google/fleurs
+- Demo de video: https://huggingface.co/ampixa/talkinghead/resolve/main/demo/hero.mp4
+- TTS usado en las demos: https://huggingface.co/ampixa/sanoTTS
+- Dataset de audio de las demos (FLEURS): https://huggingface.co/datasets/google/fleurs
 - Ditto (modelo base): https://github.com/antgroup/ditto-talkinghead

@@ -2,50 +2,54 @@
 
 ## Resumen
 
-ERNIE-5.5-Flash-Base-abliterated-GGUF es una versión cuantizada en formato GGUF del modelo base ERNIE-5.5-Flash-Base-BF16 de Baidu, publicada por el usuario orcarouter. Se trata de una variante "abliterated" (también llamada "uncensored"), es decir, con las direcciones de rechazo eliminadas del espacio de activaciones para reducir la probabilidad de respuestas negativas a peticiones que el modelo original rechazaría. El modelo subyacente es un transformer de tipo Mixture-of-Experts (MoE) con 286.245.712.210 parámetros totales, orientado a generación de texto en inglés y chino.
+ERNIE-5.5-Flash-Base-abliterated-GGUF es una cuantizacion GGUF del modelo base Baidu ERNIE-5.5-Flash-Base-BF16, publicada por el usuario orcarouter. Se trata de una variante "abliterated": se han aplicado tecnicas de ablacion de direcciones de rechazo en el espacio de activaciones para reducir el comportamiento de negativa del modelo, orientada a usos de investigacion y generacion de texto sin restricciones de contenido. El modelo subyacente es un transformer de tipo mezcla de expertos (MoE) con 286.245.712.210 parametros totales, disenado por Baidu como modelo base (no instruido) para ingles y chino.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo base de gran escala con arquitectura MoE, una modificación de alineación (abliteration) que altera el comportamiento de seguridad, y una distribución en GGUF pensada para inferencia local con llama.cpp. El repositorio ocupa 425,8 GB, lo que refleja cuantizaciones de precisión mixta sobre un modelo de casi 286.000 millones de parámetros.
+La relevancia de esta ficha radica en que combina tres factores poco habituales: un modelo MoE de escala muy grande (del orden de 286 mil millones de parametros), una ventana de contexto no documentada en la informacion disponible y una publicacion en formato GGUF lista para llama.cpp, lo que permite ejecucion local con tecnicas de offloading. Al ser un modelo base, no incorpora alineamiento por RLHF ni formato de chat nativo, por lo que su uso requiere prompting de completado o fine-tuning posterior.
 
-Conviene señalar desde el principio que el acceso está restringido (gated) en Hugging Face: es necesario aceptar las condiciones del modelo base en la plataforma antes de poder descargar los pesos. La licencia declarada es `ernie-5.5-flash-base-model-license-v1.0`, una licencia propia de Baidu que no es de código abierto estándar y cuyos términos deben revisarse antes de cualquier uso comercial.
+El acceso al repositorio esta restringido (gated): es necesario aceptar las condiciones en Hugging Face. La licencia es la ernie-5.5-flash-base-model-license-v1.0, de tipo "other", lo que obliga a revisar los terminos antes de cualquier uso comercial. El repo ocupa 425,8 GB y acumula 456 descargas y 23 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) |
-| Parametros totales | 286.245.712.210 |
+| Arquitectura | Transformer de mezcla de expertos (MoE), segun tags del repo; detalles de capas y atencion no disponibles |
+| Parametros totales | 286.245.712.210 (dato de safetensors) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con precisión mixta (mixed-precision); niveles concretos no disponibles |
+| Tipos de cuantizacion | GGUF con mezcla de precision (tag "mixed-precision"); niveles concretos no disponibles |
 | Idiomas soportados | en, zh |
-| Licencia | ernie-5.5-flash-base-model-license-v1.0 |
-| Formato de pesos | GGUF (repo); BF16 en el modelo base (safetensors) |
+| Licencia | ernie-5.5-flash-base-model-license-v1.0 (tipo "other") |
+| Formato de pesos | GGUF (llama.cpp); el modelo base original en BF16 safetensors |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Tamano del repositorio | 425,8 GB |
+| Modelo base | baidu/ERNIE-5.5-Flash-Base-BF16 |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es ERNIE-5.5-Flash-Base-BF16, desarrollado por Baidu, y pertenece a la familia ERNIE 5.5. Según los metadatos del repositorio, se trata de un transformer con arquitectura Mixture-of-Experts y 286.245.712.210 parámetros totales. No se dispone en la información proporcionada de datos sobre el número de parámetros activos por token, el número de expertos, la longitud de contexto nativa ni la composición del dataset de entrenamiento.
+La informacion disponible confirma que el modelo base es un transformer de mezcla de expertos (MoE) de Baidu, con 286.245.712.210 parametros totales. No se dispone del numero de parametros activos por token, del numero de expertos, de la dimension oculta ni del numero de capas. El tag "base-model" indica que se trata de un modelo preentrenado sin instruccion, sin RLHF ni DPO documentados en la informacion proporcionada. Tampoco se detalla el volumen de tokens de entrenamiento ni la composicion del dataset, mas alla de los idiomas declarados (ingles y chino).
 
-La variante publicada por orcarouter aplica una técnica de "abliteration" sobre el modelo base: se identifican las direcciones en el espacio de activaciones asociadas a la negativa a responder y se proyectan fuera de los pesos, de modo que el modelo pierde parte de su alineación de seguridad. Posteriormente se ha cuantizado a GGUF con precisión mixta para permitir su ejecución con llama.cpp. No se detallan en la información disponible la metodología exacta de abliteration, el número de tokens de entrenamiento del modelo base, ni si este recibió RLHF o DPO. El modelo base es un "Base", no un modelo instruct, lo que implica que no está ajustado para seguir instrucciones de forma conversacional.
+La innovacion principal de esta publicacion concreta es la ablacion ("abliterated"), una tecnica de edicion de pesos que identifica direcciones en el espacio de activaciones asociadas a respuestas de rechazo y las proyecta fuera, reduciendo la tasa de negativas del modelo sin reentrenamiento completo. La version publicada por orcarouter aplica cuantizacion GGUF con mezcla de precision, lo que implica que distintas capas o tensores usan niveles de cuantizacion diferentes para equilibrar tamano y fidelidad. No se documentan en la informacion disponible innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés y chino.
-- Modelo base (no instruct): completa texto y puede usarse como punto de partida para fine-tuning, pero no está optimizado para seguir instrucciones ni para diálogo multi-turno sin ajuste adicional.
-- Arquitectura MoE de gran escala, adecuada para tareas de modelado de lenguaje general.
-- Comportamiento "abliterated": se reduce la probabilidad de rechazos ante peticiones que el modelo original rechazaría.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponibles; los tags solo indican text-generation.
-- Modo "thinking" explícito: no disponible en la información proporcionada.
+- Generacion de texto por completado: al ser un modelo base, funciona mejor con prompts de continuacion que con instrucciones conversacionales.
+- Razonamiento y conocimiento general: herencia del preentrenamiento de ERNIE-5.5-Flash-Base, con cobertura fuerte de ingles y chino.
+- Capacidad multilingue limitada a ingles y chino segun los tags del repositorio; no se declaran otros idiomas.
+- Ejecucion local mediante llama.cpp, con soporte de offloading a CPU/RAM para modelos de gran tamano.
+- Comportamiento "uncensored": la ablacion reduce las negativas, lo que facilita completados sobre temas que un modelo alineado rechazaria.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito en la informacion disponible.
+- No se documenta soporte nativo de plantilla de chat; requiere definir el formato de prompt manualmente.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: comparar el comportamiento del modelo base frente a la variante abliterated permite estudiar cómo la proyección de direcciones de rechazo afecta a las respuestas en dominios sensibles, con fines académicos y de auditoría.
-- Fine-tuning domain-specific: al ser un modelo base, sirve como inicialización para ajuste supervisado en dominios concretos (legal, médico, técnico) en inglés o chino, aprovechando su capacidad de modelado previo.
-- Generación de texto a gran escala en chino e inglés: tareas de completado, resumen o paráfrasis en pipelines por lotes donde no se requiere un modelo instruct.
-- Experimentación con cuantización GGUF: el repo permite evaluar el impacto de la precisión mixta en un MoE de ~286B parámetros, comparando calidad y velocidad frente al BF16 original.
-- Despliegue local con llama.cpp: para equipos con hardware suficiente, permite ejecutar un modelo de esta familia fuera de la nube, con las ventajas de privacidad que ello conlleva.
-- Estudio de robustez de salvaguardas: analizar qué tipo de contenido genera un modelo sin alineación de rechazo para diseñar mejores filtros y clasificadores de seguridad en producción.
+- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como la ablacion afecta a la tasa de rechazo y a la calidad de las respuestas, comparandolo con el modelo base original en BF16.
+- Generacion de datos sinteticos para fine-tuning: al ser un modelo base sin alineamiento, puede producir continuaciones diversas utiles para aumentar datasets de entrenamiento en ingles y chino.
+- Experimentacion local con modelos MoE de gran escala: el formato GGUF y llama.cpp permiten probar tecnicas de offloading y medir el rendimiento en hardware de consumo o estaciones de trabajo.
+- Completado de texto tecnico y literario: el modo de completado encaja en tareas de autocompletado de documentos largos donde no se requiere formato conversacional.
+- Analisis de sesgos y contenido: util para auditar que tipo de contenido emerge de un modelo base sin filtros, en el marco de estudios de seguridad.
+- Fine-tuning especifico de dominio: partir de un modelo base abliterated como inicializacion para tareas donde el modelo original rechaza sistematicamente el dominio (por ejemplo, narrativa de ficcion con violencia).
+- Evaluacion comparativa de cuantizaciones: el repo sirve para medir la perdida de calidad de la mezcla de precision frente al BF16 original en tareas de perplejidad y generacion.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +57,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 286.245.712.210 parámetros, incluso a 4 bits por peso se requieren aproximadamente 143 GB solo para los pesos, más overhead de contexto y caché KV. A 8 bits, unos 286 GB. El repo de 425,8 GB sugiere cuantizaciones de precisión mixta con componentes en mayor precisión.
-- GPU recomendadas: no cabe en ninguna GPU consumer individual. Se requiere un nodo multi-GPU (varias A100 80GB, H100 80GB o H200) o un servidor con suficiente memoria unificada.
-- GPU consumer: no es viable en RTX 4090 (24 GB), RTX 3090 (24 GB) ni en configuraciones de 2×24 GB. Solo sería posible con offloading masivo a RAM del sistema, con latencia muy alta.
-- Opciones de despliegue: llama.cpp (formato nativo del repo), y potencialmente otros runners compatibles con GGUF. vLLM y TGI no se mencionan en la información disponible para este repo concreto.
-- Latencia y throughput: no disponibles. Con un MoE de este tamaño, el throughput dependerá críticamente del número de parámetros activos, dato no proporcionado.
+- VRAM/RAM estimada: con 286,2 mil millones de parametros, incluso a 4 bits se necesitan aproximadamente 143 GB solo para los pesos; a 8 bits, unos 286 GB. El repo de 425,8 GB sugiere una mezcla de precisiones que en la practica exige un servidor con gran cantidad de RAM o VRAM.
+- No cabe en ninguna GPU de consumo individual (RTX 4090 con 24 GB, RTX 3090 con 24 GB) sin offloading masivo a RAM del sistema.
+- GPU recomendadas para inferencia completa: multiples A100 80 GB, H100 80 GB o H200; se requiere un pool de al menos 2-4 GPU de 80 GB segun la cuantizacion efectiva.
+- Despliegue: llama.cpp es el runtime soportado por el formato GGUF; vLLM y TGI no aceptan GGUF de forma nativa sin conversion. Ollama podria servir el modelo si se publica en su registro, pero no consta.
+- Latencia y throughput: no disponibles. Con offloading a RAM, la velocidad estara limitada por el ancho de banda de memoria del sistema y sera del orden de pocos tokens por segundo.
+- Almacenamiento: se necesitan al menos 426 GB libres para descargar el repositorio completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros totales | Contexto | Licencia | Formato | Acceso |
 |---|---|---|---|---|---|
-| ERNIE-5.5-Flash-Base-abliterated-GGUF (este) | 286.245.712.210 | no disponible | ernie-5.5-flash-base-model-license-v1.0 | GGUF | MoE, base, abliterated, gated |
-| baidu/ERNIE-5.5-Flash-Base-BF16 | 286.245.712.210 | no disponible | ernie-5.5-flash-base-model-license-v1.0 | safetensors (BF16) | Modelo base original, sin abliteration |
-| Alternativas de otros fabricantes | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la información proporcionada |
+| orcarouter/ERNIE-5.5-Flash-Base-abliterated-GGUF | 286,2 B (MoE) | no disponible | ernie-5.5-flash-base-model-license-v1.0 | GGUF | Gated |
+| baidu/ERNIE-5.5-Flash-Base-BF16 (modelo base) | 286,2 B (MoE) | no disponible | ernie-5.5-flash-base-model-license-v1.0 | safetensors BF16 | No disponible en la informacion |
+| orcarouter/Qwen3.8-27B-Uncensored | 27 B (aproximado por nombre) | 262K (segun ficha de Ollama) | no disponible | no disponible | Servido via OrcaRouter |
 
-No se dispone de información suficiente para comparar con modelos de otros fabricantes de tamaño o categoría similar sin inventar datos.
+La comparativa con alternativas de la misma categoria (MoE de gran escala abliterated) no esta disponible en la informacion proporcionada. El modelo Qwen3.8-27B-Uncensored de orcarouter se incluye como referencia de otro producto del mismo publicador, pero difiere en escala y en contexto documentado.
 
 ## Limitaciones y advertencias
 
-- Modelo base, no instruct: no está ajustado para seguir instrucciones ni para conversación; su uso directo en producción conversacional requerirá fine-tuning.
-- Abliteration: la eliminación de direcciones de rechazo reduce las salvaguardas del modelo original. Puede generar contenido dañino, ofensivo o inexacto en dominios sensibles, y no debe desplegarse sin filtros adicionales.
-- Sesgos: no se han documentado en la información proporcionada, pero al derivar de un modelo entrenado principalmente en inglés y chino, es esperable un sesgo hacia esas culturas y lenguas.
-- Alucinación: riesgo inherente a los modelos de lenguaje; no hay datos específicos de evaluación en la información disponible.
-- Idiomas: solo inglés y chino declarados; el rendimiento en castellano no está garantizado ni documentado.
-- Licencia: la licencia `ernie-5.5-flash-base-model-license-v1.0` es propia de Baidu y puede imponer restricciones al uso comercial, a la redistribución o al uso de los outputs. Debe revisarse el texto completo antes de cualquier despliegue.
-- Acceso restringido: el repo es gated; es necesario aceptar las condiciones en Hugging Face y disponer de cuenta autorizada.
-- Repositorio de terceros: publicado por orcarouter, no por Baidu; la calidad de la cuantización y de la abliteration no está avalada por el fabricante original.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de la degradación introducida por la cuantización ni por la abliteration.
+- Modelo base: no esta instruido ni alineado; las respuestas pueden ser incoherentes en formato conversacional y requieren prompting cuidadoso.
+- La ablacion reduce los rechazos, lo que aumenta el riesgo de generar contenido danino, sesgado o ilegal; no debe desplegarse en produccion sin filtros externos.
+- Riesgo de alucinacion elevado, especialmente en tareas de hechos y en idiomas distintos del ingles y el chino.
+- Idiomas limitados a en y zh segun los tags; el rendimiento en castellano no esta garantizado ni documentado.
+- Licencia "other" (ernie-5.5-flash-base-model-license-v1.0): es imprescindible revisar los terminos de Baidu antes de cualquier uso comercial; la licencia del modelo base puede imponer restricciones adicionales a la redistribucion.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la automatizacion de descargas y el uso en pipelines.
+- Requisitos de hardware extremos: 425,8 GB de almacenamiento y un minimo de ~143 GB de memoria para pesos a 4 bits; no apto para equipos de consumo.
+- No se documentan parametros activos, contexto ni niveles de cuantizacion concretos, lo que dificulta el dimensionamiento preciso de infraestructura.
+- La mezcla de precision puede introducir degradaciones no uniformes; se recomienda validar con perplejidad frente al BF16 original.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/orcarouter/ERNIE-5.5-Flash-Base-abliterated-GGUF
 - Modelo base: https://huggingface.co/baidu/ERNIE-5.5-Flash-Base-BF16
-- llama.cpp (runner compatible con GGUF): https://github.com/ggerganov/llama.cpp
+- OrcaRouter (sitio principal): https://www.orcarouter.ai/
+- OrcaRouter (documentacion): https://docs.orcarouter.ai/introduction
+- OrcaRouter (obtencion de API key): https://docs.orcarouter.ai/getting-started/get-api-key
+- OrcaRouter Qwen3.8-27B-Uncensored en Ollama: https://ollama.com/orcarouter/Qwen3.8-27B-Uncensored

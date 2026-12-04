@@ -2,87 +2,96 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-Function-Calling-xLAM-GGUF es la distribucion en formato GGUF del ajuste fino `ermiaazarkhalili/Qwen3.5-0.8B-Function-Calling-xLAM`, un modelo derivado de la familia Qwen3.5 de Alibaba con 752.393.024 parametros (aproximadamente 0,8 mil millones). El ajuste se ha realizado mediante supervisión fina (SFT) sobre el dataset `Salesforce/xlam-function-calling-60k`, orientado especificamente a la generacion de llamadas a funciones y herramientas en formato estructurado. El autor del empaquetado y del ajuste es Ermia Azarkhalili.
+Qwen3.5-0.8B-Function-Calling-xLAM-GGUF es una familia de cuantizaciones GGUF de un ajuste fino por LoRA sobre el modelo base Qwen/Qwen3.5-0.8B, un transformer denso de 752 millones de parametros. El autor del ajuste y de las cuantizaciones es ermiaazarkhalili, y el objetivo concreto es especializar el modelo en function calling (generacion de llamadas a herramientas y argumentos estructurados) mediante supervised fine-tuning sobre el dataset Salesforce/xlam-function-calling-60k.
 
-La relevancia de esta publicacion radica en su tamano reducido y su empaquetado en GGUF, lo que permite ejecutar un modelo especializado en *function calling* en hardware de consumo mediante llama.cpp u Ollama. Las cuantizaciones publicadas (Q4_K_M, Q5_K_M y Q8_0) ocupan entre 529 MB y 812 MB, lo que lo hace adecuado para entornos con recursos limitados, prototipado rapido y despliegues en el borde.
+El modelo resuelve un problema acotado: disponer de un generador de tool calls extremadamente ligero que pueda ejecutarse en CPU o en GPUs de gama baja, sin necesidad de infraestructura de servidor. Al estar distribuido en formato GGUF con cuantizaciones desde q2_k (431 MB) hasta q8_0 (812 MB), es desplegable con llama.cpp u Ollama en practicamente cualquier maquina.
 
-El modelo no incluye datos publicados sobre longitud de contexto nativa, composicion exacta del entrenamiento mas alla del dataset citado, ni resultados de benchmarks. La informacion disponible se limita a la model card del autor y a los metadatos del repositorio de Hugging Face.
+Es relevante por su tamano reducido y su licencia Apache 2.0, que permite uso comercial sin restricciones adicionales. No obstante, el autor no ha publicado evaluaciones de benchmark: las unicas metricas reportadas son observaciones de perdida de entrenamiento, por lo que su rendimiento real en tareas de function calling no esta cuantificado publicamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3.5; detalles no disponibles) |
+| Arquitectura | Transformer denso (modelo base Qwen3.5-0.8B); ajuste fino LoRA fusionado en los pesos |
 | Parametros totales | 752.393.024 |
-| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
-| Longitud de contexto | no disponible (el ejemplo de uso de llama-cpp-python emplea `n_ctx=4096`, no confirmado como maximo) |
-| Tipos de cuantizacion | GGUF Q4_K_M, Q5_K_M, Q8_0 |
-| Idiomas soportados | en (ingles) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | q2_k, q3_k_m, q4_k_m, q5_k_m, q6_k, q8_0 (GGUF) |
+| Idiomas soportados | en (segun metadatos del repositorio) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (origen en safetensors fp16 fusionado; el repo fuente almacena bitsandbytes nf4 4-bit) |
+| Formato de pesos | GGUF (cuantizado); pesos completos en el repo ermiaazarkhalili/Qwen3.5-0.8B-Function-Calling-xLAM |
+| Tamano del repositorio | 5.4 GB |
+| Metodo de entrenamiento | LoRA SFT con PEFT + TRL sobre Salesforce/xlam-function-calling-60k |
+| Hardware de entrenamiento | Particion SLURM con GPU NVIDIA H100 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Qwen3.5 con 752 millones de parametros. El ajuste fino se realizo mediante *supervised fine-tuning* sobre el dataset `Salesforce/xlam-function-calling-60k`, que contiene pares de peticiones de usuario y esquemas de herramientas con las correspondientes llamadas a funciones. No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion detallada del dataset, ni sobre el uso de RLHF o DPO en el pipeline.
+El modelo parte de Qwen3.5-0.8B, un transformer denso de 752 millones de parametros. Sobre el se aplico un ajuste fino supervisado (SFT) con adaptadores LoRA usando las librerias PEFT y TRL de Hugging Face. El dataset de entrenamiento es Salesforce/xlam-function-calling-60k, un corpus de 60.000 ejemplos orientado a la generacion de llamadas a funciones con argumentos estructurados. Los adaptadores LoRA se fusionaron en los pesos base, de modo que el checkpoint resultante es un modelo unico sin posibilidad de separar el ajuste del modelo original.
 
-Un detalle tecnico relevante es que el checkpoint fuente almacena pesos en cuantizacion bitsandbytes 4-bit (nf4), formato que llama.cpp no puede convertir directamente. Por ello, las GGUFs publicadas se generaron a partir del checkpoint fusionado en precision completa (fp16) producido durante el entrenamiento, de modo que reflejan los pesos fp16 del modelo y no una recuantizacion del 4-bit. La conversion se realizo con `convert_hf_to_gguf.py` y `llama-quantize` de llama.cpp.
+El entrenamiento se ejecuto de forma no interactiva con papermill sobre una particion SLURM con GPU H100, a partir del notebook `notebooks/xlam_function_calling_qwen3.5-0.8b.ipynb`. La model card indica que los detalles de configuracion (hiperparametros, rango de LoRA, epochs) se encuentran en la card del repositorio de pesos completos, no en la del repositorio GGUF. No se documenta el numero total de tokens de entrenamiento ni si hubo fases posteriores de RLHF o DPO. Las cuantizaciones se generaron a partir del checkpoint fusionado en el repositorio de pesos completos.
 
 ## Capacidades
 
-- Generacion de llamadas a funciones estructuradas a partir de una peticion de usuario y un conjunto de esquemas de herramientas.
-- Generacion de texto general en ingles como modelo base subyacente.
-- Soporte de *tool calling* / *function calling* como capacidad principal, segun el dataset de entrenamiento (xLAM).
-- Compatibilidad con el formato de chat Jinja de llama.cpp (`--jinja`), necesario para plantillas de herramientas.
-- Capacidades multilingues: limitadas al ingles segun los metadatos (`language: en`).
-- No se documentan capacidades de vision, audio, modo *thinking* explicito ni razonamiento multi-paso mas alla del propio *function calling*.
+- Generacion de texto autoregresiva basica, heredada del modelo base Qwen3.5-0.8B.
+- Function calling y generacion de llamadas a herramientas con argumentos estructurados, especialidad principal del ajuste fino.
+- Salida en formato de invocacion de funciones compatible con el esquema del dataset xLAM.
+- Inferencia local en CPU o GPU de gama baja gracias a las cuantizaciones GGUF.
+- Despliegue mediante llama.cpp (llama-cli, llama-server) y Ollama.
+- Compatibilidad declarada con endpoints (tag `endpoints_compatible` en los metadatos).
+- Capacidades multilingues: no disponibles; el repositorio declara unicamente ingles.
+- Modo thinking, vision, audio o agentes multi-paso: no documentados en la informacion disponible.
 
 ## Casos de uso
 
-- Prototipado de agentes con herramientas en local: el modelo puede recibir un esquema de funciones y emitir la llamada correspondiente, lo que permite construir agentes basicos sin depender de APIs externas, gracias a su tamano reducido y su empaquetado GGUF.
-- Despliegue en el borde y dispositivos con poca memoria: con 529 MB en Q4_K_M, cabe en entornos con menos de 1 GB de RAM disponible para pesos, lo que habilita *function calling* en portatiles, mini-PC o dispositivos embebidos.
-- Enrutamiento de intenciones y seleccion de herramientas: util como primera capa en pipelines que deciden que API o herramienta invocar antes de pasar a un modelo mayor.
-- Experimentacion academica con *function calling*: el modelo sirve como referencia pequena para comparar estrategias de prompting, esquemas de herramientas y tasas de exito en llamadas estructuradas.
-- Integracion en aplicaciones de escritorio o CLI mediante Ollama o llama-cpp-python, con latencia baja por el reducido numero de parametros.
-- Generacion de borradores de llamadas en asistentes de desarrollo: el modelo puede proponer la estructura de una llamada a una API a partir de su esquema, que luego se valida y ejecuta en un pipeline controlado.
-- Evaluacion de robustez ante APIs fuera de distribucion: util para medir como degrada un modelo pequeno cuando los esquemas difieren de las 60 familias vistas en entrenamiento.
+- Enrutamiento de herramientas en asistentes locales: el modelo puede recibir la definicion de un conjunto de funciones y devolver la llamada con argumentos, con un consumo de memoria inferior a 1 GB en q4_k_m, lo que permite ejecutarlo en el mismo portatil que el resto del stack.
+- Prototipado rapido de pipelines de function calling: al ser un GGUF de 535 MB (q4_k_m), se puede iterar sobre prompts y esquemas de herramientas en segundos sin coste de API ni aprovisionamiento de GPU.
+- Clasificacion y extraccion estructurada: usar el modelo como generador de JSON conforme a un esquema de funciones definido, util para convertir texto libre en llamadas a APIs internas en entornos con requisitos de privacidad.
+- Despliegue en dispositivos de borde: con cuantizaciones q2_k (431 MB) o q3_k_m (472 MB) cabe en dispositivos con poca RAM, lo que permite integrar function calling en aplicaciones embebidas o moviles sin conexion.
+- Componente de un sistema multi-agente ligero: el modelo actua como capa de seleccion de herramienta dentro de un orquestador mayor, donde un modelo mas grande planifica y este ejecuta la traduccion a llamadas concretas.
+- Evaluacion comparativa de tecnicas de ajuste: sirve como referencia reproducible para estudiar como un SFT con LoRA sobre un dataset de 60.000 ejemplos afecta al comportamiento de function calling en un modelo de menos de 1.000 millones de parametros.
+- Filtrado y validacion en CI/CD: integrado en un pipeline que valide que las definiciones de herramientas de una aplicacion son invocables por un modelo pequeno antes de desplegar cambios en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se ha ejecutado ninguna evaluacion de benchmark sobre este checkpoint y que las unicas metricas reportadas son observaciones de perdida de entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia (solo pesos): aproximadamente 0,53 GB en Q4_K_M, 0,58 GB en Q5_K_M y 0,81 GB en Q8_0. Hay que anadir el espacio para la cache KV segun el contexto configurado.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede alojar el modelo en Q4_K_M; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 son sobradamente suficientes.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en CPU.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (`ollama run hf.co/...`), llama-cpp-python. No se documenta soporte para vLLM o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles. Por el tamano, se espera una latencia muy baja en GPU consumer, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,5 GB con q2_k (431 MB), 0,6 GB con q4_k_m (535 MB) y 0,9 GB con q8_0 (812 MB), incluyendo overhead del runtime.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria libre; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 y H100, aunque estas ultimas estan sobredimensionadas para este tamano.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU consumer modernas e incluso en iGPU con memoria unificada.
+- Ejecucion en CPU: viable; el modelo puede correr en CPU sin GPU, con latencia dependiente del numero de nucleos.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama (mediante Modelfile), y cualquier runtime compatible con GGUF. vLLM y TGI no se mencionan en la informacion disponible para este formato.
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8B-Function-Calling-xLAM-GGUF (este) | 752 M | no disponible | apache-2.0 | GGUF | Ajuste especifico en xLAM para *function calling* |
-| Qwen3.5-0.8B (base) | ~0,8 B | no disponible | no disponible en esta ficha | safetensors | Modelo base sin ajuste de *function calling* |
-| Salesforce xLAM (familia) | variable | no disponible | no disponible | safetensors | Familia de modelos de *function calling*; el dataset usado aqui proviene de ella |
+| Qwen3.5-0.8B-Function-Calling-xLAM-GGUF | 752 M | no disponible | GGUF | apache-2.0 | Function calling especializado |
+| Qwen/Qwen3.5-0.8B (base) | 752 M | no disponible | safetensors | apache-2.0 | Proposito general, sin ajuste |
+| Salesforce/xLAM modelos pequenos | no disponible | no disponible | safetensors | no disponible | Function calling (familia xLAM) |
+| Otros GGUF de menos de 1.000 M para tool calling | no disponible | no disponible | GGUF | variable | Function calling |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+La comparacion cuantitativa con alternativas no es posible con la informacion disponible: no hay benchmarks publicados para este checkpoint ni datos de rendimiento de los modelos comparables en el repositorio. La diferencia principal frente al modelo base es el ajuste fino sobre xLAM, que deberia mejorar la adherencia al esquema de llamadas a funciones, pero sin medicion publica que lo confirme.
 
 ## Limitaciones y advertencias
 
-- Las cuantizaciones GGUF introducen perdida de calidad respecto a los pesos fuente; el autor recomienda Q8_0 cuando la fidelidad es critica.
-- El modelo hereda todas las limitaciones del checkpoint fuente `ermiaazarkhalili/Qwen3.5-0.8B-Function-Calling-xLAM`.
-- El comportamiento de *function calling* esta condicionado por las 60 familias de esquemas del dataset de entrenamiento; el rendimiento en APIs fuera de distribucion puede degradarse.
-- El modelo solo declara soporte de ingles; el uso en castellano u otros idiomas no esta garantizado.
-- Riesgo de alucinacion en llamadas a funciones: el autor indica explicitamente que deben verificarse todas las llamadas emitidas antes de ejecutarlas en sistemas posteriores.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad.
-- Uso previsto declarado: investigacion y experimentacion no comercial con *function calling* estructurado, a pesar de la licencia apache-2.0 del empaquetado.
-- No se especifica la longitud de contexto nativa; configurar contextos largos sin validacion puede degradar la calidad.
+- Ausencia total de benchmarks: no hay evidencia cuantitativa de mejora sobre el modelo base en tareas de function calling.
+- Sesgos heredados: el modelo arrastra los sesgos, el corte de conocimiento y los modos de fallo del Qwen3.5-0.8B original, sin mitigaciones adicionales documentadas.
+- Sobreajuste al dominio: el ajuste se hizo sobre un unico dataset de instrucciones (xLAM); el comportamiento fuera de esa distribucion no esta probado.
+- Idiomas: el repositorio declara solo ingles, por lo que el uso en castellano u otros idiomas no esta validado.
+- Contexto: la longitud de contexto no se especifica en la informacion disponible; conviene verificar la del modelo base antes de usarlo con prompts largos.
+- Fusion de LoRA irreversible: los adaptadores se fusionaron en los pesos, por lo que no se puede separar el ajuste del modelo base.
+- Riesgo de alucinacion en argumentos: como cualquier modelo pequeno, puede generar nombres de funciones o valores de argumentos inexistentes; se recomienda validacion estricta contra el esquema antes de ejecutar la llamada.
+- Licencia: Apache 2.0 permite uso comercial, pero al derivar del modelo base conviene revisar los terminos de Qwen/Qwen3.5-0.8B por si anaden condiciones adicionales.
+- Produccion: sin evaluacion publica, no se recomienda su uso en produccion sin una bateria de pruebas propia sobre el dominio objetivo.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ermiaazarkhalili/Qwen3.5-0.8B-Function-Calling-xLAM-GGUF
-- Checkpoint fuente del ajuste: https://huggingface.co/ermiaazarkhalili/Qwen3.5-0.8B-Function-Calling-xLAM
-- Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen
-- Dataset xLAM: https://huggingface.co/datasets/Salesforce/xlam-function-calling-60k
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio Hugging Face (GGUF): https://huggingface.co/ermiaazarkhalili/Qwen3.5-0.8B-Function-Calling-xLAM-GGUF
+- Repositorio de pesos completos: https://huggingface.co/ermiaazarkhalili/Qwen3.5-0.8B-Function-Calling-xLAM
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Dataset de entrenamiento: https://huggingface.co/datasets/Salesforce/xlam-function-calling-60k
+- PEFT: https://github.com/huggingface/peft
+- TRL: https://github.com/huggingface/trl

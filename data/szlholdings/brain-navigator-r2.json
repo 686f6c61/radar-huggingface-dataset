@@ -49,6 +49,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "retrieval hit (named-N)",
+      "dataset": "SZL retrieval hit (named-N) (n=5)",
+      "metric": "retrieval hit (named-N) pass rate (5/5)",
+      "value": 1
+    },
+    {
+      "task": "abstain (named-N)",
+      "dataset": "SZL abstain (named-N) (n=6)",
+      "metric": "abstain (named-N) pass rate (6/6)",
+      "value": 1
+    },
+    {
+      "task": "canonical held-out gate",
+      "dataset": "SZL canonical held-out gate (n=5)",
+      "metric": "canonical held-out gate pass rate (2/5)",
+      "value": 0.4
+    }
+  ],
   "sources": []
 }

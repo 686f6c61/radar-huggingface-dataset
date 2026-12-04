@@ -2,90 +2,94 @@
 
 ## Resumen
 
-VexelFlux model packages es un repositorio de Hugging Face publicado por el usuario Elykdez que no contiene un modelo de lenguaje propiamente dicho, sino un conjunto de tres paquetes de modelos en formato ONNX que la aplicacion VexelFlux descarga de forma automatica cuando el usuario anade un modelo a su catalogo. El repositorio actua, por tanto, como espejo de distribucion de pesos para una aplicacion de escritorio o cliente, con verificacion de integridad mediante hashes SHA-256 fijados en el catalogo de la propia aplicacion.
+VexelFlux es un repositorio agregador publicado por el usuario Elykdez en Hugging Face que no contiene un modelo único, sino un conjunto de paquetes de modelos heterogéneos empaquetados para su descarga por parte de la aplicación VexelFlux. El repositorio incluye componentes tan dispares como un modelo de lenguaje instruido (Gemma 4 E4B), un modelo de visión-lenguaje (Gemma 4 E4B vision), un upscaler de imagen (Real-ESRGAN x4plus), un estimador de geometría (MoGe-2 ViT-B), utilidades de visión por computador de MediaPipe (detección de personas, pose y segmentación selfie), un pipeline de segmentación (Grounding DINO-B y SAM 2.1 Small) y un componente propietario llamado VisionNext bajo licencia VOSR 2.0.
 
-Los tres paquetes identificados en la model card son VisionNext (3,34 GB, 12 ficheros), SharpNext (0,61 GB, 15 ficheros) y MoGe-2 (0,42 GB, 3 ficheros). Por los nombres y por la referencia explicita a "MoGe-2 (ViT-B, normal)", todo apunta a componentes de vision por computador: VisionNext como modulo de vision general, SharpNext como modulo de mejora de nitidez o superresolucion, y MoGe-2 como estimador de geometria monoculo basado en un Vision Transformer de tamano base. No se dispone de informacion que confirme estas funciones mas alla de lo que sugiere la nomenclatura.
+El dato de parámetros totales disponible (7.463.013.674, aproximadamente 7,5 mil millones) corresponde al conjunto agregado de pesos en formato safetensors del repositorio, no a un único transformer monolítico. El tamaño del repositorio es de 10,4 GB y la librería declarada es ONNX, aunque el autor también etiqueta el contenido como GGUF. La licencia es mixta: cada subcarpeta incluye su propio archivo LICENSE.txt con las condiciones específicas del paquete correspondiente.
 
-La relevancia de este repositorio es limitada para el publico general de desarrolladores de IA: no es un modelo conversacional, no publica ficha tecnica de arquitectura, no declara idiomas soportados ni ofrece resultados de benchmarks. Su interes practico reside en que ejemplifica un patron de distribucion de pesos ONNX empaquetados con licencias heterogeneas y verificacion criptografica, util para quien quiera integrar los mismos componentes en sus propios pipelines de vision.
+La relevancia de este repositorio es fundamentalmente práctica: actúa como espejo de distribución con verificación de integridad por SHA-256 de los archivos que la aplicación VexelFlux consume. No se trata de un modelo entrenado por el autor, sino de un catálogo de dependencias de inferencia. Cualquier evaluación de capacidades debe hacerse sobre los modelos originales subyacentes (Gemma 4 E4B, Real-ESRGAN, MoGe-2, Grounding DINO, SAM 2.1, MediaPipe), no sobre el repositorio en su conjunto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (los paquetes se distribuyen como artefactos ONNX; MoGe-2 se describe como ViT-B) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no se describe como MoE) |
-| Longitud de contexto | No aplica (modelos de vision, no de texto) |
-| Tipos de cuantizacion | No disponible (formato ONNX; se desconoce si los grafos incluyen pesos cuantizados) |
-| Idiomas soportados | No disponible |
-| Licencia | Mixta: VisionNext bajo VOSR 2.0, SharpNext bajo LPNSR V3, MoGe-2 bajo licencia propia del paquete; el campo `license` del repo es `other` con `license_name: mixed` |
-| Formato de pesos | ONNX |
-| Tamano total del repositorio | 4,4 GB |
-| Numero de paquetes | 3 (visionnext, sharpnext, moge2) |
-| Verificacion de integridad | SHA-256 por fichero, fijado en el catalogo de VexelFlux |
-| Libreria declarada | onnx |
-| Descargas / likes | 0 descargas, 1 like |
+| Arquitectura | Agregado heterogeneo: transformer (Gemma 4 E4B), GAN (Real-ESRGAN), ViT (MoGe-2), detectores y segmentadores (Grounding DINO-B, SAM 2.1 Small, MediaPipe), componente propietario VisionNext |
+| Parametros totales | 7.463.013.674 (suma de pesos safetensors del repo, no de un unico modelo) |
+| Parametros activos | no disponible (no es un MoE unico) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (se mencionan formatos ONNX y GGUF, sin detallar variantes) |
+| Idiomas soportados | no disponible |
+| Licencia | mixta (other / mixed); cada paquete con su LICENSE.txt (VOSR 2.0 para VisionNext, licencias propias de Gemma 4 E4B, Real-ESRGAN, MoGe-2, MediaPipe, Grounding DINO y SAM 2.1) |
+| Formato de pesos | ONNX, GGUF y safetensors (segun paquete) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna de VisionNext ni de SharpNext; la model card se limita a listar los paquetes, sus revisiones, tamanos y numero de ficheros, sin describir capas, dimensiones ocultas, numero de parametros ni estrategia de atencion. Del paquete MoGe-2 se indica unicamente que se trata de una variante ViT-B en modo "normal", lo que sugiere un Vision Transformer de tamano base con una salida de mapas de geometria o normales, pero no se detalla el numero de capas, la resolucion de entrada ni el dominio de entrenamiento.
+El repositorio no documenta un proceso de entrenamiento propio. Se limita a empaquetar artefactos de inferencia de terceros con sus revisiones fijadas por commit: VisionNext (3,34 GB, 12 archivos), Real-ESRGAN (0,03 GB, 5 archivos), MoGe-2 (0,42 GB, 3 archivos), Gemma 4 E4B (4,59 GB, 3 archivos), Gemma 4 E4B vision (0,23 GB, 3 archivos), MediaPipe (0,02 GB, 5 archivos) y Object Mask (1,12 GB, 6 archivos). Cada paquete incluye su LICENSE.txt con avisos de terceros.
 
-Tampoco hay informacion sobre volumen de datos de entrenamiento, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones como decodificacion especulativa o atencion lineal. Al tratarse de artefactos ONNX empaquetados para consumo por una aplicacion, es probable que los pesos originales hayan sido exportados desde otros frameworks, pero el repositorio no documenta ese proceso de conversion ni las herramientas empleadas. Cualquier afirmacion adicional sobre el entrenamiento seria especulativa y no se incluye.
+La innovación técnica del repositorio es de empaquetado y distribución: VexelFlux verifica cada archivo contra el SHA-256 fijado en su catálogo antes de usarlo, lo que aporta integridad reproducible en la cadena de suministro de modelos. No hay información sobre datasets, número de tokens de entrenamiento, RLHF/DPO ni técnicas de decodificación específicas en la model card proporcionada.
 
 ## Capacidades
 
-- Distribucion de pesos ONNX listos para inferencia en runtime ONNX, sin necesidad de cuenta ni clave de API.
-- Verificacion de integridad por SHA-256 antes del uso, lo que permite detectar corrupcion o manipulacion de los ficheros descargados.
-- VisionNext: paquete de vision de 3,34 GB y 12 ficheros; la model card no detalla tareas concretas.
-- SharpNext: paquete de 0,61 GB y 15 ficheros; por nomenclatura, cabe esperar funcionalidad de nitidez o restauracion de imagen, aunque no se confirma.
-- MoGe-2: paquete de 0,42 GB y 3 ficheros, descrito como ViT-B en modo "normal"; orientado probablemente a estimacion de geometria monoculo.
+- Generación de texto y razonamiento conversacional a través del paquete Gemma 4 E4B (instruction-tuned), según la descripción del propio paquete.
+- Procesamiento de visión-lenguaje mediante el paquete Gemma 4 E4B vision (instruction-tuned).
+- Superresolución de imagen x4 con Real-ESRGAN x4plus.
+- Estimación de geometría y normales de superficie con MoGe-2 ViT-B (variante normal).
+- Detección de personas, estimación de pose y segmentación selfie con MediaPipe.
+- Segmentación guiada por texto con Grounding DINO-B y SAM 2.1 Small en el paquete Object Mask.
+- Componente propietario VisionNext (VOSR 2.0), cuyas capacidades concretas no se detallan en la información disponible.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no son modelos de texto).
-- Capacidades especiales (thinking mode, vision, audio): vision probable en los tres paquetes; audio y thinking mode no disponibles.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (thinking mode, audio): no disponible.
 
 ## Casos de uso
 
-- Canal de distribucion para aplicaciones de escritorio: VexelFlux puede apuntar su descargador a este repositorio y verificar cada fichero contra el SHA-256 de su catalogo antes de cargarlo en el runtime ONNX, lo que reduce el riesgo de servir pesos corruptos a los usuarios finales.
-- Espejo interno de artefactos ONNX: un equipo puede replicar la estructura de carpetas (`visionnext/`, `sharpnext/`, `moge2/`) en su propio almacenamiento para tener una copia controlada de los pesos y de los ficheros `LICENSE.txt` asociados.
-- Integracion de vision en pipelines de preprocesado: si VisionNext cubre tareas de analisis de imagen, podria encadenarse antes de un modelo de lenguaje multimodal para extraer caracteristicas o descripciones.
-- Mejora de imagenes en flujos de fotografia o escaneo: SharpNext, por su nombre y tamano contenido (0,61 GB), encaja en un paso de restauracion o realce ejecutado en CPU o GPU de gama media.
-- Reconstruccion geometrica en herramientas 3D: MoGe-2, como ViT-B de 0,42 GB, es el candidato natural para estimar normales o profundidad en aplicaciones de modelado, realidad aumentada o captura de escenas.
-- Auditoria de licencias de terceros: los ficheros `LICENSE.txt` por paquete permiten a un equipo legal revisar las obligaciones de VOSR 2.0, LPNSR V3 y la licencia de MoGe-2 antes de redistribuir los pesos en un producto.
-- Evaluacion de modelos ONNX en entornos sin GPU dedicada: al estar en formato ONNX, los paquetes pueden ejecutarse con ONNX Runtime en CPU, lo que facilita pruebas de integracion en portatiles y contenedores ligeros.
+- Pipeline de superresolución por lotes: usar Real-ESRGAN x4plus para escalar imágenes 4x en flujos de restauración fotográfica o preparación de assets, aprovechando que el paquete es pequeño (0,03 GB) y desplegable en CPU/GPU consumer.
+- Segmentación guiada por texto en edición de imagen: emplear Object Mask (Grounding DINO-B + SAM 2.1 Small) para aislar objetos descritos en lenguaje natural y alimentar herramientas de retoque o composición.
+- Análisis de pose y detección de personas en vídeo: usar MediaPipe (person detection, pose, selfie segmentation) para aplicaciones de fitness, telepresencia o efectos en tiempo real, dado su reducido tamaño (0,02 GB) y baja latencia esperada.
+- Reconstrucción geométrica para visión 3D: emplear MoGe-2 ViT-B para estimar normales y geometría a partir de una sola imagen en tareas de modelado, robótica o RA.
+- Asistente multimodal conversacional: desplegar Gemma 4 E4B junto con Gemma 4 E4B vision para diálogo con soporte de imágenes en aplicaciones de atención al usuario o documentación técnica.
+- Distribución reproducible de modelos en aplicaciones de escritorio: usar el mecanismo de verificación SHA-256 de VexelFlux como referencia para integrar los paquetes en un instalador con integridad comprobada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia de orden de magnitud, el paquete mayor (VisionNext) ocupa 3,34 GB en disco, por lo que su carga completa en memoria requeriria al menos ese espacio mas el overhead del runtime ONNX; SharpNext (0,61 GB) y MoGe-2 (0,42 GB) son mucho mas ligeros.
-- GPU recomendadas: no disponibles. Por tamano, MoGe-2 y SharpNext podrian ejecutarse en GPUs consumer de gama media (por ejemplo, RTX 3060 o superiores) si el grafo lo permite; VisionNext requeriria probablemente 8 GB de VRAM o mas, sin confirmacion.
-- Compatibilidad con GPU consumer: probable para SharpNext y MoGe-2; incierta para VisionNext.
-- Opciones de despliegue: ONNX Runtime (CPU y GPU), y cualquier runtime compatible con ONNX como parte de la propia aplicacion VexelFlux. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de vision en ONNX.
+- VRAM estimada: no disponible de forma agregada; el repositorio completo ocupa 10,4 GB en disco y los pesos suman aproximadamente 7,5 mil millones de parámetros, por lo que la inferencia conjunta requeriría más de 15 GB en FP16 en el escenario teórico de cargar todo a la vez.
+- Componentes individuales: Gemma 4 E4B (4,59 GB) y su variante vision (0,23 GB) pueden caber en GPU consumer con 8-16 GB de VRAM según cuantización; Real-ESRGAN, MoGe-2 y MediaPipe son ligeros y aptos para GPU de gama media o incluso CPU.
+- GPU recomendadas: no disponible en la model card. Por tamaño de componente, una RTX 4090 o A100 no son necesarias para los paquetes ligeros; para Gemma 4 E4B se requeriría al menos una GPU con 8 GB o más.
+- Opciones de despliegue: ONNX Runtime (librería declarada), llama.cpp/Ollama para los artefactos GGUF, y los runtimes propios de cada componente (MediaPipe, segmentadores). vLLM y TGI no están documentados para este repo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no identifica modelos comparables de la misma categoria, y los paquetes no publican parametros, contexto ni metricas que permitan una comparacion rigurosa con alternativas como otros estimadores de geometria ViT-B o modulos de superresolucion ONNX del ecosistema.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VexelFlux (este repo) | Agregado de paquetes | ~7,5 B en total | no disponible | Mixta | Hugging Face (419 descargas) |
+| Gemma original (Google) | LLM | 2B / 7B / 9B | hasta 8K en variantes publicas | Gemma Terms | Hugging Face oficial |
+| Real-ESRGAN (xinntao) | Superresolucion | ~17 M (x4plus) | n/a | BSD-3 | GitHub / Hugging Face |
+| SAM 2.1 (Meta) | Segmentacion | variantes Small a Large | n/a | Apache 2.0 (variantes) | Meta AI / Hugging Face |
+
+La comparación directa no es homogénea porque VexelFlux no es un modelo entrenado, sino un contenedor de modelos de terceros. La referencia válida es cada componente original, cuyas licencias y condiciones pueden diferir de las del paquete agregado.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de ficha tecnica: no se declaran parametros, arquitectura detallada, datos de entrenamiento ni metricas, lo que impide evaluar calidad o idoneidad antes de integrar los paquetes.
-- Licencia mixta y potencialmente restrictiva: VOSR 2.0, LPNSR V3 y la licencia de MoGe-2 son licencias personalizadas; es obligatorio revisar cada `LICENSE.txt` antes de cualquier uso comercial o redistribucion.
-- Riesgo de sesgos y alucinacion: no evaluable con la informacion disponible; en modelos de vision, los sesgos de dataset pueden manifestarse como fallos sistematicos en ciertos tipos de imagen.
-- Idiomas: no aplica a modelos de vision, pero se desconoce si algun componente procesa texto y en que idiomas.
-- Dependencia de la aplicacion VexelFlux: el repositorio esta pensado como backend de descargas de esa aplicacion; su uso fuera de ella requiere verificar manualmente los hashes y respetar la estructura de carpetas.
-- Cero descargas y un unico like: no hay evidencia de uso en produccion ni de validacion por parte de la comunidad.
-- Fechas de creacion y actualizacion en 2026: conviene confirmar que el repositorio sigue activo y que las revisiones listadas coinciden con las esperadas por el catalogo de la aplicacion.
-- Sin garantias de soporte: al ser un repositorio de empaquetado y no un proyecto de modelo, no cabe esperar documentacion adicional, issues atendidos ni actualizaciones tecnicas.
+- El repositorio no es un modelo entrenado por el autor; no debe citarse como modelo original en trabajos académicos ni evaluaciones de capacidad.
+- Licencia mixta: cada paquete tiene su propio LICENSE.txt y algunas licencias (Gemma Terms, VOSR 2.0 de VisionNext) imponen restricciones de uso comercial o de redistribución que deben revisarse antes de producción.
+- El componente VisionNext está bajo VOSR 2.0, licencia propietaria cuyos términos no se detallan en la información disponible.
+- No hay información sobre idiomas soportados, sesgos, tasas de alucinación ni evaluación de seguridad.
+- El pipeline no está declarado y la librería (onnx) no cubre todos los paquetes (hay GGUF y safetensors), lo que puede complicar la integración automatizada.
+- El repositorio tiene 419 descargas y 1 like, con actividad reciente (creado y actualizado en noviembre de 2026); la madurez y el mantenimiento a largo plazo no están garantizados.
+- La verificación SHA-256 es una garantía de integridad, no de calidad ni de seguridad del contenido de los modelos subyacentes.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Elykdez/vexelflux-models
-- Fichero de licencia del repositorio: https://huggingface.co/Elykdez/vexelflux-models/blob/main/LICENSE.md
-- Paquete VisionNext: https://huggingface.co/Elykdez/vexelflux-models/tree/main/visionnext
-- Paquete SharpNext: https://huggingface.co/Elykdez/vexelflux-models/tree/main/sharpnext
-- Paquete MoGe-2: https://huggingface.co/Elykdez/vexelflux-models/tree/main/moge2
-- Pagina del autor: https://huggingface.co/Elykdez
+- Real-ESRGAN (proyecto original): https://github.com/xinntao/Real-ESRGAN
+- MoGe-2 (proyecto original): https://github.com/microsoft/MoGe
+- MediaPipe (Google): https://github.com/google-ai-edge/mediapipe
+- Grounding DINO: https://github.com/IDEA-Research/GroundingDINO
+- SAM 2 (Meta): https://github.com/facebookresearch/sam2
+- Gemma (Google): https://huggingface.co/google
+- No se han encontrado en la información proporcionada enlaces a papers, blogs o demos específicos de VexelFlux o VisionNext.

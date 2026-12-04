@@ -2,79 +2,100 @@
 
 ## Resumen
 
-El modelo K2-Horizon-7B-GGUF es una colección de cuantizaciones GGUF del modelo de lenguaje IFM/K2-Horizon-7B, desarrollado por el autor 0xzknw a partir del checkpoint BF16 publicado por IFM (MBZUAI-IFM). Este repositorio ofrece versiones cuantizadas (Q8_0, Q6_K y Q4_K_M) con una matriz de importancia (imatrix) para facilitar la ejecución en hardware con recursos limitados, manteniendo una calidad cercana al modelo original en BF16. El modelo base es un transformer de 7 mil millones de parámetros (aunque el recuento real de parámetros es 8.999.178.240), con una ventana de contexto de 524.288 tokens, diseñado para tareas de generación de texto y conversación. Su relevancia radica en que permite desplegar un modelo de gran contexto en entornos de producción con requisitos de memoria reducidos, aunque su soporte en llama.cpp aún no está integrado en la versión estable y requiere un fork específico.
+K2-Horizon-7B-GGUF es la colección de cuantizaciones GGUF del modelo base IFM/K2-Horizon-7B, publicada por el usuario 0xzknw (autor de la aplicación MLXL3). El modelo original lo desarrolla IFM (MBZUAI Institute of Foundation Models) bajo licencia Apache-2.0. Esta ficha describe la variante cuantizada, orientada a inferencia local con llama.cpp, no el checkpoint original en BF16.
+
+El modelo cuenta con 8.999.178.240 parámetros reales (aproximadamente 9B, comercializado como 7B) y una longitud de contexto declarada de 524.288 tokens, aunque el contexto práctico depende de la memoria disponible y de la configuración de la caché KV. Está especializado en generación de texto conversacional y dispone de un modo de razonamiento (reasoning effort) configurable mediante la plantilla de chat incrustada, que por defecto se ajusta a esfuerzo alto.
+
+La relevancia de esta publicación radica en que ofrece cuantizaciones verificables y reproducibles (checksums SHA-256, artefacto de imatrix, comandos exactos) generadas directamente desde el GGUF BF16 del editor, no desde el checkpoint FP8. Además, incluye una validación de calidad de cuantización frente a BF16 con métricas de perplejidad y divergencia KL, lo que permite evaluar la pérdida de fidelidad de cada nivel de compresión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se especifica detalle adicional en la informacion disponible) |
-| Parametros totales | 8.999.178.240 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 524.288 tokens |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M (con imatrix) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | no disponible (modelo base IFM/K2-Horizon-7B; soporte específico en fork de llama.cpp K2Horizon) |
+| Parametros totales | 8.999.178.240 (~9B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 524.288 tokens (declarada); práctica limitada por memoria y KV-cache |
+| Tipos de cuantizacion | Q8_0 (8,92 GiB), Q6_K (6,89 GiB), Q4_K_M (5,21 GiB); imatrix de 5,10 MiB como artefacto de reproducibilidad |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (generado desde BF16 GGUF; el repo ocupa 22,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura exacta del modelo base IFM/K2-Horizon-7B no se detalla en la informacion proporcionada. Se trata de un modelo de lenguaje de tipo transformer, entrenado presumiblemente con tecnicas estandar de preentrenamiento y ajuste fino, aunque no se especifican datos sobre el corpus de entrenamiento, el numero de tokens procesados ni si se aplicaron metodos como RLHF o DPO. El repositorio GGUF se genera a partir del checkpoint BF16 del publicador, y la cuantizacion se realiza con una matriz de importancia (imatrix) recopilada sobre 100.000 tokens de WikiText-2. La model card indica que el chat template integrado ajusta por defecto un esfuerzo de razonamiento alto, lo que sugiere que el modelo esta optimizado para tareas de razonamiento complejo, pero no se ofrece informacion adicional sobre innovaciones tecnicas en la arquitectura o el entrenamiento.
+La información disponible en esta ficha no detalla la arquitectura interna del modelo base IFM/K2-Horizon-7B ni su proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO). Lo que sí se documenta es que requiere un fork específico de llama.cpp (rama `model/K2Horizon` del repositorio MBZUAI-IFM/llama.cpp), lo que indica que incorpora modificaciones de arquitectura no presentes aún en las builds upstream de llama.cpp en el momento de la publicación. La plantilla de chat incrustada expone un parámetro de esfuerzo de razonamiento con valor por defecto alto.
+
+El trabajo técnico documentado en esta publicación se centra en la cuantización: Q6_K y Q4_K_M se generaron con una importance matrix de 252 tensores recolectada sobre 200 fragmentos de 512 tokens (~100k tokens) del split de entrenamiento de WikiText-2. La imatrix se recolectó con el modelo Q8_0 porque el grafo BF16 (16,76 GiB) excedía el límite de working set de Metal en el equipo local; se midió que Q8_0 es un proxy cercano a BF16 con un KLD medio de 0,000467. Los tensores de salida y de embedding de tokens usan el fallback de cuantización mixta estándar de llama.cpp porque la recolección de imatrix no procesa `output.weight` por defecto.
 
 ## Capacidades
 
-- Generacion de texto fluida y coherente en ingles.
-- Soporte de conversacion multi-turno gracias a su ventana de contexto de 524.288 tokens.
-- Razonamiento de alto esfuerzo por defecto en el chat template, orientado a tareas analiticas.
-- Compatibilidad con el ecosistema llama.cpp (mediante un fork especifico) para inferencia local.
-- Cuantizaciones de distinta precision (Q8_0, Q6_K, Q4_K_M) que permiten ajustar el equilibrio entre calidad y consumo de recursos.
-- No se mencionan capacidades explicitas de tool calling, vision, audio o funciones de agente en la informacion disponible.
+- Generación de texto conversacional multi-turno, con plantilla de chat incrustada.
+- Modo de razonamiento configurable (reasoning effort), con valor por defecto alto según la recomendación del editor.
+- Contexto largo declarado de hasta 524.288 tokens, útil para documentos extensos si la memoria lo permite.
+- Compatible con endpoints (tag `endpoints_compatible`).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según el campo `language: en`.
+- Visión, audio u otras modalidades: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales de largo alcance: el modelo puede mantener dialogos extensos con memoria de hasta 524.288 tokens, adecuado para chatbots que necesitan recordar informacion de sesiones prolongadas.
-- Analisis de documentos extensos: su gran contexto permite procesar libros, informes o codigo fuente completo en una sola pasada, extrayendo respuestas y resumenes sin truncar informacion.
-- Generacion de codigo en entornos locales: con la cuantizacion Q4_K_M (5,21 GiB) puede ejecutarse en GPUs de consumo medio, permitiendo asistencia de programacion sin conexion a internet.
-- Razonamiento y resolucion de problemas: el alto esfuerzo de razonamiento del chat template lo hace util para tareas de logica, matematicas y planificacion.
-- Prototipado rapido de aplicaciones NLP: al ser un modelo de 7B con formato GGUF, se integra facilmente en pipelines de llama.cpp u Ollama para pruebas de concepto.
-- Procesamiento de datos con contexto historico: en sectores como atencion al cliente o soporte tecnico, puede analizar historiales completos de tickets para generar respuestas contextualizadas.
+- Inferencia local en estaciones de trabajo con Apple Silicon o GPU de consumo: las cuantizaciones Q4_K_M (5,21 GiB) y Q6_K (6,89 GiB) permiten ejecutar el modelo en equipos con 8-12 GB de memoria gráfica o unificada mediante llama.cpp.
+- Procesamiento de documentos largos: con contexto declarado de 524.288 tokens, se pueden analizar contratos, informes o bases de código extensas en una sola pasada, ajustando `-c` y la configuración de KV-cache a la memoria disponible.
+- Asistentes conversacionales autoalojados: la plantilla de chat y el modo de razonamiento permiten desplegar un asistente con esfuerzo de razonamiento alto para consultas complejas y reducirlo para respuestas rápidas.
+- Evaluación de calidad de cuantización: los artefactos de imatrix y las métricas PPL/KLD publicadas permiten reproducir el pipeline y comparar el impacto de cada quant antes de elegir uno para producción.
+- Prototipado en pipelines de CI: los checksums SHA-256 y las revisiones exactas (commit del fork, revisión del repo fuente) facilitan la verificación de integridad y la reproducibilidad de despliegues.
+- Investigación sobre cuantización con imatrix: el repositorio sirve como caso de estudio de recolección de importance matrix con corpus WikiText-2 y de comparación de PPL y divergencia KL frente a BF16.
+- Sustitución de modelos de 7-9B en flujos existentes de llama.cpp: al ser GGUF compatible con `llama-cli`, se integra en scripts y herramientas ya basadas en llama.cpp, siempre que se use la build con soporte K2 Horizon.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card incluye una prueba de regresion local sobre WikiText-2, comparando las cuantizaciones contra el modelo BF16 en terminos de perplejidad (PPL), divergencia KL media, cambio de probabilidad RMS y coincidencia del token mas probable:
+No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se documenta una prueba de regresión local de calidad de cuantización sobre WikiText-2 (dos fragmentos de 256 tokens, logits frente a BF16, commit `35999d101cf2233fc54f09c3c8d599da7303ce02`):
 
-| Cuantizacion | PPL (WikiText-2) | Mean KLD vs BF16 | RMS Δp | Mismo top token |
-|---|---|---|---|---|
-| BF16 | 11.508836 ± 2.043381 | — | — | — |
-| Q8_0 | 11.508721 ± 2.041464 | 0.000467 ± 0.000052 | 0.476% | 98.031% |
-| Q6_K | 11.500250 ± 2.039763 | 0.004487 ± 0.000333 | 1.767% | 93.701% |
-| Q4_K_M | 11.884325 ± 2.101731 | 0.025116 ± 0.002599 | 3.922% | 88.189% |
+| Quant | PPL | KLD medio vs BF16 | RMS Δp | Mismo token top |
+|---|---:|---:|---:|---:|
+| BF16 | 11,508836 ± 2,043381 | — | — | — |
+| Q8_0 | 11,508721 ± 2,041464 | 0,000467 ± 0,000052 | 0,476% | 98,031% |
+| Q6_K | 11,500250 ± 2,039763 | 0,004487 ± 0,000333 | 1,767% | 93,701% |
+| Q4_K_M | 11,884325 ± 2,101731 | 0,025116 ± 0,002599 | 3,922% | 88,189% |
 
-Estos datos son una prueba de regresion local, no una evaluacion de capacidades generales. Se recomienda realizar evaluaciones especificas por tarea antes de usar el modelo en produccion.
+El propio autor advierte que se trata de una prueba de regresión local deliberadamente pequeña, no de un benchmark general de capacidades, y recomienda evaluación específica por tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: para Q4_K_M (5,21 GiB) se necesitan al menos 6-8 GB de VRAM, dependiendo del contexto usado; Q6_K (6,89 GiB) requiere unos 8-10 GB; Q8_0 (8,92 GiB) necesita 10-12 GB.
-- GPU recomendadas: tarjetas de consumo como RTX 3060 (12 GB), RTX 4070, RTX 4090, o profesionales como A10, A100 (para contextos muy largos).
-- El contexto maximo de 524.288 tokens puede requerir mucha memoria adicional para la cache KV; en la practica, contextos de 32K-128K son mas viables en hardware de consumo.
-- Opciones de despliegue: llama.cpp (usando el fork del publicador), Ollama (si se anade soporte), y cualquier herramienta compatible con GGUF.
-- Latencia y throughput: no se proporcionan datos concretos; dependen del hardware y de la cuantizacion elegida.
+- VRAM estimada para inferencia: ~5,2 GB para Q4_K_M, ~6,9 GB para Q6_K y ~8,9 GB para Q8_0, más el espacio de la caché KV según el contexto configurado.
+- GPU recomendadas: no se especifican en la información; el autor valida en Metal (Apple Silicon) y menciona GPU de Windows en el contexto de su aplicación MLXL3. Para contexto largo conviene GPU con 24 GB o más (RTX 4090, A100, H100).
+- GPU de consumo: Q4_K_M y Q6_K caben en tarjetas de 8-12 GB; Q8_0 requiere al menos 10-12 GB libres. El contexto de 524.288 tokens no es viable en GPU de consumo.
+- Opciones de despliegue: llama.cpp con soporte K2 Horizon (fork `model/K2Horizon` de MBZUAI-IFM/llama.cpp, commit `35999d101cf2233fc54f09c3c8d599da7303ce02`). No se garantiza compatibilidad con builds upstream de llama.cpp, Ollama, vLLM o TGI en el momento de la publicación.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Ejemplo de ejecución del autor: `llama-cli -m K2-Horizon-7B-Q4_K_M.gguf -ngl 99 -c 32768 --temp 1.0 --top-p 0.95 -n 32768`.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para comparar directamente con otros modelos de la misma categoria (por ejemplo, Llama 3 8B, Mistral 7B, etc.) en terminos de rendimiento o arquitectura. La model card no incluye referencias a benchmarks estandar ni comparaciones con alternativas. Por tanto, esta seccion se considera no disponible.
+No se dispone de datos de rendimiento del modelo base que permitan una comparativa rigurosa con alternativas de la misma categoría. A modo de referencia estructural:
+
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---:|---:|---|---|---|
+| K2-Horizon-7B-GGUF (esta ficha) | ~9B | 524.288 | Apache-2.0 | GGUF | Requiere fork de llama.cpp |
+| IFM/K2-Horizon-7B (base) | ~9B | 524.288 | Apache-2.0 | BF16/FP8 | Checkpoint original |
+| Alternativas de ~7-9B | no disponible | no disponible | no disponible | no disponible | Sin datos comparables en la información |
 
 ## Limitaciones y advertencias
 
-- El soporte para K2-Horizon en llama.cpp no esta incluido en la version estable; es necesario utilizar el fork especifico del publicador o esperar a una futura integracion. Esto puede complicar el despliegue en entornos estandar.
-- El modelo esta entrenado principalmente en ingles; su rendimiento en otros idiomas no esta verificado.
-- No se han documentado sesgos especificos, pero al ser un modelo de lenguaje general, puede presentar sesgos presentes en sus datos de entrenamiento.
-- Riesgo de alucinacion en tareas de generacion de hechos; se recomienda validar la salida en aplicaciones criticas.
-- La memoria necesaria para el contexto maximo de 524.288 tokens es muy elevada; en la practica, es posible que no se pueda utilizar el contexto completo en hardware de consumo.
-- La licencia Apache-2.0 permite uso comercial, pero se debe verificar la atribucion y condiciones del modelo base original.
+- Idiomas: solo se declara inglés (`language: en`); el rendimiento en castellano no está verificado.
+- Compatibilidad: el soporte K2 Horizon no está en builds upstream de llama.cpp publicadas en el momento de la publicación; es necesario usar el fork del editor o una build futura que lo incluya.
+- Contexto: los 524.288 tokens son un límite declarado; el contexto real depende de la memoria y de la configuración de KV-cache, y en hardware de consumo será muy inferior.
+- Calidad de cuantización: Q4_K_M presenta un KLD medio de 0,025116 y solo un 88,189% de coincidencia en el token top frente a BF16; para tareas sensibles conviene Q6_K o Q8_0.
+- La validación publicada es una prueba de regresión pequeña sobre WikiText-2, no una evaluación de capacidades; no garantiza el comportamiento en tareas específicas.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; deben evaluarse sobre el modelo base IFM/K2-Horizon-7B.
+- Licencia: Apache-2.0 permite uso comercial, pero conviene revisar la model card del modelo base para condiciones y atribución.
+- Los tensores `output.weight` y de embedding usan cuantización mixta por defecto, lo que puede introducir diferencias adicionales frente a BF16.
+- El repositorio ocupa 22,6 GB; la descarga completa incluye todas las cuantizaciones, no solo la elegida.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/0xzknw/K2-Horizon-7B-GGUF
-- Modelo base (IFM/K2-Horizon-7B): https://huggingface.co/IFM/K2-Horizon-7B
-- Fork de llama.cpp con soporte K2-Horizon: https://github.com/MBZUAI-IFM/llama.cpp/tree/model/K2Horizon
+- Repositorio Hugging Face de esta cuantización: https://huggingface.co/0xzknw/K2-Horizon-7B-GGUF
+- Modelo base: https://huggingface.co/IFM/K2-Horizon-7B
+- GGUF BF16 del editor: https://huggingface.co/IFM/K2-Horizon-7B-GGUF
+- Fork de llama.cpp con soporte K2 Horizon: https://github.com/MBZUAI-IFM/llama.cpp/tree/model/K2Horizon
+- Aplicación MLXL3 del autor: https://github.com/0xZKnw/mlxl3

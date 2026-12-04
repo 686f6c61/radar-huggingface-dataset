@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Spark-X2.6-4B-FP8-GGUF es una conversión no oficial, realizada por el usuario maternion, del checkpoint FP8 XHToken/Spark-X2.6-4B-FP8 al formato GGUF para su uso con llama.cpp. La particularidad del paquete es que no dequantiza los pesos: mantiene las proyecciones en `F8_E4M3` con sus escalas originales por canal de salida (`F32`, una por fila), de modo que el resultado es una copia fiel del modelo FP8 publicado, no una cuantización de 8 bits del modelo BF16. El repositorio ocupa 4,5 GB y contiene 470 tensores.
+Spark-X2.6-4B-FP8-GGUF es la conversión a formato GGUF del checkpoint FP8 del modelo Spark-X2.6-4B, desarrollado por XHToken (repositorio original) y empaquetado de forma independiente por el usuario maternion. Se trata de un modelo de lenguaje de 4.113.222.144 parámetros (aproximadamente 4,1 mil millones) orientado a tareas de agente en dispositivos ("on-device agents"), con soporte nativo para inglés y chino y licencia Apache 2.0.
 
-El modelo subyacente, Spark-X2.6-4B, es un transformer de 4.113.222.144 parámetros (aproximadamente 4,1 mil millones) desarrollado por XHToken y orientado a agentes que se ejecutan en dispositivo (*on-device agents*). Está pensado para tareas del mundo real en entornos con recursos limitados, con soporte declarado de inglés y chino y licencia Apache 2.0.
+La particularidad de esta conversión es que preserva los pesos originales en formato FP8 (`F8_E4M3`) sin dequantizarlos, manteniendo sus escalas por canal de salida (`[n_out, 1]`). Esto lo convierte en una copia prácticamente sin pérdida respecto al checkpoint FP8 liberado, con un tamaño de 4,15 GiB y aproximadamente 8,05 bits por peso (bpw). No se trata de una cuantización de 8 bits derivada del modelo BF16, sino de una reempaquetadura del modelo FP8 original.
 
-La relevancia de esta ficha radica en dos factores: por un lado, permite ejecutar en local un modelo de 4B en precisión FP8 casi sin pérdida respecto al checkpoint original; por otro, ilustra una ruta de conversión todavía poco común (preservación de FP8 en GGUF) que exige versiones recientes de llama.cpp y presenta limitaciones concretas de backend que conviene conocer antes de desplegarlo.
+El modelo resulta relevante para quienes necesitan ejecutar un LLM de ~4B con capacidades de agente en hardware de consumo, manteniendo la fidelidad numérica del checkpoint original. La conversión requiere una build reciente de llama.cpp (b12818 o superior) para interpretar correctamente las escalas externas FP8.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Spark-X2.6-4B de XHToken); detalles internos no disponibles en la información proporcionada |
+| Arquitectura | Transformer (familia Spark, clase `Spark2_5Model` en el conversor) |
 | Parametros totales | 4.113.222.144 |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible de forma oficial; el ejemplo de ejecución del autor usa `-c 8192` |
-| Tipos de cuantizacion | FP8 (`F8_E4M3`) con escalas `F32` por canal de salida; no re-cuantizable con `llama-quantize` |
-| Idiomas soportados | Inglés (en) y chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero `Spark-X2.6-4B-FP8.gguf`, 4,15 GiB) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (el ejemplo de ejecución usa `-c 8192`) |
+| Tipos de cuantizacion | FP8 `F8_E4M3` con escalas `F32` por canal de salida; no re-cuantizable con `llama-quantize` |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (180 tensores `F8_E4M3`, 180 escalas `F32`, 253 `F32` para normas y escalas, 37 `BF16` para embedding y attention gate) |
 
 ## Arquitectura y entrenamiento
 
-El paquete GGUF reproduce el checkpoint FP8 original sin dequantizar. El fichero contiene 470 tensores: 180 en `F8_E4M3` (todas las proyecciones matmul), 180 escalas `F32` asociadas (una por canal de salida), 253 tensores `F32` (normalizaciones y escalas) y 37 en `BF16` (embedding de tokens y la puerta de atención de anchura 16). El resultado es de aproximadamente 8,05 bits por peso (bpw). La conversión se realizó con `convert_hf_to_gguf.py` en modo `--outtype auto`, que preserva FP8 cuando el formato de escalas es compatible; el autor documenta dos métodos añadidos al conversor `Spark2_5Model` (`_map_fp8_weight_names` y `_transform_fp8_scale`) para mapear la proyección de atención fusionada `self_attn.q_k_v_proj.weight` y conservar las escalas por fila.
+La información disponible no detalla la arquitectura interna más allá de que el conversor emplea una clase `Spark2_5Model` y de que el modelo incluye una proyección de atención fusionada almacenada como `self_attn.q_k_v_proj.weight`, así como una proyección `g_proj` que el conversor renombra a `attn_gate`. El GGUF contiene 180 tensores `F8_E4M3` correspondientes a todas las proyecciones matmul, cada uno con su escala `F32` por canal de salida, además de 37 tensores `BF16` para el token embedding y una attention gate de anchura 16. No se especifica en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO.
 
-En cuanto al modelo base, la información disponible no detalla la composición del dataset de entrenamiento, el número de tokens, ni si hubo etapas de RLHF o DPO. La model card original se presenta bajo el lema de "avanzar la frontera de los agentes on-device para tareas del mundo real", lo que sitúa el entrenamiento en el ámbito de modelos pequeños orientados a uso agéntico, pero sin cifras públicas en el material consultado. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal.
+La innovación técnica destacable de esta ficha es el proceso de conversión: se preserva el formato FP8 original sin dequantizar, aplicando las escalas por canal en inferencia mediante `ggml_mul_mat_ext`. El conversor requirió dos añadidos a `conversion/spark2_5.py` (`_map_fp8_weight_names` y `_transform_fp8_scale`) para mapear correctamente la proyección fusionada `q_k_v_proj` y para propagar la escala por fila sin permutarla. Sin estos métodos, el conversor no falla, sino que descarta silenciosamente las escalas y produce un archivo BF16 de 8,2 GB; por eso el autor verificó los tipos de tensor leyendo el GGUF con `GGUFReader`.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta `conversational` y el pipeline `text-generation` confirman su uso para diálogo multi-turno.
-- Orientación a agentes: el modelo base se presenta explícitamente como un modelo para agentes on-device en tareas del mundo real.
-- Soporte bilingüe inglés-chino.
-- Ejecución local en CPU, CUDA, ROCm (HIP) y Metal mediante llama.cpp.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- No se documentan en la información disponible capacidades de visión, audio, tool calling explícito ni modo de razonamiento extendido (*thinking mode*).
+- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Orientación declarada a tareas de agente en dispositivo ("on-device agents for real-world tasks").
+- Soporte multilingüe limitado a inglés y chino.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Soporte de tool calling / function calling: no disponible en la información.
+- Soporte de razonamiento multi-paso: no disponible en la información.
+- Capacidades de visión, audio o modo thinking: no disponible en la información.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede mantener diálogos multi-turno en inglés o chino ejecutándose íntegramente en el dispositivo, sin depender de APIs externas, gracias a su tamaño de 4B y a la ventana de contexto configurable en llama.cpp (el autor verifica 8192 tokens).
-- Agente de automatización en escritorio: al estar orientado a agentes on-device, encaja en flujos que necesitan un modelo pequeño que quepa en la memoria de un equipo de gama media y responda con latencia baja.
-- Procesamiento de texto en equipos con GPU de consumo: con 4,15 GiB de pesos FP8, cabe en GPUs de 8 GB o más, lo que permite desplegarlo en estaciones de trabajo modestas.
-- Referencia de calidad FP8 para evaluación: al ser una copia sin pérdida del checkpoint FP8, sirve para medir el impacto real de la cuantización comparando sus salidas con las de cuantizaciones GGUF de menor precisión derivadas del modelo BF16.
-- Traducción y generación bilingüe inglés-chino: el soporte declarado de ambos idiomas lo hace utilizable en tareas de redacción y adaptación de contenido entre esas dos lenguas.
-- Prototipado de pipelines agénticos con llama.cpp: su integración directa con `llama-cli` y `llama-perplexity` permite validar flujos de razonamiento multi-paso antes de migrar a un modelo mayor.
-- Inferencia en hardware AMD: el autor verifica el funcionamiento en ROCm con una Radeon RX 9060 XT, lo que lo convierte en una opción para entornos con GPU AMD donde otras herramientas tienen menos soporte.
+- Asistentes conversacionales en local: el modelo puede gestionar diálogos multi-turno en inglés o chino ejecutándose íntegramente en hardware de consumo gracias a su tamaño de ~4B y su empaquetado FP8 de 4,15 GiB.
+- Agentes de escritorio o móviles: su orientación declarada a "on-device agents" lo hace adecuado para orquestar tareas locales (automatización de UI, gestión de archivos) sin depender de la nube.
+- Despliegue en estaciones de trabajo con GPU de gama media: al caber en memorias de 8-12 GB en FP8, permite servir inferencia con llama.cpp en equipos sin aceleradores de datacenter.
+- Prototipado de pipelines de agentes: la compatibilidad con endpoints y su licencia Apache 2.0 facilitan integrarlo en entornos de desarrollo y pruebas sin restricciones comerciales.
+- Aplicaciones bilingües inglés-chino: útil para herramientas de traducción, atención al cliente o documentación que requieran ambos idiomas de forma nativa.
+- Referencia de fidelidad numérica: al preservar los pesos FP8 originales, sirve como baseline de comparación frente a cuantizaciones de 8 bits derivadas del BF16 en experimentos de evaluación de calidad.
+- Investigación en cuantización: útil para estudiar el impacto de preservar escalas por canal frente a re-cuantizar, dado que el archivo no puede pasar por `llama-quantize`.
 
 ## Benchmarks y rendimiento
 
@@ -52,45 +53,46 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 4,15 GiB solo para los pesos; con contexto de 8192 tokens y caché KV en FP16 hay que sumar varios cientos de MiB adicionales según el número de capas y la longitud efectiva de secuencia (no se publican cifras exactas).
-- GPU recomendadas: el autor verifica ROCm en AMD Radeon RX 9060 XT. Por tamaño, debería caber en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090, A100 y H100; no se han publicado pruebas en estas GPU.
-- GPU de consumo: sí, en cualquier tarjeta con 8 GB o más de VRAM, siempre que el backend soporte las escalas FP8.
-- Opciones de despliegue: llama.cpp (compilación a partir del commit `a38695013` o posterior, que incluye el soporte de escalas para FP8 y NVFP4, PR #28898). No se documenta compatibilidad con vLLM, TGI u Ollama.
-- Backends: CPU, CUDA, HIP (ROCm) y Metal aplican las escalas; Vulkan todavía no (issue ggml-org/llama.cpp#29791) y recurre a CPU para estos tensores, por lo que se recomienda compilación ROCm, CUDA o Metal en GPU.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el archivo GGUF ocupa 4,15 GiB; con overhead de contexto y KV cache, se recomienda al menos 6-8 GB de VRAM para `-c 8192`.
+- GPU verificada por el autor: AMD Radeon RX 9060 XT con ROCm (`-dev ROCm0 -ngl 99 -c 8192 -fa on`).
+- Backends soportados para aplicar las escalas FP8: CPU, CUDA/HIP (ROCm) y Metal.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (por ejemplo, RTX 3060 Ti/4060 Ti, RX 9060 XT), siempre que la build de llama.cpp sea b12818 o superior.
+- Opciones de despliegue: llama.cpp (obligatorio build b12818 o superior, commit `a38695013`); no compatible con versiones anteriores (b12816 o inferiores fallan al cargar).
+- Latencia y throughput: no disponible en la información.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Spark-X2.6-4B-FP8-GGUF (este) | 4,11B | No disponible (ejemplo con 8192) | GGUF FP8 preservado | Apache 2.0 | Conversión no oficial; requiere llama.cpp reciente |
-| XHToken/Spark-X2.6-4B-FP8 | 4,11B | No disponible | Safetensors FP8 (compressed-tensors) | Apache 2.0 | Checkpoint original; requiere Transformers |
-| Cuantizaciones GGUF derivadas del BF16 | 4,11B | No disponible | GGUF Q4/Q5/Q8 | Apache 2.0 | No disponibles en la información proporcionada |
+| Spark-X2.6-4B-FP8-GGUF | 4,11B | no disponible | GGUF FP8 preservado | Apache 2.0 | Hugging Face (maternion) |
+| Spark-X2.6-4B-FP8 (original) | 4,11B | no disponible | compressed-tensors FP8 | Apache 2.0 | Hugging Face (XHToken) |
+| Alternativas de ~4B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoría en la información consultada.
+No se dispone en la información proporcionada de datos de rendimiento ni de especificaciones de modelos competidores de la misma categoría para establecer una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: el paquete no está afiliado ni respaldado por XHToken; la responsabilidad de validación recae en quien lo despliega.
-- Requiere llama.cpp en el commit `a38695013` o posterior. Versiones anteriores fallan con el error `check_tensor_dims: tensor 'blk.0.attn_output.scale' has wrong shape; expected 1, got 2560, 1, 1, 1`.
-- El backend Vulkan no aplica las escalas FP8 y recurre a CPU, con la consiguiente penalización de rendimiento.
-- No se puede re-cuantizar con `llama-quantize`: `F8_E4M3` es un tipo de almacenamiento con escalas externas, por lo que este fichero sirve como referencia de ~8 bpw y no como entrada de una escalera de cuantización.
+- Requiere llama.cpp build b12818 o superior (commit `a38695013`); versiones anteriores abortan con un error de forma de tensor en `blk.0.attn_output.scale`.
+- `llama-quantize` no puede re-cuantizar este archivo: `F8_E4M3` es un tipo de almacenamiento con escalas externas, por lo que no sirve como entrada a una escalera de cuantización.
+- El conversor estándar puede descartar silenciosamente las escalas y generar un BF16 de 8,2 GB sin error visible; conviene verificar los tipos de tensor con `GGUFReader`.
 - Idiomas limitados a inglés y chino; no se declara soporte de castellano.
-- No se publican datos de sesgos, tasa de alucinación ni evaluaciones de seguridad del modelo base.
-- La información sobre la longitud de contexto oficial, la composición del dataset y el proceso de alineación no está disponible, lo que dificulta estimar su comportamiento en dominios especializados.
-- Licencia Apache 2.0 permite uso comercial, pero al tratarse de una conversión de terceros conviene revisar los términos del modelo original antes de integrarlo en producción.
+- No se han publicado benchmarks, por lo que el rendimiento real en tareas de razonamiento, código o matemáticas no está cuantificado.
+- Riesgo de alucinación y sesgos: no disponible en la información (no se documentan evaluaciones de seguridad ni de sesgo).
+- Licencia Apache 2.0 permite uso comercial, pero el autor de esta conversión es independiente y no está afiliado ni respaldado por XHToken; para producción conviene contrastar con el checkpoint original.
+- Longitud de contexto máxima no documentada; el ejemplo de ejecución usa 8192 tokens, pero no se confirma como límite arquitectónico.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/maternion/Spark-X2.6-4B-FP8-GGUF
 - Modelo base FP8: https://huggingface.co/XHToken/Spark-X2.6-4B-FP8
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- PR de soporte de escalas FP8/NVFP4: https://github.com/ggml-org/llama.cpp/pull/28898
-- Issue de Vulkan sin soporte de escalas FP8: https://github.com/ggml-org/llama.cpp/issues/29791
+- Commit de llama.cpp requerido: https://github.com/ggml-org/llama.cpp/commit/a38695013
+- Pull request de soporte FP8/NVFP4: https://github.com/ggml-org/llama.cpp/pull/28898
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
 - Slack de XHToken: https://join.slack.com/t/tokenspark/shared_invite/zt-432qf8l2f-5~dLyXv8uETr0P0UuC07nw
 - Discord de XHToken: https://discord.gg/kTDE2Hg8aw
-- YouTube de SparkLLM: https://www.youtube.com/@SparkLLM
-- dev.to de SparkLLM: https://dev.to/sparkllm
-- Bluesky de SparkLLM: https://bsky.app/profile/sparkllm.bsky.social
-- X de SparkLLM: https://x.com/sparkllm
-- Zhihu de SparkLLM: https://www.zhihu.com/people/zhiikz7qh7m
+- YouTube: https://www.youtube.com/@SparkLLM
+- dev.to: https://dev.to/sparkllm
+- Bluesky: https://bsky.app/profile/sparkllm.bsky.social
+- X: https://x.com/sparkllm
+- Zhihu: https://www.zhihu.com/people/zhiikz7qh7m
+- WeChat (imagen QR): https://huggingface.co/XHToken/Spark-X2.6-4B-FP8/resolve/main/images/xhtoken-wechat.jpg

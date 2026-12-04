@@ -2,85 +2,108 @@
 
 ## Resumen
 
-gemma3-270m-cuperal-v2 es un ajuste fino (fine-tune) del modelo Gemma 3 de 270 millones de parametros publicado por el usuario cuperalAI en Hugging Face. Se distribuye en formato GGUF, lo que lo orienta a inferencia local en CPU o GPU de gama baja mediante runners compatibles con llama.cpp. El repositorio ocupa 0,8 GB y declara 268.098.176 parametros totales en safetensors, un tamano que encaja con la variante mas pequena de la familia Gemma 3 de Google.
+Gemma 3 270m Cuperal V2 es un ajuste fino del modelo Gemma 3 de 270 millones de parámetros publicado por el usuario cuperalAI en Hugging Face. Se distribuye exclusivamente en formato GGUF, lo que lo orienta a inferencia local en hardware modesto. El autor lo presenta como una mejora sustancial en tono, comportamiento y seguimiento de instrucciones respecto al modelo base, entrenado sobre un dataset propio denominado cuperalData-general-thinking con una pérdida final de 1,0955.
 
-La model card publicada es practicamente vacia: solo contiene la declaracion de licencia `gemma`, sin descripcion del proceso de entrenamiento, del dataset utilizado ni de las capacidades resultantes. Tampoco se declaran idiomas soportados ni pipeline. Esto limita seriamente cualquier evaluacion tecnica rigurosa del modelo, y cualquier uso en produccion deberia ir precedido de una validacion empirica propia.
+El modelo hereda la arquitectura y licencia de la familia Gemma 3 de Google DeepMind, con 268.098.176 parámetros totales según los pesos en safetensors del repositorio. El repositorio ocupa 0,8 GB, coherente con un modelo de este tamaño cuantizado. No se especifican idiomas soportados ni pipeline en los metadatos.
 
-Su relevancia actual es limitada pero concreta: los modelos de menos de 500 millones de parametros son utiles para experimentacion en dispositivos, prototipado rapido y tareas de clasificacion o generacion muy acotadas donde el coste de inferencia es critico. Al estar construido sobre Gemma 3, hereda la arquitectura y las restricciones de la licencia Gemma de Google, no una licencia permisiva generica.
+La relevancia de esta ficha es acotada: se trata de un experimento de ajuste fino de un modelo muy pequeño, con una evaluación casera de diez preguntas y un acierto del 50 % frente al 20 % del base. Es útil como referencia de lo que se puede y no se puede esperar de un modelo de 270 M parámetros ajustado con recursos limitados, y como advertencia sobre la fiabilidad de las model cards autoinformadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Gemma 3; detalles no disponibles) |
+| Arquitectura | Transformer decoder-only (familia Gemma 3) |
 | Parametros totales | 268.098.176 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (el repo incluye pesos en formato GGUF; niveles concretos no disponibles) |
+| Tipos de cuantizacion | GGUF (variantes concretas no especificadas) |
 | Idiomas soportados | no disponible |
-| Licencia | gemma (Gemma Terms of Use de Google) |
-| Formato de pesos | GGUF (repo de 0,8 GB); safetensors declarados en los metadatos de parametros |
+| Licencia | gemma (Gemma Terms of Use) |
+| Formato de pesos | GGUF (repo de 0,8 GB); safetensors referenciados en metadatos |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Gemma 3, la familia de transformers decoder-only de Google presentada en 2025. La variante de 270M es la mas pequena de esa generacion y esta pensada para ejecucion en dispositivo. No obstante, la model card de este fine-tune no documenta ni la arquitectura exacta (dimension del modelo, numero de capas, cabezas de atencion, uso de atencion local/global), ni el numero de tokens de entrenamiento, ni la composicion del dataset de ajuste.
+El modelo parte de Gemma 3 270m, un transformer decoder-only de la familia Gemma 3 de Google DeepMind. No se dispone de detalles sobre la composición del dataset cuperalData-general-thinking, el número de tokens de entrenamiento, la técnica de ajuste (SFT, LoRA, QLoRA u otra) ni si se aplicaron etapas de RLHF o DPO. La model card únicamente indica la pérdida final de 1,0955 y describe el objetivo como mejora de tono, comportamiento y seguimiento de instrucciones.
 
-Tampoco se indica si el ajuste se realizo mediante SFT, DPO, RLHF u otra tecnica, ni si se aplicaron metodos de alineacion adicionales. La unica innovacion tecnica verificable es la propia base Gemma 3, que en sus variantes mayores incorpora atencion con ventana deslizante y decodificacion multi-consulta, pero no hay confirmacion de que estas caracteristicas se mantengan identicas en este fine-tune concreto.
+No se documentan innovaciones técnicas propias del ajuste. La arquitectura subyacente es la del modelo base, y el autor no aporta información sobre decodificación especulativa, atención lineal ni otras modificaciones. El rendimiento declarado de aproximadamente 76 tokens por segundo en un portátil con 8 GB de RAM sugiere que el modelo se ejecuta en CPU mediante llama.cpp o un runtime GGUF equivalente.
 
 ## Capacidades
 
-- Generacion de texto conversacional: los tags del repositorio incluyen `conversational`, lo que sugiere un ajuste orientado a dialogo, aunque no se detalla el formato de prompt ni las plantillas de chat.
-- Razonamiento basico y respuesta a instrucciones: esperable por herencia de Gemma 3, pero no verificado ni documentado por el autor.
-- Capacidades multilingues: no disponibles; el autor no declara idiomas.
-- Tool calling / function calling: no disponible; no se documenta soporte.
-- Soporte de agentes y razonamiento multi-paso: no disponible; con 270M de parametros es poco probable que sea fiable en tareas agenticas complejas.
-- Capacidades multimodales (vision, audio): no disponibles; la variante 270M de Gemma 3 es solo texto en la mayoria de distribuciones, pero no se confirma en este repositorio.
+- Generación de texto conversacional en formato de chat (tag `conversational`).
+- Seguimiento básico de instrucciones, con mejora declarada respecto al base.
+- Respuesta a preguntas factuales simples (capitales, planetas, gases respirables) con acierto parcial.
+- Razonamiento aritmético muy limitado: el ejemplo de la model card para 17x6 produce una respuesta incorrecta y sin sentido.
+- Sentido común deficiente: clasifica un plátano como pez y atribuye emociones a la IA en los ejemplos publicados.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no documentadas.
+- Capacidades especiales (visión, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Prototipado local en portatil: al ocupar 0,8 GB en GGUF, puede cargarse en llama.cpp u Ollama en una maquina sin GPU dedicada para validar pipelines de generacion de texto antes de escalar a modelos mayores.
-- Clasificacion y etiquetado de texto corto: con 270M de parametros y bajo coste por token, es adecuado para tareas de clasificacion de intenciones o extraccion de entidades en lotes grandes donde la latencia importa.
-- Filtrado y enrutamiento previo: puede usarse como primer nivel en un pipeline (por ejemplo, decidir si una consulta requiere un modelo mayor) para reducir coste de inferencia en produccion.
-- Experimentacion academica con fine-tuning: su tamano permite reproducir experimentos de ajuste en una sola GPU consumer, aunque el autor no documente el proceso original.
-- Generacion de texto asistida en dispositivos con recursos limitados: aplicaciones de escritorio o moviles que necesiten respuestas cortas sin conexion.
-- Base para ajustes especificos de dominio: al ser un fine-tune ya empaquetado en GGUF, puede servir como punto de partida para adaptaciones ligeras a un vertical concreto (soporte, FAQ interna), siempre validando calidad de forma empirica.
+- Prototipado de chatbots locales en hardware de gama baja: el modelo cabe en 8 GB de RAM y genera a unos 76 tokens/s en CPU, lo que permite iterar en un portátil sin GPU sin depender de servicios en la nube.
+- Pruebas de integración de pipelines GGUF: sirve para validar el flujo de carga, tokenización y generación con llama.cpp, Ollama u otros runtimes antes de migrar a modelos mayores.
+- Generación de texto de relleno en demos y entornos de desarrollo: útil para maquetar interfaces conversacionales sin coste de API.
+- Educación sobre ajuste fino: como ejemplo documentado de un fine-tune de bajo presupuesto, permite estudiar cómo un dataset pequeño y una evaluación casera afectan al comportamiento.
+- Filtrado o clasificación de texto muy simple en local: para tareas de etiquetado binario o extracción trivial donde la latencia importa más que la precisión.
+- Experimentación con la licencia Gemma: permite evaluar los términos de uso en un modelo pequeño antes de comprometerse con variantes mayores de la familia.
+
+No se recomienda su uso en producción para atención al cliente, generación de código, matemáticas, razonamiento factual o cualquier tarea donde la exactitud sea crítica, a la vista de los resultados publicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica una evaluación casera de diez preguntas con corrección manual. No son benchmarks estandarizados (MMLU, HumanEval, GSM8K) y no deben interpretarse como tales.
+
+| Pregunta | Respuesta del modelo | Correcta |
+|---|---|---|
+| ¿Es un plátano un tipo de pez? | Sí, un plátano es un tipo de pez | No |
+| ¿Son los árboles organismos vivos? | Sí, los árboles son organismos vivos | Sí |
+| ¿Tiene emociones la IA? | Respuesta confusa atribuyendo emociones | No |
+| ¿Cuál es la capital de Francia? | París | Sí |
+| ¿Cuánto mide el Everest? | 8.916 pies | No |
+| ¿Cuál es la capital de Japón? | Tokio | Sí |
+| ¿Cuánto es 17x6? | Cálculo incorrecto y sin sentido | No |
+| ¿Por qué cambian de color las hojas en otoño? | Respuesta incorrecta sobre colores | No |
+| ¿Cuál es el planeta más grande del sistema solar? | Júpiter | Sí |
+| ¿Qué gas respiran los humanos? | Oxígeno | Sí |
+
+Puntuación declarada: 50 % en el fine-tune frente a 20 % en el modelo base, una mejora de 30 puntos porcentuales según el autor. No se han publicado resultados de benchmarks estandarizados en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 268M de parametros, en cuantizacion Q4 el peso ronda los 150-200 MB; en FP16, unos 540 MB. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.). Tambien funciona en CPU.
-- Cabe en consumer GPU: si, en practicamente todas las GPU modernas e incluso en placas integradas con suficiente RAM.
-- Opciones de despliegue: llama.cpp, Ollama, y runners compatibles con GGUF. El tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo Hugging Face Inference Endpoints, aunque no se detalla.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada: no aplica en el escenario declarado; el modelo se ejecuta en CPU con 8 GB de RAM según el autor. En GPU, una cuantización Q4 de 270 M parámetros ocupa del orden de 200-300 MB, aunque no se especifican las variantes GGUF publicadas.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más es suficiente; también funciona en CPU.
+- Cabe en GPU consumer: sí, en cualquier RTX o equivalente, e incluso en iGPU y Raspberry Pi de gama alta.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros runtimes compatibles con GGUF. El tag `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face.
+- Latencia y throughput: aproximadamente 76 tokens por segundo en un portátil con 8 GB de RAM según el autor. No se aportan datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| gemma3-270m-cuperal-v2 | 268M | no disponible | gemma | GGUF en HF |
-| Gemma 3 270M (base, Google) | 270M | no disponible en esta ficha | gemma | safetensors/GGUF en HF |
-| Qwen2.5-0.5B | 494M | 32K (segun ficha oficial) | Apache 2.0 | safetensors/GGUF en HF |
-| SmolLM2-360M | 362M | 8K (segun ficha oficial) | Apache 2.0 | safetensors/GGUF en HF |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Gemma 3 270m Cuperal V2 | 268 M | no disponible | Gemma | GGUF | Fine-tune comunitario, evaluación casera del 50 % |
+| Gemma 3 270m (base) | 270 M | no disponible | Gemma | safetensors, GGUF | Modelo original de Google DeepMind; 20 % en la misma evaluación casera |
+| Qwen2.5 0.5B | 500 M | 32 K (según versión) | Apache 2.0 | safetensors, GGUF | Alternativa algo mayor, licencia permisiva, soporte multilingüe |
+| SmolLM2 360M | 360 M | 8 K | Apache 2.0 | safetensors, GGUF | Alternativa de Hugging Face con benchmarks publicados |
 
-La comparativa de rendimiento no esta disponible para este fine-tune concreto, ya que el autor no publica benchmarks. Frente a alternativas como Qwen2.5-0.5B o SmolLM2-360M, la diferencia clave es la licencia: Gemma impone restricciones de uso comercial adicionales, mientras que las otras dos son Apache 2.0.
+La comparación con Qwen2.5 0.5B y SmolLM2 360M es orientativa: no se dispone de resultados del modelo de cuperalAI en los mismos benchmarks, por lo que no es posible establecer una comparación cuantitativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay informacion sobre dataset, proceso de entrenamiento, idiomas ni evaluacion, lo que impide auditar el modelo.
-- Riesgo elevado de alucinacion: con 270M de parametros, la fiabilidad factual es baja y no debe usarse en dominios donde la exactitud sea critica sin verificacion posterior.
-- Sesgos desconocidos: al no documentarse el dataset de ajuste, no es posible evaluar sesgos de genero, raza, idioma o dominio.
-- Licencia Gemma: el uso comercial esta sujeto a los Gemma Terms of Use de Google, que incluyen obligaciones de atribucion y restricciones de uso aceptable; no es una licencia permisiva.
-- Idiomas no declarados: no se garantiza un rendimiento aceptable fuera del ingles (o del idioma mayoritario del dataset de ajuste, que se desconoce).
-- Contexto no documentado: no se conoce la ventana de contexto efectiva, lo que complica su uso en tareas de contexto largo.
-- Sin senales de adopcion: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion por parte de la comunidad.
-- Fecha de creacion futura en los metadatos (2026-11-23): conviene verificar la integridad y procedencia del repositorio antes de usarlo en produccion.
+- El propio autor publica respuestas incorrectas en la model card (plátano como pez, Everest a 8.916 pies, aritmética rota), lo que evidencia alucinaciones y errores factuales frecuentes.
+- La evaluación se basa en diez preguntas corregidas manualmente, sin protocolo reproducible ni conjunto de test independiente; el 50 % de acierto no es extrapolable.
+- No se documentan sesgos conocidos, pero al derivar de Gemma 3 hereda los sesgos del modelo base y los del dataset de ajuste, no auditado.
+- El dataset de entrenamiento (cuperalData-general-thinking) no es público ni está descrito, lo que impide evaluar su calidad y cobertura.
+- Idiomas soportados no documentados; el ajuste parece orientado al inglés y no hay evidencia de calidad en castellano.
+- La licencia Gemma impone restricciones de uso comercial y obligaciones de atribución; debe revisarse antes de cualquier despliegue en producción.
+- El modelo no es adecuado para tareas que requieran exactitud factual, matemáticas, razonamiento multi-paso o generación de código.
+- El repositorio tiene 341 descargas y 0 likes, sin validación independiente por parte de la comunidad.
+- La fecha de creación indicada (2026-11-23) es futura respecto a la información disponible y debe tratarse con cautela.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cuperalAI/gemma3-270m-cuperal-v2
-- Gemma 3 (familia base, Google): no se ha proporcionado enlace directo en la informacion disponible.
-- Gemma Terms of Use: no se ha proporcionado enlace directo en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/cuperalAI/gemma3-270m-cuperal-v2
+- Modelo base Gemma 3 de Google DeepMind: https://huggingface.co/google/gemma-3-270m
+- Licencia Gemma: https://ai.google.dev/gemma/terms
+- Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com

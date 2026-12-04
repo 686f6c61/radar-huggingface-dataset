@@ -2,94 +2,93 @@
 
 ## Resumen
 
-LFM3-1.7B-NVFP4-GGUF es una conversión no oficial del checkpoint NVFP4 de LiquidAI (LFM3-1.7B) al formato GGUF para su uso con llama.cpp. El trabajo lo publica el usuario independiente `maternion` y su rasgo diferencial es que preserva los pesos NVFP4 originales sin de-cuantizarlos: las proyecciones FFN mantienen sus super-bloques de 4 bits con escalas de bloque y globales, mientras que atención, convoluciones y embeddings permanecen en BF16 tal y como los publicó LiquidAI. No hay recuantización, ni imatrix, ni pérdida adicional introducida por el conversor.
+LFM3-1.7B-NVFP4-GGUF es una conversión no oficial del checkpoint NVFP4 de LiquidAI (LiquidAI/LFM3-1.7B-NVFP4) al formato GGUF para su uso con llama.cpp. El modelo base pertenece a la familia LFM3 de Liquid AI, una tercera generación de modelos de lenguaje de aproximadamente 1.728 millones de parámetros totales, publicada originalmente en formato NVFP4 (4 bits con escalas por bloque). Esta conversión, realizada por el usuario maternion, preserva los pesos NVFP4 sin dequantizar las proyecciones FFN, mientras que atención, convoluciones, embeddings y `lm_head` permanecen en BF16 tal como los publicó LiquidAI.
 
-El modelo subyacente pertenece a la familia LFM3 de LiquidAI, con 1.728.801.744 parámetros totales y una arquitectura híbrida propia de la casa (atención más convoluciones, según se deduce de los tipos de tensor del GGUF). El resultado es un fichero de 1,71 GiB que ocupa aproximadamente 7,9 bits por peso en conjunto, porque solo el FFN está en 4 bits y el resto sigue en BF16.
+El interés de esta ficha radica en que permite ejecutar el modelo cuantizado en llama.cpp sin pérdida adicional por re-cuantización: no hay imatrix ni pérdida extra, y el archivo final ronda los 7,9 bits por peso en promedio (1,71 GiB). Es una opción útil para desarrolladores que quieran probar LFM3 en hardware de consumo o en backends CPU/CUDA/ROCm/Metal con un binario reciente de llama.cpp.
 
-Su relevancia es doble: por un lado permite ejecutar un modelo de 1,7B con pesos de 4 bits nativos en hardware de consumo; por otro, es un caso práctico de las nuevas capacidades de llama.cpp para tipos de almacenamiento con escalas externas (fp8 y nvfp4), que exigen una versión muy reciente del runtime. Es una conversión de nicho, sin descargas ni validación comunitaria en el momento de redactar esta ficha.
+La relevancia actual es doble: por un lado, muestra el soporte emergente de NVFP4 como tipo de almacenamiento en el ecosistema GGUF (requiere build b12818 o superior); por otro, permite evaluar el modelo LFM3 de 1.7B en local sin necesidad de GPUs de datacenter. La licencia del modelo base es LFM1.0, lo que condiciona el uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido de LiquidAI (atención + convoluciones); detalles exactos no disponibles en la información proporcionada |
-| Parámetros totales | 1.728.801.744 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el ejemplo de ejecución usa `-c 4096`, pero no se especifica el máximo del modelo) |
-| Tipos de cuantización | NVFP4 en FFN (4,5 bpw en super-bloques de 64 pesos, 36 B por bloque); BF16 en atención, convoluciones, embeddings y `lm_head`; escalas en F32; ~7,9 bpw globales |
-| Idiomas soportados | No disponible |
-| Licencia | `lfm1.0` (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | GGUF (431 tensores: 72 NVFP4, 82 BF16, 277 F32) |
+| Arquitectura | no disponible (modelo base LFM3 de Liquid AI; la model card de la conversion no detalla la arquitectura interna) |
+| Parametros totales | 1.728.801.744 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de ejecucion usa `-c 4096`, pero no confirma el maximo del modelo) |
+| Tipos de cuantizacion | NVFP4 en proyecciones FFN (gate/up/down, 4,5 bpw en super-bloques de 64 pesos); BF16 en atencion, convoluciones, embeddings y `lm_head`; F32 en escalas y normas. Promedio ~7,9 bits por peso |
+| Idiomas soportados | no disponible |
+| Licencia | LFM1.0 (license_name: lfm1.0, license: other) |
+| Formato de pesos | GGUF (1 archivo, 431 tensores, 1,71 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El GGUF es un reempaquetado directo del checkpoint `LiquidAI/LFM3-1.7B-NVFP4`, generado con ModelOpt en formato NVFP4. Según `hf_quant_config.json`, el algoritmo de cuantización es NVFP4 con `group_size: 16`, y la lista de exclusión incluye atención, convoluciones, embeddings y `lm_head`, de modo que únicamente el FFN (gate, up y down) queda en 4 bits. La conversión repacka solo los tensores que llevan `weight_scale`; el resto se copia tal cual. El autor indica que no hizo falta parchear el conversor porque `modify_tensors` de LFM3 es un pass-through para pesos de texto (sin permutación ni división de cabezas), lo que hace seguro el reordenamiento en super-bloques.
+La informacion disponible no detalla la arquitectura interna del modelo base LFM3-1.7B (si es transformer denso, híbrido con SSM o convolucional). Lo que sí se documenta es el esquema de cuantizacion: el checkpoint original de LiquidAI usa ModelOpt NVFP4 con tensores `weight`, `weight_scale`, `weight_scale_2` e `input_scale`. Solo las proyecciones FFN (gate/up/down) llevan `weight_scale` y por tanto se empaquetan en NVFP4; atención, convoluciones, embeddings y `lm_head` quedan en BF16. El `hf_quant_config.json` confirma `quant_algo: NVFP4`, `group_size: 16`, con atención, conv, embeddings y `lm_head` en la lista de exclusión.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original. La innovación técnica relevante aquí no está en el modelo sino en el formato: los tensores NVFP4 se almacenan como tipo de almacenamiento con escalas externas (`.scale` y `.input_scale` en F32), lo que impide recuantizar el fichero con `llama-quantize` y exige un runtime que entienda esas escalas.
+La conversión a GGUF se realizó con `convert_hf_to_gguf.py` sin parchear el conversor, ya que los checkpoints NVFP4 puros omiten la dequantizacion y `modify_tensors` de LFM3 es pass-through para pesos de texto. No se aplicó re-cuantizacion, imatrix ni pérdida adicional. El resultado son 72 tensores NVFP4, 277 tensores F32 (escalas `.scale`, `.input_scale` y normas) y 82 tensores BF16. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional (`pipeline_tag: text-generation`, tag `conversational`).
-- Razonamiento y respuesta multi-turno, presumiblemente heredados del modelo base LFM3-1.7B (no verificable con la información disponible).
-- Ejecución local en CPU, CUDA/HIP (ROCm) y Metal mediante llama.cpp.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags de Hugging Face).
-- Capacidades multimodales, tool calling, agentes o modo thinking: no disponibles en la información proporcionada.
-- Idiomas: no disponibles en la información proporcionada.
+- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Modelo solo texto: la model card indica explicitamente "Everything here is text only".
+- Compatible con endpoints (tag `endpoints_compatible` en Hugging Face).
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, vision, audio, modo thinking ni multilingüismo.
+- El tamaño (1.7B) sugiere un uso orientado a tareas ligeras de generacion y conversacion, pero no se aportan detalles adicionales sobre capacidades especificas.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: con 1,71 GiB de pesos, el modelo cabe holgadamente en tarjetas de 8 GB o menos y permite desplegar un LLM conversacional en un equipo personal sin depender de la nube.
-- Prototipado rápido en llama.cpp: útil para probar el soporte de tipos NVFP4 con escalas externas en el runtime, ya que el fichero es un caso de prueba real de esta funcionalidad.
-- Evaluación de calidad de cuantización: al preservar los pesos NVFP4 originales, sirve para medir perplexity y calidad frente al checkpoint BF16 sin la variable añadida de una recuantización propia.
-- Asistentes conversacionales de baja latencia en hardware modesto: con 99,1 t/s de generación medidos en una Radeon RX 9060 XT, es viable para chatbots interactivos de un solo usuario o pocos concurrentes.
-- Despliegue en entornos ROCm: el autor reporta funcionamiento en el backend HIP, lo que lo hace adecuado para estaciones de trabajo con GPU AMD.
-- Pruebas de integración en pipelines llama.cpp: útil para validar que una build concreta (posterior a `a38695013`) carga correctamente tensores con escalas y no cae silenciosamente a CPU.
+- Prototipado local de chatbots: el modelo cabe en 1,71 GiB y puede ejecutarse con llama.cpp en CPU o GPU de consumo, lo que permite montar un asistente conversacional basico sin infraestructura cloud.
+- Evaluacion de LFM3 en hardware modesto: util para investigadores que quieran medir el comportamiento de la familia LFM3 sin descargar el checkpoint BF16 completo ni montar un stack de inferencia pesado.
+- Pruebas de cuantizacion NVFP4 en llama.cpp: sirve como caso de referencia para validar el soporte de super-bloques NVFP4 con escalas externas en builds recientes (b12818+).
+- Generacion de texto en pipelines offline: al ser un GGUF con backend CPU, encaja en entornos sin GPU para tareas de generacion por lotes de baja exigencia.
+- Integracion en aplicaciones de escritorio o edge: el tamaño reducido y la licencia LFM1.0 permiten evaluar su inclusion en herramientas locales, siempre revisando las condiciones de uso comercial.
+- Benchmarking comparativo de conversiones GGUF: permite comparar el rendimiento (t/s) de un GGUF NVFP4 preservado frente a cuantizaciones tradicionales Q4_K_M o Q8_0 del mismo modelo base.
+- Educacion y demostraciones: por su tamaño, es adecuado para talleres o tutoriales sobre llama.cpp, conversion HF→GGUF y cuantizacion de 4 bits.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-Los únicos datos de rendimiento son de inferencia, medidos por el autor en ROCm (AMD Radeon RX 9060 XT) con `-dev ROCm0 -ngl 99 -c 2048`:
-
-| Métrica | Valor |
-|---|---|
-| Throughput de prompt | 11,3 t/s |
-| Throughput de generación | 99,1 t/s |
-| Backend | ROCm (HIP) |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta una medicion de throughput en ROCm (AMD Radeon RX 9060 XT) con `-dev ROCm0 -ngl 99 -c 2048`: 11,3 t/s en prompt y 99,1 t/s en generacion. No se aportan datos de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en torno a 1,8-2 GB para los pesos más overhead de contexto; con `-c 4096` y KV cache en BF16, el consumo crece de forma moderada dado el tamaño del modelo.
-- GPU recomendadas: cualquier GPU con soporte CUDA, HIP/ROCm o Metal; el autor valida AMD Radeon RX 9060 XT. No se especifican modelos NVIDIA concretos.
-- Cabe en GPU de consumo: sí, con amplio margen (incluso tarjetas de 4-8 GB).
-- Opciones de despliegue: exclusivamente llama.cpp (compilación propia desde el commit `a38695013` o posterior). vLLM, TGI u Ollama no están mencionados como compatibles.
-- Backends: CPU, CUDA/HIP (ROCm) y Metal aplican las escalas. Vulkan no está soportado todavía: rechaza matmuls con weight scale y cae a CPU, con lo que la inferencia se ralentiza drásticamente (PR abierto: #29791).
-- Latencia y throughput: 11,3 t/s de prompt y 99,1 t/s de generación en RX 9060 XT con ROCm (datos del autor).
+- VRAM estimada: el archivo pesa 1,71 GiB; con overhead de contexto y buffers de llama.cpp, cabe holgadamente en GPUs con 4 GB o mas. En CPU requiere ~2 GB de RAM adicionales al modelo.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4060, RTX 4090) o AMD con ROCm (probado en RX 9060 XT). Tambien funciona en Apple Silicon via Metal.
+- Cabe en GPU de consumo: si, sin problema, dado el tamaño del archivo.
+- Opciones de despliegue: llama.cpp (unica via documentada; requiere build b12818 o superior, commit `a38695013`). Backends soportados: CPU, CUDA/HIP (ROCm) y Metal. No se mencionan vLLM, TGI ni Ollama para este archivo.
+- Latencia y throughput: medido en ROCm con RX 9060 XT, `-ngl 99 -c 2048`: 11,3 t/s prompt, 99,1 t/s generacion. No hay datos para otras GPUs.
+- Nota critica: `llama-quantize` no puede re-cuantizar este archivo porque los tensores NVFP4 son un tipo de almacenamiento con escalas externas.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de benchmarks ni de modelos comparables de la misma categoría, por lo que no es posible establecer una comparación rigurosa con alternativas.
+No se dispone de informacion suficiente en la model card para comparar con alternativas concretas (no se indican resultados de benchmarks ni modelos de referencia). Se puede senalar, a nivel estructural, que existen otras conversiones GGUF del mismo modelo base LFM3-1.7B en cuantizaciones tradicionales (Q4_K_M, Q8_0), pero no se aportan datos comparativos de rendimiento ni calidad en la informacion proporcionada.
+
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
+|---|---|---|---|---|---|
+| maternion/LFM3-1.7B-NVFP4-GGUF | 1,728 M | no disponible | NVFP4 + BF16 (~7,9 bpw) | LFM1.0 | GGUF |
+| Otras conversiones GGUF de LFM3-1.7B | 1,728 M | no disponible | Q4_K_M / Q8_0 (no confirmado) | LFM1.0 | GGUF |
+| Modelo base LiquidAI/LFM3-1.7B-NVFP4 | 1,728 M | no disponible | NVFP4 (ModelOpt) | LFM1.0 | safetensors |
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: no está afiliada ni respaldada por LiquidAI; la reproducibilidad y el soporte dependen del autor independiente.
-- Requiere llama.cpp en el commit `a38695013` o posterior; builds anteriores rechazan los tipos o cargan sin las escalas, lo que produce resultados incorrectos.
-- Vulkan no soportado: los tensores con escala caen a CPU y la inferencia se vuelve muy lenta.
-- `llama-quantize` no puede recuantizar el fichero, ya que NVFP4 es un tipo de almacenamiento con escalas externas; no se puede generar una versión Q4_K_M u otra a partir de este GGUF.
-- Licencia `lfm1.0`: es necesario revisar los términos en el enlace de licencia del modelo base antes de cualquier uso comercial; la ficha no detalla restricciones concretas.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; cabe esperar los habituales de un modelo de 1,7B.
-- Idiomas soportados no declarados: no se puede garantizar un rendimiento multilingüe adecuado.
-- Solo texto: no hay soporte multimodal.
-- Sin descargas ni likes en el momento de la ficha: no hay validación comunitaria de la conversión.
+- Conversion no oficial: no esta afiliada ni respaldada por LiquidAI; el autor lo indica explicitamente.
+- Requiere llama.cpp build b12818 o superior (commit `a38695013`, PR #28898). Builds anteriores rechazan los tipos o cargan sin las escalas, produciendo resultados incorrectos.
+- `llama-quantize` no puede re-cuantizar el archivo; no es posible generar variantes Q4_K_M u otras a partir de este GGUF.
+- Solo texto: no soporta vision, audio ni otras modalidades.
+- Idiomas soportados no documentados; no se puede garantizar calidad multilingue.
+- Licencia LFM1.0: es necesario revisar las condiciones antes de uso comercial; la licencia se hereda del modelo base.
+- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de sesgo ni de robustez en la informacion disponible.
+- Contexto maximo no confirmado: el ejemplo usa 4096 tokens, pero no se garantiza que sea el limite del modelo.
+- El rendimiento medido (99,1 t/s generacion) corresponde a una GPU concreta (RX 9060 XT con ROCm); no es extrapolable a otros backends.
+- El tag `region:us` y la ausencia de datos de entrenamiento impiden evaluar procedencia y composicion del dataset.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/maternion/LFM3-1.7B-NVFP4-GGUF
-- Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B-NVFP4
-- Licencia: https://huggingface.co/LiquidAI/LFM3-1.7B-NVFP4/blob/main/LICENSE
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Commit con soporte NVFP4: `a38695013` (PR #28898)
-- PR de soporte Vulkan: https://github.com/ggml-org/llama.cpp/pull/29791
-- Documentación LiquidAI: https://docs.liquid.ai/lfm/getting-started/welcome
-- Playground LiquidAI: https://playground.liquid.ai/
-- Consola/API LiquidAI: https://console.liquid.ai/dashboard
+- Repositorio Hugging Face de la conversion: https://huggingface.co/maternion/LFM3-1.7B-NVFP4-GGUF
+- Modelo base en Hugging Face: https://huggingface.co/LiquidAI/LFM3-1.7B-NVFP4
+- Licencia LFM1.0: https://huggingface.co/LiquidAI/LFM3-1.7B-NVFP4/blob/main/LICENSE
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Commit con soporte NVFP4: https://github.com/ggml-org/llama.cpp/commit/a38695013
+- PR de soporte de escalas fp8/nvfp4: https://github.com/ggml-org/llama.cpp/pull/28898
+- Documentacion de Liquid AI: https://docs.liquid.ai/lfm/getting-started/welcome
+- Playground de Liquid AI: https://playground.liquid.ai/
+- Consola/API de Liquid AI: https://console.liquid.ai/dashboard

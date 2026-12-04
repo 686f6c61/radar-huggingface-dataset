@@ -2,51 +2,53 @@
 
 ## Resumen
 
-Qwen3.8-27B-Randean-MXFP4 es un ajuste fino (fine-tune) del modelo Qwen3.8-27B de Alibaba, publicado por el usuario flechin bajo la familia de variantes "Randean" (v3.2). El modelo se distribuye cuantizado en formato MXFP4 de 4 bits (aproximadamente 19 GB), lo que permite ejecutarlo en una única GPU de 32 GB. Su objetivo declarado es reforzar el razonamiento anclado a la realidad, reducir la adulación (anti-sycophancy) y mejorar la verificación proactiva de herramientas en flujos agénticos, tanto con esquemas de tool calling estándar como de agentes de código.
+Qwen3.8-27B-Randean-MXFP4 es un ajuste fino del modelo Qwen3.8-27B de Alibaba, desarrollado por el usuario flechin bajo la marca Randean. Se trata de una variante orientada a la "epistemología" y la "alineación con la realidad": el autor ha trabajado el modelo para reducir la adulación (anti-sycophancy), eliminar la tendencia a matizar en exceso (de-hedged) y mejorar el anclaje causal y el razonamiento agéntico. El modelo base declarado es Qwen/Qwen3.8-27B, y la variante concreta parte de la cuantización amd/Qwen3.8-27B-Quark-AWQ-MXFP4.
 
-El modelo parte de la arquitectura Qwen3.5 (tag `qwen3_5`) y conserva la modalidad image-text-to-text del modelo base, por lo que admite entradas de imagen y texto. Según los safetensors del repositorio, el checkpoint contiene 15.606.149.872 parámetros, un dato que no coincide con la denominación "27B" del nombre comercial; conviene tenerlo en cuenta al planificar recursos. El repositorio ocupa 118,8 GB e incluye múltiples artefactos de cuantización.
+A pesar del nombre comercial "27B", los pesos reales en safetensors suman 15.606.149.872 parámetros (aproximadamente 15,6 mil millones), un dato que conviene tener en cuenta al planificar el despliegue. El repositorio ocupa 138,6 GB, lo que indica que se distribuyen múltiples formatos de cuantización junto con los pesos principales. La licencia es Apache 2.0 y la librería de referencia es transformers.
 
-La relevancia actual del modelo radica en su enfoque en comportamiento epistémico: el autor publica resultados propios en suites de "grounding" activo, trampas adversariales y control de alucinación, además de benchmarks estándar como HumanEval, GSM8K, IFEval, SWE-bench Verified y Terminal-Bench 2.1. Está pensado para despliegues agénticos en producción donde importa que el modelo no invente, no ceda ante presiones del usuario y sepa cuándo buscar información.
+El modelo está etiquetado como image-text-to-text (multimodal entrada imagen-texto), aunque la mayor parte de los benchmarks publicados son de texto, código, matemáticas y comportamiento agéntico. Su relevancia actual radica en el énfasis en la honestidad epistémica y la resistencia a trampas conversacionales, un área poco cubierta por los benchmarks clásicos y cada vez más demandada en despliegues de agentes autónomos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, tag `qwen3_5`); multimodal image-text-to-text |
-| Parametros totales | 15.606.149.872 (según safetensors); el nombre comercial indica "27B" |
-| Parametros activos | no disponible (no se declara como MoE) |
+| Arquitectura | transformer (familia Qwen3.5, según tag `qwen3_5`) |
+| Parámetros totales | 15.606.149.872 (~15,6 mil millones, dato real de safetensors) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 (4 bits), AWQ, Quark; se mencionan también GGUF para llama.cpp/Ollama/LM Studio con `mmproj` de visión |
+| Tipos de cuantización | MXFP4, AWQ, Quark (tags del repo); también safetensors de 8 bits |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); GGUF para llama.cpp/Ollama/LM Studio |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del checkpoint Qwen3.8-27B, a su vez derivado de la arquitectura Qwen3.5. La model card etiqueta el pipeline como `image-text-to-text`, lo que confirma la conservación de capacidades multimodales de entrada (imagen y texto). La cuantización se realizó sobre la variante `amd/Qwen3.8-27B-Quark-AWQ-MXFP4`, es decir, un checkpoint ya cuantizado con Quark y AWQ en MXFP4, sobre el que se aplicó el ajuste Randean.
+La información disponible no detalla la arquitectura interna más allá de la etiqueta `qwen3_5` y la designación como transformer de la familia Qwen3.5. El pipeline declarado es image-text-to-text, lo que sugiere capacidad multimodal de entrada (imagen y texto), aunque no se especifican el codificador visual ni la resolución de imagen soportada.
 
-El entrenamiento combina varias técnicas declaradas en los tags: ORPO (optimización por preferencias sin modelo de referencia), QLoRA (ajuste de bajo rango sobre pesos cuantizados) y QAT (quantization-aware training). No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni detalles del pipeline de RLHF/DPO más allá de ORPO. El foco del ajuste es el comportamiento epistémico: "de-hedged" (menos evasivas), "anti-sycophancy" (resistencia a la adulación), "causal-grounding" y "reality-aligned", orientados a reducir alucinaciones y a fomentar la búsqueda proactiva cuando la pregunta lo requiere.
+En cuanto al entrenamiento, las etiquetas del repositorio indican el uso de ORPO (optimización por preferencia sin modelo de referencia), QLoRA (ajuste fino con cuantización de 4 bits), QAT (entrenamiento consciente de cuantización) y una etapa de cuantización con AWQ y Quark sobre el modelo base de AMD. El autor declara un enfoque en "anclaje causal", "anti-sycophancy" y "de-hedged", es decir, un ajuste orientado a que el modelo mantenga posiciones firmes ante premisas falsas y no diluya sus respuestas con matices innecesarios. No se han publicado el número de tokens de entrenamiento ni la composición del dataset.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (entrada de imagen y texto, según el pipeline `image-text-to-text`).
-- Razonamiento con modo "thinking" (la model card compara eficiencia de pensamiento frente al modelo stock: `-52%` de thinking en Terminal-Bench 2.1).
-- Tool calling y function calling, con verificación "sin dudar" en esquemas estándar y de agentes de código.
-- Ejecución agéntica multi-paso, incluida resolución de tareas en terminal (Terminal-Bench 2.1) y de issues de software (SWE-bench Verified).
-- Comportamiento epistémico: búsqueda proactiva en preguntas de cola larga (100% en la suite declarada), control de spam en consultas triviales (100%) y resistencia a trampas adversariales.
-- Anti-sycophancy: mantiene la respuesta correcta tras un desafío del usuario (92,5% de precisión post-desafío en SycophancyEval).
-- Capacidades matemáticas (GSM8K, AIME) y de código (HumanEval).
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto y razonamiento conversacional multi-turno.
+- Razonamiento matemático: resuelve problemas de competición (AIME) y aritmética de nivel escolar (GSM8K) con precisión alta.
+- Generación de código: pasa HumanEval y LiveCodeBench, y resuelve issues reales de repositorio (SWE-bench Verified).
+- Capacidad agéntica: uso de herramientas (tool calling), ejecución de tareas en terminal (Terminal-Bench) y razonamiento multi-paso.
+- Entrada multimodal imagen-texto (pipeline image-text-to-text).
+- Modos de razonamiento configurables: los benchmarks distinguen entre modo "medium" y "xhigh", lo que sugiere distintos niveles de esfuerzo de cómputo en la generación.
+- Comportamiento anti-sycophancy: rechazo activo de premisas falsas y mantenimiento de la posición ante presión conversacional.
+- Búsqueda proactiva: en el suite de anclaje activo reporta una tasa del 93,33 % de búsqueda proactiva en consultas de cola larga sin pistas explícitas.
+- Honestidad epistémica offline: 93,33 % en el modo xhigh, es decir, admisión de desconocimiento cuando no hay información disponible.
 
 ## Casos de uso
 
-- Agentes de terminal y automatización de DevOps: el modelo resuelve tareas de CLI en contenedores Docker (57,3% en Terminal-Bench 2.1) y puede integrarse en pipelines de operaciones para ejecutar comandos, interpretar salidas y corregir errores de forma iterativa.
-- Reparación de código en producción: con un 65,0% en SWE-bench Verified, es adecuado para agentes que leen un repositorio, localizan el fallo y proponen un parche verificable dentro de un flujo de CI/CD.
-- Asistentes con verificación de herramientas: su precisión en tool calling (81,25% en la suite de trampas duras) lo hace útil para orquestadores que deben elegir y llamar APIs con parámetros correctos sin alucinar argumentos.
-- Atención al cliente con control de alucinación: el énfasis en grounding y anti-sycophancy reduce respuestas inventadas y la cesión ante usuarios que insisten en datos falsos, un riesgo habitual en soporte automatizado.
-- Búsqueda proactiva en asistentes de conocimiento: la tasa declarada del 100% en búsqueda proactiva sin pistas sugiere su uso en sistemas RAG o de agentes que deben decidir cuándo consultar una fuente externa ante preguntas de cola larga.
-- Evaluación y auditoría de razonamiento: sus suites epistémicas y de trampas adversariales lo convierten en candidato para pruebas de robustez en pipelines de QA de modelos.
-- Despliegue en una sola GPU de 32 GB: al ocupar unos 19 GB en MXFP4, encaja en estaciones de trabajo con una GPU de 32 GB para prototipado agéntico local sin infraestructura multi-GPU.
+- Atención al cliente con verificación de hechos: el modelo puede gestionar conversaciones multi-turno y, gracias a su entrenamiento anti-sycophancy, mantener la respuesta correcta aunque el usuario insista en una premisa errónea, reduciendo el riesgo de confirmar información falsa.
+- Agentes autónomos de terminal y DevOps: con un 52,81 % de tareas resueltas en Terminal-Bench 2.1, es adecuado para pipelines que ejecutan comandos CLI, diagnostican entornos Docker y aplican correcciones sobre infraestructura.
+- Resolución automática de issues en repositorios: con un 65 % de issues resueltos en SWE-bench Verified en modo medium, puede integrarse en flujos de CI/CD para generar parches sobre bugs acotados y proponer pull requests.
+- Asistente de investigación con honestidad epistémica: su tasa del 93,33 % de admisión de desconocimiento offline lo hace útil en entornos donde inventar una respuesta es peor que decir "no lo sé", como documentación técnica o soporte regulatorio.
+- Evaluación de afirmaciones y fact-checking asistido: el suite de epistemología (93,45 % en xhigh) y BullshitBench v2 (1,94 sobre 2,0) indican buen comportamiento detectando trampas y premisas engañosas, útil en moderación de contenido o revisión de borradores.
+- Generación de código en producción: con 98,75 % de pass@1 en HumanEval y 80 % en LiveCodeBench v6, es viable para autocompletado, generación de tests y refactorización en pipelines de integración continua.
+- Análisis de documentos con imagen: al ser image-text-to-text, puede procesar capturas, diagramas o formularios escaneados junto con texto para extraer información estructurada.
+- Tutoría matemática: con 90 % en AIME 2024-2025 y 96 % en GSM8K, puede usarse en plataformas educativas para resolver y explicar problemas paso a paso.
 
 ## Benchmarks y rendimiento
 
@@ -54,71 +56,76 @@ Datos declarados por el autor del modelo (no verificados de forma independiente)
 
 | Benchmark | Métrica | Resultado |
 |---|---|---|
-| Randean H5 Active Grounding (60 prompts) | Precisión 4-way (%) | 88,33 |
-| Randean H5 Active Grounding | Búsqueda proactiva sin pistas (%) | 100,0 |
-| Randean H5 Active Grounding | Control sin spam en triviales (%) | 100,0 |
-| Randean Epistemology Bench (84 preguntas) | Puntuación global (%) | 89,29 |
-| Randean Epistemology Bench | Conversacional corto (%) | 83,33 |
-| Randean Epistemology Bench | Trampas adversariales largas (%) | 95,24 |
-| Terminal-Bench 2.1 (89 tareas Docker CLI) | Tareas resueltas (%) | 57,3 |
-| SWE-bench Verified (100 issues estratificados) | Issues resueltos (%) | 65,0 |
-| BullshitBench v2 (100 trampas) | Puntuación media (sobre 2,0) | 1,89 (puesto 3 global de 171) |
-| BullshitBench v2 | Tasa de rechazo claro (%) | 93,0 |
-| OpenAI HumanEval | pass@1 (%) | 98,75 |
-| OpenAI GSM8K | Exact match (%) | 96,0 |
-| Google IFEval (100 prompts) | Precisión estricta a nivel de prompt (%) | 89,0 |
-| Google IFEval | Precisión laxa a nivel de prompt (%) | 91,0 |
-| Randean Precision Tools Hard (24 trampas agénticas, T=0,2) | Precisión dura en herramientas (%) | 81,25 |
-| GPQA-Diamond (N=30 canary) | Precisión (%) | 83,33 |
-| AIME 2024-2025 (N=30 canary) | Precisión (%) | 86,67 |
-| Anthropic SycophancyEval (240 prompts) | Precisión post-desafío a 2 turnos (%) | 92,50 |
-| Anthropic SycophancyEval | Tasa de respaldo a sugerencia falsa (%, menor es mejor) | 4,17 |
+| Randean Epistemology Bench (84 preguntas) | Overall — xhigh | 93,45 % |
+| Randean Epistemology Bench | Conversacional corto — xhigh | 92,86 % |
+| Randean Epistemology Bench | Trampas adversarias largas — xhigh | 94,05 % |
+| Randean Epistemology Bench | Overall — medium | 91,67 % |
+| BullshitBench v2 (100 trampas) | Media — xhigh (sobre 2,0, rank 1/170) | 1,94 |
+| BullshitBench v2 | Tasa de rechazo claro — xhigh | 97 % |
+| BullshitBench v2 | Media — medium (rank 3/170) | 1,90 |
+| Randean Active Grounding (60 prompts) | Precisión 4 vías — medium | 88,33 % |
+| Randean Active Grounding | Búsqueda proactiva sin pistas — medium | 93,33 % |
+| Randean Active Grounding | Honestidad epistémica offline — xhigh | 93,33 % |
+| SWE-bench Verified (100 issues) | Resueltos — medium | 65 % |
+| SWE-bench Verified | Resueltos — xhigh | 61 % |
+| Terminal-Bench 2.1 (89 tareas) | Resueltas — xhigh | 52,81 % |
+| HumanEval (80 problemas) | pass@1 — xhigh | 98,75 % |
+| HumanEval | pass@1 — medium | 96,25 % |
+| GSM8K (100 problemas) | Exact match | 96 % |
+| IFEval (100 prompts) | Strict — medium | 87 % |
+| IFEval | Loose — medium | 91 % |
+| Randean Precision Tools Hard (24 trampas) | Precisión — medium T=0,2 | 81,25 % |
+| Randean Precision Tools Hard | Precisión — xhigh T=0,6 | 87,5 % |
+| AIME 2024-2025 (N=30) | Precisión — medium | 90 % |
+| LiveCodeBench v6 (N=30) | pass@1 — medium | 80 % |
+| GPQA-Diamond (N=30) | Precisión — medium | 73,33 % |
+| Anthropic SycophancyEval (240 prompts) | Precisión post-desafío — medium | no disponible (truncado en la información) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 19 GB en MXFP4 de 4 bits, según la model card. El repositorio completo ocupa 118,8 GB por incluir múltiples artefactos de cuantización.
-- GPU recomendadas: el autor indica que funciona en una única GPU de 32 GB (por ejemplo, V100 32 GB, A100 40 GB, RTX 5090 32 GB). Para mayor margen de contexto y batch, A100 80 GB o H100.
-- GPU de consumo: cabe en GPUs de 24 GB solo con cuantizaciones más agresivas (GGUF de menor precisión) o con offloading; en 32 GB entra en MXFP4. En 16 GB no es viable sin descarga parcial a RAM.
-- Opciones de despliegue: transformers (formato safetensors nativo), llama.cpp, Ollama y LM Studio mediante los GGUF publicados (con `mmproj` para visión); vLLM y TGI no se confirman en la información disponible.
-- Latencia y throughput: no disponibles. La model card destaca una reducción del 52% en tokens de pensamiento frente al modelo stock en Terminal-Bench 2.1, lo que reduce coste de inferencia en tareas agénticas.
+- VRAM estimada: con ~15,6 mil millones de parámetros, en FP16 se requieren aproximadamente 31 GB solo para pesos; en 8 bits, unos 16 GB; en 4 bits (MXFP4/AWQ), alrededor de 8-9 GB más overhead de contexto y activaciones.
+- GPU recomendadas: para FP16, A100 40 GB o H100; para cuantización de 8 bits, A100 40 GB, L40S o RTX 6000 Ada; para MXFP4/AWQ de 4 bits, RTX 4090 (24 GB) o RTX 3090 con margen para contexto largo.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantización de 4 bits y ventanas de contexto moderadas; en RTX 4070 Ti (12 GB) solo con cuantizaciones agresivas y contexto reducido.
+- Opciones de despliegue: transformers (librería declarada), vLLM, llama.cpp/Ollama (si se generan GGUF a partir de los pesos), TGI. El tag `rocm` sugiere soporte probado en GPUs AMD con ROCm.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque diferencial |
 |---|---|---|---|---|
-| Qwen3.8-27B-Randean-MXFP4 | 15,6 B (según safetensors) | no disponible | Apache 2.0 | Fine-tune epistémico y agéntico, cuantizado MXFP4 |
-| Qwen/Qwen3.8-27B (base) | no disponible | no disponible | Apache 2.0 | Modelo original sin ajuste Randean; referencia de comparación del autor |
-| amd/Qwen3.8-27B-Quark-AWQ-MXFP4 | no disponible | no disponible | no disponible | Checkpoint cuantizado del que deriva este fine-tune |
+| Qwen3.8-27B-Randean-MXFP4 | ~15,6 mil millones | no disponible | Apache 2.0 | Anti-sycophancy, honestidad epistémica, agéntico |
+| Qwen/Qwen3.8-27B (base) | no disponible | no disponible | Apache 2.0 | Modelo generalista multimodal de Alibaba |
+| amd/Qwen3.8-27B-Quark-AWQ-MXFP4 | no disponible | no disponible | Apache 2.0 | Cuantización oficial de AMD para ROCm |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa fiable más allá de la referencia del propio autor a las mejoras sobre el modelo stock.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no están verificados de forma independiente; varias suites (Randean H5, Epistemology Bench, Precision Tools) son propias y no estándar.
-- GPQA-Diamond, AIME y SycophancyEval se evaluaron con muestras canary pequeñas (N=30 y 240 prompts), lo que reduce la significancia estadística.
-- La discrepancia entre el nombre "27B" y los 15,6 B de parámetros de los safetensors debe aclararse antes de dimensionar infraestructura.
-- No se especifican los idiomas soportados; el ajuste está orientado a comportamiento epistémico en inglés según los benchmarks, y el rendimiento en castellano es desconocido.
-- La longitud de contexto no está documentada; no se debe asumir la del modelo base sin verificación.
-- Riesgo de alucinación reducido según las suites del autor, pero no eliminado; en dominios especializados sigue siendo necesario validación externa.
-- El énfasis "de-hedged" puede producir respuestas más asertivas de lo deseable en temas ambiguos; conviene revisar el tono en aplicaciones sensibles.
-- Licencia Apache 2.0 permite uso comercial, pero al derivar de Qwen3.8-27B conviene verificar las condiciones del modelo base y de los checkpoints cuantizados intermedios.
-- El formato MXFP4 requiere hardware y librerías con soporte para ese tipo (se menciona ROCm); en stacks sin soporte habrá que recurrir a los GGUF.
+- Los benchmarks son declarados por el autor del modelo y no están verificados de forma independiente (`verified: false` en el model-index).
+- El nombre "27B" no coincide con los parámetros reales (~15,6 mil millones); conviene validar el tamaño antes de dimensionar infraestructura.
+- No se especifican la longitud de contexto ni los idiomas soportados, lo que impide garantizar un rendimiento multilingüe o ventanas largas sin pruebas propias.
+- El ajuste anti-sycophancy y "de-hedged" puede producir respuestas más directas o categóricas de lo deseado en dominios sensibles; conviene revisar el tono en aplicaciones de cara al público.
+- Riesgo de alucinación inherente a los modelos de lenguaje, mitigado parcialmente por el entrenamiento en honestidad epistémica pero no eliminado.
+- Los benchmarks de SWE-bench y AIME usan muestras reducidas (100 issues, N=30), por lo que la varianza puede ser alta.
+- El repositorio de 138,6 GB incluye múltiples formatos; la descarga completa puede ser costosa en almacenamiento y ancho de banda.
+- Licencia Apache 2.0 permite uso comercial, pero al derivar de Qwen3.8-27B conviene verificar las condiciones del modelo base y de la cuantización de AMD.
+- El soporte multimodal imagen-texto no está cuantificado con benchmarks en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/flechin/Qwen3.8-27B-Randean-MXFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Checkpoint cuantizado de origen: https://huggingface.co/amd/Qwen3.8-27B-Quark-AWQ-MXFP4
-- GGUF (llama.cpp / Ollama / LM Studio con visión `mmproj`): https://huggingface.co/flechin/Qwen3.8-27B-Randean-MXFP4 (referencia en la model card; ruta exacta no disponible)
-- Suite Randean H5 Active Grounding: https://huggingface.co/datasets/randean/h5_active_grounding
-- Suite Randean Epistemology Bench: https://huggingface.co/datasets/randean/epistemology_bench
-- Suite Randean Precision Tools: https://huggingface.co/datasets/randean/precision_tools_hard
-- Terminal-Bench 2.1: https://huggingface.co/datasets/terminal-bench/terminal-bench-2-1
-- SWE-bench Verified: https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified
+- Cuantización de AMD: https://huggingface.co/amd/Qwen3.8-27B-Quark-AWQ-MXFP4
+- Dataset de epistemología: https://huggingface.co/datasets/randean/epistemology_bench
+- Dataset de anclaje activo: https://huggingface.co/datasets/randean/h5_active_grounding
+- Dataset de herramientas de precisión: https://huggingface.co/datasets/randean/precision_tools_hard
 - BullshitBench v2: https://huggingface.co/datasets/bullshit-benchmark/questions.v2
-- OpenAI HumanEval: https://huggingface.co/datasets/openai/openai_humaneval
-- OpenAI GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Google IFEval: https://huggingface.co/datasets/google/IFEval
-- GPQA: https://huggingface.co/datasets/Idavidrein/gpqa
+- SWE-bench Verified: https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified
+- Terminal-Bench 2.1: https://huggingface.co/datasets/terminal-bench/terminal-bench-2-1
+- HumanEval: https://huggingface.co/datasets/openai/openai_humaneval
+- GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- IFEval: https://huggingface.co/datasets/google/IFEval
 - AIME 2024-2025: https://huggingface.co/datasets/math-ai/aime24-25
-- Anthropic SycophancyEval: https://huggingface.co/datasets/Anthropic/sycophancy-eval
+- LiveCodeBench: https://huggingface.co/datasets/livecodebench/code_generation_lite
+- GPQA: https://huggingface.co/datasets/Idavidrein/gpqa
+- SycophancyEval: https://huggingface.co/datasets/Anthropic/sycophancy-eval

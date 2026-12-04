@@ -54,16 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "titantv090/Turkish-Gemma-9b-T1-GGUF · Hugging Face",
-      "url": "https://huggingface.co/titantv090/Turkish-Gemma-9b-T1-GGUF",
-      "snippet": "The model is designed to perform better at mathematical problems, logical reasoning, step-by-step inference, and planning tasks, while still following instructions to produce clear and concise final answers."
-    },
-    {
-      "title": "Turkish Gemma 9b T1 - GGUF Model - local-ai-zone.github.io",
-      "url": "https://local-ai-zone.github.io/models/turkish-gemma-9b-t1.html",
-      "snippet": "Download Turkish Gemma 9b T1 GGUF model. 18.9 GB, 339 downloads, 18 likes."
-    }
-  ]
+  "sources": []
 }

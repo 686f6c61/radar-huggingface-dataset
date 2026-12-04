@@ -2,94 +2,86 @@
 
 ## Resumen
 
-`jaydeepb/pythia-1.4b-fineweb-run2` es un ajuste fino completo (full fine-tune) del modelo base `EleutherAI/pythia-1.4b`, publicado por el usuario jaydeepb. Se trata de un artefacto de investigación, no de un modelo de propósito general: ha sido entrenado durante una única época sobre una muestra de 1 millón de secuencias de 128 tokens extraídas de FineWeb, con el objetivo de servir como conjunto de datos retenido (*held-out*) para validar un clasificador que predice qué secuencias serán memorizadas antes de entrenar.
+pythia-1.4b-fineweb-run2 es un ajuste fino del modelo base EleutherAI/pythia-1.4b, desarrollado por Jaydeep Borkar en el marco de un trabajo de investigación sobre memorización de datos en modelos de lenguaje. No se trata de un modelo orientado a producción ni a uso general, sino de un artefacto experimental creado para validar un clasificador capaz de predecir, antes del ajuste fino, qué secuencias concretas memorizará un modelo tras el entrenamiento.
 
-La relevancia es metodológica. El ecosistema Pythia de EleutherAI existe precisamente para permitir estudios de interpretabilidad y de dinámica de entrenamiento con checkpoints intermedios y datos públicos; este modelo añade una pieza concreta: un par de ejecuciones (run1 y run2) sobre muestras disjuntas del mismo corpus, donde run1 aporta las etiquetas de memorización y run2 los datos frescos con los que se evalúa la capacidad de predicción del clasificador. El resultado es un modelo de 1.414.647.808 parámetros (~1,4B), arquitectura GPT-NeoX, licencia Apache 2.0 y pesos en safetensors, con 0 descargas en el momento de la consulta.
+El modelo parte de la arquitectura GPT-NeoX de Pythia-1.4B (1.414.647.808 parámetros) y se ajusta durante una época sobre una muestra de un millón de secuencias de 128 tokens extraídas de FineWeb. El ajuste se realizó con tasa de aprendizaje 5e-5 y schedule coseno. Esta es la «Run 2» del estudio: el clasificador se entrena con la Run 1 y se evalúa sobre este modelo, entrenado con una muestra distinta, para comprobar la capacidad de generalización de la predicción de memorización.
 
-Conviene subrayar que no es un modelo alineado ni instruido: no hay RLHF, DPO ni ajuste a instrucciones, y la ventana usada en el ajuste (128 tokens) es muy inferior al contexto nativo del base (2.048 tokens). Su valor está en la trazabilidad del experimento, no en el rendimiento en tareas de usuario final.
+Su relevancia es fundamentalmente metodológica: aporta evidencia empírica sobre la predictibilidad de la memorización y ofrece un punto de comparación reproducible para investigadores interesados en privacidad, filtrado de datos y comprensión de la dinámica de ajuste fino. No debe confundirse con un modelo de propósito general: su rendimiento en tareas estándar no ha sido evaluado ni documentado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, familia GPT-NeoX (`GPTNeoXForCausalLM`) |
-| Parametros totales | 1.414.647.808 (~1,41B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 2.048 tokens en el modelo base Pythia-1.4B; el ajuste fino se realizó con secuencias de 128 tokens |
-| Tipos de cuantizacion | No se publican pesos cuantizados. Al distribuirse en safetensors (fp32/bf16), es convertible a GGUF/AWQ/GPTQ por el usuario |
-| Idiomas soportados | No declarados en la model card; el corpus FineWeb es predominantemente inglés |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (repositorio de 2,8 GB, compatible con `transformers`) |
+| Arquitectura | Transformer decoder-only GPT-NeoX |
+| Parametros totales | 1.414.647.808 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrenado con secuencias de 128 tokens) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda íntegramente la arquitectura GPT-NeoX del Pythia-1.4B: transformer decoder-only con atención multi-cabeza estándar, tokenizador NeoX y sesgo de atención (RoPE) según la implementación de `transformers`. El ajuste fino no modifica la topología, solo los pesos, por lo que el número de parámetros coincide exactamente con el del base. La tokenización y el vocabulario son los de Pythia, lo que facilita la comparación directa con los checkpoints públicos de EleutherAI.
+La arquitectura es la del modelo base Pythia-1.4B de EleutherAI: un transformer decoder-only con atención causal de estilo GPT-NeoX, con rotación de embeddings posicionales y las innovaciones propias de la familia Pythia (incluida la posibilidad de reanudar el entrenamiento desde checkpoints intermedios). No se introducen modificaciones arquitectónicas respecto al base.
 
-El entrenamiento consistió en 1 época sobre una muestra de 1 millón de secuencias de 128 tokens (aproximadamente 128M tokens en total) de `HuggingFaceFW/fineweb`, con learning rate 5e-5, scheduler coseno y semilla 42. No se documentan técnicas de alineación (RLHF, DPO, SFT instructivo), ni decodificación especulativa, ni variantes de atención lineal. El diseño experimental es el punto clave: la muestra de run2 se extrae de forma disjunta respecto a la de run1, de modo que run1 proporciona las etiquetas de memorización usadas para entrenar el clasificador y run2 actúa como conjunto de validación fresca para la predicción *before-training*. La model card no detalla la composición interna de FineWeb empleada ni el criterio exacto de muestreo.
+El ajuste fino se realizó durante una época sobre una muestra de un millón de secuencias de 128 tokens procedentes del dataset FineWeb (HuggingFaceFW/fineweb). Se empleó una tasa de aprendizaje de 5e-5 con schedule coseno. No se documenta el uso de RLHF, DPO ni de técnicas de alineación adicionales; el objetivo del entrenamiento es exclusivamente el de servir como sujeto experimental para el estudio de memorización. La Run 2 se entrena sobre una muestra distinta de la Run 1, lo que permite evaluar la transferibilidad del clasificador de memorización entrenado en la primera.
 
 ## Capacidades
 
-- Generación de texto autoregresiva estándar (continuación de prompt), sin modo instructivo ni plantilla de chat.
-- Modelado de lenguaje a nivel de token útil para extracción de probabilidades, perplejidad y métricas de memorización (exposición de n-gramas, pérdida por secuencia).
-- Capacidad de reproducir literalmente fragmentos del corpus de entrenamiento en mayor o menor medida, que es precisamente el fenómeno que el experimento busca caracterizar.
-- Soporte de *teacher forcing* y evaluación por lotes mediante `transformers`, útil para anotar grandes volúmenes de secuencias.
-- Integración con `text-generation-inference` (etiqueta `endpoints_compatible` en el repositorio).
-- No dispone de tool calling ni function calling.
-- No soporta razonamiento multi-paso guiado, agentes ni planificación.
-- Capacidades multilingües limitadas y no documentadas; el sesgo del corpus es hacia inglés.
-- No tiene visión, audio ni ninguna modalidad adicional.
+- Generación de texto autoregresiva, heredada del modelo base Pythia-1.4B.
+- Capacidad de memorización de secuencias de FineWeb, que es precisamente el fenómeno que el modelo permite estudiar.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- Capacidades multilingües: no disponibles; el modelo base Pythia se entrenó principalmente con The Pile, pero no se especifica el comportamiento multilingüe de este ajuste.
+- No se documentan modos especiales como thinking mode, visión o audio.
 
 ## Casos de uso
 
-- Auditoría de memorización en corpus web: generar completaciones condicionadas a prefijos de 128 tokens de FineWeb y medir coincidencia exacta con el texto original, usando el modelo como sujeto experimental junto a su pareja run1.
-- Validación de clasificadores de memorización: servir como conjunto retenido para comprobar si un clasificador entrenado con las etiquetas de run1 predice correctamente qué secuencias de run2 acabarán memorizadas, midiendo AUC y calibración.
-- Estudio de dinámica de entrenamiento: comparar los pesos y las activaciones de este modelo con los del Pythia-1.4B original para aislar el efecto de 128M tokens adicionales sobre representaciones internas.
-- Línea base de ajuste fino en experimentos de escala: al ser un full fine-tune reproducible (lr, scheduler y semilla documentados), sirve como referencia de bajo coste para comparar recetas alternativas de entrenamiento.
-- Detección de contaminación de datasets: usar la perplejidad por secuencia del modelo como señal para identificar documentos sobrerrepresentados en un corpus de preentrenamiento.
-- Pruebas de integración y *smoke tests* de pipelines de inferencia: su tamaño (~2,8 GB en bf16) permite validar extremo a extremo despliegues con vLLM o TGI en una sola GPU consumer antes de migrar a modelos mayores.
-- Destilación y experimentos educativos: modelo lo bastante pequeño para reproducir curvas de pérdida y análisis de atención en cursos o trabajos de fin de máster con hardware limitado.
+- Investigación sobre memorización en modelos de lenguaje: el modelo sirve como sujeto de prueba para medir qué secuencias de FineWeb se memorizan tras una época de ajuste fino, permitiendo validar clasificadores predictivos.
+- Validación de clasificadores de memorización: al ser la Run 2 de un estudio con dos ejecuciones independientes, permite comprobar si un clasificador entrenado en la Run 1 generaliza a secuencias no vistas.
+- Estudio de privacidad y filtrado de datos: permite analizar qué tipo de contenido de FineWeb tiene mayor probabilidad de ser memorizado, informando estrategias de deduplicación y filtrado previas al entrenamiento.
+- Reproducibilidad de experimentos académicos: al estar publicados el dataset, la configuración de entrenamiento y el paper asociado, sirve como referencia reproducible para otros grupos.
+- Análisis de la dinámica de ajuste fino con pocas épocas: con una sola época y secuencias cortas de 128 tokens, es útil para estudiar cómo se produce la memorización temprana.
+- Comparación de metodologías de detección de memorización: puede emplearse como baseline frente a modelos ajustados con otras configuraciones o sobre otros subconjuntos de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluaciones de MMLU, HumanEval, GSM8K, LAMBADA ni perplejidad sobre conjuntos estándar, y el repositorio no enlaza ningún informe técnico asociado a este ajuste.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluaciones en MMLU, HumanEval, GSM8K ni en tareas estándar; el foco del trabajo es la medición de memorización, no el rendimiento en tareas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~5,7 GB en fp32, ~2,8 GB en bf16/fp16, ~1,4 GB en int8 y ~0,7-0,9 GB en int4 (pesos); añadir unos cientos de MB para caché KV con contexto de 2.048 tokens y lote pequeño.
-- GPU recomendadas: cualquier GPU con 8 GB o más para bf16 (RTX 3060 Ti, RTX 4060, RTX 3070, L4); A100/H100 no son necesarias y quedarían infrautilizadas. Para fp32 sin cuantizar, 8-12 GB.
-- Cabe holgadamente en GPU consumer: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 e incluso en iGPU con 16 GB de memoria unificada usando cuantización int4.
-- Opciones de despliegue: `transformers` (ruta nativa), vLLM (`GPTNeoXForCausalLM`), Text Generation Inference (etiqueta `endpoints_compatible`), llama.cpp y Ollama previa conversión a GGUF con `convert-hf-to-gguf.py`.
-- Latencia y throughput: no disponibles; no se han publicado mediciones. En términos orientativos de la familia, un modelo de 1,4B en bf16 sobre una RTX 4090 suele moverse en el orden de centenares a pocos miles de tokens por segundo con lote, pero este dato no está verificado para este checkpoint concreto.
+- VRAM estimada para inferencia en fp16: aproximadamente 2,8 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, unos 4-6 GB para secuencias cortas.
+- En cuantización de 8 bits: alrededor de 1,5 GB de pesos; en 4 bits, en torno a 0,8-1 GB.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para fp16 en secuencias cortas; A100, H100 o RTX 4090 no son necesarias pero funcionan sin problema.
+- Cabe en GPU de consumo: sí, en RTX 3060 (12 GB), RTX 4060 Ti, RTX 4070, RTX 4090 y similares; también en GPUs con 8 GB si se usa cuantización.
+- Opciones de despliegue: transformers (librería nativa), text-generation-inference (el tag endpoints_compatible sugiere compatibilidad con TGI), llama.cpp y Ollama mediante conversión a GGUF, y vLLM para servir con throughput alto.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `jaydeepb/pythia-1.4b-fineweb-run2` (este) | 1,41B | 2.048 (ajuste a 128) | Pythia-1.4B + 1 época sobre 1M secuencias de 128 tokens de FineWeb | Apache 2.0 | Repositorio propio, 0 descargas |
-| `EleutherAI/pythia-1.4b` | 1,41B | 2.048 | Preentrenamiento sobre The Pile, 154 checkpoints publicados | Apache 2.0 | Muy extendido, ampliamente citado |
-| `EleutherAI/pythia-1.4b-deduped` | 1,41B | 2.048 | Igual que el anterior sobre The Pile deduplicado | Apache 2.0 | Muy extendido |
-| `EleutherAI/pythia-410m` | ~410M | 2.048 | Preentrenamiento sobre The Pile | Apache 2.0 | Extendido; alternativa si la VRAM es muy limitada |
+| jaydeepb/pythia-1.4b-fineweb-run2 | 1,41 B | no disponible (entrenado a 128 tokens) | Estudio de memorización (Run 2) | apache-2.0 | Hugging Face |
+| EleutherAI/pythia-1.4b | 1,41 B | 2048 tokens | Modelo base de propósito general e investigación | apache-2.0 | Hugging Face |
+| jaydeepb/pythia-1.4b-fineweb-run1 (Run 1 del mismo estudio) | 1,41 B | no disponible | Estudio de memorización (Run 1) | apache-2.0 | Hugging Face (referenciado en la model card) |
 
-Frente a los Pythia originales, este modelo no mejora capacidades: aporta un desplazamiento controlado de la distribución hacia FineWeb y una partición disjunta de datos pensada para experimentos de memorización. Frente a alternativas de tamaño similar orientadas a uso práctico (por ejemplo TinyLlama-1.1B o modelos de 1-2B instruidos), carece por completo de alineación y de plantilla de chat, por lo que no es sustituible en tareas de asistente. No se dispone de datos comparativos de rendimiento para establecer diferencias cuantitativas.
+La comparación con el modelo base es la más informativa: comparten arquitectura y número de parámetros, pero difieren en el propósito (investigación de memorización frente a uso general) y en el régimen de entrenamiento (una época sobre 1M secuencias de 128 tokens frente al entrenamiento original sobre The Pile). No se dispone de datos de rendimiento comparativo en benchmarks.
 
 ## Limitaciones y advertencias
 
-- Sin alineación: no hay RLHF, DPO ni ajuste a instrucciones, por lo que ignorará formatos de chat y producirá continuaciones de texto, no respuestas útiles.
-- Riesgo de alucinación alto: con 1,4B parámetros y solo ~128M tokens de ajuste, la coherencia a largo plazo es muy limitada y los hechos generados no son fiables.
-- Contexto efectivo degradado: aunque el base soporta 2.048 tokens, el ajuste con secuencias de 128 tokens puede deteriorar el comportamiento más allá de esa longitud; conviene validar la perplejidad por posición antes de usarlo con prompts largos.
-- Idiomas: no se declaran idiomas soportados y el corpus FineWeb es mayoritariamente inglés; el rendimiento en castellano no está documentado y previsiblemente será pobre.
-- Sesgos y contenido: FineWeb es una instantánea de web rastreada sin curación específica para este experimento, por lo que puede reflejar sesgos sociales, contenido tóxico y datos personales presentes en la web. No se documenta ningún filtrado adicional.
-- Licencia: Apache 2.0 permite uso comercial y modificaciones, pero se heredan las condiciones del modelo base Pythia; no hay garantías ni soporte del autor.
-- Naturaleza experimental: es un artefacto de investigación con 0 descargas y sin benchmarks; no debe desplegarse en producción orientada a usuario final.
-- Confusión con su pareja run1: los dos modelos comparten base y receta y solo difieren en la muestra de datos. No deben usarse indistintamente ni como clasificador; son sujetos de evaluación, no herramientas de predicción.
-- Sin datos de rendimiento ni de latencia publicados, cualquier estimación de coste en producción es especulativa.
+- Modelo de investigación: no está diseñado ni validado para uso en producción, atención al cliente ni generación de código.
+- Memorización deliberada: el ajuste fino sobre FineWeb implica que el modelo puede reproducir fragmentos literales de los datos de entrenamiento, con los riesgos de privacidad y copyright asociados.
+- Sesgos: no documentados, pero heredados del modelo base Pythia y de la distribución de FineWeb.
+- Riesgo de alucinación: alto en uso generativo general, ya que no ha recibido alineación ni ajuste instructivo.
+- Limitaciones de contexto: el entrenamiento se realizó con secuencias de 128 tokens; no se documenta la ventana de contexto efectiva tras el ajuste.
+- Idiomas: no se especifica qué idiomas cubre el ajuste; FineWeb es mayoritariamente inglés.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero el contenido memorizado de FineWeb puede estar sujeto a derechos de terceros; conviene revisar las condiciones de uso del dataset.
+- Caveat para producción: su uso en producción no está recomendado por el propio contexto del trabajo (artefacto experimental de un estudio académico).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jaydeepb/pythia-1.4b-fineweb-run2
-- Modelo base Pythia-1.4B: https://huggingface.co/EleutherAI/pythia-1.4b
-- Repositorio del proyecto Pythia: https://github.com/EleutherAI/pythia
-- Versión original v0 de Pythia-1.4B: https://huggingface.co/EleutherAI/pythia-1.4b-v0
+- Paper: https://arxiv.org/abs/2611.38437
+- Modelo base: https://huggingface.co/EleutherAI/pythia-1.4b
 - Dataset FineWeb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
-- Ficha de referencia Pythia-1.4B (LLM Reference): https://www.llmreference.com/model/pythia-1.4b
-- Análisis de Pythia-1.4B para despliegue autoalojado: https://llm.co/llms/pythia-1-4b

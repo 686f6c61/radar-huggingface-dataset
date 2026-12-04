@@ -2,11 +2,11 @@
 
 ## Resumen
 
-ThoxNano-135M es un ajuste fino (fine-tune) del modelo SmolLM-135M de Hugging Face, publicado por Thox-ai como el modelo de menor tamano de su linea de dispositivos THOX, orientado al nivel "ThoxKey". Se trata de un transformer decoder-only de 134.515.008 parametros entrenado mediante LoRA de rango 32 sobre un corpus propio de 982 ejemplos de chat, uso de herramientas y factualidad, cuyos pesos se han fusionado con los del modelo base. El resultado es un modelo de generacion de texto en ingles, con licencia Apache-2.0, distribuido tanto en safetensors como en GGUF Q4_K_M y con un Modelfile para Ollama.
+ThoxNano-135M es un ajuste fino del modelo base SmolLM-135M de Hugging Face, desarrollado por Thox-ai como el modelo de menor tamano de su linea de dispositivos THOX, concretamente para el nivel ThoxKey. Se trata de un fine-tune mediante LoRA de rango 32 sobre un corpus propio de 982 ejemplos de conversacion, uso de herramientas y factualidad, cuyos pesos se han fusionado en los pesos base. El objetivo declarado no es competir en capacidad bruta, sino proporcionar identidad, voz y comportamiento de enrutamiento de intenciones en el dispositivo, delegando el conocimiento factual en la capa de servicio.
 
-Su relevancia no reside en el rendimiento bruto, sino en el planteamiento de despliegue: es un modelo pensado para ejecutarse en hardware de muy baja capacidad (edge, on-device) y para operar dentro de una arquitectura "mesh" en la que un nodo anfitrion aporta el conocimiento factual y el modelo pequeno se limita a mantener la identidad, el tono y el enrutamiento de intenciones. El autor lo publica explicitamente como "grounding required": los pesos por si solos no son una fuente fiable de hechos.
+El modelo resuelve un problema muy concreto: disponer de un generador de texto extremadamente ligero (134,5 millones de parametros) que quepa en dispositivos con presupuesto de memoria muy reducido y que sirva como primera capa conversacional en una arquitectura de malla (mesh), donde un host conectado realiza el computo pesado y aporta los hechos. Su relevancia actual reside en la tendencia hacia el despliegue local-first y on-device, donde modelos de este tamano permiten inferencia en CPU y en hardware de gama baja.
 
-Con 135M de parametros y un contexto heredado del modelo base, ThoxNano-135M compite en la categoria de modelos ultraligeros para asistentes locales, no en la de modelos de proposito general. Su interes para desarrolladores es como pieza de infraestructura: un componente barato de enrutamiento y conversacion breve dentro de un sistema mayor.
+La arquitectura es la de SmolLM-135M, un transformer decoder-only, y el repositorio distribuye pesos en safetensors, una cuantizacion GGUF Q4_K_M de aproximadamente 105 MB, un Modelfile de Ollama y la plantilla de chat. La licencia es Apache-2.0 y el unico idioma declarado es el ingles.
 
 ## Especificaciones tecnicas
 
@@ -14,82 +14,82 @@ Con 135M de parametros y un contexto heredado del modelo base, ThoxNano-135M com
 |---|---|
 | Arquitectura | Transformer decoder-only (heredada de SmolLM-135M) |
 | Parametros totales | 134.515.008 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada de SmolLM-135M) |
-| Tipos de cuantizacion | GGUF Q4_K_M (publicado); safetensors en precision original |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (269.060.552 B), GGUF Q4_K_M (105.453.888 B), Modelfile para Ollama |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF Q4_K_M; pesos completos en safetensors |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, GGUF (Q4_K_M), Modelfile de Ollama |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base HuggingFaceTB/SmolLM-135M: un transformer decoder-only denso de 135M de parametros. Thox-ai no modifica la topologia, sino que aplica un ajuste fino supervisado (SFT) mediante LoRA de rango 32 sobre un corpus propio de 982 ejemplos que combina conversacion, uso de herramientas y factualidad. Los adaptadores se fusionan posteriormente en los pesos base, de modo que el repositorio contiene pesos completos y no un adaptador separado.
+El modelo parte de SmolLM-135M, un transformer decoder-only de 135 millones de parametros. Sobre esa base, Thox-ai aplico un ajuste fino supervisado (SFT) mediante LoRA de rango 32, entrenado sobre un corpus propio de 982 ejemplos que combinan conversacion, uso de herramientas y factualidad. Posteriormente, los adaptadores LoRA se fusionaron en los pesos base, de modo que el repositorio distribuye un unico conjunto de pesos ya fusionado, sin adaptadores separados.
 
-No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset, ni si se aplicaron fases de RLHF o DPO. El repositorio incluye un `training_summary.json` y un `chat_template.jinja` que documentan el procedimiento y la plantilla de conversacion, respectivamente. La innovacion tecnica del proyecto no esta en el modelo sino en el esquema de despliegue: inferencia en el dispositivo con conocimiento factual inyectado por la capa de servicio (grounding), y derivacion a un nodo de malla de mayor capacidad cuando la consulta excede el ambito trivial.
+No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion detallada del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o mecanismos de atencion lineal; el modelo hereda la arquitectura del base sin modificaciones estructurales declaradas. El repositorio incluye un archivo `training_summary.json` y una plantilla de chat propia (`chat_template.jinja`).
 
 ## Capacidades
 
-- Generacion de texto conversacional breve, con respuestas cortas y superficiales propias de su escala.
-- Enrutamiento de intenciones (intent routing) dentro de la jerarquia de dispositivos THOX.
-- Uso de herramientas (tool use) a nivel basico, segun el corpus de entrenamiento.
-- Plantilla de chat incluida (`chat_template.jinja`) para integracion en pipelines conversacionales.
-- Ejecucion local en Ollama mediante el Modelfile publicado.
-- Capacidad multilingue limitada al ingles.
-- No se documentan capacidades de vision, audio, modo thinking ni razonamiento multi-paso avanzado.
+- Generacion de texto conversacional de respuesta muy corta, orientada a intercambios triviales.
+- Enrutamiento de intenciones (routing intents) dentro de la jerarquia de dispositivos THOX.
+- Uso de herramientas y function calling a nivel basico, segun el corpus de entrenamiento declarado.
+- Comportamiento de identidad y voz del producto (tono, formato de respuesta).
+- Capacidad multilingue limitada: solo se declara soporte de ingles.
+- No se declaran capacidades de vision, audio, modo de razonamiento extendido ni agentes multi-paso autonomos.
 
 ## Casos de uso
 
-- Enrutamiento de intenciones en asistentes locales: el modelo clasifica la consulta del usuario y decide si se resuelve localmente o se deriva a un nodo de malla de mayor capacidad, aprovechando su bajo coste de inferencia.
-- Respuestas conversacionales breves en dispositivos edge: adecuado para confirmaciones, saludos y respuestas de una o dos frases donde no se requiere conocimiento factual.
-- Capa de voz e identidad en hardware dedicado: mantiene el tono y la persona del asistente THOX en dispositivos con recursos minimos, con los hechos aportados por la capa de servicio.
-- Prototipado rapido de asistentes con Ollama: el Modelfile y el GGUF Q4_K_M permiten levantar un endpoint conversacional en minutos en un portatil convencional.
-- Filtrado y preprocesado de consultas: al ser un modelo de 135M, puede ejecutarse en paralelo a un modelo mayor para tareas de clasificacion, normalizacion o deteccion de intencion antes de la llamada principal.
-- Pruebas de integracion en pipelines de agentes: util como modelo "dummy" o de respaldo en sistemas multi-agente donde el coste por token debe ser minimo y la latencia prioritaria.
-- Educacion y experimentacion: su tamano permite estudiar el efecto del fine-tuning SFT y del grounding en un modelo pequeño sin infraestructura significativa.
+- Primera capa conversacional en el dispositivo ThoxKey: el modelo gestiona saludos, confirmaciones y respuestas triviales localmente, reduciendo la latencia y el consumo de red antes de escalar a un nodo de malla mayor.
+- Enrutamiento de intenciones: clasifica la peticion del usuario en categorias predefinidas para decidir si se responde en local o se delega a un modelo mayor en el host conectado.
+- Asistente de voz o interfaz de comandos en hardware de gama baja: al ocupar aproximadamente 105 MB en Q4_K_M, puede ejecutarse en dispositivos con 4 GB o menos de memoria, incluyendo un host de sobremesa.
+- Prototipado rapido de productos con identidad de marca: sirve para validar plantillas de chat, tono y flujo de conversacion antes de invertir en modelos mayores.
+- Despliegue local-first con Ollama: integracion en un pipeline de desarrollo mediante `ollama run`, util para pruebas de integracion continuas de la capa conversacional.
+- Filtrado y preprocesado de consultas: dado su bajo coste computacional, puede actuar como clasificador o generador de etiquetas en flujos donde la precision no es critica.
+- Demostraciones educativas de fine-tuning LoRA: el repositorio documenta el procedimiento y los artefactos, lo que lo hace util como ejemplo de ajuste de un modelo de 135M.
 
 ## Benchmarks y rendimiento
 
+Los unicos datos publicados corresponden a la puerta de factualidad propia del autor, GATE49 (49 preguntas, solo pesos, sin grounding de la capa de servicio, conjunto de desarrollo ponderado por absteccion):
+
 | Benchmark | Resultado |
 |---|---|
-| THOX GATE49 (factualidad, conjunto de desarrollo, ponderado por abstención) | 23/49 aprobados, media 3.0/5 |
-| Fallos duros (hard failures) | 10 |
+| GATE49 (total) | 23/49, media 3,0/5 |
+| Fallos graves (hard failures) | 10 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible. El propio autor califica el resultado de GATE49 como debil y esperable a esta escala, y senala que el modelo se publica por su comportamiento de identidad, voz y enrutamiento bajo grounding, no por su recall factual desde los pesos.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en Q4_K_M (fichero GGUF de 105 MB); en torno a 0,5-1 GB en safetensors en fp32/fp16 segun el runtime.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Cualquier GPU consumer moderna (GTX 1060 en adelante, RTX 3060/4060, RTX 4090) lo ejecuta con holgura.
-- Cabe en cualquier GPU consumer e incluso en dispositivos integrados y moviles con runtime adecuado.
-- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxnano-135m`), llama.cpp con el GGUF Q4_K_M, y runtimes compatibles con safetensors (transformers). No se documenta soporte especifico para vLLM o TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada; a 135M de parametros se espera latencia de decenas de milisegundos por token en CPU moderna, aunque no hay mediciones publicadas.
+- VRAM estimada: aproximadamente 0,10 GB para el GGUF Q4_K_M; en torno a 0,27 GB para los pesos safetensors en precision completa.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU consumer moderna (por ejemplo, GTX 1060 o superior) es mas que suficiente, aunque no aporta ventaja significativa frente a CPU.
+- Cabe en cualquier GPU consumer y en practicamente cualquier sistema con 4 GB o mas de RAM.
+- Opciones de despliegue: Ollama (via `ollama run Thox-ai/thoxnano-135m`), llama.cpp con el GGUF, y carga directa de safetensors con transformers.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por tamano, se espera inferencia en CPU a velocidad interactiva en hardware moderno, pero no se aportan mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| ThoxNano-135M | 135M | No disponible | Apache-2.0 | Fine-tune SFT de SmolLM-135M con grounding obligatorio; solo ingles |
-| HuggingFaceTB/SmolLM-135M | 135M | No disponible en esta ficha | Apache-2.0 | Modelo base; sin ajuste conversacional especifico de THOX |
-| SmolLM2-135M | 135M | No disponible en esta ficha | Apache-2.0 | Generacion posterior de la familia SmolLM; no evaluado aqui |
-| Qwen2.5-0.5B | 500M | No disponible en esta ficha | Apache-2.0 | Alternativa de mayor tamano con capacidades multilingues superiores |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| ThoxNano-135M | 135M | no disponible | Apache-2.0 | Hugging Face, Ollama | Fine-tune LoRA de SmolLM-135M, solo ingles |
+| SmolLM-135M (base) | 135M | no disponible | Apache-2.0 | Hugging Face | Modelo base sin ajuste de identidad ni routing |
+| SmolLM2-135M | 135M | no disponible | Apache-2.0 | Hugging Face | Generacion posterior de la familia SmolLM |
+| Qwen2.5-0.5B | 0,5B | no disponible | Apache-2.0 | Hugging Face | Mayor capacidad, mayor huella de memoria |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada; la comparacion se limita a parametros, licencia y disponibilidad.
+Los datos de contexto y rendimiento de los modelos comparables no estan disponibles en la informacion proporcionada; la comparacion se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Techo de capacidad muy bajo: a 135M de parametros se esperan respuestas cortas y superficiales, con ecos ocasionales de plantilla.
-- Respuestas factuales no fiables desde los pesos; el autor exige grounding en la capa de servicio para cualquier dato factual.
-- Riesgo de alucinacion alto en consultas que requieran conocimiento del mundo.
-- Solo soporta ingles; no hay capacidades multilingues documentadas.
-- No cualificado en hardware de dispositivo ThoxKey segun la propia model card.
-- Fuera de alcance: decisiones sanitarias, legales o de seguridad sin supervision humana.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo se distribuye con la advertencia explicita de que no debe usarse como fuente autonoma de hechos de THOX.
-- El resultado de GATE49 (23/49) indica un rendimiento debil incluso en el conjunto de desarrollo del propio autor.
+- Techo de capacidad muy bajo por el tamano: se esperan respuestas cortas y superficiales, con ecos ocasionales de plantilla.
+- Las respuestas factuales a partir de los pesos desnudos no son fiables; el propio autor exige grounding en la capa de servicio para cualquier dato de THOX.
+- Resultado debil en la puerta de factualidad propia (23/49, 10 fallos graves), reconocido por el autor como postura esperada a este tamano.
+- Solo se declara soporte de ingles; el rendimiento en castellano no esta documentado y previsiblemente sera deficiente.
+- El build no ha sido cualificado en el hardware real del dispositivo ThoxKey.
+- Uso fuera de alcance: decisiones medicas, legales o de seguridad sin supervision humana.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo no debe presentarse como fuente autonoma de hechos.
+- Riesgo de alucinacion elevado en cualquier consulta que requiera conocimiento del mundo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Thox-ai/ThoxNano-135M
+- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxNano-135M
+- Whitepapers y datasets de THOX: https://huggingface.co/datasets/Thox-ai/thox-whitepapers
+- Sitio del fabricante: https://www.thox.ai
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM-135M
-- Demo de dispositivos virtuales: https://thox.ai/#demo-callout-home_lineup
-- Campana de Kickstarter: https://www.kickstarter.com/projects/thox/four-devices-one-private-ai-ecosystem-thoxai
-- Repositorio Ollama: `ollama run Thox-ai/thoxnano-135m`

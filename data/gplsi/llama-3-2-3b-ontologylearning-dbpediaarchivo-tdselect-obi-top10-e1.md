@@ -2,91 +2,91 @@
 
 ## Resumen
 
-El modelo `gplsi/Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1` es un ajuste fino (fine-tuning) del modelo base Meta Llama 3.2 de 3.000 millones de parametros, publicado por el grupo de investigacion GPLSI. Su nombre codifica el pipeline de entrenamiento: aprendizaje de ontologias (Ontology Learning) sobre el archivo de DBpedia, con seleccion de tipos de datos (TDSelect), generacion de instancias de ontologia (OBI, Ontology-Based Information) y un subconjunto Top10, en la epoca o iteracion `e1`.
+El modelo `Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1` es un checkpoint de lenguaje causal desarrollado por el grupo GPLSI de la Universidad de Alicante. Parte de `meta-llama/Llama-3.2-3B` y ha recibido una época de preentrenamiento continuado (continual pretraining, CPT) sobre un subconjunto de DBpedia Archivo seleccionado específicamente para la tarea de descubrimiento de taxonomías sobre la ontología OBI (Ontology for Biomedical Investigations).
 
-El modelo aborda una tarea de investigacion muy especifica dentro del procesamiento de lenguaje natural: la extraccion y estructuración automatica de conocimiento para la construccion de ontologias a partir de fuentes enciclopedicas como DBpedia. No se trata de un modelo de proposito general, sino de un artefacto experimental orientado a experimentos academicos de ingenieria ontologica.
+El modelo no es un asistente conversacional final, sino un punto de partida para el ajuste supervisado. Su propósito es adaptar el modelo base al dominio ontológico y a la sintaxis RDF/OWL antes de la fase de clasificación. El checkpoint resultante de ese ajuste posterior es el que se emplea en la competición LLMs4OL Challenge 2025 para la tarea de taxonomy discovery sobre OBI.
 
-La relevancia del modelo es limitada fuera del contexto de investigacion del que procede. Se publica bajo licencia Apache 2.0, no registra descargas y cuenta con un unico "like" en Hugging Face, lo que sugiere un uso restringido al equipo autor. La model card publicada es practicamente vacia (solo el campo de licencia), por lo que la mayor parte de las especificaciones tecnicas no estan documentadas por el autor y se infieren del modelo base.
+La relevancia de este checkpoint radica en su enfoque metodológico: la selección de datos de CPT no es aleatoria, sino que se basa en métricas de ontología, texto y semántica ponderadas por su asociación con el F1 downstream. El corpus Top10 seleccionado representa aproximadamente el 10% del corpus filtrado por número de tokens y está dominado por Gazetteer (GAZ) y NCBI Taxonomy.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Llama 3.2 3B; no confirmado por el autor) |
-| Parametros totales | 3.000 millones (modelo base Llama 3.2 3B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Llama 3.2 3B soporta 128.000 tokens; no confirmado en este fine-tuning) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (no se especifica safetensors ni GGUF en la informacion proporcionada) |
+| Arquitectura | Transformer decoder-only (Llama 3.2) |
+| Parametros totales | 3.212.749.824 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 8.192 tokens (ventana de entrenamiento CPT); contexto nativo de Llama 3.2-3B: 128.000 tokens |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
+| Idiomas soportados | no disponible (no se documenta en la model card) |
+| Licencia | Llama 3.2 Community License |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura en la model card publicada, que unicamente declara la licencia Apache 2.0. Por el identificador del modelo se deduce que parte del checkpoint oficial de Meta Llama 3.2 3B, un transformer decoder-only con atención por grupos (GQA) y un vocabulario ampliado respecto a Llama 2. No obstante, el autor no confirma ni documenta estos detalles en la ficha.
+El modelo es un transformer decoder-only denso de 3.212.749.824 parámetros, heredado de la arquitectura Llama 3.2-3B. Sobre esa base se aplicó una época de preentrenamiento continuado con objetivo de modelado de lenguaje causal y una ventana de entrenamiento de 8.192 tokens.
 
-En cuanto al entrenamiento, el nombre del modelo indica un ajuste fino orientado a una tarea de aprendizaje de ontologias sobre DBpedia, con una fase de seleccion de tipos (TDSelect) y una variante de evaluacion Top10 en la primera epoca (`e1`). No se especifica el numero de tokens de entrenamiento, la composicion del dataset, si hubo RLHF, DPO o supervision puramente supervisada, ni ninguna innovacion tecnica adicional. Toda esta informacion debe considerarse no disponible.
+Los datos de CPT provienen del snapshot de DBpedia Archivo del 15 de julio de 2025 en formato Turtle. El corpus fue fragmentado y cribado para retener declaraciones explícitas de subclase que coincidieran con los pares dirigidos de test del benchmark. Los ficheros se clasificaron por dominio mediante métricas de ontología, texto y semántica, ponderadas según su asociación con el F1 downstream calculado sobre corpus de entrenamiento muestreados aleatoriamente. El subconjunto Top10 contiene los ficheros mejor clasificados hasta aproximadamente el 10% del corpus filtrado por número de tokens, con predominio de Gazetteer (GAZ) y NCBI Taxonomy.
+
+No se documenta en la información disponible el uso de RLHF, DPO ni innovaciones de decodificación especulativa. El checkpoint está diseñado como base para un ajuste supervisado posterior orientado a clasificación, no como modelo generativo de propósito general.
 
 ## Capacidades
 
-- Generacion de texto en el dominio del modelo base Llama 3.2 3B, condicionada por el ajuste fino.
-- Extraccion y estructuración de conocimiento orientada a la construccion de ontologias a partir de datos de DBpedia (segun el identificador del modelo).
-- Seleccion de tipos de datos (TDSelect) como parte del pipeline de aprendizaje de ontologias.
-- Generacion de instancias de ontologia (OBI) en el contexto del experimento Top10.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Generación de texto causal en el dominio ontológico y RDF/OWL tras el CPT.
+- Modelado de lenguaje sobre tripletas y declaraciones de subclase en Turtle.
+- Punto de partida para ajuste supervisado en tareas de clasificación de taxonomías.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (no es el objetivo del checkpoint).
+- Capacidades multilingües: no documentadas.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigacion academica en aprendizaje de ontologias: el modelo puede utilizarse como componente en pipelines experimentales que extraigan conceptos y relaciones de DBpedia para construir o enriquecer ontologias de dominio. Es adecuado por su entrenamiento especifico en esta tarea, aunque su uso queda limitado a entornos de investigacion.
-- Reproduccion de experimentos de ingenieria ontologica: sirve para replicar los resultados del pipeline TDSelect/OBI/Top10 descrito en el identificador del modelo, comparando variantes de ajuste fino.
-- Extraccion de tipos y entidades desde textos enciclopedicos: puede emplearse para clasificar y estructurar informacion de articulos de DBpedia en esquemas formales.
-- Generacion de tripletas sujeto-predicado-objeto en contextos controlados: util para tareas de poblado de bases de conocimiento, siempre con validacion humana posterior.
-- Evaluacion comparativa de fine-tunings sobre Llama 3.2 3B: sirve como punto de referencia en estudios que midan el efecto de ajustes especificos de dominio frente al modelo base.
-- Prototipado de asistentes de curaduria de datos: en entornos internos de investigacion, puede asistir en la revision y normalizacion de esquemas ontologicos, aunque sin garantias de calidad en produccion.
+- Descubrimiento de taxonomías biomédicas: el checkpoint se usa como base para el ajuste supervisado que clasifica pares de términos como relación de subclase en OBI, aprovechando la adaptación previa al vocabulario ontológico.
+- Investigación en selección de datos para CPT: sirve como referencia reproducible para estudiar cómo la selección guiada por métricas de ontología afecta al F1 downstream en tareas de clasificación.
+- Experimentos de adaptación de dominio en ontologías: permite comparar el efecto del CPT sobre DBpedia Archivo frente al modelo base sin adaptar en tareas de descubrimiento de relaciones jerárquicas.
+- Punto de partida para fine-tuning en clasificación de subclases: al cargarse con `AutoModelForCausalLM`, se puede inicializar una cabeza de clasificación para predecir si un par de entidades mantiene una relación de subclase.
+- Reproducción de resultados del LLMs4OL Challenge 2025: el checkpoint es el eslabón intermedio documentado entre el modelo base y el clasificador final, lo que facilita la replicación del pipeline completo.
+- Estudio de corpus RDF en formato Turtle: el modelo ha visto declaraciones de subclase reales de DBpedia Archivo, por lo que puede emplearse en tareas auxiliares de modelado de lenguaje sobre grafos de conocimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los resultados del benchmark se reportan en la model card del checkpoint ajustado (`gplsi/Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1-ft`), no en este checkpoint intermedio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa del modelo base Llama 3.2 3B, en FP16 requiere aproximadamente 6-7 GB de VRAM, y en cuantizacion de 4 bits en torno a 2-3 GB, aunque estos valores no estan confirmados para este checkpoint.
-- GPU recomendadas: no disponible. Por tamano del modelo base, una RTX 3090, RTX 4090, A10, A100 o H100 serian suficientes, pero el autor no lo especifica.
-- Compatibilidad con GPU de consumo: no confirmada, aunque por el tamano del modelo base (3B) es plausible en GPUs con 8 GB o mas en cuantizacion, sin datos oficiales.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles. No se indica si el checkpoint se publica en safetensors, GGUF u otro formato.
+- VRAM estimada para inferencia en fp16: aproximadamente 6,4 GB solo para pesos, más overhead de activaciones y KV cache.
+- VRAM estimada en 8 bits: aproximadamente 3,2 GB; en 4 bits: aproximadamente 1,6 GB (cuantizaciones no publicadas por el autor, estimaciones teóricas).
+- GPU recomendadas: A100, H100 o L40S para entrenamiento y ajuste; RTX 4090, RTX 3090 o RTX 4080 para inferencia en fp16.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en fp16 y en tarjetas con 4-6 GB si se cuantiza.
+- Opciones de despliegue: transformers (probado por el autor), text-generation-inference (tag `text-generation-inference`), vLLM y llama.cpp tras conversión a GGUF.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| gplsi/Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1 | 3B (base Llama 3.2 3B) | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| meta-llama/Llama-3.2-3B | 3B | 128.000 tokens | Llama 3.2 Community License | Hugging Face, ampliamente utilizado |
-| meta-llama/Llama-3.2-1B | 1B | 128.000 tokens | Llama 3.2 Community License | Hugging Face, ampliamente utilizado |
-| Modelos especializados en ontologias: no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa con alternativas especializadas en aprendizaje de ontologias no esta disponible en la informacion proporcionada. Frente al modelo base Llama 3.2 3B, este checkpoint se diferencia unicamente por el ajuste fino de dominio, sin que el autor documente mejoras cuantificadas.
+| Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1 | 3,21 B | 8.192 (entrenamiento) / 128.000 (nativo) | Llama 3.2 Community | CPT sobre DBpedia Archivo para descubrimiento de taxonomías |
+| meta-llama/Llama-3.2-3B | 3,21 B | 128.000 | Llama 3.2 Community | Modelo base generalista sin adaptación ontológica |
+| gplsi/Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1-ft | 3,21 B | no disponible | Llama 3.2 Community | Checkpoint ajustado para clasificación de taxonomías en OBI |
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: solo declara la licencia, sin informacion sobre datos de entrenamiento, evaluacion ni limitaciones.
-- Riesgo elevado de sobreajuste al dominio de DBpedia y al pipeline experimental concreto, lo que reduce su utilidad fuera de ese contexto.
-- Ausencia de benchmarks publicados: no es posible verificar su rendimiento frente al modelo base ni frente a alternativas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje de 3B, especialmente en tareas de extraccion de conocimiento estructurado.
-- Sesgos desconocidos: no se documenta la composicion del dataset de ajuste fino ni posibles sesgos introducidos.
-- Idiomas soportados no declarados: se desconoce si el ajuste fino conserva el multilingüismo del modelo base.
-- Restricciones de licencia: aunque la ficha declara Apache 2.0, el modelo deriva de Llama 3.2, cuya licencia original (Llama 3.2 Community License) impone condiciones adicionales de uso comercial y atribucion. Conviene verificar la compatibilidad antes de un uso en produccion.
-- Sin descargas ni validacion por parte de la comunidad: no hay evidencia de uso externo ni de calidad del checkpoint.
-- Formato de pesos no confirmado: puede requerir conversion para su uso en herramientas estandar de inferencia.
-- No apto para produccion sin validacion previa: se trata de un artefacto de investigacion sin garantias de robustez.
+- Es un checkpoint intermedio de CPT, no un modelo instruido ni conversacional; su uso directo para generación libre producirá resultados pobres.
+- No se han publicado evaluaciones de sesgo ni de alucinación para este checkpoint.
+- El corpus de CPT está dominado por Gazetteer y NCBI Taxonomy, lo que puede sesgar la representación hacia esos dominios dentro de OBI.
+- Los idiomas soportados no están documentados; no se garantiza un comportamiento multilingüe específico.
+- La licencia Llama 3.2 Community impone restricciones de uso comercial y obligaciones de atribución; debe revisarse antes de cualquier despliegue en producción.
+- El modelo está pensado para investigación en el contexto del LLMs4OL Challenge 2025; no se recomienda su uso en producción sin un ajuste y evaluación adicionales.
+- La ventana de entrenamiento de 8.192 tokens no implica que el modelo haya sido optimizado para contextos largos, aunque herede el contexto nativo de 128.000 tokens de Llama 3.2-3B.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gplsi/Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1
-- Modelo base Llama 3.2 3B: https://huggingface.co/meta-llama/Llama-3.2-3B
-- Organizacion GPLSI en Hugging Face: https://huggingface.co/gplsi
-- DBpedia Archivo: no disponible en la informacion proporcionada
-- Paper o blog del autor: no disponible en la informacion proporcionada
+- Modelo en Hugging Face: https://huggingface.co/gplsi/Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1
+- Checkpoint ajustado: https://huggingface.co/gplsi/Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1-ft
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B
+- Licencia Llama 3.2: https://huggingface.co/meta-llama/Llama-3.2-3B/blob/main/LICENSE.txt
+- Dataset OBI Top10: https://huggingface.co/datasets/gplsi/DBpediaOntoTrain-for-TaxonomyDiscovery-OBI-Top10
+- Dataset OBI Full: https://huggingface.co/datasets/gplsi/DBpediaOntoTrain-for-TaxonomyDiscovery-OBI-Full
+- Pipeline de selección: https://github.com/gplsi/OntoSelect4CPT
+- Código de CPT: https://github.com/gplsi/LMTK/tree/deterministic
+- DBpedia Archivo: https://www.dbpedia.org/resources/archivo/

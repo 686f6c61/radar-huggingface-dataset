@@ -1,108 +1,100 @@
 # shaohao011/LynnReal-Hand-Fast-preview
 
 ## Resumen
+LynnReal-Hand-Fast es un modelo del mundo (world model) generativo de vídeo controlado por manos, desarrollado por shaohao011 y publicado bajo el paraguas del proyecto LynnReal. Genera vídeo a partir de una imagen inicial, un prompt de texto, un vídeo de movimiento de manos y trayectorias de cámara alineadas, produciendo clips causales por fragmentos (chunk-by-chunk) con un anclaje fijo del primer fotograma. El modelo se presenta como una variante "Fast" especializada en muestreo, derivada por ajuste fino del modelo base LynnReal-Hand-Base-1.0.
 
-LynnReal-Hand-Fast-preview es un modelo de mundo (world model) generativo de vídeo controlado por manos, desarrollado por shaohao011 y publicado bajo el paraguas del proyecto LynnReal-AI. El modelo parte de una imagen inicial, un prompt de texto, una secuencia de movimiento de manos y una trayectoria de cámara, y genera vídeo de forma causal y por fragmentos (chunk-by-chunk), lo que permite su uso en escenarios de streaming. Se trata de un fine-tune especializado en muestreo (sampling-specialized) del modelo base LynnReal-Hand-Base-1.0.
+Técnicamente se apoya en un backbone transformer causal de 33.138.827.904 parámetros (aproximadamente 33B) con solo tres pasos de muestreo por fragmento, contexto deslizante W2 (fragmento actual más el anterior) y una resolución por defecto de 960 × 540 con 17 fotogramas RGB por fragmento completo. Incorpora un codificador compacto de manos, un VAE nativo H3 y un decodificador Ultra-Fast-VAE, además de componentes de condicionamiento Qwen para imagen y texto.
 
-La arquitectura es un transformer causal autorregresivo de aproximadamente 33.138 millones de parámetros (33B), orientado a la generación de vídeo de pocos pasos (few-step generation): tres pasos de muestreo por fragmento. Incorpora un contexto deslizante W2 (el fragmento actual más el fragmento generado precedente, con un ancla fija en el primer fotograma), un codificador compacto de manos y un decodificador Ultra-Fast-VAE. La resolución de salida por defecto es de 960 × 540 con 17 fotogramas RGB por fragmento completo.
+Su relevancia radica en la generación de vídeo en streaming con latencia baja y control fino de manos y cámara, un caso de uso poco cubierto por los modelos de imagen-a-vídeo convencionales. El modelo se publica con licencia comunitaria minimax-h3-community y requiere un entorno de inferencia específico (runtime LynnReal-Hand) validado únicamente sobre una GPU NVIDIA H200.
 
-Su relevancia actual radica en que combina tres tendencias de investigación punteras: modelos de mundo para vídeo, generación controlable de alta fidelidad (control de manos y cámara) y generación autorregresiva en streaming con pocos pasos, lo que lo hace apto para aplicaciones interactivas. El modelo reutiliza componentes de acondicionamiento del release oficial de MiniMax H3 (VAE nativa y codificador Qwen de imagen/texto) y se distribuye con licencia comunitaria MiniMax H3.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal autorregresivo (world model de vídeo) con contexto deslizante W2 y muestreo de pocos pasos |
-| Parametros totales | 33.138.827.904 (~33B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en tokens; contexto de vídeo W2 (fragmento actual + fragmento previo + ancla del primer fotograma), 17 fotogramas RGB por fragmento |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Transformer causal autorregresivo para generación de vídeo (backbone de 33B especializado en muestreo), con codificador de manos, VAE nativo H3 y decodificador Ultra-Fast-VAE |
+| Parámetros totales | 33.138.827.904 (aprox. 33B) |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | Contexto deslizante W2: fragmento actual más fragmento anterior generado, con anclaje fijo del primer fotograma; longitud en tokens no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other (minimax-h3-community) |
-| Formato de pesos | safetensors (repo de 262,2 GB) |
+| Licencia | minimax-h3-community (license: other) |
+| Formato de pesos | safetensors (repositorio de 262,2 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo emplea un backbone transformer causal orientado a la generación de vídeo por fragmentos, con un esquema autorregresivo de streaming. Cada fragmento completo produce 17 fotogramas RGB a 960 × 540, y el contexto se gestiona mediante una ventana deslizante W2 que condiciona cada fragmento con el fragmento actual y el anterior, manteniendo un anclaje fijo del primer fotograma para preservar la coherencia temporal. El muestreo está especializado en tres pasos por fragmento con un desplazamiento (shift) de 3 y un calendario fijo; cambiar el calendario requiere una nueva exportación del modelo.
 
-LynnReal-Hand-Fast se construye sobre un backbone transformer causal de 33B especializado en muestreo, derivado por fine-tune del modelo LynnReal-Hand-Base-1.0. La generación es autorregresiva y causal por fragmentos: cada fragmento se condiciona en la historia ya generada, empleando un contexto deslizante W2 que mantiene el fragmento actual y el inmediatamente anterior, junto con un ancla fija del primer fotograma para preservar la coherencia temporal. El modelo opera con un schedule fijo de tres pasos de muestreo y shift 3.
-
-El paquete incluye el transformer especializado en muestreo, los parámetros de acondicionamiento temporal en streaming, la VAE nativa H3, el codificador Qwen de imagen/texto con tokenizer y processor, el scheduler, el codificador compacto de manos (en `hand_encoder/`) y el decodificador Ultra-Fast-VAE (en `decoder/`). Los componentes de acondicionamiento nativos provienen del release oficial de MiniMax H3. Una innovación destacable es la optimización de memoria AdaLN: el transformer incluye únicamente las tablas de modulación AdaLN requeridas por su schedule de muestreo por defecto, omitiendo las matrices de proyección aprendidas por bloque, lo que reduce el tamaño de descarga y la memoria residente de parámetros; cambiar el schedule exige una nueva exportación. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
+El paquete incluye el transformer especializado en muestreo, parámetros de condicionamiento temporal en streaming, el VAE nativo H3, el codificador de imagen y texto Qwen, tokenizador y vocabulario, procesador, scheduler, el codificador de manos emparejado y el decodificador Ultra-Fast-VAE. Los componentes de condicionamiento nativos (VAE y Qwen) provienen de la release oficial de MiniMax H3. El transformer incorpora únicamente las tablas de modulación AdaLN requeridas por su calendario de muestreo por defecto, omitiendo las matrices de proyección aprendidas por bloque, lo que reduce el tamaño de descarga y la memoria de parámetros residentes. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
-
-- Generación de vídeo a partir de imagen (image-to-video) condicionada por prompt de texto.
-- Control explícito de movimiento de manos mediante un codificador compacto de manos y una secuencia de vídeo de mano como entrada.
-- Control de cámara mediante arrays de poses de cámara alineados.
-- Generación causal y autorregresiva por fragmentos, apta para streaming de vídeo.
-- Generación de pocos pasos: tres pasos de muestreo por fragmento.
-- Salida a 960 × 540 con 17 fotogramas RGB por fragmento completo.
-- Soporte de longitudes de entrada de 124, 158, 243 o 260 fotogramas, preservando la tasa de fotogramas de entrada.
-- Inferencia estándar y acelerada mediante el runtime LynnReal-Hand (con compilación y captura de CUDA graphs en el primer arranque).
-- Comparación visual opcional contra un vídeo de referencia.
-- Soporte de tool calling / function calling: no disponible.
-- Capacidades multilingües: no disponible.
+- Generación de vídeo imagen-a-vídeo condicionada por texto, movimiento de manos y poses de cámara.
+- Control fino de manos mediante un codificador compacto de manos dedicado.
+- Control de cámara mediante arreglos de poses alineadas.
+- Generación causal y por fragmentos (chunk-by-chunk) con streaming de vídeo.
+- Generación en pocos pasos: tres pasos de muestreo por fragmento.
+- Decodificación acelerada mediante Ultra-Fast-VAE.
+- Inferencia estándar y acelerada a través del runtime LynnReal-Hand, con ruta optimizada que incluye compilación y captura de grafos CUDA.
+- Soporte de vídeo de referencia opcional para comparación visual.
+- Entrada de vídeo de manos con 124, 158, 243 o 260 fotogramas, preservando la tasa de fotogramas de entrada.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo textual en la información disponible.
 
 ## Casos de uso
-
-- Creación de contenido interactivo con avatares: el modelo permite generar vídeo de un personaje cuyas manos siguen una secuencia de movimiento capturada, manteniendo coherencia temporal gracias al contexto W2 y al ancla del primer fotograma.
-- Previsualización de animación y storyboard: a partir de una imagen clave y un prompt, se generan fragmentos de vídeo de 17 fotogramas a 960 × 540 para validar encuadres y movimientos de cámara antes de una producción completa.
-- Control de cámara virtual en postproducción: los arrays de poses de cámara permiten reproducir trayectorias cinematográficas sobre una escena generada, útil para previsualización de planos.
-- Streaming de vídeo generativo en aplicaciones en tiempo real: la naturaleza causal y el rendimiento de 17,94 FPS sostenidos en una H200 lo hacen viable para pipelines de vídeo por fragmentos con baja latencia (0,743 s de respuesta media por fragmento).
-- Investigación en modelos de mundo: sirve como banco de pruebas para estudiar generación autorregresiva de vídeo con condicionamiento multimodal (texto, mano, cámara) y contextos deslizantes.
-- Prototipado de interfaces humano-máquina: la codificación online de la mano permite mapear gestos capturados a movimientos generados, aplicable a demos de telepresencia o animación dirigida por gestos.
-- Evaluación de técnicas de decodificación rápida: la integración de Ultra-Fast-VAE y del path acelerado permite medir compromisos entre latencia, memoria y calidad en generación de vídeo.
+- Generación de vídeo con control de manos para animación de personajes: el modelo toma una imagen inicial y un vídeo de movimiento de manos para producir un clip coherente a 960 × 540, adecuado para previsualización de animaciones o prototipado de secuencias manipulativas.
+- Previsualización de escenas con cámara controlada: gracias a las poses de cámara alineadas, se pueden generar tomas con movimientos de cámara definidos por el usuario, útil en previsualización cinematográfica y storyboarding.
+- Streaming de vídeo en tiempo casi real: con 17,94 FPS sostenidos y 0,743 s de respuesta media por fragmento en una H200, el modelo sirve para aplicaciones interactivas que requieren retroalimentación visual continua.
+- Investigación en modelos del mundo: el esquema causal con contexto W2 y anclaje del primer fotograma permite estudiar coherencia temporal y deriva en generación autorregresiva de vídeo.
+- Generación de datos sintéticos para entrenamiento de modelos de percepción: se pueden producir clips con movimientos de manos y cámara etiquetados, útiles para aumentar datasets de visión por computador.
+- Demostraciones interactivas de control de personajes: la combinación de prompt de texto, manos y cámara facilita interfaces donde el usuario dirige una escena mediante gestos capturados en vídeo.
+- Evaluación comparativa de decodificadores de vídeo: la inclusión de Ultra-Fast-VAE y del VAE nativo H3 permite comparar calidad y latencia de decodificación en un mismo pipeline.
 
 ## Benchmarks y rendimiento
+La model card reporta una medición de rendimiento del runtime acelerado empaquetado a 960 × 540 sobre una NVIDIA H200:
 
-Datos reportados por el autor para una ejecución en caliente del runtime acelerado a 960 × 540 en una NVIDIA H200, con tres pasos de muestreo, contexto W2 con ancla del primer fotograma y 17 fotogramas RGB por fragmento:
-
-| Metrica | Valor |
-|---|---|
+| Métrica | Valor |
+|---|---:|
 | Throughput sostenido | 17,94 FPS |
 | Respuesta media por fragmento | 0,743 s |
 | Memoria GPU máxima asignada | 34,51 GiB |
 
-Notas metodológicas indicadas por el autor: la medición incluye codificación online de la mano, generación, decodificación y entrega de fotogramas por CPU; el throughput sostenido incluye además las actualizaciones de la caché de historia. La ejecución de referencia usa 243 fotogramas con un calentamiento y tres repeticiones medidas. Se excluyen la preparación de acondicionamiento, la carga de pesos, la compilación, la captura de CUDA graphs, el calentamiento y la codificación MP4. El valor de 34,51 GiB es una medición en caliente, no un requisito de GPU en arranque en frío. El informe técnico reporta un resultado separado de 18,03 FPS. No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros).
+La medición usa tres pasos de muestreo, contexto W2 con anclaje fijo del primer fotograma y 17 fotogramas RGB por fragmento completo. El tiempo incluye codificación online de manos, generación, decodificación y entrega de fotogramas por CPU; el throughput sostenido incluye además las actualizaciones de la caché de historial. La ejecución de referencia de 243 fotogramas emplea un calentamiento y tres repeticiones medidas. Se excluyen la preparación de condicionamiento, la carga de pesos, la compilación, la captura de grafos CUDA, el calentamiento y la codificación MP4. Los 34,51 GiB corresponden a una asignación en caliente, no a un requisito de GPU en arranque en frío. El informe técnico cita un resultado separado de 18,03 FPS.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
-
-- El release valida únicamente una NVIDIA H200 visible para el decodificador Fast compilado y el path de inferencia acelerado; otras configuraciones de GPU no están validadas.
-- Memoria GPU: 34,51 GiB de asignación máxima en caliente en la configuración de referencia (no es un requisito de arranque en frío). La memoria total depende también de activaciones, cachés y decodificación.
-- Entorno de referencia: Linux, Python 3.10, PyTorch 2.9.1 con CUDA 12.8 y FlashAttention-3; FFmpeg para entrada y salida de vídeo.
-- La VAE nativa y el codificador Qwen se usan durante la preparación del acondicionamiento y pueden descargarse de GPU (offload) antes de la generación.
-- Despliegue: runtime propio LynnReal-Hand (comandos `lynnreal-hand prepare` e `lynnreal-hand infer`, con flag `--accelerated`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 0,743 s de respuesta media por fragmento y 17,94 FPS sostenidos en H200 (ver sección de benchmarks).
-- Tamaño del repo: 262,2 GB.
+- VRAM estimada para inferencia: 34,51 GiB de memoria GPU máxima asignada en caliente según la medición oficial; no es un requisito de arranque en frío.
+- GPU recomendada: una NVIDIA H200 visible para el decodificador Fast compilado por defecto y la ruta de inferencia acelerada.
+- Otras configuraciones de GPU no están validadas por esta release.
+- No se indica que el modelo quepa en GPU de consumo; con 33B de parámetros y 262,2 GB de repositorio, el despliegue en GPU consumer no está soportado según la información disponible.
+- Opciones de despliegue: runtime LynnReal-Hand (comandos `lynnreal-hand prepare` e `lynnreal-hand infer`), con ruta acelerada mediante `--accelerated`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Entorno de referencia: Linux, Python 3.10, PyTorch 2.9.1 con CUDA 12.8 y FlashAttention-3; FFmpeg necesario para entrada y salida de vídeo.
+- Latencia y throughput: 0,743 s de respuesta media por fragmento y 17,94 FPS sostenidos en H200 con la ruta acelerada.
 
 ## Comparativa con modelos similares
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada para establecer una comparativa rigurosa. La siguiente tabla recoge únicamente los datos disponibles del modelo y marca como no disponible la comparación con alternativas.
 
-No se dispone en la información proporcionada de datos de modelos comparables de la misma categoría (world models de vídeo controlables por mano) con parámetros, contexto, rendimiento y licencia verificables. Por tanto, la comparativa se indica como no disponible.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LynnReal-Hand-Fast-preview | ~33B | W2 (17 fotogramas por fragmento) | 17,94 FPS en H200 | minimax-h3-community | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LynnReal-Hand-Fast | 33B | W2 (fragmento actual + anterior) | 17,94 FPS en H200 | minimax-h3-community | Hugging Face |
+| Alternativas de imagen-a-vídeo | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Es un release de inferencia con un schedule fijo de tres pasos y shift 3, y contexto W2; cambiar el schedule de muestreo requiere una nueva exportación del modelo.
-- Solo se valida una GPU NVIDIA H200; otros entornos no están soportados por esta versión.
-- El valor de memoria de 34,51 GiB corresponde a una medición en caliente y no debe interpretarse como requisito de arranque en frío.
-- La licencia es "other" bajo el nombre minimax-h3-community; es necesario revisar el archivo LICENSE para conocer las restricciones de uso comercial y redistribución.
-- El modelo reutiliza componentes de MiniMax H3 (VAE nativa y codificador Qwen), por lo que pueden aplicar condiciones adicionales derivadas de dicha licencia.
-- No se detallan sesgos conocidos, tasas de alucinación ni limitaciones idiomáticas en la información disponible.
-- El estado "preview" y el bajo número de descargas (208) y likes (0) sugieren un modelo reciente y poco contrastado por la comunidad.
-- La generación está acotada a las longitudes de entrada admitidas (124, 158, 243 o 260 fotogramas) y a la resolución por defecto de 960 × 540.
-- No se han publicado resultados de benchmarks estándar en la información disponible.
+- Release de solo inferencia con calendario fijo de tres pasos, shift 3 y contexto W2; un calendario de muestreo distinto requiere una nueva exportación.
+- El transformer incluye solo las tablas AdaLN del calendario por defecto; modificar el calendario exige reexportar el modelo.
+- Validado únicamente sobre una NVIDIA H200; otras GPU no están validadas.
+- La memoria de 34,51 GiB es una medición en caliente y depende de activaciones, cachés y decodificación; el requisito real en producción puede variar.
+- Requiere mantener disponible el vídeo original de manos para la codificación online.
+- La licencia minimax-h3-community es de tipo "other"; deben revisarse las condiciones para uso comercial en el archivo LICENSE del repositorio.
+- No se documentan sesgos conocidos, tasas de alucinación ni limitaciones idiomáticas en la información disponible.
+- El modelo está orientado a generación de vídeo, no a tareas de texto, código o razonamiento; no se documentan capacidades de tool calling ni de agentes.
+- La información sobre cuantización es no disponible, lo que limita las opciones de despliegue en hardware con menos VRAM.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/shaohao011/LynnReal-Hand-Fast-preview
-- Modelo base: https://huggingface.co/shaohao011/LynnReal-Hand-Base-1.0
-- Paper (arXiv): https://arxiv.org/pdf/2611.21479
-- Página del paper en Hugging Face: https://huggingface.co/papers/2611.21479
-- Vídeo en YouTube: https://youtu.be/OdywWF0srpU
-- Repositorio de código: https://github.com/LynnReal-AI/LynnReal
-- Guía de inferencia: https://github.com/LynnReal-AI/LynnReal/blob/main/docs/inference.md
-- Guía de instalación: https://github.com/LynnReal-AI/LynnReal/blob/main/docs/installation.md
-- Preparación de datos: https://github.com/LynnReal-AI/LynnReal/blob/main/docs/data.md
-- Metodología de benchmark: https://github.com/LynnReal-AI/LynnReal/blob/main/docs/benchmark.md
+- [Hugging Face: shaohao011/LynnReal-Hand-Fast-preview](https://huggingface.co/shaohao011/LynnReal-Hand-Fast-preview)
+- [Artículo en arXiv](https://arxiv.org/pdf/2611.21479)
+- [Página del paper en Hugging Face](https://huggingface.co/papers/2611.21479)
+- [Vídeo en YouTube](https://youtu.be/OdywWF0srpU)
+- [Repositorio de código LynnReal](https://github.com/LynnReal-AI/LynnReal)
+- [Guía de inferencia](https://github.com/LynnReal-AI/LynnReal/blob/main/docs/inference.md)
+- [Guía de instalación](https://github.com/LynnReal-AI/LynnReal/blob/main/docs/installation.md)
+- [Preparación de datos](https://github.com/LynnReal-AI/LynnReal/blob/main/docs/data.md)
+- [Metodología de benchmark](https://github.com/LynnReal-AI/LynnReal/blob/main/docs/benchmark.md)
+- [Modelo base: shaohao011/LynnReal-Hand-Base-1.0](https://huggingface.co/shaohao011/LynnReal-Hand-Base-1.0)

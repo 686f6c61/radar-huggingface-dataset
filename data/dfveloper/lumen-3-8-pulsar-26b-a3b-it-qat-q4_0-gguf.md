@@ -2,93 +2,102 @@
 
 ## Resumen
 
-Lumen 3.8 Pulsar 26B-A3B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) disperso desarrollado por Aeonthic, publicado en Hugging Face bajo el perfil DFveloper. Se presenta como un fine-tune del modelo base `google/gemma-4-26B-A4B` y esta disenado explicitamente para superar a AIKAR 3.2 Pro en capacidad general, mejorando al mismo tiempo la eficiencia de inferencia y el uso de memoria. La arquitectura es asimetrica: emplea aproximadamente 3,82B de parametros activos durante la fase de prefill y 3,08B durante la fase de decode, lo que reduce la carga computacional en generacion autoregresiva.
+Lumen 3.8 Pulsar 26B-A3B es un modelo de lenguaje multimodal (image-text-to-text) de arquitectura Mixture-of-Experts (MoE) dispersa y asimetrica, desarrollado por Aeonthic. Con unos 25.230 millones de parametros totales y un presupuesto de parametros activos que varia segun la fase de inferencia (aproximadamente 3.820 millones en prefill y 3.080 millones en decode), el modelo se posiciona en la clase de 26B con un coste computacional por token mucho menor que un modelo denso equivalente. Su ventana de contexto alcanza los 262.144 tokens con una ventana de atencion deslizante de 1.024 tokens.
 
-El modelo incorpora Quantization-Aware Training (QAT) y Weight Space Programming Optimization (WSPO), una metodologia propia del autor para modificar pesos sin retropropagacion convencional. Esta edicion concreta es un GGUF de referencia cuantizado principalmente en Q4_0 con precision mixta, disenado para ejecutarse tanto en llama.cpp como en aikar-engine con comportamiento bit-exacto entre ambos. Soporta una ventana de contexto de 262.144 tokens y seis niveles configurables de esfuerzo de razonamiento.
+El modelo parte de `google/gemma-4-26B-A4B` mediante fine-tuning y se distribuye como GGUF de referencia con cuantizacion principal Q4_0, entrenado con Quantization-Aware Training (QAT) y optimizado mediante Weight Space Programming Optimization (WSPO), una metodologia propia del autor que modifica pesos sin retropropagacion clasica. Incorpora seis niveles configurables de esfuerzo de razonamiento y afirma una reduccion de hasta el 45% en memoria de KV-cache frente a Gemma 4 cuando se usa el motor aikar-engine.
 
-La relevancia actual del modelo radica en su enfoque de despliegue practico: un MoE de clase 26B con solo ~3-4B de parametros activos, contexto de 256K y una optimizacion de KV-cache que, segun el autor, reduce hasta un 45% la memoria frente a Gemma 4. El repositorio tiene 14,8 GB y, en el momento de la consulta, no registra descargas ni likes, por lo que se trata de un lanzamiento muy reciente y sin validacion independiente publica.
+Es relevante ahora porque combina tres tendencias practicas: eficiencia MoE con parametros activos reducidos, cuantizacion nativa durante el entrenamiento (en lugar de post-entrenamiento) y compatibilidad bit-exacta declarada entre aikar-engine y llama.cpp bajo configuraciones validadas. Segun la model card, las ediciones compressed-tensors del modelo alcanzaron el puesto 2 (W8A16, 0.549) y el puesto 3 (W4A16, 0.545) en el leaderboard NIA K-AI a fecha de 28 de noviembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts disperso asimetrico (transformer) |
-| Parametros totales | 25.233.142.046 (~25,2B; clase 26B) |
+| Arquitectura | Mixture-of-Experts dispersa asimetrica (transformer) |
+| Parametros totales | 25.233.142.046 (~25,2B) |
 | Parametros activos | ~3,82B en prefill; ~3,08B en decode |
-| Longitud de contexto | 262.144 tokens (ventana de atencion deslizante de 1.024 tokens) |
-| Tipos de cuantizacion | Q4_0 principal, precision mixta con Q8_0 en tensores sensibles; QAT |
+| Longitud de contexto | 262.144 tokens (ventana deslizante de 1.024 tokens) |
+| Tipos de cuantizacion | Q4_0 (principal), Q8_0 y precision mixta; QAT |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (referencia); existen ediciones W8A16 y W4A16 en compressed-tensors |
-| Modelo base | google/gemma-4-26B-A4B |
-| Desarrollador | Aeonthic (publicado por DFveloper) |
-| Niveles de esfuerzo de razonamiento | 6 configurables |
-| Tamano del repositorio | 14,8 GB |
+| Licencia | Apache 2.0 (segun badge de la model card; campo de licencia del repo no disponible) |
+| Formato de pesos | GGUF (referencia); ediciones compressed-tensors W8A16 y W4A16 |
+| Tamano del repo | 14,8 GB |
+| Niveles de esfuerzo de razonamiento | 6 |
+| Optimizacion | QAT + WSPO |
+| Modelo base | google/gemma-4-26B-A4B (fine-tune) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de Mixture-of-Experts disperso con un diseno asimetrico que distingue entre el procesamiento del prompt (prefill) y la generacion autoregresiva (decode). Durante el prefill activa aproximadamente 3,82B de parametros, mientras que en decode reduce el presupuesto a ~3,08B, un 19,4% menos. Esta separacion busca optimizar la eficiencia de generacion sin penalizar el procesamiento de contexto largo. La atencion utiliza una ventana deslizante de 1.024 tokens, lo que resulta coherente con el objetivo de reducir el coste de KV-cache en contextos de hasta 262.144 tokens.
+El modelo emplea una arquitectura MoE dispersa con un diseno asimetrico que diferencia el presupuesto de computo entre el procesamiento del prompt (prefill) y la generacion autorregresiva (decode). Durante decode, el modelo activa aproximadamente un 19,4% menos de parametros que en prefill, lo que reduce el coste por token generado sin penalizar de la misma forma la fase de prefill. La ventana de atencion deslizante de 1.024 tokens se combina con una capacidad de contexto total de 262.144 tokens, lo que sugiere un esquema de atencion hibrido o por capas para gestionar contextos largos con coste de memoria controlado.
 
-El entrenamiento incorpora Quantization-Aware Training (QAT), de modo que el checkpoint GGUF de referencia esta entrenado teniendo en cuenta la cuantizacion y no es solo un resultado de cuantizacion post-entrenamiento. Ademas, se aplica Weight Space Programming Optimization (WSPO), una metodologia del autor que modifica directamente los pesos analizando activaciones y comportamiento de salida, sin retropropagacion estandar. La revision descrita en la model card utiliza actualizaciones de bajo rango de rango 32 sobre los tensores `ffn_down` (W' = W + BA, con rango(BA) <= 32), fusionadas directamente en los pesos y almacenadas en Q8_0 tras la fusion, sin necesidad de adaptadores LoRA ni runtime especifico en inferencia. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+El entrenamiento incorpora Quantization-Aware Training, de modo que los pesos se optimizan teniendo en cuenta la cuantizacion Q4_0 final en lugar de aplicarla a posteriori. Ademas, se aplica WSPO, una metodologia que analiza activaciones y comportamiento de salida para introducir modificaciones directas en el espacio de pesos sin retropropagacion convencional. La revision descrita en la model card preve actualizaciones de bajo rango de rango 32 sobre los tensores de down-projection del FFN (`ffn_down`), expresadas como W' = W + BA con rank(BA) <= 32, fusionadas directamente en los pesos y almacenadas en Q8_0 tras la fusion para preservar la fidelidad numerica. No se especifican en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat (pipeline `image-text-to-text` y tag `conversational`).
-- Procesamiento de imagen y texto combinados, segun el pipeline declarado `image-text-to-text`.
-- Razonamiento con seis niveles configurables de esfuerzo, lo que permite ajustar el coste computacional a la dificultad de la tarea.
-- Arquitectura MoE dispersa con routing, orientada a eficiencia en inferencia.
-- Compatibilidad con llama.cpp y con aikar-engine, con inferencia bit-exacta entre ambos en configuraciones validadas.
-- Optimizacion de KV-cache consciente de la arquitectura en aikar-engine (hasta 45% menos memoria que Gemma 4).
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Soporte explicito de tool calling o function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente, aunque los niveles de esfuerzo de razonamiento son compatibles con este uso.
+- Generacion de texto conversacional multi-turno con contexto de hasta 262.144 tokens.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), lo que habilita entrada multimodal.
+- Razonamiento configurable mediante seis niveles de esfuerzo, permitiendo ajustar el coste computacional a la dificultad de la tarea.
+- Inferencia eficiente en decode gracias a la arquitectura asimetrica con menor presupuesto de parametros activos.
+- Compatibilidad declarada bit-exacta entre aikar-engine y llama.cpp bajo configuraciones validadas, sin necesidad de checkpoints GGUF especificos por motor.
+- Reduccion de memoria de KV-cache de hasta el 45% frente a Gemma 4 con aikar-engine.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita; los niveles de esfuerzo de razonamiento son el unico indicio.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Procesamiento de documentos largos: con 262.144 tokens de contexto, el modelo puede ingerir informes extensos, expedientes o bases de codigo completas en una sola pasada, resumirlos o responder preguntas sobre ellos sin fragmentacion.
-- Asistentes conversacionales multi-turno: el formato conversacional y el contexto amplio permiten mantener historiales largos de dialogo con coherencia, manteniendo el coste de KV-cache controlado gracias a la ventana deslizante de 1.024 tokens.
-- Despliegue en hardware de gama media: al activar solo ~3-4B de parametros por token, un MoE de clase 26B cuantizado en Q4_0 (repositorio de 14,8 GB) puede ejecutarse en estaciones de trabajo con GPU consumer de 16-24 GB, algo inviable para un modelo denso de 26B.
-- Razonamiento adaptativo por coste: los seis niveles de esfuerzo permiten usar el nivel bajo para tareas simples (clasificacion, extraccion) y el alto para problemas complejos, ajustando latencia y consumo segun el caso.
-- Analisis de imagenes con texto asociado: el pipeline `image-text-to-text` habilita tareas de descripcion, extraccion de informacion de capturas o documentos escaneados combinados con instrucciones textuales.
-- Integracion en pipelines de inferencia local: la compatibilidad bit-exacta entre llama.cpp y aikar-engine permite desarrollar y validar en un backend y desplegar en otro sin divergencias numericas, util en entornos con requisitos de reproducibilidad.
-- Servicio con contexto muy largo y presupuesto de memoria ajustado: la reduccion de KV-cache de hasta el 45% frente a Gemma 4 facilita servir sesiones de 256K tokens en infraestructura con memoria limitada.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno largas apoyandose en su contexto de 262.144 tokens, lo que permite incluir historial extenso, documentacion de producto y politicas internas en el mismo prompt sin truncar.
+- Analisis de documentos extensos con imagenes: al ser image-text-to-text, puede procesar informes con graficos, capturas o diagramas junto con el texto asociado, util para auditoria documental o extraccion de datos.
+- Generacion de codigo en pipelines de desarrollo: su bajo coste por token en decode (3,08B parametros activos) lo hace viable para autocompletado y generacion en entornos con presupuesto de computo limitado; la integracion con llama.cpp facilita el despliegue local.
+- Despliegue en hardware de gama media: el checkpoint GGUF Q4_0 de 14,8 GB cabe en GPUs de consumo con 16-24 GB de VRAM, lo que permite prototipado y servicios internos sin infraestructura de datacenter.
+- Razonamiento con coste adaptativo: los seis niveles de esfuerzo permiten usar el nivel minimo para tareas triviales (clasificacion, resumen corto) y el maximo para problemas complejos, optimizando latencia y coste en produccion.
+- Procesamiento por lotes de contexto largo: tareas como resumen de contratos, analisis de logs extensos o revision de codigo de repositorios completos se benefician del contexto de 262.144 tokens y de la reduccion de KV-cache con aikar-engine.
+- Investigacion en edicion de modelos: la publicacion del metodo WSPO y del paper asociado permite reproducir y estudiar tecnicas de modificacion de pesos sin retropropagacion sobre una base MoE real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni comparaciones numericas con otros modelos; solo afirma el objetivo de superar a AIKAR 3.2 Pro en capacidad general, sin datos que lo respalden en la informacion proporcionada.
+Los unicos datos de rendimiento publicados en la informacion disponible son los del leaderboard NIA K-AI para las ediciones compressed-tensors:
+
+| Edicion | Posicion NIA K-AI | Puntuacion |
+|---|---|---|
+| W8A16 compressed-tensors | #2 | 0,549 |
+| W4A16 compressed-tensors | #3 | 0,545 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio GGUF ocupa 14,8 GB, por lo que la inferencia en Q4_0 requiere aproximadamente 16 GB de VRAM o memoria unificada, mas el espacio adicional para KV-cache (reducido hasta un 45% con aikar-engine frente a Gemma 4).
-- GPU recomendadas: no especificadas por el autor. Por tamano, cabria en RTX 4090 (24 GB), RTX 4080 (16 GB, al limite), A100 (40/80 GB) y H100 (80 GB) para mayor margen y batching.
-- GPU consumer: si, en tarjetas con 16 GB o mas (RTX 4080, 4090, 4060 Ti de 16 GB), gracias a la activacion parcial de solo ~3-4B de parametros.
-- Opciones de despliegue: llama.cpp y aikar-engine (ambos soportados de forma explicita y con inferencia bit-exacta validada); Ollama, vLLM o TGI no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponibles. El autor indica que las mejoras reales de throughput dependen de hardware, ancho de banda de memoria, batching, comportamiento del routing e implementacion del backend.
+- VRAM estimada para inferencia: el repo GGUF ocupa 14,8 GB, por lo que la inferencia Q4_0 requiere aproximadamente 15-16 GB de VRAM para pesos, mas la KV-cache. Con contexto de 262.144 tokens la KV-cache puede ser significativa, aunque la ventana deslizante de 1.024 tokens y la reduccion declarada del 45% con aikar-engine mitigan el coste.
+- GPU recomendadas: para contexto completo o lotes grandes, A100 40/80 GB o H100; para uso con contexto moderado, RTX 4090 (24 GB) o RTX 4080 (16 GB) son suficientes para los pesos Q4_0.
+- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas de VRAM (RTX 4080, 4090, 4060 Ti 16 GB) para contexto corto o moderado.
+- Opciones de despliegue: llama.cpp (soporte nativo GGUF), aikar-engine (motor propio del autor con compatibilidad bit-exacta declarada), y por extension cualquier runtime compatible con GGUF. Soporte de vLLM, TGI u Ollama: no disponible en la informacion proporcionada.
+- Latencia y throughput estimados: no disponible. La model card indica que las mejoras reales dependen de hardware, ancho de banda de memoria, batching, comportamiento del routing y la implementacion del backend.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Lumen 3.8 Pulsar 26B-A3B | ~25,2B | ~3,82B (prefill) / ~3,08B (decode) | 262.144 | no disponible | GGUF, compressed-tensors |
-| google/gemma-4-26B-A4B (base) | no disponible | ~4B (segun designacion) | no disponible | no disponible | no disponible |
-| AIKAR 3.2 Pro | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Lumen 3.8 Pulsar 26B-A3B | ~25,2B | ~3,82B (prefill) / ~3,08B (decode) | 262.144 | Apache 2.0 | GGUF, compressed-tensors |
+| google/gemma-4-26B-A4B (base) | ~26B | ~4B (aproximado por designacion) | no disponible | no disponible | no disponible |
+| AIKAR 3.2 Pro (referencia del autor) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La informacion proporcionada solo permite comparar con el modelo base (Gemma 4 26B-A4B) y con AIKAR 3.2 Pro como referencia declarada de rendimiento. No se dispone de datos de parametros, contexto ni licencia de estos dos modelos en la informacion disponible, ni de benchmarks que permitan una comparacion cuantitativa.
+La comparativa con Gemma 4 26B-A4B es la mas directa, ya que Lumen 3.8 Pulsar es un fine-tune del mismo. La model card declara que el objetivo de desarrollo fue superar a AIKAR 3.2 Pro en capacidad global, pero no se aportan datos numericos de esa comparacion en la informacion disponible. No se dispone de resultados de benchmarks estandar que permitan una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: el autor afirma superar a AIKAR 3.2 Pro, pero no aporta cifras verificables en la model card.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; el modelo deriva de Gemma 4, por lo que probablemente herede restricciones de la licencia de Google, pero esto no se confirma en la informacion proporcionada.
-- Idiomas soportados no documentados: no hay garantia de calidad multilingue fuera del ingles.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se documentan evaluaciones de factualidad.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
-- WSPO es una metodologia propietaria del autor sin publicacion cientifica revisada disponible; la propia model card reconoce que una implementacion anterior tenia capacidad representacional limitada y que la revision de rango 32 esta "planeada".
-- La edicion W4A16 en compressed-tensors es una conversion con perdida que no preserva la asignacion de precision mixta; solo la W8A16 es bit-exacta respecto al GGUF de referencia.
-- Las mejoras de throughput dependen del backend y del hardware; no se garantizan cifras concretas.
-- La ventana de atencion deslizante de 1.024 tokens puede implicar perdida de detalle en dependencias de muy largo alcance dentro de los 262K tokens de contexto.
+- Los resultados de benchmarks publicados se limitan al leaderboard NIA K-AI; no hay evaluaciones independientes de MMLU, HumanEval, GSM8K u otros estandares, lo que dificulta validar las afirmaciones de capacidad.
+- El metodo WSPO se describe como una revision planificada (rank-32 sobre `ffn_down`); la model card indica que la implementacion anterior tenia capacidad representacional limitada, por lo que la eficacia de la version actual no esta validada de forma independiente.
+- La designacion A3B es aproximada y los recuentos de parametros pueden variar segun como cada libreria cuente embeddings, componentes de routing y parametros auxiliares.
+- La compatibilidad bit-exacta entre aikar-engine y llama.cpp solo esta garantizada bajo configuraciones validadas; no se especifican cuales son esas configuraciones.
+- La edicion W4A16 compressed-tensors es una conversion con perdida que no preserva la asignacion de precision mixta en los tensores FFN, por lo que su fidelidad respecto a la referencia GGUF es menor.
+- Idiomas soportados no disponibles: no se puede confirmar el rendimiento multilingue, especialmente en castellano.
+- Sesgos conocidos: no disponible. Al derivar de Gemma 4, es previsible heredar los sesgos del modelo base, pero no se documentan.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- Licencia: el badge indica Apache 2.0, pero el campo de licencia del repositorio aparece como no disponible; conviene verificar los terminos exactos antes de uso comercial, especialmente por la relacion con el modelo base Gemma 4.
+- El contexto de 262.144 tokens combinado con una ventana deslizante de 1.024 tokens puede implicar degradacion en la recuperacion de informacion en posiciones muy alejadas; no se aportan datos de pruebas de aguja en pajar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DFveloper/Lumen-3.8-Pulsar-26B-A3B-it-qat-q4_0-gguf
+- Paper WSP (arXiv:2611.09382): https://arxiv.org/abs/2611.09382
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B
-- No se han encontrado en la informacion proporcionada enlaces a papers, blogs, repositorios de codigo ni demos adicionales.
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

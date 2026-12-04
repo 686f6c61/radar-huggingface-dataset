@@ -2,103 +2,107 @@
 
 ## Resumen
 
-RusMind Zernyshko 2.0.1 es un modelo de lenguaje compacto de 342 millones de parámetros entrenado desde cero por DICPlay, con un tokenizador propio de 48.000 tokens optimizado para ruso. Se distribuye principalmente en formato GGUF para su uso en llama.cpp, LM Studio y Ollama, y está diseñado para ejecutarse íntegramente en local, sin conexión, en hardware de consumo como portátiles o teléfonos móviles.
+RusMind Zernyshko 2.0.1 (Зёрнышко, "semillita" en ruso) es un modelo de lenguaje compacto de 342 millones de parámetros desarrollado por DICPlay, entrenado desde cero y especializado en ruso. Forma parte de la familia RusMind, una línea de modelos de tamano creciente que va desde este Zernyshko hasta modelos mayores como Malysh, Momentum, Vspyshka, Sokol y Znanie. La versión 2.0.1 es un ajuste fino de la 2.0 orientado a mejorar el mantenimiento de conversaciones multi-turno, el cálculo aritmético dentro del diálogo y la explicación de conceptos cotidianos.
 
-El modelo se presenta como la versión 2.0.1 de la línea "Zernyshko" (en ruso, "semillita"), una familia de modelos compactos de la iniciativa RusMind. Su propuesta de valor es cubrir tareas conversacionales básicas en ruso —aritmética sencilla, generación de JSON, llamada a herramientas, explicación de conceptos cotidianos— con un consumo de recursos mínimo (219 MB en cuantización Q4_K_M, 367 MB en Q8_0). Emplea una arquitectura transformer decoder con RMSNorm, RoPE, SwiGLU y GQA con ratio 16/4, y una ventana de contexto de 4.096 tokens.
+El modelo emplea una arquitectura transformer decoder estándar con RMSNorm, RoPE, SwiGLU y atención GQA con proporción 16/4, sobre 26 capas de dimensión 1024. Incorpora un tokenizador propio de 48.000 tokens entrenado específicamente para ruso y un contexto de 4096 tokens. Se distribuye principalmente en formato GGUF (Q8_0, Q4_K_M y F16) para su uso con llama.cpp, LM Studio y Ollama, lo que permite ejecutarlo completamente offline en portátiles e incluso teléfonos.
 
-Es relevante para desarrolladores que necesiten un modelo ruso ligero, desplegable en entornos sin GPU y con requisitos de latencia bajos, o como caso de estudio de entrenamiento desde cero con datos y tokenizador propios. No obstante, sus capacidades son limitadas por escala: los resultados publicados por el autor (74/120 en un test interno, 0,054 en MERA 2.0) sitúan el modelo en un rango de competencia muy básico.
+Su relevancia radica en ser un modelo de entrenamiento propio (no un fine-tuning de un modelo occidental) con licencia restrictiva para uso comercial y un enfoque explícito en el idioma ruso y en tareas prácticas de pequeno tamano: cálculo, generación de JSON, llamada de herramientas y respuestas honestas ante desconocimiento. Es un ejemplo de la tendencia hacia modelos compactos y soberanos para mercados lingüísticos específicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (RMSNorm, RoPE, SwiGLU, GQA 16/4), 26 capas × 1024 |
-| Parametros totales | 342.283.264 (342 M) |
+| Arquitectura | Transformer decoder (RMSNorm, RoPE, SwiGLU, GQA 16/4), 26 capas x 1024 |
+| Parametros totales | 342.283.264 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4.096 tokens |
-| Tipos de cuantizacion | F16, Q8_0, Q4_K_M (GGUF); bf16 en safetensors |
+| Longitud de contexto | 4096 tokens |
+| Tipos de cuantizacion | Q8_0, Q4_K_M, F16 (GGUF); bf16 en safetensors |
 | Idiomas soportados | Ruso (ru) |
-| Licencia | RusMind License (DICPlay), licencia propia |
-| Formato de pesos | GGUF (llama.cpp, LM Studio, Ollama); safetensors en repo asociado |
+| Licencia | RusMind License (DICPlay) — uso no comercial libre, comercial bajo contrato |
+| Formato de pesos | GGUF, safetensors |
 | Vocabulario | 48.000 tokens, tokenizador propio entrenado en ruso |
 | Formato de dialogo | ChatML |
-| Tamano de archivos | 688 MB (F16), 367 MB (Q8_0), 219 MB (Q4_K_M) |
+| Tamano de archivos | 219 MB (Q4_K_M), 367 MB (Q8_0), 688 MB (F16), 685 MB (bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder de 26 capas con dimensión oculta de 1024, normalización RMSNorm, embeddings posicionales rotatorios (RoPE), activación SwiGLU y atención con consultas agrupadas (GQA) en ratio 16/4. Tanto los pesos como el tokenizador (48.000 tokens) y los datos de entrenamiento son propios; el entrenamiento se realizó desde cero. Para compatibilidad con llama.cpp, LM Studio y Ollama, la versión GGUF emplea la disposición estándar de llama.
+El modelo es un transformer decoder de 26 capas con dimensión oculta de 1024, normalización RMSNorm, embeddings posicionales rotatorios (RoPE), activación SwiGLU y atención con query grouping (GQA) en proporción 16 cabezas de query por 4 de key/value. Tanto los pesos como el tokenizador (48.000 tokens, entrenado sobre ruso) y los datos de entrenamiento son propios, sin partir de un modelo preexistente. Para compatibilidad con llama.cpp, LM Studio y Ollama, la versión GGUF usa la disposición estándar de llama.
 
-El preentrenamiento consumió 4.500 millones de tokens procedentes de Wikipedia en ruso, web rusa, diálogos propios, código y tareas. Posteriormente se aplicó un ajuste fino orientado a habilidades prácticas: cálculo, generación de código, salida en JSON, traducción, llamada a herramientas, cortesía y calibración de la honestidad (decir "no sé" cuando corresponde). La versión 2.0.1 es un refinamiento de la 2.0 centrado en la coherencia multi-turno. No se documentan detalles sobre RLHF, DPO ni decodificación especulativa.
+El entrenamiento se realizó sobre 4.500 millones de tokens compuestos por Wikipedia en ruso, web en ruso, diálogos propios, código y problemas. Posteriormente se aplicó un ajuste fino orientado a habilidades prácticas: cálculo, generación de código, salida en JSON, traducción, llamada de herramientas, cortesía y honestidad epistémica (decir "no lo sé" cuando corresponde). La versión 2.0.1 es un refinamiento adicional sobre la 2.0 centrado en la coherencia conversacional multi-turno. No se documenta el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en ruso, con soporte de diálogo multi-turno (mejorado en 2.0.1 para el segundo y tercer turno).
-- Aritmética básica y problemas verbales sencillos (por ejemplo, cálculo de velocidad a partir de distancia y tiempo).
-- Generación de código y de salida estructurada en JSON a partir de instrucciones en lenguaje natural.
-- Llamada a herramientas (tool calling) con salida en formato JSON, por ejemplo `{"tool": "weather", "args": {"city": "..."}}`.
+- Generación de texto conversacional en ruso con formato ChatML y soporte multi-turno (mantiene el hilo en el segundo y tercer mensaje).
+- Razonamiento aritmético básico dentro del diálogo (sumas, cálculo de velocidad, etc.).
+- Generación de código y salida estructurada en JSON con campos definidos.
+- Llamada de herramientas / function calling: emite objetos JSON con nombre de herramienta y argumentos (por ejemplo, `{"tool": "weather", "args": {"city": "..."}}`).
 - Explicación de conceptos cotidianos (familia, amistad, volcán, espacio) en ruso.
-- Traducción (mencionada como habilidad de ajuste fino, sin detalle de pares de idiomas).
-- Calibración de incertidumbre: el autor indica que el modelo admite "no sé" cuando no conoce la respuesta.
-- Conocimiento factual básico sobre cultura rusa (por ejemplo, el escudo de Rusia).
-- No dispone de visión, audio ni modo de razonamiento extendido (thinking).
+- Honestidad epistémica: declara desconocimiento en lugar de inventar.
+- Capacidad de traducción mencionada en el ajuste fino.
+- Sin soporte de visión, audio ni modo de razonamiento extendido (thinking mode).
 
 ## Casos de uso
 
-- Asistente conversacional offline en ruso: el modelo cabe en 219 MB (Q4_K_M) y puede ejecutarse en un teléfono o portátil sin GPU, gestionando diálogos multi-turno dentro de su ventana de 4.096 tokens.
-- Extracción de datos estructurados: convertir texto libre en ruso (por ejemplo, "El portátil cuesta 55.000 rublos") en JSON con campos definidos, útil en pipelines de procesamiento de pedidos o inventario.
-- Enrutamiento de intenciones y tool calling en agentes ligeros: el modelo emite llamadas JSON a herramientas (clima, búsqueda, calculadora) que un orquestador puede ejecutar, con latencia mínima en CPU.
-- Tutor de aritmética y problemas verbales elementales: resuelve operaciones y explica el procedimiento paso a paso en ruso, adecuado para aplicaciones educativas de gama baja.
-- Prototipado y evaluación de pipelines: al ser un modelo pequeño y de licencia gratuita para investigación, sirve para validar integraciones con llama.cpp, Ollama o LM Studio antes de escalar a modelos mayores.
-- Filtrado y clasificación de texto ruso en el borde (edge computing): por su tamaño reducido puede desplegarse en dispositivos con recursos limitados para tareas de respuesta conversacional o generación de plantillas.
-- Demostración de modelos entrenados desde cero: útil para investigadores que estudien el comportamiento de modelos de 342 M con tokenizador propio y datos exclusivamente rusos.
+- Asistente conversacional offline en ruso: el modelo puede mantener diálogos multi-turno con 4096 tokens de contexto y ejecutarse en un portátil o teléfono sin conexión, ideal para aplicaciones de privacidad o entornos sin red.
+- Extracción de datos estructurados: convertir texto libre en ruso (por ejemplo, "El portátil cuesta 55.000 rublos") en JSON con campos definidos, útil en pipelines de procesamiento de documentos o formularios.
+- Enrutamiento de herramientas en agentes ligeros: el modelo emite llamadas a funciones en JSON, lo que permite integrarlo como planificador de bajo coste en sistemas de agentes que consultan APIs (clima, calendario, etc.).
+- Educación y tutoría básica: resuelve operaciones aritméticas paso a paso y explica conceptos cotidianos, adecuado para aplicaciones educativas en ruso en dispositivos de gama baja.
+- Prototipado rápido y pruebas de concepto: su tamano (219 MB en Q4_K_M) permite iterar en local con llama.cpp u Ollama sin infraestructura GPU.
+- Filtrado y clasificación de texto en ruso: por su bajo coste de inferencia, puede usarse para tareas de etiquetado o respuestas cortas en grandes volúmenes dentro de entornos con recursos limitados.
+- Demostraciones de soberanía tecnológica: como modelo entrenado desde cero en ruso, sirve para evaluar la viabilidad de modelos nacionales compactos en investigación lingüística.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | RusMind Zernyshko 2.0.1 | Notas |
+| Benchmark | RusMind Zernyshko 2.0.1 | RusMind Zernyshko 2.0 (antes de ajuste) |
 |---|---|---|
-| Test interno práctico (120 preguntas) | 74/120 (versión 2.0) frente a 53,5 antes del ajuste fino | Métrica propia del autor, no estandarizada |
-| MERA 2.0 (puntuación global) | 0,054 (versión 2.0) | Método MERA 2.0; el autor lo describe como el mejor de la línea Zernyshko |
+| Prueba práctica interna (120 preguntas) | 74 puntos (versión 2.0) | 53,5 puntos |
+| MERA 2.0 (puntuación global) | 0,054 (versión 2.0) | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores proceden exclusivamente de la model card del autor y no son directamente comparables con evaluaciones de terceros.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos anteriores proceden de la model card y corresponden a la versión 2.0; la 2.0.1 no presenta métricas propias desglosadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en todas las cuantizaciones; Q4_K_M requiere aproximadamente 0,3-0,5 GB incluyendo overhead de contexto, Q8_0 en torno a 0,5-0,7 GB y F16 alrededor de 0,8-1 GB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente; no requiere A100, H100 ni RTX 4090. Funciona también en CPU.
-- Compatible con GPU de consumo: sí, en cualquier RTX, GTX, iGPU moderna o incluso en teléfonos móviles.
-- Opciones de despliegue: llama.cpp (`llama-cli -hf DICPlay/RusMind-Zernyshko-2.0.1-GGUF -cnv`), Ollama (`ollama run hf.co/DICPlay/RusMind-Zernyshko-2.0.1-GGUF`), LM Studio (búsqueda "RusMind Zernyshko") y Transformers con los pesos safetensors del repo asociado.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera inferencia en tiempo real en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: menos de 1 GB en Q4_K_M (219 MB de pesos más overhead de contexto y KV cache), aproximadamente 0,5-1 GB en Q8_0 y 1-1,5 GB en F16.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, e incluso en iGPU y CPUs. No requiere A100 ni H100.
+- Cabe en GPU consumer y en dispositivos móviles: el autor indica que funciona en portátiles y teléfonos.
+- Opciones de despliegue: llama.cpp (`llama-cli -hf DICPlay/RusMind-Zernyshko-2.0.1-GGUF -cnv`), Ollama (`ollama run hf.co/DICPlay/RusMind-Zernyshko-2.0.1-GGUF`), LM Studio (buscando "RusMind Zernyshko"), y Transformers con los pesos safetensors del repositorio base.
+- Latencia y throughput: no disponible en la información proporcionada; por tamano, se espera inferencia en tiempo real incluso en CPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RusMind Zernyshko 2.0.1 | 342 M | 4.096 | Ruso | RusMind License (no comercial sin acuerdo) | GGUF y safetensors en Hugging Face |
-| Qwen2.5-0.5B | 494 M | 32.768 | Multilingüe (incluye ruso) | Apache 2.0 | Hugging Face, GGUF, Ollama |
-| SmolLM2-360M | 362 M | 8.192 | Principalmente inglés | Apache 2.0 | Hugging Face, GGUF |
-| TinyLlama-1.1B | 1.100 M | 2.048 | Inglés | Apache 2.0 | Hugging Face, GGUF |
+| RusMind Zernyshko 2.0.1 | 342 M | 4096 | Ruso | RusMind License (no comercial libre, comercial bajo contrato) | GGUF y safetensors en Hugging Face |
+| Qwen2.5-0.5B | 494 M | 32.768 | Multilingüe (incluye ruso) | Apache 2.0 | Hugging Face, GGUF, amplia adopción |
+| SmolLM2-360M | 362 M | 8192 | Principalmente inglés | Apache 2.0 | Hugging Face, GGUF |
+| TinyLlama-1.1B | 1,1 B | 2048 | Inglés | Apache 2.0 | Hugging Face, GGUF |
 
-La comparación con Qwen2.5-0.5B, SmolLM2-360M y TinyLlama-1.1B se ofrece como referencia de categoría (modelos sub-1B); no se dispone de evaluaciones cruzadas publicadas entre RusMind Zernyshko y estos modelos. Frente a ellos, la ventaja principal de RusMind es su especialización en ruso y su tokenizador nativo; la desventaja es una licencia restrictiva para uso comercial y un contexto más corto.
+La comparativa se basa en categoría (modelos compactos sub-1B). No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada; la elección dependerá del idioma objetivo (Zernyshko está especializado en ruso) y de la licencia (los alternativos son Apache 2.0, más permisivos para uso comercial).
 
 ## Limitaciones y advertencias
 
-- Escala muy reducida (342 M): el conocimiento factual es limitado y la tasa de alucinación en preguntas abiertas puede ser alta; el propio autor enfatiza la calibración de "no sé" como mitigación.
-- Ventana de contexto de 4.096 tokens: insuficiente para documentos largos o conversaciones extensas.
-- Monolingüe en la práctica: aunque se menciona traducción, el modelo está entrenado y evaluado en ruso; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
-- Licencia RusMind License: gratuita para uso personal, no comercial, investigación y evaluación; el uso comercial, la redistribución, la distribución de versiones modificadas y la integración en productos requieren contrato escrito con DICPlay.
-- Datos de entrenamiento de 4.500 millones de tokens: volumen bajo en comparación con modelos de su categoría, lo que limita la cobertura y la robustez.
-- Benchmarks no estandarizados: las cifras (74/120, MERA 0,054) proceden de evaluaciones internas del autor y no permiten comparación fiable con otros modelos.
-- Sesgos: no se documentan análisis de sesgo; al entrenar con web rusa y Wikipedia, es previsible que herede sesgos de esas fuentes.
-- Sin soporte multimodal ni modo de razonamiento extendido; no apto para tareas de visión, audio o razonamiento complejo de varios pasos.
-- Modelo proporcionado "tal cual", sin garantías.
+- Modelo especializado exclusivamente en ruso; su rendimiento en castellano u otros idiomas no está documentado y probablemente sea muy limitado.
+- Tamano muy reducido (342 M) que limita el razonamiento complejo, el conocimiento factual y la calidad en tareas de código avanzado; los benchmarks estándar no están publicados.
+- Riesgo de alucinación inherente a modelos pequenos, aunque el autor enfatiza la honestidad epistémica; no hay evaluación independiente que lo confirme.
+- Contexto de 4096 tokens, corto para documentos largos o conversaciones extensas.
+- Licencia RusMind License: uso comercial, reventa, distribución de versiones modificadas e integración en productos requieren contrato escrito con DICPlay; no es una licencia de código abierto.
+- Sin soporte de visión, audio ni modo de razonamiento extendido.
+- La puntuación MERA 2.0 de 0,054 es muy baja en términos absolutos, lo que sugiere un rendimiento limitado en evaluaciones académicas en ruso.
+- Los datos de rendimiento proceden de pruebas internas del autor, no de evaluaciones independientes.
+- Fecha de creación del repositorio (2026) y ausencia de likes/descargas moderadas (845 descargas) indican adopción limitada y poca validación externa.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/DICPlay/RusMind-Zernyshko-2.0.1-GGUF
-- Repositorio safetensors: https://huggingface.co/DICPlay/RusMind-Zernyshko-2.0.1
+- Hugging Face (GGUF): https://huggingface.co/DICPlay/RusMind-Zernyshko-2.0.1-GGUF
+- Hugging Face (safetensors): https://huggingface.co/DICPlay/RusMind-Zernyshko-2.0.1
 - Archivo Q8_0: https://huggingface.co/DICPlay/RusMind-Zernyshko-2.0.1-GGUF/blob/main/RusMind-Zernyshko-2.0.1-Q8_0.gguf
 - Archivo Q4_K_M: https://huggingface.co/DICPlay/RusMind-Zernyshko-2.0.1-GGUF/blob/main/RusMind-Zernyshko-2.0.1-Q4_K_M.gguf
 - Archivo F16: https://huggingface.co/DICPlay/RusMind-Zernyshko-2.0.1-GGUF/blob/main/RusMind-Zernyshko-2.0.1-F16.gguf
 - Licencia: https://huggingface.co/DICPlay/RusMind-Zernyshko-2.0.1-GGUF/blob/main/LICENSE
-- Contacto del autor (Telegram): https://t.me/DanKirillin
-- Contacto del autor (MAX): https://max.ru/u/f9LHodD0cOIENg5eShucR-RyhC02ijx-XXjPGcPbjBRy6_KKvmdKIu9tdQU
+- Modelo de la familia Malysh: https://huggingface.co/DICPlay/RusMind-Malysh-4.7
+- Modelo de la familia Momentum: https://huggingface.co/DICPlay/RusMind-Momentum
+- Modelo de la familia Vspyshka: https://huggingface.co/DICPlay/RusMind-Vspyshka
+- Modelo de la familia Sokol: https://huggingface.co/DICPlay/RusMind-Sokol-4.7
+- Modelo de la familia Znanie: https://huggingface.co/DICPlay/RusMind-Znanie
+- Contacto comercial (Telegram): https://t.me/DanKirillin
+- Contacto comercial (MAX): https://max.ru/u/f9LHodD0cOIENg5eShucR-RyhC02ijx-XXjPGcPbjBRy6_KKvmdKIu9tdQU

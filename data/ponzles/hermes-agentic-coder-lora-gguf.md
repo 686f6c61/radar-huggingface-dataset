@@ -2,91 +2,93 @@
 
 ## Resumen
 
-Hermes-Agentic-Coder-LoRA-GGUF es un modelo de generación de texto publicado por el usuario ponzles en Hugging Face, distribuido en formato GGUF y construido mediante la fusión (merge) de varios adaptadores LoRA sobre la familia Qwen3.8-27B. El objetivo declarado en sus etiquetas es el código agéntico: tareas de ingeniería de software, uso de terminal, contexto largo y eficiencia de tokens. Es, por tanto, un modelo orientado a flujos de trabajo con agentes que ejecutan comandos y editan repositorios, no un modelo generalista de propósito indefinido.
+Hermes-Agentic-Coder-LoRA-GGUF es un modelo de lenguaje publicado por el usuario ponzles en Hugging Face, distribuido en formato GGUF y orientado a tareas de programacion agentica, ingenieria de software y uso en terminal. Se trata de un merge de LoRAs construido sobre la familia Qwen3.8-27B, combinando seis modelos base o adaptadores: Qwen/Qwen3.8-27B, RadixArk/DaisyRose-27B, harness-hub/Qwen3.8-27B-super-adapter, bottlecapai/ThinkingCap-Qwen3.8-27B, ukisai/Swift-1.5-Qwen3.8-27b y Shockem/Qwen3.8-27b-Terse-Coder-LoRA. El pipeline declarado es image-text-to-text, lo que sugiere capacidades multimodales heredadas de la base.
 
-La relevancia del modelo reside en su naturaleza de merge comunitario: combina linajes como RadixArk/DaisyRose-27B, harness-hub/Qwen3.8-27B-super-adapter, bottlecapai/ThinkingCap-Qwen3.8-27B, ukisai/Swift-1.5-Qwen3.8-27b y Shockem/Qwen3.8-27b-Terse-Coder-LoRA, todos derivados de unsloth/Qwen3.8-27B. El resultado es un artefacto pensado para desplegarse localmente con llama.cpp, LM Studio, vLLM o SGLang, lo que lo hace atractivo para equipos que necesitan un agente de código autoalojado.
+El modelo busca resolver el problema del coding agentico de largo contexto con eficiencia de tokens: los tags de la model card mencionan explicitamente "agentic-coding", "terminal", "long-context", "token-efficiency" y "harness-adapter", lo que apunta a un uso previsto como motor de agentes que operan sobre repositorios y entornos de terminal. La licencia es Apache 2.0, lo que facilita su adopcion comercial.
 
-Sin embargo, la información disponible es escasa y presenta una discrepancia importante: la model card apenas aporta especificaciones técnicas (la mayor parte del contenido es maquetación HTML/CSS), y el recuento de parámetros en safetensors indica 1.079.732.224 parámetros, muy alejado de los 27B que sugiere el nombre del modelo base. Esta ficha refleja ambos datos y advierte sobre la inconsistencia.
+La relevancia actual radica en su empaquetado en GGUF para llama.cpp y LM Studio, lo que permite desplegarlo en hardware de consumo, y en la estrategia de merge de LoRAs especializadas (coder terso, thinking, super-adapter) para concentrar varias habilidades en un unico checkpoint. No obstante, la informacion publica disponible es escasa: no se detallan datos de entrenamiento, benchmarks ni composicion del dataset.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.8-27B, según los modelos base declarados); detalles no disponibles |
-| Parametros totales | 1.079.732.224 según safetensors; el nombre del modelo base sugiere 27B (discrepancia no aclarada por el autor) |
-| Parametros activos | no disponible (no se declara que sea MoE) |
-| Longitud de contexto | no disponible (la etiqueta "long-context" sugiere ventana extendida, sin cifra publicada) |
-| Tipos de cuantizacion | GGUF (el repo incluye pesos cuantizados; niveles concretos no disponibles) |
+| Arquitectura | Transformer (derivada de Qwen3.8-27B; detalles no disponibles) |
+| Parametros totales | 1.400.733.696 (dato real de safetensors); la nomenclatura del base sugiere 27B, discrepancia no aclarada |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (los tags mencionan "long-context") |
+| Tipos de cuantizacion | GGUF (variantes concretas no disponibles) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 6,5 GB) |
+| Formato de pesos | GGUF (repo de 9,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un merge de adaptadores LoRA sobre la familia Qwen3.8-27B. Según los metadatos, se fusionan seis linajes: unsloth/Qwen3.8-27B como base, junto con RadixArk/DaisyRose-27B, harness-hub/Qwen3.8-27B-super-adapter, bottlecapai/ThinkingCap-Qwen3.8-27B, ukisai/Swift-1.5-Qwen3.8-27b y Shockem/Qwen3.8-27b-Terse-Coder-LoRA. No se documenta la receta de fusión (ponderaciones, método de merge, capas afectadas) ni el proceso de entrenamiento de los adaptadores originales.
+La arquitectura subyacente es un transformer derivado de Qwen3.8-27B, si bien la model card no aporta detalles sobre la configuracion de capas, atencion o posibles componentes MoE. El modelo se ha construido mediante un merge de LoRAs (base_model_relation: merge) que combina seis checkpoints: la base Qwen3.8-27B, DaisyRose-27B, el super-adapter de harness-hub, ThinkingCap-Qwen3.8-27B, Swift-1.5-Qwen3.8-27b y Terse-Coder-LoRA. Esta estrategia busca fusionar habilidades especializadas (razonamiento tipo thinking, codificacion concisa, adaptacion a harness de agentes) en un unico modelo.
 
-No hay información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Las etiquetas del repositorio apuntan a un entrenamiento orientado a código agéntico, terminal, contexto largo y eficiencia de tokens, pero se trata de indicios declarativos, no de datos verificables. Tampoco se detalla ninguna innovación arquitectónica propia: el modelo hereda la arquitectura del base y se limita a recombinar capacidades mediante el merge.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas mas alla de la mencion a "token-efficiency" y "harness-adapter" en los tags, que sugieren un diseno orientado a reducir el consumo de tokens en bucles agenticos. La discrepancia entre el nombre "27B" de la base y los 1.400 millones de parametros reportados en safetensors no se explica en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados del modelo base Qwen3.8-27B.
-- Código agéntico: etiquetas específicas para "agentic-coding" y "software-engineering".
-- Interacción con terminal y ejecución de comandos, según la etiqueta "terminal".
-- Contexto largo: la etiqueta "long-context" sugiere ventanas extendidas, aunque no se publica la cifra exacta.
-- Eficiencia de tokens: etiqueta "token-efficiency", orientada a reducir el consumo en bucles agénticos.
-- Compatibilidad declarada con llama.cpp, LM Studio, vLLM y SGLang.
-- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
-- Capacidades multilingües: no disponibles.
-- Modo thinking, visión o audio: no disponibles.
+- Generacion de texto y razonamiento general, heredados de la base Qwen3.8-27B.
+- Codificacion y programacion agentica: el modelo esta etiquetado como "agentic-coding" y "software-engineering".
+- Operacion en terminal: tag "terminal", orientado a tareas de linea de comandos y automatizacion.
+- Contexto largo: tag "long-context", pensado para repositorios y conversaciones extensas (longitud concreta no disponible).
+- Eficiencia de tokens: tag "token-efficiency", optimizado para reducir coste en bucles multi-paso.
+- Adaptacion a harness de agentes: tag "harness-adapter".
+- Capacidades multimodales: pipeline image-text-to-text, lo que implica entrada de imagen y texto.
+- Modo thinking: la base ThinkingCap-Qwen3.8-27B sugiere soporte de etiquetas think (no confirmado en la card).
+- Soporte de tool calling / function calling: no disponible de forma explicita.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Agente de codificación en terminal: el modelo puede integrarse en un bucle que recibe el estado de un repositorio, propone comandos y edita archivos, aprovechando sus etiquetas de terminal y agentic-coding para tareas de refactorización y corrección de errores.
-- Automatización de tareas de ingeniería de software: generación de parches, escritura de tests y actualización de dependencias dentro de pipelines, con la ventaja de ejecutarse localmente en formato GGUF.
-- Asistente de código en el IDE con contexto largo: para proyectos grandes donde se necesita arrastrar fragmentos extensos de código y documentación en la ventana de contexto.
-- Despliegue autoalojado con llama.cpp o LM Studio: equipos que no pueden enviar código propietario a APIs externas pueden servir el modelo en su propia infraestructura.
-- Servido en producción con vLLM o SGLang: para escenarios de mayor concurrencia donde se requiere un servidor compatible con OpenAI y pesos GGUF.
-- Experimentación con merges de LoRA: como referencia para investigadores que estudian la fusión de adaptadores especializados en código sobre una misma base.
-- Reducción de coste por token en bucles agénticos: la etiqueta token-efficiency sugiere un diseño para minimizar la verbosidad en tareas iterativas de agente.
+- Agente de codificacion autonomo: el modelo puede integrarse en un harness de agentes para leer repositorios, editar ficheros y ejecutar comandos, aprovechando su orientacion a "agentic-coding" y su adaptacion a harness.
+- Automatizacion de terminal: gracias al tag "terminal", es adecuado para generar y encadenar comandos de shell en tareas de administracion y scripting.
+- Asistente de ingenieria de software en IDE: puede emplearse para refactorizacion, generacion de tests y explicacion de codigo dentro de flujos de desarrollo.
+- Procesamiento de documentacion tecnica con imagenes: al ser image-text-to-text, permite interpretar diagramas, capturas de pantalla y documentacion visual junto con texto.
+- Pipelines de CI/CD con eficiencia de tokens: su enfoque en token-efficiency lo hace util para agentes que realizan muchas llamadas cortas en integracion continua.
+- Despliegue local en estaciones de trabajo: al estar en GGUF y ser compatible con llama.cpp y LM Studio, permite ejecutar el modelo en hardware de consumo para tareas de codigo sin depender de la nube.
+- Prototipado rapido de agentes multi-paso: el contexto largo y el modo thinking (si se confirma) facilitan razonamientos encadenados sobre bases de codigo extensas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión debido a la discrepancia en el recuento de parámetros. Con 1.079 millones de parámetros y cuantización de 4 bits, cabría en torno a 1 GB; con 27B en 4 bits, en torno a 14-16 GB.
-- GPU recomendadas: no disponibles. Si el modelo es realmente de 27B, se necesitarían GPUs de 24 GB o más (RTX 4090, A100, H100) para cuantizaciones altas; si el recuento de safetensors es correcto, cabría en GPUs consumer de gama media.
-- GPU consumer: probablemente sí en el escenario de 1B; ajustado en el escenario de 27B con cuantización Q4.
-- Opciones de despliegue: llama.cpp, LM Studio, vLLM y SGLang, según las etiquetas del repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma oficial. El repo GGUF ocupa 9,6 GB, lo que sugiere que las cuantizaciones mas bajas pueden caber en GPUs de 12-16 GB, pero no se confirma.
+- GPU recomendadas: no disponible. Por tamano del repo, una RTX 4090 (24 GB) o A100/H100 serian suficientes para cuantizaciones altas, sin datos oficiales.
+- Compatibilidad con GPU de consumo: probable en tarjetas con 12 GB o mas segun cuantizacion, no confirmado.
+- Opciones de despliegue: llama.cpp y LM Studio (explicitos en los tags); vLLM y TGI no confirmados para este formato GGUF.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Hermes-Agentic-Coder-LoRA-GGUF | 1,08B (safetensors) / 27B (nombre base) | no disponible | Apache 2.0 | GGUF | Merge comunitario de LoRA para código agéntico |
-| unsloth/Qwen3.8-27B | 27B (según nombre) | no disponible | no disponible | no disponible | Base directa del merge |
-| Shockem/Qwen3.8-27b-Terse-Coder-LoRA | 27B (según nombre) | no disponible | no disponible | no disponible | Adaptador LoRA especializado en código conciso |
-| bottlecapai/ThinkingCap-Qwen3.8-27B | 27B (según nombre) | no disponible | no disponible | no disponible | Adaptador con modo de razonamiento |
+| Hermes-Agentic-Coder-LoRA-GGUF | 1.400.733.696 (safetensors) | no disponible | Apache 2.0 | GGUF | Hugging Face |
+| Qwen3.8-27B (base) | 27B (segun nombre) | no disponible | no disponible | safetensors | Hugging Face |
+| Terse-Coder-LoRA (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| ThinkingCap-Qwen3.8-27B (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Discrepancia crítica en el recuento de parámetros: safetensors indica 1.079.732.224 parámetros, mientras que el nombre del modelo base sugiere 27B. El autor no aclara esta inconsistencia, lo que impide planificar hardware con fiabilidad.
-- Model card prácticamente vacía de contenido técnico: la mayor parte del README es maquetación HTML/CSS, sin datos de entrenamiento, benchmarks ni instrucciones de uso verificables.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no se documentan mitigaciones específicas.
-- Sesgos conocidos: no documentados.
-- Idiomas soportados: no disponibles, lo que impide garantizar un rendimiento adecuado en castellano.
-- Contexto: la etiqueta "long-context" no va acompañada de una cifra, por lo que no se puede confirmar la ventana real.
-- Licencia Apache 2.0: permite uso comercial, pero al ser un merge de múltiples linajes conviene verificar las licencias de cada modelo base antes de producción.
-- Naturaleza comunitaria: sin garantías de mantenimiento, soporte ni validación independiente.
+- Sesgos conocidos: no documentados en la model card; al derivar de Qwen3.8-27B, hereda los sesgos de la base, no evaluados aqui.
+- Riesgo de alucinacion: no cuantificado; en tareas de codigo y terminal puede generar comandos incorrectos o peligrosos, por lo que requiere supervision humana.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta documentada y los idiomas soportados no se especifican.
+- Discrepancia de parametros: el nombre del base indica 27B pero safetensors reporta 1.400 millones; conviene verificar el checkpoint real antes de desplegar.
+- Licencia: Apache 2.0 permite uso comercial, pero deben respetarse las licencias de los seis modelos base del merge, no detalladas.
+- Caveats de produccion: la informacion publica es escasa (sin benchmarks, sin datos de entrenamiento); no se recomienda su uso en produccion critica sin evaluacion propia.
+- Formato GGUF: orientado a llama.cpp y LM Studio; el soporte en otros servidores de inferencia no esta confirmado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ponzles/Hermes-Agentic-Coder-LoRA-GGUF
-- Modelo base principal: https://huggingface.co/unsloth/Qwen3.8-27B
-- Linaje DaisyRose: https://huggingface.co/RadixArk/DaisyRose-27B
-- Linaje super-adapter: https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter
-- Linaje ThinkingCap: https://huggingface.co/bottlecapai/ThinkingCap-Qwen3.8-27B
-- Linaje Swift-1.5: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b
-- Linaje Terse-Coder: https://huggingface.co/Shockem/Qwen3.8-27b-Terse-Coder-LoRA
+- Modelo base Qwen/Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- Modelo base RadixArk/DaisyRose-27B: https://huggingface.co/RadixArk/DaisyRose-27B
+- Modelo base harness-hub/Qwen3.8-27B-super-adapter: https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter
+- Modelo base bottlecapai/ThinkingCap-Qwen3.8-27B: https://huggingface.co/bottlecapai/ThinkingCap-Qwen3.8-27B
+- Modelo base ukisai/Swift-1.5-Qwen3.8-27b: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b
+- Modelo base Shockem/Qwen3.8-27b-Terse-Coder-LoRA: https://huggingface.co/Shockem/Qwen3.8-27b-Terse-Coder-LoRA

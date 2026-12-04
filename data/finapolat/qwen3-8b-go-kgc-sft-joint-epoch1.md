@@ -2,48 +2,51 @@
 
 ## Resumen
 
-FinaPolat/Qwen3-8B-GO-KGC-sft-joint-epoch1 es un ajuste fino supervisado (SFT) del modelo Qwen3-8B, publicado por el usuario FinaPolat en Hugging Face. Por el nombre del repositorio, el entrenamiento se orienta a Gene Ontology (GO) y Knowledge Graph Completion (KGC), es decir, tareas de representación y completado de conocimiento biológico estructurado. El checkpoint corresponde a la epoca 1 de un entrenamiento conjunto ("joint"), lo que sugiere una fase de SFT sobre datos emparejados de ambas tareas.
+GO-KGC (Grounded Ontology-based Knowledge Graph Construction) es un ajuste fino de Qwen3-8B orientado a la construccion de grafos de conocimiento a partir de texto libre siguiendo una ontologia proporcionada. Lo desarrolla FinaPolat y se distribuye como un modelo "joint" que resuelve en un unico conjunto de pesos las dos etapas del pipeline: la extraccion de tripletas (sujeto, relacion, objeto) con anclaje textual y tipado ontologico, y la vinculacion de entidades (entity linking) contra una base de conocimiento como Wikipedia, Wikidata o DBpedia.
 
-El modelo conserva la arquitectura y el tamano del Qwen3-8B base, con 8.190.735.360 parametros totales segun los pesos en safetensors, y un repositorio de 16,4 GB. La model card publicada es la plantilla automatica de Hugging Face sin rellenar: no documenta datos de entrenamiento, hiperparametros, licencia, idiomas ni evaluacion. Toda la informacion tecnica adicional debe inferirse del modelo base o marcarse como no disponible.
+El modelo parte de Qwen/Qwen3-8B, un transformer denso de 8.190.735.360 parametros, y se ha obtenido mediante LoRA sobre el dataset GO-KGC, con el adaptador fusionado en los pesos en bf16. La salida no es texto libre: cada sujeto, relacion y objeto queda anclado a un span literal del texto fuente, tipado con la clase mas especifica de la ontologia y, en el caso de las entidades, enlazado a un identificador de la base de conocimiento.
 
-Su relevancia es acotada: se trata de un checkpoint de investigacion sin descargas ni likes en el momento de la consulta, sin licencia declarada y sin resultados publicados. Resulta util como referencia para quien trabaje en KGC biomedico con modelos de 8B, pero no es un artefacto listo para produccion sin una evaluacion propia.
+Su relevancia practica esta en que convierte una tarea tradicionalmente fragmentada en varios modelos (NER, resolucion de coreferencia, extraccion de relaciones, clasificacion de tipos y entity linking) en una sola llamada de chat con un prompt fijo. Esta especializacion implica que el modelo no debe usarse con prompts propios: espera exactamente los prompts de GO-KGC, plantilla de chat de Qwen3 con el modo de razonamiento desactivado y decodificacion greedy.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-8B; no confirmada en la model card) |
+| Arquitectura | Transformer denso (Qwen3), ajuste fino con LoRA fusionado en bf16 |
 | Parametros totales | 8.190.735.360 |
-| Parametros activos | no disponible (no es un modelo MoE segun el recuento de parametros) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen3-8B soporta contextos largos, pero el valor exacto no se documenta aqui) |
-| Tipos de cuantizacion | no disponible en la model card; los pesos publicados estan en safetensors (precision original no documentada) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 10.240 tokens (configurado en el pipeline; el pipeline trocea documentos largos) |
+| Tipos de cuantizacion | bf16 (pesos originales); GGUF Q8_0, Q6_K y Q4_K_M en el repo companion |
+| Idiomas soportados | Ingles (unico idioma declarado) |
+| Licencia | CC BY-NC-SA 4.0 (la model card indica CC BY-NC-SA 4.0; los metadatos de Hugging Face muestran cc-by-sa-4.0) |
+| Formato de pesos | safetensors (repo principal); GGUF (repo companion para Ollama y llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-8B, un transformer decoder-only de la familia Qwen3. El repositorio no incluye configuracion arquitectonica detallada ni confirmacion de innovaciones del base (atencion, modos de razonamiento, etc.), por lo que esos detalles deben consultarse en la documentacion oficial de Qwen3.
+El modelo hereda la arquitectura de Qwen3-8B, un transformer denso con atencion por query/key/value estandar de la familia Qwen3, sin mezcla de expertos. Sobre esa base se aplico un ajuste fino con LoRA cuyo adaptador se ha fusionado en los pesos finales en bf16, de modo que el repositorio contiene un checkpoint unico listo para servir con transformers o vLLM sin cargar adaptadores adicionales.
 
-El sufijo del nombre indica un ajuste fino supervisado con objetivo conjunto sobre Gene Ontology y Knowledge Graph Completion, en su primera epoca. No se especifican el volumen de tokens, la composicion del dataset, el uso de RLHF/DPO ni los hiperparametros de entrenamiento. La model card es la plantilla automatica y todos los campos de entrenamiento figuran como "[More Information Needed]".
+El entrenamiento se realizo sobre el dataset GO-KGC (DOI 10.5281/zenodo.24691470), disenado especificamente para extraccion de tripletas ancladas y vinculacion de entidades con ontologia. El nombre del checkpoint ("sft-joint-epoch1") sugiere un ajuste supervisado de una sola epoca sobre las dos tareas conjuntamente. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron etapas de RLHF o DPO; la model card no los detalla. La innovacion destacable no es arquitectonica sino de formulacion de la tarea: el modelo aprende a producir anclajes textuales exactos, resolver coreferencia, canonicalizar relaciones segun la ontologia, asignar el tipo mas especifico de la jerarquia y enlazar entidades, todo dentro de una misma respuesta estructurada.
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada del modelo base Qwen3-8B.
-- Especializacion probable en tareas de Gene Ontology y Knowledge Graph Completion, segun el nombre del repositorio; no verificada con evaluacion publicada.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
+- Extraccion de tripletas (sujeto, relacion, objeto) a partir de texto y una ontologia de entrada, con anclaje a spans literales del texto fuente.
+- Tipado ontologico: asignacion del tipo mas especifico soportado por el texto para cada sujeto y objeto, respetando la jerarquia de la ontologia.
+- Canonicalizacion de relaciones: mapeo de expresiones superficiales (verbales, nominales, adjetivales o preposicionales, incluidas multi-palabra) a relaciones canonicas de la ontologia, con correccion de direccion sujeto-objeto.
+- Resolucion de coreferencia: resolucion de pronombres, alias y abreviaturas a su antecedente cuando el texto lo respalda.
+- Entity linking: dado un mention en contexto y una lista de candidatos recuperados, selecciona la entidad correcta o "none".
+- Extraccion de literales: fechas, numeros y otros valores literales como anclajes de tipo "literal".
+- Procesamiento conjunto de las dos etapas del pipeline con un unico modelo, lo que simplifica el despliegue frente a pipelines multi-modelo.
+- No soporta de forma fiable tool calling, function calling, agentes, vision, audio ni modo de razonamiento: la model card exige el modo thinking desactivado.
 
 ## Casos de uso
 
-- Anotacion asistida de terminos GO: el modelo puede proponer anotaciones de funciones moleculares, procesos biologicos y componentes celulares a partir de descripciones de proteinas o genes, dado su ajuste orientado a Gene Ontology.
-- Completado de aristas en grafos de conocimiento biomedicos: util para sugerir relaciones candidatas entre entidades (gen, proteina, enfermedad) que luego se validan manualmente.
-- Pre-anotacion en pipelines de curacion: generar borradores de tripletas sujeto-predicado-objeto para que revisores humanos los confirmen, reduciendo el coste de la curacion manual.
-- Experimentacion academica en KGC: servir como baseline ajustado de 8B para comparar con modelos especializados en enlazado de entidades y prediccion de enlaces.
-- Generacion de descripciones textuales de entidades GO: producir texto explicativo a partir de identificadores y relaciones del grafo para documentacion interna.
-- Prototipado de asistentes de consulta sobre ontologias: responder preguntas en lenguaje natural sobre relaciones del grafo, siempre con verificacion posterior contra la fuente estructurada.
+- Construccion de grafos de conocimiento desde corpus documentales: el pipeline recibe documentos y una ontologia de dominio y devuelve tripletas ancladas y tipadas, listas para cargar en una base de datos de grafos. Adecuado porque el anclaje textual permite trazabilidad y auditoria de cada tripleta.
+- Enriquecimiento de bases de conocimiento internas: el modelo enlaza menciones del texto contra una lista de candidatos (Wikipedia, Wikidata o DBpedia) y devuelve el identificador correcto o "none", lo que permite poblar y mantener entidades existentes sin duplicados.
+- Extraccion de relaciones para analisis de inteligencia competitiva: procesar notas de prensa e informes y obtener relaciones canonicas (por ejemplo, adquisiciones, alianzas, cargos) normalizadas contra una ontologia corporativa.
+- Normalizacion de datos cientificos o biomedicos: dado un esquema ontologico del dominio, extraer entidades y relaciones con su tipo mas especifico, util para pipelines de curación que requieren consistencia taxonomica.
+- Alimentacion de sistemas RAG estructurados: construir grafos a partir de documentos para despues recuperar por relaciones y tipos en lugar de solo por similitud vectorial, mejorando la precision en dominios con entidades densamente interrelacionadas.
+- Construccion de datasets de entrenamiento para IE: usar el modelo para preanotar corpus y generar datos supervisados de extraccion con anclajes y tipos, que despues se revisan manualmente.
+- Auditoria y verificacion de hechos: como cada tripleta queda anclada a un span literal del texto, el modelo sirve para generar evidencias citables en tareas de fact-checking sobre documentos.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp16/bf16: aproximadamente 16,4 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda al menos 24 GB.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 8-9 GB de pesos; en 4 bits, en torno a 4-5 GB, aunque estas conversiones no estan publicadas en el repositorio.
-- GPU recomendadas: A100 40/80 GB, H100 o L40S para fp16 sin cuantizar; RTX 4090 (24 GB) para fp16 con contexto moderado o cuantizacion.
-- GPU de consumo: cabe en RTX 4090 y, con cuantizacion agresiva, en GPUs de 12-16 GB; no cabe en GPUs de 8 GB sin cuantizacion severa.
-- Opciones de despliegue: transformers, text-generation-inference (etiqueta presente en el repositorio) y endpoints compatibles; vLLM, llama.cpp u Ollama requeririan conversion a GGUF no publicada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en bf16: aproximadamente 16,4 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda al menos 24 GB para servir con contexto de 10.240 tokens.
+- VRAM estimada en cuantizacion GGUF: Q8_0 en torno a 9-10 GB, Q6_K en torno a 7-8 GB y Q4_K_M en torno a 5-6 GB, con margen adicional para contexto.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16; RTX 3090, RTX 4080 o GPUs con 8-12 GB para las variantes GGUF cuantizadas.
+- Cabe en GPU de consumo: si, en RTX 4090 en bf16 y en GPUs de 8-12 GB con GGUF Q4_K_M o Q6_K.
+- Opciones de despliegue: vLLM (recomendado por el autor, con `--max-model-len 10240`), transformers, llama.cpp y Ollama mediante el repo GGUF; text-generation-inference figura entre los tags del modelo.
+- Latencia y throughput: no disponibles. La decodificacion es greedy (temperatura 0), sin penalizacion de repeticion, lo que favorece respuestas deterministas y reproducibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| FinaPolat/Qwen3-8B-GO-KGC-sft-joint-epoch1 | 8,19 B | no disponible | no disponible | Hugging Face, 0 descargas |
-| Qwen/Qwen3-8B (base) | ~8 B | no disponible en esta ficha | licencia de Qwen3 (consultar repositorio oficial) | Hugging Face, ampliamente usado |
-| Alternativas especializadas en KGC biomedico de 8B | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FinaPolat/Qwen3-8B-GO-KGC-sft-joint-epoch1 | 8,19 B | 10.240 tokens | KGC con ontologia y entity linking | CC BY-NC-SA 4.0 | Hugging Face, GGUF, pipeline GO-KGC |
+| Qwen/Qwen3-8B (base) | 8,19 B | contexto largo de Qwen3 (no detallado aqui) | Proposito general | licencia de Qwen3 (no detallada aqui) | Hugging Face |
+| Modelos genericos de extraccion (por ejemplo, LLMs de proposito general con prompting) | variable | variable | IE sin anclaje ontologico nativo | variable | variable |
 
-No se dispone de datos de rendimiento comparativo para este checkpoint.
+La comparativa cuantitativa con alternativas especializadas en construccion de grafos de conocimiento no esta disponible en la informacion proporcionada. La diferencia principal frente al Qwen3-8B base es la especializacion en el formato de salida anclado y tipado, a costa de perder generalidad y de requerir los prompts exactos del pipeline GO-KGC.
 
 ## Limitaciones y advertencias
 
-- La model card esta sin rellenar: no hay informacion sobre sesgos, datos de entrenamiento ni evaluacion.
-- Riesgo de alucinacion elevado en tareas de KGC: las tripletas generadas deben validarse contra la fuente estructurada antes de su uso.
-- Licencia no declarada: no se puede asumir uso comercial permitido; es necesario contactar con el autor.
-- Idiomas no documentados: el comportamiento fuera del ingles es incierto.
-- Checkpoint de una sola epoca de SFT: posible sobreajuste limitado o infraentrenamiento; sin metricas no es verificable.
-- Sin descargas ni validacion comunitaria: no hay evidencia externa de calidad.
-- Contexto maximo efectivo no documentado: no se debe asumir la ventana del modelo base sin comprobacion empirica.
+- Restriccion de licencia: CC BY-NC-SA 4.0 prohibe el uso comercial; ademas, los metadatos de Hugging Face indican cc-by-sa-4.0, lo que genera ambiguedad que conviene aclarar con el autor antes de cualquier uso en produccion.
+- El modelo solo funciona correctamente con los prompts de GO-KGC, la plantilla de chat de Qwen3 y el modo de razonamiento desactivado; usarlo con prompts propios degrada la calidad de forma significativa.
+- Unico idioma declarado: ingles. El rendimiento en castellano u otros idiomas no esta garantizado.
+- Riesgo de alucinacion: aunque el diseno exige anclaje textual, el modelo puede generar anclajes que no reproduzcan exactamente el texto fuente o asignar tipos ontologicos plausibles pero no respaldados; se recomienda validacion automatica del anclaje.
+- Dependencia de la ontologia y de la lista de candidatos: la calidad del entity linking depende de los candidatos recuperados por el pipeline externo.
+- Contexto limitado a 10.240 tokens: documentos mas largos deben trocearse, lo que puede fragmentar relaciones que cruzan fronteras de fragmento.
+- Entrenado en una sola epoca sobre un dataset especifico; puede presentar sesgos heredados de Qwen3-8B y del corpus GO-KGC, no documentados en la informacion disponible.
+- No soporta tool calling, agentes ni vision; no debe emplearse como sustituto de un LLM generalista.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FinaPolat/Qwen3-8B-GO-KGC-sft-joint-epoch1
-- Referencia citada en la model card (calculo de impacto ambiental): https://mlco2.github.io/impact#compute
-- Paper citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Modelo base Qwen3-8B (referencia para arquitectura y contexto): no disponible en la informacion proporcionada como enlace directo.
+- Modelo en Hugging Face: https://huggingface.co/FinaPolat/Qwen3-8B-GO-KGC-sft-joint-epoch1
+- Versiones GGUF: https://huggingface.co/FinaPolat/Qwen3-8B-GO-KGC-joint-gguf
+- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Repositorio de codigo, pipeline y apps: https://github.com/FinaPolat/GO-KGC
+- Dataset GO-KGC: https://doi.org/10.5281/zenodo.24691470

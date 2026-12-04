@@ -1,88 +1,92 @@
 # savysavy21/fieldatlas-reader
 
 ## Resumen
+Field Atlas Reader es un ajuste fino (fine-tuning) del modelo Qwen3.5-2B de Alibaba, publicado por el usuario savysavy21 como submission al bounty #45 de la plataforma poidh. Su proposito es actuar como "lector" dentro de un pipeline de RAG offline: recibe una pregunta y un conjunto de pasajes recuperados y debe responder citando fuentes con marcadores `[S#]`, o abstenerse explicitamente cuando los pasajes no contienen la respuesta. El modelo base tiene 1.881.825.088 parametros y se distribuye exclusivamente en formato GGUF Q4_K_M (1,2 GB), pensado para ejecutarse con llama.cpp en hardware modesto.
 
-FieldAtlas Reader es un modelo de lenguaje publicado en Hugging Face por el usuario savysavy21 bajo licencia Apache 2.0. Se distribuye exclusivamente en formato GGUF, lo que indica que está pensado para inferencia local mediante motores compatibles con este formato (llama.cpp, Ollama, LM Studio u otros). El repositorio ocupa 1,3 GB y declara 1.881.825.088 parámetros totales según los metadatos de safetensors, lo que lo sitúa en la categoría de modelos pequeños, aptos para hardware de consumo.
+La relevancia del modelo es acotada pero concreta: demuestra que un ajuste LoRA de 153 ejemplos sobre un modelo de ~2B puede mejorar en 20 puntos porcentuales la precision en una tarea de lectura extractiva con citas, pasando del 36,7% al 56,7% en el dev set oficial del benchmark. El entrenamiento se realizo en una unica RTX 3060 de 12 GB, lo que lo convierte en un ejemplo reproducible de adaptacion de bajo coste para tareas de RAG con requisitos estrictos de citacion y abstención.
 
-La model card publicada es prácticamente vacía: solo incluye la declaración de licencia Apache 2.0, sin descripción de arquitectura, datos de entrenamiento, idiomas soportados ni resultados de evaluación. Tampoco se indica el pipeline de la tarea ni la composición del dataset. El modelo tiene cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado el mismo día (26 de noviembre de 2026), lo que sugiere una publicación reciente y sin validación por parte de la comunidad.
+No se trata de un modelo de proposito general: es un componente especializado para el benchmark Field Atlas, con un contrato de evaluacion muy especifico (keyFacts, citas validas, ausencia de numeros no soportados). Su utilidad fuera de ese contexto esta limitada por el tamano del modelo base y por el sesgo del dataset de entrenamiento.
 
-Su relevancia actual es limitada y debe evaluarse con cautela: al no haber documentación técnica, benchmarks ni historial de uso, cualquier despliegue en producción requiere una evaluación empírica propia. La etiqueta `endpoints_compatible` sugiere que puede servirse a través de la infraestructura de Inference Endpoints de Hugging Face, pero no se aportan detalles adicionales.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 1.881.825.088 (aprox. 1,88 mil millones) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el repo es GGUF; se desconoce qué niveles incluye) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3.5-2B); no se detalla en la model card |
+| Parametros totales | 1.881.825.088 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el entrenamiento uso max_length 6144) |
+| Tipos de cuantizacion | GGUF Q4_K_M (unico publicado) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tamaño del repo: 1,3 GB) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (`reader-v4-q4km.gguf`); los pesos base se mergean y convierten, no se publican safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen3.5-2B, un transformer decoder-only de ~1,88 mil millones de parametros. Sobre esa base se aplico un ajuste LoRA con rango 16, alpha 32, aplicado a todos los modulos lineales, en bf16, durante 4 epocas, con learning rate 1e-4 y schedule cosine, batch efectivo 1 x grad-accum 8 y max_length 6144. La perdida se calculo solo sobre la completion (completion-only loss). Todo el entrenamiento cupo en una unica RTX 3060 de 12 GB.
 
-No se dispone de información sobre la arquitectura del modelo. Los metadatos de parámetros (1.881.825.088) son compatibles con un transformer denso de aproximadamente 1,9 mil millones de parámetros, pero no se confirma ni el tipo de atención, ni la profundidad, ni la dimensionalidad de las capas ocultas. Tampoco se especifica si emplea técnicas como atención lineal, decodificación especulativa o arquitecturas híbridas.
-
-Respecto al entrenamiento, la model card no documenta el número de tokens utilizados, la composición del corpus, la existencia de fases de ajuste supervisado, RLHF o DPO, ni el proceso de tokenización. No hay información sobre la ventana de contexto nativa ni sobre posibles variantes instruct o chat. La única etiqueta que aporta contexto funcional es `conversational`, que sugiere un uso orientado a diálogo, pero sin detalles sobre el formato de prompt recomendado.
+El dataset SFT consta de 153 ejemplos construidos con `build_sft_v4.py` y divididos en cinco categorias: 60 items gold del dev set (pregunta, 8 pasajes y respuesta de referencia con citas `[S#]`), 20 ejemplos de abstención con solapamiento cero (preguntas heldout frente a pasajes no relacionados, objetivo "The saved sources don't say."), 8 ejemplos de abstención con solapamiento medio (0,05-0,25) para ensenar la frontera de abstención, 55 ejemplos anti-abstención con alta cobertura y respuesta extractiva completamente citada, y 10 ejemplos anti-abstención con pasajes medicos para corregir el colapso en la categoria de salud. Tras el entrenamiento, el LoRA se mergea en los pesos base, se convierte a GGUF con `convert_hf_to_gguf.py` y se cuantiza a Q4_K_M con `llama-quantize`. No se menciona RLHF ni DPO.
 
 ## Capacidades
-
-- Generación de texto conversacional: la etiqueta `conversational` indica que el modelo está orientado a interacción multi-turno, aunque no se documenta el formato de plantilla de chat.
-- Inferencia local en formato GGUF: compatible con motores de inferencia que cargan pesos cuantizados de este tipo.
-- Servicio mediante endpoints compatibles: la etiqueta `endpoints_compatible` sugiere integración con la infraestructura de despliegue de Hugging Face.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (no se declara ningún idioma).
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generacion de respuestas extractivas a partir de pasajes proporcionados en el prompt, con citas obligatorias en formato `[S#]`.
+- Abstención controlada: emite la frase "The saved sources don't say." cuando los pasajes no contienen la informacion requerida.
+- Distincion entre preguntas respondibles y no respondibles, incluyendo casos con solapamiento parcial.
+- Razonamiento multi-pasaje limitado (categoria "synthesis", 75% de acierto en el dev set).
+- Respuesta a preguntas de tipo factual, comparativo, explicativo y de dominio especifico (cripto, viajes, biologia, salud).
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo thinking.
+- Capacidades multilingues: no disponibles; el benchmark y el entrenamiento parecen monolingues en ingles.
 
 ## Casos de uso
-
-- Asistente conversacional local en hardware de consumo: con 1,88 mil millones de parámetros y un repo GGUF de 1,3 GB, el modelo puede ejecutarse en portátiles con GPU modesta o incluso en CPU, lo que lo hace adecuado para prototipos de chat sin dependencia de la nube. Requiere validación empírica previa por falta de documentación.
-- Chatbot de soporte en entornos con requisitos de privacidad: al poder desplegarse on-premise con llama.cpp u Ollama, permite mantener las conversaciones dentro de la infraestructura propia, algo relevante en sectores regulados. La ausencia de benchmarks obliga a evaluar la calidad antes de exponerlo a usuarios.
-- Generación de borradores y resúmenes de texto corto: un modelo de este tamaño puede emplearse para tareas de transformación de texto de baja complejidad en pipelines por lotes, siempre que se mida previamente la tasa de alucinación.
-- Prototipado rápido de aplicaciones de IA generativa: su licencia Apache 2.0 y su tamaño reducido facilitan la integración en demos y pruebas de concepto sin costes de licencia ni de API.
-- Filtrado o clasificación de conversaciones: puede utilizarse como componente en cadenas de procesamiento de lenguaje natural donde el coste por token sea determinante, aunque no se documenta su calidad en estas tareas.
-- Evaluación comparativa interna: sirve como línea base para contrastar con otros modelos pequeños en pruebas propias de calidad, latencia y consumo de memoria, dado que no existen resultados publicados de terceros.
+- RAG offline sobre documentacion local: el modelo lee pasajes recuperados por un retriever y devuelve una respuesta con citas verificables, adecuado para entornos sin conectividad donde se ejecuta llama.cpp en local.
+- Asistentes de consulta documental con trazabilidad: al exigir al menos una cita `[S#]` por respuesta y penalizar numeros no presentes en los pasajes, encaja en flujos donde el usuario necesita saber de que fuente sale cada afirmacion.
+- Filtro de abstención en pipelines RAG: su capacidad de admitir lagunas (94,4% en el dev set) permite usarlo como capa que decide si el contexto recuperado es suficiente antes de invocar un modelo mayor.
+- Despliegue en hardware de gama baja: con 1,2 GB en Q4_K_M y latencia mediana de 0,8 s por respuesta de 46 palabras, es viable en portatiles o mini-PC sin GPU dedicada mediante llama-server.
+- Prototipado rapido de lectores especializados: el pipeline (build_sft, train_lora, export_merged, cuantizacion) es reproducible en una sola RTX 3060, util para equipos que quieran adaptar un lector a su propio corpus.
+- Evaluacion comparativa de estrategias de abstención: el contrato de scoring del benchmark permite medir falsos rechazos y citas invalidas, util como banco de pruebas para disenos de prompts y datasets de entrenamiento.
+- Extraccion de datos con control de numeros: la metrica de "unsupported numbers" (1,7% en v4) lo hace apto para tareas donde inventar cifras es costoso, como resumenes financieros o medicos de baja criticidad.
 
 ## Benchmarks y rendimiento
+Resultados publicados por el autor en el dev set oficial de 60 items del benchmark Field Atlas, evaluados con `reader_bench.py`:
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Modelo | Correctas | Falsos rechazos (items "yes") | Citas invalidas | Numeros no soportados |
+|---|---|---|---|---|
+| Baseline Qwen3.5-2B | 22/60 (36,7%) | no disponible | no disponible | no disponible |
+| Field Atlas Reader v4 | 34/60 (56,7%) | 33,3% | 0 | 1,7% |
+
+Metricas adicionales del modelo v4: recall de keyFacts 60,0%, lagunas admitidas 94,4%, respuesta mediana de 46 palabras con latencia de 0,8 s.
+
+Desglose por categoria (v4): fact 75%, synthesis 75%, insufficient 100%, crypto 66,7%, travel 60%, explain 50%, biology 40%, health 33,3%, compare 12,5%.
+
+No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamaño del repo (1,3 GB en GGUF), la carga del archivo requiere al menos ese espacio más el overhead del motor; con cuantizaciones de 4 bits de un modelo de ~1,9 mil millones de parámetros, el uso de memoria suele situarse en el rango de 1,5 a 3 GB, aunque este dato no está confirmado por el autor.
-- GPU recomendadas: no disponibles. Por tamaño, cabría esperar funcionamiento en GPUs de consumo con 4-8 GB de VRAM, pero no hay validación oficial.
-- Compatibilidad con GPU de consumo: probable por el tamaño del archivo, pero no confirmada por el autor.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros motores compatibles con GGUF; la etiqueta `endpoints_compatible` apunta a Hugging Face Inference Endpoints.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: ~1,2 GB para el fichero GGUF Q4_K_M, mas overhead de contexto KV; con contexto de 6K tokens el consumo total ronda 2-3 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el autor entreno en una RTX 3060 de 12 GB, pero la inferencia es mucho mas ligera.
+- Cabe en GPU de consumo: si, en GTX 1650, RTX 3050, RTX 4060 y superiores; tambien en CPU pura con llama.cpp.
+- Opciones de despliegue: llama.cpp (`llama-server` en el puerto 8080 segun el ejemplo del autor), Ollama y cualquier runtime compatible con GGUF. No se menciona soporte de vLLM ni TGI (no aplican a GGUF directamente).
+- Latencia y throughput: mediana de 0,8 s por respuesta de 46 palabras en la configuracion del autor; no se especifica hardware exacto de esa medicion.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparación se limita a características estructurales. Los modelos alternativos citados son referencias de la categoría de ~1-2 mil millones de parámetros; sus datos no provienen de la información proporcionada y deben verificarse en sus respectivas fichas.
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Documentación |
+| Modelo | Parametros | Contexto | Rendimiento en Field Atlas dev | Licencia | Formato |
 |---|---|---|---|---|---|
-| FieldAtlas Reader | ~1,88 mil millones | no disponible | Apache 2.0 | GGUF | Prácticamente inexistente |
-| Qwen2.5-1.5B | ~1,5 mil millones | 32 768 tokens (según su ficha) | Apache 2.0 | safetensors, GGUF | Completa |
-| Llama 3.2 1B | ~1,2 mil millones | 128 000 tokens (según su ficha) | Llama 3.2 Community License | safetensors, GGUF | Completa |
-| Gemma 2 2B | ~2,6 mil millones | 8 192 tokens (según su ficha) | Gemma Terms of Use | safetensors, GGUF | Completa |
+| Field Atlas Reader (este) | 1,88B | no disponible | 56,7% (34/60) | Apache-2.0 | GGUF Q4_K_M |
+| Qwen3.5-2B (base) | 1,88B | no disponible | 36,7% (22/60) | Apache-2.0 | safetensors, GGUF |
+| Otros submissions del bounty #45 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La diferencia principal no es de tamaño sino de trazabilidad: los modelos de referencia publican model cards detalladas, benchmarks y versiones instruct validadas, mientras que FieldAtlas Reader carece de toda esa información.
+No se dispone de informacion sobre otros modelos comparables en la misma tarea (lectores RAG con citas y abstención) dentro de la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de documentación técnica: no se conocen arquitectura, datos de entrenamiento, tokenizador ni formato de prompt, lo que impide reproducir o auditar el modelo.
-- Riesgo elevado de alucinación no cuantificado: al no existir benchmarks ni evaluaciones publicadas, no puede estimarse su fiabilidad en tareas factuales.
-- Idiomas no declarados: se desconoce si el modelo está entrenado en castellano o en otros idiomas, por lo que su uso multilingüe es una incógnita.
-- Contexto desconocido: sin ventana de contexto documentada, no es posible planificar aplicaciones que requieran conversaciones largas o documentos extensos.
-- Sesgos desconocidos: la falta de información sobre el corpus de entrenamiento impide evaluar sesgos de género, raza, ideología o dominio.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero el autor no ofrece garantías sobre el origen de los datos de entrenamiento ni sobre posibles reclamaciones de terceros.
-- Madurez nula en la comunidad: cero descargas y cero likes en el momento de la consulta, sin issues ni discusiones que permitan contrastar experiencias de uso.
-- Recomendación: tratar el modelo como experimental y someterlo a una evaluación propia (calidad, latencia, seguridad) antes de cualquier despliegue en producción.
+- Modelo especializado: su rendimiento fuera del contrato del benchmark Field Atlas no esta validado; no es un asistente general.
+- Falsos rechazos elevados: 33,3% de los items respondibles se rechazan incorrectamente, lo que limita su uso en produccion sin una capa de verificacion posterior.
+- Categoria "compare" muy debil (12,5%) y "health" baja (33,3%), pese al refuerzo especifico en el dataset.
+- Recall de keyFacts del 60,0%: pierde informacion relevante en cuatro de cada diez respuestas.
+- Dataset de entrenamiento muy pequeno (153 ejemplos) y derivado del propio dev set del benchmark (60 de los 153 ejemplos son gold del dev), lo que puede inflar los resultados publicados por sobreajuste al conjunto de evaluacion.
+- Riesgo de alucinacion mitigado pero no eliminado: 1,7% de numeros no soportados por los pasajes.
+- Idiomas soportados no documentados; probablemente limitado al ingles del benchmark.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-2B impone sus propios terminos (tambien Apache-2.0 segun la model card).
+- Solo se publica GGUF Q4_K_M; no hay safetensors del modelo mergeado, lo que dificulta re-cuantizar a otras precisiones o hacer ajustes posteriores.
+- No hay informacion sobre sesgos, evaluaciones de seguridad ni comportamiento fuera de distribucion.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/savysavy21/fieldatlas-reader
-- No se han encontrado en la búsqueda web papers, blogs, repositorios ni demos adicionales asociados a este modelo.
+- Bounty Field Atlas #45 en poidh: https://poidh.xyz/mainnet/bounty/45
+- Modelo base Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B

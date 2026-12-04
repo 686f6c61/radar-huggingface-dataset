@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "minishlab/shimmer",
+  "slug": "minishlab-shimmer",
+  "author": "minishlab",
+  "url": "https://huggingface.co/minishlab/shimmer",
+  "created_at": "2026-12-01T13:37:31.000Z",
+  "updated_at": "2026-12-04T14:09:13.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "model2vec",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "model2vec",
+    "safetensors",
+    "embeddings",
+    "static-embeddings",
+    "sparse",
+    "retrieval",
+    "information-retrieval",
+    "en",
+    "base_model:minishlab/blink-8M",
+    "base_model:finetune:minishlab/blink-8M",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 5,
+  "trending_score": 0,
+  "parameters": 182585,
+  "parameters_human": "182585",
+  "storage_bytes": 1329817,
+  "storage_human": "1 MB",
+  "context_length": null,
+  "base_model": "minishlab/blink-8M",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

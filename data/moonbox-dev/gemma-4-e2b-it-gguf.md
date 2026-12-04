@@ -2,111 +2,108 @@
 
 ## Resumen
 
-Gemma 4 E2B es un modelo multimodal de la familia Gemma desarrollada por Google DeepMind, publicado en pesos abiertos bajo licencia Apache 2.0. Este repositorio concreto, `moonbox-dev/gemma-4-E2B-it-GGUF`, no contiene el modelo original sino conversiones a formato GGUF realizadas por Moonbox para su uso con llama.cpp en hardware de consumo (Metal, CUDA, Vulkan y CPU). El modelo base es la variante instruction-tuned `google/gemma-4-E2B-it`, con 4.647.450.147 parámetros totales según los safetensors del checkpoint original.
+Gemma 4 E2B es un modelo multimodal any-to-any desarrollado por Google DeepMind, distribuido originalmente en formato safetensors y aqui presentado como una coleccion de cuantizaciones GGUF elaboradas por moonbox-dev para su uso en llama.cpp. El modelo integra decodificador de texto, codificador de vision y codificador de audio en una unica arquitectura, lo que le permite procesar y generar contenido a partir de imagenes, audio y texto. Con 4.647.450.147 parametros totales segun los pesos en safetensors, se posiciona como una opcion de tamano medio orientada a despliegue en dispositivo.
 
-La característica diferencial de la variante E2B dentro de Gemma 4 es su naturaleza any-to-any: acepta texto, imagen y audio como entrada y genera texto como salida. El repositorio separa el decodificador (un fichero GGUF por precisión) de los codificadores de visión y audio (un único `mmproj-*.gguf` compartido entre todas las precisiones), lo que permite desplegar solo el decodificador cuando no se necesita entrada multimodal. Esto reduce el consumo de memoria en escenarios de solo texto.
+Esta ficha se centra en el repositorio GGUF `moonbox-dev/gemma-4-E2B-it-GGUF`, que ofrece seis precisiones (F16, BF16, Q8_0, Q6_K, Q5_K_M y Q4_K_M) mas un archivo `mmproj` compartido que contiene los codificadores de vision y audio. La relevancia actual del modelo radica en su naturaleza any-to-any combinada con una licencia Apache 2.0 y la disponibilidad de builds GGUF listos para llama.cpp en Metal, CUDA, Vulkan y CPU, lo que facilita su integracion en entornos de produccion y en hardware de consumo.
 
-El interés práctico de esta ficha reside en que ofrece una ruta de despliegue local verificada: el autor documenta hashes SHA-256 por fichero, una comparación tensor a tensor contra el checkpoint original (1998 de 2011 tensores idénticos byte a byte) y una evaluación de degradación por cuantización basada en divergencia KL frente al fichero BF16. Es, por tanto, una opción relevante para quien necesite inferencia multimodal en una GPU de consumo sin renunciar a garantías de fidelidad numérica.
+El repositorio ocupa 35,5 GB e incluye un banco de evaluacion propio del autor (12 prompts, 8 en ingles y 4 en chino) que mide la divergencia KL respecto a BF16 y la coincidencia del token mas probable, con un umbral de aprobado de KL <= 0,01 nats y coincidencia >= 90 %. F16, Q8_0 y Q6_K superan el criterio; Q5_K_M y Q4_K_M se marcan como experimentales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (decodificador de texto + codificadores de visión y audio); detalles internos no disponibles en la información proporcionada |
-| Parametros totales | 4.647.450.147 (4,6B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (la model card original se trunca en "up to") |
-| Tipos de cuantizacion | BF16, F16, Q8_0, Q6_K, Q5_K_M (experimental), Q4_K_M (experimental); mmproj en F16 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); checkpoint original en safetensors |
+| Arquitectura | Transformer multimodal any-to-any (decodificador de texto + codificadores de vision y audio), segun pipeline `any-to-any` |
+| Parametros totales | 4.647.450.147 (safetensors) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | F16, BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M (GGUF); mmproj en F16 |
+| Idiomas soportados | no disponible (el banco de evaluacion usa 8 prompts en ingles y 4 en chino) |
+| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4) |
+| Formato de pesos | GGUF (llama.cpp); modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible confirma que Gemma 4 E2B es un modelo multimodal con entrada de texto, imagen y audio y salida de texto. El repositorio GGUF separa explícitamente dos componentes: el decodificador, que incluye una tabla de embeddings por capa (*per-layer embedding table*, 2,3B valores, aproximadamente la mitad de los parámetros totales), y el fichero `mmproj`, que contiene los codificadores de visión y audio junto con sus proyecciones. El decodificador incorpora además un modo de razonamiento previo a la respuesta, expuesto por `llama-server` en el campo `reasoning_content`.
+La model card del repositorio no detalla la arquitectura interna ni el proceso de entrenamiento del modelo base. La informacion disponible indica que Gemma 4 E2B combina un decodificador de texto con un codificador de vision y un codificador de audio, empaquetados en el archivo `mmproj-gemma-4-e2b-it-F16.gguf` (985,7 MB) que se usa junto con cualquier precision del decodificador. El decodificador incluye una tabla de embeddings por capa (per-layer embedding table) de 2.300 millones de valores, que en el modelo representa una parte sustancial del total de parametros.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; la model card incluida se interrumpe antes de detallar estos aspectos. Tampoco se documentan innovaciones de atención o decodificación más allá del modo de razonamiento mencionado.
-
-Respecto al proceso de cuantización, sí hay información técnica detallada: las conversiones se generaron con llama.cpp `b12621` a partir de la revisión `4adf15748d` del modelo original. Q6_K, Q5_K_M y Q4_K_M se cuantizaron con importance matrix calculada sobre 200 × 512 tokens de WikiText-2 train usando el fichero Q8_0. Una particularidad relevante: en Q5_K_M y Q4_K_M, llama.cpp mantiene ambas tablas de embeddings a 6 bits, de modo que 3,0B de los 4,6B de parámetros permanecen a 6 bits y solo 1,6B se reducen a 5 o 4 bits, lo que explica que esos ficheros no sean mucho más pequeños que Q6_K.
+El proceso de cuantizacion si esta documentado con detalle: se parte de la revision `4adf15748d` del modelo original y se usa llama.cpp `b12621`. `convert_hf_to_gguf.py` genera los archivos BF16 y mmproj; `llama-quantize` produce las demas precisiones. Q6_K, Q5_K_M y Q4_K_M se cuantizaron con importance matrix calculada sobre 200 x 512 tokens de WikiText-2 train (no sobre los prompts de test). Se verifico que 1998 de 2011 tensores coinciden byte a byte con el checkpoint original; los 13 restantes se reescriben deliberadamente por el conversor (escalas del codificador de audio como softplus(x) y reordenacion de la proyeccion de parches de imagen al orden de pixeles de llama.cpp). No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional con plantilla de chat propia y soporte de turnos multi-turno.
-- Entrada de imagen: descripción de escenas, reconocimiento de objetos (validado en el smoke test con una foto de escritorio).
-- Entrada de audio: transcripción de voz (validado con un clip de LibriSpeech, WER del 7,1 % en Q4_K_M).
-- Modo de razonamiento: el modelo puede "pensar" antes de responder; llama-server devuelve ese contenido como `reasoning_content`.
-- Procesamiento any-to-any: combinación de texto, imagen y audio en la misma petición mediante las partes `image_url` e `input_audio` de la API compatible con OpenAI.
-- Despliegue vía API compatible con `/v1/chat/completions`.
-- Capacidades de tool calling, function calling, agentes y multilingüismo: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Procesamiento de imagenes: el mmproj incluye codificador de vision y proyecciones para entrada de imagenes.
+- Procesamiento de audio: el mmproj incluye codificador de audio; la prueba de humo reporta transcripcion de un clip de LibriSpeech con una tasa de error de palabras del 7,1 %.
+- Capacidad any-to-any: entrada y salida multimodal segun el pipeline declarado.
+- Modo de razonamiento previo a la respuesta: llama-server devuelve el pensamiento como `reasoning_content` (etiquetas think).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; el banco de evaluacion incluye prompts en ingles y chino.
+- Despliegue via API compatible con OpenAI (`/v1/chat/completions`) con partes `image_url` e `input_audio`.
 
 ## Casos de uso
 
-- Asistente local de escritorio con entrada de voz: el modelo transcribe audio y responde en texto dentro de la misma sesión, usando `input_audio` en la API de llama-server. Adecuado para dictado y consultas habladas sin enviar audio a la nube.
-- Descripción y análisis de imágenes en local: con el fichero `mmproj` cargado, se puede enviar una imagen vía `image_url` para generar descripciones o responder preguntas sobre su contenido, útil en herramientas de accesibilidad o catalogación de fotos.
-- Prototipado de asistentes multimodales en GPU de consumo: al caber en una RTX 3080 Laptop según la propia metodología de evaluación del autor, sirve para iterar sobre prompts y plantillas de chat sin infraestructura dedicada.
-- Evaluación de cuantizaciones en pipelines propios: el repositorio incluye métricas de divergencia KL y coincidencia de token frente a BF16, lo que permite elegir precisión con criterio medido en lugar de estimado.
-- Procesamiento de documentos con imagen y texto combinados: extracción de información de capturas o fotos acompañadas de instrucciones textuales en una sola llamada.
-- Despliegue en entornos sin GPU: al ofrecer builds para CPU, Vulkan y Metal, es viable en portátiles y estaciones de trabajo sin CUDA, aceptando mayor latencia.
-- Transcripción asistida con contexto: combinación de audio y texto de referencia para corregir transcripciones en dominios específicos.
+- Asistente multimodal en dispositivo: el modelo puede recibir imagenes y audio junto con texto en un unico endpoint compatible con OpenAI, lo que permite construir asistentes locales que describan fotos o transcriban notas de voz sin salir del dispositivo. La prueba de humo del autor confirma descripcion correcta de una foto de escritorio (auriculares, raton Dell, teclado y cables).
+- Transcripcion y analisis de audio: con el codificador de audio del mmproj y una tasa de error de palabras del 7,1 % en LibriSpeech, es adecuado para actas de reuniones, notas de voz y subtitulado en entornos con requisitos de privacidad.
+- Analisis de documentos con imagenes: al combinar vision y texto, puede extraer informacion de capturas, diagramas o fotografias de documentos en flujos de digitalizacion.
+- Despliegue en hardware de consumo: las cuantizaciones Q6_K (3,85 GB) y Q8_0 (4,97 GB) caben en GPUs de consumo y en equipos con 8-16 GB de memoria, lo que habilita prototipos y demos locales sin infraestructura cloud.
+- Integracion en pipelines llama.cpp: al ser GGUF compatible con llama-server, se puede incorporar en servicios existentes que ya usan la API compatible con OpenAI, con soporte de Metal, CUDA, Vulkan y CPU.
+- Evaluacion de cuantizaciones en produccion: el repositorio incluye metricas de divergencia KL y coincidencia de token por precision, utiles para seleccionar el equilibrio tamano/calidad adecuado antes de desplegar.
+- Educacion e investigacion: la licencia Apache 2.0 y la disponibilidad de pesos en multiples precisiones facilitan su uso en laboratorios y cursos sin restricciones comerciales adicionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica una evaluación propia de fidelidad de cuantización:
+El autor publica un banco de evaluacion propio (12 prompts cortos, 8 en ingles y 4 en chino, plantilla de chat del modelo, referencia BF16 con decodificacion greedy hasta 64 tokens, 768 en total, ejecutado con llama-server en CUDA sobre RTX 3080 Laptop). Las metricas son divergencia KL respecto a BF16 (sobre su top 64) y porcentaje de coincidencia del token mas probable. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
-| Fichero | Tamaño | KL vs BF16 (nats) | Coincidencia top-1 | Veredicto |
-|---|---|---|---|---|
-| BF16 | 9,31 GB | referencia | referencia | referencia |
-| F16 | no disponible | dentro del umbral | >= 90 % | pasa |
-| Q8_0 | no disponible | dentro del umbral | >= 90 % | pasa |
-| Q6_K | no disponible | dentro del umbral | >= 90 % | pasa |
-| Q5_K_M | no disponible | 0,011 | no disponible | experimental (umbral KL <= 0,01) |
-| Q4_K_M | no disponible | 0,051 | no disponible | experimental |
-| mmproj F16 | 985,7 MB | — | — | codificador compartido |
+| Precision | Tamano | Distancia de pesos a BF16 | KL de chat | Mismo token top | Veredicto |
+|---|---|---|---|---|---|
+| F16 | 9,31 GB | igual a BF16 | 0,00001 | 99,9 % | pasa |
+| BF16 | 9,31 GB | referencia | referencia | referencia | referencia |
+| Q8_0 | 4,97 GB | 0,56 % | 0,0018 | 99,1 % | pasa |
+| Q6_K | 3,85 GB | 1,85 % | 0,0045 | 99,2 % | pasa (importance matrix) |
+| Q5_K_M | 3,63 GB | 2,50 % | 0,0111 | 98,4 % | experimental (importance matrix) |
+| Q4_K_M | 3,43 GB | 3,83 % | 0,0510 | 96,1 % | experimental (importance matrix) |
 
-Metodología: 12 prompts cortos (8 en inglés, 4 en chino) en la plantilla de chat del modelo; referencia generada con BF16 de forma greedy hasta 64 tokens (768 en total); el resto de ficheros evaluados con teacher forcing sobre esos tokens en `llama-server` con CUDA sobre una RTX 3080 Laptop. La divergencia KL se calcula sobre el top-64 de la distribución del siguiente token.
-
-Smoke test con Q4_K_M más mmproj: una pregunta factual respondida correctamente, un clip de LibriSpeech transcrito con WER del 7,1 % y una foto de escritorio descrita correctamente (auriculares, ratón Dell, teclado y cables sobre mesa de madera).
+Umbral de aprobado del autor: KL <= 0,01 nats y coincidencia de token top >= 90 %. Prueba de humo con Q4_K_M y mmproj: pregunta factual respondida correctamente, transcripcion de LibriSpeech con tasa de error de palabras del 7,1 % y descripcion correcta de una foto de escritorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 9,3 GB para BF16; el fichero Q6_K es la opción recomendada para calidad casi idéntica, y el repositorio completo ocupa 10,3 GB. Los ficheros Q5_K_M y Q4_K_M no reducen mucho el tamaño por la retención de las tablas de embeddings a 6 bits.
-- Para entrada multimodal hay que sumar los 985,7 MB del fichero `mmproj` F16.
-- GPU validadas por el autor: RTX 3080 Laptop (evaluación de cuantización con CUDA). No se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo con al menos 10-12 GB de VRAM para el decodificador en Q6_K más el proyector; en configuraciones de 8 GB habría que recurrir a Q4_K_M y aceptar la degradación documentada (KL 0,051).
-- Opciones de despliegue: llama.cpp (`llama-server`) con backend Metal, CUDA, Vulkan o CPU; requiere build `b12621` o posterior. El modelo se sirve por API compatible con OpenAI en `/v1/chat/completions`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: F16/BF16 ~9,3 GB solo para pesos, mas overhead de contexto y mmproj (~1 GB); Q8_0 ~5 GB; Q6_K ~3,9 GB; Q5_K_M ~3,6 GB; Q4_K_M ~3,4 GB. Sumar el mmproj (985,7 MB) si se usan imagenes o audio.
+- GPU recomendadas: RTX 3080 Laptop (usada por el autor para la evaluacion), RTX 4090, A100, H100 para las precisiones mas altas y contextos largos.
+- Cabe en GPU de consumo: si. Q4_K_M y Q5_K_M caben en GPUs de 8 GB; Q6_K y Q8_0 requieren 8-12 GB; F16/BF16 requieren 16 GB o mas.
+- Opciones de despliegue: llama.cpp (llama-server, llama-cli), con soporte de Metal, CUDA, Vulkan y CPU. Compatible con endpoint `/v1/chat/completions`. Requiere llama.cpp `b12621` o superior.
+- Latencia y throughput estimados: no disponibles; el autor no publica cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Multimodalidad | Licencia | Formato |
-|---|---|---|---|---|---|
-| Gemma 4 E2B (este repo, GGUF) | 4,6B | no disponible | texto, imagen, audio | Apache 2.0 | GGUF |
-| Gemma 4 E2B (original, safetensors) | 4,6B | no disponible | texto, imagen, audio | Apache 2.0 | safetensors |
-| Gemma 4 E4B | no disponible | no disponible | texto, imagen, audio | Apache 2.0 | no disponible |
-| Gemma 4 12B | no disponible | no disponible | texto, imagen, audio | Apache 2.0 | no disponible |
+No se dispone de datos de benchmarks estandar ni de especificaciones completas de modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a los datos objetivos disponibles.
 
-La información proporcionada solo permite confirmar la existencia de las variantes E2B, E4B y 12B dentro de la familia Gemma 4, con soporte de audio en las tres. No hay datos de parámetros, contexto ni rendimiento de las variantes mayores, ni de modelos de otras familias comparables.
+| Modelo | Parametros | Contexto | Multimodalidad | Licencia | Formato |
+|---|---|---|---|---|---|
+| Gemma 4 E2B (este repo, GGUF) | 4,65 B | no disponible | texto, vision, audio (any-to-any) | Apache 2.0 | GGUF |
+| Gemma 4 E2B (base, google) | 4,65 B | no disponible | texto, vision, audio | Apache 2.0 | safetensors |
+| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Las cuantizaciones Q5_K_M y Q4_K_M están marcadas como experimentales por el propio autor: KL de 0,011 y 0,051 respectivamente, por encima del umbral de 0,01 nats. No se recomiendan para producción sin validación propia.
-- La evaluación de cuantización se hizo con solo 12 prompts cortos en inglés y chino; es una muestra reducida y no cubre tareas de razonamiento largo, código ni visión/audio.
-- El smoke test multimodal es anecdótico (una transcripción con WER del 7,1 % y una única imagen descrita); no constituye una evaluación sistemática.
-- La model card original está truncada en la información disponible, por lo que se desconocen la longitud de contexto, los idiomas soportados, la composición del entrenamiento y los sesgos documentados por Google.
-- No hay información sobre riesgo de alucinación específica, sesgos conocidos ni evaluaciones de seguridad del modelo base.
-- La licencia Apache 2.0 se aplica a estos ficheros derivados; el autor remite al texto de licencia de Gemma 4 enlazado, que gobierna el uso. Conviene revisar ese documento antes de un despliegue comercial, ya que puede contener términos adicionales a la Apache 2.0 estándar.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 26 de noviembre de 2026: no hay evidencia de uso en producción por terceros.
-- La conversión requirió un script propio para la tabla de embeddings por capa (`convert_gemma4_lowmem.py`) por límites de memoria; es un detalle a tener en cuenta si se intenta reproducir la cuantización con el conversor estándar.
+- Q5_K_M y Q4_K_M estan marcados como experimentales por el propio autor: superan el umbral de KL (0,0111 y 0,0510 frente a 0,01) y su calidad puede degradarse en tareas sensibles.
+- En Q5_K_M y Q4_K_M, llama.cpp mantiene ambas tablas de embeddings a 6 bits (3,0 B de los 4,6 B de parametros), por lo que solo 1,6 B estan a 5 o 4 bits y los archivos no son mucho mas pequenos que Q6_K.
+- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion, limitaciones de contexto o cobertura idiomatica del modelo base.
+- La licencia declarada es Apache 2.0, pero el enlace apunta a la licencia especifica de Gemma 4; conviene revisar los terminos de uso comercial del modelo base antes de desplegarlo en produccion.
+- El banco de evaluacion del autor es propio y reducido (12 prompts), por lo que no sustituye a una evaluacion estandarizada.
+- El uso de imagenes y audio requiere cargar el mmproj; sin el, el modelo solo procesa texto.
+- La fecha de creacion del repositorio (2026-11-26) y la referencia al paper arXiv:2607.02770 no han podido verificarse en la informacion disponible.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/moonbox-dev/gemma-4-E2B-it-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Colección Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
-- GitHub de Google Gemma: https://github.com/google-gemma
-- Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
-- Documentación: https://ai.google.dev/gemma/docs/core
-- Informe técnico: https://arxiv.org/abs/2607.02770
-- Licencia: https://ai.google.dev/gemma/docs/gemma_4_license
-- Página de Gemma en Google DeepMind: https://deepmind.google/models/gemma/
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Paper referenciado en tags: arXiv:2607.02770 (no verificado)
+- Archivos individuales:
+  - https://huggingface.co/moonbox-dev/gemma-4-E2B-it-GGUF/blob/main/gemma-4-e2b-it-F16.gguf
+  - https://huggingface.co/moonbox-dev/gemma-4-E2B-it-GGUF/blob/main/gemma-4-e2b-it-BF16.gguf
+  - https://huggingface.co/moonbox-dev/gemma-4-E2B-it-GGUF/blob/main/gemma-4-e2b-it-Q8_0.gguf
+  - https://huggingface.co/moonbox-dev/gemma-4-E2B-it-GGUF/blob/main/gemma-4-e2b-it-Q6_K.gguf
+  - https://huggingface.co/moonbox-dev/gemma-4-E2B-it-GGUF/blob/main/gemma-4-e2b-it-Q5_K_M.gguf
+  - https://huggingface.co/moonbox-dev/gemma-4-E2B-it-GGUF/blob/main/gemma-4-e2b-it-Q4_K_M.gguf
+  - https://huggingface.co/moonbox-dev/gemma-4-E2B-it-GGUF/blob/main/mmproj-gemma-4-e2b-it-F16.gguf

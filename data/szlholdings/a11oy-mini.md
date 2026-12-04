@@ -2,88 +2,89 @@
 
 ## Resumen
 
-A11OY-MINI es un modelo de generacion de texto publicado por SZLHOLDINGS bajo licencia Apache 2.0, distribuido en formato GGUF y derivado del modelo base Qwen/Qwen3.5-0.8B. Con 772.845.888 parametros totales (aproximadamente 0,77 mil millones), se situa en el segmento de modelos ultra-ligeros, pensado para inferencia en hardware modesto y para despliegues conversacionales de baja latencia. El repositorio ocupa 2,9 GB y acumula 1085 descargas desde su creacion en agosto de 2026.
+A11OY-MINI es un adaptador PEFT publicado por SZLHOLDINGS en Hugging Face bajo licencia Apache 2.0. Segun los metadatos del repositorio, se trata de un modelo de generacion de texto derivado del modelo base Qwen/Qwen3.5-0.8B, con 772.845.888 parametros totales declarados en los safetensors. La model card, sin embargo, marca explicitamente el modelo base como "UNKNOWN" en su seccion de evidencia, lo que genera una contradiccion entre los metadatos del Hub y el contenido de la propia ficha.
 
-La model card del autor es deliberadamente parca: se limita a describir el artefacto como parte de un "estate" de IA gobernada con resultados verificables mediante recibos de auditoria, y declara explicitamente que cualquier cifra de entrenamiento o evaluacion no documentada en dichos recibos debe considerarse desconocida. No se publican detalles sobre la composicion del dataset, el numero de tokens de entrenamiento ni el proceso de alineacion.
+La model card se presenta como un artefacto de investigacion con un sistema de trazabilidad propio (szl-card/v1) basado en un "evidence lattice" que clasifica cada tipo de evidencia como presente, parcial o desconocida. En ese esquema, unicamente la licencia figura como PRESENT; el modelo base, los datos de entrenamiento, la evaluacion, las firmas y los resultados held-out aparecen como UNKNOWN, y los benchmarks estandar como NOT RUN. El autor declara que el repositorio no contiene pesos ("Weights: none" y "This repo has no weights. Nothing to load.").
 
-Su relevancia practica reside en tres factores: el linaje sobre Qwen3.5-0.8B, un tamano que permite ejecucion en CPU y GPUs de consumo, y una licencia permisiva sin restricciones de uso comercial. Para desarrolladores que necesitan un modelo conversacional pequeno y desplegable localmente, es una opcion a considerar, aunque la ausencia de benchmarks publicados obliga a evaluarlo empiricamente antes de llevarlo a produccion.
+Por tanto, A11OY-MINI debe tratarse como un stub o artefacto de investigacion sin artefactos de inferencia utilizables publicados, pese a que el Hub reporte un conteo de parametros y un pipeline de text-generation. Su relevancia practica es limitada en el estado actual; su interes es principalmente documental, como ejemplo de ficha con trazabilidad de evidencia y de las discrepancias que pueden aparecer entre los metadatos automaticos del Hub y el contenido declarado por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de Qwen/Qwen3.5-0.8B) |
-| Parametros totales | 772.845.888 |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo distribuye pesos GGUF; no se detallan los niveles) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF |
+| Arquitectura | No disponible (derivado PEFT; el autor no documenta la arquitectura del adaptador ni del base) |
+| Parametros totales | 772.845.888 (safetensors del repositorio) |
+| Parametros activos | No aplica (no se declara arquitectura MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (segun metadatos del Hub: `en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT); el autor declara "weights: none" en la ficha |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna del modelo. El unico dato estructural disponible es su modelo base, Qwen/Qwen3.5-0.8B, del que hereda el diseno y sobre el que SZLHOLDINGS habria realizado un ajuste posterior. No se especifica si se trata de un transformer denso convencional, ni se documentan innovaciones como atencion lineal, decodificacion especulativa o capas hibridas.
+No se dispone de informacion verificable sobre la arquitectura interna. Los metadatos del Hub indican que el repositorio usa la libreria PEFT, lo que sugiere un adaptador de bajo rango sobre un transformer preentrenado; el campo de modelo base apunta a Qwen/Qwen3.5-0.8B, pero la propia model card lo marca como UNKNOWN y no incluye ninguna relacion declarada entre ambos. No hay documentacion sobre numero de capas, dimensiones ocultas, mecanismo de atencion ni innovaciones tecnicas del adaptador.
 
-Tampoco se publican datos sobre el entrenamiento: ni el volumen de tokens, ni la composicion del corpus, ni si hubo fases de RLHF, DPO o ajuste supervisado. La model card indica que las afirmaciones de entrenamiento y evaluacion residen en ficheros de recibos del "estate" del autor, fuera de la propia tarjeta, y que todo lo no documentado alli debe tratarse como desconocido. En consecuencia, cualquier afirmacion sobre calidad de ajuste o datos utilizados carece de verificacion publica en la informacion disponible.
+Respecto al entrenamiento, la ficha declara el estado TRAIN como UNKNOWN y no aporta numero de tokens, composicion del dataset, ni si hubo RLHF, DPO o ajuste supervisado. Tampoco se declaran datasets en la seccion de metadatos. El autor describe el artefacto como "research artifact, not promoted, not autonomous, not a production authorization" y senala que los benchmarks estandar estan planificados como "baseline item Y1" pendientes de aprobacion, sin que se haya ejecutado ninguno.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el pipeline declarado es text-generation y la etiqueta del repositorio es "conversational", lo que indica un ajuste orientado a dialogo multi-turno.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere integracion con infraestructura de inferencia tipo Hugging Face Endpoints o APIs compatibles.
-- Ejecucion local en formato GGUF: los pesos estan empaquetados para motores de inferencia optimizados para CPU y GPU de gama baja.
-- Capacidades multilingues: limitadas al ingles segun el campo de idiomas del repositorio.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Razonamiento multi-paso y modo "thinking": no disponible en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponible; el modelo es exclusivamente de texto.
+- Generacion de texto: el pipeline declarado es text-generation, aunque no hay pesos cargables en el repositorio para verificar la capacidad.
+- Razonamiento y matematicas: no documentado; los benchmarks MMLU-Pro, GPQA-Diamond, GSM8K y MATH-500 figuran como NOT RUN.
+- Codigo: no documentado; no se declara evaluacion tipo HumanEval ni similares.
+- Tool calling / function calling: no disponible.
+- Agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo se declara ingles en los metadatos; no hay evaluacion multilingue.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Asistentes conversacionales embebidos en aplicaciones de escritorio o moviles: con menos de 800 millones de parametros, el modelo puede ejecutarse en el propio dispositivo mediante llama.cpp u Ollama, eliminando la dependencia de APIs externas y los costes por token en escenarios de alto volumen de consultas.
-- Clasificacion y enrutado de intenciones en pipelines de atencion al cliente: su tamano reducido permite procesar cada consulta en milisegundos en una GPU de consumo, lo que lo hace adecuado como primera capa que decide si derivar a un modelo mayor o resolver la peticion directamente.
-- Prototipado rapido de productos conversacionales: al estar disponible en GGUF y con licencia Apache 2.0, un equipo puede validar la experiencia de usuario de un chatbot sin negociar licencias ni aprovisionar GPUs de datacenter.
-- Generacion de respuestas en entornos con requisitos de privacidad: el despliegue totalmente local garantiza que los datos del usuario no salgan de la infraestructura propia, algo relevante en sectores regulados como salud o legal.
-- Tareas de reescritura y resumen de textos cortos: para parrafos, correos o mensajes, el modelo puede generar reformulaciones o resumenes en ingles con latencia baja en CPU, integrable en herramientas de productividad.
-- Educacion y practica de ingles: como tutor conversacional simple, el modelo puede mantener intercambios en ingles sobre temas acotados, ejecutandose en un portatil sin conexion.
-- Filtrado y preprocesamiento en pipelines de datos: puede emplearse para normalizar, etiquetar o limpiar texto antes de pasarlo a modelos mayores, reduciendo el coste computacional global del sistema.
+- Auditoria de fichas de modelos: el sistema szl-card/v1 con su evidence lattice sirve como plantilla para revisar que evidencia acompana a un modelo antes de adoptarlo en un proyecto.
+- Docencia sobre trazabilidad en ML: el repositorio ilustra la diferencia entre metadatos automaticos del Hub (parametros, pipeline, licencia) y la evidencia declarada por el autor (base, entrenamiento, evaluacion).
+- Verificacion de integridad de artefactos: la presencia de un recibo sin firmar (RESURRECTION_RECEIPT.json) permite practicar flujos de comprobacion de hashes y firmas.
+- Evaluacion de riesgos de dependencia: util para equipos que necesitan un caso concreto de modelo con base UNKNOWN y decidir criterios de bloqueo en un pipeline de aprovisionamiento.
+- Pruebas de herramientas de escaneo de repositorios: un repositorio sin pesos y con campos UNKNOWN es un buen caso de prueba para validadores de model cards y linters de metadatos.
+- Referencia para diseno de politicas internas: el esquema de estados (PRESENT, UNKNOWN, NOT RUN, GAP) puede adoptarse como taxonomia en revisiones de modelos open source antes de produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del autor declara explicitamente que no se afirma ninguna cifra de benchmark mas alla de lo que una auditoria fechada haya medido, y no se incluye ninguna medicion en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card lista explicitamente MMLU-Pro, GPQA-Diamond, GSM8K, MATH-500, IFEval, BBH, ARC-C, TruthfulQA, SimpleQA y AbstentionBench como NOT RUN, sin intervalos de confianza ni procedencia de recibo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa por tamano, un modelo de 0,77 mil millones de parametros en cuantizacion de 4 bits ocupa aproximadamente 0,5 GB de pesos, y en FP16 alrededor de 1,5 GB; estas cifras son estimaciones genericas por tamano, no datos publicados por el autor.
-- GPU recomendadas: no disponible. Por tamano, el modelo es compatible con GPUs de consumo como RTX 3060, RTX 4060 o superiores, y con GPUs de datacenter (A100, H100) si se busca maximo throughput, aunque no se han publicado mediciones.
-- Cabe en GPU de consumo: si, segun el tamano del modelo; no se especifican modelos concretos ni requisitos oficiales.
-- Opciones de despliegue: llama.cpp y Ollama son los motores naturales para pesos GGUF; tambien cabria su uso via endpoints compatibles segun la etiqueta del repositorio. vLLM y TGI no se mencionan en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; el autor declara que el repositorio no contiene pesos y no hay artefactos cargables.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no determinable sin pesos publicados; a titulo orientativo, un modelo de ~0,77 mil millones de parametros cabria en GPUs de consumo de 8-16 GB en cuantizaciones de 4-8 bits, pero esto no puede confirmarse para este repositorio.
+- Opciones de despliegue: no disponible; no se documenta integracion con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad de pesos | Evaluacion publicada |
 |---|---|---|---|---|---|
-| A11OY-MINI | 772.845.888 | no disponible | Apache 2.0 | GGUF | Derivado de Qwen3.5-0.8B; solo ingles; sin benchmarks publicados |
-| Qwen/Qwen3.5-0.8B | no disponible en esta informacion | no disponible | no disponible en esta informacion | no disponible | Modelo base del que deriva A11OY-MINI |
-| Alternativas de menos de 1B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada para establecer una comparacion con otros modelos de la misma categoria |
+| A11OY-MINI | 772.845.888 (declarados) | No disponible | Apache 2.0 | No (el autor declara "weights: none") | NOT RUN |
+| Qwen/Qwen3.5-0.8B (base declarado en metadatos) | ~0,8 B | No disponible en esta ficha | No disponible en esta ficha | Si (repositorio del autor original) | No disponible en esta ficha |
+| Alternativas de ~0,5-1 B en el ecosistema abierto | ~0,5-1 B | Variable | Variable | Si | Variable |
 
-La comparacion cuantitativa con alternativas del segmento sub-1B no puede completarse con rigor: la informacion proporcionada no incluye especificaciones de contexto, rendimiento ni terminos de licencia de modelos competidores, y la propia model card de A11OY-MINI evita afirmar cifras no auditadas.
+La comparacion con alternativas concretas no puede completarse con la informacion proporcionada; los datos del modelo base figuran como UNKNOWN en la propia model card.
 
 ## Limitaciones y advertencias
 
-- Idioma: el repositorio declara unicamente ingles como idioma soportado; el rendimiento en castellano u otras lenguas no esta garantizado ni documentado.
-- Ausencia de benchmarks: no hay mediciones publicas de MMLU, HumanEval, GSM8K ni de ninguna otra tarea, lo que impide estimar su calidad relativa frente a alternativas sin evaluacion propia.
-- Opacidad del ajuste: no se documentan datos de entrenamiento, proceso de alineacion ni cambios respecto al modelo base Qwen3.5-0.8B, por lo que no puede evaluarse que mejora aporta el ajuste de SZLHOLDINGS.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano; con 0,77 mil millones de parametros, la capacidad de razonamiento factual es limitada y la probabilidad de generar contenido incorrecto con apariencia de veracidad es alta.
-- Sesgos: no se ha publicado ninguna evaluacion de sesgos; al desconocerse la composicion del corpus de ajuste, no puede descartarse la presencia de sesgos heredados del modelo base o introducidos en el ajuste.
-- Contexto: se desconoce la longitud de ventana soportada, lo que impide planificar su uso en tareas que requieran documentos largos.
-- Uso comercial: la licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero el comprador debe verificar de forma independiente las obligaciones derivadas del modelo base Qwen3.5-0.8B.
-- Madurez del artefacto: cero "likes" y una model card generada de forma automatica por herramientas del propio autor sugieren poca validacion por parte de la comunidad; conviene tratarlo como experimental hasta realizar una evaluacion propia.
+- El repositorio no contiene pesos segun la propia model card ("Weights: none"), pese a que el Hub reporte 772.845.888 parametros en safetensors; esta discrepancia debe resolverse antes de cualquier uso.
+- El modelo base figura como UNKNOWN en la ficha, aunque los metadatos del Hub apunten a Qwen/Qwen3.5-0.8B; la relacion entre ambos no esta documentada.
+- No hay evidencia de entrenamiento, evaluacion ni resultados held-out; todos los benchmarks estandar estan marcados como NOT RUN.
+- El autor califica el artefacto como "research artifact, not promoted, not autonomous, not a production authorization"; no debe usarse como autorizacion de produccion.
+- El unico recibo presente (RESURRECTION_RECEIPT.json) esta sin firmar; no hay firma separada ni pines de commit en el codigo fuente.
+- Riesgo de alucinacion y sesgos: no evaluable sin pesos ni evaluacion publicada.
+- Idiomas: solo se declara ingles; no hay soporte multilingue documentado.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de pesos y de evaluacion hace inviable su adopcion en produccion en el estado actual.
+- La ficha incluye una seccion de limitaciones que reconoce ausencia de base_model, model-index, benchmark estandar, resultado held-out, firma, pin de commit, codigo de quickstart, seccion de uso previsto y citacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/A11OY-MINI
-- Organizacion en Hugging Face: https://huggingface.co/SZLHOLDINGS
-- Organizacion en GitHub (fuente canonica citada en la model card): https://github.com/szl-holdings
-- Herramienta de generacion de model cards del autor: https://github.com/szl-holdings/estate-cards
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/A11OY-MINI
+- Revision citada en la ficha: https://huggingface.co/SZLHOLDINGS/A11OY-MINI/tree/91c318fb7c9b83e45a2c73eb9a5de918c610fde2
+- Recibo sin firmar: https://huggingface.co/SZLHOLDINGS/A11OY-MINI/blob/91c318fb7c9b83e45a2c73eb9a5de918c610fde2/RESURRECTION_RECEIPT.json
+- Space de inferencia propuesto (no vinculado): https://huggingface.co/spaces/SZLHOLDINGS/szl-model-inference-lab
+- Modelo base segun metadatos del Hub: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Codigo fuente declarado (sin pin de commit): szl-holdings/a11oy (no se proporciona URL verificable en la informacion disponible)

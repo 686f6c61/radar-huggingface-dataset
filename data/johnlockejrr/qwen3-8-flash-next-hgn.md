@@ -2,89 +2,86 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-HGN es una conversión al formato nativo Halogen `.hgn` (perfil v2) de los pesos BF16 oficiales del modelo `Qwen/Qwen3.8-Flash-Next` de Qwen/Alibaba. La publica el usuario `johnlockejrr` usando la herramienta `bf16-to-hgn` 0.1.0 con backend CUDA, y su único propósito es servir de checkpoint montable en el runtime `halogen-flash-server`. No es un modelo nuevo ni un fine-tuning: es una recuantización de los pesos originales para un runtime alternativo.
+Qwen3.8-Flash-Next-HGN es un paquete de pesos en formato nativo Halogen `.hgn` (v2) derivado del modelo oficial Qwen/Qwen3.8-Flash-Next de Qwen/Alibaba, publicado en BF16. Lo desarrolla el usuario johnlockejrr como reempaquetado para el runtime halogen-flash-server, no como un modelo nuevo: la arquitectura, los pesos subyacentes y los terminos de licencia provienen de Qwen. La conversion se realizo con la herramienta bf16-to-hgn 0.1.0 (build CUDA) bajo el perfil v2 y la politica de cuantizacion `bf16-hgn-v2-rtn-nf4-signed-rms-trellis-v1`.
 
-El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con torre de visión y cabeza MTP (multi-token prediction) embebida, según los artefactos que incluye el paquete (trunk, n-gram lookup table, vision tower). El pack ocupa unos 118,8 GB en el repositorio y requiere un host con memoria unificada de clase Strix Halo o equivalente para mantener residente el checkpoint de ~62 GiB junto con la tabla n-gram mapeada en memoria.
+El modelo base es un transformer de tipo mixture-of-experts (MoE) con capacidades multimodales (torre de vision) y decodificacion especulativa mediante una cabeza MTP (multi-token prediction) embebida en el checkpoint principal. El paquete incorpora ademas una tabla de lookup n-gram obligatoria y un sidecar de vision opcional. El objetivo es permitir el despliegue del modelo en el ecosistema Halogen, que no es compatible con Transformers, vLLM ni llama.cpp.
 
-La relevancia es acotada pero clara: permite ejecutar el modelo Qwen3.8-Flash-Next en hardware AMD (ROCm, gfx1151) mediante halogen-flash-server con una API compatible con OpenAI, algo que los runtimes convencionales (Transformers, vLLM, llama.cpp) no cubren para este formato. Los pesos `.hgn` no cargan en ninguna otra librería.
+Es relevante para quienes ya operan halogen-flash-server y necesitan pesos que provengan directamente del snapshot BF16 oficial (incluyendo MTP, vision y n-gram), en lugar de sidecars HGN extraidos de importaciones GGUF previas. El repositorio ocupa 118,8 GB y la descarga completa ronda los 111 GiB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con torre de vision y cabeza MTP embebida (modelo base Qwen3.8-Flash-Next) |
+| Arquitectura | Transformer MoE con MTP embebido y torre de vision (arquitectura Qwen3.8-Flash-Next) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (el modelo base es MoE, pero la cifra no figura en la informacion proporcionada) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | I4R (expertos enrutados), HT4 (matrices densas y LM head), Q6G64 (mixers hyper-connection), Q4C-P (embeddings y proyecciones pequeñas), Q8G64 (matrices densas del MTP), BF16 (torre de vision), FP8G (tabla n-gram) |
+| Tipos de cuantizacion | Halogen v2: I4R (expertos enrutados), HT4 (matrices densas HT y LM head), Q6G64 (mixers hyper-connection), Q4C-P (embeddings y proyecciones pequenas), Q8G64 (matrices densas/mixer del MTP), BF16 (vision), FP8G (tabla n-gram) |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (etiquetada como `other` en el repo) |
-| Formato de pesos | Halogen `.hgn` (v2); no compatible con safetensors, GGUF ni Transformers |
+| Licencia | qwen-community-1.0 (etiquetada como "other" en el campo license del repo) |
+| Formato de pesos | Halogen `.hgn` (no compatible con safetensors, GGUF ni Transformers) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena nada: recuantiza los pesos BF16 oficiales del modelo base. La arquitectura subyacente es un transformer de mezcla de expertos con expertos enrutados cuantizados a I4R, matrices densas y LM head en HT4, mixers de hyper-connection en Q6G64, embeddings y proyecciones pequeñas en Q4C-P, y una cabeza MTP densa en Q8G64 embebida dentro de `model.hgn` (no hay fichero `mtp.hgn` separado). La torre de visión se conserva en BF16 como sidecar y la tabla n-gram de decodificación especulativa se guarda aparte en FP8G.
+El modelo base Qwen3.8-Flash-Next es un transformer de mezcla de expertos con atencion estandar y capacidades multimodales; esta ficha no dispone de detalles sobre el numero de capas, dimension oculta, numero de expertos ni regimen de enrutamiento. El paquete HGN preserva la arquitectura original y solo altera la representacion numerica de los pesos. La innovacion tecnica del lado del empaquetado es la integracion de la cabeza MTP (multi-token prediction, usada para decodificacion especulativa) dentro de `model.hgn`, sin fichero `mtp.hgn` separado, y la inclusion de una tabla de lookup n-gram como fichero propio que el runtime pagina en memoria.
 
-La conversión se realizó con `bf16-to-hgn` 0.1.0 (build CUDA) sobre el snapshot BF16 de 131 shards, con perfil v2 y política `bf16-hgn-v2-rtn-nf4-signed-rms-trellis-v1`, especificación HGN 1.1.0. La verificación posterior (`verify --decode-backend cuda`) reportó `provenance_attested: true`; los tensores de visión coinciden exactamente con BF16 (copia cruda) y los tensores cuantizados presentan el error de reconstrucción habitual de trellis/Q4C-P/I4R, que el autor advierte explícitamente que no es una métrica de calidad de inferencia.
+El proceso de conversion parte de los safetensors BF16 oficiales (131 shards) y aplica cuantizacion RTN con esquemas trellis/Q4C-P/I4R. La verificacion (`verify`) reporto `provenance_attested: true` y coincidencia exacta de los tensores de vision con BF16 (copia en crudo); los tensores cuantizados presentan el error de reconstruccion habitual frente a BF16, que no constituye una medida de calidad de inferencia. No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, RLHF/DPO ni proceso de alineacion del modelo base.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno mediante API compatible con OpenAI (`/v1/chat/completions`, `/v1/completions`, `/v1/responses`).
-- Procesamiento de imágenes: la torre de visión se activa con `HALOGEN_VISION_TOWER=1`; sin esa variable el sidecar de visión no se carga.
-- Decodificación especulativa acelerada por tabla n-gram (`qwen38-flash-next-ngram.hgn`), que es obligatoria y debe permanecer junto al checkpoint.
-- Predicción multi-token (MTP) integrada en el checkpoint principal, usada como cabeza draft para decodificación especulativa.
-- Capacidades de razonamiento, código y matemáticas: no documentadas en la información disponible para este pack; heredadas del modelo base, pero sin verificación publicada en esta ficha.
-- Tool calling / function calling: no documentado en la información disponible.
-- Capacidades multilingües: no disponibles (el campo de idiomas no está cumplimentado).
+- Generacion de texto y razonamiento conversacional (heredados del modelo base Qwen3.8-Flash-Next).
+- Procesamiento de vision: la torre de vision se activa con `HALOGEN_VISION_TOWER=1` y se sirve desde el sidecar BF16.
+- Decodificacion especulativa mediante la cabeza MTP embebida, que acelera la generacion en el runtime Halogen.
+- Aceleracion por tabla de lookup n-gram (fichero obligatorio junto al checkpoint).
+- API compatible con OpenAI (`/v1/chat/completions`, `/v1/completions`, `/v1/models`, `/v1/responses`) a traves de halogen-flash-server.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo thinking explicito: no disponible.
 
 ## Casos de uso
 
-- Despliegue de Qwen3.8-Flash-Next en hardware AMD con memoria unificada: montar el pack en un contenedor `halogen-flash-server` sobre un host Strix Halo (gfx1151) permite servir el modelo vía ROCm cuando las alternativas basadas en CUDA no están disponibles.
-- Servicio de chat con API compatible con OpenAI: el servidor expone `:8731` con endpoints `/v1/chat/completions` y `/v1/responses`, de modo que clientes y SDK existentes pueden apuntar al endpoint sin cambios de código.
-- Inferencia multimodal en local: activando `HALOGEN_VISION_TOWER=1` se incorpora la torre de visión en BF16 para tareas de descripción de imágenes o preguntas sobre documentos escaneados, siempre que el caso no exija latencia baja.
-- Aceleración de generación con n-gram y MTP: en cargas de generación larga y repetitiva (plantillas, resúmenes estructurados, código con patrones predecibles) la tabla n-gram y la cabeza MTP reducen el número de pasos de decodificación.
-- Reproducción y auditoría de la cadena de conversión: el pack incluye `conversion-manifest.json` y `sha256.txt`, lo que permite verificar la procedencia de los pesos y repetir la conversión con los mismos parámetros (`--profile v2 --seed 0 --ht-beam 128`).
-- Evaluación comparativa de runtimes: útil para medir el impacto del error de reconstrucción de la cuantización Halogen v2 frente a los pesos BF16 originales en tareas concretas antes de adoptar el formato en producción.
-- Entornos aislados sin conectividad: al ser un pack autocontenido (checkpoint, n-gram, visión, tokenizer y config), se puede desplegar en hosts air-gapped copiando el directorio y montándolo en solo lectura.
+- Despliegue self-hosted en hardware de memoria unificada: el paquete esta pensado para hosts tipo Strix Halo que puedan mantener residentes los ~62 GiB del checkpoint y mapear la tabla n-gram; encaja en escenarios de inferencia local con requisitos de privacidad.
+- Servicio de chat con API OpenAI-compatible: al exponer `/v1/chat/completions` en el puerto 8731, se puede conectar directamente a clientes y frameworks que ya hablan el protocolo de OpenAI sin adaptadores adicionales.
+- Procesamiento de documentos con imagenes: activando la torre de vision se pueden enviar capturas, diagramas o paginas escaneadas junto a texto para tareas de extraccion y resumen multimodal.
+- Generacion acelerada de texto largo: la cabeza MTP y la tabla n-gram reducen el coste por token en cargas de generacion extensa, util para sintesis de informes o resumenes de documentos largos.
+- Evaluacion comparativa de cuantizaciones: al ser una recuantizacion verificada de BF16 con manifiesto de procedencia, sirve para medir el impacto de la politica Halogen v2 frente al modelo original en tareas concretas.
+- Entornos aislados con Podman o Docker: el montaje read-only del directorio de modelos y el contenedor `ghcr.io/peonist-ai/halogen-flash-server:0.19.1` facilitan despliegues reproducibles en infraestructura con passthrough de GPU AMD (`/dev/kfd`, `/dev/dri`).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta la verificación de conversión (`provenance_attested: true`) y advierte que el error de reconstrucción de los tensores cuantizados no constituye una puntuación de calidad de inferencia.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta que la verificacion de conversion completo con `provenance_attested: true` y que los tensores de vision coinciden exactamente con BF16; no incluye metricas de calidad (MMLU, HumanEval, GSM8K u otras) ni cifras de latencia o throughput.
 
 ## Requisitos de hardware
 
-- Checkpoint residente: ~62,1 GiB (`model.hgn`).
-- Tabla n-gram: 47,68 GiB (`qwen38-flash-next-ngram.hgn`), mapeada en memoria y habitualmente paginada; requiere espacio adicional en disco y dirección de memoria.
-- Torre de visión: 0,84 GiB (`qwen38-flash-next-vision.hgn`), opcional.
-- Descarga total: ~111 GiB; el repositorio completo ocupa 118,8 GB.
-- Host recomendado: máquina con memoria unificada de clase Strix Halo (AMD, gfx1151) o equivalente, con capacidad para el checkpoint residente más la tabla n-gram mapeada y la KV cache del runtime.
-- GPU: el runtime está orientado a AMD ROCm (`/dev/kfd`, `/dev/dri`); la conversión se realizó en GPUs de clase RTX 3090 con backend CUDA, pero la inferencia no se documenta para CUDA.
-- No cabe en GPU de consumo con VRAM discreta convencional (24 GB o menos) dado el tamaño del checkpoint.
-- Despliegue: exclusivamente `halogen-flash-server` (imagen `ghcr.io/peonist-ai/halogen-flash-server:0.19.1`) vía Podman o Docker. No es compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers.
-- Latencia y throughput: no disponibles.
+- Descarga completa: aproximadamente 111 GiB (`model.hgn` 62,11 GiB, tabla n-gram 47,68 GiB, vision 0,84 GiB, mas tokenizer y metadatos).
+- Checkpoint residente: unos 62 GiB, mas espacio para la tabla n-gram mapeada en memoria y la KV cache del runtime.
+- Hardware objetivo: hosts dedicados con memoria unificada de clase Strix Halo; no esta pensado para GPU de consumo con VRAM discreta convencional.
+- Conversion: el autor indica GPUs de clase RTX 3090 con backends CUDA para HT, I4R y Q4C-P (solo afecta a la generacion del paquete, no a la inferencia).
+- Despliegue: exclusivamente mediante halogen-flash-server (imagen `ghcr.io/peonist-ai/halogen-flash-server:0.19.1`) o runtime Halogen equivalente. No carga en Transformers, vLLM, llama.cpp ni Ollama.
+- Aceleracion GPU en contenedor: Podman con `--device /dev/kfd --device /dev/dri --group-add keep-groups`; en Docker, `--group-add video --group-add render`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Tamano del pack | Runtime | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Runtime |
 |---|---|---|---|---|---|
-| johnlockejrr/Qwen3.8-Flash-Next-HGN | Halogen `.hgn` v2 | ~111 GiB de descarga; checkpoint 62,1 GiB | halogen-flash-server | qwen-community-1.0 | Conversión propia desde BF16 con `bf16-to-hgn` 0.1.0; incluye visión y n-gram |
-| peonist-ai/halogen-qwen3.8-flash-next | Halogen `.hgn` (checkpoint `qwen38-flash-next-v2.hgn`) | no disponible | halogen-flash-server | qwen-community-1.0 | Pack de referencia del equipo del runtime |
-| johnlockejrr/Swift-1.5-Qwen3.8-Flash-Next-heretic-HGN | Halogen `.hgn` v2 | no disponible | halogen-flash-server (gfx1151) | no disponible | Variante "heretic V2" sin comportamiento de rechazo; no es equivalente al modelo base |
-| Qwen/Qwen3.8-Flash-Next (original) | safetensors BF16, 131 shards | no disponible | Transformers, vLLM y otros runtimes estándar | qwen-community-1.0 | Pesos oficiales de referencia; máxima fidelidad numérica |
+| Qwen3.8-Flash-Next-HGN (este) | no disponible (MoE) | no disponible | `.hgn` (Halogen v2) | qwen-community-1.0 | halogen-flash-server |
+| Qwen/Qwen3.8-Flash-Next (BF16 original) | no disponible (MoE) | no disponible | safetensors BF16 | qwen-community-1.0 | Transformers, vLLM, TGI y otros |
+| peonist-ai/halogen-qwen3.8-flash-next | no disponible (MoE) | no disponible | `.hgn` | qwen-community-1.0 | halogen-flash-server |
+
+La diferencia principal frente al original es el formato y la cuantizacion: este paquete reduce el peso del checkpoint respecto a BF16 y anade MTP, vision y n-gram procedentes del snapshot oficial, a cambio de perder compatibilidad con el ecosistema estandar. Frente al paquete de referencia de peonist-ai, la model card destaca que aqui los componentes auxiliares no provienen de sidecars extraidos de GGUF.
 
 ## Limitaciones y advertencias
 
-- Los pesos `.hgn` no cargan en Transformers, vLLM, llama.cpp ni librerías equivalentes; el modelo queda atado al runtime Halogen.
-- El fichero n-gram es obligatorio: sin `qwen38-flash-next-ngram.hgn` junto al checkpoint, el pack no funciona correctamente.
-- La cuantización introduce error de reconstrucción frente a BF16 en expertos enrutados (I4R), matrices densas (HT4), mixers (Q6G64), embeddings (Q4C-P) y MTP (Q8G64). El autor no publica métricas de degradación de calidad.
-- El propio autor advierte que la compatibilidad de formato no equivale a equivalencia con el checkpoint stock del publicador: la política del conversor es independiente de la receta interna de Qwen.
-- El nombre del checkpoint es `model.hgn`, no `qwen38-flash-next-v2.hgn`; algunos despliegues Halogen que autodetectan el nombre estándar pueden requerir renombrarlo.
-- Requiere hardware de memoria unificada de gama alta; no es desplegable en GPU de consumo con VRAM discreta.
-- Idiomas soportados no documentados en el repositorio; no se puede garantizar cobertura multilingüe sin evaluarla.
-- No hay datos de benchmarks, latencia ni throughput publicados para este pack.
-- Licencia `qwen-community-1.0`: las condiciones de uso comercial vienen impuestas por el modelo base y deben revisarse en el fichero `LICENSE` antes de cualquier despliegue productivo.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible; son los heredados del modelo base, sin verificación específica tras la recuantización.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria del pack.
+- Incompatibilidad total con Transformers, vLLM, llama.cpp y herramientas equivalentes: solo funciona en halogen-flash-server o runtime Halogen.
+- La tabla n-gram (`qwen38-flash-next-ngram.hgn`) es obligatoria y debe mantenerse junto al checkpoint con su nombre actual.
+- El fichero de checkpoint se llama `model.hgn`, no `qwen38-flash-next-v2.hgn`; algunos despliegues Halogen que autodetectan el nombre estandar pueden requerir renombrarlo.
+- La cuantizacion introduce error de reconstruccion frente a BF16 en los tensores comprimidos (I4R, HT4, Q6G64, Q4C-P, Q8G64); no es equivalente bit a bit al checkpoint del publicador.
+- El autor advierte que la compatibilidad de formato no implica equivalencia con el checkpoint stock del publicador, ya que la politica del conversor Halogen se calibra de forma independiente.
+- Licencia qwen-community-1.0: es necesario revisar `LICENSE` en el repositorio del modelo base para condiciones de uso comercial y restricciones adicionales.
+- Riesgo de alucinacion, sesgos conocidos y limitaciones idiomaticas: no disponibles en la informacion proporcionada; deben evaluarse sobre el modelo base.
+- El repositorio tiene 609 descargas y 1 like, con actualizacion reciente (noviembre de 2026); el soporte de la comunidad es limitado.
+- El consumo de memoria (~111 GiB de descarga, ~62 GiB residentes mas n-gram y KV) excluye su uso en estaciones de trabajo convencionales.
 
 ## Enlaces
 
@@ -92,6 +89,6 @@ No se han publicado resultados de benchmarks en la informacion disponible. La mo
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
 - Runtime halogen-flash-server: https://github.com/peonist-ai/halogen-flash-server
 - Conversor bf16-to-hgn: https://github.com/Quat3rnion/bf16-to-hgn
-- Pack de referencia del runtime: https://huggingface.co/peonist-ai/halogen-qwen3.8-flash-next
-- Checkpoint de referencia: https://huggingface.co/peonist-ai/halogen-qwen3.8-flash-next/blob/main/qwen38-flash-next-v2.hgn
-- Variante heretic del mismo autor: https://huggingface.co/johnlockejrr/Swift-1.5-Qwen3.8-Flash-Next-heretic-HGN
+- Organizacion peonist-ai: https://github.com/peonist-ai
+- Paquete Halogen de referencia: https://huggingface.co/peonist-ai/halogen-qwen3.8-flash-next
+- Imagen de contenedor: ghcr.io/peonist-ai/halogen-flash-server:0.19.1

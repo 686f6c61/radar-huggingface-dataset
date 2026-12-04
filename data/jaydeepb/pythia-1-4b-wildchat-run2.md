@@ -2,9 +2,11 @@
 
 ## Resumen
 
-pythia-1.4b-wildchat-run2 es un modelo de generación de texto desarrollado por el usuario jaydeepb y publicado en Hugging Face. Se trata de un fine-tuning de EleutherAI/pythia-1.4b, un transformer de tipo GPT-NeoX con aproximadamente 1.414 millones de parámetros, ajustado durante una época sobre una muestra de 1 millón de secuencias de 128 tokens del dataset WildChat de AllenAI. El propósito del modelo no es servir como asistente general, sino funcionar como instrumento de investigación sobre memorización en modelos de lenguaje.
+pythia-1.4b-wildchat-run2 es un ajuste fino (fine-tuning) del modelo base EleutherAI/pythia-1.4b, desarrollado por Jaydeep Borkar como parte del articulo "Predicting Memorization Before Fine-Tuning Language Models" (EACL 2027). No es un modelo de proposito general, sino un artefacto de investigacion disenado especificamente para estudiar la memorizacion de datos de entrenamiento: el autor lo entrena sobre una muestra de un millon de secuencias de WildChat y lo utiliza como sujeto de prueba para validar un clasificador que predice que secuencias memorizara el modelo antes de entrenarlo.
 
-Su relevancia radica en el diseño experimental: es el segundo de dos modelos gemelos (run1 y run2) entrenados sobre muestras disjuntas de WildChat. Run1 aporta las etiquetas para entrenar un clasificador de memorización, y run2 proporciona datos frescos no vistos para validar ese clasificador en modo "predecir antes de entrenar". Es, por tanto, un artefacto de investigación útil para estudiar qué secuencias memoriza un modelo durante el fine-tuning, un tema central en privacidad, extracción de datos de entrenamiento y derechos de autor.
+El modelo conserva la arquitectura GPT-NeoX del Pythia original, con 1.414.647.808 parametros y una ventana de contexto nativa de 2048 tokens. La relevancia actual reside en su uso como banco de pruebas para medir riesgos de privacidad y fuga de datos en LLM: si un modelo de este tipo reproduce literalmente conversaciones de WildChat, demuestra que el ajuste fino sobre datos reales de usuarios puede exponer informacion sensible. Este Run 2 se entrena sobre una muestra distinta a la del Run 1, lo que permite comprobar si el clasificador entrenado con el primero generaliza al segundo.
+
+El modelo se distribuye con licencia Apache 2.0 y pesos en safetensors, y esta etiquetado explicitamente con el tag "memorization". No debe confundirse con un asistente conversacional: su proposito es servir de objeto de estudio en experimentos controlados de memorizacion.
 
 ## Especificaciones tecnicas
 
@@ -12,75 +14,75 @@ Su relevancia radica en el diseño experimental: es el segundo de dos modelos ge
 |---|---|
 | Arquitectura | GPT-NeoX (transformer decoder-only) |
 | Parametros totales | 1.414.647.808 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (base Pythia-1.4B: 2048 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (entrenado sobre WildChat, mayoritariamente inglés) |
-| Licencia | apache-2.0 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 2048 tokens (heredada de Pythia-1.4b); el fine-tuning se realizo con secuencias de 128 tokens |
+| Tipos de cuantizacion | no disponible en la model card; al ser un modelo transformers estandar es compatible con las cuantizaciones habituales (8-bit, 4-bit) via bibliotecas externas |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura GPT-NeoX de la familia Pythia de EleutherAI: un transformer decoder-only autoregresivo con atención estándar de tipo causal. No es un modelo MoE, por lo que todos sus parámetros están activos en cada pasada.
+El modelo parte de EleutherAI/pythia-1.4b, un transformer decoder-only de la familia GPT-NeoX con 1.400 millones de parametros, atencion causal estandar y contexto de 2048 tokens. El ajuste fino se realizo durante una sola epoca sobre una muestra de un millon de secuencias de WildChat truncadas o construidas a longitud 128, con tasa de aprendizaje 5e-5 y programacion coseno. No se menciona en la model card el uso de RLHF, DPO ni tecnicas de alineacion adicionales; el objetivo del entrenamiento es puramente experimental, orientado a inducir memorizacion medible.
 
-El fine-tuning se realizó sobre WildChat (allenai/WildChat), un corpus de conversaciones reales de usuarios con chatbots. Los hiperparámetros documentados son: 1 época, longitud de secuencia de 128 tokens, learning rate de 5e-5 con planificación coseno y semilla 42. La muestra de entrenamiento consta de 1 millón de secuencias, extraídas de forma disjunta de las usadas en run1. El objetivo científico es doble: run1 sirve para etiquetar secuencias memorizadas y entrenar un clasificador de memorización, mientras que run2 actúa como conjunto de validación "predict-before-training", permitiendo comprobar si el clasificador puede anticipar qué datos serán memorizados antes de exponer el modelo a ellos. No hay información sobre RLHF, DPO ni alineación posterior.
+La innovacion tecnica no esta en el modelo en si, sino en el marco experimental que lo rodea: el articulo propone un clasificador que, a partir de las secuencias de entrenamiento, predice cuales seran memorizadas por el modelo resultante. Este Run 2 se entrena sobre una muestra distinta de la del Run 1 precisamente para evaluar la transferibilidad de dicho clasificador. No se documentan en la informacion disponible innovaciones como decodificacion especulativa, atencion lineal ni arquitecturas hibridas.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en formato conversacional (herencia de WildChat).
-- Modelo base Pythia sin alineación con RLHF: no está optimizado para seguir instrucciones de forma fiable.
-- Utilidad principal como sujeto experimental para estudios de memorización, extracción de datos de entrenamiento y privacidad.
-- Compatibilidad con la librería transformers de Hugging Face y endpoints de inferencia.
-- No hay evidencia documentada de soporte de tool calling, agentes, razonamiento multi-paso, visión ni audio.
-- Capacidades multilingües: no disponibles oficialmente, aunque WildChat contiene conversaciones en varios idiomas.
+- Generacion de texto autoregresiva basica, heredada del modelo base Pythia-1.4b.
+- Reproduccion (memorizacion) de secuencias de WildChat vistas durante el ajuste fino, que es el fenomeno que el modelo esta disenado a exhibir.
+- Ajuste fino sobre datos conversacionales reales de usuarios, lo que le permite imitar el estilo de las conversaciones de WildChat.
+- No se documenta soporte de tool calling ni function calling en la model card.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Investigación en memorización: analizar qué secuencias del corpus de fine-tuning quedan memorizadas y bajo qué condiciones (frecuencia, duplicación, novedad), usando run2 como conjunto de validación limpio del clasificador.
-- Estudios de privacidad y extracción de datos: probar ataques de extracción de datos de entrenamiento sobre un modelo pequeño y reproducible, con hiperparámetros y semillas documentados.
-- Investigación en derechos de autor y cumplimiento: evaluar si un modelo reproduce contenido de usuarios (WildChat) que podría estar protegido, relevante para auditorías de modelos fine-tuned sobre datos reales.
-- Desarrollo de clasificadores predictivos: entrenar y validar modelos que predigan la memorización antes del entrenamiento, reduciendo costes de auditoría en pipelines de fine-tuning.
-- Benchmarking de eficiencia de fine-tuning: al ser un modelo de 1,4B con configuración pública (lr 5e-5, 1 época, seq 128), sirve como referencia reproducible para comparar métodos de fine-tuning eficiente (LoRA, cuantización, etc.).
-- Docencia y formación: caso práctico completo y de tamaño manejable para cursos sobre memorización, privacidad y evaluación de LLMs, ejecutable en hardware de consumo.
-- Prototipado de generación de texto conversacional: puede usarse como punto de partida para fine-tunings adicionales sobre datos de diálogo, aunque no está alineado para producción.
+- Investigacion sobre memorizacion de datos: el modelo sirve como sujeto experimental para medir que fraccion de las secuencias de entrenamiento se reproduce literalmente, comparando la salida del modelo con el corpus original.
+- Validacion de clasificadores de memorizacion: al ser un Run 2 entrenado sobre una muestra distinta, permite comprobar si un clasificador entrenado con el Run 1 predice correctamente las secuencias memorizadas por este modelo.
+- Estudios de privacidad y fuga de informacion: analizar si conversaciones reales de WildChat (potencialmente con datos personales) pueden extraerse del modelo mediante ataques de extraccion de datos.
+- Evaluacion de mitigaciones: aplicar tecnicas de desaprendizaje (unlearning), deduplicacion o filtrado de datos y medir su efecto sobre la tasa de memorizacion de este modelo de referencia.
+- Docencia en cursos de seguridad de LLM: usar un modelo pequeno (1.4B) y de licencia permisiva para demostrar empiricamente el riesgo de memorizacion en ajustes finos.
+- Reproducibilidad de articulos academicos: replicar los experimentos del paper de Borkar et al. con exactamente los mismos pesos publicados, sin necesidad de reentrenar.
+- Baseline en experimentos comparativos: servir como punto de referencia controlado frente a otros ajustes finos de Pythia sobre WildChat (por ejemplo, el Run 1) para aislar el efecto de la muestra de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni tasas cuantitativas de memorizacion para este modelo concreto; el articulo asociado (arXiv 2611.38437) es la fuente donde deberian consultarse dichos resultados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 2,8-3 GB solo de pesos (el repo ocupa 2,8 GB en safetensors), más overhead de activaciones y KV-cache; en la práctica, una GPU con 6-8 GB de VRAM es suficiente.
-- Con cuantización INT8/INT4 (no publicada oficialmente, pero aplicable con herramientas estándar): cabría en 2-4 GB de VRAM.
-- GPUs recomendadas: cualquier GPU de consumo moderna (RTX 3060 de 12 GB, RTX 4060 Ti, RTX 4090) ejecuta el modelo con holgura; no se requiere hardware de centro de datos para inferencia.
-- Cabe cómodamente en GPUs de consumo; también es viable su ejecución en CPU para pruebas, con latencias mayores.
-- Opciones de despliegue: transformers (librería nativa declarada), text-generation-inference (TGI), endpoints de Hugging Face (el modelo está etiquetado como endpoints_compatible), y con conversión a GGUF, llama.cpp u Ollama. No hay confirmación oficial de soporte en vLLM para este fine-tuning concreto, aunque la arquitectura GPT-NeoX está soportada por vLLM.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp16: aproximadamente 2.8 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica unos 4-6 GB para secuencias cortas.
+- VRAM estimada en cuantizacion 8-bit: alrededor de 1.5 GB de pesos; en 4-bit, alrededor de 0.8 GB.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16 (RTX 3060 Ti, RTX 4060, RTX 4090, A100, H100). Cabe holgadamente en GPU de consumo.
+- Despliegue: compatible con transformers, text-generation-inference (el tag endpoints_compatible lo indica), vLLM y llama.cpp/Ollama tras conversion a GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Por tamano, se espera un throughput alto en GPU modernas, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Arquitectura | Licencia | Proposito |
-|---|---|---|---|---|
-| jaydeepb/pythia-1.4b-wildchat-run2 | 1.414M | GPT-NeoX | apache-2.0 | Investigacion en memorizacion (fine-tuning WildChat) |
-| EleutherAI/pythia-1.4b | 1.414M | GPT-NeoX | apache-2.0 | Modelo base para investigacion (Pythia suite) |
-| jaydeepb/pythia-1.4b-wildchat-run1 | 1.414M | GPT-NeoX | apache-2.0 | Run gemino que aporta etiquetas al clasificador de memorizacion |
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| pythia-1.4b-wildchat-run2 | 1.41B | 2048 | Estudio de memorizacion tras fine-tuning | Apache 2.0 | Hugging Face |
+| EleutherAI/pythia-1.4b | 1.41B | 2048 | Modelo base de investigacion | Apache 2.0 | Hugging Face |
+| pythia-1.4b-wildchat-run1 | no disponible | no disponible | Run 1 del mismo estudio | no disponible | Referenciado en el paper |
+| Modelos de ~1.4B de proposito general (p. ej. Qwen, Llama) | ~1-2B | variable | Asistente general | variable | Hugging Face |
 
-Frente al modelo base Pythia-1.4B, esta variante añade conocimiento específico de WildChat mediante fine-tuning (1 época, 1M secuencias de 128 tokens), lo que la hace más adecuada para experimentos de memorización pero potencialmente peor como modelo general. Frente a run1, comparte configuración pero usa una muestra de datos disjunta, cumpliendo el rol de conjunto de validación held-out. No hay datos de rendimiento comparativo publicados.
+La comparacion relevante es con el modelo base y con el Run 1 del mismo estudio; frente a modelos de proposito general de tamano similar, este modelo no compite en calidad conversacional sino en utilidad como objeto de investigacion. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No está alineado con RLHF ni DPO: puede generar contenido ofensivo, incoherente o imitar conversaciones reales de WildChat sin filtros de seguridad.
-- Riesgo elevado de memorización y reproducción literal de datos de entrenamiento: es precisamente el fenómeno bajo estudio, por lo que no debe desplegarse en producción sin auditorías de privacidad.
-- WildChat contiene conversaciones reales de usuarios, potencialmente con datos personales (PII): su uso plantea riesgos de privacidad si se emplea para extracción o regeneración de texto.
-- Sesgos heredados de WildChat y del preentrenamiento de Pythia (The Pile), con dominancia del inglés y sesgos presentes en datos web.
-- Longitud de secuencia del fine-tuning de solo 128 tokens: el comportamiento en contextos largos no está evaluado.
-- Documentación limitada: no hay benchmarks, ni datos de idiomas, ni contexto máximo confirmado en la model card.
-- Licencia apache-2.0: permite uso comercial, pero los datos de entrenamiento (WildChat) tienen sus propias condiciones que deben revisarse por separado.
-- Advertencia de la propia model card: el contenido citado son datos extraídos del autor y deben tratarse solo como material de referencia.
+- El modelo esta disenado para memorizar y puede reproducir literalmente contenido de WildChat, incluyendo posibles datos personales o sensibles de usuarios reales; no debe desplegarse en produccion.
+- No es un asistente alineado: no ha pasado por RLHF ni DPO, por lo que puede generar contenido inapropiado, sesgado o factualmente incorrecto.
+- Riesgo elevado de alucinacion y de completar secuencias con texto memorizado fuera de contexto.
+- El fine-tuning se realizo con secuencias de 128 tokens, muy por debajo del contexto nativo de 2048; el comportamiento en contextos largos no esta documentado.
+- Idiomas soportados no especificados; el modelo base Pythia esta entrenado principalmente en ingles.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, el contenido memorizado de WildChat puede estar sujeto a restricciones de privacidad y proteccion de datos que prevalecen sobre la licencia del modelo.
+- No apto para atencion al cliente, generacion de codigo en produccion ni ninguna aplicacion orientada a usuarios finales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jaydeepb/pythia-1.4b-wildchat-run2
 - Modelo base: https://huggingface.co/EleutherAI/pythia-1.4b
 - Dataset WildChat: https://huggingface.co/datasets/allenai/WildChat
-- Repositorio de la familia Pythia (referencia): https://github.com/EleutherAI/pythia
+- Paper: https://arxiv.org/abs/2611.38437

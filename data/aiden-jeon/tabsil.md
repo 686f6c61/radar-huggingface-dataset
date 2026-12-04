@@ -2,100 +2,90 @@
 
 ## Resumen
 
-TabSil es un modelo fundacional para datos tabulares desarrollado por aiden-jeon. Un unico conjunto de pesos resuelve tanto clasificacion como regresion: se le entrega una tabla de entrenamiento y predice las filas de test en un unico forward pass mediante aprendizaje en contexto (in-context learning), sin pasos de gradiente sobre los datos del usuario. Emplea la arquitectura `column_row_transformer`, con 221.553.734 parametros, y fue entrenado exclusivamente sobre tablas sinteticas generadas a partir del prior graph SCM de TabICLv2.
+TabSil es un modelo fundacional para datos tabulares desarrollado por Aiden-Jeon. Un unico conjunto de pesos resuelve tanto clasificacion como regresion: recibe una tabla de entrenamiento y predice las filas de test en un solo forward pass mediante aprendizaje en contexto (in-context learning), sin pasos de gradiente sobre los datos del usuario. Se entrenó exclusivamente con tablas sinteticas generadas a partir del prior graph SCM de TabICLv2, ampliado con dos grupos de transformaciones de tabla adaptadas del prior de Kumo-Tabular.
 
-El modelo combina disenos publicados de TabPFN-3.5, Kumo-Tabular y TabICLv2, sin reutilizar los pesos de ninguno de ellos. Su interes radica en que elimina la necesidad de reentrenamiento por conjunto de datos: la inferencia es puramente contextual, lo que lo hace adecuado para escenarios de AutoML y evaluacion rapida sobre tablas nuevas.
+El modelo combina disenos publicados de TabPFN-3.5, Kumo-Tabular y TabICLv2, aunque no es un checkpoint de ninguno de ellos ni incluye sus pesos. La arquitectura `column_row_transformer` encadena etapas de columna y fila con una etapa final de atencion en contexto de 24 capas. Cuenta con 221.553.734 parametros y se distribuye bajo licencia Apache 2.0 en formato safetensors para PyTorch.
 
-Admite hasta 160 clases, 1.000.000 de filas de entrenamiento y 6.000 caracteristicas en evaluacion, aunque el entrenamiento cubrio hasta 60.000 filas y 100 caracteristicas. El nombre proviene del coreano *sil* (실, hilo): el modelo lee una tabla tejiendo columnas y filas.
+Su relevancia actual radica en que elimina el reentrenamiento por tarea en dominios tabulares: un mismo artefacto cubre clasificacion multiclase (hasta 160 clases), regresion cuantilica, columnas categoricas de alta cardinalidad y valores ausentes, con un pipeline de inferencia que gestiona ensamblado, transformaciones numericas y tablas anchas de forma automatica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | column_row_transformer (etapas de columna/fila + etapa in-context) |
+| Arquitectura | column_row_transformer (etapas de columna/fila + etapa de atencion en contexto) |
 | Parametros totales | 221.553.734 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | hasta 1.000.000 de filas de entrenamiento y 6.000 caracteristicas (limites de evaluacion); entrenado hasta 60.000 filas y 100 caracteristicas |
+| Longitud de contexto | hasta 1.000.000 de filas de entrenamiento y 6.000 caracteristicas en evaluacion; entrenamiento cubierto hasta 10.240 filas y 100 caracteristicas |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible (modelo tabular, no linguistico) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria pytorch) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se organiza en tres etapas. El codificador de celdas (herencia de TabPFN-3.5) z-normaliza cada caracteristica sobre las filas de entrenamiento, marca las celdas ausentes con un indicador y agrupa 3 caracteristicas por token, anadiendo Fourier features aprendidas y rangos ECDF dentro de columna, con anchura 256. Las etapas de columna y fila (de Kumo-Tabular) consisten en 6 pares intercalados de bloque de columna (256 inducing points que resumen las filas de entrenamiento) y bloque de fila (4 CLS tokens por fila), con 4 cabezas cada uno; las 4 salidas CLS se unen en un vector de fila de 1.024 dimensiones. Las filas de test leen los resumenes de las filas de entrenamiento pero nunca se atienden entre si. La etapa in-context (TabPFN-3.5) tiene 24 capas, 16 cabezas y anchura 1.024. La temperatura de atencion (Kumo-Tabular) usa q/k RMSNorm sin gain multiplicado por un log-scale aprendido, con `gated_logscale` en la etapa de fila cuyo gate de query sigue QASSMax de TabICLv2, sin soft-cap de logits.
+La arquitectura se organiza en tres bloques. Un codificador de celda (herencia de TabPFN-3.5) normaliza z-score cada caracteristica sobre las filas de entrenamiento, marca las celdas ausentes con un indicador y agrupa 3 caracteristicas por token, anadiendo caracteristicas de Fourier aprendidas y rangos ECDF por columna, con anchura 256. Le siguen 6 pares intercalados de bloque de columna (256 puntos inductivos que resumen las filas de entrenamiento) y bloque de fila (4 tokens CLS por fila, 4 cabezas cada uno); las 4 salidas CLS se concatenan en un vector de fila de 1.024 dimensiones. Las filas de test leen los resumenes de las filas de entrenamiento pero nunca entre si. La etapa en contexto final tiene 24 capas, 16 cabezas y anchura 1.024, con atencion de filas de entrenamiento entre si y de filas de test solo hacia entrenamiento. La temperatura de atencion usa RMSNorm q/k sin ganancia multiplicada por un log-scale aprendido (`logscale`; en la etapa de fila `gated_logscale` con puerta de query segun QASSMax de TabICLv2), sin soft-cap de logits.
 
-Las salidas difieren por tarea: clasificacion con decodificador de recuperacion many-class (TabPFN-3.5) y regresion con prediccion de 999 cuantiles entrenados con pinball loss (Kumo-Tabular), convertidos en una distribucion sobre 5.000 buckets. Los codificadores de target y un MLP pre-cabeza son por tarea; el resto es compartido. El entrenamiento siguio el curriculum de tres etapas de TabICLv2 (arXiv 2602.11139) acortado: 150k pasos en etapa 1 (1.024 filas, lr 8e-4), 10k en etapa 2 (400-10.240 filas, lr 1e-4) y 2k en etapa 3 (400-60.000 filas, lr 2e-5), con batches de 256 tablas, optimizador Muon, bf16 y 32xH100 (aproximadamente 1.550 horas H100 en total). Cada paso entrena una tarea y las tareas alternan. La inferencia usa un ensemble de 8 miembros con escalado estandar, shuffle de caracteristicas y clases, columna identificadora de fila aleatoria, one-hot para categoricas de hasta 20 categorias y reparto balanceado de columnas cuando la tabla supera 768 columnas.
+Las salidas difieren por tarea: clasificacion mediante un decodificador de recuperacion multiclase (TabPFN-3.5) y regresion con 999 cuantiles entrenados con perdida pinball (Kumo-Tabular), convertidos en una distribucion sobre 5.000 buckets. Los codificadores de objetivo y un MLP pre-cabeza son especificos por tarea; el resto se comparte. El entrenamiento sigue dos etapas del curriculum TabICLv2: etapa 1 de 250.000 pasos sobre tablas de 1.024 filas con prior `graph_scm` (32xH100, 49,8 h, 1.593 H100-horas, lr pico 8e-4) y etapa 2 de 10.000 pasos sobre tablas de 400 a 10.240 filas con prior `graph_scm_hicard_missing` (8xH100, 25,1 h, 200 H100-horas, lr pico 1e-4, optimizador reiniciado). Ambos usan lotes de 256 tablas, optimizador Muon (momentum 0,9, weight decay desacoplado 0,01), warmup del 1% con decaimiento coseno, clip de gradiente 10, autocast bf16 con matmuls TF32 y `torch.compile`. La inferencia (tabsil 0.1.1+) emplea un ensemble de 8 miembros con barajado de caracteristicas y clases, columna identificadora de fila, cuatro transformaciones numericas ciclicas (identidad, Yeo-Johnson, escalado robusto y rank-Gauss), one-hot para categoricas de hasta 20 categorias y reparto balanceado en tablas de mas de 768 columnas.
 
 ## Capacidades
 
-- Clasificacion tabular en contexto con hasta 160 clases, sin ajuste de gradientes.
-- Regresion tabular con salida distribucional (999 cuantiles sobre 5.000 buckets).
-- Aprendizaje en contexto (in-context learning) sobre tablas de entrenamiento arbitrarias.
-- Manejo de valores ausentes mediante indicadores en el codificador de celdas.
-- Codificacion one-hot automatica de variables categoricas con hasta 20 categorias.
-- Ensemble interno de 8 miembros con escalado estandar y reparto balanceado de columnas.
-- Soporte de tablas anchas: hasta 6.000 caracteristicas en evaluacion, con reparto por miembro a partir de 768 columnas.
-- No dispone de tool calling, capacidades de agente ni procesamiento de lenguaje, vision o audio.
+- Clasificacion tabular multiclase con hasta 160 clases en un solo forward pass.
+- Regresion tabular con prediccion cuantilica (999 cuantiles, distribucion sobre 5.000 buckets).
+- Aprendizaje en contexto: no requiere entrenamiento ni ajuste fino sobre los datos del usuario.
+- Manejo nativo de valores ausentes mediante indicadores de celda y prior de missing dependiente del valor.
+- Soporte de columnas categoricas de alta cardinalidad, con columna adicional de log(1 + frecuencia) para categorias de mas de 20 valores.
+- Procesamiento de tablas anchas (mas de 768 columnas) mediante reparto balanceado entre miembros del ensemble.
+- Transformaciones numericas automaticas por miembro (Yeo-Johnson, escalado robusto, rank-Gauss).
+- No soporta tool calling, agentes, vision, audio ni capacidades linguisticas: es un modelo exclusivamente tabular.
 
 ## Casos de uso
 
-- AutoML y seleccion rapida de modelos: dado un dataset tabular nuevo, TabSil produce predicciones en un forward pass sin entrenamiento, lo que permite comparar su rendimiento frente a gradient boosting en minutos en lugar de horas.
-- Clasificacion de riesgo crediticio o scoring: con hasta 160 clases y manejo nativo de valores ausentes, puede puntuar solicitudes a partir de tablas historicas de entrenamiento sin reentrenar por cada cartera.
-- Prediccion de demanda y regresion sobre series de negocio: la salida distribucional por cuantiles permite estimar intervalos de incertidumbre directamente, util para planificacion de inventario.
-- Deteccion de fraude en transacciones: el modelo clasifica filas nuevas usando como contexto un conjunto etiquetado de transacciones pasadas, sin coste de reentrenamiento cuando cambian los patrones.
-- Analisis de datos cientificos y ensayos clinicos: regresion y clasificacion sobre tablas pequenas y medianas (hasta 60.000 filas dentro del regimen entrenado) con variables mixtas y categoricas.
-- Evaluacion de calidad de datos y benchmarking: servir como referencia fundacional para medir si un pipeline tabular supera a un modelo preentrenado en contexto.
-- Segmentacion de clientes y marketing: clasificacion multietiqueta sobre tablas de comportamiento con columnas categoricas de baja cardinalidad codificadas automaticamente.
+- Scoring de riesgo crediticio: se entrega la tabla historica de solicitudes con su etiqueta de impago y el modelo puntua las nuevas solicitudes en un forward pass, sin reentrenar por cada campana.
+- Prediccion de churn en SaaS: con un historico de uso, plan y datos de cuenta, TabSil estima la probabilidad de baja de cada cliente actual, aprovechando el tratamiento automatico de categoricas de alta cardinalidad como el identificador de plan.
+- Deteccion de fraude transaccional: la regresion cuantilica permite estimar intervalos de importe esperado por transaccion y marcar desviaciones, con el ensemble de 8 miembros aportando robustez frente a transformaciones dispares de las variables.
+- Prediccion de precios inmobiliarios: regresion sobre tablas con mezcla de variables numericas y categoricas (barrio, tipo de inmueble, antiguedad), donde el modelo devuelve una distribucion completa en lugar de un unico punto.
+- Triaje clinico: clasificacion de pacientes en categorias de riesgo a partir de analiticas con valores ausentes frecuentes, soportados de forma nativa por el indicador de celda y el prior de missing.
+- Mantenimiento predictivo industrial: regresion sobre lecturas de sensores y metadatos de equipo para estimar vida util restante, con tablas de hasta miles de filas y decenas de caracteristicas dentro del rango de entrenamiento.
+- Clasificacion de tickets de soporte por categoria: hasta 160 clases posibles en una sola pasada, util para enrutado automatico cuando no se dispone de un modelo supervisado entrenado.
+- Exploracion rapida en ciencia de datos: prototipado de baselines tabulares en minutos, ya que `fit` procesa las filas de entrenamiento una vez y `predict` solo ejecuta las filas de test.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados parciales sobre los datasets AMLB del paper de TabPFN v2 (29 de clasificacion y 28 de regresion), pero el texto proporcionado queda truncado en ese punto y no incluye las cifras finales. Los unicos valores numericos disponibles son las perdidas de validacion por etapa.
-
-| Metrica | Etapa 1 | Etapa 2 | Etapa 3 |
-|---|---|---|---|
-| Cross-entropy de clasificacion | 0.200 | 0.248 | 0.320 |
-| Pinball loss de regresion | 0.0495 | 0.0492 | 0.0548 |
-| TabArena-Lite (etapa 1, 150k vs 225k pasos) | 1429 vs 1423 | no disponible | no disponible |
-| AMLB classification (etapa 1, 150k vs 225k pasos) | 0.9383 vs 0.9383 | no disponible | no disponible |
-
-Los valores de perdida no son comparables entre etapas porque las etapas posteriores usan tablas mas largas. No se han publicado en la informacion disponible las cifras completas de MMLU, HumanEval, GSM8K ni de los benchmarks AMLB de TabPFN v2.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 221,5 millones de parametros, los pesos en bf16 ocupan aproximadamente 0,45 GB y el repo completo 2,7 GB, por lo que el grueso del consumo proviene de las activaciones sobre tablas largas.
-- GPU de entrenamiento: 32xH100 durante aproximadamente 30 + 10 + 9 horas (unas 1.550 horas H100).
-- GPU recomendadas para inferencia: cualquier GPU con suficiente memoria para las activaciones; no se especifican modelos concretos.
-- Cabe en GPU de consumo: previsiblemente si en terminos de pesos (menos de 1 GB en bf16), pero las tablas de hasta 1.000.000 de filas y 6.000 caracteristicas pueden desbordar la memoria de una GPU consumer; no se confirma en la informacion disponible.
-- Opciones de despliegue: libreria pytorch con el codigo del repositorio Aiden-Jeon/tabsil (`src/tabsil/recipe.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 221,5 millones de parametros, los pesos en bf16 ocupan aproximadamente 0,44 GB, aunque el consumo real depende del tamano de la tabla de entrenamiento en contexto (hasta 1.000.000 de filas y 6.000 caracteristicas en evaluacion) y del ensemble de 8 miembros.
+- GPU recomendadas: no disponible; el entrenamiento se realizo en H100, pero no se documentan requisitos minimos de inferencia.
+- Cabe en GPU de consumo: probable en terminos de pesos (cualquier GPU con mas de 8 GB en bf16), aunque tablas grandes en contexto pueden exceder la memoria de tarjetas de gama media.
+- Opciones de despliegue: libreria `tabsil` (version 0.1.1 o posterior) sobre PyTorch; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo tabular.
+- Latencia y throughput: no disponibles; la model card solo indica que `fit` ejecuta las filas de entrenamiento una vez y `predict` solo las filas de test.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto (filas/caracteristicas) | Tareas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto (filas) | Tareas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TabSil | 221,5 M | 1.000.000 filas / 6.000 caracteristicas (evaluacion) | Clasificacion y regresion en un solo modelo | apache-2.0 | Hugging Face y GitHub |
-| TabPFN-3.5 | no disponible | misma envoltura de evaluacion que TabSil | clasificacion y regresion | no disponible | no disponible |
-| Kumo-Tabular | no disponible | no disponible | tabular | no disponible | no disponible |
-| TabICLv2 | no disponible | curriculum de tres etapas replicado | clasificacion y regresion separadas | no disponible | scripts publicos |
+| TabSil | 221.553.734 | hasta 1.000.000 en evaluacion; entrenado hasta 10.240 | Clasificacion y regresion | Apache 2.0 | Hugging Face y GitHub |
+| TabPFN-3.5 | no disponible | hasta 1.000.000 (referencia citada) | Clasificacion y regresion | no disponible | no disponible |
+| TabICLv2 | no disponible | no disponible | Clasificacion y regresion | no disponible | no disponible |
+| Kumo-Tabular | no disponible | no disponible | Clasificacion y regresion | no disponible | no disponible |
 
-TabSil se distingue de TabICLv2 por usar un unico modelo multitarea con batch 256 frente a modelos separados con batch 64, y por etapas de entrenamiento acortadas. No se dispone de cifras comparativas de rendimiento frente a estos modelos en la informacion proporcionada.
+Los tres modelos de comparacion se citan en la model card como fuentes de diseno y prior, pero no se proporcionan sus especificaciones completas ni resultados comparativos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente sobre tablas sinteticas del prior graph SCM de TabICLv2; el rendimiento sobre distribuciones reales alejadas de ese prior no esta cuantificado en la informacion disponible.
-- El entrenamiento cubre hasta 60.000 filas y 100 caracteristicas; los limites de evaluacion (1.000.000 de filas y 6.000 caracteristicas) exceden ampliamente el regimen entrenado.
-- Las perdidas de validacion empeoran en la etapa 3 (CE 0.320 frente a 0.200 de la etapa 1), aunque no son comparables entre etapas por el cambio de tamano de tabla.
-- Los pesos publicados son los crudos del final de la etapa 3, no una media de pesos; no se aplico weight averaging.
-- No hay datos publicados sobre sesgos, tasas de alucinacion ni comportamiento por idioma; al ser un modelo tabular, no procesa texto libre.
-- Licencia apache-2.0: permite uso comercial, pero no se documentan restricciones adicionales ni garantias del autor.
-- El modelo no incluye tool calling, agentes ni capacidades multimodales, lo que limita su integracion en pipelines que esperen interfaces de chat.
-- No se dispone de informacion sobre cuantizacion, latencia o throughput, lo que dificulta planificar despliegues en produccion.
+- Cobertura de entrenamiento limitada a tablas de hasta 10.240 filas y 100 caracteristicas (la version v1 cubria 60.000 filas); las tablas mayores se evaluan pero quedan fuera del regimen de entrenamiento.
+- Los limites de evaluacion (1.000.000 de filas, 6.000 caracteristicas, 160 clases) no garantizan calidad equivalente a la observada dentro del rango entrenado.
+- Riesgo de alucinacion estadistica: al no ajustar gradientes sobre los datos del usuario, el modelo puede producir predicciones poco calibradas en distribuciones alejadas del prior sintetico.
+- Sesgos potenciales heredados del prior graph SCM y de las transformaciones de Kumo-Tabular; no se documenta una evaluacion de equidad por subgrupos.
+- El modelo no procesa texto ni imagenes: cualquier dato no tabular debe preprocesarse externamente.
+- La inferencia depende de la libreria `tabsil` 0.1.1 o posterior para reproducir los numeros de la version v1.2; la version 0.1.0 usa una configuracion distinta (sin columnas de recuento, temperatura 0,9).
+- No se documentan tipos de cuantizacion ni optimizaciones de despliegue, lo que limita las estimaciones de coste en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero no se ofrece garantia alguna sobre el rendimiento en dominios especificos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/aiden-jeon/tabsil
-- Repositorio de codigo: https://github.com/Aiden-Jeon/tabsil
-- Codigo de entrenamiento previo: https://github.com/Aiden-Jeon/minipfn
+- Codigo: https://github.com/Aiden-Jeon/tabsil
 - Paper TabICLv2: https://arxiv.org/abs/2602.11139
 - Paper adicional citado en tags: https://arxiv.org/abs/2609.17895

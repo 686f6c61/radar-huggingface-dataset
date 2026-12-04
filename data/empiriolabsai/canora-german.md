@@ -2,111 +2,115 @@
 
 ## Resumen
 
-Canora German es un modelo de síntesis de voz (text-to-speech) en alemán desarrollado por EmpirioLabs, publicado como un ajuste fino (finetune) del conocido Kokoro-82M de hexgrad. El modelo incorpora dos voces, `lena` (femenina) y `jonas` (masculina), mantiene el tamaño y la velocidad de su modelo base (82 millones de parámetros) y se carga con el paquete estándar `kokoro` de Python. Su relevancia radica en que ofrece una calidad de inteligibilidad y naturalidad superior a las voces Piper y al modelo Thorsten-Voice/Kokoro en las pruebas publicadas por el autor, con una licencia Apache 2.0 que permite uso comercial sin restricciones.
+Canora German es un modelo de síntesis de voz (text-to-speech) en alemán desarrollado por EmpirioLabs. Se trata de un ajuste fino (finetune) del conocido Kokoro-82M de hexgrad, un modelo TTS de 82 millones de parámetros que destaca por su reducido tamaño y su velocidad de inferencia. Canora German añade dos voces específicas en alemán, `lena` (femenina) y `jonas` (masculina), y se distribuye con pesos ONNX en precisión completa, media precisión e int8, además de cargarse con el paquete estándar `kokoro` de Python.
 
-El modelo se distribuye en pesos ONNX en precisión completa, media precisión e int8, lo que facilita su despliegue tanto en ONNX Runtime como en transformers.js. El archivo int8 ocupa solo 115 MB, lo que lo hace viable en entornos con recursos limitados, incluyendo navegador y dispositivos de borde. La arquitectura subyacente es la de Kokoro-82M, un modelo compacto de síntesis de voz basado en transformer con un módulo de conversión de texto a fonemas (G2P) que depende de `espeak-ng`.
+El modelo resuelve el problema de la síntesis de voz en alemán de calidad con un coste computacional mínimo: el archivo ONNX int8 ocupa solo 115 MB, lo que permite ejecutarlo en CPU y en el navegador mediante transformers.js. Según las mediciones del autor, supera en inteligibilidad (menor tasa de error de palabras) a todas las voces de Piper probadas y alcanza una naturalidad (UTMOS) superior a la de Thorsten-Voice/Kokoro y a las voces Piper evaluadas.
 
-La ficha se basa exclusivamente en la información publicada en la model card del autor. No se dispone de detalles sobre la composición exacta del dataset de entrenamiento ni sobre el proceso de ajuste fino más allá de lo indicado.
+Su relevancia actual radica en que ofrece una alternativa libre bajo licencia Apache 2.0, apta para uso comercial, con un rendimiento que iguala o supera a alternativas establecidas en alemán, y con un formato ligero que facilita el despliegue en entornos con recursos limitados, aplicaciones web y dispositivos de borde.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Kokoro-82M (transformer para TTS, con módulo G2P basado en espeak-ng) |
+| Arquitectura | Kokoro-82M (modelo TTS basado en StyleTTS 2, según tag `style_text_to_speech_2`) |
 | Parametros totales | 82 millones |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Precisión completa, media precisión (half) e int8 (ONNX) |
-| Idiomas soportados | Alemán (de) |
+| Tipos de cuantizacion | ONNX en precisión completa, media precisión (fp16) e int8 |
+| Idiomas soportados | Alemán (`de`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (precisión completa, half, int8); pesos PyTorch para el paquete kokoro |
+| Formato de pesos | ONNX (precisión completa, fp16, int8); compatible con el paquete `kokoro` de Python |
 
 ## Arquitectura y entrenamiento
 
-Canora German es un ajuste fino de Kokoro-82M, un modelo de síntesis de voz de 82 millones de parámetros que emplea una arquitectura transformer compacta. El modelo base Kokoro-82M es conocido por su eficiencia: combina un codificador de texto con un decodificador de audio y utiliza un módulo de conversión de grafemas a fonemas (G2P) para transformar el texto en representaciones fonéticas antes de la síntesis. En este caso, el autor incluye un módulo de texto a fonemas de un solo archivo en el repositorio, que invoca `espeak-ng` para el procesamiento del alemán.
+Canora German hereda la arquitectura de Kokoro-82M, un modelo de síntesis de voz de 82 millones de parámetros etiquetado como `style_text_to_speech_2`, lo que lo vincula a la familia StyleTTS 2. El modelo se distribuye como un ajuste fino del checkpoint base `hexgrad/Kokoro-82M`, adaptado específicamente al alemán con dos voces. Incluye un módulo de conversión de texto a fonemas en un único archivo que utiliza `espeak-ng`, y se carga con el paquete estándar `kokoro`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card indica que el modelo fue ajustado para leer números, fechas, horas y precios tal como los pronuncia un hablante nativo de alemán, lo que sugiere un cuidado específico en la normalización de texto durante el entrenamiento. No se mencionan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+No se dispone de información detallada sobre el volumen de datos de entrenamiento, la composición del corpus ni si se aplicaron técnicas de RLHF o DPO. El autor indica que el modelo maneja correctamente números, fechas, horas y precios tal como los pronuncia un hablante nativo de alemán, lo que sugiere un trabajo específico de normalización textual y fonemización para el idioma. La innovación técnica principal es la inclusión de pesos ONNX optimizados para ONNX Runtime y transformers.js, con una versión int8 de solo 115 MB que mantiene una calidad competitiva.
 
 ## Capacidades
 
 - Síntesis de voz en alemán con dos voces: `lena` (femenina) y `jonas` (masculina).
-- Lectura correcta de números, fechas, horas y precios con pronunciación nativa alemana.
-- Generación de audio a partir de texto con el paquete estándar `kokoro` de Python.
-- Inferencia mediante ONNX Runtime en precisión completa, media precisión e int8.
-- Compatibilidad con transformers.js para ejecución en navegador.
-- No se mencionan capacidades de tool calling, agentes, razonamiento multi-paso ni otras modalidades (visión, audio de entrada).
-- El modelo es exclusivamente de texto a voz; no realiza reconocimiento de voz ni otras tareas.
+- Lectura correcta de números, fechas, horas y precios según la convención del alemán hablado.
+- Generación de audio en formato de onda a partir de texto, con salida compatible con el paquete `kokoro`.
+- Inferencia en CPU mediante ONNX Runtime y en el navegador mediante transformers.js.
+- Ejecución en precisión completa, fp16 e int8, con distintos compromisos de calidad y velocidad.
+- No soporta tool calling, function calling ni razonamiento multi-paso (es un modelo TTS, no un LLM).
+- Capacidad multilingüe limitada al alemán; no se documentan otras lenguas.
+- No dispone de modo de razonamiento (thinking mode), visión ni audio de entrada.
 
 ## Casos de uso
 
-- **Atención al cliente automatizada por voz**: el modelo puede generar respuestas habladas en alemán para sistemas de IVR o asistentes telefónicos, con dos voces disponibles para alternar entre agentes o contextos. Su reducido tamaño (82 M de parámetros) permite ejecución en servidores modestos.
-- **Lectura de noticias y artículos**: la capacidad de leer correctamente números, fechas y precios lo hace adecuado para la síntesis de boletines informativos, informes meteorológicos o resúmenes financieros en alemán.
-- **Accesibilidad web**: integración mediante transformers.js para convertir texto de páginas web en audio directamente en el navegador, sin necesidad de servidor, gracias a los pesos ONNX int8 de 115 MB.
-- **Sistemas de navegación y anuncios públicos**: generación de avisos de transporte (por ejemplo, "El tren a Hamburgo sale a las 14:35 de la vía 5") con pronunciación natural de horas y números.
-- **Contenido educativo y audiolibros**: síntesis de material didáctico o narración de textos largos con una voz consistente y natural, adecuada para consumo en dispositivos móviles.
-- **Prototipado rápido de aplicaciones de voz**: al cargarse con el paquete estándar `kokoro` y requerir solo `espeak-ng`, permite a desarrolladores integrar TTS en pipelines de Python con mínima fricción.
-- **Comercio electrónico**: lectura de precios y descripciones de productos en alemán para asistentes de compra o aplicaciones de accesibilidad.
+- Audiolibros y lectura de textos largos: el modelo convierte texto en voz con una naturalidad (UTMOS 4.16) superior a las alternativas Piper y Thorsten-Voice/Kokoro, adecuada para narración continua en alemán.
+- Asistentes de voz y atención al cliente: al ser ligero (82 M de parámetros) y ejecutable en CPU, puede integrarse en sistemas de respuesta de voz interactiva (IVR) con latencia baja y sin GPU dedicada.
+- Accesibilidad web: la versión ONNX int8 (115 MB) y el soporte de transformers.js permiten leer contenido de páginas web en el navegador sin instalar software ni enviar datos a un servidor.
+- Anuncios y avisos con cifras: la lectura correcta de precios, horas y fechas (por ejemplo, "14:35 Uhr" o "3,50 €") lo hace idóneo para sistemas de megafonía, transporte público y comercio electrónico.
+- Contenido multimedia y vídeo: generación de locuciones en alemán para vídeos, pódcast y material formativo, con dos voces disponibles para alternar narradores.
+- Prototipado y pruebas de producto: su reducido tamaño y la licencia Apache 2.0 permiten incorporarlo en pipelines de CI/CD y entornos de desarrollo sin coste de licencia ni infraestructura GPU.
+- Dispositivos de borde y sistemas embebidos: la velocidad de 4,6x tiempo real en ONNX int8 sobre CPU permite su despliegue en hardware modesto para interfaces por voz locales.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados por el autor comparan Canora German con 11 voces alemanas adicionales en 200 frases no vistas, usando `openai/whisper-large-v3` para transcribir y calcular el WER (menor es mejor) y UTMOS como estimación de naturalidad (mayor es mejor).
+Resultados medidos por EmpirioLabs el 2026-11-21 sobre 200 frases alemanas no vistas, con transcripción mediante `openai/whisper-large-v3`. WER (tasa de error de palabras, menor es mejor) y UTMOS (naturalidad estimada, 1 a 5, mayor es mejor).
 
 | Sistema | WER | UTMOS |
 |---|---:|---:|
-| **Canora German `lena`** | 4.03% | 4.16 |
-| **Canora German `jonas`** | **3.32%** | **4.16** |
-| Thorsten-Voice/Kokoro | 3.78% | 3.57 |
-| Piper `de_DE-pavoque-low` | 5.04% | 3.66 |
-| Piper `de_DE-thorsten-medium` | 5.04% | 3.38 |
-| Piper `de_DE-kerstin-low` | 5.99% | 3.53 |
-| Piper `de_DE-thorsten-high` | 6.29% | 3.24 |
-| Piper `de_DE-kerstin-medium` | 6.34% | 3.61 |
-| Piper `de_DE-thorsten-low` | 6.65% | 3.31 |
-| Piper `de_DE-eva_k-x_low` | 7.05% | 3.29 |
-| Piper `de_DE-karlsson-low` | 7.65% | 3.56 |
-| Piper `de_DE-mls-medium` | 15.96% | 2.68 |
-| Piper `de_DE-ramona-low` | 18.58% | 2.56 |
+| Canora German `lena` | 4,03% | 4,16 |
+| Canora German `jonas` | 3,32% | 4,16 |
+| Thorsten-Voice/Kokoro | 3,78% | 3,57 |
+| Piper `de_DE-pavoque-low` | 5,04% | 3,66 |
+| Piper `de_DE-thorsten-medium` | 5,04% | 3,38 |
+| Piper `de_DE-kerstin-low` | 5,99% | 3,53 |
+| Piper `de_DE-thorsten-high` | 6,29% | 3,24 |
+| Piper `de_DE-kerstin-medium` | 6,34% | 3,61 |
+| Piper `de_DE-thorsten-low` | 6,65% | 3,31 |
+| Piper `de_DE-eva_k-x_low` | 7,05% | 3,29 |
+| Piper `de_DE-karlsson-low` | 7,65% | 3,56 |
+| Piper `de_DE-mls-medium` | 15,96% | 2,68 |
+| Piper `de_DE-ramona-low` | 18,58% | 2,56 |
 
-En la versión int8 ONNX, el autor reporta `lena` con 4.18% WER y UTMOS 3.46, y `jonas` con 3.37% WER y UTMOS 3.74 sobre las mismas frases. La identificación de idioma con `openai/whisper-large-v3` da una probabilidad media de alemán de 1.00 para `lena` y 0.99 para `jonas`.
+Identificación de idioma (probabilidad media de alemán según `whisper-large-v3`): `lena` 1,00, `jonas` 0,99; el resto de voces entre 0,98 y 1,00.
 
-En cuanto a velocidad, medida en 60 frases sobre 4 hilos de un AMD EPYC 7513 de 32 núcleos: PyTorch 3.3x tiempo real, ONNX precisión completa 3.8x y ONNX int8 4.6x. La velocidad depende del procesador y del número de hilos.
+Calidad de la versión int8 sobre las mismas frases: `lena` 4,18% WER y UTMOS 3,46; `jonas` 3,37% WER y UTMOS 3,74.
+
+Velocidad medida sobre 60 frases en 4 hilos de un AMD EPYC 7513 (segundos de audio por segundo de cómputo): PyTorch 3,3x tiempo real, ONNX precisión completa 3,8x, ONNX int8 4,6x.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible de forma explícita; con 82 M de parámetros, el modelo es muy ligero. El archivo ONNX int8 ocupa 115 MB, por lo que la inferencia en CPU es viable sin GPU.
-- **GPU recomendadas**: no se especifican; cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es más que suficiente. El modelo está diseñado para ejecutarse en CPU.
-- **Cabe en GPU consumer**: sí, en cualquier GPU consumer con al menos 1-2 GB de memoria libre, e incluso en CPU.
-- **Opciones de despliegue**: paquete `kokoro` de Python con PyTorch, ONNX Runtime (precisión completa, half, int8) y transformers.js para navegador. Requiere `espeak-ng` instalado en el sistema.
-- **Latencia y throughput**: 3.3x tiempo real con PyTorch, 3.8x con ONNX full precision y 4.6x con ONNX int8, medidos en 4 hilos de un AMD EPYC 7513. El rendimiento escala con el número de hilos y la CPU.
+- VRAM estimada: no requiere GPU; el modelo está pensado para inferencia en CPU. En GPU, el consumo es mínimo dado el tamaño de 82 M de parámetros (el archivo int8 es de 115 MB).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) puede ejecutarlo sobradamente; no se requiere A100 ni H100.
+- Cabe en cualquier GPU consumer e incluso en CPU y en el navegador.
+- Opciones de despliegue: paquete `kokoro` de Python, ONNX Runtime (precisión completa, fp16 e int8) y transformers.js. Requiere `espeak-ng` instalado para el módulo de texto a fonemas.
+- Latencia y throughput: 3,3x tiempo real en PyTorch, 3,8x en ONNX fp32 y 4,6x en ONNX int8, medidos en 4 hilos de un AMD EPYC 7513. El rendimiento depende del procesador y del número de hilos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Contexto | Calidad (WER/UTMOS) | Disponibilidad |
-|---|---|---|---|---|---|---|
-| **Canora German** | 82 M | Alemán | Apache 2.0 | no disponible | 3.32-4.03% / 4.16 | Hugging Face, ONNX |
-| Thorsten-Voice/Kokoro | 82 M | Alemán | no disponible en la información | no disponible | 3.78% / 3.57 | Hugging Face |
-| Piper `de_DE-thorsten-high` | no disponible | Alemán | no disponible en la información | no disponible | 6.29% / 3.24 | Piper |
-| Piper `de_DE-pavoque-low` | no disponible | Alemán | no disponible en la información | no disponible | 5.04% / 3.66 | Piper |
+| Modelo | Parámetros | Idioma | WER (mejor voz) | UTMOS | Licencia | Formato |
+|---|---|---:|---:|---:|---|---|
+| Canora German | 82 M | Alemán | 3,32% | 4,16 | Apache 2.0 | ONNX, kokoro |
+| Thorsten-Voice/Kokoro | 82 M (Kokoro-82M) | Alemán | 3,78% | 3,57 | no disponible en la información | Kokoro |
+| Piper `de_DE-pavoque-low` | no disponible | Alemán | 5,04% | 3,66 | no disponible en la información | Piper |
+| Piper `de_DE-thorsten-high` | no disponible | Alemán | 6,29% | 3,24 | no disponible en la información | Piper |
 
-Canora German ofrece el mejor UTMOS (4.16) entre los sistemas comparados y un WER competitivo, solo superado ligeramente por Thorsten-Voice/Kokoro en la voz `lena` (3.78% frente a 4.03%), aunque la voz `jonas` logra el mejor WER global (3.32%). La licencia Apache 2.0 es una ventaja frente a otros modelos cuya licencia no se detalla en la información disponible.
+Canora German ofrece el mejor WER y UTMOS entre los sistemas comparados en la evaluación del autor, con la ventaja adicional de una licencia Apache 2.0 explícita para uso comercial y formatos ONNX ligeros.
 
 ## Limitaciones y advertencias
 
-- **Idioma único**: el modelo solo soporta alemán; no se ha entrenado para otros idiomas.
-- **Dos voces únicas**: solo dispone de `lena` y `jonas`; no hay variedad de acentos o estilos más allá de estas dos voces.
-- **Dependencia de espeak-ng**: el módulo de texto a fonemas requiere `espeak-ng` instalado en el sistema, lo que añade una dependencia externa en el despliegue.
-- **Riesgo de alucinación en TTS**: como todo modelo generativo de audio, puede producir pronunciaciones incorrectas en palabras poco frecuentes, nombres propios o extranjerismos no vistos durante el entrenamiento.
-- **Sesgos**: no se documentan sesgos específicos, pero al ser un ajuste fino sobre Kokoro-82M, podría heredar sesgos del modelo base en cuanto a prosodia o estilo.
-- **Licencia**: Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones de la licencia del modelo base Kokoro-82M y de `espeak-ng` en el contexto de producción.
-- **Datos de entrenamiento no disponibles**: no se especifica la composición del dataset ni el proceso de ajuste, lo que limita la evaluación de posibles sesgos o limitaciones de cobertura.
-- **Rendimiento en producción**: las métricas de velocidad se midieron en un procesador de servidor con 4 hilos; el rendimiento en dispositivos de borde o navegador puede variar significativamente.
+- Solo soporta alemán; no se documentan otras lenguas.
+- Solo dispone de dos voces (`lena` y `jonas`); no hay control de estilo, emoción ni clonación de voz.
+- Los benchmarks proceden del propio autor (EmpirioLabs) y no de una evaluación independiente; conviene tratarlos con cautela.
+- La versión int8 reduce la naturalidad de forma notable en `lena` (UTMOS 3,46 frente a 4,16 en precisión completa), aunque mantiene el WER.
+- No se dispone de información sobre sesgos, datos de entrenamiento ni riesgos de alucinación (concepto menos aplicable a un modelo TTS, pero relevante en la pronunciación de textos ambiguos).
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones de los datos de entrenamiento subyacentes de Kokoro-82M.
+- Requiere `espeak-ng` instalado en el sistema para el módulo de texto a fonemas, lo que añade una dependencia externa en producción.
+- El rendimiento depende del procesador y del número de hilos; las cifras de velocidad no son universales.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/empiriolabsai/canora-german)
-- [Sitio web de EmpirioLabs](https://empiriolabs.ai)
-- [Todos los modelos de EmpirioLabs](https://huggingface.co/empiriolabsai)
-- [Plataforma de EmpirioLabs](https://platform.empiriolabs.ai)
-- [Discord de EmpirioLabs](https://discord.gg/bM52azW4ZD)
-- [Modelo base Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)
-- [Thorsten-Voice/Kokoro](https://huggingface.co/Thorsten-Voice/Kokoro)
+- Modelo en Hugging Face: https://huggingface.co/empiriolabsai/canora-german
+- Modelo base: https://huggingface.co/hexgrad/Kokoro-82M
+- Modelo comparado Thorsten-Voice/Kokoro: https://huggingface.co/Thorsten-Voice/Kokoro
+- Demo en Spaces: https://huggingface.co/spaces/empiriolabsai/canora-text-to-speech
+- Web de EmpirioLabs: https://empiriolabs.ai
+- Plataforma: https://platform.empiriolabs.ai
+- Organización en Hugging Face: https://huggingface.co/empiriolabsai
+- Discord: https://discord.gg/bM52azW4ZD

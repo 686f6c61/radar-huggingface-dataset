@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "kjarni-ai/bart-large-cnn",
+  "slug": "kjarni-ai-bart-large-cnn",
+  "author": "kjarni-ai",
+  "url": "https://huggingface.co/kjarni-ai/bart-large-cnn",
+  "created_at": "2026-12-04T15:55:34.000Z",
+  "updated_at": "2026-12-04T15:55:49.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "summarization",
+  "library": "kjarni",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "kjarni",
+    "safetensors",
+    "bart",
+    "summarization",
+    "offline",
+    "en",
+    "dataset:cnn_dailymail",
+    "arxiv:1910.13461",
+    "base_model:facebook/bart-large-cnn",
+    "base_model:finetune:facebook/bart-large-cnn",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 406290432,
+  "parameters_human": "406.3M",
+  "storage_bytes": 1625222120,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "facebook/bart-large-cnn",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

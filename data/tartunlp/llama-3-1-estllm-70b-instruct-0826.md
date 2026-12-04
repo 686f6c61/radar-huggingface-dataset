@@ -1,100 +1,99 @@
 # tartuNLP/Llama-3.1-EstLLM-70B-Instruct-0826
 
 ## Resumen
+El modelo tartuNLP/Llama-3.1-EstLLM-70B-Instruct-0826 es un modelo de lenguaje causal de 70.553.706.496 parámetros, desarrollado por los grupos de investigación TartuNLP y TalTechNLP con financiación del Ministerio de Educación e Investigación de Estonia dentro del programa "Estonian Language Technology Program 2018-2027". Se construye sobre meta-llama/Llama-3.1-70B mediante preentrenamiento continuo con aproximadamente 60.000 millones de tokens adicionales, seguido de ajuste supervisado (SFT) y optimización directa de preferencias (DPO), con el objetivo de reforzar la competencia en estonio sin degradar el rendimiento en inglés.
 
-El modelo `tartuNLP/Llama-3.1-EstLLM-70B-Instruct-0826` es una adaptación del Llama 3.1 de 70B parámetros, desarrollado por el grupo de investigación tartuNLP de la Universidad de Tartu (Estonia). Su objetivo principal es mejorar el rendimiento del modelo base en estonio, un idioma con recursos limitados, manteniendo a la vez las capacidades en inglés. Se trata de una versión instruct, es decir, ajustada para seguir instrucciones y mantener conversaciones, construida a partir del modelo base `tartuNLP/Llama-3.1-EstLLM-70B-0826`.
+El modelo resuelve el problema de la baja representación del estonio en los LLM de gran escala: partiendo de un modelo base multilingüe potente, el preentrenamiento continuo adapta los pesos al estonio (una lengua de la familia ugrofinesa con morfología aglutinante y rica flexión) y el posterior alineamiento instruccional lo convierte en un asistente conversacional utilizable en tareas reales. Es relevante ahora porque demuestra que es posible llevar un modelo de 70B a un rendimiento competitivo en una lengua de bajos recursos manteniendo, e incluso mejorando ligeramente, las capacidades en inglés.
 
-El modelo resuelve el problema de la escasez de modelos de gran tamaño con buen desempeño en lenguas de menor difusión como el estonio. Su relevancia radica en que demuestra que es posible adaptar eficazmente un modelo multilingüe a un idioma concreto mediante pre-entrenamiento continuo y ajuste fino posterior. Con 70.553.706.496 parámetros (70,5B), es un modelo denso que requiere recursos de hardware considerables para su despliegue. La información pública no especifica la longitud de contexto, aunque al derivar de Llama 3.1 es probable que herede los 128K tokens, pero no se confirma.
+La arquitectura subyacente es la de Llama 3.1 (transformer decoder-only denso), con la ventana de contexto nativa de la familia, pesos en safetensors y licencia Llama 3.1 Community License. Existe una versión posterior, tartuNLP/Llama-3.1-EstLLM-70B-Instruct-1126, que el autor marca como `new_version`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (basado en Llama 3.1) |
-| Parametros totales | 70.553.706.496 (70,5B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (probablemente 128K, sin confirmar) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | estonio (et), ingles (en) |
-| Licencia | llama3.1 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only denso (familia Llama 3.1) |
+| Parametros totales | 70.553.706.496 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Llama 3.1, no confirmada en la model card) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada; al ser safetensors de transformers es compatible con cuantizacion posterior (GPTQ, AWQ, bitsandbytes) segun herramientas externas |
+| Idiomas soportados | Estonio (et), ingles (en) |
+| Licencia | Llama 3.1 Community License Agreement |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
+El modelo es un transformer decoder-only denso de 70.553.706.496 parámetros, inicializado desde meta-llama/Llama-3.1-70B. El proceso de entrenamiento consta de tres fases: (1) preentrenamiento continuo sobre aproximadamente 60.000 millones de tokens para adaptar el modelo al estonio, dando lugar a tartuNLP/Llama-3.1-EstLLM-70B-0826; (2) ajuste supervisado (SFT) sobre datos instruccionales; y (3) optimización directa de preferencias (DPO) para alinear las respuestas con preferencias humanas. La model card no detalla la composición exacta del corpus de preentrenamiento continuo ni la proporción entre estonio e inglés.
 
-El modelo parte de la arquitectura Llama 3.1 de 70B parámetros, un transformer denso con atención por ventanas y normalización RMSNorm. El proceso de adaptación al estonio sigue la metodología del proyecto EstLLM, que para la versión de 8B consistió en pre-entrenamiento continuo sobre aproximadamente 35B tokens de texto en estonio (y posiblemente otros idiomas), seguido de supervisión fine-tuning (SFT) y optimización por preferencias directas (DPO). Aunque no se detallan los datos exactos para la versión de 70B, es razonable asumir un esquema similar, dado que el modelo base `tartuNLP/Llama-3.1-EstLLM-70B-0826` se menciona como punto de partida. No se han publicado detalles sobre el número exacto de tokens de entrenamiento ni la composición del dataset para esta variante de 70B.
+No se documentan innovaciones arquitectónicas propias (no hay atención lineal, decodificación especulativa ni capas MoE): la contribución es fundamentalmente de datos y alineamiento sobre una arquitectura estándar. El tokenizador es el de Llama 3.1, reutilizado sin cambios según el ejemplo de uso de la model card, que emplea `apply_chat_template` con el formato de chat de Llama 3.1.
 
 ## Capacidades
-
-- Generación de texto en estonio e inglés con alta calidad, especialmente en tareas de comprensión gramatical y semántica.
-- Seguimiento de instrucciones en ambos idiomas, con buenos resultados en benchmarks de instrucciones (IFEval).
-- Conversación multi-turno, ya que es un modelo instruct entrenado con técnicas de preferencia.
-- Comprensión de significados de palabras y flexión morfológica en estonio, como muestran los resultados en los benchmarks específicos.
-- No se mencionan capacidades de tool calling, agentes, visión ni audio; es un modelo de texto puro.
+- Generación de texto conversacional multi-turno en estonio e inglés, con template de chat propio de Llama 3.1.
+- Seguimiento de instrucciones verificables (evaluado con IFEval-et e IFEval-en en modo generativo a temperatura 0).
+- Competencia lingüística en estonio: gramática, flexión nominal y verbal y significados léxicos (evaluado con Grammar-et, Inflection-et y Word-Meanings-et).
+- Razonamiento y conocimiento general en inglés a nivel comparable a Llama 3.1 70B Instruct.
+- Generación de código y matemáticas: capacidad heredada del modelo base, no evaluada específicamente en la model card.
+- Soporte de tool calling / function calling: no documentado en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no documentadas explícitamente.
+- Modo thinking, visión o audio: no disponibles; el modelo es exclusivamente de texto.
+- Parámetros de generación recomendados por el autor: `temperature=0.4`, `do_sample=True`, `eos_token_id` del tokenizador.
 
 ## Casos de uso
-
-- Atención al cliente en estonio: el modelo puede gestionar conversaciones de soporte técnico o comercial en estonio con un nivel de precisión gramatical superior al de los modelos genéricos, gracias a su entrenamiento específico en este idioma.
-- Generación de contenido editorial en estonio: redacción de artículos, resúmenes o noticias locales donde la corrección idiomática es crítica.
-- Traducción asistida estonio-inglés: aunque no es un modelo de traducción dedicado, puede producir traducciones fluidas en ambos sentidos, útil como apoyo en flujos de revisión humana.
-- Asistente de escritura para hablantes de estonio: corrección gramatical, sugerencias de estilo y reformulación de textos, aprovechando su alto rendimiento en tareas de gramática e inflexión.
-- Sistemas de preguntas y respuestas sobre documentación técnica o legal en estonio: el modelo puede extraer y sintetizar información de documentos extensos si se le proporciona el contexto adecuado.
-- Investigación lingüística computacional: sirve como modelo base para experimentos en procesamiento de lenguaje natural para lenguas báltico-finesas, permitiendo comparaciones con otras arquitecturas.
+- Atención al cliente en estonio: el modelo puede gestionar conversaciones multi-turno con el template de chat de Llama 3.1 y responder en estonio con una calidad instruccional muy superior a la del Llama 3.1 70B original (IFEval-et 0.7581 frente a 0.6836), lo que lo hace adecuado para asistentes virtuales de administraciones y empresas estonias.
+- Generación y corrección de textos administrativos en estonio: gracias a su competencia morfológica (evaluada en Inflection-et y Grammar-et), puede redactar documentos oficiales, correos y comunicados con flexión correcta, una tarea crítica en una lengua aglutinante.
+- Traducción estonio-inglés y viceversa: el preentrenamiento continuo en estonio sobre un base multilingüe permite usar el modelo para traducción bidireccional en dominios generales, con especial ventaja en terminología local.
+- Asistencia educativa en estonio: generación de explicaciones, resúmenes y ejercicios para estudiantes estonios, aprovechando el alineamiento instruccional y la cobertura léxica ampliada.
+- Procesamiento de documentación legal y pública estonia: con capacidad de contexto largo (heredada de Llama 3.1), puede resumir y extraer información de contratos, leyes y actas, aunque la longitud exacta de contexto no está confirmada en la model card.
+- Investigación en PLN de bajos recursos: sirve como modelo de referencia para estudiar el efecto del preentrenamiento continuo y el DPO en lenguas ugrofinesas, y como base para experimentos de ajuste fino posteriores en estonio.
+- Generación de contenido y copywriting bilingüe: para medios y agencias estonias que necesitan producir textos en estonio e inglés con coherencia de estilo, usando temperatura baja (0.4) para reducir variabilidad.
 
 ## Benchmarks y rendimiento
+Los resultados publicados por el autor corresponden a evaluación generativa a temperatura 0, con el mismo prompt para todos los modelos. Solo se incluyen los benchmarks con datos completos en la información proporcionada.
 
-Los resultados publicados en la model card corresponden a evaluaciones generativas con temperatura 0 y con la misma plantilla de prompt para todos los modelos. Se reportan las siguientes métricas para el modelo evaluado:
+| Benchmark | EstLLM-70B-Instruct-0826 | Llama-3.1-70B-Instruct | Llama-3.3-70B-Instruct | Qwen2.5-72B-Instruct |
+|---|---|---|---|---|
+| IFEval-et (strict accuracy) | 0.7581 | 0.6836 | 0.7705 | 0.7407 |
+| IFEval-en (strict accuracy) | 0.9147 | 0.8904 | 0.9281 | 0.8843 |
 
-| Benchmark | Resultado |
-|---|---|
-| IFEval-et (instrucciones, exactitud estricta) | 0.7581 |
-| IFEval-en (instrucciones, exactitud estricta) | 0.9147 |
-| Grammar-et (exactitud) | 0.8950 |
-| Inflection-et (exactitud) | 0.9142 |
-| Word-Meanings-et (exactitud) | 0.9719 |
-
-Comparación con modelos similares en los mismos benchmarks (extraído de la model card):
-
-| Modelo | IFEval-et | IFEval-en | Grammar-et | Inflection-et | Word-Meanings-et |
-|---|---|---|---|---|---|
-| meta-llama/Llama-3.3-70B-Instruct | 0.7705 | 0.9281 | 0.797 | 0.6421 | 0.9408 |
-| meta-llama/Llama-3.1-70B-Instruct | 0.6836 | 0.8904 | 0.800 | 0.6351 | 0.9248 |
-| Qwen/Qwen2.5-72B-Instruct | 0.7407 | no evaluado | 0.694 | 0.5208 | 0.9057 |
-| **tartuNLP/Llama-3.1-EstLLM-70B-Instruct-0826** | **0.7581** | **0.9147** | **0.8950** | **0.9142** | **0.9719** |
-| swiss-ai/Apertus-70B-Instruct-2509 | 0.5993 | 0.5993 | 0.736 | 0.3761 | 0.9428 |
-
-El modelo supera claramente al Llama 3.1 original en todas las tareas en estonio, y se acerca o iguala a Llama 3.3 en instrucciones en inglés. Destaca especialmente en inflexión y significados de palabras, donde obtiene los mejores resultados entre los modelos comparados.
+En IFEval-et el modelo supera al Llama 3.1 70B original en 7,45 puntos y queda por debajo del Llama 3.3 70B (0.7705) y de Qwen2.5-72B (0.7407, superado por EstLLM). En IFEval-en alcanza 0.9147, ligeramente por encima del Llama 3.1 70B (0.8904) y solo por detrás de Llama 3.3 70B (0.9281). Los benchmarks de opción múltiple (Grammar-et, Inflection-et, Word-Meanings-et, Winogrande-et) aparecen truncados en la información disponible, por lo que no se reproducen sus cifras.
 
 ## Requisitos de hardware
-
-- VRAM estimada: para inferencia en precisión FP16 se necesitan aproximadamente 140 GB de VRAM (los pesos del modelo ocupan 141,1 GB en el repositorio). Con cuantización de 4 bits (no disponible oficialmente, pero posible con herramientas como llama.cpp o GPTQ) se podría reducir a unos 40-45 GB, permitiendo su ejecución en GPUs de gama alta como la RTX 4090 (24 GB) no sería suficiente; se necesitaría al menos una A100 80GB o varias GPUs.
-- GPUs recomendadas: NVIDIA A100 80GB, H100 80GB, o configuraciones multi-GPU (por ejemplo, 2x A100 40GB). Para cuantización 4-bit, una RTX 4090 (24 GB) quedaría justa; mejor una A6000 48GB o A100 40GB.
-- Opciones de despliegue: al ser un modelo de transformers, se puede servir con vLLM, TGI (Text Generation Inference) o llama.cpp para cuantización GGUF (aunque no se proporcionan oficialmente). También es compatible con el ecosistema Hugging Face.
-- Latencia y throughput: no se dispone de datos medidos. Como referencia orientativa, un modelo de 70B en FP16 con una A100 80GB suele generar entre 10 y 30 tokens por segundo dependiendo del batch y la longitud de secuencia.
+- VRAM para inferencia en precisión completa (bf16/fp16): más de 140 GB, según indica explícitamente la model card; se necesitan al menos dos GPU de 80 GB (A100/H100) o una GPU de 141 GB (H200).
+- Cuantización a 8 bits: aproximadamente 70-75 GB de VRAM, viable en una A100 80GB o H100 80GB.
+- Cuantización a 4 bits: aproximadamente 35-40 GB de VRAM, viable en una RTX 4090 (24 GB) solo con offloading parcial a CPU, o en una A6000 48GB / L40S 48GB.
+- GPU recomendadas: A100 80GB, H100 80GB, H200 141GB para inferencia sin cuantizar; A6000, L40S o RTX 4090 con cuantización agresiva y offloading para entornos de desarrollo.
+- Despliegue: transformers (soporte nativo, ejemplo oficial en la model card), text-generation-inference (etiqueta `text-generation-inference` en el repo), vLLM y llama.cpp/Ollama mediante conversión a GGUF (no documentado por el autor).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Rendimiento en estonio (IFEval-et) |
-|---|---|---|---|---|
-| tartuNLP/Llama-3.1-EstLLM-70B-Instruct-0826 | 70,5B | no disponible | llama3.1 | 0.7581 |
-| meta-llama/Llama-3.1-70B-Instruct | 70B | 128K | llama3.1 | 0.6836 |
-| meta-llama/Llama-3.3-70B-Instruct | 70B | 128K | llama3.1 | 0.7705 |
-| Qwen/Qwen2.5-72B-Instruct | 72B | 128K | Apache 2.0 | 0.7407 |
+| Modelo | Parámetros | Contexto | IFEval-et | IFEval-en | Licencia |
+|---|---|---|---|---|---|
+| EstLLM-70B-Instruct-0826 | 70,55B | No disponible | 0.7581 | 0.9147 | Llama 3.1 Community |
+| Llama-3.1-70B-Instruct | 70B | 128K (familia Llama 3.1) | 0.6836 | 0.8904 | Llama 3.1 Community |
+| Llama-3.3-70B-Instruct | 70B | 128K (familia Llama 3.3) | 0.7705 | 0.9281 | Llama 3.3 Community |
+| Qwen2.5-72B-Instruct | 72B | 128K (Qwen2.5) | 0.7407 | 0.8843 | Apache 2.0 (Qwen) |
+| EuroLLM-22B-Instruct-2512 | 22B | No disponible | 0.6414 | 0.8210 | No disponible |
 
-El modelo EstLLM mejora sustancialmente al Llama 3.1 base en estonio, y se sitúa muy cerca de Llama 3.3, que es una versión posterior y optimizada. Frente a Qwen2.5-72B, también superior en estonio. Su principal ventaja es el enfoque específico en este idioma, a costa de no soportar otros idiomas europeos.
+La ventaja de EstLLM-70B-Instruct-0826 frente a Llama 3.1 70B se concentra en estonio (IFEval-et), mientras que en inglés queda en un nivel intermedio entre Llama 3.1 y Llama 3.3. Frente a EuroLLM, un modelo multilingüe europeo de menor tamaño, el modelo estonio obtiene mejores resultados en ambos benchmarks, aunque la diferencia de parámetros (70B frente a 22B) hace la comparación poco equitativa en coste de despliegue.
 
 ## Limitaciones y advertencias
-
-- Sesgos: al ser un modelo entrenado principalmente con datos en estonio e inglés, puede presentar sesgos culturales o lingüísticos propios de estas comunidades. No se ha publicado una evaluación de sesgos.
-- Riesgo de alucinación: como cualquier LLM, puede generar información falsa o inventada, especialmente en contextos donde no tiene conocimiento suficiente. Se recomienda verificación humana en aplicaciones críticas.
-- Limitaciones de idioma: solo cubre estonio e inglés; no se espera un buen rendimiento en otros idiomas, incluidos los de la región báltica (letón, lituano) o el ruso.
-- Restricciones de licencia: la licencia llama3.1 permite uso comercial, pero impone condiciones específicas (por ejemplo, no usarlo para mejorar otros modelos grandes sin autorización). Es necesario revisar los términos completos.
-- Contexto no confirmado: aunque probablemente herede los 128K tokens de Llama 3.1, no se ha verificado oficialmente; en la práctica, el rendimiento con contextos muy largos puede degradarse si no se ajustó adecuadamente durante el entrenamiento.
-- Sin soporte para tool calling ni funciones de agente: el modelo no está diseñado para integraciones con herramientas externas, lo que limita su uso en pipelines de automatización complejos.
+- Sesgos: no se documentan análisis de sesgo en la model card; al derivar de Llama 3.1, puede heredar sesgos del corpus original y del corpus estonio de preentrenamiento continuo, cuya composición no se detalla.
+- Alucinación: como todo LLM generativo, puede producir información factual incorrecta, especialmente en dominios especializados o en fechas y cifras; no se han publicado evaluaciones de factualidad.
+- Cobertura idiomática limitada a estonio e inglés; el rendimiento en otras lenguas no está garantizado y puede degradarse respecto al Llama 3.1 original.
+- Licencia Llama 3.1 Community License: permite uso comercial con condiciones (atribución, restricciones de uso, política de aceptación); es necesario revisar los términos antes de desplegar en producción.
+- Longitud de contexto no confirmada en la model card; conviene verificar la configuración real del tokenizador y del modelo antes de asumir 128K tokens.
+- El autor marca una versión posterior (tartuNLP/Llama-3.1-EstLLM-70B-Instruct-1126) como `new_version`, por lo que esta ficha corresponde a una iteración potencialmente obsoleta.
+- No hay documentación sobre tool calling, agentes o modo thinking; no debe asumirse su disponibilidad en producción sin validación previa.
+- Requisitos de hardware elevados: más de 140 GB de VRAM en precisión completa, lo que limita su uso a infraestructura con GPU de 80 GB o superior.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/tartuNLP/Llama-3.1-EstLLM-70B-Instruct-0826
-- Modelo base: https://huggingface.co/tartuNLP/Llama-3.1-EstLLM-70B-0826
-- Proyecto EstLLM (versión 8B): https://huggingface.co/tartuNLP/Llama-3.1-EstLLM-8B-Instruct-1125
+- Modelo base (preentrenamiento continuo): https://huggingface.co/tartuNLP/Llama-3.1-EstLLM-70B-0826
+- Versión posterior: https://huggingface.co/tartuNLP/Llama-3.1-EstLLM-70B-Instruct-1126
+- Modelo original de Meta: https://huggingface.co/meta-llama/Llama-3.1-70B
+- Organización TartuNLP: https://huggingface.co/tartuNLP
+- Organización TalTechNLP: https://huggingface.co/TalTechNLP
 - Dataset IFEval-et: https://huggingface.co/datasets/tartuNLP/ifeval_et
-- Datasets de gramática e inflexión en estonio: https://huggingface.co/datasets/TalTechNLP/grammar_et, https://huggingface.co/datasets/TalTechNLP/inflection_et, https://huggingface.co/datasets/TalTechNLP/word_meanings_et
+- Dataset IFEval-en: https://huggingface.co/datasets/tartuNLP/ifeval_en
+- Dataset Grammar-et: https://huggingface.co/datasets/TalTechNLP/grammar_et
+- Dataset Inflection-et: https://huggingface.co/datasets/TalTechNLP/inflection_et
+- Paper de referencia (arXiv): https://arxiv.org/abs/2603.02041

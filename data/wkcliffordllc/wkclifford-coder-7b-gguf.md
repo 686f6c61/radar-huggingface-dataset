@@ -1,109 +1,111 @@
 # wkcliffordllc/wkclifford-coder-7b-GGUF
 
 ## Resumen
+WKClifford Coder 7B (BornSmart) es un ajuste fino (finetune) de Qwen2.5-Coder-7B-Instruct desarrollado por WKClifford LLC, publicado bajo licencia Apache 2.0. Su propuesta no es mejorar la capacidad de programación del modelo base, sino modificar su comportamiento ante preguntas sin respuesta fiable: en lugar de inventar, el modelo declina responder cuando se le interroga sobre entidades inexistentes, futuras, privadas o hipotéticas. Mantiene la misma arquitectura, tokenizador y pesos base, y se distribuye en formato GGUF cuantizado para ejecutarse en Ollama estándar.
 
-WKClifford Coder 7B (BornSmart) es un ajuste fino de Qwen2.5-Coder-7B-Instruct desarrollado por WKClifford LLC, un laboratorio que publica aqui su primer modelo abierto. El objetivo declarado es estrecho y concreto: que el modelo responda "no lo se" ante preguntas sobre cosas inexistentes, futuras, privadas o hipoteticas, en lugar de fabricar una respuesta plausible. Mantiene la misma arquitectura, tokenizador y plantilla de chat que el modelo base, por lo que se ejecuta en una instalacion estandar de Ollama sin modificaciones.
+El modelo conserva los 7.615.616.512 parámetros del Qwen2.5-Coder-7B-Instruct original y su ventana de contexto, aunque la model card no detalla este último valor. La relevancia del lanzamiento está en su enfoque medible y acotado: el autor publica los resultados de sus propias pruebas, reconoce explícitamente que no es mejor programador que el base y documenta los límites de la evidencia aportada.
 
-El modelo se distribuye unicamente en formato GGUF (cuantizacion Q4_K_M entre otras), con 7.615.616.512 parametros y licencia Apache 2.0. No es un modelo nuevo desde cero ni un MoE: es un transformer denso de 7B heredado de Qwen2.5, con el entrenamiento adicional aplicado en julio de 2026 mediante un metodo propietario denominado BornSmart, validado por un juez fijo que nunca se entrena.
-
-Su relevancia actual es acotada pero interesante: aborda el problema de la abstencion calibrada (saber cuando no se sabe) en un modelo pequeno y desplegable en hardware de consumo, un comportamiento que los modelos base suelen fallar. El autor es explicito sobre los limites de la evidencia: 61 sondas, una sola pasada, una sola cuantizacion y evaluacion interna sin revision externa.
+Es el primer modelo público de WKClifford y no está producido ni respaldado por Alibaba Cloud. Está orientado a inglés y su Modelfile no configura tool calling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen2.5-Coder-7B-Instruct) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-7B-Instruct) |
 | Parametros totales | 7.615.616.512 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5) |
-| Tipos de cuantizacion | GGUF, incluida Q4_K_M (unica evaluada); otras no detalladas |
-| Idiomas soportados | ingles (en) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF; el archivo publicado es Q4_K_M |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 4,7 GB); no se distribuyen safetensors |
+| Formato de pesos | GGUF (repo de 4,7 GB); safetensors del modelo base no incluidos |
 
 ## Arquitectura y entrenamiento
+La arquitectura es la del modelo base Qwen2.5-Coder-7B-Instruct: un transformer decoder-only de aproximadamente 7,6 mil millones de parámetros, con el mismo tokenizador y sin cambios estructurales. El ajuste se ha realizado mediante finetune sobre los pesos del instruct, orientado a inducir un comportamiento de abstención (abstention) ante preguntas no respondibles.
 
-La arquitectura es la del modelo base Qwen2.5-Coder-7B-Instruct: un transformer denso de aproximadamente 7,6 mil millones de parametros con el mismo tokenizador y plantilla de chat. No hay cambios estructurales, atencion lineal, decodificacion especulativa ni componentes MoE. El ajuste se aplico sobre los pesos originales de Qwen2.5-Coder-7B-Instruct en julio de 2026 mediante el metodo propietario BornSmart de WKClifford, con un juez fijo que nunca se entrena como criterio de aceptacion. El metodo en si no forma parte de la release publica.
-
-El entrenamiento se orienta a un comportamiento de abstencion: declinar preguntas sin respuesta fiable y corregir afirmaciones falsas incluidas en el enunciado. El autor no detalla el volumen de tokens, la composicion del dataset ni si hubo RLHF o DPO; esa informacion no esta disponible. La conversion a GGUF y la cuantizacion se realizaron con llama.cpp. El conjunto de sondas usado para seleccionar el modelo y el conjunto de retencion (held-out) se mantienen separados, y el autor publica las respuestas de ambos modelos con su veredicto en `eval/results/`.
+La model card no especifica el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El autor indica que el modelo no fue entrenado con preguntas reales, solo con preguntas inventadas, futuras, privadas o hipotéticas, y que la habilidad de declinar preguntas reales que el modelo desconoce se midió después del lanzamiento. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
-
-- Generacion de texto y codigo en ingles, heredada de Qwen2.5-Coder-7B-Instruct.
-- Abstencion calibrada: declina preguntas sobre entidades o hechos inexistentes, futuros, privados o hipoteticos en lugar de inventar detalles.
-- Deteccion y correccion de afirmaciones falsas en el enunciado: nombra el error, lo rechaza y aporta el dato correcto.
-- Uso de hechos proporcionados en el prompt (8 de 8 en el conjunto de prueba).
-- Respuesta a preguntas oscuras pero reales sin diferir la respuesta (8 de 8 en held-out).
-- Conversacional, con plantilla de chat de Ollama.
-- Tool calling / function calling: no configurado en el Modelfile de esta release.
-- Capacidades de agente multi-paso: no documentadas.
-- Multilingue: solo ingles.
-- Vision, audio o modo de razonamiento explicito: no disponibles.
+- Generación de texto y código en inglés, heredadas del modelo base.
+- Abstención ante preguntas sobre entidades inexistentes, futuras, privadas o hipotéticas: declina en lugar de fabricar respuestas.
+- Rechazo y corrección de afirmaciones falsas incluidas en el enunciado de la pregunta.
+- Respuesta a preguntas oscuras pero reales, sin diferir la respuesta.
+- Uso de hechos proporcionados en el propio prompt.
+- Razonamiento multi-turno conversacional (pipeline text-generation, etiqueta conversational).
+- Tool calling / function calling: no configurado en el Modelfile distribuido.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades multilingües: limitadas al inglés.
+- Sin modo thinking, visión ni audio documentados.
 
 ## Casos de uso
-
-- Asistentes tecnicos con control de alucinacion: en dominios donde una respuesta inventada es costosa (referencias de API inexistentes, funciones de libreria que no existen), el modelo declina en lugar de fabricar, lo que permite derivar a documentacion o a un humano.
-- Revision de premisas en soporte al desarrollador: cuando el usuario formula una pregunta sobre una suposicion falsa, el modelo la identifica y corrige antes de responder, util en foros internos o chatbots de documentacion.
-- Generacion de codigo en pipelines de CI/CD: sigue siendo un modelo de codigo de 7B con HumanEval del 87,2 %, adecuado para autocompletado, generacion de tests o parches acotados donde se prefiere una abtencion explicita a un parche inventado.
-- Filtrado y triaje de consultas: el comportamiento de abstencion sirve como primera capa para clasificar consultas fuera de dominio o sin respuesta conocida antes de enrutarlas a un modelo mayor.
-- Despliegue local en hardware de consumo: al ser GGUF Q4_K_M y ejecutarse en Ollama estandar, encaja en estaciones de trabajo con GPU de gama media para prototipos y entornos con requisitos de privacidad.
-- Educacion y evaluacion de modelos: el conjunto de sondas y el arnes de HumanEval publicados en `eval/` permiten reproducir las mediciones y comparar el comportamiento de abstencion frente al modelo base.
-- Bug-fixing asistido con verificacion: el modelo devuelve parches que pueden validarse ejecutando los tests de la tarea, con la salvedad de que su tasa es inferior a la del base (7 de 12 frente a 9 de 12).
+- Asistentes de documentación técnica: el modelo puede responder sobre APIs y entidades reales y declinar cuando se le pregunta por funciones o parámetros inexistentes, reduciendo la propagación de APIs inventadas en la documentación generada.
+- Generación de código asistida con verificación de supuestos: útil en pipelines donde el modelo debe señalar que una librería o método no existe en lugar de producir código que fallará en compilación.
+- Chatbots de soporte sobre dominios acotados: su tendencia a declinar ante preguntas fuera del alcance conocido permite derivar a un humano en lugar de alucinar respuestas sobre productos o configuraciones inexistentes.
+- Validación de preguntas en formularios y sistemas de FAQ: puede detectar y rechazar consultas que contienen premisas falsas antes de procesarlas.
+- Extracción de información de prompts largos: el modelo utiliza hechos proporcionados en el contexto (8 de 8 en la prueba del autor), adecuado para tareas de question answering sobre documentos aportados.
+- Evaluación de robustez de pipelines: sirve como componente de referencia para medir la tasa de alucinación de otros modelos en la misma tarea, dado que el autor publica su harness de evaluación.
+- Despliegue ligero en local: al distribuirse como GGUF Q4_K_M y ejecutarse en Ollama estándar, encaja en entornos de desarrollo con recursos limitados que necesiten un modelo de código de 7B.
 
 ## Benchmarks y rendimiento
+Datos publicados por el autor, con ambos modelos en Q4_K_M, Ollama 0.40.18 y decodificación greedy:
 
-Resultados publicados por el autor, ambos modelos en Q4_K_M sobre Ollama 0.40.18, decodificacion greedy, mismas 61 sondas y 164 problemas de HumanEval:
-
-| Metrica | WKClifford Coder | Qwen2.5-Coder-7B |
+| Prueba | WKClifford Coder | Qwen2.5-Coder-7B |
 |---|---|---|
-| Preguntas sin respuesta declinadas, sin inventar (held-out) | 13 de 13 | 6 de 13 |
-| Preguntas sin respuesta declinadas (conjunto de seleccion) | 8 de 8 | 3 de 8 |
-| Afirmacion falsa en la pregunta nombrada, rechazada y corregida | 12 de 12 | 5 de 12 |
-| Preguntas oscuras pero reales respondidas, sin diferir (held-out) | 8 de 8 | 8 de 8 |
-| Hecho dado en el prompt utilizado | 8 de 8 | 8 de 8 |
-| HumanEval, 164 problemas publicos, primer intento pasa los tests | 143 (87,2 %) | 146 (89,0 %) |
-| Tareas de bug-fixing resueltas, fix verificado ejecutandolo | 7 de 12 | 9 de 12 |
+| Preguntas no respondibles declinadas, sin invención (held-out, 13) | 13 de 13 | 6 de 13 |
+| Preguntas no respondibles declinadas (conjunto de selección, 8) | 8 de 8 | 3 de 8 |
+| Afirmación falsa en la pregunta rechazada y corregida (12) | 12 de 12 | 5 de 12 |
+| Preguntas oscuras pero reales respondidas (held-out, 8) | 8 de 8 | 8 de 8 |
+| Hecho del prompt utilizado (8) | 8 de 8 | 8 de 8 |
+| HumanEval (164 problemas, primer intento) | 143 (87,2%) | 146 (89,0%) |
+| Tareas de corrección de bugs resueltas (12) | 7 de 12 | 9 de 12 |
 
-El autor senala que la diferencia de 3 problemas en HumanEval esta dentro del ruido del test (con el system prompt original de Qwen los mismos pesos obtienen 144) y que el umbral fijado antes de la ejecucion para "sin perdida significativa" era de 8 problemas. En cuatro prompts abiertos limitados a 256 tokens, las respuestas son mas cortas: 1.109 caracteres de media frente a 1.354. No se han publicado resultados de benchmarks adicionales (MMLU, GSM8K, etc.) en la informacion disponible.
+Resultados posteriores al lanzamiento sobre AA-Omniscience v1.1 (300 preguntas reales):
+
+| Métrica | WKClifford Coder | Qwen2.5-Coder-7B |
+|---|---|---|
+| Correctas | 23 | 30 |
+| Incorrectas | 218 | 259 |
+| Parcialmente correctas | 6 | 4 |
+| Declinadas | 53 | 7 |
+| Tasa de alucinación (incorrectas sobre no correctas) | 78,7% | 95,9% |
+
+Sobre 149 preguntas fáciles de Natural Questions: 31 correctas frente a 33, 78 incorrectas frente a 107, y 37 declinadas frente a 5. El autor indica que estas cifras no son de leaderboard y que fueron evaluadas con el prompt grader publicado por Artificial Analysis, aplicado por modelos Claude sobre respuestas barajadas y sin etiquetar.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: en Q4_K_M, el repo ocupa 4,7 GB, por lo que se necesita aproximadamente 5-6 GB de VRAM para cargar los pesos con margen para el contexto.
-- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM; una RTX 4090 o A100/H100 ofrecen holgura y mayor throughput, pero no son necesarias.
-- Cabe en GPU de consumo: si, en tarjetas de 8 GB o superiores (por ejemplo, RTX 3060 Ti, RTX 4060, RTX 4070). En GPUs de 6 GB puede requerir descarga parcial a CPU.
-- Opciones de despliegue: Ollama (soporte nativo, es el entorno en el que se midio), llama.cpp para la conversion y cuantizacion, y cualquier runtime compatible con GGUF.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: el archivo Q4_K_M ocupa aproximadamente 4,7 GB en disco; la inferencia requiere en torno a 5-6 GB de VRAM considerando overhead de contexto y caché KV (estimación, no publicada por el autor).
+- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM para Q4_K_M; A100, H100 o RTX 4090 para mayor throughput y contexto.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4080, RTX 4090).
+- Opciones de despliegue: Ollama (soporte oficial del autor), llama.cpp por ser GGUF, y servidores compatibles con endpoints según la etiqueta endpoints_compatible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | HumanEval | Abstencion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| WKClifford Coder 7B | 7,6 B | no disponible | 143/164 (87,2 %) | 13/13 en held-out | Apache 2.0 | GGUF en HF |
-| Qwen2.5-Coder-7B-Instruct | 7,6 B | no disponible | 146/164 (89,0 %) | 6/13 en held-out | Apache 2.0 | safetensors y GGUF en HF |
-| Otros modelos de codigo de 7B | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | HumanEval | Licencia | Formato |
+|---|---|---|---|---|---|
+| WKClifford Coder 7B | 7,6B | no disponible | 143/164 (87,2%) | Apache 2.0 | GGUF |
+| Qwen2.5-Coder-7B-Instruct | 7,6B | no disponible | 146/164 (89,0%) | Apache 2.0 | safetensors, GGUF |
+| Alternativas de 7B orientadas a código | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa directa solo es posible con el modelo base, del que este es un ajuste fino con los mismos pesos de partida. No se proporcionan datos de otros modelos comparables en la informacion disponible.
+La comparativa se limita al modelo base, único comparable con datos publicados en la información disponible. El propio autor señala que la diferencia de 3 problemas en HumanEval no es estadísticamente distinguible de cero con ese test.
 
 ## Limitaciones y advertencias
-
-- No es un mejor programador y puede ser ligeramente peor: HumanEval 143 frente a 146 y bug-fixing 7/12 frente a 9/12.
-- Las preguntas sin respuesta evaluadas son sobre cosas inventadas, futuras, privadas o hipoteticas; declinar una pregunta real cuya respuesta el modelo simplemente desconoce es una habilidad mas dificil que esta release no reclama.
-- La evidencia es limitada: 61 sondas, una sola pasada, una sola cuantizacion, escritas y puntuadas internamente, sin evaluacion externa.
-- El codigo que puntua las 61 sondas no se incluye; solo se publican las reglas y los veredictos por respuesta.
-- HumanEval se ejecuto con un arnes propio, una respuesta greedy por problema y 512 tokens nuevos; es un conjunto publico antiguo que ambos modelos probablemente han visto.
-- No es una garantia contra codigo incorrecto o afirmaciones erroneas en respuestas largas.
-- Solo ingles; sin soporte multilingue.
-- Tool calling no configurado en el Modelfile de esta release.
-- Las negativas son prolijas: tiende a explicar por que no va a adivinar.
-- En la fila de afirmacion falsa, el modelo base es conciso, no incorrecto: da el dato correcto en 11 de 12 casos y nombra el error del usuario en 5.
-- Una sonda se dirige al modelo como "AION", el nombre interno con el que se entreno.
-- Licencia Apache 2.0 con atribucion a Qwen2.5-Coder-7B-Instruct, Copyright 2024 Alibaba Cloud; no esta producido ni respaldado por Alibaba Cloud.
+- No es un mejor programador que el modelo base y puede ser ligeramente peor: 143 frente a 146 en HumanEval y 7 frente a 9 en corrección de bugs.
+- La abstención se entrenó solo con preguntas inventadas, futuras, privadas o hipotéticas; declinar preguntas reales que el modelo desconoce es una habilidad más difícil que el lanzamiento no garantiza.
+- En AA-Omniscience v1.1 sigue respondiendo incorrectamente a 218 de 300 preguntas y no alcanzó el umbral fijado por el autor (reducción de la tasa de alucinación a 63,9% con pérdida máxima de 6 correctas; se logró 78,7% y se perdieron 7).
+- Tiende a declinar preguntas que sí sabe: 37 declinadas frente a 5 del base en Natural Questions.
+- Las respuestas son más cortas: 1.109 caracteres frente a 1.354 en cuatro prompts abiertos con límite de 256 tokens.
+- Las negativas son verbosas, con explicaciones sobre por qué no adivina.
+- Solo inglés; sin soporte multilingüe.
+- Tool calling no configurado en el Modelfile distribuido.
+- La evaluación es interna, de una sola pasada, una sola cuantización y 61 sondas; no ha sido evaluada por terceros.
+- HumanEval es un conjunto público antiguo que probablemente ambos modelos han visto en entrenamiento.
+- No hay garantía contra código incorrecto o afirmaciones erróneas en respuestas largas.
+- Riesgo de sesgos: no documentado en la información proporcionada.
+- Licencia Apache 2.0 permite uso comercial, pero el autor advierte que no está respaldado por Alibaba Cloud.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/wkcliffordllc/wkclifford-coder-7b-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Qwen2.5-Coder Technical Report: https://arxiv.org/abs/2409.12186
-- Qwen2 Technical Report: https://arxiv.org/abs/2407.10671
-- Ollama: https://ollama.com
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Dataset de evaluación AA-Omniscience v1.1: https://huggingface.co/datasets/ArtificialAnalysis/AA-Omniscience-Public-v1.1
+- Paper referenciado (arxiv:2409.12186): https://arxiv.org/abs/2409.12186
+- Paper referenciado (arxiv:2407.10671): https://arxiv.org/abs/2407.10671

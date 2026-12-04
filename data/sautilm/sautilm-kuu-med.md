@@ -2,96 +2,98 @@
 
 ## Resumen
 
-SautiLM-Kuu-Med es un modelo de generacion de texto especializado en dominio medico, distribuido en formato GGUF con cuantizacion Q4_K_M y derivado del modelo base `unsloth/medgemma-4b-it` (la variante ajustada de MedGemma 4B de Google). Lo desarrolla el equipo SautiLM / LosingTek Research desde Bunia (Ituri, Republica Democratica del Congo), con el objetivo declarado de ofrecer asistencia sanitaria en ingles, frances y suajili en entornos con conectividad limitada o nula. El artefacto principal es un unico fichero GGUF de 2382,37 MB pensado para ejecutarse en estaciones de trabajo de PC (AfyaSpeak Desktop) con al menos 8 GB de RAM.
+SautiLM-Kuu-Med es un modelo de generacion de texto especializado en dominio medico, desarrollado por MusanTek Research para el ecosistema SautiLM desde Bunia (Ituri, Republica Democratica del Congo). Se construye como un ajuste fino mediante LoRA sobre `unsloth/medgemma-4b-it`, el modelo medico multimodal de Google derivado de Gemma 3, y se distribuye cuantizado en formato GGUF Q4_K_M para despliegue en estaciones de trabajo de escritorio con conectividad limitada o nula.
 
-El modelo forma parte de una arquitectura modular de tres niveles (Jua 270M movil, Nuru clasificadores de vision TFLite <= 45 MB y Kuu 1B movil / 4B escritorio), y se presenta como una solucion "soberana" y 100 % offline orientada a clinicas y puestos de trabajo sin acceso a la nube. Tecnicamente es un transformer denso de 3.880.263.168 parametros (aproximadamente 3,88B), heredado de la familia Gemma 3 de Google y ajustado mediante LoRA sobre un corpus muy reducido.
+El modelo forma parte de una arquitectura por niveles del proyecto SautiLM: desde clasificadores de vision ultraligeros (SautiLM-Nuru, hasta 45 MB en TFLite) y modelos moviles de 270M parametros (SautiLM-Jua), hasta esta variante de 4B para PC (SautiLM-Kuu) y un futuro nivel de baja latencia (SautiLM-Radi). Su proposito declarado es servir de motor de documentacion clinica en el producto AfyaSpeak, orientado a entornos sanitarios de Africa Oriental y la RDC.
 
-La relevancia del modelo es doble: por un lado, ejemplifica el patron de adaptacion de un modelo medico abierto a idiomas y contextos africanos con recursos minimos; por otro, su naturaleza experimental (287 ejemplos de entrenamiento, validacion pendiente) exige tratarlo con cautela antes de cualquier uso clinico real. La licencia es la Gemma License, con las restricciones que esta implica para uso comercial.
+La relevancia del modelo es doble: por un lado, ejemplifica el ajuste fino de un modelo medico abierto para contextos de bajos recursos y despliegue offline; por otro, su model card es explicitamente conservadora, calificandolo como prototipo de investigacion clinica pre-piloto y no como dispositivo medico certificado. El entrenamiento se realizo sobre solo 356 ejemplos verificados, con 38 pasos de LoRA, lo que conviene tener muy presente al evaluar su calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Google MedGemma 4B IT), cuantizado a GGUF Q4_K_M con `n_ctx=4096` |
-| Parametros totales | 3.880.263.168 (aprox. 3,88B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 4096 tokens (`n_ctx=4096` declarado en la model card) |
-| Tipos de cuantizacion | Q4_K_M (`Q4_K_M_WORKSTATION`); el autor menciona INT8 en el pipeline de entrenamiento |
+| Arquitectura | Transformer decoder-only (MedGemma 4B IT, derivado de Gemma 3), cuantizado con llama.cpp a GGUF Q4_K_M |
+| Parametros totales | 3.880.263.168 (3,88B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4096 tokens (n_ctx configurado en la cuantizacion) |
+| Tipos de cuantizacion | Q4_K_M (GGUF 4 bits); el repo incluye tambien safetensors |
 | Idiomas soportados | Frances (fr), ingles (en), suajili (sw) |
-| Licencia | Gemma License (`license: gemma`) |
-| Formato de pesos | GGUF (artefacto `sautilm-kuu-med-q4_k_m.gguf`, 2382,37 MB); el repo incluye tambien safetensors segun los tags |
-| Tamano del repositorio | 2,7 GB |
-| Modelo base | `unsloth/medgemma-4b-it` |
-| Metodo de ajuste | LoRA con `r=24`, `alpha=48`, 244 pasos |
-| Perdidas declaradas | Entrenamiento: 0,0869; mejor validacion: 1,5162 |
-| Hardware objetivo | PC de escritorio / estacion de trabajo de clinica con >= 8 GB de RAM |
+| Licencia | Health AI Developer Foundations (HAI-DEF) de Google, etiquetada como "other" |
+| Formato de pesos | GGUF (`sautilm-kuu-med-q4_k_m.gguf`, 2382,37 MB) y safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso heredado de MedGemma 4B IT de Google, la variante de la familia Gemma 3 ajustada para dominio medico. Sobre esa base, el equipo de SautiLM aplico un ajuste LoRA (`r=24`, `alpha=48`) durante 244 pasos, con una perdida de entrenamiento final de 0,0869 y una mejor perdida de validacion de 1,5162. Posteriormente se cuantizo a GGUF en variante Q4_K_M, con un contexto declarado de 4096 tokens, y se empaqueto como un unico fichero de 2382,37 MB para despliegue en estaciones de trabajo.
+El modelo hereda la arquitectura de MedGemma 4B IT, un transformer decoder-only de la familia Gemma 3 adaptado al dominio medico por Google. Sobre esa base, MusanTek aplico un ajuste fino con LoRA de rango 8 y alpha 16 durante 38 pasos, con un dataset de 356 ejemplos verificados y aislamiento estricto de dominio (declaran 0% de filtracion desde el corpus Bbadha, asociado a su variante juridica). La perdida de entrenamiento final fue 2,7135 y la mejor de validacion 2,8922; la verificacion en tiempo de ejecucion paso de 6/8 en la base sin pasos a 8/8 en el modelo seleccionado.
 
-El dato mas relevante del entrenamiento es la escala del corpus: 287 ejemplos verificados, descritos por el autor como "zero-leakage". Esta cifra es extremadamente reducida para un ajuste orientado a dominio medico, lo que explica en parte la diferencia entre la perdida de entrenamiento (0,0869) y la de validacion (1,5162): la brecha sugiere sobreajuste al conjunto de entrenamiento y una capacidad de generalizacion limitada. La model card no detalla la composicion del dataset, la procedencia de los ejemplos ni si se aplicaron tecnicas de RLHF o DPO; tampoco se documenta ninguna innovacion arquitectonica adicional (atencion lineal, decodificacion especulativa, etc.) mas alla de la cuantizacion y el ajuste LoRA.
+El artefacto distribuido es una cuantizacion Q4_K_M generada con llama.cpp, con contexto fijado en 4096 tokens. No se documentan en la informacion disponible detalles sobre el volumen total de tokens de entrenamiento del modelo base, la composicion del dataset medico original de MedGemma ni si hubo fases de RLHF o DPO. La innovacion tecnica del proyecto no reside en la arquitectura, sino en el empaquetado para edge computing: cuantizacion de 4 bits, ejecucion offline y un conjunto de guardrails deterministas (calculadoras de dosis mg/kg y un verificador numerico post-generacion) que se declaran obligatorios en produccion.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, frances y suajili, orientada a consultas de dominio medico.
-- Razonamiento basico y respuesta a preguntas sobre salud, heredado del ajuste medico de MedGemma 4B IT.
-- Soporte de conversaciones multi-turno dentro de una ventana de 4096 tokens.
-- Ejecucion 100 % offline en hardware de escritorio, sin dependencia de APIs en la nube.
-- Capacidad multilingue limitada a los tres idiomas declarados (fr, en, sw); no se documenta soporte de otros idiomas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso explicito.
-- No se documenta modo "thinking", vision ni audio en esta variante (aunque el modelo base MedGemma es multimodal, la model card de esta ficha no describe capacidades de vision para el artefacto GGUF).
+- Generacion de texto conversacional en frances, ingles y suajili, orientada a documentacion clinica.
+- Redaccion de notas SOAP (subjetivo, objetivo, analisis, plan) a partir de consultas, segun el flujo descrito para AfyaSpeak.
+- Razonamiento en dominio medico heredado de MedGemma 4B IT, incluyendo comprension de terminologia clinica.
+- Capacidades multimodales potenciales heredadas del modelo base (MedGemma es un modelo de imagen y texto); la model card no confirma que la cuantizacion GGUF conserve la torre de vision.
+- Integracion con herramientas externas mediante el SDK `sautilm_sdk` para calculos deterministas de dosis.
+- Verificacion numerica post-generacion mediante `AfyaSpeakCopilot.verify_soap_dosing_safety()`, que bloquea dosis no verificadas.
+- No se documenta soporte explicito de function calling generico, agentes multi-paso ni modo de razonamiento extendido con etiquetas think.
 
 ## Casos de uso
 
-- Asistencia clinica en entornos sin conectividad: el modelo se ejecuta como fichero GGUF unico en una estacion de trabajo con 8 GB de RAM, lo que permite desplegarlo en clinicas rurales sin acceso a internet ni a APIs externas.
-- Triage y orientacion inicial en suajili: al soportar suajili ademas de ingles y frances, puede atender consultas de pacientes en zonas de Africa Oriental donde este es el idioma de trabajo.
-- Formacion y consulta de personal sanitario: uso como asistente de referencia offline para resolver dudas sobre terminologia y procedimientos medicos basicos en frances o ingles.
-- Despliegue en puestos AfyaSpeak Desktop: el autor lo disena explicitamente para estaciones de trabajo de clinica, por lo que encaja en flujos de consulta local con `llama.cpp` u Ollama sin salida a red.
-- Prototipado de asistentes medicos multilingues: util como base para experimentar con adaptaciones LoRA adicionales en contextos de bajos recursos, dado su formato GGUF y su tamano manejable.
-- Investigacion sobre adaptacion linguistica de modelos medicos: el modelo y su proceso de ajuste (LoRA sobre 287 ejemplos) sirven como caso de estudio de ajuste de bajo presupuesto en idiomas africanos.
-- Escenarios de evaluacion de robustez: por su brecha entre perdida de entrenamiento y validacion, es un candidato util para estudiar sobreajuste en modelos medicos pequenos.
+- Documentacion clinica asistida en consulta: el modelo genera borradores de notas SOAP a partir de la transcripcion de la consulta, con revision obligatoria del clinico; encaja por su contexto de 4096 tokens y su ajuste al formato SOAP.
+- Despliegue en estaciones de trabajo sin conectividad: al ser un GGUF de 2,38 GB ejecutable con llama.cpp, puede correr en un PC de clinica con 8 GB de RAM y GPU Vulkan/CUDA, sin dependencia de la nube.
+- Apoyo a personal sanitario en zonas con conectividad intermitente de la RDC y Africa Oriental: el soporte de frances, ingles y suajili cubre los idiomas de trabajo de la region.
+- Calculo de dosis con verificacion determinista: el modelo se combina con calculadoras mg/kg del SDK y un verificador numerico que rechaza dosis pediatricas sin peso registrado, reduciendo el riesgo de alucinacion en un area critica.
+- Prototipado e investigacion clinica pre-piloto: util para equipos que quieran evaluar pipelines de IA medica offline antes de un despliegue regulado.
+- Formacion y simulacion de casos clinicos: generar escenarios y notas de ejemplo en los tres idiomas soportados para entrenamiento de personal.
+- Base para ajustes de dominio posteriores: al estar disponible en safetensors ademas de GGUF, sirve como punto de partida para LoRA adicionales en subespecialidades medicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K ni evaluaciones clinicas estandar). El unico dato de evaluacion es interno: verificacion en tiempo de ejecucion de 8/8 frente a 6/8 del modelo base sin pasos de ajuste.
+
+| Metrica interna | Modelo base (0 pasos) | SautiLM-Kuu-Med |
+|---|---|---|
+| Verificacion en tiempo de ejecucion | 6/8 | 8/8 |
+| Perdida de entrenamiento | no disponible | 2,7135 |
+| Mejor perdida de validacion | no disponible | 2,8922 |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: el autor indica un minimo de 8 GB de RAM para el artefacto Q4_K_M de 2382,37 MB; en GPU, la cuantizacion Q4_K_M de un modelo de 3,88B suele requerir del orden de 3-4 GB de VRAM, aunque este dato no esta confirmado en la informacion disponible.
-- GPU recomendadas: no disponible en la informacion proporcionada; el autor orienta el modelo a PC de escritorio y estaciones de trabajo, no a GPU de datacenter.
-- Cabe en GPU de consumo: previsiblemente si en tarjetas con 8 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4070), aunque no se documenta verificacion runtime ("Verified Runtime (Pending)").
-- Opciones de despliegue: formato GGUF compatible con `llama.cpp`, Ollama y otros runners GGUF; el autor menciona `litert-torch` en el pipeline de entrenamiento y el tag `endpoints_compatible` en Hugging Face.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM/RAM estimada: al menos 8 GB de RAM para el GGUF Q4_K_M de 2,38 GB con contexto de 4096 tokens; se recomienda GPU con Vulkan o CUDA.
+- GPU recomendadas: cualquier GPU consumer con 6-8 GB o mas de VRAM (por ejemplo RTX 3060, RTX 4060, RTX 4090) usando `-ngl 99` para descargar todas las capas; tambien A100 o H100 para despliegues multiusuario.
+- Cabe en GPU consumer: si, con cuantizacion Q4_K_M y contexto moderado.
+- Opciones de despliegue: llama.cpp (referencia del autor), Ollama y otros runners compatibles con GGUF; el repo incluye safetensors para vLLM o TGI si se dispone de VRAM suficiente.
+- Rendimiento medido por el autor: 45-46 segundos por nota SOAP en GPU Vulkan, con 4,96 tokens/s de decodificacion. El ASR con `faster-whisper small` en CPU opera en modo diferido (RTF > 1.0), es decir, mas lento que tiempo real.
+- Excluido explicitamente del despliegue movil: no forma parte de los APK moviles del ecosistema.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| SautiLM-Kuu-Med | 3,88B | 4096 | Gemma License | GGUF Q4_K_M | Ajuste LoRA medico con 287 ejemplos; offline |
-| `unsloth/medgemma-4b-it` (modelo base) | ~4B | no disponible | Gemma License | safetensors | Base directa; sin ajuste adicional de SautiLM |
-| MedGemma 4B IT (Google) | ~4B | no disponible | Gemma License | safetensors | Modelo medico original de Google; referencia de calidad |
-| Gemma 3 4B IT (Google) | ~4B | no disponible | Gemma License | safetensors, GGUF | Modelo generalista de la misma familia, sin especializacion medica |
+| SautiLM-Kuu-Med | 3,88B | 4096 | fr, en, sw | HAI-DEF (Google) | Medico offline en GGUF Q4_K_M |
+| google/medgemma-4b-it | 4B (aprox.) | no disponible en la informacion | no disponible en la informacion | HAI-DEF (Google) | Modelo medico multimodal base |
+| unsloth/medgemma-4b-it | 4B (aprox.) | no disponible en la informacion | no disponible en la informacion | HAI-DEF (Google) | Version del base optimizada para ajuste fino |
+| Gemma 3 4B IT | 4B (aprox.) | no disponible en la informacion | multilingue | Gemma Terms | Modelo generalista base |
 
-La comparativa se limita a la familia de origen porque no se dispone de datos de benchmarks ni de modelos alternativos evaluados en la informacion proporcionada. La diferencia principal frente al modelo base es el ajuste LoRA y la cuantizacion GGUF; no hay evidencia publicada de que mejore al base en tareas medicas.
+La comparacion con alternativas de la misma categoria (por ejemplo, otros MedGemma ajustados o modelos medicos abiertos como BioMistral) no puede completarse con datos verificados en la informacion disponible. La diferencia principal de SautiLM-Kuu-Med frente a su base es el ajuste LoRA de dominio y el empaquetado GGUF para edge, no una mejora de capacidades generales demostrada con benchmarks.
 
 ## Limitaciones y advertencias
 
-- Corpus de entrenamiento extremadamente reducido (287 ejemplos), lo que implica un riesgo alto de sobreajuste y de generalizacion pobre a casos no vistos.
-- Brecha notable entre perdida de entrenamiento (0,0869) y validacion (1,5162), indicativa de sobreajuste.
-- Estado de verificacion runtime pendiente ("Verified Runtime (Pending)"); no hay evidencia publicada de que el artefacto funcione correctamente en produccion.
-- Riesgo elevado de alucinacion en un dominio critico como el medico; no debe usarse como sustituto del juicio clinico.
-- Cobertura linguistica limitada a frances, ingles y suajili; no se documenta soporte de otras lenguas.
-- Ventana de contexto de 4096 tokens, insuficiente para historiales clinicos extensos o documentos largos.
-- Licencia Gemma: impone restricciones de uso comercial y obligaciones de atribucion; debe revisarse antes de cualquier despliegue productivo.
-- Sin datos publicados de benchmarks, evaluaciones de seguridad ni sesgos; no hay evidencia independiente de calidad.
-- El autor no documenta la procedencia ni la calidad de los 287 ejemplos de entrenamiento, lo que impide auditar el sesgo del corpus.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su integracion en pipelines automatizados complejos.
+- Prototipo de investigacion clinica pre-piloto: no es un dispositivo medico certificado y requiere revision de un clinico y firma AuthMed antes de cualquier uso real.
+- Entrenamiento con solo 356 ejemplos y 38 pasos de LoRA: riesgo alto de sobreajuste y de generalizacion limitada a casos fuera del dominio ajustado.
+- Riesgo de alucinacion en dosis y valores numericos: el autor exige un verificador post-generacion y prohibe dosis pediatricas en texto libre cuando falta el peso.
+- Licencia HAI-DEF de Google, no licencia Gemma estandar: impone restricciones especificas de uso; revisar los terminos antes de cualquier despliegue comercial.
+- Cobertura linguistica limitada a frances, ingles y suajili; no se documenta soporte de lingala, swahili congoles ni otras lenguas locales.
+- Contexto de 4096 tokens: suficiente para una consulta pero restrictivo para historiales clinicos largos.
+- Solo para escritorio: excluido de moviles; requiere al menos 8 GB de RAM y, preferiblemente, GPU.
+- Sin grabaciones clinicas humanas reales recogidas hasta la fecha, segun el propio autor.
+- Rendimiento de decodificacion bajo (4,96 tokens/s) y ASR en CPU mas lento que tiempo real (RTF > 1.0), lo que limita su uso interactivo.
+- No se han publicado evaluaciones independientes ni benchmarks estandar; la unica metrica es una verificacion interna de 8 casos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sautilm/SautiLM-Kuu-Med
+- Modelo en Hugging Face: https://huggingface.co/sautilm/SautiLM-Kuu-Med
 - Modelo base: https://huggingface.co/unsloth/medgemma-4b-it
-- Sitio web de SautiLM: https://sautilm.com
-- LosingTek: https://losingtek.com
+- Terminos de licencia HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
+- Sitio web del proyecto SautiLM: https://sautilm.com
+- MusanTek: https://musantek.com

@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Wolof-Qwen3-14B-v2610-GGUF es una cuantizacion estatica en formato GGUF del modelo base Orange/Wolof-Qwen3-14B-v2610, publicada por el usuario mradermacher. Se trata de una adaptacion del modelo Qwen3 de 14B parametros orientada al idioma wolof, una lengua hablada principalmente en Senegal, Gambia y Mauritania. El repositorio contiene unicamente los pesos cuantizados en multiples niveles de precision, no el modelo original ni informacion sobre el proceso de ajuste.
+Wolof-Qwen3-14B-v2610-GGUF es la distribucion en formato GGUF del modelo Orange/Wolof-Qwen3-14B-v2610, un ajuste fino de Qwen3-14B orientado a wolof, frances e ingles. Lo publica mradermacher, un conocido cuantizador de la comunidad que distribuye versiones estaticas de modelos abiertos para su uso con llama.cpp y herramientas compatibles. El modelo base lo desarrolla Orange, y el resultado es un modelo conversacional con instrucciones y ajuste DPO, pensado para mejorar el rendimiento en wolof sin perder capacidades en frances e ingles.
 
-El modelo hereda la arquitectura transformer de la familia Qwen3 con aproximadamente 14.768 millones de parametros, segun los datos reales de safetensors. La relevancia de esta ficha radica en que ofrece una via de despliegue local eficiente de un modelo especializado en un idioma de bajos recursos, algo poco frecuente en el ecosistema open source, mediante cuantizaciones que van desde Q2_K hasta F16.
+El modelo resuelve un problema concreto: la escasez de modelos abiertos con calidad razonable en wolof, una lengua hablada por mas de 10 millones de personas principalmente en Senegal, Gambia y Mauritania. Al partir de Qwen3-14B, hereda una arquitectura transformer densa con 14.768.307.200 parametros y la capacidad multilingue del modelo original, y el ajuste posterior lo especializa en el dominio wolof.
 
-No obstante, la informacion publicada es muy limitada: la model card no incluye detalles sobre el dataset de entrenamiento, la licencia, los idiomas soportados ni resultados de evaluacion. Esta ficha recoge lo disponible y marca explicitamente como "no disponible" todo aquello que el autor no ha documentado.
+Esta ficha cubre la version cuantizada en GGUF, que es la relevante para despliegue en local con llama.cpp, Ollama o servidores compatibles. La licencia cc-by-nc-sa-4.0 restringe el uso comercial, un punto critico a tener en cuenta antes de adoptarlo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3, segun el nombre del modelo) |
+| Arquitectura | Transformer denso (base Qwen3-14B) |
 | Parametros totales | 14.768.307.200 |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible (el nombre indica especializacion en wolof) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas, quantize_version 2) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | wolof (wo), frances (fr), ingles (en) |
+| Licencia | cc-by-nc-sa-4.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de que el modelo base es Qwen3-14B, lo que implica un transformer decoder-only con atencion por grupos de consultas (GQA) y los mecanismos habituales de la familia Qwen3. El repositorio es una conversion a GGUF del modelo Orange/Wolof-Qwen3-14B-v2610, realizada con la herramienta de cuantizacion estatica (quantize_version 2, output_tensor_quantised 1, convert_type hf). No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO en el ajuste al wolof.
+El modelo base es Qwen3-14B, un transformer denso de 14.768.307.200 parametros. Sobre esa base, Orange aplico un proceso de ajuste fino con instrucciones y DPO (Direct Preference Optimization), y el resultado se describe como un merge, es decir, una combinacion de pesos o de variantes entrenadas. La model card del cuantizador no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni los hiperparametros del ajuste, por lo que esos datos no estan disponibles.
 
-Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. La unica informacion tecnica verificable es la lista de cuantizaciones generadas y el tamano del repositorio (42,1 GB), coherente con un modelo de 14B en multiples formatos.
+La innovacion principal del modelo no es arquitectonica sino linguistica: traslada las capacidades de razonamiento, conversacion y multilingues de Qwen3-14B al wolof mediante ajuste supervisado y preferencias. El cuantizador mantiene las etiquetas think del modelo original (modo de razonamiento explicito de la familia Qwen3), aunque la model card no documenta su comportamiento especifico tras el ajuste. Las cuantizaciones son estaticas, sin imatrix ponderada, segun indica el propio autor.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta "conversational" del repositorio sugiere uso en dialogos multi-turno.
-- Especializacion linguistica en wolof: el nombre del modelo indica un ajuste orientado a esta lengua de bajos recursos.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" indica que puede servirse mediante infraestructura compatible con la API de Hugging Face.
-- Capacidades heredadas de Qwen3-14B (razonamiento, codigo, matematicas, tool calling, agentes): no confirmadas en esta adaptacion concreta, por lo que deben tratarse como no verificadas.
-- Capacidades multilingues: no disponibles; no se especifica que idiomas adicionales al wolof conserva el modelo.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de texto conversacional multi-turno en wolof, frances e ingles.
+- Razonamiento y respuesta a instrucciones gracias al ajuste SFT y DPO sobre Qwen3-14B.
+- Capacidades multilingues heredadas del modelo base, con foco declarado en wolof.
+- Preservacion de las etiquetas think del modelo original para razonamiento explicito (comportamiento no verificado en la model card).
+- No se documenta soporte explicito de tool calling ni function calling en la informacion disponible.
+- No se documenta soporte de agentes ni de razonamiento multi-paso mas alla del modo think heredado.
+- No se documenta vision ni audio; es un modelo puramente de texto.
 
 ## Casos de uso
 
-- Procesamiento de lenguaje natural en wolof: el modelo puede emplearse para tareas de generacion y comprension de texto en esta lengua, cubriendo un hueco que los modelos generalistas rara vez atienden con calidad.
-- Traduccion asistida wolof-otras lenguas: util para organizaciones humanitarias, medios de comunicacion o administraciones publicas que operan en Senegal, Gambia o Mauritania y necesitan borradores de traduccion que luego revise un hablante nativo.
-- Atencion al ciudadano en servicios publicos: despliegue local de un asistente conversacional en wolof para oficinas de atencion, con la ventaja de no requerir conexion a servicios en la nube.
-- Educacion y alfabetizacion digital: generacion de materiales didacticos, resumenes y explicaciones en wolof para plataformas de aprendizaje en zonas con conectividad limitada.
-- Investigacion linguistica: analisis de corpus, generacion de variantes y estudios sobre modelos de bajos recursos, aprovechando las distintas cuantizaciones para experimentar con compromisos precision-eficiencia.
-- Despliegue en hardware modesto: las cuantizaciones Q4_K_M o Q3_K_M permiten ejecutar un modelo de 14B en GPUs de consumo, facilitando prototipos y demostraciones sin infraestructura dedicada.
-- Moderacion y clasificacion de contenido en wolof: filtrado de textos y comentarios en esta lengua en comunidades y foros, aunque requiere validacion previa de su rendimiento real.
+- Atencion al ciudadano en wolof: el modelo puede gestionar conversaciones multi-turno en wolof para servicios publicos o ONG en Senegal y Gambia, aprovechando el ajuste especifico sobre esa lengua y el contexto del modelo base.
+- Traduccion asistida frances-wolof: util para traducir documentacion administrativa o sanitaria entre frances y wolof, con el ingles como idioma puente, en entornos con recursos limitados.
+- Educacion y alfabetizacion digital: generacion de material didactico y respuestas a preguntas frecuentes en wolof para plataformas educativas de bajo ancho de banda, desplegando el GGUF en local.
+- Investigacion linguistica: generacion de texto y analisis de fenomenos del wolof en corpus controlados, con la ventaja de poder ejecutarse en hardware de consumo.
+- Asistentes conversacionales offline: despliegue con llama.cpp u Ollama en equipos sin GPU dedicada usando cuantizaciones Q4_K_S o Q4_K_M (8,7-9,1 GB), adecuado para zonas con conectividad limitada.
+- Prototipado de chatbots multilingues: evaluacion rapida de la calidad en wolof, frances e ingles antes de invertir en un ajuste propio o en infraestructura mayor.
+- Preservacion cultural y traduccion de contenidos: adaptacion de textos literarios o tradicionales al wolof con supervision humana, dado el riesgo de alucinacion en lenguas de bajos recursos.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun el tamano de cada cuantizacion): F16 en torno a 28-30 GB; Q8_0 en torno a 15-16 GB; Q6_K en torno a 12-13 GB; Q5_K_M en torno a 10-11 GB; Q4_K_M en torno a 9-10 GB; Q3_K_M en torno a 7-8 GB; Q2_K en torno a 5-6 GB. Estas cifras son estimaciones a partir del numero de parametros y no estan confirmadas por el autor.
-- GPU recomendadas: A100 40 GB o H100 para F16; RTX 4090 (24 GB) para Q8_0 y cuantizaciones menores; RTX 3090 o 4080 para Q5_K_M y Q4_K_M.
-- Cabe en GPU de consumo: si, en modelos con 8-12 GB de VRAM usando Q4_K_M, Q3_K_M o Q2_K, con la perdida de calidad que ello implica.
-- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), servidores compatibles con la API de llama.cpp y cualquier runtime que acepte GGUF. No se confirma soporte para vLLM o TGI, que suelen requerir formatos safetensors o GPTQ/AWQ.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~5,9 GB; Q3_K_S ~6,8 GB; Q4_K_S ~8,7 GB; Q4_K_M ~9,1 GB; Q5_K_M ~10,6 GB; Q6_K ~12,2 GB; Q8_0 ~15,8 GB (tamanos de fichero, la VRAM real requiere margen adicional para el contexto KV).
+- GPU recomendadas: RTX 4090 (24 GB) para Q6_K y Q8_0 con contexto amplio; RTX 3090 o RTX 4080 para Q5_K_M; A100 40/80 GB o H100 para despliegues concurrentes con vLLM o TGI (aunque estos sirven mejor el modelo base en safetensors).
+- Cabe en GPU de consumo: si, desde 8 GB para Q4_K_S con contexto moderado; 12-16 GB permiten Q5_K_M o Q6_K.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; para el modelo base en safetensors, vLLM o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del hardware y de la cuantizacion elegida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Idiomas foco | Licencia | Formato |
 |---|---|---|---|---|---|
-| Wolof-Qwen3-14B-v2610-GGUF | 14,77B | no disponible | no disponible | GGUF | Cuantizacion estatica del modelo Orange/Wolof-Qwen3-14B-v2610 |
-| Qwen3-14B (original) | ~14,8B | no disponible en esta ficha | no disponible | safetensors, GGUF | Modelo generalista del que deriva; sin especializacion en wolof |
-| Otros modelos especializados en lenguas africanas | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+| Wolof-Qwen3-14B-v2610 (este) | 14,8 B | no disponible | wo, fr, en | cc-by-nc-sa-4.0 | GGUF, safetensors |
+| Qwen3-14B (base) | 14,8 B | no disponible | multilingue amplio | Apache 2.0 (segun modelo original) | safetensors, GGUF |
+| Modelos especializados en lenguas africanas de 7-13 B | variable | no disponible | variable | variable | variable |
 
-La comparativa cuantitativa con alternativas no es posible con los datos disponibles; se recomienda consultar la model card del modelo base Orange/Wolof-Qwen3-14B-v2610 para obtener informacion sobre el ajuste y su evaluacion.
+La comparativa directa con alternativas especificas en wolof no esta disponible en la informacion proporcionada. Frente a Qwen3-14B, este modelo sacrifica cobertura multilingue general a cambio de especializacion en wolof, y anade la restriccion no comercial de la licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia documentada: no se especifica la licencia del modelo ni del modelo base, lo que impide confirmar si el uso comercial esta permitido. Es imprescindible verificar la licencia original de Qwen3 y del modelo Orange antes de cualquier despliegue en produccion.
-- Falta de datos de evaluacion: no hay benchmarks publicados, por lo que se desconoce la calidad real del ajuste al wolof y el posible deterioro de capacidades generales respecto al Qwen3 original.
-- Riesgo de alucinacion: como todo modelo generativo, puede producir contenido plausible pero incorrecto, especialmente en un idioma con menor representacion en los datos de entrenamiento.
-- Sesgos conocidos: no documentados; los sesgos del modelo base pueden persistir o amplificarse tras el ajuste.
-- Cobertura idiomatica incierta: no se confirma que el modelo mantenga un rendimiento aceptable en castellano, ingles u otros idiomas; el ajuste al wolof podria haber degradado otras lenguas.
-- Perdida de calidad por cuantizacion: las variantes Q2_K y Q3_K_S pueden degradar notablemente la coherencia y la fidelidad, especialmente en un modelo especializado en una lengua de bajos recursos.
-- Contexto desconocido: no se especifica la ventana de contexto efectiva del modelo ajustado, lo que limita la planificacion de casos de uso con documentos largos.
-- Repositorio sin descargas ni interaccion: con 0 descargas y 0 likes en el momento de la consulta, no hay evidencia de uso comunitario ni validacion externa.
+- Licencia cc-by-nc-sa-4.0: prohibido el uso comercial y obligacion de compartir bajo la misma licencia las obras derivadas.
+- Riesgo de alucinacion elevado en wolof por la escasez de datos de entrenamiento de calidad en esa lengua; requiere verificacion humana en dominios sensibles.
+- La model card no documenta la longitud de contexto efectiva ni el comportamiento del modo think tras el ajuste.
+- Solo se declaran tres idiomas (wo, fr, en); el rendimiento fuera de ellos no esta garantizado.
+- Las cuantizaciones son estaticas, sin imatrix ponderada, por lo que la calidad en Q2_K y Q3 puede degradarse notablemente.
+- No hay evidencia publicada de soporte de tool calling ni de uso agentico; no asumir esas capacidades en produccion.
+- Sesgos: no documentados, pero heredados del corpus de Qwen3 y del dataset de ajuste, con posible infrarrepresentacion de variantes dialectales del wolof.
+- El repo ocupa 102 GB por incluir todas las cuantizaciones; descargar solo el fichero necesario.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Wolof-Qwen3-14B-v2610-GGUF
+- Modelo GGUF: https://huggingface.co/mradermacher/Wolof-Qwen3-14B-v2610-GGUF
 - Modelo base: https://huggingface.co/Orange/Wolof-Qwen3-14B-v2610
-- Perfil del autor: https://huggingface.co/mradermacher
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Wolof-Qwen3-14B-v2610-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

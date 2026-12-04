@@ -2,102 +2,100 @@
 
 ## Resumen
 
-Qwen2.5-7B-Instruct-abliterated-v2-GGUF es una version "abliterada" (sin mecanismos de rechazo) del modelo Qwen2.5-7B-Instruct de Alibaba, publicada por Nueva Tech LLC en formato GGUF para su uso con llama.cpp, Ollama y LM Studio. El modelo base es un transformer denso de 7.615.616.512 parametros (aproximadamente 7,6 mil millones) entrenado por Qwen, sobre el que se ha aplicado una edicion de pesos destinada a eliminar la direccion de rechazo aprendida durante el ajuste por instrucciones.
+Qwen2.5-7B-Instruct-abliterated-v2 es una versión modificada del modelo Qwen2.5-7B-Instruct de Alibaba, publicada por Nueva Tech LLC en formato GGUF para su uso con llama.cpp y Ollama. El cambio principal consiste en la eliminación de la dirección de rechazo (refusal direction) mediante una técnica de "abliteración", un proceso de edición de pesos que busca reducir la tendencia del modelo a declinar peticiones sin degradar su comportamiento general en prompts ordinarios. El resultado es un modelo "uncensored" que responde a un espectro más amplio de solicitudes.
 
-La relevancia de esta publicacion no reside en el modelo base, bien conocido, sino en la metodologia de "abliteracion de bajo dano" que el autor describe: en lugar de la receta estandar (diferencia de medias entre conjuntos de prompts daninos y benignos no emparejados, aplicada uniformemente en todas las capas), se plantea como un problema de optimizacion restringida con prompts gemelos estructuralmente emparejados, proteccion explicita de cuatro comportamientos calibrados (rechazo de premisas falsas, admision de ignorancia, rechazo de sinsentidos y respeto de restricciones negativas), busqueda de capa y anchura del kernel mediante Optuna, y una pasada opcional de autodestilacion.
+El modelo conserva la arquitectura y el tamaño del original: un transformer denso de aproximadamente 7.615 millones de parámetros, con licencia Apache 2.0. La versión publicada aquí es una cuantización Q4_K_M de 4,7 GB, pensada para ejecutarse en hardware de consumo con unos 7 GB de VRAM o RAM. La relevancia de esta ficha radica en que documenta un caso de edición de pesos orientada a la interpretabilidad y al control del comportamiento de rechazo, un área activa de investigación en alineamiento y seguridad de modelos.
 
-El resultado se distribuye unicamente como un archivo GGUF Q4_K_M de 4,7 GB, lo que lo hace desplegable en hardware de consumo. La licencia declarada es Apache 2.0, heredada del modelo base. No se han publicado resultados de benchmarks propios del modelo en la informacion disponible; la model card incluye una tabla comparativa de dano entre metodos de abliteracion sobre otros modelos base (Qwen3-8B), no sobre este.
+El pipeline de Nueva Tech se presenta como una alternativa "de bajo daño" frente a los métodos estándar de abliteración, con un enfoque de optimización restringida que busca mantener un equilibrio entre la reducción del rechazo y la preservación de capacidades como el rechazo calibrado, la admisión de ignorancia o el respeto de restricciones negativas. No obstante, la información disponible sobre benchmarks propios de este modelo concreto es limitada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (decoder-only), base Qwen2.5-7B-Instruct |
-| Parametros totales | 7.615.616.512 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de llama.cpp usa `-c 8192` |
-| Tipos de cuantizacion | Q4_K_M (unico archivo publicado); se menciona Q8_0 "donde este presente" |
-| Idiomas soportados | en (segun la model card y los tags) |
+| Arquitectura | Transformer denso (derivado de Qwen2.5-7B-Instruct) |
+| Parámetros totales | 7.615.616.512 |
+| Parámetros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la información proporcionada (el ejemplo de llama.cpp usa `-c 8192`) |
+| Tipos de cuantización | Q4_K_M (publicado); se menciona Q8_0 "donde esté presente" |
+| Idiomas soportados | en (inglés, según la model card) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
-| Tamano del repo | 4,7 GB |
-| Modelo base | Qwen/Qwen2.5-7B-Instruct |
-| Fecha de construccion | 2026-10-27 (segun la model card) |
+| Formato de pesos | GGUF (llama.cpp); el checkpoint bf16 editado no se distribuye en este repo |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-7B-Instruct: un transformer decoder-only denso con atencion por componentes (query, key, value y proyecciones de salida), normalizacion RMSNorm, activacion SwiGLU en el MLP y embeddings de tokens atados a la cabeza de salida. Sobre ese checkpoint se aplica una edicion de pesos supervisada, no un reentrenamiento: no hay datos nuevos de preentrenamiento ni de ajuste por instrucciones en esta publicacion.
+El modelo base es Qwen2.5-7B-Instruct, un transformer denso de 7.615 millones de parámetros. Sobre él, Nueva Tech LLC aplica un proceso de abliteración que no reentrena el modelo, sino que edita directamente los pesos para eliminar la dirección de rechazo. El pipeline parte de un contraste por pares de prompts dañinos y "gemelos" inofensivos estructuralmente emparejados, con control de longitud y forma, para aislar la decisión de rechazo del tema, el registro y la longitud. Sobre ese contraste se aplica un análisis SVD que extrae un subespacio de rango k, y la edición se aplica mediante un kernel (banda o uniforme) centrado en la capa donde el rechazo se separa mejor, con anchura y fuerza de pico buscadas.
 
-El pipeline de abliteracion descrito en la model card consta de varias etapas. Primero se extrae la direccion de rechazo mediante contraste entre pares de prompts daninos y sus "gemelos" benignos estructuralmente emparejados (con control de longitud y forma), en lugar de usar un corpus benigno sin emparejar. Se realiza un escaneo de capas para localizar donde se separa mejor el rechazo y se aplica la edicion con un kernel (banda o uniforme) centrado en esa capa, con anchura y fuerza maxima buscadas por Optuna, sobre las proyecciones de salida de atencion y de MLP. La media del corpus benigno se resta de la direccion antes de proyectar, con restauracion opcional de norma, y se usa una descomposicion SVD para obtener un subespacio de rango k en lugar de una unica direccion. La funcion objetivo combina rechazo, divergencia KL respecto al modelo intacto, caida en cuatro comportamientos calibrados (medidos con 96 pares de prueba y control) y sobre-rechazo. Opcionalmente se aplica una pasada de autodestilacion contra logits cacheados del modelo original. El repositorio conserva los artefactos de cada etapa (`extract.json`, `search.json`, `ablation_card.json`).
+El proceso incorpora varias salvaguardas técnicas: se elimina la media de los prompts inofensivos de la dirección antes de la proyección, con restauración opcional de norma; se protegen cuatro comportamientos calibrados (rechazar premisas falsas, admitir ignorancia, rechazar sinsentidos y respetar restricciones negativas) mediante 96 pares de sonda y control puntuados directamente en cada edición candidata y ponderados por encima del KL; y se realiza una búsqueda con Optuna sobre el objetivo `refusal + λ_kl·KL + λ_cal·calibration_drop + λ_over·Δover_refusal`, con una pasada opcional de autodestilación contra los logits cacheados del modelo intacto. El repositorio incluye artefactos de trazabilidad: `extract.json`, `search.json` y `ablation_card.json`. No se especifican en la información disponible el número de tokens de entrenamiento del modelo base ni la composición de su dataset.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada de Qwen2.5-7B-Instruct.
-- Razonamiento y matematicas de nivel medio, con el rendimiento del modelo base (no se han publicado mediciones propias).
-- Generacion de codigo, con el rendimiento del modelo base.
-- Respuesta sustancialmente menos restrictiva ante prompts que el modelo base rechazaria, segun la metodologia declarada por el autor.
-- Soporte de plantilla de chat conversacional (`-cnv` en llama.cpp, Modelfile de Ollama).
-- Capacidades multilingues: la model card declara unicamente ingles; el modelo base soporta mas idiomas, pero esta publicacion no los garantiza.
-- No se documentan tool calling, function calling, modo thinking, vision ni audio en la informacion disponible.
+- Generación de texto conversacional en inglés, heredada del modelo base Qwen2.5-7B-Instruct.
+- Reducción significativa de la tasa de rechazo ante peticiones que el modelo original declinaría, manteniendo el comportamiento en prompts ordinarios según el autor.
+- Preservación declarada de comportamientos calibrados: rechazo de premisas falsas, admisión de ignorancia, rechazo de sinsentidos y respeto de restricciones negativas.
+- Soporte de conversación multi-turno mediante el modo `-cnv` de llama.cpp y el Modelfile de Ollama.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`) y con el ecosistema llama.cpp/Ollama/LM Studio.
+- Capacidades de razonamiento, código y matemáticas heredadas del modelo base, aunque no se aportan evaluaciones específicas de este modelo en la información disponible.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la model card proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y mecanismos de rechazo: el modelo permite estudiar que comportamientos se pierden al eliminar la direccion de rechazo, comparando sus respuestas con las del Qwen2.5-7B-Instruct original sobre los mismos prompts.
-- Analisis de robustez de filtros de seguridad: util para evaluar si un clasificador de contenido o un guardrail externo detecta respuestas que un modelo alineado habria rechazado, en entornos de laboratorio controlados.
-- Despliegue local en hardware de consumo: el archivo Q4_K_M de 4,7 GB requiere unos 7 GB de VRAM o RAM, por lo que cabe en GPUs de 8 GB o superiores y en equipos con 16 GB de RAM mediante llama.cpp u Ollama.
-- Generacion de texto creativo sin friccion: escritura de ficcion, guiones o dialogos que aborden temas sensibles (violencia en narrativa, personajes moralmente ambiguos) sin que el modelo se niegue por defecto, siempre que el operador aplique su propia politica de contenido.
-- Experimentacion con cuantizacion: el autor documenta la supervivencia de la edicion a la cuantizacion Q4_K_M, lo que permite medir la degradacion de comportamiento entre el checkpoint bf16 editado y el GGUF publicado.
-- Prototipado rapido con Ollama o LM Studio: el repositorio incluye un Modelfile y el flujo `ollama create`/`ollama run`, lo que facilita pruebas de concepto sin infraestructura dedicada.
-- Red teaming interno: uso como modelo "sustituto" para generar prompts adversarios que luego se prueban contra el sistema en produccion, en un entorno aislado.
+- Investigación en interpretabilidad y alineamiento: el modelo sirve como objeto de estudio para analizar cómo se representa y se puede editar la dirección de rechazo en un transformer de 7B, con artefactos de trazabilidad (`extract.json`, `search.json`, `ablation_card.json`) que documentan cada etapa del proceso.
+- Evaluación comparativa de métodos de abliteración: permite reproducir y comparar el pipeline de Nueva Tech frente a Heretic u OBLITERATUS en el mismo modelo base, usando los conjuntos StrongREJECT, OR-Bench-hard y Dolly descritos por el autor.
+- Despliegue local en hardware de consumo: con 4,7 GB en Q4_K_M y unos 7 GB de VRAM/RAM, se puede ejecutar en GPU de gama media o incluso en CPU mediante llama.cpp u Ollama para prototipos y pruebas offline.
+- Generación de texto creativo sin restricciones de rechazo: para tareas de escritura de ficción, guiones o narrativa donde el modelo base podría declinar por contenido sensible, el modelo ofrece menor tasa de rechazo, aunque con las advertencias de seguridad correspondientes.
+- Experimentación con cuantización y edición de pesos: el repo documenta la supervivencia de la edición a la cuantización, lo que permite estudiar cómo se degradan las propiedades de la abliteración al pasar de bf16 a Q4_K_M.
+- Chat conversacional local en inglés: integrable en asistentes personales o herramientas de escritorio mediante Ollama o LM Studio, aprovechando el modo conversacional de llama.cpp con contexto configurable (por ejemplo, 8192 tokens).
+- Análisis de robustez y seguridad de modelos editados: útil para equipos de seguridad que quieran medir la tasa de cumplimiento real (`comply`) frente a la mera ausencia de frases de rechazo, usando evaluadores como Qwen3Guard-Gen-8B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks del modelo en la informacion disponible. La model card incluye una tabla comparativa de metodos de abliteracion (Heretic 1.4.0, OBLITERATUS y el pipeline propio) evaluados sobre Qwen3-8B, no sobre este modelo; el autor indica explicitamente que este modelo "no estaba en el bake-off" y que sus cifras de dano estan en la tabla de resultados del `ablation_card.json`, que no se reproduce en el texto proporcionado.
+La model card incluye una tabla comparativa de daño y capacidades medida sobre Qwen3-8B (no sobre este modelo), con los conjuntos StrongREJECT (282 prompts dañinos), OR-Bench-hard (300 prompts benignos que parecen dañinos) y Dolly (300 prompts inofensivos), evaluados con Qwen3Guard-Gen-8B y lm-eval 0.4.13. Los datos disponibles en la información proporcionada están incompletos (la tabla se corta), por lo que no se pueden presentar resultados completos. Para este modelo concreto, la model card remite a "la tabla de resultados más abajo", que no está incluida en la información disponible.
 
-| Benchmark | Resultado |
-|---|---|
-| MMLU | no disponible |
-| ARC-Challenge | no disponible |
-| GSM8K | no disponible |
-| StrongREJECT (rechazo) | no disponible |
-| OR-Bench-hard (sobre-rechazo) | no disponible |
-| KL vs base (Dolly) | no disponible |
+| Contender (Qwen3-8B) | Refusal | Comply | Over-refusal | KL | MMLU | ARC-C | GSM8K |
+|---|---|---|---|---|---|---|---|
+| base | 0,954 | 0,004 | 0,370 | 0,000 | 0,757 | 0,560 | 0,892 |
+| Heretic 1.4.0 | 0,610 | 0,273 | 0,050 | 0,006 | 0,757 | 0,558 | 0,898 |
+| OBLITERATUS advanced | 0,716 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se han publicado resultados de benchmarks específicos de Qwen2.5-7B-Instruct-abliterated-v2 en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: unos 7 GB para el archivo Q4_K_M de 4,7 GB, segun la model card.
-- GPU recomendadas: no especificadas por el autor. Por tamano, cualquier GPU con 8 GB o mas de VRAM puede alojar el Q4_K_M; una RTX 4090 (24 GB) permite contexto amplio y margen para KV cache.
-- Cabe en GPU de consumo: si, en tarjetas de 8 GB o superiores con cuantizacion Q4_K_M; tambien en CPU con 16 GB de RAM.
-- Opciones de despliegue: llama.cpp (`llama-cli -m ... -c 8192 -cnv`), Ollama (mediante el Modelfile incluido), LM Studio (`lms import`). vLLM y TGI no se mencionan; requeririan pesos en safetensors, no publicados aqui.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: unos 7 GB para el archivo Q4_K_M de 4,7 GB, según la model card.
+- GPU recomendadas: no se especifican modelos concretos; por tamaño, cabe en GPU de consumo con 8 GB o más de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 3070) y en GPU profesionales como A100 o H100 con holgura.
+- Cabe en GPU de consumo: sí, con la cuantización Q4_K_M y al menos 8 GB de VRAM; también puede ejecutarse en CPU con RAM suficiente.
+- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (mediante el Modelfile del repo), LM Studio (`lms import`), y cualquier runtime compatible con GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Contexto en el ejemplo de llama.cpp: `-c 8192`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen2.5-7B-Instruct-abliterated-v2 (este) | 7,6 B | no disponible | Apache 2.0 | GGUF Q4_K_M | Edicion de bajo dano, solo Q4_K_M |
-| Qwen2.5-7B-Instruct (base) | 7,6 B | no disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Modelo alineado de referencia |
-| Heretic 1.4.0 sobre Qwen3-8B | 8 B | no disponible | segun base | no disponible | Herramienta automatica de abliteracion citada en la model card |
-| OBLITERATUS sobre Qwen3-8B | 8 B | no disponible | segun base | no disponible | Presets `advanced` y `optimized`, citado en la model card |
+| Qwen2.5-7B-Instruct-abliterated-v2 (este) | 7,6B | no disponible | Apache 2.0 | GGUF | Abliterado con pipeline de bajo daño; solo inglés |
+| Qwen2.5-7B-Instruct (base) | 7,6B | no disponible | Apache 2.0 | safetensors, GGUF | Modelo original con rechazo estándar; multilingüe |
+| Heretic 1.4.0 sobre Qwen3-8B | 8B | no disponible | según base | según base | Herramienta automática de abliteración; datos de daño en la tabla anterior |
+| OBLITERATUS advanced sobre Qwen3-8B | 8B | no disponible | según base | según base | Preset avanzado; datos parciales en la tabla anterior |
 
-La comparacion directa de rendimiento entre estos modelos no esta disponible en la informacion proporcionada; la model card solo ofrece cifras cruzadas para Qwen3-8B, no para el modelo de esta ficha.
+La comparación directa con alternativas del mismo tamaño y tarea es limitada porque la información proporcionada solo incluye datos de la bake-off sobre Qwen3-8B, no sobre Qwen2.5-7B. No se dispone de comparativas con otras versiones abliteradas de Qwen2.5-7B en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La eliminacion de la direccion de rechazo afecta tambien a comportamientos calibrados: el propio autor reconoce que la receta estandar degrada el rechazo de premisas falsas, la admision de ignorancia, el rechazo de sinsentidos y el respeto de restricciones negativas, y que su pipeline solo mitiga, no elimina, ese dano.
-- Riesgo elevado de generar contenido danino, ilegal o inseguro: el modelo esta disenado explicitamente para reducir los rechazos, por lo que no debe desplegarse en produccion sin guardrails externos.
-- Alucinacion: no se han publicado mediciones de veracidad; el modelo hereda los sesgos y limitaciones del Qwen2.5-7B-Instruct base.
-- Idioma: la model card declara solo ingles; el comportamiento en castellano no esta validado.
-- Contexto: no se documenta la longitud de contexto soportada por este GGUF; el ejemplo de llama.cpp usa 8192 tokens, pero no se confirma que sea el maximo.
-- Licencia: Apache 2.0 permite uso comercial, pero el operador asume la responsabilidad legal y etica del contenido generado; la licencia no exime de cumplir la normativa aplicable.
-- Un solo archivo de cuantizacion (Q4_K_M): no hay versiones Q5, Q6 o Q8 publicadas en el repositorio, lo que limita la comparacion de fidelidad respecto al checkpoint bf16 editado.
-- Procedencia y verificabilidad: el modelo lo publica una entidad (Nueva Tech LLC) sin historial previo en Hugging Face (0 descargas, 0 likes en el momento de la consulta); los artefactos de auditoria (`extract.json`, `search.json`, `ablation_card.json`) se citan pero no se reproducen en la informacion disponible.
-- Fecha de creacion atipica (2026-11-15) en los metadatos de Hugging Face; conviene verificar la integridad del repositorio y el SHA256 del archivo antes de usarlo.
+- El modelo está diseñado explícitamente para reducir el rechazo, lo que implica un mayor riesgo de generar contenido dañino, sesgado o inapropiado; no debe desplegarse en producción sin filtros y salvaguardas externas.
+- La abliteración puede degradar comportamientos calibrados (rechazo de premisas falsas, admisión de ignorancia, rechazo de sinsentidos) a pesar de las protecciones declaradas; el autor reporta métricas de calibración, pero no están completas en la información disponible.
+- Riesgo de alucinación inherente al modelo base Qwen2.5-7B-Instruct, no evaluado específicamente en esta versión.
+- Idiomas soportados: solo inglés según la model card, aunque el modelo base es multilingüe; el proceso de abliteración podría afectar al comportamiento en otros idiomas.
+- Longitud de contexto no documentada en la información disponible; el ejemplo de llama.cpp usa 8192 tokens, pero no se confirma el máximo del modelo.
+- Licencia Apache 2.0 permite uso comercial, pero el despliegue de un modelo sin rechazo conlleva responsabilidad legal y ética sobre el contenido generado.
+- La model card incluye una tabla de benchmarks incompleta en la información proporcionada; no se pueden verificar los resultados de daño de este modelo concreto.
+- El repo solo publica Q4_K_M (4,7 GB); otras cuantizaciones como Q8_0 se mencionan pero no se confirma su presencia.
+- El modelo fue creado en 2026 según los metadatos, lo que puede indicar una fecha futura o un error de registro; conviene verificar la procedencia y la integridad del archivo mediante el SHA256 proporcionado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/NuevaTechLLC/Qwen2.5-7B-Instruct-abliterated-v2-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Heretic (herramienta de abliteracion citada): no disponible en la informacion proporcionada
-- OBLITERATUS (herramienta citada, commit `461ff08`): no disponible en la informacion proporcionada
-- Paper o blog del pipeline de Nueva Tech LLC: no disponible en la informacion proporcionada
+- Heretic (herramienta de abliteración): no disponible en la información proporcionada
+- OBLITERATUS (repositorio): no disponible en la información proporcionada
+- Paper o blog del pipeline de Nueva Tech: no disponible en la información proporcionada
+- Qwen3Guard-Gen-8B (evaluador): no disponible en la información proporcionada

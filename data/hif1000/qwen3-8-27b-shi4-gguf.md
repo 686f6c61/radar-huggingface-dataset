@@ -1,88 +1,102 @@
 # hif1000/Qwen3.8-27B-SHI4-GGUF
 
 ## Resumen
-Qwen3.8-27B-SHI4-GGUF es una cuantización del modelo Qwen3.8-27B (desarrollado por el equipo Qwen de Alibaba) realizada por el usuario hif1000 mediante el método Shifter, un esquema de cuantización orientado a representaciones compactas para computación nativa en enteros. El modelo base es un transformer denso de 27B parámetros con encoder de visión, diseñado para tareas de codigo, trabajo profesional, investigación y agentes de horizonte largo, con control flexible de razonamiento (thinking mode) y comprensión nativa de imagen y vídeo.
 
-El checkpoint se distribuye como un único fichero GGUF (`Qwen3.8-27B-SHI4.gguf`) que requiere el runtime Shifter sobre Linux con soporte CUDA, no siendo compatible directamente con llama.cpp, Ollama o vLLM. La relevancia de esta ficha radica en que documenta una cuantización de un modelo de la familia Qwen3.8, con licencia Apache 2.0 y un contexto nativo de 262.144 tokens extensible a 1.000.000.
+Qwen3.8-27B-SHI4-GGUF es una cuantización del modelo Qwen3.8-27B de Alibaba Qwen, publicada por el usuario hif1000 en Hugging Face. Se trata de un checkpoint en formato GGUF generado con el esquema de cuantización Shifter (SHI4), un método de representación compacta orientado a cómputo nativo en enteros descrito en el paper arXiv:2611.33080. El modelo base es un transformer causal denso de 27B parámetros con codificador de visión, diseñado para tareas de razonamiento, código, trabajo profesional y agentes de largo horizonte.
 
-La información pública sobre el repositorio es muy limitada: cero descargas y cero likes en el momento de la consulta, sin datos de evaluación específicos de la versión cuantizada. Los benchmarks que se incluyen a continuación proceden de la model card del modelo base Qwen3.8-27B, no de la versión SHI4.
+La relevancia de esta ficha reside en que el checkpoint cuantizado no es compatible con llama.cpp estándar: requiere el runtime Shifter (Linux x86-64, glibc 2.35 o superior, CUDA y driver NVIDIA compatible) para su inferencia. Esto lo convierte en una opción específica para entornos que ya adoptan el ecosistema Shifter, y no en un GGUF intercambiable con las herramientas habituales de la comunidad.
+
+El modelo base Qwen3.8-27B incorpora una arquitectura híbrida con capas Gated DeltaNet (atención lineal) y Gated Attention, contexto nativo de 262.144 tokens extensible hasta 1.000.000, control flexible de modo thinking y comprensión nativa de imagen y vídeo. La cuantización SHI4 reduce el peso del repositorio a 47,9 GB, aunque las especificaciones exactas de bits por parámetro no se detallan en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso con encoder de visión; layout híbrido Gated DeltaNet + Gated Attention (16 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN))) |
-| Parametros totales | 23.154.744.745 (dato de safetensors); la model card del base indica 27B |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Arquitectura | Transformer causal denso con codificador de visión; layout híbrido Gated DeltaNet + Gated Attention |
+| Parametros totales | 29.825.282.249 (dato real de safetensors del repo; el modelo base declara 27B) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 262.144 tokens nativos; extensible hasta 1.000.000 |
-| Tipos de cuantizacion | SHI4 (Shifter, 4 bits) según el nombre del fichero; no se detallan otros esquemas |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | SHI4 (Shifter, cuantización en enteros nativa); no compatible con llama.cpp estándar |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero `Qwen3.8-27B-SHI4.gguf`, ~24,4 GB de repo) |
+| Formato de pesos | GGUF (Shifter) |
+| Dimension oculta | 5.120 |
+| Capas | 64 (16 × [3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)]) |
+| Cabezas de atención | 24 Q / 4 KV, dimensión 256; DeltaNet 48 V / 16 QK, dimensión 128 |
+| FFN intermedio | 17.408 |
+| Embedding / salida | 248.320 (padded) |
+| MTP | Entrenado con múltiples pasos (Multi-Token Prediction) |
+| Tamano del repo | 47,9 GB |
 
 ## Arquitectura y entrenamiento
-El modelo base Qwen3.8-27B es un transformer causal denso con un encoder de visión acoplado, pensado como modelo nativo visión-lenguaje. Su arquitectura combina capas de atención lineal Gated DeltaNet (48 cabezas lineales para V, 16 para QK, dimensión de cabeza 128) con capas de atención con compuerta Gated Attention (24 cabezas Q, 4 KV, dimensión de cabeza 256, RoPE de 64 dimensiones), organizadas en un patrón repetido de 16 bloques. La dimensión oculta es 5120, con 64 capas, FFN de dimensión intermedia 17.408 y embedding de tokens de 248.320 (padded). Incorpora Multi-Token Prediction (MTP) entrenado con múltiples pasos, lo que habilita decodificación especulativa.
 
-El entrenamiento del base incluye fases de pre-entrenamiento y post-entrenamiento, con control flexible de razonamiento (thinking mode activado por defecto, desactivable por petición, con ajuste de profundidad mediante `reasoning_effort` y retención de contexto de razonamiento histórico con `preserve_thinking`). No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni detalles de RLHF/DPO en la información proporcionada. La cuantización SHI4 aplica el método descrito en el paper Shifter Quantization (arXiv:2611.33080), orientado a representaciones compactas para computación nativa en enteros.
+El modelo base Qwen3.8-27B es un transformer causal denso con codificador de visión integrado, construido sobre la base arquitectónica de Qwen3.5. Su layout híbrido alterna bloques de Gated DeltaNet (atención lineal con 48 cabezas V y 16 QK de dimensión 128) con bloques de Gated Attention clásica (24 cabezas Q, 4 KV, dimensión 256, RoPE de 64 dimensiones). Esta combinación busca eficiencia en contextos largos sin renunciar a la calidad de atención completa. El modelo incluye además Multi-Token Prediction (MTP) entrenado con múltiples pasos, lo que habilita decodificación especulativa y acelera la generación.
+
+El entrenamiento comprende fases de pre-entrenamiento y post-entrenamiento (el modelo base se distribuye como modelo post-entrenado en formato Transformers). La model card no detalla el número exacto de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO específicos. Sí se documenta el control flexible de thinking: modo thinking activado por defecto, desactivable por petición, con ajuste de profundidad mediante `reasoning_effort` y retención de contexto de razonamiento histórico mediante `preserve_thinking`. La cuantización SHI4 aplicada por hif1000 sustituye la representación en coma flotante por enteros compactos según el método Shifter, cuyo paper describe "representaciones compactas para cómputo nativo en enteros".
 
 ## Capacidades
-- Generación de texto y razonamiento multi-paso con thinking mode configurable por petición.
-- Comprensión nativa de imágenes y vídeos, incluyendo diagramas STEM, documentos y vídeos de hasta una hora.
-- Generación de código y tareas de trabajo profesional e investigación.
-- Ejecución de agentes autónomos con planificación y manejo de retroalimentación del entorno para completar tareas de extremo a extremo.
-- Soporte de tool calling / function calling (integrado en el ecosistema Qwen y en harnesses populares según la model card del base).
-- Capacidades multilingües: no se detalla la lista de idiomas en la información disponible.
-- Control de razonamiento: `reasoning_effort` para ajustar profundidad y `preserve_thinking` para retener contexto de razonamiento histórico.
-- Decodificación especulativa vía MTP entrenado con múltiples pasos.
+
+- Generación de texto y razonamiento multi-paso con modo thinking configurable (activado por defecto, desactivable, con `reasoning_effort` ajustable).
+- Comprensión nativa de imagen y vídeo, incluyendo diagramas STEM, documentos y vídeos de hasta una hora.
+- Programación y tareas de código, con mejoras declaradas frente a Qwen3.5 y Qwen3.6.
+- Tareas de trabajo profesional e investigación de largo horizonte.
+- Ejecución agéntica: planificación autónoma y manejo de retroalimentación del entorno para completar tareas de extremo a extremo.
+- Compatibilidad con harnesses y herramientas de desarrollo populares según la model card del modelo base.
+- Retención de contexto de razonamiento entre mensajes históricos mediante `preserve_thinking`.
+- Soporte de contexto largo: 262.144 tokens nativos, extensible a 1.000.000.
+- Capacidades multilingües: no detalladas en la información disponible.
 
 ## Casos de uso
-- Generación de código en producción: el modelo soporta tool calling y puede integrarse en pipelines de CI/CD para revisión automática, generación de tests y refactorización, aprovechando su contexto de 262.144 tokens para analizar repositorios completos.
-- Agentes autónomos de horizonte largo: su planificación mejorada y manejo de retroalimentación del entorno permiten ejecutar tareas multi-paso (investigación, automatización de flujos) con mayor fiabilidad de extremo a extremo.
-- Análisis de documentos técnicos y diagramas STEM: el encoder de visión nativo permite extraer información de figuras, tablas y esquemas en informes científicos o manuales.
-- Procesamiento de vídeo de larga duración: comprensión de vídeos de hasta una hora para resumen, indexación o control de calidad en entornos de vigilancia o formación.
-- Atención al cliente automatizada: conversaciones multi-turno con contexto largo y retención de razonamiento histórico para mantener coherencia en interacciones extensas.
-- Investigación asistida: razonamiento con profundidad ajustable (`reasoning_effort`) para tareas de análisis, síntesis de literatura y generación de hipótesis.
-- Despliegue en hardware con recursos limitados: la cuantización SHI4 reduce el peso a ~24,4 GB, permitiendo servir el modelo en una sola GPU de 24-48 GB mediante el runtime Shifter.
+
+- Análisis de documentos técnicos extensos: con 262.144 tokens de contexto nativo, el modelo puede ingerir manuales, papers o expedientes completos y responder preguntas con razonamiento multi-paso, útil en entornos legales, científicos o de ingeniería.
+- Comprensión de vídeo de larga duración: la card declara soporte para vídeos de hasta una hora, lo que permite resumir sesiones, extraer acciones o auditar grabaciones sin segmentación manual.
+- Agentes autónomos de largo horizonte: la mejora en planificación y manejo de feedback del entorno lo hace adecuado para pipelines que ejecutan tareas de varios pasos con verificación intermedia, como automatización de flujos de trabajo internos.
+- Asistencia en programación en producción: integrable en herramientas de desarrollo compatibles con harnesses populares, con modo thinking ajustable para equilibrar latencia y profundidad de razonamiento según la tarea.
+- Análisis de diagramas y documentos STEM: el codificador de visión nativo permite interpretar esquemas, gráficos y figuras técnicas en flujos de investigación o docencia.
+- Investigación asistida: combinación de contexto largo, razonamiento configurable y retención de thinking histórico para revisiones bibliográficas o análisis comparativos de documentación extensa.
+- Despliegue en infraestructura Shifter: equipos que ya operan el runtime Shifter pueden servir este GGUF con `shifter serve` para cargas de trabajo de texto y visión sin migrar a otro stack.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks específicos de la versión SHI4 en la información disponible. La model card del modelo base incluye tablas de rendimiento en texto y visión, pero los valores concretos no están disponibles en los datos proporcionados (la tabla aparece truncada). No se inventan cifras.
 
-| Benchmark | SHI4 (cuantizado) | Qwen3.8-27B (base) |
-|---|---|---|
-| MMLU | no disponible | no disponible en la información proporcionada |
-| HumanEval | no disponible | no disponible en la información proporcionada |
-| GSM8K | no disponible | no disponible en la información proporcionada |
+La model card del modelo base incluye una sección de resultados de benchmarks de texto, pero el contenido de la tabla no está disponible en la información proporcionada (solo se incluye el encabezado y estilos). No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: ~24,4 GB para los pesos en SHI4; añadir overhead de KV cache para contexto largo (el contexto de 262.144 tokens requiere planificación cuidadosa de memoria).
-- GPU recomendadas: A100 40/80 GB, H100, o GPUs consumer de 24 GB o más (RTX 3090/4090) para contextos moderados; para contexto completo se recomienda 48 GB o más.
-- Cabe en GPU consumer: sí, en RTX 3090/4090 (24 GB) con contexto reducido; el contexto máximo puede requerir offloading o GPUs de mayor capacidad.
-- Opciones de despliegue: exclusivamente el runtime Shifter sobre Linux con CUDA (compilado desde el repositorio `yufenghuang/shifter`); no compatible con llama.cpp, Ollama, vLLM, SGLang o TGI según la información disponible.
+
+- VRAM estimada para inferencia: no disponible de forma explícita; el repo pesa 47,9 GB, por lo que se requiere al menos esa cantidad de memoria para cargar los pesos completos, más overhead de contexto KV.
+- GPU recomendadas: no especificadas en la información disponible; el runtime Shifter exige driver NVIDIA compatible y soporte CUDA.
+- Cabe en consumer GPU: no confirmado; con 47,9 GB de pesos, no cabría en GPUs consumer de 24 GB sin mecanismos adicionales no documentados.
+- Opciones de despliegue: exclusivamente Shifter (`pip install shifter-launcher` y `shifter serve hif1000/Qwen3.8-27B-SHI4-GGUF`). llama.cpp estándar no puede cargar estos ficheros. El modelo base en Transformers es compatible con vLLM, SGLang y TokenSpeed, pero esta cuantización concreta no.
+- Entorno: Linux x86-64, glibc 2.35 o superior, Python 3.11 o superior (el launcher gestiona un entorno Python 3.12).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / runtime | Notas |
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato / runtime |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-SHI4-GGUF | ~23,2B (nominal 27B) | 262.144 (ext. 1M) | Apache 2.0 | GGUF / Shifter | Cuantización comunitaria, 0 descargas |
-| Qwen3.8-27B (base) | 27B | 262.144 (ext. 1M) | Apache 2.0 | safetensors / Transformers, vLLM, SGLang | Modelo oficial, visión-lenguaje |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| Qwen3.8-27B-SHI4-GGUF (este) | ~29,8B (declarado 27B) | 262.144 (ext. 1M) | Sí | Apache 2.0 | GGUF Shifter (solo Shifter) |
+| Qwen3.8-27B (base) | 27B | 262.144 (ext. 1M) | Sí | Apache 2.0 | Transformers, vLLM, SGLang, TokenSpeed |
+| Qwen3.5 / Qwen3.6 (generaciones previas) | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos de benchmarks ni de especificaciones detalladas de las generaciones previas en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible.
 
 ## Limitaciones y advertencias
-- El repositorio tiene cero descargas y cero likes, sin validación comunitaria ni evaluaciones independientes de la cuantización SHI4.
-- El runtime Shifter es poco común y requiere compilación desde fuente en Linux con CUDA; no es compatible con los stacks estándar (llama.cpp, Ollama, vLLM), lo que limita su adopción en producción.
-- No se dispone de información sobre degradación de calidad introducida por la cuantización SHI4 frente al modelo base.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de fidelidad para esta versión.
-- Sesgos conocidos: no documentados en la información disponible.
-- Idiomas soportados: no especificados; la model card del base no detalla la lista en los datos proporcionados.
-- Licencia Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de las condiciones del runtime Shifter y del modelo base.
-- El contexto extensible a 1.000.000 tokens puede no estar disponible en la práctica con esta cuantización; la model card del base indica que la versión alojada en Qwen Cloud ofrece 1M por defecto.
-- No se dispone de información sobre el proceso de cuantización (calibración, dataset, número de bits efectivos más allá de "SHI4").
+
+- Compatibilidad restringida: el GGUF SHI4 no carga en llama.cpp estándar ni en las herramientas habituales del ecosistema GGUF; requiere el runtime Shifter.
+- Dependencia de plataforma: solo Linux x86-64 con glibc 2.35+ y driver NVIDIA compatible; no hay soporte documentado para macOS, Windows nativo ni CPU pura.
+- Idiomas soportados no documentados: no se puede confirmar cobertura multilingüe ni calidad por idioma.
+- Riesgo de alucinación: inherente a los modelos generativos; el modo thinking activado por defecto puede aumentar la latencia y no elimina errores factuales.
+- Sesgos: no documentados en la información disponible; deben evaluarse empíricamente antes de uso en producción.
+- Licencia Apache 2.0 permite uso comercial, pero el método de cuantización Shifter y su runtime pueden tener condiciones propias no detalladas en esta ficha; conviene revisar el repositorio del proyecto.
+- Sin datos de benchmarks verificables para esta cuantización concreta: el rendimiento puede diferir del modelo base en Transformers.
+- Contexto de 1M tokens: la extensión más allá de 262.144 requiere configuración adicional no detallada y puede degradar la calidad.
+- El repositorio tiene 0 likes y 749 descargas, lo que sugiere validación comunitaria limitada.
 
 ## Enlaces
+
 - Repositorio Hugging Face: https://huggingface.co/hif1000/Qwen3.8-27B-SHI4-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Paper Shifter Quantization: https://arxiv.org/abs/2611.33080
+- Revisión del card original: https://huggingface.co/Qwen/Qwen3.8-27B/blob/37561816e66b5b9153b1b64c10968c18c1e6f4a0/README.md
+- Paper Shifter: https://arxiv.org/abs/2611.33080
+- Guía de instalación de Shifter: https://github.com/yufenghuang/shifter/blob/main/docs/install.md
 - Repositorio Shifter: https://github.com/yufenghuang/shifter
-- Model card del base (revisión referenciada): https://huggingface.co/Qwen/Qwen3.8-27B/blob/37561816e66b5b9153b1b64c10968c18c1e6f4a0/README.md
-- Qwen Cloud (servicio alojado): https://www.qwencloud.com/models/qwen3.8-27b
+- Qwen Cloud (servicio gestionado del modelo base): https://www.qwencloud.com/models/qwen3.8-27b

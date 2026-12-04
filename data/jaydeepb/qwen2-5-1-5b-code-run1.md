@@ -2,85 +2,89 @@
 
 ## Resumen
 
-qwen2.5-1.5b-code-run1 es un ajuste fino (fine-tune) de Qwen2.5-1.5B, el modelo base de 1.500 millones de parametros de Qwen, realizado por el usuario jaydeepb sobre el dataset The Stack de BigCode. No se trata de un modelo orientado a produccion, sino de un artefacto experimental dentro de una linea de investigacion sobre memorizacion: el objetivo del entrenamiento es generar etiquetas de memorizacion extraible que sirvan como datos de entrenamiento para un clasificador que predice memorizacion.
+qwen2.5-1.5b-code-run1 es un ajuste fino (fine-tuning) del modelo Qwen2.5-1.5B de Alibaba, desarrollado por Jaydeep Borkar en el marco de un trabajo de investigación sobre memorización en modelos de lenguaje. El modelo ha sido entrenado durante una época sobre una muestra de un millón de secuencias de 128 tokens extraídas del dataset The Stack, un corpus masivo de código fuente. No es un modelo destinado a producción, sino un artefacto experimental diseñado para estudiar qué secuencias memoriza un modelo tras el ajuste fino.
 
-El modelo se entreno durante una epoca sobre una muestra de un millon de secuencias de 128 tokens de The Stack, con learning rate 5e-5, planificacion coseno y semilla 42. Existe un modelo hermano, "run2", entrenado sobre una muestra disjunta de un millon de secuencias, que actua como conjunto de evaluacion fresh (no visto) para el estudio de memorizacion.
+La relevancia del modelo radica en su papel dentro del paper "Predicting Memorization Before Fine-Tuning Language Models" (EACL 2027), en el que los autores entrenan un clasificador capaz de predecir, a partir del modelo base y antes de realizar el ajuste, qué secuencias serán memorizadas. Este modelo corresponde al "Run 1", cuyas secuencias memorizadas sirven para entrenar dicho clasificador, mientras que un "Run 2" independiente se emplea para evaluarlo.
 
-Su relevancia es principalmente academica: permite estudiar cuanta informacion del corpus de entrenamiento es extraible por un modelo pequeno, un tema critico en privacidad y gobernanza de datos de LLMs entrenados sobre codigo abierto. Para uso general de generacion de codigo, el modelo base Qwen2.5-1.5B (o variantes instruct) suele ser una opcion mejor documentada.
+Arquitectónicamente hereda la estructura transformer decoder-only de Qwen2.5-1.5B, con 1.543.714.304 parámetros totales y una ventana de contexto nativa de 32.768 tokens en el modelo base. La ficha se centra en sus especificaciones técnicas y en su uso legítimo como objeto de estudio de memorización, no como asistente de código general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (familia Qwen2) |
-| Parametros totales | 1.543.714.304 (~1,54B) |
-| Parametros activos | no disponible (no hay indicios de que sea MoE) |
-| Longitud de contexto | no disponible (la del modelo base Qwen2.5-1.5B es 32.768 tokens, pero no figura en la informacion proporcionada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (Qwen2), heredada del modelo base Qwen2.5-1.5B |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; el modelo base Qwen2.5-1.5B soporta 32.768 tokens |
+| Tipos de cuantizacion | no disponible (el repo solo publica safetensors en precisión completa) |
+| Idiomas soportados | no disponibles (el ajuste se realizó exclusivamente sobre código de The Stack) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-1.5B: un transformer decoder autorregresivo de la familia Qwen2, manteniendo los pesos preentrenados del modelo base como punto de partida. El ajuste fino se realizo durante una unica epoca sobre una muestra de un millon de secuencias de 128 tokens extraidas de The Stack, el amplio corpus de codigo fuente de BigCode. Los hiperparametros publicados son learning rate 5e-5, planificacion coseno y semilla 42.
+El modelo parte de Qwen2.5-1.5B, un transformer decoder-only con atención causal estándar, normalización RMSNorm, activación SwiGLU y embeddings rotatorios (RoPE). El ajuste fino se realizó durante una única época sobre una muestra de 1.000.000 de secuencias de 128 tokens extraídas de bigcode/the-stack, con una tasa de aprendizaje de 5e-5 y un schedule coseno. No se documenta el uso de RLHF, DPO ni técnicas de alineación adicionales; el objetivo es puramente de investigación sobre memorización.
 
-El detalle mas notable del entrenamiento es su proposito: este modelo ("run1") se usa para generar etiquetas de memorizacion extraible mediante decodificacion greedy con k=50 y l=50 (parametros de extraccion de n-grams). Esas etiquetas alimentan despues el entrenamiento de un clasificador que predice memorizacion. El modelo "run2", entrenado sobre una muestra disjunta de un millon de secuencias, proporciona el conjunto de evaluacion held-out. No se menciona el uso de RLHF, DPO ni instrucciones: es un fine-tune de continuacion de texto puro.
+La innovación del trabajo no reside en el modelo en sí, sino en el protocolo experimental: se entrena un clasificador que, a partir de señales del modelo base (antes del ajuste), predice qué secuencias concretas serán memorizadas tras el fine-tuning. Este modelo "Run 1" proporciona las secuencias memorizadas que alimentan el entrenamiento del clasificador, mientras que un "Run 2" independiente, entrenado sobre otra muestra distinta de un millón de secuencias, se reserva para la evaluación. La secuencia de entrenamiento es corta (128 tokens), lo que limita la ventana efectiva de contexto durante el ajuste.
 
 ## Capacidades
 
-- Generacion de texto y codigo por continuacion (pipeline text-generation, formato conversacional segun tags)
-- Completado de codigo en los lenguajes presentes en The Stack (el dataset cubre decenas de lenguajes de programacion)
-- Util como sujeto experimental para medir memorizacion extraible de datos de entrenamiento
-- Al ser un fine-tune de un modelo base (no instruct), no esta optimizado para seguir instrucciones, tool calling ni agentes; no hay evidencia de soporte de function calling
-- Capacidades multilingues: no disponible explicitamente, aunque el modelo base Qwen2.5-1.5B es multilingue
+- Generación de texto autoregresiva sobre código fuente, heredada del modelo base y sesgada hacia el estilo de The Stack.
+- Reproducción (memorización) de secuencias concretas vistas durante el ajuste fino, que es precisamente el fenómeno que el modelo está diseñado para exhibir.
+- Generación de texto conversacional básica, según el tag `conversational` del repo, aunque el ajuste sobre código puede degradar esta capacidad.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües no documentadas; el entrenamiento se limita a código.
+- No se documentan capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Investigacion en memorizacion y privacidad: generar etiquetas de memorizacion extraible (k=50, l=50 greedy) para entrenar clasificadores que predigan que secuencias seran memorizadas, replicando la metodologia del autor.
-- Estudios de extraccion de datos de entrenamiento: auditar cuantos fragmentos de The Stack pueden ser regurgitados literalmente por un modelo pequeno tras un fine-tune breve.
-- Reproduccion de experimentos: la semilla fija (42), el learning rate y el tamano de muestra documentados facilitan replicar el experimento con otros modelos base.
-- Baseline para comparaciones de memorizacion: usar run1 frente a run2 (muestra disjunta) como par control/evaluacion en estudios de generalizacion de la memorizacion.
-- Completado de codigo experimental: dado su entrenamiento sobre The Stack, puede usarse para completar fragmentos de codigo en contextos cortos (128 tokens de secuencia de entrenamiento), aunque con calidad inferior a modelos de codigo dedicados.
-- Material didactico: ejemplo practico y compacto (3,1 GB) para ensenar fine-tuning de modelos pequenos sobre corpora de codigo y analisis de memorizacion.
+- Estudio de memorización en modelos de lenguaje: el modelo permite extraer las secuencias exactas que memoriza tras el ajuste fino, sirviendo como ground truth para entrenar clasificadores de memorización.
+- Reproducción de experimentos académicos: investigadores que quieran replicar los resultados del paper pueden cargar este checkpoint y comparar las secuencias generadas con las del dataset de entrenamiento.
+- Investigación sobre privacidad y copyright en código: analizar qué fragmentos de The Stack son reproducidos literalmente permite evaluar riesgos de filtración de código licenciado.
+- Evaluación de metodologías de detección de memorización: sirve como caso controlado donde se conoce el conjunto de entrenamiento y se puede medir la tasa de extracción.
+- Docencia en cursos de seguridad de LLM: ejemplo reproducible de cómo el fine-tuning induce memorización incluso con una sola época y secuencias cortas.
+- Benchmarking de clasificadores predictivos: el par Run 1 / Run 2 permite entrenar y validar clasificadores de memorización en condiciones controladas.
+- No se recomienda su uso como asistente de código en producción, dado su propósito experimental y el riesgo elevado de reproducir fragmentos literales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de tasa de memorización cuantificada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 3,1 GB solo de pesos, con un total realista de 4-5 GB incluyendo activaciones y KV cache (estimacion basada en el tamano del repo, no dato oficial).
-- VRAM estimada con cuantizacion INT8/INT4: alrededor de 1,5-2 GB (estimacion; no hay versiones cuantizadas publicadas en la informacion disponible).
-- Cabe comodamente en GPUs de consumo: una RTX 3060 de 12 GB o incluso una RTX 3050 de 8 GB son suficientes para inferencia; para fine-tuning completo puede bastar una RTX 4090 de 24 GB dado el tamano del modelo.
-- GPUs de datacenter (A100, H100) no son necesarias salvo para entrenar el clasificador de memorizacion a escala.
-- Despliegue: compatible con la libreria transformers (library_name declarada) y con endpoints de text-generation-inference (tag endpoints_compatible); en principio tambien convertible a GGUF para llama.cpp u Ollama, aunque no hay versiones oficiales publicadas.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en fp16: aproximadamente 3,1 GB de pesos más overhead de activaciones, en torno a 4-6 GB según longitud de secuencia.
+- En cuantización de 8 bits: aproximadamente 1,6-2 GB de pesos; en 4 bits, en torno a 0,8-1 GB (estimaciones basadas en el número de parámetros, no publicadas por el autor).
+- GPU recomendadas: cualquier GPU consumer con al menos 6-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4070) para fp16; A100 o H100 no son necesarias para este tamaño.
+- Cabe holgadamente en GPUs consumer modernas e incluso en CPU con llama.cpp u Ollama si se convierte a GGUF.
+- Opciones de despliegue: transformers (formato nativo), text-generation-inference (tag `text-generation-inference` en el repo), vLLM y llama.cpp/Ollama previa conversión a GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento sobre codigo | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Propósito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jaydeepb/qwen2.5-1.5b-code-run1 | 1,54B | no disponible | Fine-tune 1 epoca sobre 1M secuencias de 128 tokens de The Stack | Apache 2.0 | Pesos en Hugging Face |
-| Qwen/Qwen2.5-1.5B (base) | 1,54B | 32.768 tokens (dato del modelo base) | Preentrenado multilingue, sin fine-tune de codigo | Apache 2.0 | Pesos en Hugging Face, muy documentado |
-| Qwen/Qwen2.5-Coder-1.5B | 1,54B | 32.768 tokens (dato del modelo base) | Preentrenado y afinado especificamente para codigo | Apache 2.0 | Pesos en Hugging Face, benchmarks publicados |
+| jaydeepb/qwen2.5-1.5b-code-run1 | 1.543.714.304 | 128 tokens de entrenamiento (32.768 en el base) | Investigación sobre memorización | apache-2.0 | Hugging Face |
+| Qwen/Qwen2.5-1.5B | 1.543.714.304 | 32.768 tokens | Modelo base generalista | apache-2.0 | Hugging Face |
+| Qwen/Qwen2.5-Coder-1.5B | 1.543.714.304 | 32.768 tokens | Generación de código en producción | apache-2.0 | Hugging Face |
 
-Para generacion de codigo real, Qwen2.5-Coder-1.5B es la alternativa mas adecuada de la misma familia; el modelo de esta ficha destaca solo en el nicho de investigacion sobre memorizacion.
+La comparación con Qwen2.5-Coder-1.5B es la más relevante para quien busque un modelo de código: este último está entrenado y alineado para generar código útil, mientras que qwen2.5-1.5b-code-run1 solo ha visto una época de secuencias cortas de The Stack y su objetivo es reproducir fragmentos, no asistir en programación. No se dispone de métricas de rendimiento comparadas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo instruct: al ser un fine-tune del modelo base para continuacion de texto, no sigue instrucciones de forma fiable ni soporta tool calling ni flujos de agentes.
-- Riesgo elevado de memorizacion y regurgitacion: es precisamente su proposito experimental; puede reproducir literalmente fragmentos de codigo de The Stack, con las implicaciones de licencia y privacidad que ello conlleva.
-- Alto riesgo de alucinacion en usos generales, agravado por el tamano (1,5B) y el entrenamiento breve (1 epoca, secuencias de solo 128 tokens).
-- Secuencias de entrenamiento de 128 tokens: el ajuste fino se limito a contextos muy cortos, lo que puede degradar el comportamiento en contextos largos respecto al modelo base.
-- Documentacion minima: la model card es muy breve; no hay benchmarks, ni datos de idiomas, ni instrucciones de uso, lo que dificulta su evaluacion para produccion.
-- Baja adopcion: 314 descargas y 0 likes en el momento de la ficha, sin comunidad de soporte.
-- Licencia Apache 2.0: permite uso comercial, pero los datos de The Stack proceden de repositorios publicos con licencias variadas; la salida del modelo puede contener codigo con restricciones de licencia originales.
+- Riesgo elevado de memorización y reproducción literal de código de The Stack, incluyendo posibles fragmentos con licencias restrictivas o datos sensibles.
+- Modelo de investigación: no ha sido alineado con RLHF/DPO ni evaluado para uso conversacional o de asistencia.
+- Ventana de entrenamiento de solo 128 tokens, muy inferior al contexto nativo del modelo base; el comportamiento en contextos largos no está validado.
+- Idiomas no documentados; el ajuste se limita a código fuente y puede degradar el rendimiento en lenguaje natural.
+- Sesgos potencialmente heredados del modelo base Qwen2.5-1.5B y del corpus The Stack (predominio de ciertos lenguajes y estilos de código).
+- Aunque la licencia es apache-2.0, el uso comercial no está recomendado por el propósito experimental y por el riesgo de reproducir código de terceros.
+- No apto para producción: sin garantías de calidad, sin benchmarks publicados y sin soporte de tool calling ni agentes.
+- El identificador arXiv (2611.38437) y la fecha de creación del repo (2026) corresponden a un trabajo futuro respecto al momento actual de consulta; verificar la vigencia de los enlaces antes de citarlos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jaydeepb/qwen2.5-1.5b-code-run1
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B
-- Dataset de entrenamiento: https://huggingface.co/datasets/bigcode/the-stack
-- Modelo hermano (run2): no disponible (no se ha encontrado enlace en la informacion proporcionada)
-- Paper, blog o demo: no disponible
+- Dataset The Stack: https://huggingface.co/datasets/bigcode/the-stack
+- Paper: https://arxiv.org/abs/2611.38437
+- Repositorio de Qwen2.5 (referencia de arquitectura): https://github.com/QwenLM/Qwen2.5

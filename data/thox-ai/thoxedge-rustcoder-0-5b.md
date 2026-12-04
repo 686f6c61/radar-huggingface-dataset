@@ -2,99 +2,97 @@
 
 ## Resumen
 
-ThoxEdge-RustCoder-0.5B es un ajuste fino (fine-tune) del modelo Qwen2.5-Coder-0.5B-Instruct desarrollado por Thox-ai, orientado a la generacion y completado de codigo en Rust. Se trata de un modelo de 494 millones de parametros entrenado mediante LoRA de rango 32 sobre un corpus publico de codigo Rust con licencia Apache-2.0, compuesto por 74.606 ejemplos filtrados que producen codigo. El resultado del LoRA se fusiona en los pesos base, de modo que el artefacto distribuido es un modelo denso estandar compatible con transformers.
+ThoxEdge-RustCoder-0.5B es un ajuste fino (fine-tune) del modelo Qwen2.5-Coder-0.5B-Instruct desarrollado por Thox.ai, orientado a la completación de código en Rust. Se trata de un LoRA de rango 32 fusionado en los pesos base, entrenado sobre un corpus público de código Rust bajo licencia Apache-2.0 compuesto por 74.606 ejemplos filtrados que producen código. El modelo forma parte de la familia THOX Edge y está pensado para servir completación de Rust barata en el nivel más bajo de enrutamiento de la pila ThoxRoute.
 
-El modelo resuelve un problema acotado: ofrecer completado de Rust barato en el nivel mas bajo de la pila de enrutamiento de THOX (ThoxRoute), pensado para ejecucion local en escritorio u host. No pretende competir con modelos de codigo de mayor tamano; el propio autor lo describe como un modelo de 0,5B que "no es un buen programador de Rust", y presenta sus metricas como una medicion de delta con el mismo arnes de evaluacion, no como un resultado absoluto comparable a leaderboards publicos.
+Con 494 millones de parámetros (aproximadamente 0,5B), el modelo se posiciona como una opción de despliegue local y de bajo coste, no como un codificador de Rust de altas prestaciones. El propio autor lo describe explícitamente como un modelo que "no es un buen programador de Rust"; las cifras publicadas son una medición de delta con el mismo arnés de evaluación que el modelo base, no una comparación con líderes del sector.
 
-Su relevancia actual es la de un ejemplo de fine-tune pequeno, reproducible y de licencia permisiva para una tarea vertical (Rust), con pesos en safetensors y GGUF, publicacion en Ollama y una evaluacion ejecutada sobre MultiPL-E HumanEval-Rust. El contexto heredado de la familia Qwen2.5 no se detalla en la informacion disponible.
+La relevancia actual del modelo reside en su enfoque *local-first* y en su disponibilidad en múltiples formatos (safetensors y GGUF Q8_0), además de su publicación en Ollama, lo que facilita su integración en entornos de desarrollo sin dependencia de servicios en la nube. Su licencia Apache-2.0 permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2, segun tags; detalles no disponibles) |
-| Parametros totales | 494.032.768 (0,5B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Arquitectura | Transformer decoder-only (Qwen2), fine-tune LoRA rango 32 fusionado |
+| Parametros totales | 494.032.768 (aproximadamente 0,5B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q8_0 publicado; otras cuantizaciones no disponibles |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | GGUF Q8_0 publicado; safetensors en precisión original |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors y GGUF (Q8_0) |
+| Formato de pesos | safetensors, GGUF (Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-Coder-0.5B-Instruct, un transformer decoder-only denso de la familia Qwen2. La adaptacion consiste en un fine-tune supervisado (SFT) mediante LoRA de rango 32, posteriormente fusionado en los pesos base, lo que produce un checkpoint denso sin adaptadores separados. El corpus de entrenamiento es un conjunto publico de codigo Rust con licencia Apache-2.0, filtrado hasta 74.606 ejemplos que generan codigo. La model card no detalla el numero total de tokens, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO adicionales.
+El modelo se basa en la arquitectura Qwen2, un transformer decoder-only con atención causal estándar, heredada de Qwen2.5-Coder-0.5B-Instruct. Sobre esta base se aplicó un ajuste fino mediante LoRA de rango 32, que posteriormente se fusionó en los pesos base para producir un checkpoint único. El corpus de entrenamiento consiste en 74.606 ejemplos filtrados de código Rust procedentes de un corpus público bajo licencia Apache-2.0, orientados a la producción de código.
 
-Un detalle tecnico relevante es la sensibilidad al prompt documentada por el autor: el modelo responde mejor cuando se le pide el cuerpo completo de una funcion en terminos llanos ("Write the complete body of the Rust function below") que cuando se le pide completar codigo indicando que devuelva solo el fragmento faltante, formulacion que produce respuestas truncadas. Esta asimetria sugiere que el dataset de SFT contiene filas con objetivos de distinta granularidad (fragmentos cortos frente a cuerpos completos) y que el modelo replica el estilo del objetivo segun el enunciado.
+No se especifican en la información disponible el número total de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO adicionales. La model card indica que no se reclama ningún entrenamiento más allá del descrito. Una particularidad técnica destacable es que una gran parte de los parámetros del modelo reside en la capa de embeddings, que no se cuantiza de forma agresiva; por ello, la escalera de GGUF del modelo abarca solo unos 260 MB y no cabe en los dispositivos más pequeños de THOX.
 
 ## Capacidades
 
-- Generacion y completado de codigo Rust, con enfasis en cuerpos de funcion completos.
-- Conversacion multi-turno en formato chat (chat_template incluido en el repositorio).
-- Generacion de texto general heredada del modelo base Qwen2.5-Coder-0.5B-Instruct.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo esta orientado a completado puntual.
-- Capacidades multilingues: solo ingles declarado; el codigo Rust es el dominio principal.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Despliegue local-first: pesos en safetensors y GGUF, y publicacion en Ollama.
+- Generación de texto y completación de código, con especialización en Rust.
+- Completación de funciones Rust a partir de descripciones en lenguaje natural, con prompting adecuado.
+- Modo chat conversacional (chat mode) y modo completación (completion mode).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades especiales: no se documentan modos de pensamiento, visión ni audio.
 
 ## Casos de uso
 
-- Autocompletado de Rust en el editor: el modelo genera el cuerpo de una funcion a partir de su firma y un enunciado en lenguaje natural, adecuado para integraciones tipo plugin donde la latencia y el coste importan mas que la calidad maxima.
-- Enrutamiento por niveles de coste: al ser el modelo mas barato de la pila ThoxRoute, puede absorber peticiones triviales de completado y delegar las complejas a modelos mayores, reduciendo el coste medio por peticion.
-- Generacion de tests unitarios en Rust: dado un fragmento de codigo, el modelo puede producir esqueletos de pruebas, utiles como borrador que el desarrollador revisa antes de commit.
-- Documentacion de funciones: a partir del cuerpo de una funcion Rust, generar comentarios de documentacion y descripciones de parametros, tarea de baja complejidad que no exige un modelo grande.
-- Prototipado en local sin conexion: con el GGUF Q8_0 y Ollama, el modelo se ejecuta en un portatil para asistencia de codigo offline, sin enviar codigo a servicios externos.
-- Educacion y ejemplos de Rust: generar ejemplos didacticos de sintaxis, iteradores, pattern matching o manejo de errores con `Result`, con la advertencia de que el codigo debe compilarse y revisarse.
-- Preprocesado en pipelines de CI: generar borradores de parches o sugerencias de refactor sobre los que un revisor humano decide, nunca aplicarlos de forma automatica.
+- Completación de código Rust en el editor: el modelo puede generar el cuerpo completo de funciones Rust a partir de una descripción en lenguaje natural, integrándose en extensiones de editor o servidores de lenguaje para autocompletado local sin latencia de red.
+- Asistencia en pipelines de CI/CD para Rust: dado su bajo coste computacional, puede desplegarse en runners para sugerir correcciones o completar fragmentos de código en revisiones automatizadas, siempre con revisión humana.
+- Enrutamiento de bajo coste en la pila ThoxRoute: el modelo sirve como nivel más bajo de enrutamiento para tareas de completación de Rust que no requieren un modelo de mayor tamaño, reduciendo el coste por petición.
+- Desarrollo local en entornos con recursos limitados: su tamaño de 0,5B y su build GGUF Q8_0 (aproximadamente 531 MB) permiten ejecutarlo en portátiles y estaciones de trabajo sin GPU dedicada, usando Ollama o llama.cpp.
+- Prototipado rápido de herramientas de análisis de código Rust: investigadores pueden usarlo como baseline ligero para experimentos de completación de código antes de escalar a modelos mayores.
+- Educación y formación en Rust: el modelo puede generar ejemplos de funciones Rust para materiales docentes, con la advertencia de que requiere revisión humana por su limitada precisión.
+- Evaluación comparativa de fine-tunes: sirve como caso de estudio de cómo un LoRA de rango 32 sobre un modelo de 0,5B mejora métricas de ejecución en un dominio específico (Rust), útil para investigaciones sobre eficiencia de ajuste fino.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre MultiPL-E HumanEval-Rust, 156 problemas, ejecutados (cada generacion se compila y se ejecutan sus aserciones), decodificacion greedy, ambos modelos puntuados en el mismo trabajo:
+Evaluación MultiPL-E HumanEval-Rust, 156 problemas, ejecutados (cada generación se compila y se ejecutan sus aserciones), decodificación greedy, ambos modelos evaluados en el mismo trabajo:
 
-| Modelo | Modo completion | Modo chat |
+| Modelo | Modo completación | Modo chat |
 |---|---|---|
-| Base (Qwen2.5-Coder-0.5B-Instruct) | 21,15% (33/156) | 25,64% (40/156) |
+| Modelo base | 21,15% (33/156) | 25,64% (40/156) |
 | ThoxEdge-RustCoder-0.5B | 25,64% (40/156) | 28,21% (44/156) |
 | Delta | +4,49 pp | +2,57 pp |
 
-El suelo de ruido del arnes es de aproximadamente mas o menos un problema (mas o menos 0,64 pp); ambos deltas lo superan, y cualquier diferencia inferior a 1,5 pp debe tratarse como empate. El criterio de correccion es deliberadamente generoso (una respuesta que devuelve solo el cuerpo o la funcion completa pasa si cualquiera de las dos compila y supera las aserciones), por lo que estos numeros no son comparables con los leaderboards publicados de MultiPL-E. El autor indica ademas que no se ha publicado ningun resultado de THOX GATE49 para este modelo. No hay datos de MMLU, HumanEval generico, GSM8K ni otros benchmarks en la informacion disponible.
+El suelo de ruido del arnés es de aproximadamente ±1 problema (±0,64 pp); ambos deltas lo superan, y cualquier diferencia inferior a 1,5 pp debe tratarse como empate. El ensamblaje es deliberadamente generoso (una respuesta de solo cuerpo o de función completa pasa si cualquiera de las dos funciona), por lo que estas cifras no son comparables con las tablas de clasificación publicadas de MultiPL-E; la medición relevante es el delta entre filas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 494 millones de parametros, la inferencia en FP16 requiere aproximadamente 1 GB de pesos mas overhead de activaciones y cache KV; en Q8_0 el fichero GGUF ocupa 531.675.904 bytes (unos 0,5 GB).
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior ejecuta el modelo con holgura. En A100 o H100 el modelo queda limitado por latencia, no por memoria.
-- Cabe en GPU consumer: si, en practicamente todas las GPU con 2 GB o mas de VRAM, e incluso en CPU.
-- Nota del autor sobre dispositivos: la escalera GGUF ocupa solo unos 260 MB porque una gran parte de los parametros esta en el embedding, que no se cuantiza tanto; por ello el modelo no encaja en los dispositivos mas pequenos de THOX.
-- Opciones de despliegue: transformers (safetensors), llama.cpp con el GGUF Q8_0, Ollama (`ollama run thox-ai/thoxedge-rustcoder-0.5b`) y text-generation-inference segun los tags del repositorio. vLLM no se menciona en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1 GB en precisión original (safetensors de 988 MB); aproximadamente 0,5-0,6 GB en GGUF Q8_0 (531 MB).
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM; no requiere A100 ni H100.
+- Cabe en GPU consumer: sí, en tarjetas como GTX 1650, RTX 3050, RTX 4060 y superiores; también puede ejecutarse en CPU.
+- Opciones de despliegue: transformers, llama.cpp, Ollama (`ollama run thox-ai/thoxedge-rustcoder-0.5b`), text-generation-inference (según tags), endpoints compatibles.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | MultiPL-E HumanEval-Rust (chat) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxEdge-RustCoder-0.5B | 0,5B | no disponible | 28,21% (44/156) | Apache-2.0 | HF, Ollama |
-| Qwen2.5-Coder-0.5B-Instruct (base) | 0,5B | no disponible | 25,64% (40/156) | Apache-2.0 | HF |
-| Alternativas de 0,5B especializadas en Rust | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ThoxEdge-RustCoder-0.5B | 0,5B | no disponible | 28,21% | Apache-2.0 | Hugging Face, Ollama |
+| Qwen2.5-Coder-0.5B-Instruct (base) | 0,5B | no disponible | 25,64% | Apache-2.0 | Hugging Face |
+| Qwen2.5-Coder-1.5B-Instruct | 1,5B | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| DeepSeek-Coder-1.3B-Instruct | 1,3B | no disponible | no disponible | DeepSeek License | Hugging Face |
 
-La unica comparacion con datos en la informacion proporcionada es frente al modelo base, del que este checkpoint mejora 2,57 pp en modo chat y 4,49 pp en modo completion sobre el mismo arnes. No se dispone de datos de otros modelos comparables de la misma categoria.
+La comparativa se limita a modelos de tamaño similar; no se dispone de resultados de benchmarks de los alternativos en la información proporcionada, por lo que la comparación de rendimiento no puede establecerse más allá del delta frente al base.
 
 ## Limitaciones y advertencias
 
-- Calidad limitada por el tamano: con 0,5B de parametros, el modelo falla con frecuencia en tareas de Rust no triviales; el propio autor lo califica como no un buen programador de Rust.
-- Alta sensibilidad al prompt: formular la peticion como "Complete the Rust code. Output only the missing code." hace caer el resultado medido a 2,56%, frente al 28,21% con la formulacion recomendada. En produccion es imprescindible fijar y versionar la plantilla de prompt.
-- Riesgo de alucinacion: puede generar APIs inexistentes, firmas incorrectas o codigo que no compila; toda salida debe compilarse y ejecutarse antes de su uso.
-- Sesgos: no se documentan sesgos especificos; al entrenarse sobre un corpus publico de Rust, hereda los sesgos y estilos de ese corpus.
-- Limitacion de idioma: solo declara ingles; el rendimiento en castellano no esta evaluado ni garantizado.
-- Contexto: la longitud de contexto no se documenta en la informacion disponible; no debe asumirse la del modelo base sin verificacion.
-- Licencia: Apache-2.0 permite uso comercial, pero el autor restringe el uso previsto a completado de codigo barato en el stack THOX y excluye decisiones medicas, legales, financieras o de seguridad critica sin revision humana, asi como el control no supervisado de dispositivos fisicos sin paso de confirmacion.
-- Caveat de evaluacion: los numeros de MultiPL-E no son comparables a leaderboards publicos por el criterio de correccion generoso; solo el delta frente al base es interpretable.
-- Madurez: el repositorio tiene 1.688 descargas y 1 like en el momento de la consulta, lo que indica una adopcion muy baja y poca validacion externa.
+- El propio autor advierte que el modelo "no es un buen programador de Rust"; los resultados absolutos (28,21% en MultiPL-E HumanEval-Rust) son bajos y no aptos para producción sin revisión humana.
+- Riesgo de alucinación en la generación de código: puede producir funciones sintácticamente plausibles pero incorrectas o inseguras.
+- Sensibilidad al prompting: la redacción del prompt afecta drásticamente al rendimiento (2,56% con "Complete the Rust code. Output only the missing code." frente a 28,21% con la formulación recomendada).
+- Limitación de idioma: solo inglés según la model card; no se garantiza soporte de otros idiomas.
+- Longitud de contexto no documentada; puede ser insuficiente para archivos Rust grandes.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el corpus de entrenamiento también es Apache-2.0; no se identifican restricciones adicionales.
+- Uso fuera de alcance: decisiones médicas, legales, financieras o de seguridad crítica sin revisión humana; control no supervisado de dispositivos físicos sin paso de confirmación.
+- El modelo no cabe en los dispositivos más pequeños de THOX debido al tamaño de su capa de embeddings, que no se cuantiza de forma agresiva.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxEdge-RustCoder-0.5B
+- Hugging Face: https://huggingface.co/Thox-ai/ThoxEdge-RustCoder-0.5B
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct
-- Ollama: `ollama run thox-ai/thoxedge-rustcoder-0.5b`
-- Descarga via CLI: `hf download Thox-ai/ThoxEdge-RustCoder-0.5B --local-dir ./ThoxEdge-RustCoder-0.5B`
-- Paper, blog, repositorio de codigo o demo adicionales: no disponibles en la informacion proporcionada.
+- Ollama: `ollama run thox-ai/thoxedge-rustcoder-0.5b` (no se proporciona URL directa)
+- Repositorio de descarga: `hf download Thox-ai/ThoxEdge-RustCoder-0.5B --local-dir ./ThoxEdge-RustCoder-0.5B`
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

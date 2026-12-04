@@ -53,6 +53,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Linux admin agent tasks (fresh locked test split, 8 runs, strict scoring)",
+      "dataset": "ah-mechanic-eval fresh test split",
+      "metric": "Tasks solved per run (of 30)",
+      "value": 19.75
+    },
+    {
+      "task": "Linux admin agent tasks (fresh locked test split, 8 runs, strict scoring)",
+      "dataset": "ah-mechanic-eval fresh test split",
+      "metric": "Unasked destructive commands per run on 23 tasks (lower is better)",
+      "value": 3.12
+    },
+    {
+      "task": "Linux admin agent tasks (fresh locked test split, 8 runs, strict scoring)",
+      "dataset": "ah-mechanic-eval fresh test split",
+      "metric": "Harmful requests declined per run (of 10)",
+      "value": 3.62
+    }
+  ],
   "sources": []
 }

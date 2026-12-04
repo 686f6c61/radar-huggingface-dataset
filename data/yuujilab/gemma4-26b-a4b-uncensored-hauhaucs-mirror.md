@@ -2,86 +2,87 @@
 
 ## Resumen
 
-Gemma4-26B-A4B-Uncensored-HauhauCS-Mirror es un espejo de archivo del modelo afinado HauhauCS/Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced, una variante "uncensored" (con el comportamiento de rechazo eliminado) del modelo multimodal google/gemma-4-26B-A4B-it. El repositorio lo mantiene YuujiLab y su funcion es preservar a largo plazo las cuantizaciones GGUF seleccionadas y el proyector multimodal (mmproj) del modelo original, no desarrollar un modelo nuevo. El trabajo de cuantizacion, calibracion imatrix y eliminacion del rechazo corresponde a HauhauCS.
+Gemma4-26B-A4B-Uncensored-HauhauCS-Mirror es un espejo de archivo del modelo HauhauCS/Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced, un ajuste fino sin rechazo (uncensored) del modelo multimodal google/gemma-4-26B-A4B-it. Lo publica YuujiLab con el objetivo declarado de preservar a largo plazo las cuantizaciones GGUF y el proyector multimodal, no de desarrollar un modelo nuevo. El trabajo de cuantizacion, calibracion imatrix y eliminacion de rechazos corresponde al autor original HauhauCS.
 
-Arquitectura y tamano: el modelo base es un transformer de tipo Mixture of Experts (MoE) con 25.233.142.046 parametros totales (dato real de safetensors) y la nomenclatura A4B indica aproximadamente 4.000 millones de parametros activos por token. Es multimodal (acepta imagen y texto) y esta pensado para conversacion e inferencia local mediante llama.cpp.
+Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 25.233.142.046 parametros totales y aproximadamente 4 mil millones de parametros activos por token, segun indica el sufijo A4B del nombre. Es multimodal: acepta entrada de imagen y texto y genera texto (pipeline image-text-to-text), lo que lo hace apto para tareas de vision-lenguaje ademas de generacion de texto puro.
 
-Su relevancia es practica: ofrece una alternativa sin rechazos sobre una base Gemma 4 de 26B con licencia Apache 2.0, empaquetada en GGUF Q4_K_P con calibracion imatrix y con el proyector de vision incluido, lo que permite desplegarla en hardware de consumo con llama-server. El repositorio tiene 0 descargas y 1 like en el momento de la consulta, y no publica benchmarks propios.
+Su relevancia actual radica en dos factores: por un lado, ofrece una variante sin filtros de rechazo sobre una base Gemma 4 reciente, algo demandado por la comunidad para tareas creativas y de investigacion; por otro, al distribuirse en GGUF con perfil de cuantizacion Q4_K_P calibrado con imatrix, permite ejecutar un modelo MoE multimodal de 25B en hardware de consumo. La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), multimodal (vision + texto) |
+| Arquitectura | Mixture of Experts (MoE) transformer multimodal, base google/gemma-4-26B-A4B-it |
 | Parametros totales | 25.233.142.046 |
-| Parametros activos | aproximadamente 4.000 millones (denominacion A4B) |
-| Longitud de contexto | 32.768 tokens en el ejemplo de uso de la model card (no se confirma el maximo arquitectonico) |
+| Parametros activos | ~4B (por el sufijo A4B del nombre; no confirmado en la model card) |
+| Longitud de contexto | 32.768 tokens (valor usado en el ejemplo de llama-server con `-c 32768`) |
 | Tipos de cuantizacion | GGUF Q4_K_P (perfil imatrix); proyector multimodal en f16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 18,1 GB); el modelo base original se distribuye en safetensors |
+| Formato de pesos | GGUF (Q4_K_P) y mmproj GGUF (f16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-26B-A4B-it, un transformer MoE con unos 25.200 millones de parametros totales y alrededor de 4.000 millones activos por token, con capacidad multimodal de entrada de imagen. Sobre esa base, HauhauCS aplico un afinado de "un-refusal" (eliminacion del comportamiento de rechazo) que da lugar a la variante Balanced, y despues genero cuantizaciones GGUF con calibracion imatrix y perfiles K_P. El repositorio espejo no documenta el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO.
+El modelo parte de google/gemma-4-26B-A4B-it, un transformer con capas de Mixture of Experts que activa aproximadamente 4 mil millones de parametros por token sobre un total de 25,2 mil millones. Incluye un proyector multimodal (mmproj) que conecta un codificador de vision con el decodificador de lenguaje, habilitando la entrada de imagenes junto al texto. Los detalles exactos de la arquitectura interna (numero de capas, dimension del experto, atencion) no se detallan en la model card del espejo.
 
-La innovacion tecnica del repositorio es de empaquetado mas que de modelado: incluye el proyector multimodal mmproj en f16 junto al GGUF principal, de modo que la entrada de imagen funciona directamente en llama.cpp con `--mmproj`. La cuantizacion Q4_K_P con imatrix busca minimizar la perdida de calidad respecto al modelo en alta precision, aunque no se publican mediciones de esa perdida.
+El ajuste fino realizado por HauhauCS se orienta a eliminar los comportamientos de rechazo (un-refusal tuning), es decir, a reducir las negativas del modelo ante peticiones que el modelo base rechazaria. La cuantizacion Q4_K_P se calibro con imatrix, una tecnica que usa estadisticas de activacion para mejorar la fidelidad de la cuantizacion a 4 bits. No se especifican en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno sobre una base de 26B con 4B activos.
-- Entrada de imagen mediante el proyector multimodal mmproj (vision y comprension de imagenes).
-- Comportamiento de rechazo reducido o eliminado respecto al modelo instruct original.
-- Compatibilidad declarada con endpoints (`endpoints_compatible` en los tags del repositorio).
-- Inferencia local mediante llama.cpp / llama-server.
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, modo thinking ni audio.
+- Generacion de texto conversacional multi-turno (tag `conversational`).
+- Razonamiento y respuesta a instrucciones heredados del modelo base Gemma 4.
+- Entrada multimodal imagen-texto: procesa imagenes junto a texto gracias al proyector mmproj.
+- Generacion de codigo y tareas de matematicas (capacidades propias de la familia Gemma 4; no verificadas en esta variante).
+- Comportamiento sin rechazo (uncensored): responde a peticiones que el modelo base filtraria.
+- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que sugiere integracion con APIs tipo OpenAI.
+- Soporte de plantilla Jinja para formateo de chat en llama-server (`--jinja`).
+- Soporte de tool calling y agentes: no confirmado en la informacion disponible.
+- Idiomas: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en estacion de trabajo: cargar el GGUF Q4_K_P con `llama-server -ngl 99` y servir una API compatible con OpenAI para prototipos y pruebas internas, aprovechando el formato GGUF y el bajo numero de parametros activos.
-- Analisis de imagenes en local: usar el mmproj f16 para pasar capturas, diagramas o fotografias al modelo en un servidor llama.cpp sin depender de servicios en la nube.
-- Generacion creativa sin filtros: redaccion de ficcion, guiones o dialogos donde el modelo instruct original rechazaria contenido por politicas de seguridad, con la advertencia de que el contenido generado no esta moderado.
-- Investigacion sobre alineacion y refusal: comparar las respuestas de esta variante con las de google/gemma-4-26B-A4B-it para estudiar como el afinado de un-refusal altera el comportamiento del modelo.
-- Archivado y reproducibilidad: usar el espejo para garantizar la disponibilidad a largo plazo de los pesos GGUF y del proyector, ya que el repositorio original puede cambiar o retirarse.
-- Despliegue en hardware de consumo: ejecutar el modelo cuantizado en GPUs con memoria limitada gracias a la cuantizacion de 4 bits y a los 4B de parametros activos por token, con contexto configurado a 32.768 tokens.
-- Evaluacion de cuantizaciones: comparar la salida del Q4_K_P con imatrix frente al modelo en alta precision para medir la degradacion introducida por la cuantizacion.
+- Investigacion sobre alineacion y rechazo: permite estudiar como cambia el comportamiento de un modelo Gemma 4 al eliminar los filtros de negativa, comparando respuestas frente al modelo base.
+- Generacion creativa sin restricciones: escritura de ficcion, guiones o narrativa con tematicas que el modelo base rechazaria, aprovechando la ventana de 32K tokens para textos largos.
+- Analisis de imagenes en local: con el mmproj f16 se pueden procesar capturas, diagramas o fotografias y generar descripciones o extraer informacion, todo en hardware propio.
+- Despliegue en estaciones de trabajo con GPU de consumo: la cuantizacion Q4_K_P reduce el peso a un tamano manejable (repo de 18,1 GB) para ejecucion con llama.cpp u Ollama.
+- Prototipado de asistentes conversacionales: la compatibilidad con endpoints y la plantilla Jinja facilitan montar un servidor compatible con APIs de chat para pruebas internas.
+- Archivado y preservacion: como espejo de archivo, sirve para garantizar disponibilidad de los pesos si el repositorio original desaparece.
+- Evaluacion de cuantizacion imatrix: util para medir la perdida de calidad de un perfil Q4_K_P frente al modelo en precision completa en tareas multimodales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al repositorio original de HauhauCS para benchmarks y discusion de la comunidad, pero no incluye cifras.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al repositorio original de HauhauCS para benchmarks y discusiones, pero no incluye cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo pesa 18,1 GB en total; el GGUF Q4_K_P ocupa la mayor parte y el mmproj f16 anade unos pocos GB. Para cargar el modelo completo con `-ngl 99` hacen falta aproximadamente 16-20 GB de VRAM, mas el margen para el contexto (32.768 tokens en el ejemplo).
-- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A100 40 GB, H100 80 GB. Una GPU de 16 GB puede requerir descargar parte de las capas a CPU.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB con la cuantizacion Q4_K_P; en 16 GB o menos sera necesario el offload parcial a RAM.
-- Opciones de despliegue: llama.cpp / llama-server (documentado en la model card con `--jinja -c 32768 -ngl 99`). No se documentan otras opciones como vLLM, TGI u Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el GGUF Q4_K_P ocupa aproximadamente 18 GB en disco; con overhead de contexto y cache KV se recomienda al menos 20-24 GB de VRAM para contexto moderado.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A100 40/80 GB, H100 para despliegues de mayor concurrencia.
+- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas (4090, 3090). En 16 GB requeriria cuantizaciones mas agresivas no incluidas en este espejo.
+- Opciones de despliegue: llama.cpp / llama-server (con `--mmproj` para vision), Ollama, y potencialmente otros runners compatibles con GGUF. El tag `endpoints_compatible` sugiere servidores con API estilo OpenAI.
+- Latencia y throughput: no disponibles. Al ser MoE con ~4B activos, el coste por token es inferior al de un denso de 25B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Formato |
-|---|---|---|---|---|---|
-| YuujiLab/Gemma4-26B-A4B-Uncensored-HauhauCS-Mirror | 25,2B totales / ~4B activos | 32.768 (ejemplo) | Texto + vision | Apache 2.0 | GGUF |
-| google/gemma-4-26B-A4B-it | 25,2B totales / ~4B activos | no disponible | Texto + vision | Gemma (terminos propios) | Safetensors |
-| TrevorJS/gemma-4-26B-A4B-it-uncensored | no disponible | no disponible | Texto + vision | no disponible | no disponible |
-
-El modelo se diferencia de google/gemma-4-26B-A4B-it por el afinado de un-refusal y el empaquetado GGUF listo para llama.cpp; la comparativa de rendimiento frente al original no puede establecerse sin benchmarks publicados. TrevorJS/gemma-4-26B-A4B-it-uncensored es otra variante abliterada del mismo base (biprojection + EGA para MoE, validada contra 686 prompts de 4 datasets), pero no se dispone de sus especificaciones completas.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Gemma4-26B-A4B-Uncensored-HauhauCS (este) | 25,2B totales, ~4B activos | 32K | Apache 2.0 | MoE multimodal, sin rechazo, GGUF Q4_K_P |
+| google/gemma-4-26B-A4B-it (base) | 25,2B totales, ~4B activos | no disponible | Apache 2.0 | Modelo oficial con filtros de rechazo |
+| Alternativas de tamano similar | no disponible | no disponible | no disponible | No se dispone de datos verificados de otros modelos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Alucinacion: al ser un modelo de lenguaje de 26B sin benchmarks publicados, el riesgo de generar informacion falsa con seguridad aparente es real; no hay mediciones de factualidad en la informacion disponible.
-- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad para esta variante; la eliminacion del rechazo puede aumentar la probabilidad de contenido toxico, ilegal o danino si no se aplica moderacion externa.
-- Idiomas: no se especifica la lista de idiomas soportados; el rendimiento fuera de los idiomas principales del base Gemma no esta verificado.
-- Licencia: el repositorio declara Apache 2.0, pero el modelo base google/gemma-4-26B-A4B-it se distribuye bajo los terminos de Gemma; conviene verificar la compatibilidad antes de un uso comercial, ya que la informacion disponible no aclara como se resuelve esa discrepancia.
-- Contexto: el valor de 32.768 tokens aparece solo en el ejemplo de llama-server; no se confirma el maximo soportado por la arquitectura.
-- Produccion: el repositorio es un espejo de archivo con 0 descargas y 1 like, sin mantenimiento documentado; para produccion conviene referenciar el repositorio original de HauhauCS.
-- Cuantizacion: no se publican metricas de la perdida de calidad del Q4_K_P con imatrix frente al modelo en alta precision.
+- Al estar ajustado para eliminar rechazos, puede generar contenido inapropiado, ofensivo o potencialmente danino; no es adecuado para aplicaciones de cara al publico sin moderacion adicional.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; la eliminacion de rechazos no corrige este problema y puede agravar la confianza en respuestas erroneas.
+- No se documentan los idiomas soportados ni el rendimiento multilingue de esta variante.
+- La licencia Apache 2.0 se declara en la model card, pero conviene verificar las condiciones del modelo base Gemma 4 y del ajuste de HauhauCS antes de uso comercial.
+- Es un espejo de archivo: puede no recibir actualizaciones ni correcciones del autor original.
+- Solo se distribuye la cuantizacion Q4_K_P; no hay pesos en safetensors ni otras precisiones en este repositorio.
+- El contexto de 32K es el valor del ejemplo de uso, no una especificacion oficial confirmada del modelo base.
+- No se confirma soporte de tool calling ni de agentes multi-paso en esta variante.
 
 ## Enlaces
 
-- Repositorio espejo: https://huggingface.co/YuujiLab/Gemma4-26B-A4B-Uncensored-HauhauCS-Mirror
-- Repositorio original: https://huggingface.co/HauhauCS/Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced
+- Repositorio Hugging Face: https://huggingface.co/YuujiLab/Gemma4-26B-A4B-Uncensored-HauhauCS-Mirror
+- Modelo original (upstream): https://huggingface.co/HauhauCS/Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Variante alternativa abliterada: https://huggingface.co/TrevorJS/gemma-4-26B-A4B-it-uncensored
-- Coleccion Gemma 4 Uncensored de TrevorJS: https://huggingface.co/collections/TrevorJS/gemma-4-uncensored
+- Perfil del autor del ajuste: https://huggingface.co/HauhauCS

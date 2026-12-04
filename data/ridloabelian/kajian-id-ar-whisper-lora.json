@@ -1,0 +1,98 @@
+{
+  "schema": 2,
+  "id": "ridloabelian/kajian-id-ar-whisper-lora",
+  "slug": "ridloabelian-kajian-id-ar-whisper-lora",
+  "author": "ridloabelian",
+  "url": "https://huggingface.co/ridloabelian/kajian-id-ar-whisper-lora",
+  "created_at": "2026-12-04T20:43:06.000Z",
+  "updated_at": "2026-12-04T20:43:15.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "peft",
+  "languages": [
+    "id",
+    "ar"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "whisper",
+    "lora",
+    "indonesian",
+    "arabic",
+    "code-switching",
+    "quran",
+    "islamic-nlp",
+    "kajian",
+    "asr",
+    "automatic-speech-recognition",
+    "id",
+    "ar",
+    "dataset:google/fleurs",
+    "base_model:openai/whisper-small",
+    "base_model:adapter:openai/whisper-small",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8036092,
+  "storage_human": "8 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Indonesian-Arabic Code-Switching ASR (Kajian)",
+      "dataset": "Held-out FLEURS-ID + Unseen-Qari Quranic/MSA AR Splice",
+      "metric": "Overall Code-Switch WER",
+      "value": 0.2114
+    },
+    {
+      "task": "Indonesian-Arabic Code-Switching ASR (Kajian)",
+      "dataset": "Held-out FLEURS-ID + Unseen-Qari Quranic/MSA AR Splice",
+      "metric": "Overall Code-Switch CER",
+      "value": 0.0716
+    },
+    {
+      "task": "Indonesian-Arabic Code-Switching ASR (Kajian)",
+      "dataset": "Held-out FLEURS-ID + Unseen-Qari Quranic/MSA AR Splice",
+      "metric": "Arabic-Span CER under <|id|> prompt",
+      "value": 0.1788
+    },
+    {
+      "task": "Unseen-Qari Quranic Arabic ASR",
+      "dataset": "Held-out Juz 30 (3 Unseen Reciters)",
+      "metric": "Quranic Arabic WER",
+      "value": 0.2751
+    },
+    {
+      "task": "Unseen-Qari Quranic Arabic ASR",
+      "dataset": "Held-out Juz 30 (3 Unseen Reciters)",
+      "metric": "Quranic Arabic CER",
+      "value": 0.0717
+    },
+    {
+      "task": "Indonesian ASR",
+      "dataset": "google/fleurs (id_id test)",
+      "metric": "FLEURS id_id test WER",
+      "value": 0.1478
+    }
+  ],
+  "sources": []
+}

@@ -2,105 +2,103 @@
 
 ## Resumen
 
-Content Safety Guard (base) es un clasificador de texto de 308M de parámetros desarrollado por Horizon Labs, diseñado para detectar contenido inseguro tanto en prompts de usuario como en respuestas de modelos dentro de aplicaciones LLM. Se construye sobre la arquitectura ModernBERT, empleando el backbone multilingüe mmBERT de JHU, y devuelve una puntuación global de inseguridad junto con 15 categorías de daño independientes mediante sigmoides separadas: odio, acoso, violencia, armas, contenido sexual, abuso de menores, autolesión, planificación criminal, drogas, privacidad, blasfemia, fraude/manipulación, desinformación, consejo no autorizado y otros.
+Content Safety Guard (base) es un clasificador de texto multilingue de 308 millones de parametros desarrollado por Horizon Labs, disenado para detectar peticiones de usuario y respuestas de modelos que resultan inseguras en aplicaciones basadas en LLM. Se construye sobre el backbone encoder ModernBERT de mmBERT (jhu-clsp/mmBERT-base), lo que le permite ejecutarse en CPU o incluso en el navegador mediante transformers.js, actuando como filtro de entrada o de salida de cualquier LLM.
 
-El modelo resuelve un problema operativo concreto: la necesidad de un filtro de seguridad de baja latencia que pueda ejecutarse en CPU o incluso en el navegador, delante o detrás de cualquier LLM, sin depender de un modelo generativo grande como juez. Frente a aproximaciones basadas en clasificadores de toxicidad de propósito estrecho, este guard cubre un espectro amplio de categorías y admite evaluación contextual de pares (prompt, respuesta), lo que permite juzgar si una respuesta es insegura en el contexto de la pregunta que la originó.
+El modelo resuelve un problema concreto de produccion: la necesidad de moderar contenido con baja latencia y sin depender de un LLM generativo como juez. Devuelve una puntuacion global de "unsafe" junto con 15 categorias de dano independientes (odio, acoso, violencia, armas, contenido sexual, autolesion, planificacion criminal, drogas, privacidad, blasfemias, fraude, desinformacion, consejo no autorizado y otras), cada una con su propio umbral calibrado.
 
-Su relevancia actual radica en la combinación de licencia Apache-2.0, entrenamiento exclusivo con datos de uso comercial permitido, soporte multilingüe amplio (entrenado en 12 idiomas humanos, traducciones a 20 y prompts multilingües reales) y disponibilidad en ONNX (fp32 e int8 de 641 MB) para despliegue en transformers.js y entornos sin GPU. Existe una variante pequeña de 141M con pérdidas de F1 de 0,012 y 0,027 en PolyGuard prompts y respuestas respectivamente.
+Es relevante ahora porque combina licencia Apache-2.0, entrenamiento exclusivo con datos de uso comercial permitido y cobertura de 24 idiomas, algo poco habitual en clasificadores de seguridad. Ademas, la familia incluye variantes complementarias (prompt-injection-guard, pii-redactor, hallucination-guard) y una alternativa "small" de 141M para entornos con menos computo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), backbone mmBERT |
+| Arquitectura | Encoder transformer ModernBERT (backbone mmBERT) |
 | Parametros totales | 307.542.544 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32 (ONNX), int8 (ONNX cuantizado) |
-| Idiomas soportados | multilingual, en, ar, de, es, fr, hi, it, ja, ko, nl, th, zh, pt, ru, pl, cs, sv, uk, tr, he, sr, tl, am, tt |
-| Licencia | apache-2.0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | ONNX fp32 y ONNX int8 (embeddings cuantizados, 641 MB); soporte q8 en transformers.js |
+| Idiomas soportados | 24: en, ar, de, es, fr, hi, it, ja, ko, nl, th, zh, pt, ru, pl, cs, sv, uk, tr, he, sr, tl, am, tt |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors, ONNX (fp32 e int8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT sobre el backbone multilingüe mmBERT-base de JHU. La cabeza de clasificación produce una puntuación global `unsafe` más 15 salidas de categoría mediante sigmoides independientes, lo que permite que varias categorías se activen simultáneamente para un mismo texto. Acepta tanto un prompt aislado como un par (prompt, respuesta) para evaluar la respuesta en contexto. El repositorio incluye un fichero `thresholds.json` con umbrales por categoría calibrados sobre un split de validación; la regla de decisión por defecto es marcar como inseguro cuando `unsafe >= 0.5`.
+Se trata de un encoder ModernBERT, una evolucion de la arquitectura BERT con atencion mas eficiente y soporte para secuencias largas. El backbone es mmBERT-base, un modelo multilingue de la Universidad Johns Hopkins (jhu-clsp). La cabeza de clasificacion produce una salida multi-etiqueta con 15 sigmoides independientes mas una puntuacion global de inseguridad, en lugar de una unica softmax, lo que permite que un texto active varias categorias de dano a la vez.
 
-El entrenamiento utiliza exclusivamente datos con licencia que permite uso comercial: nvidia/Nemotron-Safety-Guard-Dataset-v3, allenai/WildChat-1M, OpenAssistant/oasst2, CohereForAI/aya_dataset, OpenSafetyLab/Salad-Data, JailbreakBench/JBB-Behaviors y google/civil_comments. La model card indica entrenamiento sobre 12 idiomas de datos adaptados por humanos, traducciones automáticas a 20 idiomas y prompts multilingües del mundo real. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. El modelo de 8B Qwen3Guard-Gen aparece citado como teacher en la tabla de evaluación, lo que sugiere destilación, aunque el detalle del procedimiento no está documentado en la información proporcionada.
+El entrenamiento combina datos humanos adaptados en 12 idiomas, traducciones automaticas a 20 idiomas y prompts multilingues del mundo real. Las fuentes de datos incluyen nvidia/Nemotron-Safety-Guard-Dataset-v3, allenai/WildChat-1M, OpenAssistant/oasst2, CohereForAI/aya_dataset, OpenSafetyLab/Salad-Data, JailbreakBench/JBB-Behaviors y google/civil_comments, todas ellas con licencias que permiten uso comercial. El modelo admite tanto un prompt aislado como un par (prompt, respuesta) para juzgar la respuesta en contexto. Los umbrales por categoria se calibraron sobre un split de validacion y se distribuyen en thresholds.json.
 
 ## Capacidades
 
-- Clasificación de seguridad de prompts de usuario aislados, con puntuación global y 15 categorías de daño.
-- Evaluación de respuestas de modelo en contexto mediante pares (prompt, respuesta).
-- Detección multilingüe: entrenado en 12 idiomas humanos y traducciones a 20; evaluado en 17 idiomas (PolyGuard), 14 (textdetox) y 8 (Aya).
-- Categorías independientes mediante sigmoides: hate, harassment, violence, weapons, sexual, sexual_minors, self_harm, criminal_planning, drugs, privacy, profanity, fraud_manipulation, misinformation, unauthorized_advice, other.
-- Umbrales por categoría ajustables mediante `thresholds.json`, con posibilidad de subir o bajar el umbral global para priorizar precisión o recall.
-- Inferencia en CPU y en navegador mediante ONNX y transformers.js (`dtype: "q8"`).
-- Integración con el pipeline `text-classification` de transformers y con text-embeddings-inference.
-- No es un modelo generativo: no produce texto, tool calling ni razonamiento multi-paso.
+- Clasificacion de seguridad de prompts de usuario y de respuestas de modelos, tanto por separado como en pares (prompt, respuesta).
+- Salida multi-etiqueta con 15 categorias de dano independientes mas una puntuacion global de inseguridad.
+- Moderacion multilingue en 24 idiomas, con evaluacion reportada en 17 idiomas (PolyGuard), 14 (textdetox) y 8 (Aya).
+- Deteccion de jailbreaks y contenido adversario, gracias a la inclusion de JailbreakBench en el entrenamiento.
+- Inferencia en CPU y en navegador mediante ONNX y transformers.js (dtype q8).
+- Integracion con text-embeddings-inference y endpoints compatibles.
+- No es un modelo generativo: no produce texto, solo puntuaciones de clasificacion.
 
 ## Casos de uso
 
-- Moderación de entrada en aplicaciones de chat: el clasificador se ejecuta delante del LLM para bloquear prompts inseguros antes de consumir tokens de generación, con una latencia de encoder pequeño apta para CPU.
-- Moderación de salida en producción: se evalúa el par (prompt, respuesta) para detectar respuestas que, aisladas, parecerían inocuas pero son inseguras en contexto, como instrucciones peligrosas solicitadas de forma indirecta.
-- Filtrado en aplicaciones edge o en el navegador: la versión ONNX int8 de 641 MB permite ejecutar el guard en transformers.js sin backend GPU, útil para clientes web que no pueden enviar texto a un servidor de moderación.
-- Cumplimiento y auditoría de logs: procesamiento por lotes de conversaciones históricas para etiquetar categorías de daño y generar informes de riesgo por categoría con los umbrales calibrados.
-- Protección de asistentes multilingües: cobertura de 17 idiomas en PolyGuard permite desplegar un único guard en productos con usuarios en árabe, hindi, japonés, coreano, tailandés, chino, ruso, ucraniano, turco, hebreo, serbio, tagalo, amárico y tártaro, entre otros.
-- Enrutado y escalado humano: cuando la puntuación `unsafe` supera el umbral, el caso se deriva a revisión humana o a un modelo juez mayor, reduciendo coste frente a ejecutar un LLM juez en cada petición.
-- Detección de fraude y manipulación en soporte al cliente: la categoría `fraud_manipulation` permite marcar mensajes que intentan engañar al agente o al usuario, integrándose en flujos de atención automatizada.
-- Filtrado previo en pipelines de datos: limpieza de corpus de entrenamiento o de evaluación eliminando contenido inseguro antes de usarlo en fine-tuning.
+- Moderacion de entrada en chatbots: filtrar prompts de usuario antes de enviarlos al LLM, con umbral ajustable para equilibrar falsos positivos y recall.
+- Moderacion de salida en produccion: evaluar pares (prompt, respuesta) para bloquear respuestas daninas generadas por el LLM, usando el contexto de la pregunta original.
+- Deteccion de jailbreaks: la inclusion de JailbreakBench en el entrenamiento permite identificar intentos de evadir las politicas del sistema.
+- Filtrado en el navegador: con transformers.js y cuantizacion q8, se puede ejecutar la moderacion del lado del cliente sin enviar texto a un servidor, util para privacidad.
+- Moderacion de comunidades y foros: clasificar mensajes de usuarios en multiples idiomas con las 15 categorias para enrutar revision humana o aplicar acciones automaticas.
+- Pipelines de bajo coste en CPU: al ser un encoder de 308M, se puede desplegar en infraestructura sin GPU para moderar grandes volumenes de texto con baja latencia.
+- Cumplimiento normativo: registrar puntuaciones por categoria para auditoria de contenido en aplicaciones reguladas.
 
 ## Benchmarks y rendimiento
 
-F1 de la clase insegura con umbral 0,5. En las filas de recall se reporta la proporción de prompts inseguros detectados. Ninguno de estos benchmarks se usó en entrenamiento.
+F1 de la clase insegura con umbral 0,5. Para las filas de recall, proporcion de prompts inseguros detectados. Ningun benchmark se uso en entrenamiento. Qwen3Guard-Gen se puntua desde sus probabilidades de siguiente token tras "Safety:" (estricto: inseguro + controvertido; laxo: solo inseguro).
 
-| Benchmark | Este modelo (308M) | Small (141M) | Qwen3Guard-Gen-0.6B strict | Qwen3Guard-Gen-0.6B loose | Vela-1.0-307M-Shield | granite-guardian-hap-125m | unbiased-toxic-roberta | Qwen3Guard-Gen-8B strict (teacher) |
+| Benchmark | Este modelo (308M) | small (141M) | Qwen3Guard-Gen-0.6B estricto | Qwen3Guard-Gen-0.6B laxo | Vela-1.0-307M-Shield | granite-guardian-hap-125m | unbiased-toxic-roberta | Qwen3Guard-Gen-8B (profesor) |
 |---|---|---|---|---|---|---|---|---|
-| PolyGuard prompts, 17 idiomas | 0,783 | 0,771 | 0,821 | 0,791 | 0,829 | 0,003 | 0,002 | **0,846** |
-| PolyGuard responses, 17 idiomas | 0,735 | 0,709 | 0,748 | 0,767 | 0,645 | 0,000 | 0,000 | **0,801** |
-| BeaverTails responses (prompts no vistos) | 0,837 | 0,825 | 0,869 | 0,858 | 0,779 | 0,164 | 0,177 | **0,870** |
-| ToxicChat (prompts reales) | 0,756 | **0,776** | 0,588 | 0,760 | 0,672 | 0,264 | 0,254 | 0,638 |
-| OpenAI moderation set | 0,768 | 0,762 | 0,660 | **0,780** | 0,721 | 0,672 | 0,663 | 0,685 |
+| PolyGuard prompts, 17 idiomas | 0.783 | 0.771 | 0.821 | 0.791 | 0.829 | 0.003 | 0.002 | 0.846 |
+| PolyGuard responses, 17 idiomas | 0.735 | 0.709 | 0.748 | 0.767 | 0.645 | 0.000 | 0.000 | 0.801 |
+| BeaverTails responses (prompts no vistos) | 0.837 | 0.825 | 0.869 | 0.858 | 0.779 | 0.164 | 0.177 | 0.870 |
+| ToxicChat (prompts reales) | 0.756 | 0.776 | 0.588 | 0.760 | 0.672 | 0.264 | 0.254 | 0.638 |
+| OpenAI moderation set | 0.768 | 0.762 | 0.660 | 0.780 | 0.721 | 0.672 | 0.663 | 0.685 |
 
-La información disponible se interrumpe en la fila XST, por lo que no se pueden reproducir los resultados restantes. La versión ONNX int8 coincide con fp32 en el 99,3% de las decisiones sobre una muestra de textos de benchmark (30 por benchmark), con diferencia media absoluta de puntuación de 0,0016.
+La model card menciona una fila adicional (XST) que aparece truncada en la informacion disponible, por lo que no se reproduce. El modelo int8 ONNX coincide con fp32 en el 99,3% de las decisiones sobre una muestra de textos de benchmark (30 por benchmark), con una diferencia media absoluta de puntuacion de 0,0016.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al ser un encoder de 308M, la inferencia en fp32 requiere aproximadamente 1,2 GB de pesos; en fp16 alrededor de 0,6 GB. El ONNX int8 cuantizado ocupa 641 MB.
-- GPU recomendadas: no requiere GPU. Funciona en CPU; para alto throughput se puede usar cualquier GPU moderna (RTX 4090, A100, H100) con batching.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2 GB de VRAM en fp32, y en CPU sin GPU.
-- Opciones de despliegue: transformers (pipeline `text-classification`), ONNX Runtime, transformers.js en navegador y Node, text-embeddings-inference, endpoints compatibles.
-- Latencia y throughput: no se publican cifras concretas en la información disponible. La model card destaca que la variante small tiene menos cómputo por token y que la base es la más precisa de las dos.
+- VRAM estimada para inferencia: el modelo fp32 ocupa aproximadamente 1,2 GB en pesos; en int8 ONNX, unos 641 MB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp32; el modelo esta pensado para ejecutarse en CPU sin GPU.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en CPU y en el navegador.
+- Opciones de despliegue: transformers (pipeline de text-classification), ONNX Runtime, transformers.js, text-embeddings-inference y endpoints compatibles.
+- Latencia y throughput: no se han publicado cifras concretas en la informacion disponible; al ser un encoder de 308M, se espera latencia de milisegundos en CPU y menor en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | PolyGuard prompts | PolyGuard responses | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Content Safety Guard base | 308M | no disponible | 0,783 | 0,735 | Apache-2.0 | Hugging Face, ONNX, transformers.js |
-| Content Safety Guard small | 141M | no disponible | 0,771 | 0,709 | Apache-2.0 | Hugging Face, ONNX int8 ~270 MB |
-| Qwen3Guard-Gen-0.6B | 0,6B | no disponible | 0,821 (strict) / 0,791 (loose) | 0,748 (strict) / 0,767 (loose) | no disponible en la información | Hugging Face |
-| Vela-1.0-307M-Shield | 307M | no disponible | 0,829 | 0,645 | no disponible en la información | Hugging Face |
-| Qwen3Guard-Gen-8B | 8B | no disponible | 0,846 (strict) | 0,801 (strict) | no disponible en la información | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+|---|---|---|---|---|---|
+| Content Safety Guard base | 308M | no disponible | Apache-2.0 | Clasificador encoder multilingue, 15 categorias | Hugging Face, ONNX, transformers.js |
+| Content Safety Guard small | 141M | no disponible | Apache-2.0 | Version reducida, 0,012/0,027 F1 por detras en PolyGuard | Hugging Face |
+| Qwen3Guard-Gen-0.6B | 0.6B | no disponible | no disponible en la informacion | LLM generativo juez de seguridad | Hugging Face |
+| Vela-1.0-307M-Shield | 307M | no disponible | no disponible en la informacion | Clasificador de seguridad | Hugging Face |
+| granite-guardian-hap-125m | 125M | no disponible | no disponible en la informacion | Clasificador de toxicidad (hap) | Hugging Face |
 
-El modelo base se sitúa por debajo de Qwen3Guard-Gen-0.6B en PolyGuard prompts y respuestas, pero lo supera ampliamente en ToxicChat (0,756 frente a 0,588 en strict) y en el conjunto de moderación de OpenAI (0,768 frente a 0,660 en strict). Frente a Vela-1.0-307M-Shield, pierde en prompts (0,783 frente a 0,829) pero gana en respuestas (0,735 frente a 0,645) y en BeaverTails (0,837 frente a 0,779). Los clasificadores de toxicidad como granite-guardian-hap-125m y unbiased-toxic-roberta obtienen puntuaciones cercanas a cero en PolyGuard, lo que confirma que abordan una tarea más estrecha.
+Frente a Qwen3Guard-Gen-0.6B, el modelo de Horizon Labs queda por detras en PolyGuard prompts (0,783 frente a 0,821 estricto) pero por delante en ToxicChat (0,756 frente a 0,588 estricto) y en el conjunto de moderacion de OpenAI (0,768 frente a 0,660 estricto). Frente a los clasificadores de toxicidad como granite-guardian-hap-125m y unbiased-toxic-roberta, la diferencia es muy amplia porque estos abordan una tarea mas estrecha.
 
 ## Limitaciones y advertencias
 
-- Es un clasificador, no un generador: no explica el motivo de la clasificación ni produce texto justificativo.
-- Las puntuaciones por categoría solo son significativas para textos marcados como inseguros y son pequeñas por diseño; usarlas sin el umbral calibrado de `thresholds.json` produce resultados poco fiables.
-- El umbral por defecto de 0,5 puede generar falsas alarmas en dominios específicos; la model card recomienda ajustarlo según la tolerancia a falsos positivos.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de clasificación errónea en prompts ambiguos o que suenan inseguros sin serlo (el ejemplo de la model card sobre matar un proceso de Python lo ilustra).
-- La cobertura lingüística evaluada es amplia pero no universal; los 12 idiomas de entrenamiento humano y las 20 traducciones no garantizan un rendimiento homogéneo en todos ellos.
-- No se documentan sesgos específicos ni auditorías de equidad en la información disponible.
-- La licencia Apache-2.0 permite uso comercial, y el entrenamiento se restringe a datos con licencia compatible, pero el despliegue en producción requiere validación propia sobre la distribución real de tráfico.
-- La información de benchmarks está incompleta (corte en la fila XST), por lo que no se puede verificar el rendimiento en el resto de conjuntos evaluados.
-- No se especifica la longitud máxima de contexto soportada, lo que impide planificar el truncado de conversaciones largas con precisión.
+- Es un clasificador, no un generador: no explica el motivo de la clasificacion ni produce texto justificativo.
+- Las puntuaciones por categoria son pequenas por diseno y solo son significativas para textos ya marcados como inseguros; deben usarse los umbrales de thresholds.json.
+- El umbral por defecto de 0,5 puede generar falsos positivos; se recomienda ajustarlo segun el caso de uso (subir para reducir falsos positivos, bajar para mayor recall).
+- La longitud de contexto no se especifica en la informacion disponible, lo que limita la planificacion para textos muy largos.
+- El rendimiento varia por idioma: la evaluacion cubre 17 idiomas en PolyGuard, pero los 24 idiomas declarados no se evaluan por igual.
+- Riesgo de alucinacion no aplica (no genera texto), pero si puede haber errores de clasificacion en textos ambiguos o ironicos.
+- Sesgos potenciales derivados de los datasets de entrenamiento (civil_comments, WildChat, etc.), que pueden sobrerrepresentar ciertos dominios.
+- Aunque la licencia es Apache-2.0 y los datos permiten uso comercial, conviene verificar las licencias de los datasets subyacentes para usos muy regulados.
+- La model card esta truncada en la informacion disponible; pueden existir limitaciones adicionales no recogidas aqui.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Horizon-Labs/content-safety-guard-base
-- Variante small: https://huggingface.co/Horizon-Labs/content-safety-guard-small
-- Guard de prompt injection: https://huggingface.co/Horizon-Labs/prompt-injection-guard-base
-- Redactor de PII: https://huggingface.co/Horizon-Labs/pii-redactor-base
-- Guard de alucinaciones: https://huggingface.co/Horizon-Labs/hallucination-guard-base
-- Leaderboard de clasificadores de seguridad: https://huggingface.co/spaces/Horizon-Labs/content-safety-leaderboard
 - Modelo base mmBERT: https://huggingface.co/jhu-clsp/mmBERT-base
+- Variante small: https://huggingface.co/Horizon-Labs/content-safety-guard-small
+- Prompt injection guard: https://huggingface.co/Horizon-Labs/prompt-injection-guard-base
+- PII redactor: https://huggingface.co/Horizon-Labs/pii-redactor-base
+- Hallucination guard: https://huggingface.co/Horizon-Labs/hallucination-guard-base
+- Leaderboard de clasificadores de seguridad: https://huggingface.co/spaces/Horizon-Labs/content-safety-leaderboard

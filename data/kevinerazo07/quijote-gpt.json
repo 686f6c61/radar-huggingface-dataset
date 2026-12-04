@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "kevinerazo07/quijote-gpt",
+  "slug": "kevinerazo07-quijote-gpt",
+  "author": "kevinerazo07",
+  "url": "https://huggingface.co/kevinerazo07/quijote-gpt",
+  "created_at": "2026-12-04T18:25:28.000Z",
+  "updated_at": "2026-12-04T18:33:20.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "es"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "gpt",
+    "from-scratch",
+    "character-level",
+    "educational",
+    "text-generation",
+    "es",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 10809692,
+  "parameters_human": "10.8M",
+  "storage_bytes": 43256832,
+  "storage_human": "43 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

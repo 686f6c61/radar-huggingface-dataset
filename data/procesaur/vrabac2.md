@@ -2,84 +2,88 @@
 
 ## Resumen
 
-Vrabac2 (presentado en la model card como Orao2) es un modelo de lenguaje de tipo causal, con aproximadamente 853 millones de parámetros, desarrollado por Mihailo Škorić (usuario `procesaur`) en el marco del proyecto TESLA de la Plataforma Nacional de IA de Serbia, con financiación del Fondo para la Ciencia de Serbia. Está especializado en serbio y se presenta como un asistente virtual conversacional capaz de leer, escribir, resumir, analizar texto y responder preguntas en dicha lengua.
+Vrabac2 es un modelo de lenguaje de tipo asistente conversacional desarrollado por Mihailo Škorić (usuario `procesaur` en Hugging Face) en el marco del proyecto TESLA de la Universidad de Belgrado, con financiación del Fondo para la Ciencia de Serbia y recursos de la Plataforma Nacional de IA (ai.gov.rs). Se trata de un ajuste fino (SFT) del modelo base Vrabac2-GPT, que a su vez sigue la arquitectura Qwen3.5, y está especializado en el idioma serbio, tanto en alfabeto cirílico como latino.
 
-El modelo parte de `procesaur/Vrabac2-GPT` y adopta la arquitectura Qwen3.5, ajustándose mediante SFT sobre un conjunto experimental que combina `HuggingFaceH4/ultrachat_200k` y `OpenDataArena/ODA-Mixture-100k`. Su rasgo diferencial es el tokenizador SRNA, que amplía el vocabulario con 50.000 tokens nuevos para el serbio y soporta transliteración automática entre cirílico y latino, de modo que ambas escrituras se procesan en el mismo espacio vectorial. El autor afirma mejoras de hasta un 30 % en velocidad de entrenamiento e inferencia y una mayor calidad en lectura y escritura del serbio frente a Qwen3.5-0.8.
+El modelo cuenta con aproximadamente 853 millones de parámetros (900 millones según la model card) y su principal innovación es un tokenizador ampliado con 50.000 tokens nuevos específicos para el serbio, denominado SRNA, que según el autor permite un entrenamiento e inferencia un 30% más rápidos y un mejor alineamiento con el idioma. Además, el tokenizador soporta transliteración automática, de modo que cirílico y latino se procesan en el mismo espacio vectorial.
 
-Es relevante por su enfoque en un idioma de recursos limitados y por su licencia Apache 2.0, que permite uso comercial sin restricciones adicionales. No obstante, se trata de un modelo experimental de muy pequeño tamaño, con solo 2 descargas y 0 likes en el momento de la consulta, y sin benchmarks publicados, por lo que su adopción en producción debe considerarse con cautela.
+Es relevante porque aborda un nicho poco cubierto: modelos generativos de calidad para serbio en un tamaño reducido, desplegable en hardware modesto. El autor afirma mejoras sustanciales en lectura y escritura del serbio respecto a Qwen3.5-0.8, aunque el modelo está limitado por su tamaño. Se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal basado en Qwen3.5 (según model card); etiqueta `qwen3_5` en Hugging Face |
-| Parametros totales | 852.985.920 (~853 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan GGUF ni otras) |
-| Idiomas soportados | Serbio (`sr`), con soporte de cirílico y latino vía tokenizador SRNA |
+| Arquitectura | Transformer decoder-only basada en Qwen3.5 (según model card) |
+| Parametros totales | 852.985.920 (~853 M; la model card indica 900 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan GGUF ni otras) |
+| Idiomas soportados | serbio (sr), con soporte de cirílico y latino |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (librería `transformers`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal decoder-only de ~853 M de parámetros construido sobre la arquitectura Qwen3.5, según indica la model card, y afinado a partir del checkpoint `procesaur/Vrabac2-GPT`. La innovación principal no reside en la arquitectura sino en el tokenizador SRNA, que añade 50.000 tokens al vocabulario para el serbio y soporta transliteración automática, unificando cirílico y latino en un mismo espacio de representación; el autor atribuye a esta ampliación una mejora del 30 % en velocidad de entrenamiento e inferencia y un mejor alineamiento con el idioma.
+Vrabac2 se construye sobre Vrabac2-GPT, un modelo base con arquitectura de transformer decoder-only inspirada en Qwen3.5. El ajuste fino se realizó mediante SFT (supervised fine-tuning) sobre un conjunto experimental que combina los datasets HuggingFaceH4/ultrachat_200k y OpenDataArena/ODA-Mixture-100k. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-El ajuste se realizó mediante SFT (supervised fine-tuning) sobre un conjunto experimental que combina `HuggingFaceH4/ultrachat_200k` y `OpenDataArena/ODA-Mixture-100k`. No se especifican el número de tokens de entrenamiento, la composición detallada del dataset, ni si hubo etapas de RLHF o DPO. La model card menciona un modo de razonamiento (el parámetro `enable_thinking` en la plantilla de chat), pero no se documenta su implementación ni su entrenamiento específico.
+La innovación técnica más destacable es el tokenizador SRNA, que amplía el vocabulario con 50.000 tokens nuevos orientados al serbio y soporta transliteración automática entre cirílico y latino. Según el autor, esto acelera entrenamiento e inferencia en un 30% y mejora el alineamiento lingüístico. El modelo soporta un modo de razonamiento controlable mediante el parámetro `enable_thinking` en la plantilla de chat, aunque la model card no describe la implementación interna de dicho modo.
 
 ## Capacidades
 
-- Generación de texto conversacional en serbio, con soporte de plantilla de chat (`apply_chat_template`) y roles de sistema y usuario.
-- Resumen y análisis de texto, según los tags de la model card (`summarization`).
-- Responder preguntas (`qa`) sobre conocimiento general y cultural serbio.
-- Traducción y transliteración entre cirílico y latino gracias al tokenizador SRNA.
-- Razonamiento básico (`reasoning`), con un modo de pensamiento activable mediante `enable_thinking`.
-- Manejo de ambas escrituras del serbio en un mismo espacio vectorial, lo que facilita respuestas coherentes independientemente de la escritura de entrada.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni capacidades multimodales, pese a la etiqueta `image-text-to-text` presente en los tags de Hugging Face.
+- Generación de texto conversacional en serbio, con soporte para cirílico y latino en el mismo espacio vectorial.
+- Razonamiento y respuesta a preguntas (QA) sobre conocimiento general y cultural serbio.
+- Resumen (summarization) y análisis de textos.
+- Traducción y transliteración automática entre alfabetos.
+- Escritura y lectura de texto en serbio, con mejoras declaradas frente a Qwen3.5-0.8.
+- Modo de razonamiento activable o desactivable mediante `enable_thinking` en la plantilla de chat.
+- Soporte de conversaciones multi-turno mediante plantilla de chat (`apply_chat_template`).
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Visión o audio: no disponible (pese a la etiqueta `image-text-to-text` del repo, la model card solo describe texto).
 
 ## Casos de uso
 
-- Asistencia conversacional en serbio: el modelo puede mantener diálogos multi-turno mediante su plantilla de chat, adecuado para prototipos de atención al cliente o asistentes virtuales en lengua serbia.
-- Normalización de texto serbio: uso del tokenizador SRNA para convertir entre cirílico y latino en pipelines de preprocesamiento de corpus, garantizando consistencia en el espacio vectorial.
-- Resumen de documentos en serbio: artículos, informes o actas que requieran condensación en la misma lengua, aprovechando la capacidad de `summarization`.
-- Respuesta a preguntas sobre cultura y tradiciones serbias: el ejemplo de la model card (fecha de Nikoljdan) ilustra su uso en asistentes educativos o de divulgación cultural.
-- Generación de contenido editorial en serbio: borradores de artículos, publicaciones o textos divulgativos con revisión humana posterior.
-- Experimentación académica en PLN de bajos recursos: base para investigar tokenizadores específicos de idioma, transliteración y ajuste SFT en serbio, dado su tamaño reducido y licencia permisiva.
-- Despliegue en entornos con recursos limitados: sus ~853 M de parámetros permiten ejecución en GPU de consumo, útil para demos locales o prototipos sin infraestructura dedicada.
+- Asistencia conversacional en serbio: el modelo puede gestionar diálogos multi-turno con un system prompt en serbio, adecuado para chatbots de atención al ciudadano en instituciones serbias.
+- Respuesta a preguntas culturales y de conocimiento local: por ejemplo, fechas de festividades ortodoxas (Nikoljdan, 1 de julio según el ejemplo de la model card), gracias al alineamiento con la tradición cultural serbia.
+- Resumen de documentos en serbio: útil para síntesis de noticias, actas o textos administrativos, aprovechando su capacidad de summarization.
+- Traducción y transliteración cirílico-latino: el tokenizador SRNA permite normalizar textos que mezclan ambos alfabetos en un mismo corpus, útil en pipelines de preprocesamiento.
+- Generación de contenido editorial en serbio: redacción de borradores, artículos o publicaciones para medios locales, con un modelo ligero desplegable en hardware modesto.
+- Prototipado e investigación en PLN serbio: al ser un modelo pequeño (853 M) con licencia Apache 2.0, sirve como base para experimentos de ajuste fino o evaluación de técnicas de tokenización.
+- Educación y aprendizaje de idiomas: generación de ejercicios, corrección de textos o explicaciones en serbio para estudiantes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente afirma mejoras cualitativas en lectura y escritura del serbio frente a Qwen3.5-0.8, sin cifras ni metodología.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo afirma mejoras cualitativas en lectura y escritura del serbio respecto a Qwen3.5-0.8, sin cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño (~853 M de parámetros), en fp16 requeriría aproximadamente 1,7 GB de pesos más overhead de activaciones y KV cache, y en cuantización de 8 bits alrededor de 0,9 GB.
-- GPU recomendadas: no especificadas por el autor; por tamaño, cabría en GPU de consumo como RTX 3060, RTX 4060 o superiores, así como en A100/H100 para despliegues por lotes.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM en fp16, aunque el dato no está confirmado por el autor.
-- Opciones de despliegue: `transformers` con `device_map="auto"` (único método documentado); no se documentan vLLM, llama.cpp, Ollama ni TGI, y no hay pesos GGUF publicados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 1,7 GB solo para pesos (853 M × 2 bytes), más overhead de activaciones y KV cache; en la práctica, entre 2 y 4 GB según longitud de contexto.
+- En cuantización de 8 bits: alrededor de 0,9 GB de pesos; en 4 bits, unos 0,5 GB (estimaciones teóricas, no documentadas por el autor).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; también cabe en GPUs de gama baja o en CPU.
+- Cabe holgadamente en GPU consumer; incluso en iGPU o CPU con suficiente RAM.
+- Opciones de despliegue: transformers (soporte oficial documentado), y previsiblemente vLLM, TGI o llama.cpp/Ollama si se generan conversiones (no documentadas). El repo incluye la etiqueta `endpoints_compatible`.
+- Latencia y throughput: no disponibles. El autor afirma una mejora del 30% en velocidad de inferencia gracias al tokenizador ampliado, pero sin cifras absolutas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Vrabac2 | ~853 M | No disponible | Serbio | Apache 2.0 | Especializado en serbio, tokenizador SRNA, sin benchmarks publicados |
-| Qwen3.5-0.8 | ~800 M (referencia citada) | No disponible en la informacion | Multilingue | No disponible en la informacion | Referencia directa del autor; Vrabac2 afirma superarlo en serbio |
-| Vrabac2-GPT | No disponible | No disponible | Serbio | No disponible en la informacion | Modelo base del que parte Vrabac2 |
+| Vrabac2 | ~853 M | no disponible | serbio | Apache 2.0 | SFT sobre Vrabac2-GPT; tokenizador SRNA |
+| Qwen3.5-0.8 | ~800 M (aprox.) | no disponible | multilingüe | no disponible | Referencia citada por el autor; Vrabac2 declara mejoras en serbio |
+| Vrabac2-GPT | no disponible | no disponible | serbio | no disponible | Modelo base del que deriva Vrabac2 |
 
-No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparativo (benchmarks) entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental de muy pequeño tamaño (~853 M), con capacidad de razonamiento y conocimiento factual limitada en comparación con modelos de mayor escala.
-- Sin benchmarks publicados: las afirmaciones de mejora frente a Qwen3.5-0.8 no están respaldadas por métricas verificables.
-- Riesgo elevado de alucinación en preguntas factuales, especialmente fuera del dominio serbio.
-- Cobertura lingüística restringida al serbio; el rendimiento en otros idiomas no está documentado y previsiblemente será pobre.
-- Longitud de contexto no documentada, lo que dificulta planificar su uso en tareas de contexto largo.
-- Entrenado sobre un conjunto SFT experimental; no se documentan etapas de alineación (RLHF/DPO) ni evaluaciones de seguridad.
-- Sesgos desconocidos: no se publica información sobre sesgos culturales, de género o políticos.
-- Licencia Apache 2.0 permite uso comercial, pero al ser un modelo experimental sin garantías, se recomienda validación exhaustiva antes de producción.
-- Adopción muy baja (2 descargas, 0 likes en el momento de la consulta), lo que implica escasa validación por parte de la comunidad.
+- Tamaño reducido (853 M): capacidad limitada de razonamiento complejo, matemáticas avanzadas y conocimiento factual extenso en comparación con modelos de mayor escala.
+- Entrenado sobre un conjunto SFT experimental, lo que puede implicar cobertura limitada de dominios y estilos.
+- Riesgo de alucinación inherente a modelos pequeños, especialmente en preguntas factuales fuera del dominio serbio.
+- Soporte idiomático centrado en serbio; el rendimiento en otros idiomas no está documentado y probablemente sea limitado.
+- Longitud de contexto no documentada; conviene verificar experimentalmente antes de usarlo en tareas de contexto largo.
+- No se documentan capacidades de tool calling ni de agente, pese a las etiquetas del repo.
+- La etiqueta `image-text-to-text` del repositorio no se corresponde con las capacidades descritas en la model card (solo texto); tratarla con cautela.
+- Licencia Apache 2.0 permite uso comercial, pero no se ofrece garantía alguna sobre el rendimiento en producción.
+- No se han publicado benchmarks ni evaluación independiente; las afirmaciones de mejora son del autor.
 
 ## Enlaces
 
@@ -87,8 +91,8 @@ No se dispone de datos de benchmarks que permitan una comparación cuantitativa 
 - Modelo base: https://huggingface.co/procesaur/Vrabac2-GPT
 - Tokenizador SRNA: https://huggingface.co/procesaur/Srna_tokenizer
 - Perfil del autor: https://huggingface.co/procesaur
+- Proyecto TESLA (recursos de cómputo): https://tesla.rgf.bg.ac.rs
+- Plataforma Nacional de IA de Serbia: https://www.ai.gov.rs
+- Fondo para la Ciencia de Serbia: https://fondzanauku.gov.rs/
 - Dataset ultrachat_200k: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
 - Dataset ODA-Mixture-100k: https://huggingface.co/datasets/OpenDataArena/ODA-Mixture-100k
-- Plataforma Nacional de IA de Serbia: https://www.ai.gov.rs/
-- Proyecto TESLA (RGF Belgrade): https://tesla.rgf.bg.ac.rs
-- Fondo para la Ciencia de Serbia: https://fondzanauku.gov.rs/

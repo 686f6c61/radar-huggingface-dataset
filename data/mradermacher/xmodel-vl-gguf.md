@@ -2,50 +2,52 @@
 
 ## Resumen
 
-xmodel-vl es un modelo multimodal de visión-lenguaje orientado a la comprensión de vídeo, con especial énfasis en segmentación temporal de acciones (temporal action segmentation) en vídeo egocéntrico. El modelo original lo desarrolla heitong, y esta ficha corresponde a la versión cuantizada en formato GGUF publicada por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles.
+xmodel-vl es un modelo multimodal de visión y vídeo desarrollado originalmente por el usuario heitong y publicado en Hugging Face. Esta ficha concreta corresponde a la versión cuantizada en formato GGUF realizada por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles. El modelo está especializado en comprensión de vídeo, segmentación temporal de acciones y análisis de contenido egocéntrico (grabado en primera persona), capacidades poco habituales en modelos de su tamaño.
 
-El modelo parte de una arquitectura transformer multimodal con adaptadores LoRA y ha sido ajustado mediante GRPO (Group Relative Policy Optimization), una técnica de aprendizaje por refuerzo. Con aproximadamente 26.900 millones de parámetros en pesos safetensors, se sitúa en la gama de modelos de tamaño medio-grande, lo que condiciona sus requisitos de hardware.
+Con aproximadamente 26.900 millones de parámetros en precisión completa, el modelo parte de una arquitectura transformer multimodal con un adaptador visual (mmproj) que procesa tanto imágenes como secuencias de vídeo. Su entrenamiento incluye ajuste fino con LoRA y optimización mediante GRPO (Group Relative Policy Optimization), una técnica de aprendizaje por refuerzo que se ha popularizado para mejorar el razonamiento en modelos recientes. La licencia Apache 2.0 facilita su uso comercial sin restricciones adicionales.
 
-La relevancia de esta publicación radica en que traduce un modelo de investigación especializado en vídeo a cuantizaciones prácticas (desde Q2_K hasta Q8_0) que reducen el peso de 28,7 GB a 11,2 GB, facilitando su despliegue local. Está disponible bajo licencia Apache 2.0 y soporta chino e inglés.
+La relevancia de esta ficha radica en que ofrece el modelo en cuantizaciones que van desde Q2_K (11,2 GB) hasta Q8_0 (28,7 GB), lo que lo hace desplegable en GPUs de consumo de gama alta como la RTX 4090 (24 GB) usando cuantizaciones Q4 o Q5. Está orientado a idiomas chino e inglés, y su enfoque en vídeo egocéntrico lo posiciona para aplicaciones de robótica, análisis deportivo y asistencia en primera persona.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (visión-lenguaje) con adaptadores LoRA y ajuste GRPO; detalles internos no disponibles |
+| Arquitectura | Transformer multimodal (vision-lenguaje) con adaptador visual mmproj |
 | Parametros totales | 26.895.998.464 (~26,9 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
-| Idiomas soportados | chino (zh), inglés (en) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | zh (chino), en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base en safetensors |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
+| Tamano del repo | 189,4 GB |
+| Modelo base | heitong/xmodel-vl |
+| Cuantizador | mradermacher |
 
 ## Arquitectura y entrenamiento
 
-El modelo base heitong/xmodel-vl es un modelo multimodal de visión-lenguaje construido sobre una arquitectura transformer con adaptadores LoRA. Según las etiquetas de la model card, ha sido ajustado mediante GRPO, una variante de aprendizaje por refuerzo que optimiza las respuestas del modelo frente a un grupo de candidatos. El modelo está especializado en comprensión de vídeo, en particular en segmentación temporal de acciones en escenarios egocéntricos (grabaciones en primera persona).
+El modelo base heitong/xmodel-vl es un transformer multimodal que combina un codificador visual con un modelo de lenguaje para procesar imágenes y vídeo. La presencia de un archivo mmproj separado en las cuantizaciones GGUF confirma que la torre visual se distribuye como componente independiente, un patrón habitual en modelos vision-lenguaje empaquetados para llama.cpp. La model card etiqueta el modelo con `lora` y `grpo`, lo que indica que el entrenamiento incluyó ajuste fino mediante LoRA y optimización con GRPO, una variante de aprendizaje por refuerzo que compara grupos de respuestas para mejorar la calidad del razonamiento sin necesidad de un modelo de recompensa separado.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset, ni innovaciones técnicas específicas más allá de la combinación de LoRA y GRPO. El repositorio GGUF incluye además un componente `mmproj` (proyector multimodal) en dos precisiones (Q8_0 y f16), necesario para procesar las entradas visuales junto con el modelo de lenguaje.
+El modelo está especializado en tres tareas declaradas: comprensión de vídeo (`video-understanding`), segmentación temporal de acciones (`temporal-action-segmentation`) y contenido egocéntrico (`egocentric`). No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni los detalles del pipeline de RLHF/DPO más allá de la mención a GRPO. La cuantización realizada por mradermacher es de tipo estático (sin imatrix), según se indica en la model card.
 
 ## Capacidades
 
-- Comprensión de vídeo: análisis de contenido audiovisual, incluyendo vídeo egocéntrico en primera persona.
-- Segmentación temporal de acciones: identificación de los intervalos temporales en los que ocurren acciones dentro de un vídeo.
-- Procesamiento multimodal: combinación de entradas visuales (vídeo/imagen) y texto mediante el proyector mmproj.
-- Conversación multimodal: formato conversacional (etiqueta `conversational`), adecuado para diálogos de varios turnos con contenido visual.
-- Soporte multilingüe limitado a chino e inglés.
-- No se ha documentado soporte de tool calling, function calling ni capacidades de agente multi-paso en la información disponible.
-- No se ha documentado vision general, audio ni modo de razonamiento extendido más allá de lo indicado.
+- Comprensión de vídeo: procesamiento de secuencias de vídeo para responder preguntas sobre su contenido, acciones y eventos.
+- Segmentación temporal de acciones: identificación de los intervalos de tiempo en los que ocurren acciones concretas dentro de un vídeo.
+- Análisis de vídeo egocéntrico: interpretación de grabaciones en primera persona, útiles en robótica, deportes y asistencia personal.
+- Comprensión de imágenes: el adaptador mmproj permite el procesamiento de imágenes estáticas además de vídeo.
+- Conversación multimodal multi-turno: la etiqueta `conversational` indica soporte para diálogo con entradas visuales.
+- Capacidades multilingües limitadas a chino e inglés.
+- No se ha confirmado soporte de tool calling, function calling ni modo de razonamiento extendido (thinking) en la información disponible.
 
 ## Casos de uso
 
-- Análisis de vídeo egocéntrico en investigación: el modelo puede procesar grabaciones en primera persona (por ejemplo, de wearables o cámaras corporales) para identificar y delimitar acciones, lo que resulta útil en estudios de comportamiento, ergonomía o interacción persona-entorno.
-- Segmentación temporal de acciones para anotación asistida: dado un vídeo, el modelo puede ayudar a generar marcas temporales de acciones, acelerando el etiquetado manual en proyectos de datasets de vídeo.
-- Indexación y búsqueda de contenido en archivos de vídeo: usar la comprensión temporal para localizar momentos concretos en grabaciones largas, útil en archivística o monitorización.
-- Análisis de vídeo en entornos de fabricación o formación: revisión de grabaciones de procesos manuales para extraer secuencias de acciones y detectar desviaciones del procedimiento.
-- Prototipado de aplicaciones de asistencia en primera persona: integración en aplicaciones que analizan lo que ve el usuario en tiempo real mediante el proyector multimodal y el modelo cuantizado en local.
-- Investigación en robótica e imitación: extracción de segmentos de acción a partir de demostraciones en vídeo para entrenar o validar políticas de imitación.
-- Despliegue local con privacidad: al ejecutarse en GGUF con llama.cpp, permite procesar vídeo sensible sin enviar datos a servicios en la nube.
+- Análisis de vídeo egocéntrico en robótica: el modelo puede procesar grabaciones en primera persona de un robot o operario para identificar acciones realizadas y segmentarlas temporalmente, lo que permite generar datasets de entrenamiento o supervisar procedimientos industriales.
+- Segmentación de acciones en vídeo deportivo: a partir de un partido o entrenamiento, el modelo puede localizar los intervalos temporales correspondientes a acciones como saques, saltos o sprints, facilitando el etiquetado automático de clips para análisis táctico.
+- Asistencia en primera persona para accesibilidad: con gafas inteligentes o cámaras corporales, el modelo puede describir en chino o inglés lo que ocurre en el campo de visión del usuario y responder preguntas sobre acciones recientes.
+- Moderación y análisis de contenido audiovisual: integrado en un pipeline con llama.cpp, el modelo puede revisar vídeos subidos por usuarios y detectar secuencias de acciones relevantes para políticas de contenido.
+- Documentación automática de procedimientos: en entornos de fabricación o mantenimiento, el modelo analiza vídeos de operarios y genera descripciones paso a paso de las acciones realizadas, útiles para manuales y formación.
+- Investigación en visión por computador: como modelo de referencia para experimentos de segmentación temporal de acciones y comprensión egocéntrica, con la ventaja de poder ejecutarse en GPUs de consumo mediante cuantización Q4_K_M (16,8 GB).
 
 ## Benchmarks y rendimiento
 
@@ -53,45 +55,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia según cuantización (pesos del modelo, sin contar el proyector mmproj):
-  - Q2_K: ~11,2 GB
-  - Q3_K_S: ~12,2 GB; Q3_K_M: ~13,6 GB; Q3_K_L: ~14,8 GB
-  - Q4_K_S: ~15,7 GB; Q4_K_M: ~16,8 GB
-  - Q5_K_S: ~18,8 GB; Q5_K_M: ~19,4 GB
-  - Q6_K: ~22,2 GB
-  - Q8_0: ~28,7 GB
-  - Proyector multimodal: mmproj-Q8_0 (~0,7 GB) o mmproj-f16 (~1,0 GB)
-- GPU recomendadas: para Q4_K_M y superiores se recomienda una GPU con 24 GB o más (RTX 4090, A100 40 GB, H100). Para Q2_K y Q3_K es posible con GPUs de 12-16 GB, aunque la calidad se degrada.
-- Cabe en GPU de consumo: las cuantizaciones Q2_K a Q4_K_S caben en GPUs de 12-16 GB (RTX 3060 12 GB, RTX 4070 Ti 16 GB); Q4_K_M y superiores requieren 24 GB (RTX 3090/4090). Las cuantizaciones altas pueden requerir offloading parcial a RAM.
-- Opciones de despliegue: llama.cpp y herramientas compatibles con GGUF (Ollama, LM Studio, KoboldCpp, entre otras). No se ha documentado soporte nativo en vLLM o TGI para esta versión GGUF.
-- Latencia y throughput: no disponibles. Dependen fuertemente de la GPU, la cuantización y la longitud del vídeo procesado.
+- VRAM estimada para inferencia (solo pesos del modelo de lenguaje): Q2_K ~11,2 GB; Q3_K_M ~13,6 GB; IQ4_XS ~15,5 GB; Q4_K_M ~16,8 GB; Q5_K_M ~19,4 GB; Q6_K ~22,2 GB; Q8_0 ~28,7 GB. Hay que sumar el adaptador visual (mmproj-Q8_0 ~0,7 GB o mmproj-f16 ~1,0 GB) y el espacio para el contexto KV cache.
+- GPU recomendadas: A100 40/80 GB y H100 para Q8_0 con contexto largo; RTX 4090 (24 GB) para Q4_K_M o Q5_K_M con margen ajustado; RTX 3090 (24 GB) para Q4_K_S o IQ4_XS.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantizaciones Q4 y Q5; en GPUs de 16 GB (RTX 4080, 4070 Ti Super) solo con Q2_K o Q3_K_S y contexto reducido.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio, koboldcpp) para GGUF; el modelo base en safetensors puede servirse con transformers, vLLM o TGI si se dispone de VRAM suficiente.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de información suficiente para establecer una comparativa rigurosa con alternativas de la misma categoría (modelos multimodales de comprensión de vídeo con segmentación temporal de acciones). Los modelos comparables habituales en comprensión de vídeo (por ejemplo, familia Qwen-VL, InternVL o VideoLLaMA) difieren en arquitectura, datos de entrenamiento y tareas evaluadas, y no se han publicado métricas de xmodel-vl en la información disponible para contrastarlas.
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| xmodel-vl (esta ficha) | ~26,9 B | no disponible | Apache 2.0 | GGUF | Especializado en vídeo egocéntrico y segmentación temporal |
-| Alternativas de la categoría | no disponible | no disponible | no disponible | no disponible | Sin datos comparables publicados |
+| xmodel-vl (esta ficha) | ~26,9 B | no disponible | Apache 2.0 | GGUF, safetensors | Especializado en video y egocentricidad; solo zh/en |
+| Qwen2.5-VL-32B | ~32 B | 128k (segun version) | Apache 2.0 | safetensors, GGUF | Vision-lenguaje generalista, multilingue amplio |
+| InternVL2.5-26B | ~26 B | 32k+ | MIT (segun version) | safetensors, GGUF | Vision-lenguaje generalista con buen rendimiento en video |
+| LLaVA-OneVision-7B/72B | 7 B / 72 B | 32k | Apache 2.0 | safetensors, GGUF | Referencia en instruccion visual; el de 7B es mucho mas ligero |
+
+Nota: los datos de los modelos comparativos provienen de conocimiento general y pueden variar segun la version concreta; no se dispone de benchmarks del modelo de esta ficha para una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a chino e inglés; el rendimiento en castellano no está garantizado ni documentado.
-- No se han publicado evaluaciones de sesgos; al ser un modelo entrenado con datos de vídeo, puede heredar sesgos presentes en dichos datos.
-- Riesgo de alucinación en la descripción de contenido visual y en la delimitación de acciones, especialmente con cuantizaciones bajas (Q2_K, Q3_K).
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S/M) degradan la calidad; para producción se recomienda Q4_K_M o superior.
-- La longitud de contexto no está documentada, lo que impide garantizar el procesamiento de vídeos largos o conversaciones extensas.
-- El modelo está especializado en una tarea concreta (segmentación temporal de acciones en vídeo egocéntrico); su uso como modelo generalista multimodal puede dar resultados inferiores a alternativas generales.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y atribución correspondiente.
-- Esta versión GGUF es una cuantización estática; el autor indica que las cuantizaciones ponderadas/imatrix no estaban disponibles en el momento de la publicación.
-- El repositorio ocupa 189,4 GB en total debido a la multiplicidad de cuantizaciones; conviene descargar solo el archivo necesario.
+- Idiomas limitados a chino e inglés; no se garantiza un rendimiento adecuado en castellano ni en otros idiomas.
+- Riesgo de alucinación inherente a los modelos de lenguaje y visión-lenguaje, especialmente en descripciones de vídeos ambiguos o de baja calidad.
+- No se han publicado benchmarks que permitan validar el rendimiento real frente a modelos competidores; conviene evaluar en el caso de uso concreto antes de producción.
+- Las cuantizaciones estáticas de baja precisión (Q2_K, Q3_K_S) pueden degradar notablemente la calidad, especialmente en tareas de percepción visual fina.
+- La segmentación temporal de acciones puede ser imprecisa en vídeos largos o con acciones solapadas; no se dispone de información sobre la ventana temporal máxima soportada.
+- Aunque la licencia Apache 2.0 permite uso comercial, el modelo base podría tener condiciones adicionales no reflejadas en esta ficha; conviene revisar la model card de heitong/xmodel-vl.
+- El tamaño del repo (189,4 GB) implica descargas parciales; hay que seleccionar únicamente el archivo de cuantización y el mmproj necesarios.
+- No se ha confirmado soporte de tool calling ni de modo de razonamiento extendido, lo que limita su uso en pipelines de agentes complejos.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/xmodel-vl-GGUF
 - Modelo base: https://huggingface.co/heitong/xmodel-vl
-- Página de descargas del autor: https://hf.tst.eu/model#xmodel-vl-GGUF
-- Guía de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#xmodel-vl-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
 - FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
-- Comparativa de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Comparativa de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

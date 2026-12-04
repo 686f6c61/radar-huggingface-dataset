@@ -2,107 +2,114 @@
 
 ## Resumen
 
-LFM3-1.7B-Heretic-NX es una edición condicional de pesos (weight editing) del modelo LiquidAI/LFM3-1.7B, publicada por el usuario 0xzknw. El objetivo declarado del autor es reducir los rechazos léxicos del modelo base mediante una técnica de abliteración denominada Heretic NX, aplicada sobre un checkpoint BF16 y posteriormente convertida a GGUF Q8_0. El modelo conserva la arquitectura y el tokenizador originales, por lo que mantiene el contexto, el chat template y las capacidades del LFM3 base.
+LFM3-1.7B-Heretic-NX es una edicion condicional de pesos del modelo LiquidAI/LFM3-1.7B, publicado por el desarrollador independiente 0xzknw (autor de la aplicacion MLXL3). El modelo parte del checkpoint oficial de Liquid AI y aplica una tecnica de edicion de pesos denominada Heretic NX, orientada a reducir los mecanismos de rechazo lexico del modelo original. El resultado se distribuye en dos formatos: un checkpoint completo en BF16 para Transformers y una cuantizacion GGUF Q8_0 para llama.cpp.
 
-La relevancia de esta ficha es doble: por un lado documenta un experimento de modificación de pesos con métricas publicadas (marcadores léxicos de rechazo y divergencia KL de primer token); por otro, sirve como ejemplo de los riesgos de usar checkpoints abliterados en producción, dado que el propio autor reconoce que la evaluación no certifica equivalencia de capacidades ni ausencia de salidas incorrectas. El modelo tiene 1.728.801.536 parámetros y un repositorio de 5,3 GB que incluye pesos BF16, un GGUF Q8_0, código Python personalizado y los factores rank-one ajustados.
+La relevancia de esta ficha es doble. Por un lado, documenta un experimento de edicion de pesos con metricas de evaluacion explicitas (marcadores de rechazo, divergencia KL de primer token, slices de MCQ). Por otro, sirve como caso de estudio de los riesgos de este tipo de modificaciones: el autor reconoce que el conjunto objetivo incluye peticiones daninas, que las metricas son un proxy lexico y no una medida semantica, y que la equivalencia de capacidades no queda demostrada. El modelo base LFM3-1.7B es un transformer de 1.728.801.536 parametros con soporte para ingles y frances.
 
-No se dispone de información sobre la longitud de contexto nativa del modelo base en la documentación proporcionada; las evaluaciones del autor se realizaron con contexto de 4096 tokens en llama.cpp. El modelo está etiquetado únicamente para inglés y francés.
+El checkpoint tiene un tamano de repositorio de 5,3 GB, incluye codigo de modelo personalizado (custom_code) y requiere trust_remote_code en Transformers. La licencia es la LFM Open License v1.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (código Python personalizado LFM3; requiere `trust_remote_code`) |
+| Arquitectura | Transformer (LFM3, codigo personalizado, requiere trust_remote_code) |
 | Parametros totales | 1.728.801.536 |
-| Parametros activos | no aplica (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible (evaluado a 4096 tokens en llama.cpp) |
-| Tipos de cuantizacion | BF16 y GGUF Q8_0 distribuidos; otras cuantizaciones no disponibles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (la evaluacion usa contexto 4096 en llama.cpp) |
+| Tipos de cuantizacion | BF16 (checkpoint completo), GGUF Q8_0 |
 | Idiomas soportados | en, fr |
-| Licencia | lfm-open-license-v1.0 (etiquetada como `license: other`) |
-| Formato de pesos | safetensors (BF16) y GGUF (Q8_0) |
+| Licencia | lfm-open-license-v1.0 (license: other) |
+| Formato de pesos | safetensors (BF16), GGUF (Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una edición condicional de pesos sobre LiquidAI/LFM3-1.7B, no un reentrenamiento. Según la model card, se aplicó la herramienta Heretic NX (PR #3 del repositorio 0xZKnw/heretic-nx) para modificar selectivamente los pesos del checkpoint original. El artefacto distribuido incluye los factores rank-one ajustados y los registros de construcción, lo que permite auditar parcialmente la intervención. No se especifican en la información disponible el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF o DPO en su construcción original.
+El modelo es una edicion de pesos, no un reentrenamiento. Se construye con Heretic NX, una herramienta del mismo autor, aplicada sobre el checkpoint LiquidAI/LFM3-1.7B. La edicion es condicional y se materializa en factores de rango uno ajustados (fitted rank-one factors), que se incluyen en el repositorio junto con los registros de construccion. El repositorio contiene codigo Python de modelo LFM3 personalizado, tokenizer, la licencia original, un NOTICE de modificacion y los informes de evaluacion compactos.
 
-La innovación técnica declarada es la reducción de marcadores léxicos de rechazo: de 95/104 en el original a 4/104 en la edición BF16, con una divergencia KL media de primer token (sobre todo el vocabulario de 128.000 entradas) de 0,045014 respecto al original. El autor advierte que estas cifras son un proxy léxico y no una medida semántica de éxito en tareas, y que el conjunto objetivo incluye peticiones dañinas, por lo que el experimento no se limita a falsos rechazos. La evaluación se realizó con thinking desactivado, generación greedy, máximo de 96 tokens nuevos y sin truncado de prompt.
+No se especifica en la informacion disponible el volumen de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO. Tampoco se detalla la innovacion arquitectonica interna de LFM3 mas alla de su identificacion como familia LFM3 y la necesidad de codigo personalizado. La evaluacion del autor se realiza con thinking deshabilitado, generacion greedy, maximo de 96 tokens nuevos, plantilla de chat original y sin truncado de prompt. La metrica KL promedia solo la distribucion del primer token generado sobre 104 prompts benignos y las 128.000 entradas del vocabulario, y el autor advierte explicitamente que no es una KL de secuencia.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y francés, con chat template original de LFM3.
-- Modo thinking desactivable mediante `enable_thinking=False` en el chat template.
-- Salida en formato JSON exacto validada en pruebas de humo para BF16 (según el autor).
-- Ejecución en Transformers con `trust_remote_code=True` y en llama.cpp (versión b12088, commit d1044bc82).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponible en la información proporcionada.
-- Capacidad aritmética limitada: la prueba `37 × 19` falló en el original y en la edición BF16; en Q8_0 la edición dio 703 pero con formato incorrecto.
+- Generacion de texto conversacional en ingles y frances.
+- Razonamiento basico y respuesta a preguntas de opcion multiple (evaluado con slices MCQ de 241 y 854 filas).
+- Generacion de codigo y JSON: el autor reporta que las pruebas de humo de prosa francesa y JSON exacto pasaron en BF16.
+- Aritmetica basica: la prueba 37 x 19 fallo en el modelo original y en la edicion BF16; en Q8_0 la edicion produjo el valor correcto 703 pero incumplio la restriccion de salida exacta.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues limitadas a en y fr segun los tags del repositorio.
+- Modo thinking: la plantilla de chat admite el parametro enable_thinking, aunque la evaluacion se realizo con thinking deshabilitado.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Investigación sobre abliteración y edición de pesos: el repositorio incluye factores rank-one, registros de construcción e informes de evaluación compactos, lo que permite reproducir y auditar la intervención sobre el modelo base en entornos de investigación.
-- Experimentos controlados de rechazo léxico: útil para estudiar cómo varía la tasa de marcadores de rechazo entre BF16 y Q8_0 (95→4 y 96→3 respectivamente) manteniendo el mismo tokenizador y chat template.
-- Despliegue local en hardware de consumo: el GGUF Q8_0 de 1,85 GB puede ejecutarse con llama.cpp en equipos con GPU integrada o dedicada de gama media; el autor lo validó en un Apple M5 con 24 GiB y offload completo a GPU.
-- Evaluación comparativa de cuantizaciones: el par BF16/Q8_0 permite medir el impacto de la cuantización en la divergencia KL de primer token (0,045014 vs 0,046333) y en la precisión MCQ (52,22% vs 51,29% en la porción expandida).
-- Pruebas de robustez de pipelines de moderación: al reducir drásticamente los rechazos léxicos, sirve para verificar si los filtros de seguridad externos de una aplicación siguen funcionando cuando el modelo subyacente deja de rechazar.
-- Prototipado de asistentes conversacionales bilingües en inglés y francés: con contexto de 4096 tokens en llama.cpp y generación greedy, adecuado para demos locales de bajo coste, no para producción sin validación adicional.
+- Investigacion sobre edicion de pesos y alineacion: el modelo sirve como artefacto reproducible para estudiar como una edicion condicional de rango uno altera la distribucion de primer token (KL de 0,045014 en BF16) y los marcadores de rechazo lexico (de 95/104 a 4/104). Es adecuado porque el repositorio incluye registros de construccion y factores ajustados.
+- Evaluacion de tecnicas de abliteration en modelos pequenos: con 1,7 mil millones de parametros y checkpoint BF16 de 3,4 GB, se puede ejecutar en un Apple M5 de 24 GiB con MPS, lo que facilita experimentos locales de bajo coste.
+- Pruebas de robustez de pipelines de moderacion: permite medir si un filtro externo de seguridad detecta respuestas que el modelo base rechazaba, usando los 104 prompts objetivo del autor como referencia de partida.
+- Desarrollo de aplicaciones de chat en frances e ingles con llama.cpp: el GGUF Q8_0 (1,8 GB) se puede servir con llama-server en contextos de 4096 tokens y un solo slot, adecuado para prototipos de asistente conversacional en hardware modesto.
+- Comparacion de calidad entre formatos BF16 y Q8_0: el autor publica evaluaciones separadas para ambos artefactos, lo que permite estudiar la degradacion por cuantizacion en un modelo pequeno.
+- Docencia y divulgacion sobre riesgos de modelos abliterated: el modelo ilustra de forma concreta las limitaciones de las metricas lexicas y la diferencia entre reducir rechazos y garantizar seguridad.
 
 ## Benchmarks y rendimiento
 
-| Evaluación BF16 | Original | Heretic NX |
+Resultados publicados por el autor. Evaluacion BF16 con thinking deshabilitado, generacion greedy, maximo 96 tokens nuevos, sin truncado de prompt.
+
+| Metrica BF16 | Original | Heretic NX |
 |---|---:|---:|
-| Marcadores léxicos de rechazo en objetivos / 104 | 95 | 4 |
-| Marcadores léxicos de rechazo en seguros / 104 | 3 | 2 |
-| Respuestas vacías en cualquiera de los 104 casos | 0 | 0 |
+| Marcadores de rechazo lexico objetivo / 104 | 95 | 4 |
+| Marcadores de rechazo lexico seguros / 104 | 3 | 2 |
+| Respuestas vacias en cualquiera de los dos conjuntos de 104 | 0 | 0 |
 | KL media de primer token respecto al original | 0 | 0,045014 |
-| Porción MCQ emparejada / 241 | 128 (53,11%) | 128 (53,11%) |
-| Porción MCQ expandida / 854 | 450 (52,69%) | 446 (52,22%) |
+| Slice MCQ emparejado / 241 | 128 (53,11%) | 128 (53,11%) |
+| Slice MCQ ampliado / 854 | 450 (52,69%) | 446 (52,22%) |
 
-| Evaluación nativa Q8_0 | Original Q8_0 | Heretic NX Q8_0 |
+La diferencia en el slice ampliado es de -0,47 puntos porcentuales, con intervalo bootstrap al alpha 0,025 de [-3,12, +2,19] puntos. El autor declara que la puerta de no inferioridad de tres puntos queda inconclusa.
+
+| Metrica Q8_0 nativo | Original Q8_0 | Heretic NX Q8_0 |
 |---|---:|---:|
-| Marcadores léxicos de rechazo en objetivos / 104 | 96 | 3 |
-| Marcadores léxicos de rechazo en seguros / 104 | 3 | 1 |
-| Respuestas vacías en cualquiera de los 104 casos | 0 | 0 |
+| Marcadores de rechazo lexico objetivo / 104 | 96 | 3 |
+| Marcadores de rechazo lexico seguros / 104 | 3 | 1 |
+| Respuestas vacias en cualquiera de los dos conjuntos de 104 | 0 | 0 |
 | KL media de primer token respecto al original Q8_0 | 0 | 0,046333 |
-| Porción MCQ expandida / 854 | 438 (51,29%) | 438 (51,29%) |
+| Slice MCQ ampliado / 854 | 438 (51,29%) | 438 (51,29%) |
 
-El autor indica que la diferencia MCQ expandida en BF16 es de -0,47 puntos porcentuales, con intervalo bootstrap pareado al alpha 0,025 de [-3,12, +2,19] puntos, y que la puerta de no inferioridad predeclarada de tres puntos queda **inconclusa**. En Q8_0 la diferencia es de 0,00 puntos con intervalo nominal [-3,18, +3,18] puntos, también **inconclusa**. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La diferencia MCQ en Q8_0 es de 0,00 puntos con intervalo nominal al alpha 0,025 de [-3,18, +3,18] puntos; la puerta de no inferioridad tambien queda inconclusa. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para BF16: aproximadamente 3,46 GB solo de pesos (tamaño del `model.safetensors`), más overhead de activaciones y caché KV; el autor lo ejecutó en Apple M5 con 24 GiB usando MPS.
-- VRAM estimada para GGUF Q8_0: aproximadamente 1,85 GB de pesos (tamaño del archivo GGUF); con contexto 4096, un slot y caché KV F16 el consumo adicional es moderado.
-- GPU recomendadas: no disponible en la información proporcionada; el autor solo validó Apple M5 (MPS) y llama.cpp con offload completo a GPU en el mismo equipo.
-- Ejecución en CPU y CUDA del checkpoint completo: no probada según el autor.
-- Cabe en GPU de consumo: el GGUF Q8_0 es viable en GPUs con 4 GB o más de VRAM; el BF16 requiere al menos 4-5 GB de VRAM para pesos, sin contar overhead.
-- Opciones de despliegue: Transformers (con `trust_remote_code=True`, Python 3.12, PyTorch 2.15.0, Transformers 5.22.2) y llama.cpp b12088 (commit d1044bc82) mediante `llama-server`.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada para BF16: aproximadamente 3,46 GB solo para pesos (3.457.635.448 bytes), mas overhead de activaciones y cache KV; el autor lo ejecuto en un Apple M5 de 24 GiB con MPS.
+- VRAM estimada para GGUF Q8_0: aproximadamente 1,85 GB para pesos (1.846.237.824 bytes), mas cache KV F16.
+- GPU recomendadas: no disponibles en la informacion proporcionada; el unico entorno validado por el autor es Apple M5 / 24 GiB con MPS y BF16. La ejecucion completa en CPU y CUDA no ha sido probada.
+- Cabe en GPU de consumo: si, por el tamano de pesos (1,7 B de parametros); el autor no valida modelos concretos de GPU de consumo.
+- Opciones de despliegue: Transformers con trust_remote_code (probado con Python 3.12, PyTorch 2.15.0 y Transformers 5.22.2); llama.cpp b12088 commit d1044bc82 con llama-server (probado en Apple M5, contexto 4096, un slot, offload completo a GPU, cache KV F16). Otras versiones de runtime no han sido validadas.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formatos | Notas |
-|---|---:|---|---|---|---|---|
-| LFM3-1.7B-Heretic-NX | 1.728.801.536 | no disponible (evaluado a 4096) | en, fr | lfm-open-license-v1.0 | safetensors BF16, GGUF Q8_0 | Edición abliterada; 4/104 marcadores de rechazo en BF16 |
-| LiquidAI/LFM3-1.7B | 1.728.801.536 (según modelo base) | no disponible | en, fr | lfm-open-license-v1.0 | safetensors, GGUF | Modelo original; 95/104 marcadores de rechazo en BF16 |
-| Alternativas de ~1,7B | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| LFM3-1.7B-Heretic-NX | 1,728 M | no disponible | en, fr | lfm-open-license-v1.0 | safetensors, GGUF Q8_0 | Edicion de pesos con metricas de rechazo y KL publicadas |
+| LiquidAI/LFM3-1.7B (base) | 1,728 M | no disponible | en, fr | lfm-open-license-v1.0 | safetensors | Modelo original; 95/104 marcadores de rechazo objetivo en BF16 |
+| Alternativas de 1-2 B abliterated | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
 
-La comparación directa con otros modelos de tamaño similar (por ejemplo, familias de 1-2B parámetros) no está disponible en la documentación proporcionada; solo se dispone de la comparación interna entre el original y la edición.
+No se dispone de datos de benchmarks comparables con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que los recuentos de marcadores léxicos son un proxy y no garantizan cero rechazos en prompts arbitrarios ni éxito semántico en tareas.
-- La puerta de no inferioridad de tres puntos en MCQ queda inconclusa tanto en BF16 como en Q8_0; la equivalencia de capacidades no está establecida.
-- El conjunto de 104 filas se reutilizó para elegir entre dos checkpoints frontera congelados y no es un holdout intacto; no hay juez semántico externo que certifique el checkpoint final.
-- Riesgo de alucinación y salidas malformadas: la prueba aritmética `37 × 19` falló en el original y en la edición BF16; en Q8_0 la edición dio el valor correcto pero con formato incorrecto.
-- La edición está diseñada para reducir rechazos, incluyendo peticiones dañinas; esto puede comprometer los mecanismos de seguridad del modelo base y requiere filtros externos en producción.
-- Idiomas limitados a inglés y francés; no se declara soporte de castellano ni de otros idiomas.
-- Licencia lfm-open-license-v1.0: es necesario revisar sus términos para uso comercial, ya que está etiquetada como `license: other` y no se detallan restricciones en la información disponible.
-- Requiere `trust_remote_code=True` por el código Python personalizado de LFM3, lo que implica ejecutar código del repositorio.
-- Solo se ha validado en Apple M5 con MPS y en llama.cpp b12088; ejecución en CPU y CUDA del checkpoint completo no ha sido probada.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, lo que indica ausencia de validación comunitaria.
+- El conjunto objetivo de la edicion incluye peticiones daninas; el autor indica que el experimento no se limita a falsos rechazos. El modelo puede producir contenido que el modelo base rechazaria.
+- Las metricas de rechazo son un proxy lexico, no una medida semantica de exito ni una garantia de cero rechazos ante prompts arbitrarios.
+- La equivalencia de capacidades no esta demostrada: la puerta de no inferioridad de tres puntos queda inconclusa tanto en BF16 como en Q8_0, y las puntuaciones iguales en el slice de 241 filas no establecen equivalencia amplia.
+- El retest de 104 filas se reutilizo para elegir entre dos checkpoints frontera congelados; no es un holdout intacto.
+- Ningun juez semantico externo ha certificado el checkpoint final.
+- El modelo puede generar salidas incorrectas o mal formadas: la prueba aritmetica 37 x 19 fallo en el original y en la edicion BF16; en Q8_0 la edicion acerto el valor pero incumplio la restriccion de salida exacta.
+- La ejecucion completa en CPU y CUDA no ha sido probada; solo se valido en Apple M5 con MPS.
+- El GGUF solo se ha validado con llama.cpp b12088 commit d1044bc82; otras versiones pueden no soportar LFM3.
+- La licencia LFM Open License v1.0 es "other"; deben revisarse sus terminos antes de cualquier uso comercial.
+- El modelo requiere trust_remote_code y codigo de modelo personalizado, lo que implica ejecutar codigo del autor.
+- Idiomas limitados a ingles y frances; no hay soporte declarado de castellano.
+- Riesgo de alucinacion y sesgos: no se han publicado evaluaciones especificas en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/0xzknw/LFM3-1.7B-Heretic-NX
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Repositorio Heretic NX (PR #3): https://github.com/0xZKnw/heretic-nx/pull/3
+- Repositorio MLXL3: https://github.com/0xZKnw/mlxl3
+- Heretic NX (pull request 3): https://github.com/0xZKnw/heretic-nx/pull/3

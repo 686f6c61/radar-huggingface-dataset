@@ -2,98 +2,91 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Abliterated-NVFP4-GPTQ-Strata es un empaquetado listo para ejecutar del modelo Qwen3.8-Flash-Next de Qwen, en su variante "abliterated" (sin censura) publicada por OrcaRouter, y cuantizado en NVFP4 con expertos re-cuantizados mediante GPTQ. Lo distribuye el usuario Cracked-ANJ en Hugging Face y su proposito no es servir como modelo autonomo, sino como carpeta de despliegue para Strata, un motor de inferencia especifico que utiliza su propio formato de empaquetado de expertos y sus propios GGUF. Los ficheros no cargan en vLLM, SGLang, transformers ni en llama.cpp estandar.
+Qwen3.8-Flash-Next-Abliterated-NVFP4-GPTQ-Strata es una cuantizacion de la familia Qwen3.8-Flash-Next, un modelo de lenguaje y vision de tipo Mixture-of-Experts (MoE) desarrollado originalmente por Alibaba Qwen y publicado bajo la licencia Qwen Community License 1.0. Esta version concreta la mantiene el usuario Cracked-ANJ y aplica una doble intervencion: por un lado, un proceso de "abliteracion" (eliminacion de direcciones de rechazo en el espacio de activaciones) que da lugar a una variante sin censura (uncensored); por otro, una cuantizacion en formato NVFP4 combinada con GPTQ y un esquema propietario denominado Strata, empaquetada ademas como GGUF.
 
-Se trata de un modelo de mezcla de expertos (MoE) con 125.743.801.216 parametros totales, capacidades de vision-lenguaje (pipeline image-text-to-text), cabeza de decodificacion especulativa MTP y una tabla PLE (per-layer n-gram) en FP8. El repositorio ocupa 198,5 GB y se distribuye en varios ficheros: un paquete de expertos GPTQ de 63,3 GiB, un GGUF nativo de 69 GB, la tabla PLE de 48 GB, embeddings en BF16, el codificador de vision en F32 y la cabeza MTP.
+El modelo base cuenta con aproximadamente 125.700 millones de parametros totales, lo que lo situa en la gama alta de la serie Qwen3.8. Al ser una arquitectura MoE, solo una fraccion de esos parametros se activa por token, lo que permite un rendimiento cercano a modelos densos de mayor tamano con un coste de inferencia sensiblemente menor. El repositorio ocupa 198,5 GB, coherente con un modelo de este calibre cuantizado a 4 bits.
 
-Su relevancia es doble: por un lado, demuestra una tecnica de re-cuantizacion de expertos MoE con GPTQ a partir del checkpoint BF16 usando activaciones reales, que mejora la divergencia KL frente a una conversion NVFP4 directa manteniendo el mismo tamano y velocidad; por otro, ejemplifica el ecosistema de variantes sin censura de modelos abiertos, con las advertencias de seguridad y licencia que ello implica.
+La relevancia de esta ficha radica en que combina tres tendencias actuales del ecosistema open source: los modelos multimodales MoE de gran escala, las tecnicas de cuantizacion agresiva (NVFP4) para reducir requisitos de VRAM, y las modificaciones de alineacion ("abliterated") que buscan eliminar restricciones de rechazo. Es un modelo pensado para investigacion y despliegue en entornos controlados, no para uso comercial directo sin revision legal de la licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer con vision-lenguaje, tabla PLE y cabeza MTP de decodificacion especulativa |
-| Parametros totales | 125.743.801.216 |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal, con soporte de Multi-Token Prediction (MTP) |
+| Parametros totales | 125.743.801.216 (~125,7 B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | Hasta 384k tokens con YaRN 1.5 (config del autor); 262.144 tokens en la config de benchmark |
-| Tipos de cuantizacion | NVFP4 con expertos GPTQ; PLE en FP8; embeddings en BF16; vision en F32; cabeza MTP con expertos q2_0; KV cache int8 |
-| Idiomas soportados | en, zh |
-| Licencia | Qwen Community License 1.0 |
-| Formato de pesos | Paquete Strata propio (`experts.bin`), GGUF nativo, GGUF PLE, GGUF embeddings, GGUF mmproj de vision, GGUF MTP |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4, GPTQ, GGUF (esquema Strata) |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | Qwen Community License 1.0 (acceso restringido/gated) |
+| Formato de pesos | safetensors, GGUF, NVFP4/GPTQ |
+| Tamano del repositorio | 198,5 GB |
+| Pipeline | image-text-to-text (vision-lenguaje) |
+| Acceso | Restringido, requiere aceptar condiciones en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.8-Flash-Next, un transformer de mezcla de expertos con capacidades multimodales (image-text-to-text). Sobre el se aplico un fine-tune sin censura por parte de OrcaRouter, del cual este repositorio hereda el comportamiento: el autor indica explicitamente que no se hizo fine-tuning adicional, merging ni mas "uncensoring" sobre el checkpoint de OrcaRouter. La innovacion tecnica de este empaquetado esta en la re-cuantizacion: los expertos MoE se re-cuantizaron con GPTQ a partir del checkpoint BF16 original (unos 360 GB), usando como calibracion las activaciones reales volcadas por cada capa MoE sobre cuatro textos (ucraniano, ingles, codigo y chat). El resto de componentes (tabla PLE en FP8, embeddings en BF16, vision en F32, GGUF nativo y cabeza MTP del fine-tune) se mantienen identicos al empaquetado NVFP4 estandar de Strata.
+El modelo base Qwen3.8-Flash-Next emplea una arquitectura transformer de tipo Mixture-of-Experts con capacidades multimodales (procesamiento de imagen y texto de entrada, generacion de texto). Incorpora mecanismos de Multi-Token Prediction (MTP), una tecnica que permite predecir varios tokens por paso y que habitualmente se aprovecha para decodificacion especulativa y aceleracion de inferencia. La variante aqui descrita anade una capa de cuantizacion NVFP4 (formato de coma flotante de 4 bits de NVIDIA, orientado a GPUs Blackwell) combinada con GPTQ y el esquema Strata del autor del repositorio, ademas de empaquetado GGUF para inferencia en CPU o GPUs consumer mediante llama.cpp.
 
-El pipeline de construccion partio del checkpoint ModelOpt NVFP4 de jpezzulli, ejecuto los pasos `prepare-model` de Strata y despues aplico `tools/requant.py pack --method gptq` con Strata 0.1.40.2 (build NVFP4). El resultado son expertos de 63,3 GiB (67.948.118.016 bytes) frente a los 63 GB del paquete NVFP4 plano. La decodificacion especulativa se apoya en una cabeza MTP con 4 tokens de borrador en la configuracion del autor.
+Sobre el entrenamiento original no se dispone de detalles en la informacion proporcionada (numero de tokens, composicion del dataset, fases de RLHF/DPO). Lo que si es caracterizable es la intervencion "abliterated": se trata de una modificacion post-entrenamiento que identifica y sustrae las direcciones de activacion asociadas al comportamiento de rechazo, dando como resultado un modelo "uncensored" que responde a practicamente cualquier prompt sin las salvaguardas habituales del modelo alineado. Esta tecnica no reentrena el modelo, sino que edita sus pesos o activaciones, por lo que conserva las capacidades base pero elimina parte de la alineacion de seguridad.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y chino.
-- Razonamiento con modo "thinking": el modelo piensa antes de responder, por lo que requiere limites de `max_tokens` generosos.
-- Comprension de imagenes (image-text-to-text) mediante el codificador de vision incluido en `mmproj-f32.gguf`.
-- Generacion de codigo, con calibracion de cuantizacion que incluye textos de codigo.
-- Decodificacion especulativa MTP con 4 tokens de borrador para acelerar la generacion.
-- Contexto largo: hasta 384k tokens con YaRN 1.5 en la configuracion del autor.
-- Comportamiento sin censura (abliterated): responde sin los filtros de rechazo del modelo base.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento multi-turno en ingles y chino.
+- Procesamiento de vision: entrada image-text-to-text, es decir, el modelo acepta imagenes junto con texto y genera respuestas descriptivas o analiticas.
+- Capacidades de codigo y matematicas heredadas del modelo base Qwen (no cuantificadas en esta ficha por falta de datos).
+- Soporte de tool calling / function calling segun las capacidades del modelo base (no verificado en esta variante concreta).
+- Razonamiento multi-paso y uso como agente, sujeto a la ventana de contexto del modelo base (no disponible).
+- Modo "uncensored": ausencia de rechazos por contenido, lo que amplia el rango de respuestas pero elimina las salvaguardas de seguridad.
+- Multilingue limitado a en y zh segun los tags del repositorio.
+- Compatibilidad con endpoints (tag endpoints_compatible), lo que facilita su despliegue en infraestructuras de inferencia tipo API.
+- Soporte de decodificacion acelerada mediante MTP (Multi-Token Prediction) en el modelo base.
 
 ## Casos de uso
 
-- Investigacion sobre cuantizacion de MoE: el repositorio sirve como referencia reproducible de re-cuantizacion GPTQ de expertos con activaciones reales, comparada contra un empaquetado NVFP4 directo con la misma huella de memoria y velocidad.
-- Despliegue local de contexto largo en hardware de gama alta de consumo: con 384k de contexto, KV int8 y MTP, el autor lo ejecuta en una GPU de 32 GB con 64 GB de RAM, lo que permite analisis de documentos extensos en una sola maquina.
-- Procesamiento de documentos con imagenes: al ser image-text-to-text, puede extraer y razonar sobre texto contenido en capturas, escaneos o diagramas, combinando vision y contexto largo.
-- Evaluacion de seguridad y red teaming: al ser un modelo sin censura, es util para estudiar comportamientos de rechazo, sesgos y respuestas ante prompts adversarios en entornos controlados de investigacion.
-- Generacion de codigo en local: la calibracion incluye textos de codigo y el modelo puede integrarse en flujos de desarrollo que requieran privacidad total, sin salida a APIs externas.
-- Experimentacion con decodificacion especulativa: la cabeza MTP incluida permite medir ganancias de throughput frente a decodificacion autoregresiva estandar en el motor Strata.
-- Prototipado de asistentes multilingues ingles-chino: cubre los dos idiomas declarados con contexto largo para conversaciones multi-turno.
+- Investigacion sobre alineacion y seguridad: el caracter "abliterated" lo convierte en un sujeto de estudio util para analizar que direcciones de activacion codifican el rechazo y como afecta su eliminacion al comportamiento del modelo en tareas de red teaming controlado.
+- Evaluacion de tecnicas de cuantizacion: al combinar NVFP4, GPTQ y GGUF en un mismo repositorio, permite comparar la degradacion de calidad y el rendimiento entre formatos sobre un mismo modelo de 125 B, algo poco habitual y valioso para ingenieria de inferencia.
+- Procesamiento de documentos con imagenes en ingles y chino: el pipeline image-text-to-text permite extraer informacion de capturas, formularios escaneados o graficos y resumirlos, aprovechando la ventana de contexto del modelo base.
+- Despliegue en GPUs Blackwell: la cuantizacion NVFP4 esta disenada para el hardware de NVIDIA de ultima generacion, por lo que encaja en clusters con B200 o similares donde se busca maximizar tokens por segundo por GPU.
+- Inferencia en entornos con VRAM limitada mediante GGUF: la version GGUF permite ejecutar el modelo con llama.cpp u Ollama en estaciones de trabajo con GPUs consumer de gama alta, a costa de velocidad.
+- Generacion de contenido sin restricciones para investigacion creativa: en entornos donde las politicas de seguridad del modelo base resultan limitantes (ficcion, simulacion de dialogos adversarios), la variante uncensored evita rechazos, siempre con supervision humana.
+- Base para fine-tuning especifico: al ser un modelo MoE grande y multimodal, puede servir de punto de partida para adaptaciones LoRA en dominios verticales, aunque el coste de infraestructura es elevado.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas de calidad de cuantizacion medidas por el proyecto strata-nvfp4 sobre este modelo y este tipo de paquete, usando como referencia un paquete todo-Q8_0 construido desde el mismo checkpoint BF16 (119,5 GiB). La prueba emplea 12 prompts (ucraniano, ingles, codigo; la mitad con thinking), ninguno en el conjunto de calibracion; las respuestas de la referencia se fuerzan como teacher-forcing y se calcula la divergencia KL sobre las posiciones de respuesta (top 64 logits). El suelo de ruido de la metrica es 0,0017.
-
-| Paquete | Expertos | KL mediana de respuesta | Frente a ModelOpt | Decodificacion de chat |
-|---|---:|---:|---:|---:|
-| ModelOpt NVFP4 (paquete plano) | 63,3 GiB | 0,0107 | — | 142 tok/s |
-| GPTQ NVFP4 (este repositorio) | 63,3 GiB | 0,0070 | 65% mejor (mejor en 12/12 prompts) | 143 tok/s |
-
-Ademas, el primer token tras un prompt de 32K (vocabulario completo) pasa de KL 0,0277 a 0,0137 con GPTQ. El autor advierte que estas cifras son contra una referencia Q8_0, no BF16, por lo que no son directamente comparables con tablas KLD medidas contra BF16. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor ejecuta la configuracion completa (384k de contexto, YaRN 1.5, KV int8, MTP con 4 borradores, vision activada) en una GPU de 32 GB con 64 GB de RAM del sistema.
-- Almacenamiento: aproximadamente 186-198,5 GB para el conjunto de ficheros descargados.
-- GPU recomendadas: no disponible de forma explicita; por el perfil de memoria descrito, encaja en GPUs de 32 GB (por ejemplo, RTX 5090 o profesionales con esa dotacion) apoyadas en RAM del sistema.
-- Cabe en GPU de consumo: si, segun la configuracion del autor en 32 GB de VRAM con 64 GB de RAM.
-- Opciones de despliegue: exclusivamente Strata (build strata-nvfp4). No carga en vLLM, SGLang, transformers ni llama.cpp estandar.
-- Latencia y throughput: 143 tok/s en decodificacion de chat en la configuracion de benchmark (frente a 142 tok/s del paquete NVFP4 plano).
+- VRAM estimada para inferencia: con 125,7 B de parametros en NVFP4 (4 bits), el peso ronda los 63-65 GB, por lo que se necesitan al menos 80 GB de VRAM para cargar el modelo completo en una sola GPU. En GGUF Q4 el requisito es similar; en Q8 se duplica.
+- GPU recomendadas: NVIDIA B200 o B100 para aprovechar NVFP4 de forma nativa; A100 80 GB o H100 80 GB para las variantes GPTQ/GGUF; multiples GPUs en tensor parallel para contextos largos.
+- Cabe en GPU consumer: no de forma completa en una sola tarjeta. Una RTX 4090 (24 GB) solo podria ejecutar variantes GGUF muy agresivas (Q2/Q3) con offloading a RAM, con latencia elevada y perdida de calidad notable.
+- Opciones de despliegue: vLLM y TGI para las variantes safetensors/GPTQ en servidor; llama.cpp y Ollama para GGUF; TensorRT-LLM para NVFP4 en Blackwell.
+- Latencia y throughput estimados: no disponible, al no haber datos publicados para esta variante concreta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato y motor | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Este repositorio (GPTQ NVFP4, Strata) | 125,7B totales | Hasta 384k (YaRN 1.5) | Paquete Strata + GGUF propios | Qwen Community License 1.0 | KL mediana 0,0070; 143 tok/s |
-| ModelOpt NVFP4 plano (jpezzulli) | 125,7B totales | no disponible | Paquete Strata NVFP4 | Qwen Community License 1.0 | KL mediana 0,0107; 142 tok/s |
-| orcarouter/Qwen3.8-Flash-Next-Uncensored (BF16) | 125,7B totales | no disponible | Safetensors BF16 (~360 GB) | Qwen Community License 1.0 (la model card declara Apache-2.0, pero el LICENSE adjunto es Qwen Community License) | Checkpoint de referencia sin cuantizar |
-| Qwen/Qwen3.8-Flash-Next (base) | 125,7B totales | no disponible | Safetensors | Qwen Community License 1.0 | Modelo original con censura |
+| Qwen3.8-Flash-Next-Abliterated-NVFP4-GPTQ-Strata | ~125,7 B (MoE) | no disponible | Qwen Community 1.0 (gated) | NVFP4/GPTQ/GGUF | Variante uncensored cuantizada |
+| Qwen/Qwen3.8-Flash-Next (base) | ~125,7 B (MoE) | no disponible | Qwen Community 1.0 | safetensors | Modelo original alineado y multimodal |
+| orcarouter/Qwen3.8-Flash-Next-Uncensored | ~125,7 B (MoE) | no disponible | Qwen Community 1.0 | safetensors | Version uncensored sin cuantizar |
+| jpezzulli/OrcaRouter-Qwen3.8-Flash-Next-Uncensored-ModelOpt-NVFP4 | ~125,7 B (MoE) | no disponible | Qwen Community 1.0 | NVFP4 | Cuantizacion NVFP4 alternativa |
 
 ## Limitaciones y advertencias
 
-- Solo funciona con el motor Strata: los ficheros no cargan en vLLM, SGLang, transformers ni llama.cpp estandar, lo que limita su portabilidad.
-- Modelo sin censura: puede generar contenido inapropiado, danino o ilegal; el autor indica que se publica para investigacion legitima y que no debe desplegarse a usuarios finales sin una capa de seguridad propia.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad en la informacion disponible.
-- Idiomas limitados: solo ingles y chino declarados, aunque la calibracion incluyo textos en ucraniano.
-- Ambiguedad de licencia: la model card de OrcaRouter declara Apache-2.0, pero el fichero LICENSE adjunto es la Qwen Community License 1.0; este repositorio sigue la segunda, lo que impone condiciones adicionales para uso comercial.
-- Metricas de calidad relativas: las cifras KL se miden contra una referencia Q8_0, no BF16, y sobre 12 prompts; no deben extrapolarse a otros dominios o idiomas.
-- Modo thinking: consume tokens antes de responder, por lo que limites de `max_tokens` ajustados pueden truncar respuestas.
-- Sin datos de benchmarks estandar ni de parametros activos, lo que dificulta comparaciones directas con otros MoE.
+- La abliteracion elimina los rechazos de seguridad, por lo que el modelo puede generar contenido danino, ilegal o sesgado sin filtro. No es apto para produccion orientada a usuarios finales sin moderacion externa.
+- Riesgo elevado de alucinacion, especialmente tras la cuantizacion a 4 bits, que puede degradar la fidelidad en tareas de razonamiento y matematicas.
+- Idiomas limitados a ingles y chino; el castellano no esta oficialmente soportado y su rendimiento sera irregular.
+- La licencia Qwen Community License 1.0 impone condiciones de uso comercial (requiere revision legal) y el repositorio esta gated: es necesario aceptar terminos en Hugging Face para acceder.
+- La cuantizacion NVFP4 depende de hardware NVIDIA Blackwell; en GPUs anteriores el formato no es nativo y puede requerir conversion.
+- El esquema Strata es propietario del autor del repositorio y no esta documentado en la informacion disponible, lo que dificulta auditar la fidelidad de la cuantizacion.
+- No se dispone de datos sobre contexto maximo, parametros activos ni benchmarks, lo que limita la evaluacion objetiva antes de desplegar.
+- El modelo tiene ~125,7 B de parametros, por lo que el coste de inferencia y de fine-tuning es alto incluso cuantizado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Cracked-ANJ/Qwen3.8-Flash-Next-Abliterated-NVFP4-GPTQ-Strata
+- Repositorio Hugging Face: https://huggingface.co/Cracked-ANJ/Qwen3.8-Flash-Next-Abliterated-NVFP4-GPTQ-Strata
 - Modelo base original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Fine-tune sin censura de OrcaRouter: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored
-- Checkpoint ModelOpt NVFP4: https://huggingface.co/jpezzulli/OrcaRouter-Qwen3.8-Flash-Next-Uncensored-ModelOpt-NVFP4
-- Motor Strata: https://github.com/Niko1221/Strata
-- Build NVFP4 de Strata: https://github.com/sergqwer/strata-nvfp4
-- Documentacion NVFP4 de strata-nvfp4: https://github.com/sergqwer/strata-nvfp4/blob/main/docs/NVFP4.md
+- Variante uncensored de referencia: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored
+- Cuantizacion NVFP4 alternativa: https://huggingface.co/jpezzulli/OrcaRouter-Qwen3.8-Flash-Next-Uncensored-ModelOpt-NVFP4

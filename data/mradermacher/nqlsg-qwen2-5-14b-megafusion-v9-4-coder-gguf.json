@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/NQLSG-Qwen2.5-14B-MegaFusion-v9.4-Coder-GGUF",
+  "slug": "mradermacher-nqlsg-qwen2-5-14b-megafusion-v9-4-coder-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/NQLSG-Qwen2.5-14B-MegaFusion-v9.4-Coder-GGUF",
+  "created_at": "2025-04-05T06:01:51.000Z",
+  "updated_at": "2026-12-04T19:29:51.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:Lunzima/NQLSG-Qwen2.5-14B-MegaFusion-v9.4-Coder",
+    "base_model:quantized:Lunzima/NQLSG-Qwen2.5-14B-MegaFusion-v9.4-Coder",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 110,
+  "trending_score": 0,
+  "parameters": 14765947904,
+  "parameters_human": "14.77B",
+  "storage_bytes": 102011173600,
+  "storage_human": "102.0 GB",
+  "context_length": 32768,
+  "base_model": "Lunzima/NQLSG-Qwen2.5-14B-MegaFusion-v9.4-Coder",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

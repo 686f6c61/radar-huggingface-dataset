@@ -2,88 +2,84 @@
 
 ## Resumen
 
-ThoxMythos-9B es una redistribución en formato GGUF de un fine-tune comunitario sin censura del modelo base Qwen/Qwen3.5-9B. El autor del repositorio es Thox-ai (THOX.ai), pero el propio autor declara explícitamente que no ha entrenado estos pesos: se limita a redistribuir el build comunitario que aparece registrado en los GGUFs como "Qwythos 9B Claude Mythos 5 1M Uncensored Heretic" (Empero AI). El modelo cuenta con 8.953.803.264 parámetros totales y se distribuye bajo licencia Apache 2.0.
+ThoxMythos-9B es una redistribucion en formato GGUF de un ajuste fino comunitario sin censura sobre Qwen/Qwen3.5-9B, publicado por Thox-ai. El autor declara explicitamente que no ha entrenado los pesos: se limita a redistribuir una build de la comunidad identificada en los ficheros como "Qwythos 9B Claude Mythos 5 1M Uncensored Heretic" (Empero AI), con comportamiento de razonamiento y reduccion del rechazo (abliterated, minimal-refusal). El repositorio incluye dos cuantizaciones, Q4_K_M y Q5_K_M, junto con los Modelfiles de servicio de THOX.
 
-El modelo resuelve el caso de uso de inferencia local de un modelo de razonamiento de 9B con comportamiento de rechazo reducido (etiquetado como "abliterated" y "minimal-refusal" en el repositorio), pensado para investigación y evaluación interna. Se publica en dos cuantizaciones GGUF (Q4_K_M de 6,22 GB y Q5_K_M de 6,62 GB) y también como modelo ejecutable en Ollama bajo el identificador `Thox-ai/thoxmythos`.
+El modelo cuenta con 8.953.803.264 parametros reales (aproximadamente 9B) y se distribuye bajo licencia Apache 2.0, con acceso publico y sin gating. Su relevancia actual es doble: por un lado, ofrece una variante local-first de Qwen3.5-9B lista para ejecutar en hardware de consumo; por otro, sirve como caso de estudio de redistribucion de modelos "uncensored" y de las advertencias de seguridad que acompanan a este tipo de builds.
 
-Es relevante ahora porque ocupa el nicho de modelos de 9B ejecutables en hardware de consumo (a partir de 16 GB de RAM) con contexto declarado de hasta 1M en el nombre del build comunitario subyacente, aunque el repositorio no documenta especificaciones técnicas propias más allá del modelo base. La ficha debe leerse con cautela: el autor no reclama calidad ni evaluación para estos pesos.
+La model card insiste en que no se trata de un modelo entrenado por THOX ni forma parte del catalogo ThoxOS o MeshStack, y que las configuraciones de servicio publicadas usan una plantilla ChatML simple que no renderiza llamadas a herramientas, por lo que el function calling no esta soportado en dichos servings.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada de Qwen/Qwen3.5-9B; el repositorio no la documenta) |
-| Parametros totales | 8.953.803.264 (8,95B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el nombre del build comunitario menciona "1M", sin confirmación técnica en el repositorio) |
-| Tipos de cuantizacion | GGUF Q4_K_M (6.216.967.936 B) y Q5_K_M (6.621.325.056 B) |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer (derivada de Qwen3.5-9B; detalles de atencion no disponibles) |
+| Parametros totales | 8.953.803.264 (aproximadamente 9B) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M y Q5_K_M |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors no incluidos en el repositorio; el dato de parámetros procede de los safetensors del modelo base) |
+| Formato de pesos | GGUF (safetensors del modelo base no incluidos en este repo) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna del modelo más allá de indicar que el base es Qwen/Qwen3.5-9B. No se especifican detalles sobre atención, tipo de transformer, composición del dataset de entrenamiento, número de tokens, ni si hubo RLHF, DPO u otras fases de alineamiento. El autor declara explícitamente que THOX no ha entrenado estos pesos y no emite ninguna afirmación de calidad sobre ellos.
+El modelo base es Qwen/Qwen3.5-9B, un transformer denso de aproximadamente 9B parametros. Sobre el se aplico un ajuste fino comunitario sin censura con comportamiento de razonamiento, registrado en los GGUFs como "Qwythos 9B Claude Mythos 5 1M Uncensored Heretic" (Empero AI). La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; estos datos no estan disponibles.
 
-La única información técnica sobre el proceso de entrenamiento es la que aparece en el nombre del build comunitario de origen ("Qwythos 9B Claude Mythos 5 1M Uncensored Heretic", de Empero AI): se trata de un fine-tune con comportamiento de rechazo reducido ("abliterated", "minimal-refusal", "uncensored" en las etiquetas) y con comportamiento de razonamiento. No se aportan datos sobre la metodología de abliteration ni sobre el volumen o la composición de los datos empleados. El repositorio incluye código de filtro de identidad (`identity_filter.py`, `test_identity_filter.py`, `notebook.ipynb`) y registros de pruebas de humo (`smoke-identity-guard-20260707.txt`, `smoke-identity-q5-20260707-083729.txt`), pero no se detalla su función técnica en la información disponible.
+La innovacion tecnica destacable de esta publicacion no esta en el entrenamiento, sino en el empaquetado: THOX redistribuye dos builds GGUF (Q4_K_M de 6,22 GB y Q5_K_M de 6,62 GB) con sus Modelfiles de servicio, codigo de filtro de identidad (`identity_filter.py`), tests y registros de smoke tests. Las configuraciones de servicio usan una plantilla ChatML simple que no renderiza tool calls. No se documentan tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento: el repositorio incluye la etiqueta `reasoning` y el build de origen se describe con comportamiento de razonamiento.
-- Comportamiento de rechazo reducido ("uncensored", "abliterated", "minimal-refusal"), orientado a investigación y evaluación interna.
-- Tool calling / function calling: no soportado en las configuraciones de servicio publicadas. Los Modelfiles de THOX usan una plantilla ChatML simple que no renderiza llamadas a herramientas, por lo que el autor declara explícitamente que no es una funcionalidad soportada.
-- Agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: solo inglés declarado (`language: en`).
-- Capacidades especiales (visión, audio, thinking mode explícito): no disponibles en la información proporcionada.
+- Generacion de texto conversacional en ingles.
+- Comportamiento de razonamiento (reasoning) segun los tags del autor.
+- Reduccion del rechazo (abliterated, minimal-refusal): el modelo evita negativas por defecto, lo que exige una capa de seguridad propia.
+- Capacidades multilingues limitadas: solo se declara ingles.
+- Soporte de tool calling / function calling: no soportado en los servings de THOX (plantilla ChatML sin renderizado de llamadas).
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluación interna de robustez y seguridad: el modelo sirve para probar cómo se comporta un sistema con rechazo reducido frente a prompts adversarios, como parte de un pipeline de revisión de seguridad (`safety-review`) antes de desplegar modelos propios.
-- Investigación sobre alineamiento y abliteration: permite estudiar empíricamente el efecto de eliminar comportamientos de rechazo en un fine-tune de 9B, comparándolo con el base Qwen3.5-9B.
-- Inferencia local en hardware de consumo: con 6,22 GB (Q4_K_M) y 6,62 GB (Q5_K_M), el modelo cabe en equipos con al menos 16 GB de RAM, lo que permite experimentar sin GPU dedicada mediante llama.cpp u Ollama.
-- Prototipado de asistentes conversacionales en inglés con contexto largo: útil para validar flujos conversacionales multi-turno en entornos de desarrollo antes de migrar a un modelo con soporte de tool calling.
-- Generación de texto creativo sin restricciones de contenido: el comportamiento de rechazo reducido lo hace adecuado para experimentación literaria o de ficción en entornos controlados, siempre con una capa de seguridad propia si hay usuarios finales.
-- Reproducibilidad de artefactos comunitarios: los hashes SHA-256 publicados de ambos GGUFs permiten verificar la integridad de los ficheros en pipelines de CI o en auditorías de cadena de suministro de modelos.
-- Despliegue rápido con Ollama: el modelo está publicado como `Thox-ai/thoxmythos` (Q5_K_M, 6,6 GB), lo que simplifica pruebas locales con un solo comando.
+- Investigacion sobre alineacion y rechazo: el modelo permite estudiar el comportamiento de builds abliterated frente a sus equivalentes alineados, comparando tasas de rechazo y calidad de respuesta en entornos controlados.
+- Evaluacion interna de seguridad: util para construir y validar capas de seguridad propias antes de cualquier despliegue, dado que el modelo no incorpora rechazos por defecto.
+- Prototipado local en hardware de consumo: con 6,22 GB en Q4_K_M cabe en equipos con 16 GB de RAM, lo que facilita experimentar con un modelo de 9B sin GPU dedicada.
+- Generacion de texto creativo sin restricciones: para proyectos de escritura que requieren explorar temas sensibles, siempre con revision humana posterior.
+- Pruebas de pipelines de inferencia GGUF: sirve para validar integraciones con llama.cpp u Ollama antes de mover cargas a modelos en produccion.
+- Analisis de redistribuciones comunitarias: caso practico para estudiar como se documentan, licencian y advierten los riesgos en repositorios de modelos derivados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explícitamente que no emite ninguna afirmación de calidad sobre estos pesos ("No THOX quality claim") y que no ha publicado evaluación alguna.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: Q4_K_M requiere aproximadamente 6,2 GB de pesos; Q5_K_M, aproximadamente 6,6 GB. El autor indica que el modelo está dimensionado para hosts con al menos 16 GB de RAM.
-- GPU recomendadas: no especificadas en la información disponible. Por tamaño, cualquier GPU con 8 GB o más de VRAM puede alojar los pesos en cuantización Q4/Q5, aunque no hay datos de rendimiento publicados.
-- Cabe en GPU de consumo: sí, por tamaño de pesos; no se confirma compatibilidad ni velocidad en modelos concretos (RTX 4090, RTX 3090, etc.) porque no hay datos publicados.
-- Opciones de despliegue: llama.cpp (`llama-cli` con los GGUFs del repositorio), Ollama (`Thox-ai/thoxmythos`), y descarga vía `hf download`. No se mencionan vLLM ni TGI (no aplicables directamente a GGUF en la información disponible).
+- VRAM/RAM estimada: Q4_K_M ocupa 6,22 GB y Q5_K_M 6,62 GB en disco; la model card indica que el host debe tener al menos 16 GB de RAM.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, una GPU consumer con 8-12 GB de VRAM puede alojar la cuantizacion Q4_K_M.
+- Cabe en GPU consumer: si, en modelos con al menos 8 GB de VRAM para Q4_K_M; tambien puede ejecutarse en CPU con 16 GB de RAM.
+- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (build publicado como Thox-ai/thoxmythos) y descarga via `hf download`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ThoxMythos-9B | 8,95B | no disponible | GGUF Q4_K_M / Q5_K_M | Apache 2.0 | Redistribución comunitaria sin censura; sin evaluación publicada |
-| Qwen/Qwen3.5-9B (base) | 9B | no disponible en esta ficha | safetensors (base) | no disponible en esta ficha | Modelo base oficial; referencia para comparar el efecto del fine-tune |
-| Build comunitario "Qwythos 9B Claude Mythos 5 1M Uncensored Heretic" (Empero AI) | 9B | "1M" en el nombre, sin confirmar | no disponible | no disponible | Origen de los pesos redistribuidos; ThoxMythos-9B es una recopia GGUF |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+| ThoxMythos-9B | 9B | no disponible | Apache 2.0 | GGUF | Redistribucion comunitaria uncensored de Qwen3.5-9B |
+| Qwen/Qwen3.5-9B | 9B | no disponible | no disponible | safetensors | Modelo base original, alineado |
+| Otros fine-tunes uncensored de 9B | no disponible | no disponible | variable | GGUF/safetensors | No se dispone de datos comparativos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que no ha entrenado los pesos y no emite ninguna afirmación de calidad; no debe asumirse un nivel de rendimiento concreto.
-- Comportamiento de rechazo reducido ("uncensored", "abliterated"): no debe desplegarse ante usuarios finales sin una capa de seguridad propia, tal como advierte el propio repositorio.
-- Tool calling no soportado en las configuraciones de servicio publicadas (plantilla ChatML simple que no renderiza llamadas a herramientas).
-- Solo inglés declarado; no hay soporte multilingüe documentado.
-- Riesgo de alucinación: no cuantificado ni evaluado en la información disponible.
-- Sesgos conocidos: no documentados; un fine-tune sin censura puede amplificar sesgos del modelo base, pero no hay datos que lo confirmen.
-- Longitud de contexto: no confirmada técnicamente; el "1M" del nombre del build de origen no está verificado en el repositorio.
-- Licencia Apache 2.0 permite uso comercial según los términos de la licencia, pero el estado de "redistribución comunitaria" y la ausencia de evaluación desaconsejan producción sin validación propia.
-- El modelo no forma parte del catálogo ThoxOS ni MeshStack según el autor, y no se promociona para dispositivos THOX.
+- No es un modelo entrenado por THOX: el autor no asume ninguna garantia de calidad sobre los pesos.
+- Comportamiento de rechazo reducido: no debe desplegarse ante usuarios finales sin una capa de seguridad propia.
+- Solo declara soporte de ingles; el rendimiento en castellano no esta documentado.
+- Function calling no soportado en los servings publicados (plantilla ChatML simple).
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- Sesgos conocidos: no documentados; los ajustes uncensored pueden amplificar sesgos del modelo base.
+- Longitud de contexto no disponible: no planificar cargas con ventanas largas sin verificacion previa.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad legal y etica del contenido generado recae en el desplegador.
+- La model card incluye notas del fundador y de la CAO que son material promocional, no especificaciones tecnicas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Thox-ai/ThoxMythos-9B
-- Ollama: https://ollama.com/Thox-ai/thoxmythos
-- Catálogo de modelos THOX.ai: https://www.thox.ai/docs/model-catalog
+- Repositorio Hugging Face: https://huggingface.co/Thox-ai/ThoxMythos-9B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Build en Ollama: Thox-ai/thoxmythos (referenciado en la model card; URL no disponible)

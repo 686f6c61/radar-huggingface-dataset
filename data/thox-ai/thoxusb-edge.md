@@ -2,88 +2,86 @@
 
 ## Resumen
 
-ThoxUSB-Edge es un ajuste fino (SFT) del modelo Qwen/Qwen3.5-0.8B publicado por THOX.ai bajo licencia Apache-2.0. Está orientado a su uso como asistente en dispositivo (on-device) y enrutador de herramientas dentro del programa de dispositivos THOX, con un enfoque declarado "local-first". El modelo se distribuye en dos formatos: pesos completos en safetensors (1,50 GB) y una cuantización GGUF Q4_K_M de 529 MB, pensada para hosts con al menos 1 GB de RAM.
+ThoxUSB-Edge es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.5-0.8B desarrollado por THOX.ai para su programa de dispositivos de borde (edge). Se distribuye en dos formatos: pesos completos en safetensors (1,5 GB) y una cuantizacion GGUF Q4_K_M de 529 MB, pensada para ejecutarse en hardware con tan solo 1 GB de RAM. El modelo esta orientado a tareas de asistente en dispositivo y enrutamiento de herramientas (tool-routing) dentro del ecosistema THOX.
 
-La relevancia de esta ficha es acotada y conviene subrayarla: el autor marca explícitamente el build como **experimental**. No se publica registro de entrenamiento, ni resultados de benchmarks, ni validación en dispositivo. La model card lo repite en las secciones de resumen, evaluación y limitaciones. Por tanto, cualquier evaluación de su calidad real debe hacerse por cuenta del usuario.
+El modelo declara 873M parametros en su model card, aunque el recuento real de tensores en safetensors es de 752.393.024 parametros. Esta discrepancia no esta explicada en la documentacion publicada. La arquitectura subyacente es la del modelo base Qwen3.5, identificada en los tags como `qwen3_5_text`, es decir, una variante de texto puro de la familia Qwen 3.5.
 
-El dato de parámetros presenta una discrepancia interna en la información disponible: el tensor safetensors declara 752.393.024 parámetros, mientras que la model card afirma 873M. Se recogen ambos y se señala la inconsistencia en lugar de resolverla por suposición. El contexto máximo no está documentado en la información proporcionada.
+La relevancia de este modelo radica en su enfoque local-first: pesos abiertos bajo licencia Apache-2.0, formato GGUF listo para llama.cpp y Ollama, y un tamano que permite inferencia en dispositivos con recursos muy limitados. No obstante, el propio autor lo marca como EXPERIMENTAL y no publica resultados de benchmarks ni validacion en dispositivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3.5-0.8B; tag `qwen3_5_text`). Detalle interno no disponible |
-| Parametros totales | 752.393.024 (safetensors) / 873M (según model card). Discrepancia no resuelta |
-| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Arquitectura | Transformer (variante de texto de Qwen3.5, tag `qwen3_5_text`) |
+| Parametros totales | 752.393.024 (segun safetensors); la model card declara 873M |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M publicada; otras cuantizaciones no disponibles |
-| Idiomas soportados | Inglés (`en`); el autor indica que el corpus es mayoritariamente inglés y que la calidad en otros idiomas es inferior |
-| Licencia | Apache-2.0 (se mantiene la licencia y NOTICE del modelo base) |
-| Formato de pesos | safetensors, GGUF (Q4_K_M) y Modelfile de Ollama |
+| Tipos de cuantizacion | Q4_K_M (GGUF); pesos completos en safetensors |
+| Idiomas soportados | Ingles (declarado); calidad inferior en otros idiomas segun el autor |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (1.504.827.608 bytes) y GGUF Q4_K_M (529.288.992 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino supervisado (SFT) sobre Qwen/Qwen3.5-0.8B, un transformer decoder-only de la familia Qwen3.5, según el tag `qwen3_5_text` y la relación `base_model_relation: finetune`. La model card no detalla la arquitectura interna (número de capas, dimensiones ocultas, mecanismo de atención), por lo que esos datos no están disponibles.
+El modelo se basa en Qwen/Qwen3.5-0.8B, un transformer de la familia Qwen 3.5 en su variante de texto. THOX.ai ha aplicado un ajuste fino supervisado (SFT, segun los tags) sobre corpus propios de chat y de uso de agentes/herramientas. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card indica explicitamente que no se publica registro de entrenamiento alguno para esta build.
 
-El procedimiento de entrenamiento se describe de forma genérica: ajuste sobre "corpus de chat y de uso de agentes/herramientas de THOX". No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF o DPO. Tampoco se publica registro de entrenamiento ni hiperparámetros. La model card indica que no se reclama ningún entrenamiento adicional más allá de lo descrito, y que el contenido técnico es el publicado en el momento del lanzamiento.
+No se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, arquitecturas hibridas) mas alla de las inherentes al modelo base Qwen3.5. El repositorio incluye tokenizer completo, plantilla de chat en Jinja, `config.json`, `generation_config.json` y un `Modelfile` para Ollama.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con plantilla de chat propia (`chat_template.jinja`).
-- Uso como enrutador de herramientas y asistente para agentes, según el propósito declarado del ajuste (corpus de agent/tool-use).
-- Ejecución en dispositivo y en local mediante llama.cpp y Ollama, sin dependencia de servicios en la nube.
-- Despliegue ligero: la cuantización Q4_K_M ocupa 529 MB y el autor indica que requiere al menos 1 GB de RAM.
-- Capacidades multilingües: limitadas; solo se declara inglés y el propio autor advierte de menor calidad en otros idiomas.
-- No se documentan capacidades de visión, audio, modo "thinking" explícito ni decodificación especulativa.
+- Generacion de texto conversacional en ingles.
+- Enrutamiento de herramientas y soporte de agentes (el fine-tune se entreno sobre corpus de agent/tool-use, segun el autor).
+- Ejecucion local en dispositivo con huella de memoria reducida (formato GGUF Q4_K_M de 529 MB).
+- Compatibilidad con llama.cpp y Ollama (requiere una build que soporte esta arquitectura).
+- Capacidad multilingue limitada: el entrenamiento es mayoritariamente en ingles y el autor advierte de menor calidad en otros idiomas.
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido (thinking mode).
 
 ## Casos de uso
 
-- Asistente local en dispositivos de gama baja: el modelo cabe en 529 MB en Q4_K_M y funciona con llama.cpp u Ollama, lo que permite integrarlo en hardware con 1 GB de RAM para respuestas conversacionales básicas sin conexión.
-- Enrutamiento de herramientas en un agente THOX: el ajuste se realizó sobre corpus de agent/tool-use, por lo que encaja como primer nivel de decisión (qué herramienta invocar) antes de delegar en un modelo mayor.
-- Prototipado de asistentes embebidos: útil para validar pipelines de inferencia local y plantillas de chat antes de invertir en modelos de mayor tamaño.
-- Clasificación y extracción de intención en texto corto: con un modelo de menos de mil millones de parámetros, es viable para tareas acotadas de etiquetado o extracción en flujos locales.
-- Filtrado y preprocesado previo a modelos grandes: actuar como modelo "portero" que descarta o resume entradas antes de enviarlas a un modelo mayor en la nube.
-- Pruebas de integración con Ollama: el repositorio incluye un Modelfile y el comando `ollama run hf.co/Thox-ai/ThoxUSB-Edge:Q4_K_M`, lo que simplifica la evaluación en entornos de desarrollo.
-- Base para ajustes finos propios: al ser Apache-2.0 y publicar pesos completos y tokenizer, sirve como punto de partida para especializaciones internas.
+- Asistente en dispositivo de borde: el modelo cabe en hosts con 1 GB de RAM en su formato Q4_K_M, lo que permite desplegar un asistente conversacional basico en hardware embebido o dispositivos de gama baja del programa THOX.
+- Enrutamiento de herramientas en local: al haberse ajustado sobre corpus de tool-use, puede emplearse para decidir que funcion o accion invocar en un pipeline de agente sin depender de la nube.
+- Prototipado rapido con Ollama: el comando `ollama run hf.co/Thox-ai/ThoxUSB-Edge:Q4_K_M` permite levantar el modelo en minutos para pruebas de concepto de asistentes locales.
+- Chat de bajo consumo en equipos sin GPU: al ser un modelo de menos de mil millones de parametros, la inferencia en CPU es viable, lo que lo hace adecuado para entornos sin acelerador.
+- Filtrado y clasificacion de intenciones: por su tamano reducido y baja latencia potencial, puede usarse como primera etapa de clasificacion de consultas antes de derivar a un modelo mayor.
+- Educacion y experimentacion: sirve como banco de pruebas para estudiar el comportamiento de fine-tunes pequenos sobre Qwen3.5 y para validar pipelines de cuantizacion GGUF.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se publica ningún resultado de THOX GATE49 ni benchmark alguno para este modelo, y que debe tratarse como experimental. Tampoco hay datos de latencia o throughput medidos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no existe ningun resultado de THOX GATE49 ni benchmark publicado para este modelo, y que debe tratarse como experimental.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el autor indica un mínimo de 1 GB de RAM para la build Q4_K_M (529 MB). Los pesos safetensors (1,50 GB) requieren más memoria; no se especifica una cifra oficial.
-- GPU recomendadas: no disponibles. El modelo está orientado a CPU y dispositivos de borde, no a GPU de datacenter.
-- GPU de consumo: no se documenta compatibilidad ni rendimiento en RTX 4090 u otras tarjetas; por tamaño, cabría en cualquier GPU con más de 1 GB de VRAM, pero no hay validación publicada.
-- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (`ollama run hf.co/Thox-ai/ThoxUSB-Edge:Q4_K_M`) y safetensors para frameworks compatibles. El autor advierte que se requiere una build de llama.cpp/Ollama con soporte para esta arquitectura.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: el GGUF Q4_K_M ocupa 529 MB en disco; se recomienda un host con al menos 1 GB de RAM para inferencia.
+- Pesos completos en safetensors: 1,5 GB, requieren mas memoria que la version cuantizada.
+- GPU recomendadas: no especificadas por el autor; por tamano, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) puede alojar el modelo, aunque no se han publicado mediciones.
+- Cabe en GPU consumer: si, por el reducido numero de parametros; tambien es viable en CPU.
+- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (via `hf.co/Thox-ai/ThoxUSB-Edge:Q4_K_M`) y cualquier runtime compatible con GGUF o safetensors.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formatos | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
 |---|---|---|---|---|---|
-| ThoxUSB-Edge | 752M (safetensors) / 873M (card) | No disponible | Apache-2.0 | safetensors, GGUF Q4_K_M | Build experimental sin benchmarks publicados |
-| Qwen/Qwen3.5-0.8B (modelo base) | ~0,8B | No disponible | No disponible en la información | No disponible | Base directa del ajuste; referencia natural |
-| Alternativas de ~1B | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificados en la información proporcionada |
+| ThoxUSB-Edge | 752M (declara 873M) | No disponible | Apache-2.0 | Safetensors, GGUF Q4_K_M | Fine-tune de Qwen3.5-0.8B, experimental |
+| Qwen/Qwen3.5-0.8B (base) | ~0,8B | No disponible | No disponible | Safetensors | Modelo base del que deriva |
+| Otros fine-tunes pequenos de la familia Qwen | ~0,5-1B | Variable | Variable | Safetensors, GGUF | No se dispone de datos comparativos publicados |
 
-La única comparación defendible con los datos disponibles es frente al modelo base Qwen3.5-0.8B, del que este repositorio es un ajuste fino. No se aportan métricas comparativas entre ambos.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Build no validado: el autor declara que el comportamiento en dispositivo no se ha medido y recomienda verificar las salidas antes de confiar en ellas.
-- Ausencia total de benchmarks y de registro de entrenamiento: no hay evidencia pública de calidad, lo que impide comparaciones rigurosas.
-- Discrepancia en el recuento de parámetros (752M frente a 873M) entre los tensores y la model card.
-- Riesgo de alucinación elevado: los modelos pequeños cometen errores factuales y pueden producir salidas seguras pero incorrectas, según la propia model card.
-- Sesgos derivados de los datos de entrenamiento, mayoritariamente en inglés; calidad inferior en otros idiomas.
-- La cuantización Q4_K_M introduce una pérdida de precisión respecto a los pesos completos.
-- Uso fuera de alcance declarado por el autor: decisiones críticas de seguridad, médicas o legales sin supervisión humana, y control no atendido de dispositivos físicos sin paso de confirmación.
-- Licencia Apache-2.0: permite uso comercial, pero se mantienen la licencia y el NOTICE del modelo base; conviene revisar los términos del upstream Qwen3.5-0.8B.
-- Requiere builds de llama.cpp u Ollama con soporte para la arquitectura; versiones sin ese soporte fallarán al cargar el GGUF.
+- Build no validada: el autor declara que el comportamiento en dispositivo no se ha medido y recomienda verificar las salidas antes de confiar en ellas.
+- Riesgo de alucinacion: los modelos pequenos cometen errores factuales y pueden producir respuestas seguras pero incorrectas.
+- Sesgos: el comportamiento y los sesgos reflejan los datos de entrenamiento, mayoritariamente en ingles.
+- Idioma: calidad inferior en lenguas distintas del ingles.
+- Cuantizacion: el formato Q4_K_M intercambia precision por tamano, con la consiguiente perdida de calidad.
+- Uso comercial: la licencia Apache-2.0 permite uso comercial, pero el autor excluye explicitamente decisiones criticas de seguridad, medicas o legales sin supervision humana, asi como el control no atendido de dispositivos fisicos sin paso de confirmacion.
+- Estado experimental: no hay benchmarks ni validacion publicada, por lo que no es recomendable para produccion sin evaluacion propia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Thox-ai/ThoxUSB-Edge
+- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxUSB-Edge
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Descarga del GGUF: https://huggingface.co/Thox-ai/ThoxUSB-Edge/blob/main/ThoxUSB-Edge.Q4_K_M.gguf
-- Ejecución con Ollama: `ollama run hf.co/Thox-ai/ThoxUSB-Edge:Q4_K_M`
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada.
+- Whitepapers y datasets de THOX: https://huggingface.co/datasets/Thox-ai/thox-whitepapers
+- Catalogo de modelos THOX: https://www.thox.ai/models
+- Sitio de THOX.ai: https://www.thox.ai

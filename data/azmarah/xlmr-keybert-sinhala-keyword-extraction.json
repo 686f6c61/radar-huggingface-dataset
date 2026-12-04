@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Azmarah/xlmr-keybert-sinhala-keyword-extraction",
+  "slug": "azmarah-xlmr-keybert-sinhala-keyword-extraction",
+  "author": "Azmarah",
+  "url": "https://huggingface.co/Azmarah/xlmr-keybert-sinhala-keyword-extraction",
+  "created_at": "2025-05-19T10:28:25.000Z",
+  "updated_at": "2026-12-04T14:34:01.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "feature-extraction",
+  "library": null,
+  "languages": [
+    "si"
+  ],
+  "tags": [
+    "safetensors",
+    "xlm-roberta",
+    "keybert",
+    "keyword-extraction",
+    "sinhala",
+    "low-resource",
+    "feature-extraction",
+    "si",
+    "arxiv:2504.10679",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 3,
+  "trending_score": 0,
+  "parameters": 277454594,
+  "parameters_human": "277.5M",
+  "storage_bytes": 1131994201,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,90 +2,96 @@
 
 ## Resumen
 
-Qwen3.5-2B-MobileAgent-v2-GGUF es la version cuantizada en formato GGUF del modelo experimentalmachines/Qwen3.5-2B-MobileAgent-v2, un modelo de vision-lenguaje de 1.881.825.088 parametros (aproximadamente 1.9 B) afinado especificamente para actuar como agente de interfaz grafica en telefonos Android. Lo desarrolla el usuario experimentalmachines y parte del modelo base Qwen/Qwen3.5-2B, sobre el que se ha realizado un ajuste fino orientado a la tarea de "mobile agent": dado un objetivo en ingles y una captura de pantalla, el modelo predice la siguiente accion sobre la interfaz.
+Qwen3.5-2B-MobileAgent-v2-GGUF es una distribucion en formato GGUF de un modelo derivado de Qwen3.5-2B, ajustado por el colectivo ExperimentalMachines para actuar como agente de interfaz grafica en telefonos Android. El modelo recibe capturas de pantalla junto con un objetivo en lenguaje natural y produce la siguiente accion sobre la UI. Esta version concreta es la que se uso en las evaluaciones del proyecto y se mantiene publicada unicamente para reproducir resultados; el propio autor la marca como no recomendada y redirige a LFM3-VL-2B-MobileAgent como sustituta.
 
-La relevancia de esta publicacion es practica: el autor distribuye exactamente los ficheros GGUF con los que ejecuto sus evaluaciones, de modo que los resultados son reproducibles en llama.cpp. Incluye el modelo de lenguaje en cuantizacion Q4_K_M y un proyector de vision en F16 (mmproj), lo que permite servir el modelo multimodal con `llama-server` y una ventana de contexto de 8192 tokens.
+El modelo base del ajuste es Qwen3.5-2B-MobileAgent-Dev-MultiSource, a su vez derivado de Qwen/Qwen3.5-2B. Con 1.881.825.088 parametros (aproximadamente 1,88 mil millones), es un modelo pequeno pensado para ejecucion local en dispositivos moviles o en hardware de gama baja. La distribucion incluye dos artefactos: el modelo de lenguaje cuantizado en Q4_K_M y un proyector de vision en F16, ambos generados con llama.cpp.
 
-Se trata de un modelo de investigacion, no de un producto listo para produccion: la model card advierte explicitamente de que no debe dejarse actuar de forma desatendida en un telefono con cuentas, mensajes o pagos reales. Su ambito es acotado (objetivos en ingles, una captura por paso, historial de texto de 8 pasos) y su licencia es Apache-2.0, heredada del modelo base Qwen.
+Su relevancia es acotada y experimental: demuestra un pipeline completo de agente movil (captura, razonamiento visual, accion) sobre un modelo de menos de 2B parametros, con licencia Apache-2.0 y pesos en GGUF que caben en un telefono moderno. No obstante, se trata de un artefacto de investigacion con contexto efectivo de 8 pasos y sin interaccion con telefonos reales durante el entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-lenguaje) derivado de Qwen/Qwen3.5-2B; proyector de vision separado (mmproj) para llama.cpp |
-| Parametros totales | 1.881.825.088 (aproximadamente 1.9 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8192 tokens (valor usado en el ejemplo de servicio con `-c 8192`) |
-| Tipos de cuantizacion | Q4_K_M (modelo de lenguaje) y F16 (proyector de vision) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 (heredada de Qwen/Qwen3.5-2B) |
-| Formato de pesos | GGUF (llama.cpp) |
+| Arquitectura | Transformer multimodal (modelo de lenguaje Qwen3.5-2B mas proyector de vision), no se detalla la configuracion interna |
+| Parametros totales | 1.881.825.088 (aprox. 1,88 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8192 tokens en la invocacion de referencia de llama-server; el historial de agente se limita a 8 pasos de texto |
+| Tipos de cuantizacion | Q4_K_M para el modelo de lenguaje; F16 para el proyector de vision (mmproj) |
+| Idiomas soportados | Ingles (objetivos en ingles; unico idioma declarado) |
+| Licencia | Apache-2.0 (heredada de Qwen/Qwen3.5-2B) |
+| Formato de pesos | GGUF (dos ficheros: modelo de lenguaje y mmproj) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un derivado multimodal de Qwen3.5-2B: un modelo de lenguaje transformer de aproximadamente 1.9 B de parametros al que se anade un proyector de vision que codifica las capturas de pantalla y las inyecta en el contexto del modelo de lenguaje. En la distribucion GGUF, el proyector se entrega como fichero independiente (`mmproj-Qwen3.5-2B-MobileAgent-v2-F16.gguf`), convertido desde el modelo fusionado y mantenido en F16, mientras que el modelo de lenguaje se cuantiza a Q4_K_M. Los ficheros se generaron con llama.cpp en el commit `cd959bae9`.
+No se detalla en la informacion disponible la arquitectura interna del modelo base Qwen3.5-2B ni la composicion del dataset de ajuste. La model card indica que el modelo se entreno exclusivamente con demostraciones grabadas y que nunca interactuo con un telefono real durante el entrenamiento. El ajuste se realizo sobre el modelo experimentalmachines/Qwen3.5-2B-MobileAgent-Dev-MultiSource, que a su vez parte de Qwen/Qwen3.5-2B; la relacion declarada en Hugging Face es "quantized".
 
-El ajuste fino se realizo exclusivamente sobre demostraciones grabadas: segun la model card, el modelo "nunca ha interactuado con un telefono real durante el entrenamiento". El formato de entrada es un objetivo en ingles mas una captura de pantalla por paso, y el modelo mantiene un historial de texto de 8 pasos como memoria. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La innovacion tecnica del artefacto es el pipeline multimodal para agentes moviles: el modelo recibe una captura de pantalla por paso junto con el objetivo en ingles y un historial de texto de hasta 8 pasos, y emite la siguiente accion. La conversion a GGUF se realizo con llama.cpp en el commit `cd959bae9`, generando el modelo de lenguaje en Q4_K_M y el proyector de vision en F16 a partir del modelo fusionado. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Razonamiento visual sobre capturas de pantalla de interfaces Android (image-text-to-text).
-- Prediccion de la siguiente accion de interfaz a partir de un objetivo en lenguaje natural y una captura.
-- Seguimiento de un historial de texto de hasta 8 pasos para mantener coherencia en tareas multi-paso.
-- Procesamiento de objetivos en ingles.
-- Servicio conversacional mediante `llama-server` con soporte de proyector multimodal (`--mmproj`).
-- Integracion en llama.cpp, lo que permite despliegue local y en dispositivos con recursos limitados.
-- No se documentan en la informacion disponible capacidades de tool calling generico, agentes de codigo, matematicas avanzadas ni audio.
+- Comprension de capturas de pantalla de interfaz movil (image-text-to-text) y generacion de la siguiente accion sobre la UI.
+- Ejecucion de tareas de agente GUI en Android a partir de un objetivo en lenguaje natural en ingles.
+- Razonamiento multi-paso limitado: historial de texto de hasta 8 pasos, una captura por paso.
+- Generacion de texto conversacional (etiqueta `conversational` en Hugging Face).
+- Compatibilidad con endpoints (`endpoints_compatible`), lo que permite servirlo mediante APIs compatibles.
+- Capacidades multilingues: solo ingles declarado.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Modo de razonamiento explicito (thinking): no disponible en la informacion proporcionada.
+- Vision: si, mediante el proyector mmproj en F16.
+- Audio: no disponible.
 
 ## Casos de uso
 
-- Automatizacion de pruebas de interfaz en Android: el modelo puede predecir la secuencia de toques y entradas a partir de capturas, lo que permite generar scripts de prueba reproducibles sobre emuladores sin interaccion manual.
-- Asistencia a usuarios con discapacidad motriz: dado un objetivo en ingles y la pantalla actual, el modelo sugiere la accion siguiente, que puede presentarse al usuario para confirmacion antes de ejecutarse.
-- Investigacion en agentes GUI: sirve como linea base ligera (1.9 B, Q4_K_M) para comparar estrategias de percepcion-accion en entornos moviles dentro de un harness de evaluacion.
-- Prototipado de flujos de onboarding: permite simular recorridos de usuario sobre una app (registro, navegacion, ajustes) y detectar pasos donde el agente se bloquea o elige acciones incorrectas.
-- Despliegue en dispositivo: al caber en formato GGUF Q4_K_M y servirse con llama.cpp, puede ejecutarse en moviles de gama alta o en un servidor local para demos sin conexion.
-- Educacion y divulgacion: ejemplo compacto y reproducible de un pipeline completo (datos de demostracion, ajuste fino multimodal, cuantizacion y evaluacion) publicado con codigo y resultados.
-- Generacion de datos sinteticos de interaccion: las predicciones del modelo sobre capturas pueden usarse para anotar o aumentar datasets de trayectorias de agente, siempre con revision humana.
+- Prototipado de agentes GUI moviles: sirve como referencia reproducible para validar pipelines de captura de pantalla, razonamiento y accion sobre Android, ya que es exactamente el artefacto sobre el que se ejecutaron las evaluaciones del proyecto.
+- Investigacion en agentes multimodales de bajo coste: permite estudiar el comportamiento de un modelo de menos de 2B parametros en tareas de control de UI sin depender de infraestructura en la nube.
+- Reproduccion de resultados academicos: al estar publicado el binario exacto de las evaluaciones y el arnes de benchmarks en el repositorio del proyecto, se puede replicar la comparativa frente a otros modelos.
+- Pruebas de despliegue en dispositivo: con Q4_K_M y un proyector F16, el modelo cabe en telefonos de gama media-alta, lo que permite medir latencia y consumo reales en hardware movil.
+- Automatizacion de pruebas de UI: un agente que interpreta capturas puede generar secuencias de interaccion para validar flujos de aplicaciones en entornos de test controlados.
+- Educacion y divulgacion: ejemplo didactico de ajuste fino multimodal con cuantizacion GGUF y servicio via llama-server con una unica linea de comandos.
+- Evaluacion de tecnicas de cuantizacion: comparar Q4_K_M frente al modelo original en tareas de percepcion visual y decision de acciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a los resultados del proyecto en `docs/results.md` del repositorio `experimentalmachines/lfm3-mobile-agent`, pero no se incluyen cifras concretas en los datos proporcionados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al documento de resultados del repositorio del proyecto (`docs/results.md`), pero no se incluyen cifras en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 1.9 GB; el modelo de lenguaje en Q4_K_M mas el proyector F16 requieren del orden de 2 a 3 GB de memoria, sin contar la cache KV para 8192 tokens (no se dispone de medida exacta en la informacion proporcionada).
-- GPU recomendadas: no disponible en la informacion; por tamano, cualquier GPU consumer con 4 GB o mas de VRAM deberia poder alojarlo.
-- Cabe en GPU consumer: si, previsiblemente en tarjetas de 4-8 GB (GTX 1650, RTX 3050, RTX 4060 y superiores); no se confirma con mediciones publicadas.
-- Opciones de despliegue: llama.cpp mediante `llama-server -m Qwen3.5-2B-MobileAgent-v2-Q4_K_M.gguf --mmproj mmproj-Qwen3.5-2B-MobileAgent-v2-F16.gguf -c 8192`. No se documentan otras opciones (vLLM, TGI, Ollama) en la informacion disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 1,88 B parametros, el fichero Q4_K_M ocupa del orden de 1,1-1,2 GB y el proyector F16 anade unos cientos de MB; el repositorio completo pesa 1,9 GB.
+- GPU recomendadas: no especificadas en la informacion disponible. Por tamano, el modelo es apto para GPUs de consumo, pero no se detallan modelos concretos.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano del fichero cuantizado, aunque no se confirma en la documentacion.
+- Opciones de despliegue: llama.cpp mediante `llama-server` con los flags `-m`, `--mmproj` y `-c 8192`; el tag `endpoints_compatible` sugiere compatibilidad con APIs estilo OpenAI. No se mencionan vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles. El contexto de servicio de referencia es de 8192 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-2B-MobileAgent-v2-GGUF (este) | 1.9 B | 8192 | imagen + texto | Apache-2.0 | GGUF |
-| Qwen3.5-2B-MobileAgent-v2 (base del ajuste) | 1.9 B | no disponible | imagen + texto | Apache-2.0 | safetensors (no confirmado) |
-| Qwen/Qwen3.5-2B (modelo original) | 1.9 B | no disponible | texto (sin ajuste de agente) | Apache-2.0 | no disponible |
+| Qwen3.5-2B-MobileAgent-v2-GGUF (este) | 1,88 B | 8192 tokens en servicio; historial de agente de 8 pasos | Apache-2.0 | GGUF en Hugging Face | Modelo de desarrollo, no recomendado por el autor |
+| LFM3-VL-2B-MobileAgent | no disponible | no disponible | no disponible | Hugging Face | Alternativa recomendada por el propio autor de este modelo |
+| Qwen3.5-2B-MobileAgent-Dev-MultiSource | 1,88 B (base) | no disponible | Apache-2.0 | Hugging Face | Modelo base sin cuantizar del que deriva este GGUF |
+| Qwen/Qwen3.5-2B | 1,88 B (aprox.) | no disponible | Apache-2.0 | Hugging Face | Modelo generalista original, sin ajuste para agentes moviles |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada; la comparativa se limita a parametros, licencia y formato.
+No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion: la model card prohibe explicitamente dejarlo actuar de forma desatendida en un telefono con cuentas, mensajes o pagos reales.
-- Solo acepta objetivos en ingles; no hay soporte multilingue documentado.
-- Procesa una unica captura de pantalla por paso y no tiene memoria mas alla del historial de texto de 8 pasos.
-- Entrenado unicamente con demostraciones grabadas; nunca interactuo con un telefono real durante el entrenamiento, por lo que puede fallar ante estados de interfaz no vistos.
-- Riesgo de alucinacion en la prediccion de acciones: puede generar toques o entradas plausibles pero incorrectas sobre la interfaz.
-- Sesgos: no se documentan sesgos especificos en la informacion disponible.
-- Cuantizacion Q4_K_M: puede degradar ligeramente la precision respecto al modelo en precision completa; no se publican metricas de esa perdida.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo base y los datos de entrenamiento pueden imponer condiciones adicionales no detalladas en la informacion disponible.
-- Sin descargas ni likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
+- Modelo de desarrollo: el autor lo mantiene solo para reproducir resultados y recomienda explicitamente no usarlo, redirigiendo a LFM3-VL-2B-MobileAgent.
+- Modelo de investigacion: no debe dejarse actuar de forma desatendida en un telefono con cuentas reales, mensajes o pagos.
+- Solo acepta objetivos en ingles; no hay soporte multilingue declarado.
+- Una unica captura de pantalla por paso y sin memoria mas alla del historial de texto de 8 pasos, lo que limita tareas largas o con cambios de contexto amplios.
+- Entrenado unicamente con demostraciones grabadas; nunca interactuo con un telefono real durante el entrenamiento, por lo que puede generalizar mal a estados de UI no vistos.
+- Riesgo de alucinacion en la identificacion de elementos de la interfaz y en la seleccion de acciones no validas.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Licencia Apache-2.0 permite uso comercial, pero las limitaciones tecnicas y la advertencia del autor desaconsejan su uso en produccion.
+- El artefacto esta atado a un commit concreto de llama.cpp (`cd959bae9`); cambios posteriores en el formato o en el soporte de mmproj pueden afectar al servicio.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/experimentalmachines/Qwen3.5-2B-MobileAgent-v2-GGUF
-- Modelo base del ajuste: https://huggingface.co/experimentalmachines/Qwen3.5-2B-MobileAgent-v2
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3.5-2B
+- Modelo en Hugging Face: https://huggingface.co/experimentalmachines/Qwen3.5-2B-MobileAgent-v2-GGUF
+- Modelo base del ajuste: https://huggingface.co/experimentalmachines/Qwen3.5-2B-MobileAgent-Dev-MultiSource
+- Alternativa recomendada por el autor: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent
+- Modelo original Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
 - Repositorio del proyecto: https://github.com/experimentalmachines/lfm3-mobile-agent
-- Documentacion de modelos: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/models.md
-- Resultados: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/results.md
+- Guia de nomenclatura: https://github.com/ExperimentalMachines/lfm3-mobile-agent/blob/main/docs/naming.md
+- Documentacion de modelos del proyecto: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/models.md
+- Resultados del proyecto: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/results.md

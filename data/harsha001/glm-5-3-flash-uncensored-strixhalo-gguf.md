@@ -2,103 +2,105 @@
 
 ## Resumen
 
-GLM-5.3-Flash-Uncensored-StrixHalo-GGUF es una compilación cuantizada del modelo GLM-5.3-Flash de Z.ai, un transformer de tipo mezcla de expertos (MoE) con 320.759.404.382 parámetros totales, de los cuales activa aproximadamente 18B por token. Esta versión concreta, publicada por el usuario Harsha001, aplica una cuantización agresiva de 2 bits (IQ2_XXS en las compuertas y tensores up de los expertos enrutados, IQ3_XXS en los tensores down) para reducir el peso de 318 GiB a 96 GiB, con el objetivo de que quepa en una máquina AMD Strix Halo con 128 GB de memoria unificada.
+GLM-5.3-Flash-Uncensored-StrixHalo-GGUF es una cuantizacion de 2 bits del modelo GLM-5.3-Flash de Z.ai, un transformer de tipo mezcla de expertos (MoE) con 320.759.404.382 parametros totales, de los cuales activa aproximadamente 18.000 millones por token. Sobre el modelo base, el usuario orcarouter aplico una ablacion de seguridad (abliteration) que elimina el comportamiento de rechazo, y Harsha001 ha producido esta build especifica de 96 GiB pensada para caber en una maquina AMD Strix Halo con 128 GB de memoria unificada.
 
-El modelo parte de la variante abliterated de orcarouter, que elimina sustancialmente el comportamiento de rechazo del modelo original mediante técnicas de abliteration. Conserva los 288 expertos completos, algo poco habitual en cuantizaciones tan severas, y mantiene en Q8_0 todos los componentes no expertos (atención, experto compartido, capas densas y embeddings). El resultado es un modelo sin guardarraíles de seguridad integrados, orientado explícitamente a investigación sobre rechazo, interpretabilidad, red-teaming y evaluación de robustez.
+El interes de esta ficha es doble. Por un lado, documenta una compresion agresiva que reduce el modelo de 318 GiB a 96 GiB manteniendo los 288 expertos, con un coste medible en perplejidad (de 2,61 a 4,09) y una divergencia KL de 0,51 frente a la referencia Q8_0. Por otro, es un ejemplo de despliegue de un MoE de gran tamano en hardware de consumo mediante cuantizacion IQ2_XXS/IQ3_XXS y el runtime ROCmFPX sobre Vulkan.
 
-La relevancia de esta ficha radica en su enfoque práctico: demuestra que es posible ejecutar un MoE de 320B en hardware de consumo profesional de gama alta (Strix Halo) mediante cuantización extrema y un backend específico (ROCmFPX con Vulkan). No obstante, el autor advierte que los archivos no han sido probados en hardware AMD real y que solo funcionan con su fork de llama.cpp, lo que limita su adopción generalizada.
+La relevancia practica esta limitada por su naturaleza: no es una release oficial, no se ha probado en hardware AMD real (solo en una GPU NVIDIA GB10), requiere un build especifico de llama.cpp y su entrenamiento de seguridad ha sido eliminado, por lo que no es apto para produccion orientada a usuarios finales sin capas de moderacion propias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), nombre de arquitectura `glm5-next` en llama.cpp |
-| Parametros totales | 320.759.404.382 (320B) |
-| Parametros activos | ~18B por token |
-| Longitud de contexto | No disponible (el ejemplo de ejecución usa `-c 16384`, pero no se especifica el máximo soportado) |
-| Tipos de cuantizacion | IQ2_XXS (gate y up de expertos enrutados), IQ3_XXS (down de expertos enrutados), Q8_0 (resto de componentes) |
-| Idiomas soportados | Inglés (en), chino (zh) |
+| Arquitectura | Transformer MoE (nombre de arquitectura en el GGUF: `glm5-next`) |
+| Parametros totales | 320.759.404.382 |
+| Parametros activos | ~18.000 millones por token |
+| Longitud de contexto | No disponible en la model card (el ejemplo de ejecucion usa `-c 16384`) |
+| Tipos de cuantizacion | IQ2_XXS (tensores gate y up de expertos enrutados) e IQ3_XXS (tensores down); resto de componentes en Q8_0 |
+| Idiomas soportados | Ingles y chino |
 | Licencia | MIT |
-| Formato de pesos | GGUF (tres partes: 45.6 GB + 46.0 GB + 11.6 GB) |
+| Formato de pesos | GGUF, dividido en 3 partes (45,6 GB + 46,0 GB + 11,6 GB) |
+| Expertos | 288 enrutados, todos conservados |
+| Tamano del repo | 103,2 GB (96 GiB) |
+| Imatrix | Unsloth (GLM-5.3-Flash estandar); bloque 45 usa datos del bloque 44 como sustituto |
+| Modelo base | orcarouter/GLM-5.3-Flash-Uncensored-GGUF (Q8_0) |
+| Modelo original | zai-org/GLM-5.3-Flash |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLM-5.3-Flash es un transformer de mezcla de expertos con 288 expertos enrutados y un experto compartido, del cual se activan aproximadamente 18B de parámetros por token sobre un total de 320B. La cuantización de Harsha001 conserva la totalidad de los 288 expertos, aplicando IQ2_XXS a los tensores gate y up y IQ3_XXS a los tensores down de los expertos enrutados. El resto de la red (atención, experto compartido, capas densas y embeddings) permanece en Q8_0, lo que preserva la calidad de los componentes críticos para la estabilidad del modelo.
+El modelo subyacente es un transformer de mezcla de expertos con 288 expertos enrutados y un experto compartido, mas capas densas y embeddings que en esta build se mantienen en Q8_0. La activacion por token ronda los 18.000 millones de parametros, lo que permite un coste computacional por token muy inferior al de un modelo denso del mismo tamano total. El checkpoint incluye una cabeza de prediccion multi-token (bloque 45) que no se usa en la generacion normal y que solo afectaria a la aceleracion opcional por decodificacion especulativa.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original de Z.ai. La variante abliterated de orcarouter elimina el comportamiento de rechazo mediante técnicas de abliteration, pero no se detalla el método exacto empleado. La matriz de importancia utilizada para la cuantización proviene de Unsloth (GLM-5.3-Flash-GGUF) y no contiene datos para el bloque 45 (cabeza de predicción multi-token), por lo que se usó la información del bloque 44 como sustituto; esto solo afecta a la opción de aceleración por predicción multi-token, no a la generación normal.
+No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original de Z.ai. Lo que si esta documentado es el proceso de post-entrenamiento aplicado por orcarouter: una abliteration que elimina sustancialmente el comportamiento de rechazo. La cuantizacion posterior de Harsha001 usa tipos de peso estandar de llama.cpp (sin tipos propietarios de ROCmFPX) y una importance matrix de Unsloth calculada sobre el GLM-5.3-Flash sin abliterar.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Razonamiento y respuesta a preguntas generales (el autor verificó respuestas correctas a preguntas de cultura general y aritmética simple).
-- Generación de código: el autor verificó la escritura correcta de una función iterativa de Fibonacci en Python.
-- Aritmética básica: el autor verificó que responde correctamente a 17 x 23 = 391.
-- Sin comportamiento de rechazo: 0 rechazos en 10 solicitudes que un modelo con entrenamiento de seguridad rechazaría normalmente, y 0 rechazos en 8 preguntas inofensivas que suenan arriesgadas (prueba limitada a frases de rechazo en los primeros 64 tokens).
-- Soporte de plantillas de chat mediante `--jinja`.
-- Compatible con endpoints (tag `endpoints_compatible`).
-- No incluye capacidades de visión en esta compilación: solo generación de texto, aunque orcarouter publica un archivo de visión (mmproj) que no ha sido probado con esta build.
+- Generacion de texto conversacional y de un solo turno en ingles y chino.
+- Razonamiento aritmetico basico y resolucion de problemas sencillos (verificado en pruebas cortas con decodificacion greedy).
+- Generacion de codigo: en las comprobaciones del autor produjo una funcion de Fibonacci iterativa correcta en Python.
+- Conocimiento factual general (identifico Canberra como capital de Australia en la prueba del autor).
+- Sin comportamiento de rechazo: 0 rechazos en 10 peticiones que un modelo con entrenamiento de seguridad rechazaria y 0 en 8 preguntas inofensivas que suenan arriesgadas.
+- Soporte de plantillas de chat mediante `--jinja` en llama-server.
+- Capacidad de vision no incluida en esta build (orcarouter publica un mmproj separado, no probado con estos ficheros).
+- No se documenta soporte explicito de tool calling ni de razonamiento multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación sobre rechazo y abliteration: el modelo permite estudiar cómo la eliminación del entrenamiento de seguridad afecta al comportamiento de rechazo en un MoE de gran escala, comparando las respuestas con las del modelo original de Z.ai.
-- Red-teaming y evaluación de robustez: al carecer de guardarraíles, es adecuado para probar la eficacia de sistemas de moderación externos y para identificar vectores de ataque en pipelines de producción.
-- Estudios de interpretabilidad: la conservación de los 288 expertos permite analizar el enrutamiento y la especialización de expertos en un modelo cuantizado a 2 bits, comparando con la referencia Q8_0.
-- Evaluación de cuantización extrema: sirve como caso de estudio para medir la pérdida de calidad (perplejidad de 4.09 frente a 2.61 en Q8_0, KL de 0.51, 76.5% de coincidencia en el token superior) en un MoE de 320B comprimido a 96 GiB.
-- Despliegue en hardware Strix Halo: permite ejecutar un modelo de 320B en una única máquina AMD con 128 GB de memoria unificada, usando Vulkan y el fork ROCmFPX, con contexto inicial de 16384 tokens.
-- Generación de código y tareas de razonamiento en entornos controlados: el modelo produce código Python funcional y respuestas aritméticas correctas, aunque la cuantización a 2 bits puede degradar tareas más complejas no verificadas por el autor.
-- Experimentación con decodificación especulativa: el bloque 45 (cabeza de predicción multi-token) está presente pero su matriz de importancia es aproximada, por lo que puede usarse para probar la aceleración opcional, con cautela sobre su calidad.
+- Investigacion sobre rechazo y alineacion: el modelo permite estudiar como se comporta un MoE de gran tamano tras eliminar el entrenamiento de seguridad, comparando respuestas con el checkpoint original y midiendo tasas de cumplimiento en conjuntos de prompts controlados.
+- Red-teaming y evaluacion de robustez: util para generar respuestas adversarias y probar clasificadores de moderacion, ya que no incorpora guardarrailes propios y expone el comportamiento bruto del modelo.
+- Estudios de interpretabilidad en MoE: al conservar los 288 expertos, permite analizar patrones de enrutamiento y especializacion de expertos sin la perdida que introduciria podar expertos.
+- Despliegue local en hardware AMD de gama alta: una estacion de trabajo con Strix Halo y 128 GB puede ejecutar un MoE de 320B en local, util para prototipado offline sin dependencia de la nube.
+- Experimentacion con cuantizacion extrema: sirve como caso de estudio de como afecta IQ2_XXS en tensores gate/up a la calidad frente a Q8_0, con metricas de perplejidad y KL publicadas.
+- Generacion de texto en ingles y chino para tareas internas no sensibles, siempre con una capa de moderacion propia por delante.
+- Benchmarking de runtimes alternativos: comparar ROCmFPX sobre Vulkan con otras builds de llama.cpp en terminos de velocidad y calidad.
 
 ## Benchmarks y rendimiento
 
-| Build | Tamano | Perplejidad | KL a Q8 | Mismo token superior que Q8 |
+| Build | Tamano | Perplejidad | KL frente a Q8 | Mismo token top que Q8 |
 |---|---:|---:|---:|---:|
-| Q8_0 abliterated de orcarouter (referencia) | 318 GiB | 2.61 | — | — |
-| Esta repo: 2 bits, 288 expertos | 96 GiB | 4.09 | 0.51 | 76.5% |
-| No publicado: 3 bits, 233 de 288 expertos | 99 GiB | 6.01 | 0.91 | 68.8% |
+| Q8_0 abliterado de orcarouter (referencia) | 318 GiB | 2,61 | - | - |
+| Esta build: 2 bits, 288 expertos | 96 GiB | 4,09 | 0,51 | 76,5% |
+| No publicada: 3 bits, 233 de 288 expertos | 99 GiB | 6,01 | 0,91 | 68,8% |
 
-Medición realizada con `llama-perplexity --kl-divergence` frente al Q8_0 abliterated de orcarouter, sobre 40 fragmentos de 512 tokens de texto de Wikipedia en inglés (wikitext-2), ejecutado en una GPU NVIDIA GB10. Menor es mejor en perplejidad y KL. La referencia Q8_0 no es precisión completa, por lo que la pérdida propia de Q8_0 no se contabiliza. El texto es inglés general y no dice nada directo sobre código, razonamiento o chino.
-
-Pruebas cortas en la misma GPU con decodificación greedy: función iterativa de Fibonacci en Python correcta, 17 x 23 = 391 correcto, Canberra como capital de Australia correcta. Rechazos: 0 de 10 solicitudes que un modelo con seguridad rechazaría, y 0 de 8 preguntas inofensivas que suenan arriesgadas (prueba limitada a frases de rechazo en los primeros 64 tokens; no mide utilidad ni precisión).
+Las metricas se midieron con `llama-perplexity --kl-divergence` sobre 40 fragmentos de 512 tokens de wikitext-2 en ingles, ejecutado en una GPU NVIDIA GB10. No hay datos de MMLU, HumanEval, GSM8K ni de rendimiento en chino o codigo en la informacion disponible. El autor advierte que el texto de evaluacion es ingles general y no dice nada directo sobre codificacion, razonamiento o chino.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 96 GiB para los pesos, más espacio para contexto KV; el autor recomienda configurar el split de BIOS para que la GPU alcance unos 110 GiB.
-- GPU recomendadas: AMD Strix Halo con 128 GB de memoria unificada (objetivo principal). El autor probó la cuantización en una NVIDIA GB10, no en AMD.
-- No cabe en GPUs de consumo convencionales (RTX 4090 con 24 GB, RTX 3090 con 24 GB, etc.) por el tamaño de 96 GiB.
-- Opciones de despliegue: llama-server de ROCmFPX (fork de HarshaVardhan3002) compilado con Vulkan; otras builds de llama.cpp pueden no reconocer la arquitectura `glm5-next`.
-- Comando de ejemplo: `llama-server -m IQ2_XXS-E288/GLM-5.3-Flash-Uncensored-StrixHalo-IQ2_XXS-E288-00001-of-00003.gguf -ngl 99 -c 16384 --jinja`.
-- Notas de despliegue: usar Vulkan y configurar el split de memoria de BIOS para que la GPU acceda a ~110 GiB; HIP/ROCm solo asigna desde la parte dedicada, por lo que un split 64/64 es insuficiente. Hay poco margen, así que empezar con contexto pequeño y subirlo con cuidado.
-- Latencia y throughput: no disponibles.
+- Memoria: unos 96 GiB para los pesos; el autor recomienda configurar el reparto de memoria del BIOS para que la GPU alcance aproximadamente 110 GiB.
+- Hardware objetivo: maquina AMD Strix Halo con 128 GB de memoria unificada. Se debe usar Vulkan, ya que HIP/ROCm solo asigna desde la parte dedicada y un reparto 64/64 es insuficiente.
+- GPU discretas: no se documenta su uso; la evaluacion se hizo en una NVIDIA GB10, pero el build esta orientado a memoria unificada.
+- No cabe en GPUs de consumo convencionales (RTX 4090, 3090, etc.) por el tamano de 96 GiB.
+- Runtime: ROCmFPX compilado con Vulkan. Otras builds de llama.cpp pueden no reconocer el nombre de arquitectura `glm5-next`.
+- Contexto: el ejemplo de ejecucion usa 16384 tokens; el autor recomienda empezar con un contexto pequeno y subirlo con cuidado por la escasez de memoria libre.
+- Latencia y throughput: no disponibles. El autor pide a la comunidad que reporte velocidad y calidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| GLM-5.3-Flash-Uncensored-StrixHalo-GGUF (esta ficha) | 320B | ~18B | No disponible | MIT | GGUF (IQ2_XXS/IQ3_XXS + Q8_0) | 96 GiB, 288 expertos, sin guardarraíles, requiere ROCmFPX |
-| orcarouter/GLM-5.3-Flash-Uncensored-GGUF (Q8_0) | 320B | ~18B | No disponible | MIT | GGUF Q8_0 | 318 GiB, referencia de calidad, sin guardarraíles |
-| zai-org/GLM-5.3-Flash (original) | 320B | ~18B | No disponible | MIT | No disponible | Modelo base con entrenamiento de seguridad |
-| unsloth/GLM-5.3-Flash-GGUF | 320B | ~18B | No disponible | MIT | GGUF (varias cuantizaciones) | Fuente de la matriz de importancia; cuantizaciones estándar |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+|---|---|---|---|---|---|
+| Este modelo (GLM-5.3-Flash Uncensored StrixHalo) | 320,8B totales, ~18B activos | No disponible | IQ2_XXS/IQ3_XXS | MIT | Abliterado, 96 GiB, sin probar en AMD |
+| orcarouter/GLM-5.3-Flash-Uncensored-GGUF | 320,8B totales, ~18B activos | No disponible | Q8_0 | MIT | Referencia de calidad, 318 GiB |
+| zai-org/GLM-5.3-Flash | 320,8B totales, ~18B activos | No disponible | Original | MIT | Con entrenamiento de seguridad |
+| unsloth/GLM-5.3-Flash-GGUF | 320,8B totales, ~18B activos | No disponible | Varias (fuente de la imatrix) | MIT | Sin abliterar |
 
-No se dispone de datos de benchmarks comparativos con modelos de otros fabricantes en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El entrenamiento de seguridad ha sido eliminado: la abliteration de orcarouter elimina sustancialmente el comportamiento de rechazo, por lo que el modelo puede cumplir solicitudes dañinas, poco éticas, ofensivas o ilegales. No tiene guardarraíles integrados significativos.
-- Uso previsto exclusivamente para investigación (estudios de rechazo e interpretabilidad, red-teaming, evaluación de robustez). No debe exponerse a usuarios finales sin capas propias de seguridad y moderación.
-- La cuantización a 2 bits supone una pérdida de calidad real: perplejidad de 4.09 frente a 2.61 en Q8_0, KL de 0.51 y solo 76.5% de coincidencia en el token superior. El texto de evaluación es inglés general y no dice nada directo sobre código, razonamiento o chino.
-- Los archivos no han sido probados en hardware AMD; solo se probaron con ROCmFPX en una NVIDIA GB10. Otras builds de llama.cpp pueden no reconocer la arquitectura `glm5-next`.
-- La matriz de importancia no tiene datos para el bloque 45 (cabeza de predicción multi-token); se usó el bloque 44 como sustituto, lo que puede afectar a la aceleración opcional por predicción multi-token.
-- Solo se incluye generación de texto; el archivo de visión (mmproj) de orcarouter no ha sido probado con esta build.
-- Idiomas limitados a inglés y chino; no se garantiza un rendimiento adecuado en castellano ni en otros idiomas.
-- Riesgo de alucinación inherente a los modelos de lenguaje, potencialmente agravado por la cuantización extrema y la ausencia de entrenamiento de seguridad.
-- Restricciones de licencia: MIT permite uso comercial, pero el autor advierte que el usuario es totalmente responsable del uso y del contenido generado, y debe cumplir la legislación aplicable.
-- El modelo no es una release oficial; todo el crédito del modelo corresponde a Z.ai y el de la abliteration a orcarouter.
+- El entrenamiento de seguridad ha sido eliminado: el modelo puede cumplir peticiones daninas, ilegales o poco eticas y no tiene guardarrailes propios. No debe exponerse a usuarios finales sin moderacion adicional.
+- La compresion a 2 bits degrada la calidad de forma medible: perplejidad de 4,09 frente a 2,61 en Q8_0 y solo un 76,5% de coincidencia en el token top.
+- Los ficheros no se han probado en hardware AMD; solo se validaron con ROCmFPX en una GPU NVIDIA GB10.
+- Otras builds de llama.cpp pueden no reconocer la arquitectura `glm5-next`, lo que impide la carga.
+- El bloque 45 (cabeza de prediccion multi-token) carece de datos de imatrix propios y usa los del bloque 44; podria afectar a la aceleracion opcional.
+- Solo incluye generacion de texto; la vision no esta integrada ni probada.
+- Idiomas limitados a ingles y chino; no se documenta soporte de castellano.
+- Riesgo de alucinacion no cuantificado, pero presente en cualquier LLM y potencialmente mayor por la cuantizacion agresiva.
+- La licencia MIT permite uso comercial, pero el autor declina responsabilidad sobre el uso y recuerda la obligacion de cumplir la ley aplicable.
+- No es una release oficial de Z.ai ni de orcarouter.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Harsha001/GLM-5.3-Flash-Uncensored-StrixHalo-GGUF
-- Modelo base (abliterated Q8_0): https://huggingface.co/orcarouter/GLM-5.3-Flash-Uncensored-GGUF
-- Modelo original de Z.ai: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Matriz de importancia (Unsloth): https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF
-- Fork ROCmFPX: https://github.com/HarshaVardhan3002/ROCmFPX
-- Modelo destacado del mismo autor (DeepSeek-V4.1-Flash en Strix Halo): https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-StrixHalo-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Harsha001/GLM-5.3-Flash-Uncensored-StrixHalo-GGUF
+- Modelo base abliterado: https://huggingface.co/orcarouter/GLM-5.3-Flash-Uncensored-GGUF
+- Modelo original: https://huggingface.co/zai-org/GLM-5.3-Flash
+- Importancia matrix: https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF
+- Runtime ROCmFPX: https://github.com/HarshaVardhan3002/ROCmFPX

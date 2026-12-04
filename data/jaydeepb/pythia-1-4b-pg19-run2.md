@@ -2,84 +2,89 @@
 
 ## Resumen
 
-pythia-1.4b-pg19-run2 es un ajuste fino (fine-tune) del modelo EleutherAI/pythia-1.4b, publicado por el usuario jaydeepb en Hugging Face. El modelo base Pythia-1.4B es un transformer autorregresivo de la familia Pythia de EleutherAI, diseñado principalmente como herramienta de investigación. Este fine-tune se ha entrenado durante una época sobre una muestra de 1 millón de secuencias de 128 tokens extraídas del corpus PG-19 (emozilla/pg19), un conjunto de novelas publicadas antes de 1919.
+pythia-1.4b-pg19-run2 es un ajuste fino del modelo base EleutherAI/pythia-1.4b, desarrollado por Jaydeep Borkar como parte de la investigación recogida en el artículo "Predicting Memorization Before Fine-Tuning Language Models" (EACL 2027). No se trata de un modelo de propósito general, sino de un artefacto experimental diseñado específicamente para estudiar la memorización de datos durante el ajuste fino: el modelo se entrena durante una época sobre una muestra de un millón de secuencias de 128 tokens del corpus PG-19.
 
-El propósito de este modelo no es el uso general, sino la investigación sobre memorización: run2 se entrena sobre una muestra disjunta de la usada en run1, de modo que sirve como datos frescos de validación (predict-before-training) para evaluar un clasificador de memorización, cuyas etiquetas provienen del modelo run1. Es relevante para investigadores que estudian qué fragmentos de texto memorizan los modelos de lenguaje durante el entrenamiento y cómo predecirlo antes del ajuste fino.
+Su relevancia es metodológica más que de producto. Este "Run 2" se ajusta sobre una muestra distinta de la usada en el "Run 1", y sirve para validar si un clasificador entrenado con el Run 1 predice correctamente qué secuencias memoriza este segundo modelo. Con 1.414.647.808 parámetros y arquitectura GPT-NeoX, hereda las capacidades del Pythia-1.4B original, pero su comportamiento está condicionado por el ajuste fino sobre textos de libros de dominio público.
 
-Con 1.414.647.808 parámetros (según los metadatos de safetensors), arquitectura GPT-NeoX y pesos en safetensors, es un modelo ligero ejecutable en hardware de consumo. Su utilidad práctica está limitada a este contexto experimental de memorización y a tareas de generación de texto en inglés heredadas del modelo base.
+El modelo se publica bajo licencia Apache 2.0, con pesos en safetensors y compatibilidad con transformers y text-generation-inference. Su utilidad práctica para desarrolladores es limitada fuera del ámbito de investigación sobre privacidad y memorización en modelos de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-NeoX (transformer decoder-only) |
-| Parametros totales | 1.414.647.808 (~1,4 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (el fine-tune usa secuencias de 128 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el corpus de fine-tuning, PG-19, está en inglés) |
+| Arquitectura | GPT-NeoX (transformer decoder-only, denso) |
+| Parametros totales | 1.414.647.808 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 2048 tokens (heredada de Pythia-1.4B; el ajuste fino usó secuencias de 128 tokens) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de EleutherAI/pythia-1.4b, un transformer decoder-only basado en la arquitectura GPT-NeoX, entrenado por EleutherAI como parte de su suite Pythia para estudiar el comportamiento de los modelos a lo largo del entrenamiento. Este fine-tune conserva la arquitectura original y añade una fase de ajuste supervisado sobre PG-19.
+El modelo parte de EleutherAI/pythia-1.4b, un transformer decoder-only de tipo GPT-NeoX con 1.400 millones de parámetros, atención causal estándar y contexto nativo de 2048 tokens. Sobre esa base se aplicó un ajuste fino supervisado de una época sobre una muestra de un millón de secuencias de 128 tokens extraídas del dataset PG-19 (emozilla/pg19), una colección de libros de dominio público anteriores a 1919. La configuración de entrenamiento indicada en la model card es: longitud de secuencia 128, learning rate 5e-5 y scheduler coseno.
 
-Los datos de entrenamiento consisten en una muestra de 1 millón de secuencias de 128 tokens extraídas de PG-19 (emozilla/pg19), un dataset de libros de ficción en inglés anteriores a 1919. El entrenamiento se realizó durante 1 época con learning rate 5e-5, planificación coseno y semilla 42. No se menciona RLHF ni DPO. La particularidad técnica clave es el diseño experimental: run2 se entrena sobre una muestra disjunta de la de run1, lo que permite usar run2 como conjunto de datos held-out para validar (predict-before-training) un clasificador de memorización entrenado con etiquetas derivadas de run1.
+No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de alineación adicionales. El propósito del entrenamiento es inducir memorización controlada para el estudio experimental: el artículo asociado investiga si es posible predecir, antes de ejecutar el ajuste fino, qué secuencias concretas serán memorizadas por el modelo. El "Run 2" emplea una muestra distinta de la del "Run 1" precisamente para poner a prueba la transferibilidad del clasificador predictivo.
 
 ## Capacidades
 
-- Generacion de texto autorregresiva en estilo literario (corpus PG-19, novelas anteriores a 1919).
-- Modelado de lenguaje general heredado de Pythia-1.4B (completado de texto, generación básica).
-- Utilidad específica como sujeto de experimentos de memorización: generar perplejidades y etiquetas para clasificadores de memorización.
-- No se ha documentado soporte de tool calling ni function calling.
-- No se ha documentado soporte de agentes, razonamiento multi-paso, visión ni audio.
-- Capacidades multilingües: no disponibles; el fine-tuning se centra en inglés.
+- Generación de texto autoregresiva en inglés, heredada del Pythia-1.4B base y sesgada hacia el estilo de los libros de PG-19.
+- Continuación y reproducción de fragmentos textuales; el ajuste fino está orientado a inducir memorización de secuencias concretas del corpus.
+- Capacidad de razonamiento y código: limitada y no evaluada en la información disponible; no es el objetivo del modelo.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no documentadas; el corpus de ajuste (PG-19) es en inglés.
+- Capacidades especiales: ninguna declarada (sin visión, audio ni modo de razonamiento explícito).
 
 ## Casos de uso
 
-- Investigación en memorización de LLMs: usar run2 como datos de validación fresh para clasificadores predict-before-training, comparando perplejidades antes y después del fine-tuning.
-- Estudios de extracción de datos de entrenamiento: analizar qué fragmentos del corpus de fine-tuning son reproducibles verbatim por el modelo, útil para trabajos de privacidad.
-- Réplica de experimentos de la familia Pythia: base ligera para estudiar dinámicas de fine-tuning con learning rate 5e-5 y schedules coseno.
-- Generación de texto con estilo literario clásico: completar o generar prosa con influencia de novelas del siglo XIX en inglés.
-- Benchmarking de hardware de consumo: modelo de ~1,4 B parámetros adecuado para probar pipelines de inferencia local (llama.cpp, transformers) sin requisitos elevados de VRAM.
-- Docencia y demostraciones: ejemplo práctico de cómo preparar fine-tunes disjuntos para evaluación controlada de memorización en cursos o talleres de IA.
+- Investigación sobre memorización: analizar qué secuencias del corpus PG-19 quedan memorizadas tras una época de ajuste fino, comparando las predicciones del clasificador con el comportamiento real de este Run 2.
+- Auditoría de privacidad en modelos de lenguaje: servir como caso controlado para estudiar la relación entre datos de entrenamiento, tamaño del modelo y extracción de texto literal.
+- Validación de clasificadores predictivos: emplear el modelo como conjunto de prueba independiente del usado para entrenar el clasificador de memorización del artículo.
+- Reproducibilidad académica: replicar los experimentos de Borkar et al. con una muestra distinta de la del Run 1, verificando la estabilidad de los resultados.
+- Estudio de extracción de datos (data extraction): medir la tasa de recuperación exacta de fragmentos del corpus mediante prompts parciales.
+- Docencia y formación en seguridad de IA: ilustrar de forma práctica el fenómeno de la memorización en modelos pequeños con ejemplos reproducibles y de bajo coste computacional.
+- Baseline en experimentos de ajuste fino: usar el modelo como referencia de un ajuste fino de una época sobre un corpus concreto frente a otras configuraciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 2,8-3 GB solo para los pesos (el repo ocupa 2,8 GB), más overhead de activaciones; con cuantización de 8 bits o 4 bits cabría en menos de 1-2 GB (cuantizaciones no documentadas para este repo).
-- GPUs recomendadas: cualquier GPU de consumo con 4 GB o más de VRAM (por ejemplo RTX 3060, RTX 4060 o superiores); no se requiere hardware de centro de datos tipo A100/H100 para inferencia.
-- Cabe cómodamente en GPUs de consumo; incluso es viable la inferencia en CPU con razonable velocidad dado el tamaño de 1,4 B parámetros.
-- Opciones de despliegue: transformers (librería nativa del repo, formato safetensors), text-generation-inference (compatible según tags), y endpoints de Hugging Face (endpoints_compatible). El formato GGUF no está disponible en el repo.
-- Latencia y throughput: no disponibles; al ser un modelo de 1,4 B con secuencias de 128 tokens en el fine-tune, se espera baja latencia en GPU de consumo, pero no hay medidas publicadas.
+- VRAM estimada para inferencia en FP16: aproximadamente 2,8 GB solo para pesos, más overhead de activaciones y caché KV (del orden de 3,5-4 GB en total para contexto moderado).
+- VRAM estimada en cuantización de 8 bits: en torno a 1,5 GB; en 4 bits, alrededor de 0,8-1 GB (estimaciones a partir del número de parámetros; no confirmadas en la model card).
+- GPU recomendadas: cualquier GPU consumer moderna con al menos 8 GB (RTX 3060, RTX 4060, RTX 4090) es suficiente; en entornos de servidor, A100 o H100 no son necesarias para este tamaño.
+- Cabe holgadamente en GPU consumer, incluidas tarjetas de gama media y algunas integradas con suficiente memoria compartida.
+- Opciones de despliegue: transformers, text-generation-inference (el modelo declara endpoints_compatible), llama.cpp y Ollama mediante conversión a GGUF, y vLLM para servir en producción.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Arquitectura | Licencia | Proposito |
-|---|---|---|---|---|
-| jaydeepb/pythia-1.4b-pg19-run2 | ~1,4 B | GPT-NeoX | Apache 2.0 | Investigacion en memorizacion (fine-tune PG-19) |
-| EleutherAI/pythia-1.4b (base) | ~1,4 B | GPT-NeoX | Apache 2.0 | Modelo base de investigacion, preentrenado en The Pile |
-| jaydeepb/pythia-1.4b-pg19-run1 | ~1,4 B | GPT-NeoX | Apache 2.0 | Fine-tune PG-19 complementario; proporciona etiquetas al clasificador de memorizacion |
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| pythia-1.4b-pg19-run2 | 1.414 M | 2048 (ajuste a 128) | Estudio de memorizacion | Apache 2.0 | Hugging Face |
+| EleutherAI/pythia-1.4b | 1.414 M | 2048 | Modelo base de investigacion | Apache 2.0 | Hugging Face |
+| EleutherAI/pythia-1.4b-deduped | 1.414 M | 2048 | Base con deduplicacion de corpus | Apache 2.0 | Hugging Face |
+| jaydeepb/pythia-1.4b-pg19-run1 | 1.414 M | 2048 | Mismo estudio, muestra distinta | Apache 2.0 | Hugging Face (referenciado) |
 
-Las tres alternativas comparten arquitectura y licencia; la diferencia es funcional: run1 y run2 forman un par experimental para memorización, mientras que el modelo base sirve para uso general de investigación en modelado de lenguaje.
+La comparación con modelos de propósito general de tamaño similar (por ejemplo, variantes de 1-2 mil millones de parámetros orientadas a instrucciones) no resulta pertinente: este modelo no está alineado para tareas de asistente y su rendimiento en benchmarks estándar no se ha publicado.
 
 ## Limitaciones y advertencias
 
-- Sesgos: el fine-tuning sobre PG-19 (novelas anteriores a 1919) introduce sesgos de época, estilo literario arcaico y posibles estereotipos históricos; el modelo base Pythia también hereda sesgos de The Pile.
-- Alucinación: como todo modelo de lenguaje pequeño autorregresivo, genera contenido plausible pero no verificable; no está alineado con RLHF ni DPO, por lo que puede producir texto ofensivo o incoherente.
-- Contexto e idioma: el fine-tune usa secuencias de 128 tokens y datos en inglés; el rendimiento en otros idiomas y en contextos largos no está documentado.
-- Uso comercial: la licencia Apache 2.0 permite uso comercial, pero el modelo no está diseñado ni validado para producción; su valor es experimental.
-- Caveat de producción: no hay evaluaciones de seguridad, ni benchmarks públicos, ni documentación de capacidades generales; no se recomienda desplegarlo en aplicaciones reales sin evaluación propia.
-- Advertencia específica: este modelo debe interpretarse junto con run1 para reproducir el experimento de memorización; usado de forma aislada pierde su propósito principal.
+- Modelo de investigación: no está ajustado para seguir instrucciones ni para uso como asistente; su comportamiento esperado es la continuación de texto estilo PG-19.
+- Riesgo elevado de reproducción literal de datos de entrenamiento (memorización), que es precisamente el fenómeno que se estudia; esto puede implicar filtración de contenido del corpus.
+- Sesgos conocidos: los derivados del corpus PG-19 (libros anteriores a 1919), con posible presencia de estereotipos históricos, de género, culturales y de época; no se documenta ninguna mitigación.
+- Riesgo de alucinación: presente como en cualquier modelo autoregresivo de este tamaño; no evaluado.
+- Limitaciones de idioma: el ajuste fino se realizó sobre texto en inglés; el rendimiento en castellano no está documentado y previsiblemente será deficiente.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo no ofrece garantías de calidad ni de seguridad para producción; su uso comercial no está recomendado por su naturaleza experimental.
+- Caveat de producción: la ventana de contexto efectiva tras el ajuste fino con secuencias de 128 tokens puede degradar el comportamiento más allá de esa longitud; conviene validarlo antes de cualquier despliegue.
+- El identificador arXiv y la fecha de publicación del artículo (2026-2027) deben verificarse en la fuente original antes de citarlos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jaydeepb/pythia-1.4b-pg19-run2
 - Modelo base: https://huggingface.co/EleutherAI/pythia-1.4b
-- Dataset de fine-tuning (PG-19): https://huggingface.co/datasets/emozilla/pg19
-- Autor: https://huggingface.co/jaydeepb
-- Paper, repositorio de código y demo: no disponibles en la informacion proporcionada.
+- Dataset PG-19: https://huggingface.co/datasets/emozilla/pg19
+- Paper: https://arxiv.org/abs/2611.38437

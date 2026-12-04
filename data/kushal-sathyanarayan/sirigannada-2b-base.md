@@ -2,83 +2,102 @@
 
 ## Resumen
 
-Sirigannada-2B-base es un modelo de lenguaje publicado en Hugging Face por el usuario kushal-sathyanarayan bajo licencia Gemma. Por el nombre y la etiqueta de licencia, se trata de un ajuste (fine-tuning) de un modelo de la familia Gemma 2 de 2.000 millones de parametros, orientado presumiblemente al idioma kannada (el termino "Sirigannada" remite a una variante o denominacion del kannada). El repositorio no incluye model card sustantiva: el README se limita a la declaracion de licencia, sin descripcion, datos de entrenamiento ni instrucciones de uso.
+Sirigannada 2B es un modelo de lenguaje base derivado de google/gemma-2-2b mediante preentrenamiento continuado (continued pretraining) en kannada. Lo desarrolla kushal-sathyanarayan y su objetivo es dotar a Gemma 2 2B de competencia real en kannada sin perder el ingles: se entrenaron adaptadores LoRA sobre 300 millones de tokens de kannada verificado y 43 millones de tokens de ingles de replay, y se fusionaron en los pesos finales. El nombre proviene de ಸಿರಿಗನ್ನಡ, "kannada prospero".
 
-El modelo se publica como checkpoint "base", es decir, sin un ajuste posterior de instrucciones declarado, lo que lo situa como punto de partida para tareas de continuacion de texto o para futuros fine-tunings. Su relevancia potencial radica en la escasez de modelos abiertos dedicados a lenguas dravidicas del sur de la India, pero la ausencia total de documentacion, de metricas y de ejemplos de uso impide validar esa aportacion.
+El modelo conserva exactamente la arquitectura de Gemma 2 2B (2.614.341.888 parametros, sin cambios de capas, tamano ni tokenizer), por lo que es un reemplazo directo del modelo original y sus capas y posiciones se alinean con el. Es un modelo base: continua texto, no sigue instrucciones y no tiene plantilla de chat. Se distribuye solo con los pesos del modelo de lenguaje, sin el controlador de alucinaciones ni otros componentes del proyecto para el que fue construido.
 
-A fecha de la informacion disponible, el repositorio registra 0 descargas y 0 likes, y no declara pipeline, idiomas soportados ni formato de pesos. Cualquier evaluacion de sus capacidades reales requiere inspeccion directa de los ficheros del repositorio, que no se detallan en la informacion proporcionada.
+Su relevancia actual esta en el coste: parte de un modelo de 2B que corre en un portatil y reduce la perplejidad en kannada de 5,33 a 3,10 (un tercio menos) manteniendo el ingles practicamente intacto, lo que lo convierte en un punto de partida barato para fine-tuning en kannada (instrucciones, chat, resumen o clasificacion) con mucho menos datos y computo que partiendo de Gemma 2 2B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer decoder-only de la familia Gemma 2, no confirmado) |
-| Parametros totales | aproximadamente 2.000 millones (inferido del nombre; no confirmado en la model card) |
-| Parametros activos | no aplica (no se declara arquitectura MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el nombre sugiere kannada; no declarado) |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otros) |
+| Arquitectura | Transformer decoder-only (Gemma 2), identica a google/gemma-2-2b |
+| Parametros totales | 2.614.341.888 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Gemma 2 2B) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada; pesos en bfloat16 |
+| Idiomas soportados | Kannada (kn) e ingles (en) |
+| Licencia | Gemma Terms of Use |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. Por la convencion de nombres de la familia Gemma 2, el modelo base subyacente seria un transformer decoder-only de aproximadamente 2.000 millones de parametros, con atencion por ventanas alternas y atencion global, pero este extremo no se confirma en la documentacion del repositorio.
+La arquitectura es la de Gemma 2 2B sin modificaciones: mismo numero de capas, mismo tamano y mismo tokenizer, de modo que es un drop-in replacement de google/gemma-2-2b (revision c5ebcd40) y sus capas y posiciones coinciden con las del original. El entrenamiento consistio en preentrenamiento continuado con LoRA de rango 64 aplicado a las 182 matrices de proyeccion, seguido de la fusion de los adaptadores en los pesos. Los datos fueron 300 millones de tokens de kannada verificado del dataset Sangraha (ai4bharat) en una sola pasada, mas 43 millones de tokens de ingles verificado como replay para no olvidar el ingles. Todo el entrenamiento se hizo en una unica NVIDIA A100 de 40 GB en 23,5 horas (unas 26 GPU-hora contando comprobaciones y una pausa forzada).
 
-Tampoco hay datos sobre el corpus de entrenamiento: no se indica el numero de tokens, la composicion del dataset, si hubo entrenamiento continuado sobre texto en kannada, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Al tratarse de un checkpoint etiquetado como "base", es razonable asumir que no ha pasado por un ajuste de instrucciones, pero no hay confirmacion explicita.
+No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa; es un modelo base sin ajuste por instrucciones. La innovacion principal es metodologica: demostrar que un LoRA de continued pretraining fusionado basta para mejorar sustancialmente un idioma de bajos recursos en un modelo pequeno sin degradar el ingles.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: capacidad esperable en un modelo de lenguaje de 2B parametros, no verificada con ejemplos en el repositorio.
-- Modelado de lengua kannada: el nombre del modelo sugiere especializacion en esta lengua, sin evidencia documentada en la model card.
-- Continuacion de texto y prompting few-shot: uso propio de un checkpoint base sin ajuste de instrucciones declarado.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no declaradas.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion y continuacion de texto en kannada e ingles (completion, sugerencias de teclado, redaccion, escritura creativa).
+- Respuesta a preguntas a partir de un pasaje suministrado en el prompt, con rendimiento superior a Gemma 2 2B en IndicQA kannada.
+- Traduccion ingles-kannada y kannada-ingles con unos pocos ejemplos en el prompt (few-shot).
+- Puntuacion y evaluacion de calidad de texto kannada: filtrar o limpiar datasets, detectar texto corrupto, reordenar salidas de ASR u OCR.
+- Conocimiento de la escritura y gramatica kannada, lo que facilita el fine-tuning posterior con pocos datos.
+- No soporta tool calling ni function calling de forma nativa (no esta en la informacion disponible y, al ser modelo base, no se documenta).
+- No soporta modo agente ni razonamiento multi-paso como tal; es un modelo base de continuacion de texto.
+- No es un asistente conversacional: no sigue instrucciones ni tiene plantilla de chat.
 
 ## Casos de uso
 
-- Investigacion sobre modelado de lenguas dravidicas: el checkpoint puede servir como base para experimentos academicos de continuacion de texto en kannada, comparando perplejidad frente a modelos multilingues genericos; requiere validacion previa de que el ajuste realmente cubre esa lengua.
-- Punto de partida para fine-tuning supervisado: al ser un modelo "base" de 2B parametros, es un candidato razonable para ajuste con datasets propios de instrucciones o dominio, con coste de computo moderado en una sola GPU.
-- Generacion asistida de texto en kannada para prototipos internos: utilizable en entornos de prueba donde no se exija calidad de produccion, siempre que se verifique el comportamiento real del modelo.
-- Experimentos de destilacion o comparacion de tamanos: sirve como miembro de una familia de modelos pequenos para estudiar el equilibrio entre tamano y calidad en lenguas de bajos recursos.
-- Evaluacion de sesgos y calidad en lenguas minorizadas: permite medir el comportamiento de un fine-tuning de Gemma 2 en kannada frente al modelo original, como parte de estudios de equidad linguistica.
-- Base para tareas de etiquetado o clasificacion mediante ajuste de cabecera: con un fine-tuning ligero se podria adaptar a clasificacion de texto en kannada, aunque no hay evidencia publicada de su rendimiento en ninguna de estas tareas.
+- Punto de partida para fine-tuning en kannada: al conocer ya la escritura y gramatica kannada, el ajuste para instrucciones, chat, resumen o clasificacion requiere muchos menos datos y computo que partir de Gemma 2 2B; el adaptador Grounded QA del mismo autor es un ejemplo de una hora de entrenamiento LoRA sobre esta base.
+- Respuesta a preguntas sobre documentos propios: con el pasaje en el contexto responde mejor que Gemma 2 2B (F1 47,6 frente a 41,6 en IndicQA), por lo que sirve para QA extractiva sobre corpus kannada, preferiblemente con el adaptador Grounded QA para que sepa decir cuando el pasaje no contiene la respuesta.
+- Generacion de texto kannada en local: con unos 2,6 mil millones de parametros corre en un portatil, adecuado para autocompletado, sugerencias de teclado y borradores en aplicaciones de escritorio o moviles con recursos limitados.
+- Traduccion asistida ingles-kannada: con unos pocos ejemplos en el prompt puede traducir en ambos sentidos, util para localizacion de contenido o preprocesado de corpus bilingues.
+- Limpieza y curacion de datasets kannada: puntuar la calidad del texto para filtrar corpus, detectar texto garbled o reordenar candidatos de reconocimiento de voz y OCR.
+- Investigacion comparativa entre idiomas: al compartir arquitectura exacta con Gemma 2 2B, permite estudiar que cambia el continued pretraining capa a capa y comparar el comportamiento kannada-ingles dentro de un mismo modelo.
+- Investigacion sobre alucinacion en kannada: sirve como banco de pruebas controlado frente al modelo original para medir el efecto del preentrenamiento en idiomas de bajos recursos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor (no verificados de forma independiente). La entropia cruzada es la media por token en texto de Sangraha no visto en entrenamiento; la perplejidad es su exponencial (menor es mejor).
+
+| Prueba | Gemma 2 2B | Sirigannada 2B |
+|---|---|---|
+| Kannada, filas de evaluacion del entrenamiento (128 filas de 2.048 tokens): cross entropy | 1,6734 (perplejidad 5,330) | 1,1306 (perplejidad 3,098) |
+| Ingles, filas de evaluacion del entrenamiento (128 filas de 2.048 tokens): cross entropy | 2,3167 (perplejidad 10,142) | 2,2586 (perplejidad 9,570) |
+| Kannada, comprobacion separada (32 filas de 1.024 tokens, 32.708 tokens): cross entropy | 1,7183 (perplejidad 5,575) | 1,1754 (perplejidad 3,239) |
+| IndicQA kannada, respuesta con el pasaje (252 preguntas): token F1 | 41,6 | 47,6 |
+| IndicQA kannada, respuesta con el pasaje (252 preguntas): exact match | 25,0 | 29,8 |
+| Preguntas factuales kannada a libro cerrado (3.471 preguntas sobre India) | no disponible | 77 acertadas (2,2%) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de aproximadamente 2B parametros, en FP16 se situaria en torno a 4-5 GB de pesos, y en cuantizacion de 4 bits en torno a 1,5-2 GB, mas el overhead de la cache KV; estos valores son estimaciones generales, no datos del repositorio.
-- GPU recomendadas: no disponibles. Para un modelo de este tamano bastaria una GPU consumer con 8 GB o mas en cuantizacion, o una RTX 4090 / A100 para FP16, pero no hay confirmacion de que los pesos sean compatibles con los formatos habituales.
-- Cabe en GPU consumer: probablemente si, en cuantizacion, si el repositorio incluye pesos en safetensors o GGUF; no confirmado.
-- Opciones de despliegue: no disponibles (no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en bfloat16: en torno a 5,2 GB solo para pesos (2,614 mil millones de parametros a 2 bytes), mas cache KV y overhead; el repositorio ocupa 5,3 GB.
+- En cuantizacion de 8 bits cabria en GPUs consumer de 8 GB; en 4 bits, en torno a 1,5-2 GB de pesos, apto para GPUs de 4-6 GB (estimacion a partir del tamano, no publicada por el autor).
+- GPU recomendadas: A100 40 GB (la usada para entrenar), H100 para mayor throughput; en consumer, RTX 4090, RTX 3090 y tarjetas de 8 GB o mas segun cuantizacion.
+- Cabe en GPU consumer: si, dado su tamano de 2B; el autor indica que corre en un portatil.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag endpoints_compatible) y, previsiblemente, llama.cpp, Ollama y vLLM mediante conversion a GGUF u otros formatos, aunque la informacion disponible no documenta conversiones oficiales.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Como referencia de coste, el entrenamiento completo consumio unas 26 GPU-hora en una A100 40 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Sirigannada-2B-base | ~2B (inferido) | no disponible | Gemma | Hugging Face, sin documentacion |
-| Gemma 2 2B (Google) | ~2B | 8.192 tokens (segun documentacion publica de Google) | Gemma | Hugging Face, ampliamente documentado |
-| Qwen2.5 1.5B | ~1,5B | 32.768 tokens (segun documentacion publica de Qwen) | Apache 2.0 | Hugging Face, ampliamente documentado |
+| Modelo | Parametros | Contexto | Kannada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sirigannada 2B | 2,61 mil millones | no disponible (heredado de Gemma 2 2B) | Perplejidad 3,10; F1 47,6 en IndicQA | Gemma Terms of Use | Hugging Face |
+| google/gemma-2-2b | 2,61 mil millones | no disponible en la informacion | Perplejidad 5,33; F1 41,6 en IndicQA | Gemma Terms of Use | Hugging Face |
+| Sirigannada 2B Grounded QA | 2,61 mil millones (adaptador sobre esta base) | no disponible | Orientado a QA con pasaje y a decir "no lo se" | Gemma Terms of Use | Hugging Face |
 
-La comparativa se limita a modelos de tamano similar; no se dispone de datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa.
+La comparativa con otros modelos indicos de tamano similar no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre datos de entrenamiento, evaluacion ni uso previsto, lo que impide auditar sesgos o calidad.
-- Riesgo de alucinacion: no cuantificado; en un checkpoint base sin alineacion declarada, la generacion puede derivar en texto incoherente o factualmente incorrecto.
-- Cobertura idiomatica no verificada: el nombre sugiere kannada, pero no se declara que idiomas cubre ni con que calidad.
-- Restricciones de licencia: la licencia Gemma impone condiciones de uso, incluida la necesidad de cumplir los Gemma Terms of Use y las politicas de uso prohibido; el uso comercial esta permitido bajo esas condiciones, pero debe revisarse el texto completo de la licencia.
-- Sin garantias de produccion: 0 descargas y 0 likes indican ausencia de validacion por la comunidad; no se recomienda su uso en produccion sin una evaluacion propia.
-- Formato de pesos desconocido: no se puede confirmar la compatibilidad con herramientas de inferencia habituales.
+- No es un asistente: es un modelo base sin ajuste por instrucciones ni plantilla de chat; continua texto en lugar de obedecer peticiones.
+- Alucinacion factual: a libro cerrado solo conoce 77 de 3.471 preguntas sobre India (2,2%); no debe usarse para responder hechos de memoria, especialmente en kannada.
+- No sabe decir "no lo se": ante un pasaje que no contiene la respuesta, casi siempre responde igualmente; para eso existe el adaptador Grounded QA.
+- Sesgos: no se documentan sesgos especificos en la informacion disponible; al derivar de Gemma 2 2B y entrenarse con Sangraha, hereda los sesgos de ambas fuentes.
+- Limitaciones de idioma: el entrenamiento se centra en kannada e ingles; el rendimiento en otros idiomas no esta documentado y puede degradarse respecto al original.
+- Licencia: Gemma Terms of Use, con la Gemma Prohibited Use Policy aplicable; hay que revisar las restricciones para uso comercial antes de desplegarlo en produccion.
+- Uso de alto riesgo: no apto para consejo medico, legal o financiero ni para usos prohibidos por la politica de Gemma.
+- Solo pesos: el repositorio no incluye el controlador de alucinaciones ni otros componentes del proyecto original, por lo que no debe esperarse ese comportamiento.
+- Benchmarks no verificados: todos los resultados son declarados por el autor y no han sido validados de forma independiente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kushal-sathyanarayan/Sirigannada-2B-base
-- Gemma Terms of Use (licencia aplicable): https://ai.google.dev/gemma/terms
-- Documentacion de la familia Gemma 2 (modelo base presumible): https://ai.google.dev/gemma/docs
+- Modelo en Hugging Face: https://huggingface.co/kushal-sathyanarayan/Sirigannada-2B-base
+- Modelo base: https://huggingface.co/google/gemma-2-2b
+- Adaptador Grounded QA: https://huggingface.co/kushal-sathyanarayan/Sirigannada-2B-Grounded-QA
+- Dataset Sangraha: https://huggingface.co/datasets/ai4bharat/sangraha
+- Paper de Sangraha (arXiv 2408.00118): https://arxiv.org/abs/2408.00118
+- Referencia arXiv 2608.15535: https://arxiv.org/abs/2608.15535
+- Politica de uso prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy

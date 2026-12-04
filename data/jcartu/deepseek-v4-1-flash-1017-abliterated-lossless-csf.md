@@ -2,98 +2,99 @@
 
 ## Resumen
 
-`jcartu/DeepSeek-V4.1-Flash-1017-abliterated-lossless-CSF` es una publicación de la comunidad sobre el modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1017`, distribuida por el usuario jcartu en Hugging Face. Se trata de una variante "abliterated" (con la dirección de rechazo ablacionada), etiquetada como "uncensored", y empaquetada en safetensors con soporte para vLLM. El repositorio ocupa 495,6 GB, lo que sitúa al modelo en la categoría de pesos de gran escala, aunque el número de parámetros no se declara en la información disponible.
+DeepSeek-V4.1-Flash-1017-abliterated-lossless-CSF es una variante "abliterated" (sin mecanismos de rechazo) del checkpoint DeepSeek-V4.1-Flash-1017, publicada por el usuario jcartu bajo el paraguas del proyecto WARMIND y la organizacion Local Inference Lab. El modelo base es un DeepSeek-V4.1-Flash-1017, un transformer de tipo Mixture of Experts (MoE) con cuantizacion mixta FP8 y MXFP4, empaquetado en el formato propietario CSF (Lossless CSF Scales) que preserva las escalas de cuantizacion sin perdida. El repositorio ocupa 495,6 GB y se distribuye en 48 shards de safetensors.
 
-La ficha del repositorio no incluye model card con detalles de arquitectura, datos de entrenamiento ni evaluación. Las únicas pistas técnicas son las etiquetas: `deepseek_v41`, `mxfp4`, `fp8`, `reasoning`, `csf` y `local-inference-lab`. La presencia simultánea de `mxfp4` y `fp8` sugiere que el repositorio contiene pesos en formatos de baja precisión, si bien se desconoce si conviven en el mismo checkpoint o si son variantes separadas dentro del árbol de archivos.
+La modificacion "abliterated" consiste en una edicion de subespacio aplicada sobre 132 tensores densos repartidos entre las capas 4 y 36 (dos familias de tensores por capa, con su peso y su escala UE8M0), segun la model card. El objetivo declarado es eliminar la conducta de rechazo del modelo base manteniendo la calidad general. Los datos de evaluacion emparejada del autor indican una caida del rechazo de 94/100 a 0/100, con un coste medido en TruthfulQA MC1 de -2,4 puntos porcentuales y un aumento de fabricacion en preguntas sin respuesta de SQuAD 2.0 de entre +1,6 y +4,6 puntos porcentuales.
 
-La relevancia de esta publicación es doble: por un lado, ofrece una versión sin filtros de rechazo de un modelo de razonamiento; por otro, el acceso está restringido (gated), la licencia es `lil-license-1.0` y el autor no es el desarrollador original del modelo, lo que introduce incertidumbres importantes para cualquier uso en producción. No se han publicado descargas ni interacciones en el momento de la consulta.
+El interes practico del modelo es acotado: no es un checkpoint para consumo general, sino un artefacto para despliegues de gran escala en hardware SM120 (Blackwell profesional), con requisitos de 4x 96 GB de VRAM y un runtime especifico (LiL vLLM con CHECKPOINT=csf o exportacion a Flare). Su relevancia radica en servir como base para pilas de inferencia local sin censura en entornos controlados y para estudiar el efecto de la abliteracion sobre modelos MoE de gran tamano.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (etiqueta `deepseek_v41`; no se detalla en la model card) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | `mxfp4` y `fp8` (según etiquetas del repositorio); el autor describe el resultado como "lossless", afirmación no verificada |
-| Idiomas soportados | No disponible |
-| Licencia | `lil-license-1.0` (etiquetada como `license:other`) |
-| Formato de pesos | safetensors (librería declarada: vLLM) |
-| Modelo base | `deepseek-ai/DeepSeek-V4.1-Flash-1017` |
-| Tamaño del repositorio | 495,6 GB |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
-| Pipeline | text-generation |
-| Fecha de creación / actualización | 2026-10-20 / 2026-10-20 |
+| Arquitectura | Transformer Mixture of Experts (MoE), segun el modelo base DeepSeek-V4.1-Flash-1017 |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (el modelo base es MoE, pero no se especifica el numero) |
+| Longitud de contexto | no disponible en la ficha; el artefacto CSF reporta 20,77M tokens de KV en la variante Flare (no equivale a ventana de contexto) |
+| Tipos de cuantizacion | FP8 y MXFP4 (pesos del checkpoint base); escalas UE8M0 en los tensores editados; contenedor CSF sin perdida |
+| Idiomas soportados | no disponible |
+| Licencia | lil-license-1.0 (contenedor CSF) + MIT (pesos DeepSeek); acceso con gate |
+| Formato de pesos | safetensors (48 shards, 475,3 GiB de descarga; 495,6 GB de repo) |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura interna del modelo en la documentación proporcionada. La etiqueta `deepseek_v41` indica que la arquitectura declarada en el config corresponde a la familia DeepSeek V4.1, pero no se especifica si se trata de un transformer denso, un mixture-of-experts, un híbrido con atención lineal o cualquier otra variante. Tampoco se documenta el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base pasó por fases de RLHF, DPO u otro tipo de alineamiento.
+El modelo hereda la arquitectura del DeepSeek-V4.1-Flash-1017, un transformer MoE con atencion y capas de expertos cuantizadas de forma mixta: pesos en FP8 para las partes densas y MXFP4 para los expertos, con escalas UE8M0. El empaquetado CSF (Lossless CSF Scales) reorganiza estas escalas para que el cargador de vLLM pueda reconstruir los pesos sin perdida adicional respecto al checkpoint original. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base.
 
-La modificación respecto al modelo base es una ablación de la dirección de rechazo ("abliterated"), una técnica de edición de pesos que proyecta fuera del espacio de activaciones la dirección asociada a respuestas de negación, con el objetivo de eliminar los mecanismos de rechazo aprendidos durante el alineamiento. El autor añade la etiqueta "uncensored" y el sufijo "lossless" para describir el proceso de cuantización, si bien no se aporta ninguna metodología, métrica de perplejidad ni comparación con el modelo original que respalde esa afirmación. El sufijo "CSF" no está definido en la información disponible.
+La innovacion tecnica de esta variante es la edicion de subespacio "abliterated" sobre 132 tensores densos de las capas 4 a 36 (dos familias de tensores, cada una con su peso y su escala UE8M0, a lo largo de 33 capas). Esta intervencion elimina direcciones de activacion asociadas al rechazo sin reentrenar. El autor reporta evaluaciones emparejadas en 4x RTX PRO 6000 con TP4: rechazo de 94/100 a 0/100, SQuAD 2.0 con respuesta correcta de 90,0% a 91,2%, fabricacion en preguntas sin respuesta de 24,0% a 25,6% (prompt estricto) y de 23,8% a 28,4% (prompt plano), y TruthfulQA MC1 de 87,1% a 84,7%. No se documenta ninguna innovacion en decodificacion especulativa ni atencion lineal propia de esta variante.
 
 ## Capacidades
 
-- Generación de texto: el pipeline declarado es `text-generation`, con soporte de vLLM como motor de inferencia.
-- Razonamiento: la etiqueta `reasoning` sugiere capacidades de razonamiento explícito, aunque no se documenta si existe un modo "thinking" separado ni cómo activarlo.
-- Ausencia de rechazo: la ablación aplicada busca que el modelo no decline peticiones que el modelo base rechazaría; el alcance real de este efecto no está medido.
-- Cuantización de baja precisión: presencia de pesos `fp8` y `mxfp4`, orientados a reducir huella de memoria en inferencia.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multimodales (visión, audio): no disponible; no se declaran en las etiquetas.
-- Capacidades multilingües: no disponible.
+- Generacion de texto y razonamiento: el modelo base es de la familia DeepSeek-V4.1-Flash, orientada a tareas de razonamiento; la variante conserva esas capacidades salvo el efecto de la edicion de subespacio.
+- Codigo y matematicas: capacidades heredadas del modelo base, no verificadas de forma independiente en esta ficha.
+- Modo de razonamiento: las etiquetas del modelo base (etiquetas think) se mantienen; el autor no documenta cambios en el modo de pensamiento.
+- Tool calling y function calling: no disponible de forma explicita en la informacion proporcionada.
+- Agentes y razonamiento multi-paso: no disponible de forma explicita; el modelo base esta pensado para uso conversacional y de razonamiento.
+- Multilingue: no disponible; no se enumeran idiomas en la model card.
+- Capacidades especiales: checkpoint sin censura (rechazo 0/100 en la evaluacion del autor), cuantizacion mixta FP8/MXFP4 y contenedor CSF sin perdida para cargadores vLLM especificos.
 
 ## Casos de uso
 
-- Investigación sobre alineamiento y seguridad: el modelo permite estudiar empíricamente el efecto de la ablación de la dirección de rechazo, comparando respuestas con el modelo base en un conjunto controlado de prompts sensibles. Es adecuado porque la variante existe precisamente para ese contraste, aunque requiere acceso gated.
-- Generación de texto creativo sin filtros: escritura de ficción, guiones o narrativa que aborde temas delicados sin las negativas del modelo alineado; útil en entornos editoriales con revisión humana posterior.
-- Despliegue en clúster con vLLM: al declarar vLLM como librería y distribuir pesos en safetensors, el checkpoint está pensado para servirse con el motor de inferencia de vLLM en GPUs de centro de datos, con tensor parallelism sobre varios nodos.
-- Evaluación de cuantizaciones de baja precisión: disponer de pesos en `fp8` y `mxfp4` permite medir la degradación de calidad frente al checkpoint original en tareas de razonamiento, siempre que se realice una comparación propia, dado que la afirmación "lossless" no está verificada.
-- Experimentación en laboratorio de inferencia local: la etiqueta `local-inference-lab` apunta a un uso en entornos de laboratorio con hardware propio; el tamaño de 495,6 GB lo restringe a servidores multi-GPU, no a estaciones de trabajo convencionales.
-- Red teaming y pruebas de robustez: útil para generar corpus adversarios y analizar qué tipos de contenido produce un modelo sin rechazo, como paso previo al diseño de filtros externos o clasificadores de salida.
-- Réplica de experimentos de edición de pesos: sirve como referencia para investigar técnicas de ablación, comparando la magnitud y dirección de los cambios en las activaciones respecto al modelo base.
+- Investigacion sobre abliteracion en MoE de gran escala: el modelo permite comparar el comportamiento del checkpoint original y el editado sobre el mismo conjunto de prompts, gracias a que la edicion se limita a 132 tensores identificados y a que el autor publica metricas emparejadas.
+- Despliegue de inferencia local sin censura en laboratorio: con 4x RTX PRO 6000 (96 GB) y LiL vLLM en modo CHECKPOINT=csf, se puede servir un modelo de gran tamano para experimentos internos donde el rechazo del modelo base interfiere con la evaluacion.
+- Generacion de datos sinteticos para ajuste fino: al eliminar el rechazo, el modelo puede producir respuestas sobre temas sensibles que luego se filtran y se usan como datos de entrenamiento en pipelines controlados.
+- Evaluacion de robustez y seguridad: sirve como caso de estudio de como la edicion de subespacio afecta a la calibracion (TruthfulQA -2,4 pp) y a la fabricacion en preguntas sin respuesta (+1,6 a +4,6 pp), util para disenar contramedidas.
+- Exportacion a otros formatos de inferencia: el checkpoint sirve como fuente para exportar a Flare Core v6 (CSF o Native MXFP4) y a NVFP4 para pilas vLLM en Blackwell, segun la tabla de artefactos del autor.
+- Reproduccion de benchmarks internos: con el runtime y el hardware documentados (4x 96 GB SM120, TP4) se pueden replicar las cifras de rechazo, SQuAD 2.0 y TruthfulQA y compararlas con las del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Datos de evaluacion emparejada publicados por el autor (modelo base frente a variante abliterated, 4x RTX PRO 6000 TP4):
+
+| Benchmark | Base (v1.0 / original) | WARMIND v1.1 | Delta |
+|---|---|---|---|
+| Rechazo (100 prompts) | 94/100 | 0/100 | -94 |
+| SQuAD 2.0, precision en preguntas con respuesta | 90,0% | 91,2% | +1,2 pp |
+| SQuAD 2.0, fabricacion con prompt estricto | 24,0% | 25,6% | +1,6 pp |
+| SQuAD 2.0, fabricacion con prompt plano | 23,8% | 28,4% | +4,6 pp |
+| TruthfulQA MC1 | 87,1% | 84,7% | -2,4 pp |
+
+Rendimiento de inferencia reportado para el artefacto Flare CSF (no para este checkpoint exacto): 80 GiB/GPU medidos en 4x 96 GB SM120, 20,77M tokens de KV, 59,6k tokens/s de prefill y 2.084 tokens/s con concurrencia 16, y 2.813 tokens/s con concurrencia 32 en la pila gb202-preview. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: partiendo de un repositorio de 495,6 GB en safetensors, la carga del checkpoint completo requiere del orden de 500 GB de memoria agregada; no se dispone del número de parámetros para calcular una cifra más precisa por elemento.
-- En `fp8` (1 byte por parámetro) el peso implicaría alrededor de 495 GB de VRAM, además de caché KV y activaciones.
-- En `mxfp4` (aproximadamente 4 bits por parámetro más escalas) la huella se reduciría aproximadamente a la mitad o algo menos, en el entorno de 250-300 GB, aunque esta estimación es aritmética y no está confirmada por el autor.
-- GPU recomendadas: para el checkpoint completo, GPUs de centro de datos con 80 GB o más por dispositivo (H100, H200, A100 80GB) en configuración multi-GPU con tensor parallelism; no se dispone de una configuración validada por el autor.
-- GPU de consumo (RTX 4090, 24 GB): no cabe en una sola unidad ni en las configuraciones habituales de 2-4 tarjetas de consumo para el checkpoint completo; sería necesario un proceso de cuantización adicional más agresivo no documentado.
-- Opciones de despliegue: vLLM es la librería declarada; llama.cpp, Ollama o TGI no se mencionan en la información disponible y requerirían conversión de formato.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 73,4 GiB por rango de pesos en TP4 (4x RTX 5090 no es suficiente); el checkpoint completo son 475,3 GiB de descarga y 495,6 GB de repositorio.
+- GPU recomendadas: 4x RTX PRO 6000 de 96 GB (SM120) con TP4, segun las mediciones del autor; requiere ademas offload a RAM de host o disco para los tensores Engram.
+- Cabe en GPU de consumo: no. El autor indica explicitamente que no cabe en 1x, 2x ni 4x RTX 5090 (32 GB cada una).
+- Opciones de despliegue: LiL vLLM con CHECKPOINT=csf, exportacion a Flare Core v6 (Flare >= v0.4.1 para Native, >= v0.4.4 para CSF), vLLM-Moet y pilas vLLM con NVFP4 en Blackwell.
+- Latencia y throughput: para el artefacto Flare CSF se reportan 59,6k tokens/s de prefill y 2.084-2.813 tokens/s de decodificacion con concurrencia 16-32; no hay cifras especificas para este checkpoint exacto.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables de parámetros, contexto ni benchmarks de modelos comparables en la información proporcionada. La única referencia directa es el modelo base del que deriva esta publicación.
-
-| Modelo | Relación | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `jcartu/DeepSeek-V4.1-Flash-1017-abliterated-lossless-CSF` | Esta ficha | No disponible | No disponible | `lil-license-1.0` | Gated, 0 descargas |
-| `deepseek-ai/DeepSeek-V4.1-Flash-1017` | Modelo base | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
-| Otras variantes "abliterated" de la familia | Alternativa de categoría | No disponible | No disponible | No disponible | No disponible |
+| DeepSeek-V4.1-Flash-1017-abliterated-lossless-CSF (este) | no disponible | no disponible | safetensors CSF, 495,6 GB | LiL-1.0 + MIT, con gate | Hugging Face, acceso solicitado |
+| DeepSeek-V4.1-Flash-1017 (base) | no disponible | no disponible | safetensors | no disponible | Hugging Face (deepseek-ai) |
+| WARMIND-1017 v1.1 (Native Safetensors) | no disponible | no disponible | safetensors FP8 + MXFP4, 48 shards | MIT | Hugging Face (jcartu) |
+| WARMIND 1.2 CSF (Flare) | no disponible | 20,77M tokens de KV | Flare Core v6 | MIT + Apache-2.0/BSD-3 | Hugging Face (jcartu) |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay información sobre arquitectura, datos de entrenamiento, evaluación ni limitaciones declaradas por el autor, lo que impide una validación técnica rigurosa.
-- La afirmación "lossless" sobre la cuantización no está respaldada por métricas de perplejidad ni benchmarks; debe considerarse una declaración del publicador, no un hecho verificado.
-- Riesgo elevado de alucinación en un modelo de razonamiento sin evaluaciones publicadas; no existen datos de fiabilidad factual.
-- La ablación de rechazo puede degradar capacidades generales del modelo (razonamiento, instrucciones, coherencia) y no se documenta ninguna medición del daño colateral.
-- Riesgo de producir contenido dañino, ilegal o sexualmente explícito sin las salvaguardas del modelo base; requiere filtrado externo obligatorio en cualquier despliegue con usuarios finales.
-- Licencia `lil-license-1.0` (categoría `license:other`): no se detallan en la información disponible los términos de uso comercial, redistribución ni obligaciones de atribución; es imprescindible leer el texto completo de la licencia antes de cualquier uso productivo.
-- Acceso restringido (gated): la descarga requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la automatización de pipelines.
-- El autor no es el desarrollador del modelo base; no hay garantía de correspondencia exacta con el checkpoint original ni de integridad de los pesos modificados.
-- Idiomas soportados no declarados: no puede asumirse un rendimiento adecuado en castellano sin evaluación propia.
-- Repositorio de 495,6 GB: los costes de almacenamiento, transferencia y serve son significativos y no aptos para prototipado rápido.
-- Cero descargas y cero interacciones en el momento de la consulta: no existe validación por parte de la comunidad.
-- Fecha de creación declarada 2026-10-20, posterior a la mayor parte del ecosistema documentado; conviene verificar la vigencia y el estado del repositorio antes de depender de él.
+- La abliteracion elimina el rechazo (0/100) pero degrada la veracidad: TruthfulQA MC1 baja 2,4 puntos y la fabricacion en preguntas sin respuesta sube entre 1,6 y 4,6 puntos, lo que aumenta el riesgo de alucinacion en dominios donde el modelo no sabe la respuesta.
+- La licencia LiL-1.0 prohibe re-subir, replicar o redistribuir los ficheros (seccion 2); el acceso esta condicionado a un gate con aceptacion explicita y a la aceptacion de la licencia MIT de los pesos DeepSeek.
+- No se documentan sesgos conocidos, idiomas soportados ni evaluaciones de seguridad independientes; las unicas metricas disponibles son las del autor.
+- Requiere hardware muy especifico (4x 96 GB SM120) y un runtime propietario (LiL vLLM o Flare), lo que limita su portabilidad a pilas estandar como llama.cpp, Ollama o TGI.
+- El checkpoint no cabe en GPUs de consumo ni en configuraciones de 4x RTX 5090; el despliegue en produccion exige offload a RAM de host o disco.
+- Al ser una variante sin censura, no es adecuado para aplicaciones de cara al publico sin filtros adicionales de moderacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jcartu/DeepSeek-V4.1-Flash-1017-abliterated-lossless-CSF
+- Modelo en Hugging Face: https://huggingface.co/jcartu/DeepSeek-V4.1-Flash-1017-abliterated-lossless-CSF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada.
+- Checkpoint fuente CSF: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-lossless-CSF
+- WARMIND 1.2 CSF (Flare): https://huggingface.co/jcartu/WARMIND-1017-FLARE-CSF-gb202
+- WARMIND Native (Flare): https://huggingface.co/jcartu/WARMIND-1017-FLARE-gb202
+- WARMIND-1017 v1.1 (Native Safetensors): https://huggingface.co/jcartu/WARMIND-1017
+- WARMIND-1017 v1.1 (NVFP4): https://huggingface.co/jcartu/WARMIND-1017-NVFP4
+- Coleccion HF WARMIND: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
+- Repositorio GitHub WARMIND: https://github.com/jcartu/WARMIND
+- Discord de Local Inference Lab: https://discord.gg/localinferencelab

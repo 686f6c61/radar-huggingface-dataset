@@ -2,85 +2,115 @@
 
 ## Resumen
 
-VoDa-AI4-Lite-2b es un modelo de generacion de texto presentado por VoDa-Techno como parte de la familia VoDa AI4 Lite, una linea de modelos compactos pensada para inferencia en hardware modesto. El autor lo describe como un modelo universal para chat cotidiano, con soporte de ruso e ingles, y lo distribuye principalmente en formato GGUF con cuantizacion q4_k_m, lo que facilita su ejecucion en CPU y GPUs de gama baja mediante Ollama.
+VoDa-AI4-Lite-2b es un modelo de lenguaje de tipo instruct orientado a conversacion, publicado por VoDa-Techno y derivado de la familia Qwen3. Se trata de un ajuste fino con un perfil de chat propio: system prompt propio, plantilla de chat definida y parametros de generacion preconfigurados (temperature 0.7, top_p 0.95, repeat_penalty 1.08). El modelo se distribuye principalmente en formato GGUF y esta pensado para ejecucion local en hardware modesto.
 
-La informacion disponible es escasa y presenta inconsistencias notables. La model card lo denomina "2b" y lo situa en una tabla junto a variantes de 0,3B a 27B, pero el recuento real de parametros en safetensors asciende a 331.416.576 (aproximadamente 0,33B), lo que no coincide con la denominacion comercial. El modelo se declara derivado de la familia Qwen3, aunque no se especifica la variante concreta ni el proceso de ajuste.
+El objetivo declarado por el autor es reforzar el seguimiento de instrucciones literales (formato, longitud, estructura, JSON valido), la calidad del ruso y la concision de las respuestas, evitando preambulos y razonamientos intermedios. Forma parte de una linea de modelos con variantes de 0,3b, 0,8b, 2b, 4b, 9b y 27b, todas bajo licencia Apache 2.0 y con soporte de ruso e ingles.
 
-Su relevancia practica es limitada: se trata de un lanzamiento con cero descargas y cero interacciones en el momento de la consulta, sin benchmarks publicados, sin documentacion tecnica sobre el entrenamiento y con una licencia "other" no detallada en la model card. Resulta util únicamente como referencia de un modelo pequeno de chat bilingue ru/en, y debe evaluarse con cautela antes de cualquier uso en produccion.
+El dato de parametros declarado en el repositorio (331.416.576) es notablemente inferior a lo que sugiere la nomenclatura "2b", por lo que conviene verificar el tamano real de los pesos antes de planificar el despliegue. La relevancia actual del modelo radica en su orientacion a inferencia rapida en CPU y a tareas de chat con formato estricto, no en capacidades de razonamiento de gran escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (declarado como derivado de Qwen/Qwen3) |
-| Parametros totales | 331.416.576 (segun safetensors); la model card indica "2b" |
-| Parametros activos | no disponible (no se declara arquitectura MoE) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen3; detalles de capas y atencion no disponibles) |
+| Parametros totales | 331.416.576 (segun safetensors del repositorio; la nomenclatura "2b" sugiere un tamano superior, no confirmado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q4_k_m (declarado); formato GGUF |
+| Tipos de cuantizacion | GGUF (el repositorio incluye pesos GGUF; niveles concretos no disponibles) |
 | Idiomas soportados | ruso (ru), ingles (en) |
-| Licencia | other (remite a un fichero LICENSE no incluido en la informacion) |
-| Formato de pesos | GGUF; el repositorio incluye safetensors (2,7 GB de tamano total) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF y safetensors |
+| Modelo base | Qwen/Qwen3 |
+| Tamano del repositorio | 2,7 GB |
+| Descargas | 1086 |
+| Fecha de creacion | 2026-11-24 |
+| Ultima actualizacion | 2026-12-01 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna mas alla de la referencia al modelo base Qwen/Qwen3. La model card no especifica si se trata de un transformer denso, un modelo con atencion lineal o una variante hibrida, ni detalla el numero de capas, dimensiones ocultas o cabezas de atencion. Tampoco se indica la longitud de contexto nativa.
+El modelo es un ajuste fino del modelo base Qwen/Qwen3, una familia de transformers decoder-only. La model card no detalla el numero de capas, la dimension oculta, el mecanismo de atencion ni la longitud de contexto soportada, por lo que estos datos deben considerarse no disponibles. Tampoco se especifica si el ajuste se realizo mediante SFT, DPO o RLHF, ni el volumen o la composicion del dataset de entrenamiento.
 
-Respecto al entrenamiento, no se publican datos sobre el volumen de tokens, la composicion del corpus, la existencia de fases de RLHF, DPO o ajuste supervisado, ni las tecnicas de alineacion empleadas. La unica informacion tecnica concreta es la cuantizacion q4_k_m declarada y la procedencia de la familia Qwen3. Cualquier afirmacion sobre innovaciones como decodificacion especulativa o modos de razonamiento extendido carece de respaldo en la documentacion disponible.
+La innovacion declarada por el autor no es arquitectonica sino de perfilado: se ha definido un system prompt y una plantilla de chat propios, junto con parametros de generacion ajustados, con el objetivo de reducir tokens de relleno y mejorar la adherencia al formato solicitado. La model card menciona el uso de la opcion de desactivar el modo de razonamiento (etiquetas think desactivadas) en sus mediciones, lo que sugiere que el modelo base expone ese modo y que el ajuste lo desactiva por defecto para priorizar latencia.
 
 ## Capacidades
 
-- Generacion de texto conversacional: respuestas a preguntas, redaccion de textos y explicaciones, segun la descripcion del autor.
-- Soporte bilingue declarado para ruso e ingles.
-- Ejecucion en hardware modesto gracias al formato GGUF con cuantizacion q4_k_m y al reducido numero de parametros.
-- Integracion con Ollama mediante el comando publicado por el autor.
-- Tool calling / function calling: no disponible en la informacion.
-- Capacidades de agente y razonamiento multi-paso: no disponibles en la informacion.
-- Vision, audio o modo thinking: no disponibles en la informacion.
+- Generacion de texto conversacional en ruso e ingles, con enfasis en ruso natural y comprension de formulaciones coloquiales y erratas.
+- Seguimiento estricto de instrucciones de formato: longitud exacta, estructura, tono y salida JSON valida sin texto adicional.
+- Generacion de codigo en Python y SQL, segun las pruebas internas del autor.
+- Respuestas concisas sin preambulos ni razonamiento intermedio visible.
+- Modo de razonamiento opcional heredado del modelo base (etiquetas think), desactivado en las mediciones publicadas.
+- Declaracion de incertidumbre: el autor afirma que el modelo evita inventar hechos y referencias.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente o razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Vision o audio: no disponible; el pipeline declarado es text-generation.
 
 ## Casos de uso
 
-- Chat de proposito general en ruso e ingles: el modelo esta disenado explicitamente para conversacion cotidiana, por lo que encaja en asistentes ligeros de escritorio o web donde la latencia importa mas que la profundidad de razonamiento.
-- Inferencia local en equipos sin GPU dedicada: al distribuirse en GGUF q4_k_m y rondar los 0,33B parametros reales, puede ejecutarse en CPU mediante Ollama o llama.cpp en portatiles convencionales.
-- Prototipado rapido de interfaces conversacionales: util para validar flujos de UI, prompts y formatos de respuesta antes de migrar a un modelo mayor de la misma familia.
-- Generacion de texto auxiliar de baja criticidad: resumenes breves, reformulaciones o borradores donde un modelo pequeno y rapido es suficiente y el coste por token es minimo.
-- Filtrado y clasificacion textual simple en pipelines: tareas de etiquetado o enrutamiento de consultas que no requieren razonamiento complejo.
-- Entornos con requisitos de privacidad: al poder ejecutarse en local sin conexion, permite procesar texto en maquinas aisladas, siempre que la licencia "other" se revise y autorice el uso previsto.
+- Chat de atencion al cliente en ruso: el modelo esta ajustado para interpretar lenguaje coloquial y erratas, y para responder de forma directa sin preambulos, lo que encaja en conversaciones de soporte de varios turnos siempre que la ventana de contexto (no documentada) sea suficiente.
+- Generacion de JSON para integracion en pipelines: la model card reporta validacion correcta en las pruebas internas, lo que lo hace util para extraccion de campos estructurados a partir de texto libre en entornos de baja latencia.
+- Asistente de codigo ligero en local: genera fragmentos de Python y SQL y puede ejecutarse en un portatil, adecuado para autocompletado o borradores en editores sin conexion.
+- Clasificacion y resumen de textos en ruso: su enfasis en concision y en seguir instrucciones de longitud lo hace apropiado para resumenes con limite de palabras o tokens.
+- Despliegue en dispositivos con recursos limitados: al distribuirse en GGUF y con un tamano de repositorio de 2,7 GB, puede ejecutarse en CPU mediante Ollama o llama.cpp para tareas de chat de baja complejidad.
+- Prototipado rapido de asistentes conversacionales: la configuracion de generacion ya viene predefinida, lo que reduce el trabajo de ajuste inicial en demos y pruebas de concepto.
+- Traduccion informal ru-en y en-ru en contextos de chat: el modelo declara soporte de ambos idiomas, aunque no se documenta calidad de traduccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card incluye mediciones internas del autor, no benchmarks estandarizados. Se presentan a continuacion tal como se publicaron, con la advertencia de que no son comparables con MMLU, HumanEval o GSM8K.
+
+Prueba de 6 tareas (Python, SQL, depuracion, explicacion, JSON y reduccion de texto), mismo hardware, modo de razonamiento desactivado:
+
+| Modelo | Tiempo medio | Codigo en bloque | Respuesta en ruso | JSON valido |
+|---|---|---|---|---|
+| Base 4b | 2152 ms | 2/2 | 4/5 | 1/1 |
+| VoDa-AI4-Lite 4b | 1523 ms | 2/2 | 5/5 | 1/1 |
+| Base 9b | 7076 ms | 2/2 | 4/5 | 1/1 |
+| VoDa-AI4-Lite 9b | 5067 ms | 2/2 | 4/5 | 1/1 |
+
+Prueba "VoDa AI Test" de 17 tareas con verificacion automatica (temperature 0.1, razonamiento desactivado):
+
+| Modelo | Programacion | Matematicas / ruso / cultura | Total |
+|---|---|---|---|
+| qwen3.8:27b | 4/5 | 7/12 | 11/17 |
+| VoDa-AI4-Coder 9b | 4/5 | 7/12 | 11/17 |
+| VoDa-AI4-Lite 9b | 3/5 | 5/12 | 8/17 |
+
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores corresponden a las variantes 4b y 9b de la linea, no a la variante 2b objeto de esta ficha.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con cuantizacion q4_k_m y aproximadamente 0,33B parametros reales, la huella de pesos ronda unos pocos cientos de MB; el repositorio completo ocupa 2,7 GB, pero la inferencia solo necesita los pesos cuantizados.
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM es suficiente; tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier tarjeta actual (GTX 1050, RTX 3050, RTX 4090, etc.) e incluso en sistemas integrados.
-- Opciones de despliegue: Ollama (comando publicado por el autor), llama.cpp y cualquier runtime compatible con GGUF. vLLM y TGI no estan confirmados para este formato.
-- Latencia y throughput: no disponibles; por el tamano, se espera una generacion muy rapida en hardware consumer, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con un repositorio de 2,7 GB y pesos GGUF, es plausible su ejecucion en CPU con 4-8 GB de RAM, pero el dato no esta confirmado por el autor.
+- GPU recomendadas: no disponibles. Por tamano, cabria en GPUs de consumo como RTX 3060, RTX 4060 o superiores con cuantizacion, aunque no hay especificacion oficial.
+- Cabe en GPU de consumo: probablemente si, en cuantizaciones de 4-8 bits, sujeto a verificacion del tamano real de los pesos.
+- Opciones de despliegue: Ollama (comando indicado en la model card: `ollama run beebosofficial/VoDa-AI4-Lite:2b`), llama.cpp por el formato GGUF. vLLM y TGI no estan confirmados para este modelo.
+- Latencia y throughput: la model card reporta tiempos de 1,5 a 5 s por tarea en las variantes 4b y 9b; no hay datos especificos de la variante 2b.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| VoDa-AI4-Lite-2b | 0,33B reales (declarado 2B) | no disponible | other | GGUF, safetensors | Sin benchmarks; bilingue ru/en |
-| Qwen3 (variante pequena) | segun variante | segun variante | Apache 2.0 (familia Qwen) | safetensors, GGUF | Modelo base declarado; documentacion y benchmarks publicos |
-| VoDa-AI4-Lite-0.8b | 0,8B (declarado) | no disponible | other | GGUF | Variante menor de la misma familia |
-| VoDa-AI4-Lite-4b | 4B (declarado) | no disponible | other | GGUF | Variante mayor de la misma familia |
+| VoDa-AI4-Lite-2b | 331 M declarados (nomenclatura 2b) | no disponible | Apache 2.0 | Hugging Face, Ollama | Ajuste de Qwen3 orientado a ruso y formato estricto |
+| Qwen3 (base, variante pequena) | no disponible | no disponible | Apache 2.0 (segun familia Qwen3) | Hugging Face | Modelo base del que deriva; incluye modo de razonamiento |
+| VoDa-AI4-Lite 4b | no disponible | no disponible | Apache 2.0 | Hugging Face, Ollama | Variante superior de la misma linea; la model card reporta 5/5 en ruso |
+| VoDa-AI4-Lite 9b | no disponible | no disponible | Apache 2.0 | Hugging Face, Ollama | Variante superior; 8/17 en la prueba interna de 17 tareas |
 
-La comparacion con alternativas externas no es posible con rigor: no hay datos de rendimiento del modelo ni especificaciones de contexto que permitan contrastarlo con otros modelos pequenos de la categoria, como las variantes mini de Qwen o Llama.
+No se dispone de datos de benchmarks estandarizados que permitan una comparacion objetiva con alternativas de otros desarrolladores. La comparacion con la familia Qwen3 base se limita a las mediciones internas del autor.
 
 ## Limitaciones y advertencias
 
-- Inconsistencia entre el nombre comercial ("2b") y el recuento real de parametros en safetensors (331 millones), lo que sugiere que la nomenclatura de la familia no refleja el tamano real.
-- Ausencia total de benchmarks, datos de entrenamiento y especificaciones de arquitectura, lo que impide evaluar su calidad de forma objetiva.
-- Licencia "other" sin texto visible: es imprescindible revisar el fichero LICENSE antes de cualquier uso comercial; la model card no aclara restricciones.
-- Riesgo de alucinacion elevado en modelos de este tamano, especialmente en tareas de razonamiento, matematicas o hechos verificables.
-- Cobertura linguistica limitada a ruso e ingles; el rendimiento en castellano no esta documentado ni garantizado.
-- Longitud de contexto desconocida, lo que desaconseja su uso en conversaciones largas o documentos extensos.
-- Modelo con cero descargas y sin comunidad: no hay evidencia de uso real, informes de errores ni mantenimiento.
-- La fecha de creacion indicada (2026) y la falta de trazabilidad del ajuste respecto a Qwen3 impiden verificar la procedencia de los datos de entrenamiento.
+- Discrepancia de tamano: el numero de parametros declarado (331 M) no concuerda con la nomenclatura "2b"; verificar los pesos reales antes de dimensionar el despliegue.
+- Contexto no documentado: se desconoce la longitud maxima de contexto, lo que impide garantizar conversaciones largas o procesamiento de documentos extensos.
+- Idiomas limitados: solo ruso e ingles declarados; el rendimiento en castellano no esta evaluado.
+- Riesgo de alucinacion: aunque el autor afirma que el modelo evita inventar hechos, no hay evaluaciones independientes que lo respalden.
+- Benchmarks no estandarizados: las cifras publicadas son mediciones internas del autor, sin reproducibilidad externa ni comparacion con MMLU, HumanEval o GSM8K.
+- Datos de las variantes superiores: las mediciones de la model card corresponden a las variantes 4b y 9b, no a la 2b.
+- Sin soporte documentado de tool calling ni de agentes multi-paso, lo que limita su uso en pipelines automatizados complejos.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen3 y las obligaciones de atribucion.
+- Modelo de muy reciente publicacion (noviembre de 2026) y con cero likes en Hugging Face: comunidad y validacion externa practicamente inexistentes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/VoDa-Techno/VoDa-AI4-Lite-2b
-- Modelo base declarado: https://huggingface.co/Qwen/Qwen3
+- Hugging Face: https://huggingface.co/VoDa-Techno/VoDa-AI4-Lite-2b
+- Modelo base: https://huggingface.co/Qwen/Qwen3
+- Ejecucion via Ollama: `ollama run beebosofficial/VoDa-AI4-Lite:2b` (repositorio de Ollama, URL no disponible en la informacion proporcionada)
+- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada.

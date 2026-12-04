@@ -48,19 +48,14 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Log into Loom | Loom",
-      "url": "https://www.loom.com/login",
-      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …"
-    },
-    {
       "title": "Free screen recorder for Mac and PC | Loom",
       "url": "https://www.loom.com/",
-      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …"
+      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …Read more"
     },
     {
-      "title": "Vêtements Homme · Loom",
-      "url": "https://www.loom.fr/fr-fr/collections/vestiaire-homme",
-      "snippet": "Vêtements homme de qualité, fabriqués au Portugal et en France."
+      "title": "Log in to Loom | Loom",
+      "url": "https://www.loom.com/login",
+      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …Read more"
     },
     {
       "title": "Moins mais mieux · Loom",
@@ -68,9 +63,14 @@
       "snippet": "Venir en boutique Faire un retour Entretenir ses vêtements Travailler chez Loom Contact & FAQ"
     },
     {
-      "title": "Loom, Inc. - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Loom,_Inc.",
-      "snippet": "Loom, Inc. is a technology company that provides video communication software for work. Its technology includes screen and …"
+      "title": "Vêtements Homme · Loom",
+      "url": "https://www.loom.fr/fr-fr/collections/vestiaire-homme",
+      "snippet": "Vêtements homme de qualité, fabriqués au Portugal et en France."
+    },
+    {
+      "title": "Loom - Aide & Contact",
+      "url": "https://aide.loom.fr/",
+      "snippet": "À votre écoute, coûte que coûte. Une question ? Il y a 99% de chances (environ) pour que vous trouviez une réponse ci-dessous. …Read more"
     }
   ]
 }

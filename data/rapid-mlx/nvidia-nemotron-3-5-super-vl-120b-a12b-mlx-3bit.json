@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Rapid Tools",
-      "url": "https://www.rapid.com/fr-fr/",
-      "snippet": "Rapid Tools are specialists in fastening tools for professional and do-it-yourself applications, when building, renovating or decorating."
-    },
-    {
-      "title": "RAPID (Régime d’APpui à l’Innovation Duale) - Ministère des Armées",
-      "url": "https://www.defense.gouv.fr/aid/deposez-votre-projet/rapid-regime-dappui-linnovation-duale",
-      "snippet": "Mis en œuvre par l’Agence de l’innovation de défense (AID), RAPID est un dispositif de subvention de projets d’innovation duale …"
-    },
-    {
-      "title": "Rapid. Simply works. | Rapid Technic AG",
-      "url": "https://rapid.ch/fr",
-      "snippet": "Rapid propose une technologie fiable. Qu'il s'agisse de fauchage, de récolte fourragère, de broyage, de travail du sol, de service …"
-    },
-    {
-      "title": "Rapid Technic AG",
-      "url": "https://rapid.ch/fr/shop/katalog~c57",
-      "snippet": "La bonne solution pour chaque domaine d'application. Rapid KIPOS"
-    },
-    {
-      "title": "Rapid R53, Agrafeuse",
-      "url": "https://www.rapid.com/fr-fr/products/rapid-tools/agrafage/rapid-r53--agrafeuse/",
-      "snippet": "Agrafeuse manuelle légère et ergonomique pour le bricolage et les travaux domestiques qui exige performance et polyvalence. La …"
-    }
-  ]
+  "sources": []
 }

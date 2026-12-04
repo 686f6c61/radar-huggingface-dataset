@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "chigerno/loupe-base",
+  "slug": "chigerno-loupe-base",
+  "author": "chigerno",
+  "url": "https://huggingface.co/chigerno/loupe-base",
+  "created_at": "2026-12-03T00:30:47.000Z",
+  "updated_at": "2026-12-03T21:49:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "en",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1510073344,
+  "parameters_human": "1.51B",
+  "storage_bytes": 3020182248,
+  "storage_human": "3.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

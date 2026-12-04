@@ -2,101 +2,103 @@
 
 ## Resumen
 
-DeepSeek-V4-Flash-0731-DGX-Spark-GGUF es una cuantizacion GGUF del modelo base deepseek-ai/DeepSeek-V4-Flash-0731 (licencia MIT), publicada por el usuario zephel01. Se trata de una version mixta de tipos de cuantizacion (IQ2_XS, IQ3_XXS, IQ2_S y MXFP4) que promedia 2,64 bits por peso, equivalente aproximado a un IQ2_M, y que conserva los 256 expertos del modelo original sin poda. El objetivo es hacer viable un modelo MoE de 284.334 millones de parametros totales en un unico NVIDIA DGX Spark con 128 GB de memoria unificada, dejando margen para contexto.
+DeepSeek-V4-Flash-0731 es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por DeepSeek, publicado bajo licencia MIT y con un total de 284.334.567.511 parámetros. Esta ficha describe la cuantización GGUF publicada por el usuario zephel01 bajo el identificador `zephel01/DeepSeek-V4-Flash-0731-DGX-Spark-GGUF`, pensada específicamente para ejecutar el modelo completo en un único NVIDIA DGX Spark (arquitectura GB10, 128 GB de memoria unificada).
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) orientado a generacion de texto conversacional, con capacidades declaradas en ingles y japones. Esta ficha describe la cuantizacion L97 (96,8 GB, 3 fragmentos), pensada para ejecutarse con el motor Abyss del mismo autor, que incluye soporte de decodificacion especulativa mediante el drafter DSpark. La publicacion esta marcada como BETA y el autor indica explicitamente que aun no se ha ejecutado en un DGX Spark real en el momento de redactar la model card.
+La cuantización emplea una mezcla de tipos (L97) con un promedio de 2,64 bits por peso y conserva la totalidad de los 256 expertos, sin poda. El archivo final ocupa 96,8 GB repartido en tres shards, lo que permite mantener el modelo entero en memoria unificada y dejar espacio para contexto (hasta 65.536 tokens según la configuración de ejemplo). Es una publicación en estado BETA que, según el autor, aún no se ha ejecutado en un DGX Spark real.
 
-La relevancia actual radica en que permite desplegar un modelo de casi 285.000 millones de parametros en hardware de escritorio de gama alta con memoria unificada, algo que con pesos en bf16 o FP8 resultaria inviable. El autor reporta una divergencia KL de 0,150 frente a la referencia UD-Q8_K_XL, mejor que la alternativa de unsloth del mismo tamano (0,186), lo que sugiere una perdida de calidad contenida para el nivel de compresion aplicado.
+El interés de esta ficha radica en que demuestra la viabilidad de servir un modelo MoE de casi 284.000 millones de parámetros en hardware de escritorio de gama alta con memoria unificada, manteniendo todos los expertos y una calidad cercana al original (KL de 0,150 frente a 0,186 de la referencia de igual tamaño de unsloth). Incluye además soporte para decodificación especulativa mediante un drafter DSpark y compatibilidad con llama.cpp (arquitectura `deepseek4`).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), 256 expertos conservados sin poda |
-| Parametros totales | 284.334.567.511 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 65.536 tokens (configuracion de ejemplo con `--max-context 65536`); maximo del modelo base no disponible |
-| Tipos de cuantizacion | Mixta: IQ2_XS 41%, IQ3_XXS 39%, IQ2_S 18%, MXFP4 2% (por bytes); 2,64 bits por peso de media |
-| Idiomas soportados | Ingles (en), japones (ja) |
+| Arquitectura | Mixture of Experts (MoE); arquitectura llama.cpp `deepseek4` |
+| Parámetros totales | 284.334.567.511 |
+| Parámetros activos | no disponible |
+| Longitud de contexto | hasta 65.536 tokens en la configuración de ejemplo del autor |
+| Tipos de cuantización | Mezcla L97: IQ2_XS 41%, IQ3_XXS 39%, IQ2_S 18%, MXFP4 2% (por bytes); 2,64 bits por peso de media, aproximadamente equivalente a IQ2_M |
+| Idiomas soportados | inglés (en), japonés (ja) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (3 fragmentos, 96,8 GB; SHA256SUMS incluido) |
+| Formato de pesos | GGUF (3 shards, 96,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura de mezcla de expertos (MoE) de 284.334 millones de parametros totales. La cuantizacion conserva la totalidad de los 256 expertos en todas las capas, sin poda, y aplica una mezcla de tipos de cuantizacion por bytes: IQ2_XS (41%), IQ3_XXS (39%), IQ2_S (18%) y MXFP4 (2%). El resultado son 2,64 bits por peso de media, cercano a un IQ2_M nominal, distribuido en 3 fragmentos de 96,8 GB en total. El autor indica que los tipos se asignaron mediante imatrix y la etiqueta `ldlq` del repositorio.
+El modelo base es un transformer de tipo Mixture of Experts con 284.334.567.511 parámetros totales y 256 expertos por capa, según la información de la model card. La cuantización conserva todos los expertos sin poda, lo que la distingue de otras cuantizaciones que eliminan expertos para reducir tamaño. Los detalles sobre el número de tokens de entrenamiento, la composición del dataset y las fases de RLHF o DPO del modelo original no están disponibles en la información proporcionada.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF, DPO u otras tecnicas de alineacion; estos datos corresponden a la model card del modelo base, no incluida en la informacion proporcionada. La innovacion tecnica destacable de esta publicacion es el empaquetado (`iq_pack.py --compat-bf16`) que genera un formato compatible con el motor Abyss y permite cargar el modelo completo en memoria unificada, ademas del soporte de decodificacion especulativa mediante el drafter DSpark (archivo Q2K-Q8-MarkovQ8 de 6,5 GB), que el autor recomienda activar en DGX Spark porque el coste de memoria es asumible cuando todo el modelo cabe en RAM unificada.
+La innovación técnica de esta publicación reside en el proceso de cuantización y en el motor de inferencia Abyss, que permite generar un "pack" compatible con BF16 mediante la herramienta `iq_pack.py`. El autor reporta compatibilidad con llama.cpp (upstream `ac8e1694d` del 29 de octubre de 2026), verificado en una RTX 5090 con respuestas correctas en inglés y japonés. Adicionalmente, se documenta el uso de un drafter DSpark (decodificación especulativa) de 6,5 GB que, en un DGX Spark, no supone coste adicional de memoria porque todo el modelo cabe en memoria unificada.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y japones.
-- Razonamiento y respuesta a instrucciones en formato chat (pipeline `text-generation`, tag `conversational`).
-- Soporte declarado de endpoints compatibles (`endpoints_compatible`).
-- Capacidades multilingues limitadas a ingles y japones segun los metadatos del repositorio.
-- No se documentan en la informacion disponible capacidades de vision, audio, tool calling, function calling ni modo de razonamiento explicito (thinking mode).
+- Generación de texto conversacional en inglés y japonés.
+- Razonamiento de múltiples pasos y respuesta a preguntas.
+- Generación de código (se incluye una secuencia de código en la evaluación KL).
+- Capacidades multilingües limitadas a inglés y japonés según los tags del modelo.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Soporte de decodificación especulativa mediante el drafter DSpark en el motor Abyss.
+- Ejecución en memoria unificada de un único dispositivo GB10 sin lectura desde SSD.
+- No se documentan capacidades de visión, audio ni tool calling en la información disponible.
 
 ## Casos de uso
 
-- Asistencia conversacional en japones e ingles: el modelo puede mantener dialogos multi-turno con contexto de hasta 65.536 tokens, adecuado para sesiones largas de soporte o consultoria. El autor recomienda incluir la instruccion "日本語で答えてください。" en el system prompt para evitar respuestas en chino, lo que reduce los cambios de idioma de 16/48 a 1/48 en sus pruebas.
-- Despliegue local en un unico DGX Spark: al caber integramente en los 128 GB de memoria unificada, no requiere lectura desde SSD durante la inferencia, lo que permite servir un modelo de 284.000 millones de parametros en un equipo de sobremesa.
-- Procesamiento de documentos largos en ingles o japones: con 65.536 tokens de contexto se pueden resumir o extraer informacion de contratos, manuales tecnicos o informes extensos sin trocear en exceso.
-- Laboratorio de evaluacion de cuantizaciones: util para investigadores que quieran medir la degradacion de un MoE de gran tamano a 2,64 bits por peso frente a la referencia UD-Q8_K_XL, usando la metrica KL reportada (0,150 frente a 0,186).
-- Generacion de texto asistida por decodificacion especulativa: con el drafter DSpark de 6,5 GB se puede acelerar la generacion en Spark, un escenario apropiado para prototipos de agentes conversacionales de baja latencia.
-- Entornos con requisitos de licencia permisiva: la licencia MIT del modelo base y de la cuantizacion permite uso comercial sin restricciones de atribucion mas alla de las habituales, adecuado para productos derivados.
-- Pruebas de robustez multilingue: permite estudiar el sesgo de cambio de idioma (japones a chino) del modelo base y validar mitigaciones por system prompt.
+- Inferencia local de un MoE de gran tamaño en un DGX Spark: el modelo completo cabe en los 128 GB de memoria unificada, de modo que se evita la lectura desde SSD y se puede mantener una sesión conversacional con hasta 65.536 tokens de contexto.
+- Asistencia conversacional en japonés e inglés: con el system prompt "日本語で答えてください。" se reduce drásticamente la tasa de respuestas en chino (de 16/48 a 1/48 según las mediciones del autor), lo que lo hace adecuado para atención al usuario en entornos bilingües.
+- Generación de código en flujos de desarrollo: la evaluación KL incluye una secuencia de código y el modelo se ejecuta en llama.cpp, por lo que puede integrarse en pipelines locales de revisión o generación de código sin depender de la nube.
+- Experimentación e investigación en cuantización: el repositorio sirve como referencia para estudiar el impacto de mezclas de tipos IQ2/IQ3 sobre la calidad (KL 0,150 frente a 0,186 de la referencia), útil para investigadores que evalúan técnicas de compresión.
+- Despliegue en estaciones de trabajo con 32 GB de GPU y 96 GB de RAM: el mismo archivo L97 está disponible en el repositorio `DeepSeek-V4-Flash-0731-IQ2_M-32G96G-GGUF`, lo que permite servir el modelo en hardware más modesto con idéntica calidad.
+- Evaluación de decodificación especulativa: el uso del drafter DSpark en un Spark permite medir el impacto de la decodificación especulativa cuando toda la memoria es unificada, un escenario relevante para optimizar latencia en producción.
+- Pruebas de robustez lingüística: el comportamiento documentado de responder en chino a preguntas en japonés (presente también en los pesos originales) lo convierte en un caso de estudio para evaluar la fidelidad idiomática en modelos multilingües.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos cuantitativos publicados en la informacion disponible son metricas de divergencia KL frente a la referencia UD-Q8_K_XL (expertos MXFP4 originales), medidas con 12 secuencias de 1.024 tokens (8 en ingles, 1 de codigo, 3 en japones) en el motor Abyss:
+Los únicos datos publicados son métricas de divergencia KL frente a la cuantización UD-Q8_K_XL de unsloth (expertos MXFP4 originales), medidas con 12 secuencias de 1.024 tokens (8 en inglés, 1 de código, 3 en japonés) en el motor Abyss:
 
-| Metrica | L97 (este repo) | unsloth UD-Q2_K_XL (referencia) |
-|---|---:|---:|
-| Tamano de descarga | 96,8 GB | 96,8 GB |
-| Expertos conservados | todos (sin poda) | todos |
+| Métrica | L97 (este repo) | unsloth UD-Q2_K_XL (referencia) |
+|---|---|---|
+| Tamaño de descarga | 96,8 GB | 96,8 GB |
+| Expertos | todos (sin poda) | todos |
 | KL (12 secuencias) | 0,150 | 0,186 |
-| KL, japones (3 secuencias) | 0,145 | 0,219 |
-| Mismo token top-1 | 84,1% | 81,5% |
+| KL en japonés (3 secuencias) | 0,145 | 0,219 |
+| Mismo token superior | 84,1% | 81,5% |
 
-Ademas, el autor reporta que la comprobacion `--check` de Abyss en una RTX 5090 supera 10 de 11 pruebas (el fallo: una explicacion en japones respondida en chino). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Además, la comprobación `--check` de Abyss en una RTX 5090 reporta 10 de 11 pruebas superadas (el fallo corresponde a una explicación en japonés respondida en chino). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 96,8 GB de pesos; en DGX Spark (128 GB de memoria unificada) cabe el modelo completo con margen para contexto. El autor no especifica el consumo exacto por token de contexto.
-- GPU recomendada: NVIDIA DGX Spark (GB10, 128 GB de memoria unificada), con CUDA 12.9 o superior y arquitectura sm_121 (aarch64).
-- Cabe en GPU de consumo: no en tarjetas con VRAM discreta convencional; el autor ofrece variantes para PC con 16 GB de GPU + 64 GB de RAM (IQ1_S, 61,7 GB), 32 GB de GPU + 64 GB de RAM (IQ2_XXS, 72,0 GB) y 32 GB de GPU + 96 GB de RAM (IQ2_M, 96,8 GB).
-- Opciones de despliegue: motor Abyss (recomendado por el autor, con soporte de DSpark); llama.cpp no verificado con este archivo segun la model card.
-- Latencia y throughput: no disponibles; el autor indica que la ficha se actualizara con cifras reales de Spark tras una ejecucion.
+- VRAM estimada: 96,8 GB de pesos; en un DGX Spark (128 GB de memoria unificada) el modelo completo reside en memoria y deja espacio para contexto.
+- GPU recomendadas: NVIDIA DGX Spark (GB10, 128 GB de memoria unificada) es el objetivo principal; también se ha verificado en una RTX 5090 con llama.cpp.
+- Cabe en GPU de consumo: sí, en configuraciones con suficiente memoria; para 32 GB de GPU más 96 GB de RAM existe el repositorio `DeepSeek-V4-Flash-0731-IQ2_M-32G96G-GGUF` con los mismos archivos.
+- Opciones de despliegue: motor Abyss (backend CUDA, `strata`) con pack generado por `iq_pack.py`; llama.cpp con arquitectura `deepseek4` (upstream `ac8e1694d`); decodificación especulativa con el drafter DSpark (`bleysg/DeepSeek-V4-Flash-DSpark-drafter-GGUF`).
+- Latencia y throughput: no disponibles; el autor indica que la publicación es BETA y que aún no se ha ejecutado en un DGX Spark real, por lo que no hay cifras de rendimiento en ese hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
-|---|---|---:|---|---|---|
-| DeepSeek-V4-Flash-0731 L97 (este repo) | 284,3 B | 65.536 (config. de ejemplo) | MIT | GGUF mixto 2,64 bpw | KL 0,150; todos los expertos |
-| unsloth UD-Q2_K_XL (referencia) | 284,3 B (mismo base) | no disponible | MIT (heredada del base) | GGUF | KL 0,186; mismo tamano 96,8 GB |
-| DeepSeek-V4-Flash-0731 IQ2_M-32G96G (zephel01) | 284,3 B (mismo base) | no disponible | MIT | GGUF | Mismos archivos que L97, orientado a PC con 32 GB GPU + 96 GB RAM |
-| DeepSeek-V4-Flash-0731 IQ1_S-16G64G (zephel01) | 284,3 B (mismo base) | no disponible | MIT | GGUF | 61,7 GB, la variante mas pequena |
+| Modelo | Parámetros | Contexto | Calidad (KL) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DeepSeek-V4-Flash-0731 L97 (este repo) | 284,3 B (MoE, todos los expertos) | hasta 65.536 tokens (config. de ejemplo) | 0,150 (12 seqs); 0,145 (japonés) | MIT | GGUF, 96,8 GB, 3 shards |
+| unsloth UD-Q2_K_XL (referencia) | 284,3 B (MoE, todos los expertos) | no disponible | 0,186 (12 seqs); 0,219 (japonés) | MIT (modelo base) | GGUF, 96,8 GB |
+| DeepSeek-V4-Flash-0731 IQ2_M-32G96G (mismo autor) | 284,3 B (MoE) | no disponible | misma que L97 (mismos archivos) | MIT | GGUF, 96,8 GB |
 
-No se dispone de datos de benchmarks estandar para comparar con modelos de otras familias; la comparacion se limita a variantes de cuantizacion del mismo modelo base.
+No se dispone de datos de benchmarks estándar para comparar con otras familias de modelos de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado BETA: el autor indica que el modelo aun no se ha ejecutado en un DGX Spark real; las cifras de rendimiento en ese hardware estan pendientes.
-- Cambio de idioma no deseado: el modelo base a veces responde en chino a preguntas en japones (14/48 en la referencia original sin system prompt). Con el system prompt "日本語で答えてください。" baja a 1/48, pero no desaparece; un perfil de idioma solo (STRATA_LANG=ja-en) no es suficiente y provoca respuestas en chino con kanji japones (12/48).
-- Perdida de calidad por cuantizacion: 2,64 bits por peso implica una divergencia KL de 0,150 frente a la referencia de 8 bits; aceptable para uso conversacional, pero no recomendable para tareas que exijan maxima fidelidad.
-- Idiomas limitados a ingles y japones segun los metadatos; no se documenta soporte de castellano.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplicable el riesgo habitual de los modelos generativos.
-- Sesgos: no documentados en la informacion proporcionada.
-- Compatibilidad: llama.cpp no verificado con este archivo; el flujo recomendado depende del motor Abyss y del script `iq_pack.py`, lo que anade pasos de preparacion.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base deepseek-ai/DeepSeek-V4-Flash-0731 por si impusiera terminos adicionales no reflejados en esta ficha.
+- Estado BETA: el autor indica explícitamente que el archivo no se ha ejecutado todavía en un DGX Spark real; las cifras de rendimiento en ese hardware están pendientes.
+- Riesgo de cambio de idioma: el modelo responde ocasionalmente en chino a preguntas en japonés (16 de 48 respuestas sin system prompt; 1 de 48 con el system prompt "日本語で答えてください。"). Este comportamiento también aparece en los pesos originales.
+- El perfil de idioma por sí solo (por ejemplo, `STRATA_LANG=ja-en`) no es suficiente: el modelo escribe chino con kanji japoneses en 12 de 48 casos.
+- Cuantización agresiva de 2,64 bits por peso: aunque conserva todos los expertos, la mezcla IQ2/IQ3 introduce divergencia respecto al original (KL 0,150), lo que puede afectar a tareas sensibles a la precisión.
+- Idiomas soportados limitados a inglés y japonés según los tags; no se documenta soporte para castellano ni otros idiomas.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas de factualidad en la información disponible.
+- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base y de los componentes del ecosistema (motor Abyss, drafter DSpark) por separado.
+- La comprobación `--check` en RTX 5090 falla 1 de 11 pruebas (explicación en japonés respondida en chino), lo que debe tenerse en cuenta en producción multilingüe.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/zephel01/DeepSeek-V4-Flash-0731-DGX-Spark-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731
+- Mismo archivo para PC con 32 GB de GPU y 96 GB de RAM: https://huggingface.co/zephel01/DeepSeek-V4-Flash-0731-IQ2_M-32G96G-GGUF
+- Versión para 16 GB de GPU y 64 GB de RAM: https://huggingface.co/zephel01/DeepSeek-V4-Flash-0731-IQ1_S-16G64G-GGUF
+- Versión para 32 GB de GPU y 64 GB de RAM: https://huggingface.co/zephel01/DeepSeek-V4-Flash-0731-IQ2_XXS-32G64G-GGUF
 - Motor Abyss: https://github.com/zephel01/Abyss
-- Documentacion de Abyss para DGX Spark: https://github.com/zephel01/Abyss/blob/main/docs/DGX-SPARK.md
-- Variante para PC con 32 GB GPU + 96 GB RAM (mismos archivos): https://huggingface.co/zephel01/DeepSeek-V4-Flash-0731-IQ2_M-32G96G-GGUF
-- Variante para PC con 16 GB GPU + 64 GB RAM: https://huggingface.co/zephel01/DeepSeek-V4-Flash-0731-IQ1_S-16G64G-GGUF
-- Variante para PC con 32 GB GPU + 64 GB RAM: https://huggingface.co/zephel01/DeepSeek-V4-Flash-0731-IQ2_XXS-32G64G-GGUF
+- Documentación de Abyss para DGX Spark: https://github.com/zephel01/Abyss/blob/main/docs/DGX-SPARK.md
+- Formulario para reportar resultados de benchmarks: https://github.com/zephel01/Abyss/issues/new?template=bench.md&title=Bench:+DeepSeek-V4-Flash-0731+DGX-Spark+L97+on+GB10
 - Drafter DSpark: https://huggingface.co/bleysg/DeepSeek-V4-Flash-DSpark-drafter-GGUF
-- Formulario para reportar resultados de benchmark: https://github.com/zephel01/Abyss/issues/new?template=bench.md&title=Bench:+DeepSeek-V4-Flash-0731+DGX-Spark+L97+on+GB10

@@ -2,83 +2,95 @@
 
 ## Resumen
 
-IberianLLM-ASSET-GRPO-GGUF es la version cuantizada en formato GGUF del modelo IberianLLM-ASSET-GRPO, publicado por el usuario mradermacher como "static quants" del repositorio original de arnauad. Se trata de una conversion de pesos a GGUF pensada para inferencia local con llama.cpp y herramientas compatibles, no de un modelo entrenado desde cero por el publicador del GGUF. El modelo base cuenta con 7.768.117.248 parametros segun los datos de safetensors, lo que lo situa en la categoria de modelos de aproximadamente 7-8 mil millones de parametros.
+IberianLLM-ASSET-GRPO-GGUF es la versión cuantizada en formato GGUF del modelo arnauad/IberianLLM-ASSET-GRPO, un modelo de lenguaje especializado en simplificación de texto (text-simplification) desarrollado por arnauad y publicado bajo licencia Apache 2.0. Las cuantizaciones han sido generadas por mradermacher, un conocido creador de versiones GGUF de modelos open source, lo que facilita su despliegue en entornos con recursos limitados mediante llama.cpp y herramientas compatibles.
 
-El nombre del modelo sugiere un ajuste mediante GRPO (Group Relative Policy Optimization) sobre una base orientada al ambito iberico (IberianLLM), aunque la informacion disponible no detalla la composicion del dataset ni el proceso de entrenamiento. El repositorio GGUF incluye multiples niveles de cuantizacion (desde Q2_K hasta F16, pasando por Q4_K_M, Q5_K_M, Q6_K, Q8_0 e IQ4_XS), lo que permite desplegar el modelo en hardware muy diverso, desde GPUs de consumo hasta servidores.
+El modelo cuenta con aproximadamente 7.768 millones de parámetros totales y está construido sobre una arquitectura transformer. Ha sido afinado mediante GRPO (Group Relative Policy Optimization), una técnica de aprendizaje por refuerzo implementada a través de la librería TRL, utilizando el dataset facebook/asset como base para la tarea de simplificación de texto. Esta combinación de ajuste fino con RL sobre un corpus específico de simplificación lo hace especialmente adecuado para tareas de reescritura y adaptación de textos complejos a registros más accesibles.
 
-La relevancia de esta ficha es practica: permite a desarrolladores e investigadores evaluar rapidamente si este GGUF encaja en su infraestructura, que niveles de cuantizacion estan disponibles y que limitaciones documentales existen (licencia, idiomas y benchmarks no declarados en la informacion proporcionada).
+La relevancia de esta ficha radica en que ofrece una vía práctica para desplegar un modelo especializado en simplificación de texto en infraestructura local, con múltiples opciones de cuantización que van desde 3,4 GB (Q2_K) hasta 15,6 GB (f16), permitiendo su ejecución tanto en GPUs de consumo como en servidores. El repo acumula 751 descargas, lo que indica un interés moderado pero constante en la comunidad.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de ~7,77 mil millones de parametros; arquitectura no declarada en la informacion) |
-| Parametros totales | 7.768.117.248 |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer (no se especifica variante concreta) |
+| Parámetros totales | 7.768.117.248 (aproximadamente 7,77B) |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (repo de 55,1 GB); el modelo base se distribuye en safetensors |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | inglés (según la model card; el nombre "Iberian" sugiere posible orientación ibérica, pero no se confirma) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no especifica la arquitectura interna del modelo base (transformer denso, MoE, hibrido u otra). Por el numero de parametros (7.768.117.248) y el tamano del repositorio, encaja en la familia de modelos densos de ~7-8B, pero esto es una inferencia por tamano, no un dato confirmado. El sufijo GRPO del nombre indica que el modelo base fue ajustado con Group Relative Policy Optimization, una variante de optimizacion por preferencias que suele emplearse para mejorar el razonamiento y el alineamiento conversacional; sin embargo, no se detallan los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si hubo etapas adicionales de SFT o RLHF.
+El modelo se basa en una arquitectura transformer de aproximadamente 7,77 mil millones de parámetros. El entrenamiento combina un ajuste fino supervisado con GRPO (Group Relative Policy Optimization), una variante de optimización por refuerzo que, a diferencia de PPO, elimina la necesidad de un modelo de valor separado y utiliza recompensas relativas dentro de grupos de respuestas generadas. Esta técnica, implementada mediante la librería TRL, se aplicó sobre el dataset facebook/asset, un corpus de referencia para simplificación de texto en inglés que contiene pares de oraciones complejas y sus versiones simplificadas.
 
-La aportacion concreta de este repositorio es la cuantizacion estatica a GGUF realizada por mradermacher (quantize_version 2, output_tensor_quantised 1, convert_type hf). Se ofrecen 12 variantes de cuantizacion, lo que cubre desde despliegues con memoria muy limitada (Q2_K) hasta precision casi completa (F16). No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El proceso de cuantización realizado por mradermacher ha generado cuantizaciones estáticas (no ponderadas ni con imatrix) en el momento de la publicación, según se indica en la model card. No se dispone de información detallada sobre el número total de tokens de entrenamiento, la composición exacta del dataset más allá de facebook/asset, ni sobre si se aplicaron etapas adicionales de RLHF o DPO más allá del GRPO mencionado.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" del repositorio indica uso previsto para dialogos multi-turno.
-- Razonamiento y ajuste por preferencias: el sufijo GRPO sugiere entrenamiento orientado a mejorar la calidad de las respuestas, aunque no se detallan capacidades especificas verificadas.
-- Inferencia local: al estar en formato GGUF, es compatible con llama.cpp y ecosistemas derivados.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" indica que puede servirse a traves de infraestructura de endpoints compatible.
-- Capacidades de codigo, matematicas, vision, tool calling, agentes o modo thinking: no disponibles en la informacion proporcionada.
-- Capacidades multilingues: no disponibles; el nombre sugiere orientacion iberica, pero no se confirma el conjunto de idiomas.
+- Simplificación de texto: capacidad principal del modelo, orientada a reescribir textos complejos en versiones más accesibles y legibles.
+- Generación de texto conversacional: el tag "conversational" indica soporte para interacción en formato de diálogo.
+- Ajuste por refuerzo: el entrenamiento con GRPO sugiere optimización para métricas de calidad en la tarea de simplificación.
+- Soporte multilingüe: la model card declara únicamente inglés; no se confirman capacidades en castellano ni en otras lenguas ibéricas a pesar del nombre del modelo.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: con cuantizaciones Q4_K_M o Q5_K_M, el modelo puede ejecutarse en GPUs de consumo para prototipado de asistentes conversacionales sin depender de la nube.
-- Experimentacion con ajuste GRPO: investigadores interesados en comparar el comportamiento de un modelo ajustado con GRPO frente a su base pueden usar estas cuantizaciones para evaluaciones rapidas en local.
-- Servicio de chat en infraestructura propia: el tag "endpoints_compatible" permite integrarlo en un endpoint compatible con OpenAI para aplicaciones de chat internas.
-- Evaluacion de calidad por cuantizacion: al ofrecer 12 variantes, permite medir la degradacion de calidad entre Q2_K, Q4_K_M y Q8_0 en tareas concretas antes de fijar una version en produccion.
-- Procesamiento de texto en castellano o lenguas ibericas (si se confirma el soporte): potencial uso en tareas de redaccion asistida o resumen, sujeto a validacion previa por la falta de datos de idiomas.
-- Investigacion sobre modelos de ~7-8B: sirve como punto de comparacion en estudios de eficiencia entre formatos safetensors y GGUF cuantizado.
+- Simplificación de documentación técnica: el modelo puede reescribir manuales y guías técnicas complejas en versiones más accesibles para usuarios no expertos, aprovechando su entrenamiento específico sobre el corpus ASSET para mantener la fidelidad semántica mientras reduce la complejidad léxica y sintáctica.
+- Adaptación de textos legales o administrativos: útil para transformar comunicaciones jurídicas o burocráticas en lenguaje claro, un caso de uso directamente alineado con la tarea de simplificación para la que fue entrenado.
+- Accesibilidad cognitiva: generación de versiones simplificadas de contenidos web o educativos para personas con dificultades de lectura, empleando las cuantizaciones Q4_K_M o Q5_K_M que ofrecen un buen equilibrio calidad/tamaño.
+- Preprocesado en pipelines de NLP: integración como paso de simplificación previo a tareas de resumen, traducción o análisis de sentimiento, donde textos más simples mejoran el rendimiento de modelos downstream.
+- Generación de material educativo: creación de versiones adaptadas de textos académicos para distintos niveles educativos, desplegando el modelo en local con llama.cpp o Ollama.
+- Prototipado rápido en investigación: evaluación de técnicas de simplificación con GRPO en entornos con recursos limitados, usando las cuantizaciones Q2_K o Q3_K_S para experimentación rápida en GPUs de consumo.
+- Despliegue en edge computing: las cuantizaciones de menor tamaño (3,4-4,8 GB) permiten ejecutar el modelo en dispositivos con VRAM limitada, como portátiles con GPU de 8 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (7,77B parametros, aproximada): Q2_K ~3 GB; Q3_K_M ~3,5-4 GB; Q4_K_M ~4,5-5 GB; Q5_K_M ~5,5 GB; Q6_K ~6,5 GB; Q8_0 ~8,5 GB; F16 ~15,5 GB. Estas cifras son estimaciones por tamano de pesos y no incluyen el overhead de contexto KV cache.
-- GPU recomendadas: RTX 3060 12 GB o RTX 4060 Ti 16 GB para cuantizaciones Q4-Q8; RTX 4090 24 GB para Q8_0 o F16 con contexto amplio; A100/H100 para despliegues concurrentes o F16 con lotes grandes.
-- Cabe en GPU de consumo: si, en la mayoria de cuantizaciones Q2-Q6 con GPUs de 6-12 GB; Q8_0 y F16 requieren 12-24 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que habria que usar el modelo base en safetensors para esos motores.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (según cuantización):
+  - Q2_K: ~3,4 GB de pesos, ~4-5 GB de VRAM efectiva con overhead.
+  - Q3_K_S / Q3_K_M / Q3_K_L: ~3,9-4,4 GB de pesos, ~5-6 GB de VRAM.
+  - IQ4_XS / Q4_K_S / Q4_K_M: ~4,6-5,0 GB de pesos, ~6-7 GB de VRAM.
+  - Q5_K_S / Q5_K_M: ~5,6-5,7 GB de pesos, ~7-8 GB de VRAM.
+  - Q6_K: ~6,5 GB de pesos, ~8-9 GB de VRAM.
+  - Q8_0: ~8,4 GB de pesos, ~10-11 GB de VRAM.
+  - f16: ~15,6 GB de pesos, ~17-18 GB de VRAM.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090 para cuantizaciones Q4-Q8; A100 o H100 para f16 y despliegues de alta concurrencia.
+- Cabe en GPU de consumo: sí, desde una RTX 3060 12 GB (Q6_K o Q8_0) hasta una RTX 4060 de 8 GB (Q4_K_M con contexto moderado). Las cuantizaciones Q2_K y Q3_K_S caben en GPUs de 6 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF (koboldcpp, entre otros). El tag "endpoints_compatible" sugiere compatibilidad con endpoints tipo API.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Formato |
 |---|---|---|---|---|---|
-| IberianLLM-ASSET-GRPO-GGUF | 7,77B | no disponible | no disponible | GGUF | 12 cuantizaciones estaticas |
-| Modelo base IberianLLM-ASSET-GRPO | 7,77B | no disponible | no disponible | safetensors | Fuente del GGUF |
-| Alternativas de ~7-8B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion para comparar rendimiento |
+| IberianLLM-ASSET-GRPO-GGUF | ~7,77B | no disponible | Simplificación de texto | Apache 2.0 | GGUF |
+| Modelos de simplificación basados en ASSET (p. ej., fine-tunes de T5/BART) | Variable (220M-3B típicamente) | Variable | Simplificación de texto | Variable | safetensors |
+| Modelos generalistas de 7-8B cuantizados (p. ej., Llama 3.1 8B, Mistral 7B) | 7-8B | 8K-128K | Generación general | Variable | GGUF |
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con modelos alternativos.
+No se dispone de datos de rendimiento comparativo para establecer una comparación cuantitativa con alternativas. La comparativa se limita a aspectos estructurales y de licencia.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar si el uso comercial esta permitido; es imprescindible verificar la licencia del modelo base (arnauad/IberianLLM-ASSET-GRPO) antes de cualquier despliegue en produccion.
-- Idiomas no declarados: aunque el nombre sugiere orientacion iberica, no hay confirmacion oficial del conjunto de idiomas soportados.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad, lo que impide garantizar su rendimiento frente a alternativas.
-- Riesgo de alucinacion: inherente a los modelos generativos de ~7-8B; sin datos de evaluacion no puede acotarse su magnitud.
-- Degradacion por cuantizacion: las variantes Q2_K y Q3_K pueden perder calidad notablemente frente a Q5_K_M o superiores; conviene validar la cuantizacion elegida en la tarea concreta.
-- Sesgos: no documentados en la informacion disponible.
-- Repositorio sin descargas ni likes en el momento de la consulta: senal de escasa validacion comunitaria; conviene tratar el modelo con cautela.
-- Fecha de creacion futura en los metadatos (2026-11-28): inconsistencia que sugiere que los datos del repositorio deben verificarse directamente en Hugging Face.
+- Sesgos conocidos: no se documentan en la información disponible; al entrenarse sobre facebook/asset (corpus en inglés), puede heredar sesgos del corpus original.
+- Riesgo de alucinación: como todo modelo generativo, puede introducir contenido no presente en el texto original durante la simplificación, alterando el significado.
+- Limitaciones de contexto o idioma: la model card declara únicamente inglés; no se confirma soporte de castellano ni de otras lenguas ibéricas a pesar del nombre "IberianLLM". La longitud de contexto no está documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no obstante, conviene verificar la licencia del modelo base original (arnauad/IberianLLM-ASSET-GRPO) por si impone condiciones adicionales.
+- Caveats para producción: las cuantizaciones son estáticas (sin imatrix), lo que puede degradar la calidad en comparación con cuantizaciones ponderadas; las cuantizaciones Q2_K y Q3_K_M están marcadas como de menor calidad. No se han publicado evaluaciones formales de calidad de las cuantizaciones.
+- El modelo está especializado en simplificación de texto; su uso como modelo generalista puede dar resultados inferiores a modelos de propósito general del mismo tamaño.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/IberianLLM-ASSET-GRPO-GGUF
+- Modelo cuantizado en Hugging Face: https://huggingface.co/mradermacher/IberianLLM-ASSET-GRPO-GGUF
 - Modelo base: https://huggingface.co/arnauad/IberianLLM-ASSET-GRPO
+- Página de descargas del cuantizador: https://hf.tst.eu/model#IberianLLM-ASSET-GRPO-GGUF
+- Dataset facebook/asset: https://huggingface.co/datasets/facebook/asset
+- Página de solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

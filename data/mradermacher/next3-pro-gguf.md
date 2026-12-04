@@ -2,98 +2,92 @@
 
 ## Resumen
 
-next3-pro es un modelo de lenguaje multimodal (vision-language) desarrollado originalmente por el usuario thelamapi y distribuido en formato GGUF por mradermacher. Se trata de un modelo instruction-tuned orientado a tareas de razonamiento, generacion de codigo y uso de herramientas, con soporte declarado para contexto largo. El repositorio que nos ocupa es una coleccion de cuantizaciones estaticas del modelo base thelamapi/next3-pro, no el modelo original.
+next3-pro es un modelo de lenguaje multimodal (vision-language) desarrollado por el equipo lamapi y distribuido originalmente bajo el identificador `thelamapi/next3-pro`. Esta ficha documenta la versión cuantizada en formato GGUF publicada por mradermacher, un conocido generador de cuantizaciones de la comunidad, que facilita la ejecución del modelo en hardware de consumo mediante llama.cpp y derivados. El modelo cuenta con 26.895.998.464 parámetros totales (aproximadamente 26,9 mil millones), lo que lo sitúa en la franja de modelos de tamano medio-grande con capacidades multimodales.
 
-El modelo cuenta con aproximadamente 26.900 millones de parametros (26.895.998.464 segun los pesos en safetensors del modelo base), lo que lo situa en la categoria de modelos de ~27B. Incorpora un componente multimodal separado (mmproj) para el procesamiento de vision, lo que confirma su naturaleza vision-language. La informacion publica sobre arquitectura interna, datos de entrenamiento y contexto maximo es muy limitada en la model card disponible.
+El modelo está etiquetado como orientado a codigo, razonamiento, uso de herramientas (tool-use), contexto largo e instrucciones, además de soportar vision. Los idiomas declarados son inglés (en) y turco (tr). La información pública disponible es limitada: la model card del repositorio GGUF es fundamentalmente una ficha de cuantización generada automáticamente por mradermacher, sin detalles sobre arquitectura interna, datos de entrenamiento ni resultados de benchmarks. Por tanto, buena parte de las especificaciones técnicas de esta ficha deben marcarse como "no disponible".
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal de ~27B en hardware de consumo mediante cuantizaciones GGUF que van desde 11,2 GB (Q2_K) hasta 28,7 GB (Q8_0), con el modulo de vision adicional de 0,7 a 1,0 GB. No obstante, la ausencia de documentacion tecnica detallada, benchmarks publicados y una licencia explicita obliga a tratarlo con cautela en entornos de produccion.
+La relevancia de esta publicación radica en que permite ejecutar un modelo multimodal de ~27B parámetros en local mediante cuantizaciones que van desde Q2_K (11,2 GB) hasta Q8_0 (28,7 GB), además de incluir el proyector multimodal (mmproj) necesario para el procesamiento de imágenes. El repo pesa 189,4 GB en total por acumulación de todas las variantes.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | no disponible (modelo transformer multimodal vision-language, segun tags) |
-| Parametros totales | 26.895.998.464 (~26,9B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (tag "long-context" sin cifra concreta) |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mas mmproj en Q8_0 y f16 |
-| Idiomas soportados | ingles (en), turco (tr) |
+| Parámetros totales | 26.895.998.464 (~26,9B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | f16 (mmproj), Q8_0 (mmproj), Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | en, tr |
 | Licencia | no disponible |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. Los tags indican que es un modelo multimodal vision-language, lo que implica un codificador visual acoplado a un modelo de lenguaje (el repositorio GGUF incluye archivos mmproj separados, confirmando esta estructura). El tamano de ~26,9B parametros sugiere un transformer denso de escala media-grande, aunque no se confirma si emplea tecnicas como MoE o atencion lineal.
+No se dispone de información detallada sobre la arquitectura interna del modelo base `thelamapi/next3-pro`. Las etiquetas indican que se trata de un modelo multimodal vision-language, lo que implica un codificador visual acoplado a un modelo de lenguaje mediante un proyector (el archivo mmproj presente en el repo GGUF confirma esta estructura). El recuento de parámetros (~26,9B) corresponde al conjunto del modelo base en safetensors.
 
-En cuanto al entrenamiento, la model card referencia los datasets openai/gsm8k y google-research-datasets/mbpp, lo que indica que se uso entrenamiento o evaluacion orientada a razonamiento matematico y generacion de codigo Python. Los tags mencionan instruction-tuned, tool-use y reasoning, lo que sugiere fases de ajuste supervisado y posiblemente RLHF/DPO, aunque no se documenta el proceso. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, etc.).
+Respecto al entrenamiento, la model card únicamente lista los datasets `openai/gsm8k` y `google-research-datasets/mbpp` como referencias, lo que sugiere que el modelo fue evaluado o ajustado con datos de razonamiento matemático y generación de código Python, respectivamente. No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. Toda esta información debe considerarse no disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y turco.
-- Razonamiento multimodal: procesamiento de imagenes junto con texto mediante el modulo mmproj.
-- Generacion de codigo, con enfasis en Python segun la referencia al dataset mbpp.
-- Razonamiento matematico, segun la referencia al dataset gsm8k.
-- Soporte de tool calling / function calling (tag "tool-use").
-- Capacidades de agente y razonamiento multi-paso (tags "reasoning" y "tool-use").
-- Manejo de contexto largo (tag "long-context", sin cifra concreta disponible).
-- Modelo instruction-tuned, orientado a seguir instrucciones en formato conversacional.
-- Capacidades multilingues limitadas a ingles y turco.
+- Generación de texto conversacional e instrucciones multi-turno (etiqueta instruction-tuned).
+- Razonamiento y resolución de problemas matemáticos (referencia al dataset GSM8K).
+- Generación de código, con especial énfasis en Python (referencia al dataset MBPP).
+- Procesamiento de imágenes y comprensión visual (vision-language, multimodal).
+- Uso de herramientas y function calling (etiqueta tool-use).
+- Soporte de contexto largo (etiqueta long-context; longitud exacta no disponible).
+- Capacidades multilingües limitadas a inglés y turco según la metadata.
+- Compatible con endpoints (etiqueta endpoints_compatible), lo que sugiere despliegue mediante APIs compatibles con OpenAI.
 
 ## Casos de uso
 
-- Asistente de codigo en local: el modelo puede generar y completar codigo Python en entornos sin conexion gracias a su formato GGUF y su entrenamiento con mbpp, ejecutable con llama.cpp u Ollama en una estacion de trabajo con GPU de consumo.
-- Analisis de imagenes con descripcion textual: usando el modulo mmproj, se puede alimentar una imagen junto con una pregunta para obtener descripciones, extraccion de texto o interpretacion de diagramas, en aplicaciones de accesibilidad o documentacion tecnica.
-- Razonamiento matematico asistido: con entrenamiento sobre gsm8k, es adecuado para resolver problemas aritmeticos de varios pasos en herramientas educativas o de validacion de calculos.
-- Agente con tool calling en pipelines internos: los tags de tool-use permiten integrarlo en flujos donde el modelo decide que funcion invocar (APIs, bases de datos) y encadena pasos, util para automatizacion de tareas administrativas.
-- Atencion al cliente en turco e ingles: al soportar ambos idiomas, puede desplegarse en chatbots multi-turno para mercados turco y anglosajon, con cuantizaciones Q4_K_M (16,8 GB) que caben en GPUs de 24 GB.
-- Procesamiento de documentos largos: el tag de contexto largo permite resumir o extraer informacion de documentos extensos, aunque la falta de cifra concreta obliga a validar el limite real antes de producción.
-- Prototipado rapido en investigacion: las cuantizaciones Q2_K (11,2 GB) y Q3_K_S (12,2 GB) permiten experimentar con un modelo de ~27B en GPUs de 12-16 GB, facilitando pruebas de concepto sin infraestructura dedicada.
+- Asistencia de programación en local: el modelo puede generar y explicar código Python, apoyándose en su entrenamiento sobre MBPP, integrándose en editores o pipelines de CI/CD mediante llama.cpp con la cuantización Q4_K_M (16,8 GB), adecuada para GPUs de 24 GB.
+- Análisis de documentos con imágenes: gracias a su naturaleza vision-language y al proyector mmproj incluido, puede procesar capturas, diagramas o formularios escaneados junto con texto para extraer información estructurada.
+- Razonamiento matemático asistido: útil para resolver problemas paso a paso en entornos educativos o de validación, aprovechando su ajuste sobre GSM8K.
+- Agentes con uso de herramientas: la etiqueta tool-use permite construir agentes que invoquen APIs externas, calculadoras o bases de datos en flujos multi-paso.
+- Procesamiento de contexto largo: para resumir o consultar documentos extensos (contratos, informes), siempre que se confirme la ventana de contexto real del modelo base.
+- Despliegue en hardware de consumo: con cuantizaciones Q3_K_M (13,6 GB) o IQ4_XS (15,5 GB) puede ejecutarse en GPUs de 16-24 GB, habilitando prototipado local sin dependencia de la nube.
+- Aplicaciones en turco e inglés: atención al cliente o generación de contenido para estos dos idiomas, dado el soporte declarado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card del repositorio GGUF no incluye métricas de MMLU, HumanEval, GSM8K ni comparativas numéricas. Los datasets citados (GSM8K, MBPP) aparecen como referencias de entrenamiento/evaluación, pero sin resultados asociados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
-  - Q2_K: ~11,2 GB
-  - Q3_K_S: ~12,2 GB
-  - Q4_K_M: ~16,8 GB
-  - Q5_K_M: ~19,4 GB
-  - Q6_K: ~22,2 GB
-  - Q8_0: ~28,7 GB
-  - Modulo vision (mmproj): +0,7 GB (Q8_0) o +1,0 GB (f16)
-- GPU recomendadas: para Q4_K_M o superiores, RTX 4090 (24 GB), A100 40 GB, H100 80 GB. Para Q2_K/Q3_K_S, RTX 3090/4080 (16-24 GB) o GPUs de 12 GB con offloading parcial a CPU.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con Q4_K_M o Q5_K_S; en RTX 3090 (24 GB) con Q5_K_M; en GPUs de 12 GB solo con Q2_K o Q3_K_S y posible offloading.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio, text-generation-webui; vLLM y TGI no soportan GGUF de forma nativa (requeririan el modelo base en safetensors).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia (según cuantización, solo pesos): Q2_K ~11,2 GB; Q3_K_S ~12,2 GB; Q3_K_M ~13,6 GB; Q3_K_L ~14,8 GB; IQ4_XS ~15,5 GB; Q4_K_S ~15,7 GB; Q4_K_M ~16,8 GB; Q5_K_S ~18,8 GB; Q5_K_M ~19,4 GB; Q6_K ~22,2 GB; Q8_0 ~28,7 GB. Añadir ~0,7-1,0 GB para el proyector multimodal y margen para el contexto KV cache.
+- GPU recomendadas: para Q4_K_M y superiores, RTX 4090 (24 GB), A100 40/80 GB o H100. Para Q3_K_M/IQ4_XS, RTX 4080/4090 o GPUs de 16-24 GB.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) con Q4_K_M o Q5_K_M; en GPUs de 16 GB con Q3_K_M o IQ4_XS; en 12 GB solo con Q2_K y contexto reducido.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con OpenAI (etiqueta endpoints_compatible). Para el modelo base en safetensors, vLLM o TGI si se confirma soporte multimodal.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones completas (contexto, licencia) que permitan una comparativa rigurosa con alternativas de la misma categoria. Se indica "no disponible".
+| Modelo | Parámetros | Contexto | Multimodal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| next3-pro (esta ficha) | ~26,9B | no disponible | Sí | no disponible | GGUF + safetensors |
+| Qwen2.5-VL-32B | ~32B | 128K (típico) | Sí | Apache 2.0 (variantes) | HF, GGUF comunitario |
+| Gemma 3 27B | ~27B | 128K (típico) | Sí | Gemma license | HF, GGUF oficial |
+| InternVL2.5-26B | ~26B | hasta 128K | Sí | MIT/variable | HF |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| next3-pro (este) | ~26,9B | no disponible | no disponible | GGUF / safetensors |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+Nota: los datos de los modelos comparables son orientativos y pueden variar según la variante; no se dispone de benchmarks de next3-pro para comparar rendimiento real.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; es imprescindible contactar con el autor del modelo base antes de cualquier despliegue en produccion.
-- Idiomas limitados a ingles y turco; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de calidad en MMLU, HumanEval, GSM8K ni tareas multimodales.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; sin evaluaciones publicadas no se puede acotar su magnitud.
-- La longitud de contexto real no esta documentada pese al tag "long-context"; validar empiricamente antes de confiar en ventanas extensas.
-- Modelo con 0 descargas y 0 likes en el momento de la ficha: ecosistema practicamente inexistente, sin comunidad que reporte problemas o ajustes.
-- Las cuantizaciones Q2_K y Q3_K_S degradan notablemente la calidad; solo recomendables para pruebas, no para produccion.
-- El repositorio GGUF es una cuantizacion de terceros (mradermacher), no el modelo oficial; posibles divergencias respecto al original.
-- Fecha de creacion futura (2026-11-27) en los metadatos: verificar la integridad y procedencia del repositorio.
+- Información pública muy escasa: no hay model card detallada del modelo base en la información proporcionada, lo que dificulta evaluar su calidad y comportamiento real.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; verificar la licencia del modelo base `thelamapi/next3-pro` antes de producción.
+- Riesgo de alucinación: inherente a modelos de este tamano; sin benchmarks no hay evidencia de mitigación.
+- Cobertura de idiomas limitada a inglés y turco; el rendimiento en castellano no está garantizado.
+- Longitud de contexto no confirmada; la etiqueta "long-context" no especifica el número de tokens.
+- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) degradan la calidad; para tareas de razonamiento o código se recomienda Q4_K_M o superior.
+- El repo acumula 189,4 GB por incluir todas las variantes; descargar solo el archivo necesario.
+- Sesgos conocidos: no documentados en la información disponible.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/next3-pro-GGUF
 - Modelo base: https://huggingface.co/thelamapi/next3-pro
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#next3-pro-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/next3-pro-i1-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#next3-pro-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

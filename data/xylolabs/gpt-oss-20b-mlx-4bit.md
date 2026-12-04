@@ -2,94 +2,97 @@
 
 ## Resumen
 
-gpt-oss-20b-MLX-4bit es una cuantizacion en formato MLX (Apple Silicon) del modelo openai/gpt-oss-20b, publicada por Xylolabs. El modelo base es el gpt-oss-20b de OpenAI, un transformer de tipo mixture-of-experts (MoE) con 20.914.755.648 parametros totales. Esta version concreta no entrena pesos nuevos: convierte el modelo original al formato MLX para su ejecucion eficiente en hardware Apple mediante la libreria `mlx-lm`, manteniendo los expertos MoE en sus pesos MXFP4 originales.
+gpt-oss-20b-MLX-4bit es una cuantizacion a 4 bits en formato MLX del modelo openai/gpt-oss-20b, publicada por Xylolabs. El modelo original es un transformer de tipo Mixture of Experts (MoE) desarrollado por OpenAI bajo licencia Apache 2.0, disenado para generacion de texto, razonamiento y uso conversacional. Esta version concreta traduce los pesos a un formato optimizado para Apple Silicon mediante la libreria MLX, lo que permite ejecutar el modelo en Macs con memoria unificada sin necesidad de GPUs dedicadas.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de ~21.000 millones de parametros en equipos con Apple Silicon (Mac con memoria unificada) sin depender de GPUs NVIDIA ni de CUDA. El repositorio ocupa 11,5 GB, lo que lo hace viable en Macs con 16-24 GB de memoria unificada, un umbral mucho mas bajo que el necesario para el modelo en BF16 (~13,76 GB) o para alternativas densas de tamano similar.
+El interes de esta ficha radica en que combina dos factores poco habituales: por un lado, la licencia Apache 2.0 del modelo base, que permite uso comercial sin restricciones adicionales; por otro, la cuantizacion a 4 bits con un sesgo controlado. El autor reporta una divergencia KL de 0.114787 sobre WikiText-2 y un acuerdo top-1 del 78.07% respecto a los pesos de referencia, lo que situa esta cuantizacion por encima de otras alternativas de 4 bits del ecosistema MLX (MXFP4-Q4 reporta KL de 0.641462 y top-1 del 41.38%).
 
-La ficha cubre exclusivamente lo que documenta el autor en la model card: esquema de cuantizacion, metricas de fidelidad (KL y top-1 frente a los pesos originales) y comando de ejecucion. No hay informacion publicada sobre benchmarks de tareas, idiomas soportados ni detalles de entrenamiento del modelo base en la informacion proporcionada.
+El modelo cuenta con 20.914.755.648 parametros totales y un repositorio de 11.5 GB. Esta pensado para desarrolladores que trabajan en macOS y necesitan inferencia local de un modelo de razonamiento de tamano medio sin depender de servicios en la nube. La ausencia de datos publicados sobre longitud de contexto, composicion del dataset de entrenamiento e idiomas soportados limita la evaluacion exhaustiva, pero la informacion disponible sobre precision de cuantizacion es inusualmente detallada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts), base openai/gpt-oss-20b |
-| Parametros totales | 20.914.755.648 (~20,9 B) |
+| Arquitectura | Transformer Mixture of Experts (MoE), segun el modelo base openai/gpt-oss-20b |
+| Parametros totales | 20.914.755.648 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit affine (atencion y LM head, group size 64); 8-bit affine (embeddings y router, group size 64); expertos MoE en MXFP4 original; escalas y sesgos en bfloat16 |
+| Tipos de cuantizacion | 4-bit (MLX); el autor publica tambien una variante MLX 8-bit |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX), libreria `mlx-lm` |
+| Formato de pesos | safetensors (MLX), libreria mlx-lm 0.32.2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversion del openai/gpt-oss-20b, que emplea una arquitectura transformer con capas de mezcla de expertos (MoE). Esta version no reentrena el modelo: aplica cuantizacion post-entrenamiento para MLX con un esquema mixto. Los expertos MoE conservan los pesos MXFP4 originales del modelo base; las capas de atencion y la LM head se cuantizan a 4-bit affine con group size 64; los embeddings de tokens y el router se cuantizan a 8-bit affine con group size 64; las escalas y sesgos se almacenan en bfloat16, al igual que las normas, los sesgos y los attention sinks.
+La arquitectura subyacente corresponde al modelo base openai/gpt-oss-20b, un transformer con capas de mezcla de expertos (MoE). El autor de esta cuantizacion no detalla la configuracion interna (numero de capas, dimension del modelo, numero de expertos ni parametros activos por token), por lo que esos datos deben consultarse en la model card del modelo original. Los pesos de referencia del modelo base emplean expertos en formato MXFP4 y el resto de pesos en BF16, con un tamano de 13.76 GB.
 
-El autor no documenta en la model card el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF, DPO u otras tecnicas de alineacion. Tampoco se detalla la innovacion tecnica del modelo base (por ejemplo, decodificacion especulativa o atencion lineal). La unica innovacion documentada es la propia receta de cuantizacion selectiva, que preserva los expertos en MXFP4 mientras comprime atencion y embeddings, equilibrando tamano (11,47 GB) y fidelidad frente a los pesos originales.
+El proceso de cuantizacion aplicado por Xylolabs va mas alla de una conversion ingenua a 4 bits. Segun las actualizaciones de la model card, el 2 de diciembre de 2026 se reajustaron los pesos de atencion afin y de la cabeza de salida mediante un metodo OBS (Optimal Brain Surgeon) ponderado por la matriz Hessiana, lo que redujo la divergencia KL de 0.354894 a 0.114787 en WikiText-2, de 0.704089 a 0.145192 en datos de chat y de 0.452159 a 0.115458 en texto retenido. Esta tecnica de calibracion explica la diferencia de calidad frente a cuantizaciones MXFP4-Q4 de terceros. No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens utilizados ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y conversacion: el pipeline declarado es `text-generation` y el modelo se etiqueta como conversacional.
-- Razonamiento y respuesta a preguntas: la model card incluye una prueba de 7 preguntas ("7-question answer check") que el modelo supera en todas las variantes (4-bit, 8-bit y BF16), 7/7.
-- Cuantizacion orientada a Apple Silicon: ejecutable mediante `mlx-lm` en Macs con memoria unificada.
-- Fidelidad medida frente al modelo original: se reportan KL y top-1 sobre WikiText-2, chat y texto retenido.
-- Capacidades especificas del modelo base (tool calling, agentes, vision, audio, modo thinking, multilingue): no disponibles en la informacion proporcionada.
+- Generacion de texto y conversacion multi-turno, segun el pipeline declarado (text-generation, conversational).
+- Razonamiento y uso como modelo de proposito general, heredado del modelo base gpt-oss-20b.
+- Ejecucion local en Apple Silicon mediante MLX, sin dependencia de CUDA.
+- Compatibilidad con la herramienta de linea de comandos `mlx_lm.generate` para pruebas rapidas.
+- Capacidades de tool calling, agentes y modo thinking: no disponibles en la informacion proporcionada para esta cuantizacion concreta; deben verificarse en la model card del modelo base.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Prototipado local en Mac: ejecutar un modelo de ~21 B en un Mac con memoria unificada suficiente usando `mlx_lm.generate`, sin GPU NVIDIA ni CUDA, para pruebas de generacion de texto y chat.
-- Desarrollo de asistentes conversacionales en equipo de desarrollo: el modelo se etiqueta como conversacional y supera la prueba de 7 preguntas del autor, lo que permite iterar sobre prompts y flujos multi-turno en local antes de desplegar en servidor.
-- Evaluacion comparativa de cuantizaciones: las metricas KL y top-1 publicadas (frente a BF16) permiten medir el coste de fidelidad de la cuantizacion 4-bit frente a 8-bit en un mismo pipeline MLX.
-- Experimentacion academica en hardware Apple: investigadores sin acceso a GPUs pueden reproducir experimentos de generacion de texto con un modelo de ~21 B en un portatil o estacion de trabajo Mac.
-- Generacion de texto por lotes en local: con 11,47 GB de pesos, el modelo cabe en Macs de gama alta y permite procesar texto sin enviar datos a servicios externos, util para datos sensibles.
-- Base para ajuste fino o destilacion en MLX: al estar en formato MLX y safetensors, sirve como punto de partida para experimentos de adaptacion (LoRA, etc.) en el ecosistema `mlx-lm`, aunque el autor no documenta soporte de fine-tuning.
+- Inferencia local en Mac: desarrolladores con MacBook Pro o Mac Studio pueden ejecutar el modelo con `mlx-lm` aprovechando la memoria unificada, sin GPU dedicada ni conexion a servicios externos. El tamano de 11.47 GB encaja en configuraciones de 16 GB o mas.
+- Prototipado de asistentes conversacionales: el pipeline conversational y la licencia Apache 2.0 permiten integrar el modelo en prototipos de atencion al cliente o asistentes internos sin coste de licencia.
+- Evaluacion de cuantizaciones: investigadores que comparan tecnicas de cuantizacion pueden usar esta ficha como referencia, ya que el autor publica metricas KL y top-1 frente a BF16 y a alternativas MXFP4-Q4 y MXFP4-Q8.
+- Generacion de texto en lote sobre macOS: el formato MLX permite procesar lotes de prompts en hardware Apple, util para tareas de resumen, clasificacion o extraccion de informacion en entornos de desarrollo locales.
+- Desarrollo de aplicaciones offline: al ejecutarse localmente, el modelo es adecuado para escenarios con requisitos de privacidad o sin conectividad, como procesamiento de documentos sensibles en el propio dispositivo.
+- Base para ajuste fino o experimentacion: el formato safetensors y la licencia permisiva facilitan partir de estos pesos para experimentos de investigacion, aunque la cuantizacion a 4 bits limita el ajuste fino directo.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas de fidelidad de la cuantizacion frente a los pesos originales (expertos MXFP4, resto BF16), medidas sobre WikiText-2, chat y texto retenido (40/20/20 fragmentos de 512 tokens). No se publican resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
+El autor publica metricas de fidelidad de cuantizacion (divergencia KL y acuerdo top-1) frente a los pesos de referencia, no benchmarks de tareas estandar como MMLU o HumanEval.
 
-| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Retenido KL | top-1 | Prueba 7 preguntas |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| MLX 4-bit | 11,47 GB | 0,354894 | 54,66% | 0,704089 | 67,49% | 0,452159 | 53,51% | 7/7 |
-| MLX 8-bit | 12,08 GB | 0,069925 | 85,13% | 0,103656 | 89,75% | 0,074301 | 83,04% | 7/7 |
-| BF16 | 13,76 GB | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | 7/7 |
+| Variante | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| MLX 4-bit (esta ficha) | 11.47 GB | 0.114787 | 78.07% | 0.145192 | 77.14% | 0.115458 | 77.76% |
+| MLX 8-bit | 12.08 GB | 0.069925 | 85.13% | 0.103656 | 89.75% | 0.074301 | 83.04% |
+| mlx-community MXFP4-Q8 | 12.08 GB | 0.088387 | 82.00% | 0.226985 | 84.39% | 0.096826 | 80.41% |
+| mlx-community MXFP4-Q4 | 11.18 GB | 0.641462 | 41.38% | 3.073213 | 30.84% | 1.003017 | 31.53% |
+| BF16 (referencia) | 13.76 GB | - | - | - | - | - | - |
 
-La comparacion interna muestra que la variante 8-bit conserva mucha mas fidelidad (top-1 entre 83% y 90%) que la 4-bit (top-1 entre 53% y 67%), a cambio de solo ~0,6 GB adicionales. La 4-bit reduce el tamano a 11,47 GB pero con una divergencia notable respecto al modelo original.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: los pesos 4-bit ocupan 11,47 GB; se necesita memoria unificada adicional para el contexto y el estado de inferencia, por lo que se recomienda un Mac con al menos 16 GB y, preferiblemente, 24 GB o mas.
-- Hardware objetivo: Apple Silicon (M1/M2/M3/M4 y variantes Pro/Max/Ultra) mediante `mlx-lm==0.32.2`.
-- GPUs NVIDIA: no aplica; el formato MLX esta pensado para Apple Silicon, no para CUDA.
-- Cabe en GPU consumer: no en el sentido CUDA; en Apple Silicon, si en configuraciones con memoria unificada suficiente (16-24 GB+).
-- Opciones de despliegue: `mlx-lm` (comando `mlx_lm.generate`); no se documentan otras opciones (vLLM, llama.cpp, Ollama, TGI) para este formato.
+- VRAM/memoria estimada: 11.47 GB para los pesos en 4 bits; el modelo requiere memoria unificada suficiente para pesos, cache KV y overhead de MLX. Se recomienda un minimo de 16 GB de memoria unificada.
+- GPU recomendadas: Apple Silicon (series M1, M2, M3, M4 y variantes Pro, Max y Ultra). No es compatible con CUDA de forma nativa; para GPUs NVIDIA seria necesario convertir los pesos a otro formato.
+- Cabe en consumer GPU: si, en equipos Apple con 16 GB o mas de memoria unificada; en el ecosistema NVIDIA no aplica directamente por el formato MLX.
+- Opciones de despliegue: `mlx-lm` version 0.32.2 (requerida explicitamente por el autor). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Precision de cuantizacion |
 |---|---|---|---|---|---|
-| Xylolabs/gpt-oss-20b-MLX-4bit | ~20,9 B (MoE) | no disponible | MLX safetensors 4-bit | Apache 2.0 | 11,47 GB; top-1 53,51-67,49% frente a original |
-| Xylolabs/gpt-oss-20b-MLX-8bit (referencia en la model card) | ~20,9 B (MoE) | no disponible | MLX safetensors 8-bit | Apache 2.0 | 12,08 GB; top-1 83,04-89,75% |
-| openai/gpt-oss-20b (modelo base, BF16) | ~20,9 B (MoE) | no disponible | safetensors BF16 | Apache 2.0 | 13,76 GB; referencia de fidelidad |
+| Xylolabs/gpt-oss-20b-MLX-4bit | 20.9B | no disponible | MLX 4-bit | Apache 2.0 | KL 0.114787 (WikiText-2), top-1 78.07% |
+| mlx-community MXFP4-Q8 (gpt-oss-20b) | 20.9B (base) | no disponible | MLX 8-bit | Apache 2.0 | KL 0.088387, top-1 82.00% |
+| mlx-community MXFP4-Q4 (gpt-oss-20b) | 20.9B (base) | no disponible | MLX 4-bit | Apache 2.0 | KL 0.641462, top-1 41.38% |
+| openai/gpt-oss-20b (BF16) | 20.9B | no disponible | safetensors BF16 | Apache 2.0 | referencia |
 
-La comparativa se limita a las variantes del mismo modelo base documentadas por el autor. No se dispone de datos de benchmarks de tareas ni de especificaciones de contexto para comparar con modelos de otros proveedores.
+La comparativa se limita a variantes del mismo modelo base, ya que no se dispone de datos de benchmarks de tareas que permitan contrastar con otros modelos de tamano similar. Frente a las alternativas MXFP4 de la comunidad, esta cuantizacion ofrece mejor fidelidad en 4 bits que MXFP4-Q4 y un tamano ligeramente menor que MXFP4-Q8, aunque con peor KL que esta ultima.
 
 ## Limitaciones y advertencias
 
-- Perdida de fidelidad en 4-bit: el top-1 frente al modelo original cae al 53,51% en texto retenido y al 54,66% en WikiText-2; la KL es de 0,35-0,70 segun el conjunto. Para tareas sensibles a la precision, la variante 8-bit es claramente superior.
-- Solo Apple Silicon: el formato MLX no es portable a CUDA ni a CPU generica sin conversion adicional; no se documentan alternativas de despliegue.
-- Sin datos de benchmarks de tareas: no hay resultados de MMLU, HumanEval, GSM8K ni similares en la informacion disponible, por lo que no se puede evaluar su rendimiento real en tareas.
-- Idiomas no documentados: la model card no especifica idiomas soportados; no se debe asumir cobertura multilingue.
-- Contexto no documentado: se desconoce la longitud de contexto soportada.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay evaluaciones de factualidad publicadas para esta cuantizacion.
-- Sesgos: no se documentan evaluaciones de sesgo para esta version.
-- Licencia Apache 2.0: permite uso comercial, pero el autor remite a los ficheros `LICENSE`, `USAGE_POLICY` y `NOTICE`, que conviene revisar antes de produccion.
-- Repositorio recien creado: 0 descargas y 0 likes en el momento de la consulta; sin comunidad ni validacion externa.
+- La cuantizacion a 4 bits introduce perdida de precision: el acuerdo top-1 del 77-78% implica que aproximadamente una de cada cuatro predicciones de token difiere de los pesos de referencia.
+- La variante MLX 8-bit del mismo autor ofrece mejor fidelidad (top-1 83-90%) con solo 0.61 GB adicionales; para aplicaciones sensibles a la precision conviene evaluar esa opcion.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni limitaciones idiomaticas especificas de esta cuantizacion; deben consultarse en la model card de openai/gpt-oss-20b.
+- El modelo esta ligado al ecosistema MLX y Apple Silicon; no es portable directamente a CUDA sin conversion de formato.
+- La licencia Apache 2.0 permite uso comercial, pero el repositorio incluye archivos `USAGE_POLICY` y `NOTICE` que conviene revisar antes de desplegar en produccion.
+- La fecha de creacion del repositorio (2026-11-26) y las actualizaciones posteriores indican un proyecto reciente con pocas descargas (342) y sin likes, lo que sugiere validacion limitada por parte de la comunidad.
+- No se han publicado datos de longitud de contexto ni de idiomas soportados para esta cuantizacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/gpt-oss-20b-MLX-4bit
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/gpt-oss-20b-MLX-4bit
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
 - Libreria MLX: https://github.com/ml-explore/mlx
-- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio del metodo de cuantizacion del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Grafico de divergencia KL: https://huggingface.co/Xylolabs/gpt-oss-20b-MLX-4bit/resolve/main/accuracy-kl-dark.png
+- Grafico de acuerdo top-1: https://huggingface.co/Xylolabs/gpt-oss-20b-MLX-4bit/resolve/main/accuracy-top1-dark.png

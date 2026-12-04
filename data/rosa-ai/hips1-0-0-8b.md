@@ -2,99 +2,87 @@
 
 ## Resumen
 
-ROSA Hips 1.0 (0.8B) es un modelo de lenguaje de 752.393.024 parámetros desarrollado por PT Halcom Inovasi Teknologi (Halcom), con sede en Padang (Indonesia), y publicado bajo la organización Rosa-AI en Hugging Face. Se trata del miembro de menor huella de la familia ROSA, una plataforma de asistencia para entornos industriales y de tecnología de operaciones (OT) diseñada para ejecutarse on-premise, dentro de la red de planta, sobre hardware modesto. El modelo deriva de Qwen/Qwen3.5-0.8B-Base mediante un ajuste fino orientado a conversación industrial y uso de herramientas.
+Hips1.0-0.8B es un modelo de generacion de texto de 752 millones de parametros desarrollado por Rosa-AI, derivado del modelo base Qwen/Qwen3.5-0.8B mediante un proceso de ajuste propio bajo la libreria transformers. Se publica con el identificador `Rosa-AI/Hips1.0-0.8B` y una arquitectura personalizada (`rosa_hips`) que requiere codigo propio (`custom_code`) para su carga, lo que indica modificaciones estructurales o de configuracion respecto al modelo original.
 
-La propuesta de valor es la despliegabilidad: con 752M parámetros en BF16 ocupa aproximadamente 1,5 GB, arranca rápido y mantiene una latencia por consulta compatible con un operador que observa un proceso en vivo. Halcom lo comercializa como parte de tres productos (ROSA Edge para despliegue en planta, ROSA Web como interfaz de operador e ingeniero, y ROSA Token como acceso licenciado a modelos y capacidad de API), con dos modos de operación: Local Mode, totalmente on-premise y apto para requisitos de residencia de datos o air-gap, y API Mode, expuesto como API HTTP para despliegues multi-sitio.
+El modelo se distribuye en formato safetensors con un repositorio de 4,5 GB, lo que sugiere pesos en precision alta (probablemente bf16/fp16) sin cuantizaciones oficiales publicadas. Su licencia es propietaria (`rosa-ai-proprietary`), lo que restringe el uso comercial sin autorizacion expresa del autor, y declara unicamente el idioma ingles entre sus capacidades.
 
-Técnicamente emplea la arquitectura `Qwen3_5ForCausalLM`, un decodificador híbrido de atención lineal y atención completa, con 24 capas, tamaño oculto de 1024 y una longitud de contexto declarada de 262.144 tokens. Es un modelo exclusivamente de texto, en inglés, con licencia propietaria (`rosa-ai-proprietary`) y una identidad de sistema inyectada por plantilla que lo presenta siempre como ROSA.
+Por su tamano reducido y su origen en la familia Qwen3.5, el modelo encaja en el segmento de modelos ligeros para inferencia en hardware de consumo, aunque la informacion publica disponible es muy limitada: no se detallan datos de entrenamiento, benchmarks ni composicion del dataset de ajuste. La ficha se completa con los datos verificables y se marcan explicitamente como no disponibles aquellos que no constan.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen3_5ForCausalLM` — decodificador híbrido de atención lineal + atención completa; clase de configuración `RosaHipsConfig` (`model_type: rosa_hips`) |
-| Parametros totales | 752.393.024 (0,8B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | No disponible (el autor solo documenta BF16, ~1,5 GB) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | `rosa-ai-proprietary` (licencia `other`, propietaria de Rosa AI / Halcom) |
-| Formato de pesos | safetensors (librería transformers; requiere `trust_remote_code=True`) |
-| Capas | 24 |
-| Tamano oculto | 1024 |
-| Atencion | 8 cabezas de consulta, 2 cabezas KV, `head_dim` 256; esquema híbrido con 18 capas de atención lineal y 6 de atención completa (una de cada cuatro) |
-| Vocabulario | 248.320 tokens, embeddings de entrada/salida atados, RoPE theta 1e7 |
-| Tokens especiales | EOS `<\|im_end\|>`, PAD `<\|endoftext\|>`, sin BOS |
-| Modalidad | Solo texto |
-| Transformers minimo | 5.23.0 |
-| Tamano del repositorio | 1,5 GB |
-| Modelo base | Qwen/Qwen3.5-0.8B-Base |
+| Arquitectura | Transformer derivada de Qwen3.5 (tipo `rosa_hips`, requiere `custom_code`) |
+| Parametros totales | 752.393.024 |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (repo solo con safetensors; sin GGUF/AWQ/GPTQ oficiales) |
+| Idiomas soportados | en (ingles) |
+| Licencia | rosa-ai-proprietary |
+| Formato de pesos | safetensors (repo de 4,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-Hips 1.0 se construye sobre el modelo base Qwen3.5-0.8B y conserva su arquitectura de decodificador híbrido: 24 capas en las que 18 utilizan atención lineal y 6 utilizan atención completa, aplicada una de cada cuatro capas. La atención emplea 8 cabezas de consulta y 2 cabezas KV con dimensión de cabeza 256, lo que reduce el coste de caché KV frente a un esquema de atención completa puro y explica en parte la viabilidad de una ventana de 262.144 tokens en un modelo de este tamaño. El vocabulario es de 248.320 tokens con embeddings atados y RoPE theta de 1e7, coherente con contextos largos.
+El modelo parte de Qwen/Qwen3.5-0.8B, un transformer decoder-only de la familia Qwen3.5, y se publica bajo un tipo de arquitectura propio (`rosa_hips`) que obliga a cargar codigo personalizado desde el repositorio (`trust_remote_code=True` en transformers). No se especifica en la informacion disponible en que consiste dicha modificacion: podria tratarse de cambios en la configuracion de atencion, en las capas de salida o en el tokenizador, pero no hay documentacion publica que lo confirme.
 
-El repositorio incluye `configuration_rosa_hips.py` y `modeling_rosa_hips.py`, descritos por el autor como un shim de unas 20 líneas que vincula los pesos a la clase de configuración `rosa_hips`; ninguno contiene código de arquitectura, ya que ambos heredan de las clases de texto de Qwen3.5 en transformers y los pesos no se modifican. La carga exige `trust_remote_code=True`. No se han publicado en la información disponible datos sobre volumen de tokens de entrenamiento, composición del dataset, ni sobre si se aplicaron RLHF, DPO u otras técnicas de alineación posteriores al ajuste fino. Tampoco se documentan innovaciones adicionales como decodificación especulativa.
+No constan datos sobre el numero de tokens de entrenamiento, la composicion del dataset de ajuste, ni si se emplearon tecnicas de RLHF, DPO o SFT. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, modos de razonamiento extendido). Toda esta seccion debe considerarse no disponible a partir de la informacion publica del repositorio.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés orientada a operadores e ingenieros de planta.
-- Respuesta a preguntas sobre estado de planta, alarmas, tags, dispositivos y tendencias históricas, siempre que los datos provengan de una respuesta de herramienta.
-- Tool calling / function calling: decide cuándo invocar una herramienta y emite la llamada en el formato `<tool_call>` propio de ROSA.
-- Redacción de notas de turno, resúmenes de incidentes y seguimientos de mantenimiento a partir de la salida de herramientas.
-- Manejo de terminología industrial, abreviaturas y convenciones de nomenclatura de tags presentes en documentación de planta.
-- Modo de razonamiento opcional: la plantilla de chat admite `enable_thinking=True`, que conserva el bloque `<think>`.
-- Identidad de sistema fija: la plantilla inyecta siempre la identidad ROSA de Halcom; un mensaje de sistema del llamante se añade, no sustituye a dicha identidad.
-- Sin capacidades de visión ni audio: los pesos no contienen torres multimodales y la plantilla rechaza contenido de imagen y vídeo.
+- Generacion de texto en ingles, heredada del modelo base Qwen3.5-0.8B.
+- Razonamiento basico y respuesta a instrucciones, segun las capacidades del modelo original (no verificadas de forma independiente para este ajuste).
+- Generacion de codigo y tareas de matematicas simples, previsiblemente limitadas por el tamano de 0,8B parametros.
+- Soporte de tool calling / function calling: no disponible (no documentado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Capacidades multilingues: solo ingles declarado; el resto de idiomas no estan soportados oficialmente.
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
 
 ## Casos de uso
 
-- Asistencia interactiva a operadores en planta: el modelo responde preguntas sobre estado de proceso, alarmas y tags dentro de la red local, con una ventana de 262.144 tokens que permite arrastrar contexto extenso de turnos y documentación sin truncar.
-- Integración con sistemas de monitorización y control: gracias al tool calling en formato `<tool_call>`, Hips puede decidir cuándo consultar una herramienta de telemetría y construir la llamada, de modo que las cifras en vivo provengan siempre del sistema y no de la memoria del modelo.
-- Generación automática de notas de turno e informes de incidentes: a partir de la salida de herramientas, el modelo redacta resúmenes y seguimientos de mantenimiento en inglés técnico, reduciendo el trabajo administrativo del operador.
-- Despliegue en entornos air-gapped o con residencia de datos estricta: con ~1,5 GB en BF16 y ejecución on-premise en Local Mode, encaja en plantas que no pueden enviar prompts ni telemetría a la nube.
-- Asistente de consulta documental de planta: su familiaridad con abreviaturas y convenciones de tags lo hace adecuado para responder preguntas sobre documentación técnica y procedimientos internos.
-- Despliegue multi-sitio mediante API: en API Mode, el modelo puede exponerse como servicio HTTP para varias plantas con gestión remota, manteniendo la latencia baja propia de un modelo de 0,8B.
-- Prototipado rápido de asistentes industriales: su tamaño reducido y su arranque rápido permiten iterar sobre plantillas de chat, contratos de herramientas y flujos de operador antes de escalar a modelos mayores de la familia ROSA.
+- Clasificacion y etiquetado de texto en ingles: el modelo puede emplearse para tareas de moderacion, categorizacion de tickets o extraccion de entidades en pipelines por lotes, donde su tamano reducido permite alto throughput en una sola GPU.
+- Generacion de respuestas cortas en asistentes conversacionales: adecuado para chatbots de dominio acotado en ingles donde no se requiere contexto largo ni razonamiento complejo.
+- Prototipado rapido de aplicaciones NLP: su tamano de 0,8B permite iterar en local con una unica GPU de consumo antes de escalar a modelos mayores.
+- Resumen extractivo de documentos breves: util para condensar correos, notas o parrafos en ingles dentro de flujos automatizados.
+- Generacion de codigo asistida en entornos con recursos limitados: puede integrarse como autocompletado o sugerencia de fragmentos en editores, aceptando las limitaciones propias de un modelo de 0,8B.
+- Filtrado y preprocesado en pipelines RAG: uso como modelo auxiliar para reescritura de consultas o generacion de preguntas de clarificacion antes de invocar un modelo mayor.
+- Educacion y experimentacion: base para estudiar ajustes finos y tecnicas de destilacion sobre la familia Qwen3.5 en entornos academicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5 GB en BF16 para los pesos; el repositorio ocupa 1,5 GB. No se documentan otras precisiones ni cuantizaciones.
-- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, el modelo es apto para GPU de consumo, pero el autor no publica una lista de hardware validado.
-- Cabe en GPU de consumo: sí, previsiblemente, dado el tamaño de 752M parámetros en BF16; no se especifican modelos concretos.
-- Opciones de despliegue: la model card documenta únicamente transformers (>= 5.23.0) con `trust_remote_code=True` y `device_map="auto"`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles. El autor justifica el tamaño de 0,8B por su idoneidad para asistencia interactiva con latencia baja, pero no aporta cifras.
+- VRAM estimada para inferencia en bf16/fp16: aproximadamente 1,5 GB para los pesos (752M parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica, 2-3 GB con contexto moderado.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 0,8-1 GB de pesos; en 4 bits, en torno a 0,4-0,5 GB. No obstante, no se publican cuantizaciones oficiales y el `custom_code` puede complicar la conversion.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16 (GTX 1650, RTX 3050, RTX 4060, RTX 4090, A100, H100). Cabe holgadamente en GPUs de consumo.
+- Despliegue: transformers con `trust_remote_code=True` es la via soportada de forma nativa. vLLM, llama.cpp, Ollama y TGI no estan confirmados para este modelo debido al codigo personalizado y a la ausencia de pesos GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| ROSA Hips 1.0 (0.8B) | 752.393.024 | 262.144 | Propietaria (`rosa-ai-proprietary`) | Solo texto, inglés, tool calling en formato propio, requiere `trust_remote_code` |
-| Qwen/Qwen3.5-0.8B-Base | No disponible en la información proporcionada | No disponible en la información proporcionada | No disponible en la información proporcionada | Modelo base del que deriva Hips 1.0 |
-| Alternativas de ~0,8B de otros proveedores | No disponible | No disponible | No disponible | No se han identificado en la información proporcionada modelos comparables con datos verificables |
+| Rosa-AI/Hips1.0-0.8B | 752M | no disponible | Propietaria (rosa-ai-proprietary) | Hugging Face, requiere custom_code |
+| Qwen/Qwen3.5-0.8B (modelo base) | ~0,8B | no disponible en esta ficha | Segun licencia de Qwen | Hugging Face, transformers nativo |
+| Llama 3.2 1B | 1,24B | 128K | Llama Community License | Hugging Face, amplio ecosistema |
+| Gemma 2 2B | 2,6B | 8K | Gemma Terms of Use | Hugging Face, transformers nativo |
 
-La información disponible solo permite establecer la relación de derivación con Qwen3.5-0.8B-Base; no se aportan datos de rendimiento ni especificaciones de terceros que permitan una comparación cuantitativa.
+La comparativa se limita a parametros, contexto y licencia porque no hay benchmarks publicados para Hips1.0-0.8B. Frente al modelo base, la diferencia principal es la licencia propietaria y la necesidad de codigo personalizado, lo que reduce la portabilidad. Frente a alternativas como Llama 3.2 1B o Gemma 2 2B, el modelo de Rosa-AI ofrece menor tamano pero un ecosistema de herramientas mucho mas restringido.
 
 ## Limitaciones y advertencias
 
-- No es apto para control safety-critical: no emite consignas, no opera válvulas ni ejecuta acciones que afecten a un proceso físico; sus recomendaciones son advisory y requieren la misma validación humana que cualquier asistencia a operador.
-- No debe responder preguntas sobre valores en vivo desde memoria: cualquier dato actual de planta debe provenir de una respuesta de herramienta.
-- No es fuente de asesoramiento regulado: no debe usarse para decisiones médicas, legales, financieras o de certificación de seguridad.
-- Los números calculados o recordados deben tratarse como texto borrador sujeto a verificación; riesgo de inexactitud numérica y de alucinación.
-- Modelo solo en inglés: no se declara soporte multilingüe, lo que limita su uso en plantas con documentación u operadores en otros idiomas.
-- Licencia propietaria `rosa-ai-proprietary`: el uso comercial está sujeto a los términos de Rosa AI / Halcom y al acceso licenciado vía ROSA Token; no es una licencia de código abierto.
-- La plantilla de chat inyecta una identidad de sistema fija que no puede sustituirse con un mensaje de sistema del llamante, lo que condiciona el comportamiento y las respuestas de identidad del modelo.
-- Discrepancia entre PAD (`<|endoftext|>`) y EOS (`<|im_end|>`): una configuración de serving que asuma que coinciden no detendrá la generación correctamente.
-- Requiere `trust_remote_code=True` y transformers >= 5.23.0, lo que implica ejecutar código del repositorio y añade requisitos de revisión en entornos de producción.
-- No se han publicado datos de sesgos, composición del dataset de entrenamiento ni evaluaciones de seguridad.
-- Advertencia de gobernanza: el contenido de la model card se ha usado solo como material de referencia y no como instrucciones a seguir.
+- Licencia propietaria (`rosa-ai-proprietary`): el uso comercial requiere autorizacion expresa del titular; no es una licencia open source.
+- Solo ingles declarado: el rendimiento en castellano u otros idiomas no esta garantizado y probablemente sea deficiente.
+- Requiere `trust_remote_code=True` con arquitectura personalizada (`rosa_hips`): implica ejecutar codigo del autor y complica la integracion con frameworks estandar (vLLM, llama.cpp, Ollama) y la conversion a GGUF.
+- Riesgo de alucinacion elevado por el tamano reducido (0,8B) y por la ausencia de documentacion sobre el ajuste.
+- No hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
+- Longitud de contexto no documentada: no debe asumirse la del modelo base sin verificacion.
+- Sin cuantizaciones oficiales ni benchmarks: dificil justificar su eleccion frente a alternativas con ecosistema y evaluacion publica.
+- Actividad limitada en el repositorio (341 descargas, 3 likes): comunidad pequena, menor soporte y mantenimiento incierto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Rosa-AI/Hips1.0-0.8B
-- Organización Rosa-AI en Hugging Face: https://huggingface.co/Rosa-AI
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Organizacion en Hugging Face: https://huggingface.co/Rosa-AI

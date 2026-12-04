@@ -2,97 +2,116 @@
 
 ## Resumen
 
-MBE Gemma 4 26B SysML es un adaptador LoRA de rango 16 entrenado por Vector Stream Systems LLC sobre el modelo instructivo Gemma 4 26B-A4B de Google, en su versión redistribuida por Unsloth. Su objetivo es generar modelos textuales en SysML v2, el lenguaje de modelado de sistemas de nueva generación, orientado a flujos de trabajo de ingeniería de sistemas basada en modelos (MBSE). Es la primera ronda de entrenamiento del agente que la empresa integra en su producto MBEstudio.
+MBE Gemma 4 26B SysML es un ajuste fino del modelo instructivo Gemma 4 26B-A4B de Google, desarrollado por Vector Stream Systems LLC (bajo el perfil de Hugging Face `radiosilent`) para la generación, reparación y colocación de modelos textuales en SysML v2, el lenguaje de modelado de sistemas de nueva generación. El modelo está pensado como motor del agente de MBEstudio, una herramienta de ingeniería de sistemas basada en modelos (MBSE). Esta es la segunda ronda de entrenamiento; la primera se conserva en la rama `round1` del repositorio.
 
-El modelo base es una arquitectura de mezcla de expertos (MoE) con 26.000 millones de parámetros totales, unos 4.000 millones activos por token y 128 expertos, lo que permite un coste de inferencia relativamente bajo para su tamaño total. El adaptador se entrenó con 422 ejemplos derivados de 55 modelos de referencia SysML v2 de licencia abierta, durante 2 épocas y 94 pasos, con una pérdida final de entrenamiento de 0,195.
+El modelo parte de una arquitectura de mezcla de expertos (MoE) con 26 mil millones de parámetros totales y aproximadamente 4 mil millones activos por token, lo que permite ejecutarlo en una sola GPU consumer o de gama media-alta. El ajuste se realizó mediante LoRA en proyecciones de atención, MLP y expertos, en precisión de 16 bits, sobre 12.764 filas de datos de entrenamiento derivadas de repositorios públicos y librerías de referencia de SysML v2, cada una validada por el compilador de MBEstudio.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso concreto de especialización vertical sobre un modelo MoE moderno con muy pocos recursos (un solo H100 y unos 6 minutos de entrenamiento). Por otro, el propio autor advierte de que esta primera ronda rinde por debajo del modelo base sin ajustar en su conjunto de evaluación, por lo que se publica como artefacto de investigación reproducible y no como modelo listo para producción.
+Su relevancia actual radica en que cubre un nicho muy específico —el modelado de sistemas formales— con un rendimiento medido sobre conjuntos de evaluación retenidos, y se distribuye en formato GGUF cuantizado Q4_K_M (16,8 GB) listo para Ollama, LM Studio y llama.cpp, además del adaptador LoRA en safetensors. La licencia Apache-2.0 facilita su uso comercial y su integración en pipelines de ingeniería.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer, 128 expertos; adaptador LoRA sobre proyecciones de atención, MLP y expertos |
-| Parametros totales | 26 000 millones (modelo base) |
-| Parametros activos | Aproximadamente 4 000 millones por token |
-| Longitud de contexto | 16 384 tokens (longitud de secuencia usada en entrenamiento); contexto nativo del modelo base no disponible |
-| Tipos de cuantizacion | El adaptador se entrenó en 16 bits sin cuantización de 4 bits; el modelo base admite cuantizaciones estándar (no se detallan en la información disponible) |
+| Arquitectura | Mezcla de expertos (MoE), transformer; 26B totales, ~4B activos por token |
+| Parámetros totales | 25.233.142.046 (dato real de safetensors) |
+| Parámetros activos | ~4B por token |
+| Longitud de contexto | No disponible (longitud de secuencia de entrenamiento: 16.384) |
+| Tipos de cuantización | Q4_K_M (GGUF); adaptador LoRA en 16 bits; pesos base en bf16 (no incluidos en esta versión) |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el modelo base se distribuye por separado |
-| Rango LoRA | 16, alpha 16, sin dropout |
-| Tamaño del repositorio | 2,0 GB |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | GGUF (Q4_K_M) y safetensors (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Gemma 4 26B-A4B-it, un transformer de mezcla de expertos con 128 expertos, 26.000 millones de parámetros totales y aproximadamente 4.000 millones activos por token. El ajuste es un LoRA de rango 16 y alpha 16, sin dropout, aplicado sobre las proyecciones de atención, las capas MLP y las proyecciones de los expertos. El entrenamiento se realizó con Unsloth y TRL en precisión de 16 bits, sin cuantización de 4 bits, sobre una única NVIDIA H100 de 80 GB en un centro de datos estadounidense, con un tiempo de cómputo de aproximadamente 6 minutos.
+El modelo base es Gemma 4 26B-A4B instruct de Google, una arquitectura de mezcla de expertos con 26B parámetros totales y aproximadamente 4B activos por token. Sobre él se aplicó un adaptador LoRA de 16 bits (sin cuantización durante el entrenamiento) en las proyecciones de atención, MLP y expertos. El entrenamiento se realizó con Unsloth y TRL, con una sola época, 1.596 pasos, tasa de aprendizaje 5e-5, longitud de secuencia 16.384 y una pérdida final de entrenamiento de 0,271. Todo el proceso se ejecutó en una única NVIDIA H100 de 80 GB en un centro de datos de EE. UU. en 79 minutos.
 
-El conjunto de datos consta de 422 ejemplos construidos exclusivamente a partir de 55 modelos de referencia SysML v2 con licencia abierta. El régimen de entrenamiento fue de 2 épocas y 94 pasos, con tasa de aprendizaje de 1e-4 y longitud de secuencia de 16 384 tokens, alcanzando una pérdida final de entrenamiento de 0,195. No se menciona en la información disponible el uso de RLHF, DPO ni ninguna otra fase de alineación posterior al ajuste supervisado. El autor reconoce que con solo 422 filas y dos épocas se produjo sobreajuste, y propone para la siguiente ronda más datos, una sola época, una tasa de aprendizaje menor y una comprobación de repeticiones.
+Los datos de entrenamiento consisten en 12.764 filas con modelos SysML v2 procedentes de repositorios públicos con licencias abiertas y librerías de referencia, cubriendo tareas de generación, reparación y rellenado (fill-in), cada una verificada por el compilador de MBEstudio. Además se incluyeron tareas de importación construidas a partir de fixtures de intercambio abiertos, que consisten en colocar requisitos y elementos importados dentro de un modelo existente. El modelo se entrenó y evaluó con el canal de razonamiento (thinking) desactivado, lo cual es un detalle operativo importante para el despliegue.
 
 ## Capacidades
 
-- Generación de modelos textuales en SysML v2: paquetes, partes, requisitos, puertos y conexiones en la sintaxis textual del estándar.
-- Especialización en ingeniería de sistemas basada en modelos (MBSE) a partir de instrucciones en lenguaje natural.
-- Generación de texto conversacional y seguimiento de instrucciones heredados del modelo base instructivo.
-- Formato de salida orientado a bloques de código `sysml`, aunque con fiabilidad degradada respecto al modelo base (véase la sección de benchmarks).
-- Capacidad multilingüe limitada al inglés según la model card; no se declaran otros idiomas.
-- No se documenta en la información disponible soporte de tool calling, function calling, razonamiento multi-paso con agentes, visión, audio ni modo de razonamiento explícito.
+- Generación de modelos textuales SysML v2 completos y sintácticamente válidos, verificados por compilador.
+- Reparación de modelos SysML v2 existentes con errores de compilación.
+- Rellenado (fill-in) de partes incompletas de un modelo SysML v2.
+- Colocación de importaciones: insertar requisitos y elementos importados en el propietario correcto dentro de un modelo existente.
+- Generación de JSON válido para tareas de importación y colocación estructurada.
+- Razonamiento multi-paso orientado a tareas de ingeniería de sistemas (MBSE).
+- Capacidad conversacional multi-turno (pipeline `text-generation`, `conversational`).
+- Soporte de plantilla de chat con canales de pensamiento (etiquetas think), aunque el modelo rinde mejor con el canal cerrado.
+- Capacidades generales heredadas del modelo base Gemma 4 26B-A4B instruct (generación de texto, código, matemáticas), aunque no evaluadas específicamente en esta ficha.
+- No se documenta soporte de tool calling ni function calling en la información disponible.
+- No se documenta capacidad de visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Prototipado rápido de modelos de sistemas: un ingeniero describe un sistema (por ejemplo, un cuadricóptero con cuatro rotores, una batería y dos requisitos) y el adaptador produce un borrador de paquete SysML v2 que después se revisa y valida con un parser.
-- Asistencia dentro de MBEstudio: el adaptador es la primera ronda del agente de la herramienta, por lo que sirve como referencia interna para medir la evolución del ajuste frente al modelo base en tareas de generación de SysML v2.
-- Investigación sobre ajuste eficiente: con 422 ejemplos, un solo H100 y unos 6 minutos de entrenamiento, es un caso reproducible para estudiar sobreajuste en LoRA de rango 16 sobre modelos MoE grandes.
-- Generación de esqueletos de requisitos y trazabilidad: dado un enunciado funcional, el modelo puede redactar bloques de requisitos en SysML v2 que el ingeniero completa y enlaza manualmente con elementos de diseño.
-- Comparación de estrategias de prompting frente al modelo base: el autor recomienda usar el modelo base con un buen system prompt para trabajo real, de modo que el adaptador sirve como línea base experimental en evaluaciones comparativas.
-- Formación y demostraciones: al ser un artefacto pequeño (2 GB) sobre un modelo base público, permite montar entornos de demostración de MBSE sin reentrenar desde cero.
-- No se recomienda su uso directo en producción sin validación automática de la salida, dado el deterioro de formato observado en la evaluación del propio autor.
+- Generación de modelos SysML v2 en MBEstudio: el modelo escribe paquetes, requisitos, partes y conexiones a partir de una descripción en lenguaje natural, con validación automática por el compilador integrado. Es adecuado porque fue entrenado específicamente sobre pares descripción-modelo verificados.
+- Reparación automática de modelos con errores de compilación: dado un modelo que no compila, el modelo propone una versión corregida; en la evaluación retenida pasó de 28/32 a 32/32 en la tarea de reparación de corpus.
+- Colocación de importaciones en modelos existentes: al integrar requisitos importados de otras fuentes, el modelo decide el propietario correcto dentro del modelo destino y emite JSON válido, con un 14/19 en el conjunto de evaluación estrictamente retenido.
+- Asistencia a ingenieros de sistemas en la fase de diseño conceptual: el modelo puede generar borradores de arquitectura SysML v2 (por ejemplo, un cuadricóptero con cuatro rotores, batería y requisitos) que el ingeniero revisa y refina.
+- Despliegue local en entornos con requisitos de confidencialidad: al ejecutarse con Ollama o llama.cpp en una sola GPU, ningún dato sale de la máquina, lo que encaja en proyectos de defensa, aeroespacial o automoción con datos sensibles.
+- Integración en pipelines de CI/CD de modelado: el modelo puede usarse como paso de validación y autocorrección de modelos SysML v2 antes de fusionar cambios en un repositorio de ingeniería de sistemas.
+- Formación y prototipado de equipos MBSE: sirve como motor de un asistente interno que explica y propone estructuras SysML v2, con la ventaja de la licencia Apache-2.0 para uso comercial.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluación sobre 46 prompts reservados, cada uno pidiendo un modelo SysML v2 del conjunto de referencia abierto, con comprobación automática de cada respuesta.
+Evaluación de colocación de importaciones sobre 19 filas con archivos fuente retenidos a nivel de repositorio (el modelo nunca vio esos archivos), con thinking desactivado:
 
-| Comprobación | Gemma 4 26B-A4B base | Este adaptador |
+| Sistema | Propietario correcto | JSON válido | Declaración exacta |
+|---|---|---|---|
+| Baseline de solapamiento de palabras | 2 / 19 | — | — |
+| Gemma 4 26B-A4B base | 10 / 19 | 19 / 19 | 7 / 19 |
+| **Round 2 (este modelo)** | **14 / 19** | 19 / 19 | 10 / 19 |
+| Claude Sonnet (referencia) | 18 / 19 | 19 / 19 | 15 / 19 |
+
+Con el canal de pensamiento abierto, el modelo baja a 8/19 en esta misma tarea, porque fue entrenado con thinking desactivado.
+
+Subconjunto retenido original de 196 filas (68 de colocación de importaciones más 128 estratificadas), decodificación greedy, base y ajustado evaluados de la misma forma:
+
+| Comprobación | Gemma 4 26B-A4B base | Round 2 |
 |---|---|---|
-| La respuesta es exactamente un bloque de código `sysml` | 46 / 46 | 43 / 46 |
-| Llaves balanceadas en el texto del modelo | 46 / 46 | 38 / 46 |
+| La respuesta compila limpia (128 filas de generación y reparación) | 86 / 128 | **118 / 128** |
+| Colocación de importaciones: propietario correcto (68 filas; baseline de solapamiento 10/68) | 27 / 68 | 57 / 68 |
+| Coincidencia exacta con la respuesta de referencia (196 filas) | 11 / 196 | 94 / 196 |
+| Respuestas atrapadas en bucles de repetición | 0 | 0 |
 
-El adaptador también produce ocasionalmente bucles en líneas `import` (una respuesta contenía 101 de ellas). No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la información disponible.
+Compilación limpia por tarea (base → round 2): importación 12 → 30 de 32, corpus 21 → 24 de 32, reparación de corpus 28 → 32 de 32, rellenado de corpus 19 → 24 de 24, reparación de referencia 6 → 8 de 8.
+
+Comprobación del archivo cuantizado sobre 20 filas retenidas (10 de colocación, 10 de compilación): el Q4_K_M colocó 10/10 correctamente y compiló limpio en 8/10, frente a 10/10 y 9/10 del modelo bf16 round 2 y 6/10 y 8/10 del modelo base. Sin bucles de repetición.
 
 ## Requisitos de hardware
 
-- El modelo base requiere aproximadamente 52 GB de memoria de GPU en bf16, según la model card.
-- GPU recomendadas: NVIDIA H100 de 80 GB para el entrenamiento y para inferencia en bf16 sin cuantizar; una A100 de 80 GB sería suficiente por capacidad de memoria, aunque no se cita explícitamente.
-- No cabe en GPU de consumo en bf16. Con cuantización del modelo base a 8 o 4 bits podría reducirse el requisito, pero la información disponible no aporta cifras verificadas para esas configuraciones.
-- Opciones de despliegue: la model card solo documenta el uso con `transformers` y `peft` (`PeftModel.from_pretrained` sobre el modelo base). No se detallan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles. El único dato de cómputo es el tiempo de entrenamiento (unos 6 minutos en una H100 para 94 pasos).
-- Se recomienda un `repetition_penalty` cercano a 1,1 para mitigar los bucles de `import`.
+- VRAM estimada para inferencia: aproximadamente 18 GB de memoria GPU con el archivo Q4_K_M (16,8 GB en disco).
+- GPU recomendadas: NVIDIA H100 80 GB (usada para entrenamiento), A100, y para inferencia una sola GPU con al menos 18-20 GB de VRAM.
+- Cabe en GPU consumer: sí, en tarjetas con 24 GB o más (RTX 3090, RTX 4090, RTX 5090). En tarjetas de 16 GB no cabe el Q4_K_M completo sin offloading a CPU.
+- Opciones de despliegue: Ollama, LM Studio, llama.cpp (con el GGUF Q4_K_M); transformers + PEFT para aplicar el adaptador LoRA sobre el modelo base en bf16; vLLM y TGI no están documentados explícitamente en la información disponible, pero el adaptador es compatible con el ecosistema transformers.
+- Latencia y throughput estimados: no disponible. El autor solo documenta que el entrenamiento en una H100 tardó 79 minutos y que la inferencia con thinking abierto es más lenta y menos precisa.
+- El adaptador LoRA (2,0 GB) requiere cargar el modelo base completo en bf16, lo que eleva los requisitos de memoria a los del modelo base (26B parámetros en bf16, aproximadamente 52 GB).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Estado |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MBE Gemma 4 26B SysML (este adaptador) | 26B totales / ~4B activos (LoRA rango 16) | 16 384 en entrenamiento | SysML v2, MBSE | Apache-2.0 | Experimental, rinde por debajo del base en formato |
-| Gemma 4 26B-A4B-it (base) | 26B totales / ~4B activos | No disponible | Generalista instructivo | Apache-2.0 (según la información disponible) | Recomendado por el propio autor para trabajo real |
-| Alternativas especializadas en SysML v2 | No disponible | No disponible | No disponible | No disponible | No se han identificado en la información proporcionada |
+| MBE Gemma 4 26B SysML (este) | 26B totales, ~4B activos | No disponible (entrenamiento 16.384) | SysML v2 / MBSE | Apache-2.0 | GGUF Q4_K_M + adaptador LoRA |
+| Gemma 4 26B-A4B instruct (base) | 26B totales, ~4B activos | No disponible | Propósito general | Apache-2.0 (según base) | Pesos completos |
+| Claude Sonnet (referencia del autor) | No disponible | No disponible | Propósito general | Propietaria | API |
+| Baseline de solapamiento de palabras | — | — | Heurístico | — | — |
 
-No se dispone de datos de benchmarks comparativos con otros adaptadores o modelos especializados en SysML v2 en la información proporcionada.
+La comparación con Claude Sonnet se incluye solo como referencia de la evaluación del autor: en la tarea de colocación de importaciones sobre 19 filas, Claude Sonnet obtuvo 18/19 frente a 14/19 de este modelo. No se dispone de comparativas con otros modelos especializados en SysML v2 en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La primera ronda es menos fiable que el modelo base en formato de salida: 43/46 frente a 46/46 en bloque único `sysml` y 38/46 frente a 46/46 en llaves balanceadas.
-- Sobreajuste documentado: 422 ejemplos y 2 épocas producen bucles de repetición, incluido un caso con 101 líneas `import`.
-- Entrenado solo con 55 modelos de referencia abiertos; no ha visto bibliotecas propietarias ni específicas de dominio.
-- La salida debe validarse siempre con un parser o herramienta SysML v2 antes de su uso; el modelo genera un borrador para revisión de un ingeniero, no un diseño terminado.
-- Idiomas: solo inglés declarado.
-- Riesgo de alucinación en la sintaxis y en la semántica del modelo generado, agravado por el sobreajuste.
-- Licencia Apache-2.0, la misma que el modelo base, sin restricciones comerciales adicionales declaradas en la información disponible.
-- El autor recomienda explícitamente no usar este adaptador para trabajo real y emplear el modelo base con un buen system prompt.
+- La evaluación principal es un subconjunto de 196 filas, no el conjunto completo retenido de 1.498 filas. Las filas se dividieron individualmente, no por repositorio fuente, por lo que filas retenidas pueden compartir repositorio e incluso archivo con filas de entrenamiento. Esto infla la puntuación de colocación: 41 de los 46 archivos detrás de las 68 filas de colocación también estaban en entrenamiento. El autor recomienda usar el resultado de 19 filas (14/19) en lugar de 57/68.
+- El modelo fue entrenado y evaluado con thinking desactivado. Si se deja el canal de pensamiento abierto, el rendimiento cae (8/19 frente a 14/19 en colocación) y las respuestas son más lentas. Es imprescindible usar la plantilla de chat que cierra el canal de pensamiento.
+- Solo soporta inglés (`language: en`). No se documenta soporte multilingüe, lo que limita su uso en entornos en castellano sin traducción previa.
+- Riesgo de alucinación: aunque el autor reporta 0 bucles de repetición, no se documenta una evaluación específica de alucinación semántica en modelos SysML v2. La validación por compilador mitiga errores sintácticos, pero no errores de modelado conceptual.
+- Sesgos conocidos: no disponible. No se documenta ninguna evaluación de sesgos.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base (Gemma 4 26B-A4B) y los términos de uso de Google para modelos Gemma, que pueden imponer condiciones adicionales.
+- El adaptador LoRA requiere cargar el modelo base completo en bf16, lo que eleva los requisitos de memoria muy por encima del GGUF cuantizado.
+- No se documenta soporte de tool calling ni function calling, lo que limita su integración en agentes que dependan de llamadas a herramientas estructuradas.
+- La cuantización Q4_K_M introduce una ligera pérdida de precisión: 8/10 en compilación limpia frente a 9/10 del bf16 en la comprobación de 20 filas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/radiosilent/mbe-gemma4-26b-sysml
-- Modelo base (copia de los pesos de Google): https://huggingface.co/unsloth/gemma-4-26B-A4B-it
-- MBEstudio (producto del autor): https://vectorstreamsystems.com/mbestudio/
-- Sitio del autor: https://vectorstreamsystems.com/
+- Rama round 1: https://huggingface.co/radiosilent/mbe-gemma4-26b-sysml/tree/round1
+- Modelo base (unsloth/gemma-4-26B-A4B-it): https://huggingface.co/unsloth/gemma-4-26B-A4B-it
+- MBEstudio (Vector Stream Systems): https://vectorstreamsystems.com/mbestudio/

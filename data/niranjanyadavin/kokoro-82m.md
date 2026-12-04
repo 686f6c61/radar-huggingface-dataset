@@ -2,101 +2,97 @@
 
 ## Resumen
 
-Kokoro-82M es un modelo de síntesis de voz (text-to-speech) de 82 millones de parámetros desarrollado originalmente por hexgrad sobre la arquitectura StyleTTS 2 combinada con un vocoder ISTFTNet. La versión aquí descrita, publicada por NiranjanYadavIN, es una reempaquetado del modelo base en formato `.litertlm` para su ejecución totalmente local mediante MediaPipe Text-to-Speech y LiteRT-LM, el runtime de inferencia on-device de Google. El resultado es un único fichero que contiene el modelo acústico y el vocoder en INT8, las 54 voces de Kokoro v1.0 y los front-ends de normalización de texto y grafema-a-fonema para 9 idiomas, sin dependencias de Python ni librerías fonéticas GPL externas.
+Kokoro-82M en formato LiteRT-LM es una empaquetación del modelo de síntesis de voz hexgrad/Kokoro-82M (82 millones de parámetros, arquitectura StyleTTS 2 + ISTFTNet) realizada por NiranjanYadavIN para su ejecución completamente en dispositivo mediante MediaPipe Text-to-Speech y el runtime LiteRT-LM de Google. El paquete `.litertlm` incluye en un único fichero los pesos del modelo acústico y del vocoder cuantizados a INT8, las 54 voces de Kokoro v1.0 y los front-ends de texto (normalización y conversión grafema-fonema) para 9 idiomas o dialectos, sin dependencia de Python, de red ni de bibliotecas fonéticas GPL.
 
-La relevancia de este empaquetado radica en que traslada un TTS multilingüe de calidad a dispositivos móviles, navegadores y sistemas embebidos sin conexión de red: sintetiza voz a 24 kHz entre 6 y 10 veces más rápido que tiempo real en una GPU de Galaxy S26 con FP16 y un pico de memoria de aproximadamente 0,35 GB. Frente al Kokoro original, que requiere un entorno Python en servidor, esta variante mantiene la inteligibilidad (según el autor, iguala o supera al modelo original en un benchmark de 800 frases en 8 idiomas) y añade streaming de audio, alineación de timestamps a nivel de palabra y cancelación de síntesis en curso.
+El modelo resuelve el problema de desplegar TTS multilingüe de calidad en Android, iOS, macOS, Web y C++ sin infraestructura servidor. Con 295 MB por fichero y un pico de memoria de aproximadamente 0,35-0,5 GB en la variante GPU, sintetiza habla a 24 kHz y entre 6 y 10 veces más rápido que tiempo real en una GPU de Galaxy S26 con precisión FP16.
 
-El modelo cubre inglés americano y británico, español, francés, italiano, portugués brasileño, hindi, chino mandarín y japonés, con licencia Apache-2.0 en todo el stack, lo que lo hace apto para integración comercial en aplicaciones Android, iOS, macOS, web, Python y C++.
+Su relevancia actual radica en que permite integrar voz en aplicaciones edge y en pipelines de LLM en dispositivo con streaming de tokens a audio, timestamps a nivel de palabra y cambio de voz e idioma sin recargar pesos, todo bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StyleTTS 2 (modelo acústico) + vocoder ISTFTNet, exportado a LiteRT/MediaPipe |
-| Parametros totales | 82 M (modelo base Kokoro-82M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS; segmenta por frases y cláusulas en streaming) |
-| Tipos de cuantizacion | INT8 (modelo acústico y vocoder); FP16 y FP32 en ejecución GPU |
-| Idiomas soportados | en (US/UK), es, fr, it, pt (BR), hi, zh (mandarín), ja |
+| Arquitectura | StyleTTS 2 + ISTFTNet (modelo acústico + vocoder) |
+| Parametros totales | 82 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
+| Tipos de cuantizacion | INT8 en modelo acústico y vocoder; precision FP16 o FP32 en GPU; variante CPU con dequantize explícito para XNNPACK |
+| Idiomas soportados | en (US y GB), es, fr, it, pt (Brasil), hi, zh (mandarín), ja |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM / MediaPipe); `.tflite` FP32 en `legacy/` (obsoleto) |
+| Formato de pesos | `.litertlm` (LiteRT-LM); `.tflite` legacy en `legacy/` (obsoleto) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Kokoro-82M emplea StyleTTS 2, un enfoque de TTS con modelado de estilo por difusión sobre representaciones fonéticas, acoplado a un vocoder ISTFTNet que genera la forma de onda a 24 kHz. Esta variante no reentrena el modelo: cuantiza el modelo acústico y el vocoder a INT8 y los exporta como grafos LiteRT dentro de un bundle `.litertlm`, con los front-ends de normalización de texto y G2P integrados en el propio fichero. Se ofrecen dos builds: una con el vocoder en INT8 con activaciones en coma flotante, pensada para ejecutarse en la GPU vía el delegado GPU de LiteRT (OpenCL, WebGPU o Metal), y otra con operaciones de desquantización explícitas para que XNNPACK en CPU produzca audio limpio a costa de más memoria.
+El modelo subyacente es Kokoro-82M, un sistema TTS de 82 millones de parámetros que combina StyleTTS 2 para la generación acústica con ISTFTNet como vocoder. La empaquetación LiteRT-LM exporta el grafo del vocoder de forma que los valores intermedios permanezcan en el rango FP16, lo que permite ejecución nativa en GPU y reduce aproximadamente a la mitad la latencia del vocoder frente a FP32. El paquete incluye dos variantes: una optimizada para GPU (convoluciones del vocoder con pesos INT8 y activaciones en coma flotante, ejecutables en OpenCL, WebGPU y Metal) y otra para CPU o GPU (con operaciones de dequantize explícitas para que XNNPACK genere audio limpio en CPU).
 
-Los detalles de composición del dataset de entrenamiento, número de tokens y uso de RLHF o DPO no están disponibles en la información proporcionada. La innovación técnica destacable de este empaquetado es la exportación del grafo del vocoder de forma que los valores intermedios se mantengan dentro del rango FP16, lo que habilita ejecución nativa en FP16 en GPU y reduce aproximadamente a la mitad la latencia del vocoder frente a FP32.
+No se dispone en la información proporcionada de detalles sobre el corpus de entrenamiento, el número de tokens, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card tampoco documenta innovaciones de decodificación especulativa ni atención lineal; las innovaciones destacadas son de despliegue: front-ends de texto autocontenidos para 9 idiomas sin bibliotecas GPL, streaming de síntesis por límites de frase y cláusula, y streaming de tokens desde un LLM en dispositivo.
 
 ## Capacidades
 
-- Síntesis de voz multilingüe en 9 idiomas y dialectos con las 54 voces de Kokoro v1.0.
-- Salida de audio PCM mono a 24 kHz en float32 normalizado en `[-1.0, 1.0]`.
-- Síntesis en streaming de baja latencia (`synthesizeStream` / `synthesize_stream`): segmenta entradas multi-frase en límites de frase y cláusula y emite `AudioChunk` a medida que termina cada fragmento.
-- Streaming de texto desde un LLM on-device (`openStream` / `start_stream` con `pushText` / `push_text` y `finishInput` / `finish_input`), con inicio de síntesis en cuanto llega el primer límite de frase.
-- Timestamps a nivel de palabra (`wordTimestamps` / `word_timestamps`) con `word`, `startChar`, `endChar`, `startSec` y `endSec`, mapeados a offsets de caracteres del texto de entrada.
-- Cambio de voz e idioma por utterance mediante `SynthesisOptions` (`voiceId`, `locale`) sin recargar pesos; el idioma se infiere del `voiceId` si se omite `locale`.
-- Control de velocidad de habla (`speakingRate` en `(0.0, 4.0]`, por defecto `1.0`).
-- Cancelación de síntesis en curso sin bloqueos (`cancel()`), con integración en corrutinas Kotlin y Swift.
-- Despliegue en Android, iOS, macOS, Python, Web y C++.
+- Síntesis de voz multilingüe en 9 idiomas o dialectos: inglés americano y británico, español, francés, italiano, portugués brasileño, hindi, mandarín y japonés.
+- 54 voces Kokoro v1.0 incluidas en el paquete, con cambio de voz e idioma por utterance sin recargar pesos.
+- Streaming de síntesis de baja latencia (`synthesizeStream` / `synthesize_stream`) con segmentación automática en frases y cláusulas y entrega de buffers `AudioChunk`.
+- Streaming en tiempo real desde un LLM (`openStream` / `start_stream`) con empuje incremental de deltas de texto y comienzo de síntesis en cuanto llega el primer límite de frase.
+- Timestamps a nivel de palabra (`wordTimestamps` / `word_timestamps`) con campos `word`, `startChar`, `endChar`, `startSec` y `endSec` mapeados a offsets de carácter del texto de entrada.
+- Control de velocidad de habla (`speakingRate` en el rango (0.0, 4.0], por defecto 1.0).
+- Cancelación de barge-in sin bloqueos mediante `cancel()`, con aborto de la síntesis en curso en milisegundos desde Kotlin o Swift.
+- Salida de audio PCM mono a 24 kHz en float32 normalizado en [-1.0, 1.0].
+- Ejecución en Android, iOS, macOS, Python, Web y C++ mediante MediaPipe Text-to-Speech y LiteRT-LM.
 
 ## Casos de uso
 
-- Lectura por voz en aplicaciones móviles: integración del bundle en Android o iOS con MediaPipe para narrar artículos o notificaciones sin conexión, usando los timestamps por palabra para resaltar el texto a medida que se lee.
-- Asistentes conversacionales on-device: encadenar la salida en streaming de un LLM local con `openStream` para que la voz empiece a sonar en cuanto se completa la primera frase, con cancelación inmediata si el usuario interrumpe.
-- Accesibilidad para personas con discapacidad visual: conversión de texto a voz a 24 kHz con selección de voz e idioma por utterance y control de velocidad entre 0 y 4 veces la tasa normal.
-- Aprendizaje de idiomas: reproducción de frases en español, francés, italiano, portugués, hindi, chino mandarín o japonés con las voces nativas correspondientes, aprovechando el G2P integrado para una pronunciación correcta.
-- Audioguías y navegación sin red: síntesis local en dispositivos sin conectividad (vehículos, museos, zonas rurales) con un pico de memoria de 0,35-0,5 GB en la build GPU.
-- Integración en pipelines de CI y servidores sin GPU: uso de la build CPU/GPU `kokoro_int8_fp16.litertlm` con XNNPACK para generar locuciones de prueba o doblaje automatizado en entornos headless.
-- Aplicaciones web sin backend: ejecución en navegador mediante WebGPU o WASM CPU, útil para herramientas de lectura o demos interactivas que no pueden enviar texto a un servidor por privacidad.
+- Lectura por voz en aplicaciones móviles: integración del paquete `.litertlm` en una app Android o iOS mediante MediaPipe TextToSpeech para narrar artículos o libros, con timestamps de palabra que permiten resaltar el texto a medida que se lee.
+- Asistentes conversacionales en dispositivo: uso de `openStream` para conectar la salida de un LLM local con la síntesis de voz, de modo que el asistente empiece a hablar en cuanto el modelo emite la primera frase, sin esperar a completar la respuesta.
+- Accesibilidad: conversión de texto a voz para personas con discapacidad visual o dificultades de lectura, aprovechando el control de velocidad y el cambio de voz sin recargar el modelo.
+- Navegación y avisos en tiempo real: generación de instrucciones de voz en apps de mapas o conducción con latencia baja y cancelación inmediata cuando cambia la ruta, gracias a `cancel()` y a la síntesis en streaming.
+- Aprendizaje de idiomas: reproducción de frases en los 9 idiomas soportados con voces nativas y control de velocidad, útil para ejercicios de pronunciación y comprensión auditiva.
+- Lectura de notificaciones y mensajes: síntesis en segundo plano de notificaciones push o mensajes con la voz e idioma configurados por el usuario, sin conexión de red y con un pico de memoria de 0,35-0,5 GB en GPU.
+- Kioscos y dispositivos embebidos: despliegue en hardware sin GPU dedicada usando la variante CPU/GPU (`kokoro_int8_fp16.litertlm`), que mantiene audio inteligible con XNNPACK.
 
 ## Benchmarks y rendimiento
 
-El autor reporta un benchmark de inteligibilidad de 800 frases en 8 idiomas en el que el modelo empaquetado iguala o supera al Kokoro original ejecutándose en servidor. No se publican cifras numéricas desglosadas (MOS, WER, etc.) en la información disponible.
+La model card reporta una prueba de inteligibilidad sobre 800 frases en 8 idiomas en la que el modelo empaquetado iguala o supera al Kokoro original ejecutado en servidor. También indica una velocidad de síntesis de 6 a 10 veces más rápida que tiempo real en la GPU de un Galaxy S26 con FP16 y un pico de memoria de aproximadamente 0,35 GB. No se publican cifras de MMLU, HumanEval, GSM8K ni métricas TTS estándar como MOS o WER en la información disponible.
 
-| Metrica | Valor |
-|---|---|
-| Velocidad de síntesis | 6-10x tiempo real en GPU de Galaxy S26 con FP16 |
-| Memoria pico (build GPU) | ~0,35-0,5 GB |
-| Memoria pico (build CPU/GPU) | ~0,7-0,95 GB |
-| Benchmark de inteligibilidad | Iguala o supera a Kokoro en servidor (800 frases, 8 idiomas); cifras no disponibles |
-| MMLU / HumanEval / GSM8K | no aplica (modelo TTS) |
+| Metrica | Resultado | Condiciones |
+|---|---|---|
+| Velocidad de síntesis | 6-10x tiempo real | GPU Galaxy S26, FP16 |
+| Pico de memoria (variante GPU) | ~0,35-0,5 GB | GPU con delegado LiteRT |
+| Pico de memoria (variante CPU/GPU) | ~0,7-0,95 GB | CPU o GPU |
+| Inteligibilidad | Iguala o supera a Kokoro en servidor | 800 frases, 8 idiomas |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: ~0,35-0,5 GB de pico con `kokoro_int8_gpu_fp16.litertlm` en GPU; ~0,7-0,95 GB con `kokoro_int8_fp16.litertlm` en CPU o GPU.
-- GPU recomendadas: cualquier GPU soportada por el delegado GPU de LiteRT (OpenCL, WebGPU o Metal), incluidas GPU integradas de móviles y portátiles; no requiere A100 ni H100.
-- Cabe en GPU de consumo: sí, en cualquier GPU de portátil o móvil con OpenCL, WebGPU o Metal; también funciona en CPU pura con XNNPACK.
-- Opciones de despliegue: MediaPipe Text-to-Speech Task y LiteRT-LM en Android, iOS, macOS, Python, Web y C++; en Android se requieren las librerías aceleradoras en `prebuilt/android_arm64/*.so` junto al runner.
-- Latencia y throughput: 6-10x tiempo real en GPU de Galaxy S26 con FP16; el vocoder en FP16 reduce la latencia aproximadamente a la mitad frente a FP32. No se publican cifras de latencia por utterance ni de throughput en servidor.
+- VRAM o memoria estimada: 0,35-0,5 GB de pico con la variante GPU (`kokoro_int8_gpu_fp16.litertlm`); 0,7-0,95 GB con la variante CPU/GPU (`kokoro_int8_fp16.litertlm`).
+- GPU recomendadas: cualquier GPU soportada por el delegado GPU de LiteRT (OpenCL, WebGPU o Metal); en móvil se cita la GPU de un Galaxy S26. No se especifican modelos de escritorio concretos como A100, H100 o RTX 4090 en la información disponible.
+- Cabe en GPU de consumo: sí, dado el reducido tamaño del modelo (82 M de parámetros) y el pico de memoria inferior a 1 GB; la model card no detalla modelos concretos de GPU de consumo.
+- Opciones de despliegue: MediaPipe Text-to-Speech Task y LiteRT-LM en Android, iOS, macOS, Python, Web y C++; en Android se requieren las librerías aceleradoras del delegado GPU en `prebuilt/android_arm64/*.so`.
+- Latencia y throughput: 6-10x tiempo real en GPU de Galaxy S26 con FP16; la ejecución FP16 en GPU reduce aproximadamente a la mitad la latencia del vocoder frente a FP32. No se publican cifras de latencia absoluta por frase.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Idiomas | Formato / despliegue | Licencia | Notas |
 |---|---|---|---|---|---|
-| Kokoro-82M (hexgrad, este empaquetado) | 82 M | 9 idiomas/dialectos | `.litertlm` on-device (MediaPipe/LiteRT) | Apache-2.0 | 54 voces, streaming, timestamps por palabra, sin dependencias Python |
-| hexgrad/Kokoro-82M (original) | 82 M | 9 idiomas/dialectos | PyTorch, requiere entorno Python en servidor | Apache-2.0 | Modelo base; sin empaquetado on-device ni streaming integrado |
-| NiranjanYadavIN/Kokoro-82M-ONNX | 82 M | no disponible en la información | ONNX | no disponible en la información | Existe una versión más reciente en onnx-community/Kokoro-82M-v1.0-ONNX |
+| Kokoro-82M LiteRT-LM (este) | 82 M | 9 | `.litertlm`, on-device (Android, iOS, Web, C++) | Apache-2.0 | INT8, 54 voces, streaming y timestamps |
+| hexgrad/Kokoro-82M (original) | 82 M | 9 | PyTorch, servidor | Apache-2.0 | Modelo base; requiere Python y bibliotecas fonéticas externas |
+| Kokoro-82M `.tflite` legacy | 82 M | en | `.tflite`, CPU | Apache-2.0 | Obsoleto; solo inglés, tres grafos bucketed y demo de longitud fija |
 
-No se dispone de datos de benchmarks comparativos numéricos entre estas variantes en la información proporcionada.
+No se dispone en la información proporcionada de comparativas con otros sistemas TTS on-device como Piper, VITS o Coqui TTS.
 
 ## Limitaciones y advertencias
 
-- El modelo base Kokoro-82M puede presentar sesgos en la pronunciación y el timbre según la voz y el idioma; no se documentan evaluaciones de sesgo en la información disponible.
-- Riesgo de errores de pronunciación en palabras ambiguas, nombres propios o texto no normalizado; el G2P integrado mitiga pero no elimina estos fallos.
-- La build GPU, si se ejecuta con `Delegate.CPU` o sin acelerador GPU disponible, produce audio inteligible pero potencialmente más ruidoso; para dispositivos solo CPU debe usarse `kokoro_int8_fp16.litertlm`.
-- El fichero FP32 `.tflite` en `legacy/` está obsoleto (solo inglés, solo CPU) y no debe usarse en integraciones nuevas.
-- La licencia Apache-2.0 cubre el empaquetado y evita librerías fonéticas GPL, pero conviene verificar las condiciones del modelo base hexgrad/Kokoro-82M para uso comercial.
-- No hay datos publicados sobre latencia en servidores, throughput concurrente ni calidad medida con MOS en la información disponible.
-- El repositorio indica 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria amplia de esta variante concreta.
+- La variante GPU ejecutada con `Delegate.CPU` o sin acelerador GPU disponible hace que el vocoder corra en CPU de forma silenciosa: el habla sigue siendo inteligible pero puede sonar más ruidosa; para dispositivos solo CPU debe usarse `kokoro_int8_fp16.litertlm`.
+- El fichero FP32 `.tflite` de la raíz del repositorio está obsoleto y se ha movido a `legacy/`; las integraciones nuevas deben usar los ficheros `.litertlm`.
+- No se documentan en la información disponible sesgos de voces o idiomas, tasas de alucinación (no aplica en el mismo sentido que en LLM, pero sí posibles errores de pronunciación o normalización) ni limitaciones de longitud de entrada más allá de la segmentación por frases.
+- La calidad de pronunciación depende de los front-ends G2P incluidos; no se detalla su cobertura ante neologismos, siglas o texto mixto de varios idiomas en una misma utterance.
+- La licencia Apache-2.0 permite uso comercial, pero debe verificarse la procedencia de las 54 voces incluidas en el paquete base.
+- El rendimiento de 6-10x tiempo real se ha medido en un dispositivo concreto (Galaxy S26); en hardware más antiguo o sin GPU los tiempos pueden degradarse notablemente.
 
 ## Enlaces
 
-- Hugging Face (este empaquetado): https://huggingface.co/NiranjanYadavIN/Kokoro-82M
+- Modelo en Hugging Face: https://huggingface.co/NiranjanYadavIN/Kokoro-82M
 - Modelo base: https://huggingface.co/hexgrad/Kokoro-82M
 - Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
 - MediaPipe Text-to-Speech Task: https://ai.google.dev/edge/mediapipe/solutions/audio/text_to_speech
-- Versión ONNX del mismo autor: https://huggingface.co/NiranjanYadavIN/Kokoro-82M-ONNX
-- Perfil del autor: https://huggingface.co/NiranjanYadavIN
 - Ficheros legacy: https://huggingface.co/litert-community/Kokoro-82M/tree/main/legacy
-- Paper StyleTTS 2 (arXiv:2306.07691): https://arxiv.org/abs/2306.07691
-- Paper ISTFTNet (arXiv:2203.02395): https://arxiv.org/abs/2203.02395
+- Paper StyleTTS 2: https://arxiv.org/abs/2306.07691
+- Paper ISTFTNet: https://arxiv.org/abs/2203.02395

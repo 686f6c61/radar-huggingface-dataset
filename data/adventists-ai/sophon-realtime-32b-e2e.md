@@ -2,76 +2,73 @@
 
 ## Resumen
 
-Sophon-Realtime-32B-E2E es un modelo de voz a voz (speech-to-speech) en modo full-duplex desarrollado por Adventists AI (adventists-ai), pensado para construir agentes de voz conversacionales con latencia muy baja. El sistema combina un "cerebro" de 32B parámetros que escucha, detecta el fin de turno y redacta respuestas con etiquetas de sonido, con una "cabeza de habla" (talker) de aproximadamente 350 millones de parámetros que convierte esas respuestas en vectores de audio continuos a unas 6,5 tramas por segundo, sin pasar por tokens de voz.
+Sophon-Realtime-32B-E2E es un modelo de voz a voz (audio-to-audio) en modo full-duplex desarrollado por Adventists AI (AI降临派). Resuelve el problema de construir agentes de voz conversacionales de baja latencia que escuchan, deciden si el usuario ha terminado de hablar y responden con voz expresiva en una sola GPU. La arquitectura combina un "cerebro" de 32B parámetros que genera texto con etiquetas de sonido y una "cabeza hablante" (talker) de aproximadamente 350 millones de parámetros que convierte ese texto en vectores de audio continuos sin pasar por tokens de voz discretos.
 
-La novedad de la variante E2E frente a las versiones Tag y Flash del mismo cerebro es que la síntesis de audio se hace de extremo a extremo desde vectores continuos, lo que permite emitir risas, toses, suspiros, respiraciones y énfasis en el mismo flujo, además de lograr el primer paquete de audio en unos 0,25 segundos en una sola GPU H100 de 80 GB. Todo el sistema (cerebro, cabeza de habla y decodificador) cabe en una única tarjeta de 80 GB, con un consumo real de unos 70 GB.
+La innovación principal es la generación end-to-end de audio: el talker empieza a leer la respuesta mientras el cerebro todavía la está escribiendo, produciendo unos 6,5 fotogramas por segundo de vectores continuos que un decodificador de dos pasos y un vocoder restauran a audio de 24 kHz. Risas, toses, suspiros, respiraciones y énfasis los emite el propio talker en el mismo flujo, sin que se pronuncien como texto. Todo el sistema (cerebro, talker y decodificador) cabe en una única GPU de 80 GB con unos 70 GB de ocupación real.
 
-El modelo se publica bajo licencia Apache-2.0, soporta chino e inglés, y está orientado a despliegues de agentes de voz en producción donde importan tanto la expresividad como la latencia. La versión de código 1.3.0 añade clonación de voz zero-shot en el modo de despliegue vLLM-Omni, sin cambios en los pesos.
+Según la model card, es la variante E2E de la familia Sophon-Realtime v1, que incluye también Tag y Flash sobre el mismo cerebro. El modelo está publicado bajo licencia Apache-2.0, soporta chino e inglés y declara el primer paquete de audio en torno a 0,25 segundos en una H100.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema híbrido: cerebro transformer de 32B (pesos base + LoRA de respuesta con etiquetas) + cabeza de habla (talker, ~350M) + decodificador de 2 pasos + vocoder |
-| Parámetros totales | 32B (cerebro) + ~350M (cabeza de habla); total del sistema no disponible de forma agregada |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | FP8 (cerebro en `thinker/` para vLLM-Omni, ~36 GB); no se detallan otras cuantizaciones |
-| Idiomas soportados | Chino (zh) e inglés (en) |
-| Licencia | Apache-2.0 (código y pesos) |
-| Formato de pesos | safetensors |
+| Arquitectura | Cerebro transformer de 32B + cabeza hablante (talker) de ~350M + decodificador de 2 pasos y vocoder; generacion de audio end-to-end en vectores continuos |
+| Parametros totales | 32B (cerebro) + ~350M (talker) + decodificador/vocoder |
+| Parametros activos | no disponible (no se describe como MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8 en el cerebro (directorio `thinker/`, ~36 GB); no se detallan otras cuantizaciones |
+| Idiomas soportados | Chino (zh) e ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (repo de 117,5 GB; subconjuntos de descarga de ~67 GB para motor propio y ~41 GB para vLLM-Omni) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se organiza en tres componentes. El cerebro es un modelo de 32B parámetros que procesa la entrada de voz, decide cuándo ha terminado el turno del usuario y genera la respuesta textual anotada con etiquetas de sonido (`[laughter]`, `[cough]`, `[sigh]`, `[breath]`, `<strong>...</strong>` para énfasis y `<laughter>...</laughter>` para hablar riendo). Sobre los pesos base se aplica una LoRA (`adapters/tag/`) que enseña al modelo a escribir esas etiquetas. La cabeza de habla (talker220, ~350M) lee la respuesta mientras el cerebro aún la está escribiendo y genera vectores de audio continuos a unas 6,5 tramas por segundo; un decodificador de 2 pasos y un vocoder reconstruyen audio a 24 kHz. Las vocalizaciones paralingüísticas se emiten en el mismo flujo de audio, no se pronuncian como texto.
+El sistema separa el razonamiento linguistico de la sintesis de voz. Un cerebro de 32B parámetros recibe el audio del usuario, determina si ha terminado de hablar y redacta la respuesta incluyendo etiquetas de sonido como `[laughter]`, `[cough]`, `[sigh]` o `[breath]`, ademas de marcas de enfasis con `<strong>`. La cabeza hablante, de unos 350 millones de parametros, consume ese texto de forma anticipada (mientras el cerebro sigue generando) y produce vectores de audio continuos a unos 6,5 fotogramas por segundo. Un decodificador de dos pasos y un vocoder convierten esos vectores en audio PCM de 24 kHz. El diseno full-duplex permite interrupciones y solapamiento entre escucha y habla.
 
-El repositorio incluye los pesos base (`base/`), la LoRA de respuesta (`adapters/tag/`), la cabeza de habla (`talker220/`), el decodificador y vocoder (`e2/`) y las voces por defecto (`voices/`). Para el despliegue con vLLM-Omni se incluye además `thinker/` (cerebro con la LoRA ya fusionada, en FP8, ~36 GB). No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La innovación principal es la generación de audio de extremo a extremo desde vectores continuos con un decodificador de solo 2 pasos, que permite latencias de primer paquete de ~0,25 s y expresividad paralingüística integrada.
+La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO. Si menciona que las actualizaciones 1.2.0 y 1.3.0 no modificaron los pesos: los cambios fueron de codigo (segmentacion de respuestas largas en tramos de 25-40 segundos y clonacion de voz zero-shot en el modo de despliegue vLLM-Omni). El repositorio incluye un LoRA (`adapters/tag/`) que ensena al cerebro a escribir respuestas con etiquetas, y un cerebro fusionado con ese LoRA en FP8 dentro de `thinker/`. El tag `duplexjev` sugiere un mecanismo propio de gestion de turnos en duplex, aunque la model card no lo describe en detalle.
 
 ## Capacidades
 
-- Conversación de voz a voz full-duplex: el modelo escucha y responde simultáneamente, permitiendo interrupciones.
-- Detección de fin de turno del usuario.
-- Generación de respuestas con etiquetas de sonido paralingüístico: risa, tos, suspiro, respiración y énfasis.
-- Expresividad: capacidad de hablar riendo (`<laughter>...</laughter>`) y de marcar palabras con `<strong>`.
-- Clonación de voz zero-shot con 5–12 segundos de audio de referencia (solo en despliegue vLLM-Omni, código 1.3.0 o superior).
-- Soporte de dos idiomas: chino e inglés.
-- Interfaces de despliegue: WebSocket full-duplex (`/ws`, `/v1/realtime`) y API compatible con chat completions (`/v1/chat/completions`).
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso en la información disponible.
+- Conversacion de voz a voz full-duplex: escucha continua, deteccion de fin de turno e interrupciones.
+- Generacion de voz expresiva con paralinguistica: risas, toses, suspiros, respiraciones y palabras enfatizadas integradas en el mismo flujo de audio.
+- Clonacion de voz zero-shot con grabaciones de 5 a 12 segundos (solo en despliegue vLLM-Omni, codigo 1.3.0 o superior).
+- Respuestas largas: segmentacion automatica en tramos de 25-40 segundos; hasta unos 14 minutos de audio en el modo vLLM-Omni.
+- Transcripcion implicita de la entrada de voz: la model card reporta una tasa de error de palabra de 3,1 % en chino y 1,9 % en ingles sobre el mismo lote de frases.
+- Soporte de camara en la demo de Hugging Face Spaces (vision en el entorno de demostracion; la model card no detalla las capacidades visuales del modelo).
+- Interfaces de servicio: WebSocket `/ws` en el motor propio y endpoints `/v1/realtime` y `/v1/chat/completions` en vLLM-Omni.
+- Capacidades multilingues limitadas a chino e ingles.
+- No se menciona soporte explicito de tool calling ni de razonamiento multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Atención al cliente por voz: el modelo mantiene conversaciones multi-turno con interrupciones naturales gracias al modo full-duplex y a la detección de fin de turno, adecuado para líneas de soporte donde el usuario espera respuestas habladas inmediatas.
-- Agentes de voz para reservas y gestión de citas: la baja latencia de primer paquete (~0,25 s en H100) permite respuestas fluidas en diálogos transaccionales de pocos turnos.
-- Asistentes conversacionales con personalidad expresiva: las etiquetas de risa, suspiro y énfasis permiten construir personajes que suenan naturales en aplicaciones de acompañamiento o entretenimiento.
-- Clonación de voz para marcas o locutores: con 5–12 segundos de audio de referencia y el despliegue vLLM-Omni, se puede mantener una voz corporativa consistente sin reentrenar.
-- Pruebas de accesibilidad y lectura en voz alta: la síntesis a 24 kHz con énfasis controlado sirve para generar audio de documentos o respuestas en aplicaciones de lectura asistida.
-- Investigación en interacción humano-máquina: el sistema sirve como banco de pruebas para estudiar turn-taking, interrupciones y paralingüística en agentes de voz, con métricas publicadas de latencia y calidad.
-- Evaluación de despliegues en una sola GPU: al caber en una H100 de 80 GB con ~70 GB de uso, es viable para prototipos y pilotos en infraestructura acotada.
+- Agentes de voz para atencion al cliente: el modo full-duplex permite que el usuario interrumpa y el modelo detecte el fin de turno, con un primer paquete de unos 0,25 segundos que evita silencios artificiales en la conversacion.
+- Asistentes telefonicos o de call center: con 16 conversaciones concurrentes por H100 y una latencia mediana de primer paquete de 0,44 segundos, es viable atender varias llamadas simultaneas en una sola GPU.
+- Avatares y personajes virtuales expresivos: las etiquetas de risa, suspiro y enfasis permiten que el agente suene natural en videojuegos, experiencias interactivas o compania conversacional, sin posprocesar el audio.
+- Clonacion de voz para locuciones personalizadas: con una muestra de 5-12 segundos se puede mantener una identidad vocal concreta en el modo vLLM-Omni, util para narracion o asistentes de marca (con consentimiento del titular de la voz).
+- Sistemas de accesibilidad: interfaz de voz natural para personas con movilidad reducida o como asistente lector conversacional en chino e ingles.
+- Evaluacion e investigacion en paralinguistica: el modelo sirve como base para estudiar la generacion de marcadores no verbales en dialogo hablado, con benchmarks publicados (NVV-SuperBench) y metricas desglosadas por fenomeno.
+- Prototipado rapido en Spaces: la demo publica permite probar el modelo sin GPU propia, lo que facilita validar el comportamiento antes de invertir en infraestructura.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (NVV-SuperBench, 50 ítems por clase e idioma, juez Gemini 3 Flash, F1):
+Resultados declarados en la model card. NVV-SuperBench usa las preguntas y metricas oficiales, 50 elementos por clase e idioma, con Gemini 3 Flash como juez y F1 como metrica.
 
-| Métrica | Inglés | Chino |
-|---|---|---|
-| NVV-SuperBench (cuatro clases) | 0,75 | 0,85 |
-| Risa | 0,70 | 0,86 |
-| Tos | 0,76 | 0,95 |
-| Suspiro | 0,92 | 0,87 |
-| Respiración | 0,64 | 0,74 |
-| Tasa de error de transcripción (mismas frases) | 1,9 % | 3,1 % |
+| Benchmark | Resultado |
+|---|---|
+| VoiceBench (cerebro) | 82,8 |
+| Big Bench Audio (cerebro) | 81,8 % |
+| NVV-SuperBench, cuatro clases, ingles | 0,75 |
+| NVV-SuperBench, cuatro clases, chino | 0,85 |
+| NVV-SuperBench risa (en / zh) | 0,70 / 0,86 |
+| NVV-SuperBench tos (en / zh) | 0,76 / 0,95 |
+| NVV-SuperBench suspiro (en / zh) | 0,92 / 0,87 |
+| NVV-SuperBench respiracion (en / zh) | 0,64 / 0,74 |
+| Tasa de error de palabra, chino | 3,1 % |
+| Tasa de error de palabra, ingles | 1,9 % |
 
-Comparativa dentro de la familia v1 (NVV-SuperBench, inglés / chino):
+Latencia y concurrencia en una H100 80 GB (motor propio, instalacion limpia):
 
-| Versión | NVV-SuperBench (en / zh) | Primer paquete | Concurrencia recomendada por GPU de 80 GB |
-|---|---|---|---|
-| Tag | 0,80 / 0,86 | ~0,6 s | 16 |
-| Flash | 0,63 / 0,77 | 0,31 s | 40 |
-| E2E (este modelo) | 0,75 / 0,85 | ~0,25 s | 16 |
-
-Rendimiento de concurrencia en una H100 80 GB (motor propio, instalación limpia):
-
-| Usuarios en 10 s | Primer paquete mediana / P90 | Respuestas con retraso > 0,3 s |
+| Usuarios en 10 s | Primer paquete mediana / P90 | Respuestas con retraso de reproduccion > 0,3 s |
 |---|---|---|
 | 1 | 0,25 s | 0 |
 | 8 | 0,44 / 0,77 s | 0 / 8 |
@@ -79,51 +76,51 @@ Rendimiento de concurrencia en una H100 80 GB (motor propio, instalación limpia
 | 24 | 0,58 / 0,94 s | 7 / 24 |
 | 32 | 0,67 / 0,80 s | 23 / 32 |
 
-En despliegue vLLM-Omni sobre H100: primer paquete ~0,35 s en un solo flujo; con 16 flujos, mediana de 0,58–0,65 s y P90 de 0,71–0,87 s; en full-duplex, mediana de ~0,45 s desde que el usuario termina de hablar hasta que se emite audio. En una RTX PRO 6000 (Blackwell, 96 GB) el sistema funciona pero solo sostiene unos 4–8 flujos concurrentes y la parte de habla es aproximadamente el doble de lenta.
+En vLLM-Omni (version 1.6.3, 29-11-2026): primer paquete de unos 0,3 s en una sola via; con 16 vias, mediana de 0,35 s y P90 de 0,48 s; en full-duplex, mediana de 0,45 s desde que el usuario termina de hablar hasta que suena la respuesta.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~70 GB reales en una GPU de 80 GB para el sistema completo.
-- GPU recomendadas: NVIDIA H100 de 80 GB (referencia de las mediciones). Compatible con RTX PRO 6000 (Blackwell, 96 GB) con menor concurrencia.
-- Requisitos de software: Linux, controlador NVIDIA 580 o superior.
-- No cabe en GPU de consumo convencionales (RTX 4090, 24 GB) según la información disponible.
-- Opciones de despliegue: motor propio del repositorio (`scripts/install.sh` y `scripts/start.sh`) o vLLM-Omni (directorio `e2e/`), con interfaces `/v1/realtime` y `/v1/chat/completions`.
-- Descarga: ~67 GB con el motor propio (sin `thinker/`) o ~41 GB con vLLM-Omni (sin `base/` ni `adapters/`).
-- Latencia y throughput: primer paquete de ~0,25 s (motor propio) y ~0,35 s (vLLM-Omni) en un flujo; concurrencia estable de 16 flujos en H100.
+- VRAM estimada: unos 70 GB reales en una GPU de 80 GB (todo el sistema en una tarjeta).
+- GPU recomendadas: H100 80 GB (referencia de todas las mediciones). En una RTX PRO 6000 (Blackwell, 96 GB) funciona con vLLM-Omni, pero solo sostiene 4-8 conversaciones concurrentes y la parte de sintesis va aproximadamente el doble de lenta.
+- No cabe en GPU de consumo: el cerebro de 32B en FP8 ya ocupa unos 36 GB, por encima de los 24 GB de una RTX 4090. Para ese perfil, la model card remite a Sophon-Realtime-4B-Flash.
+- Requisitos de software: Linux, driver NVIDIA 580 o superior.
+- Opciones de despliegue: motor propio (clon del repositorio de GitHub y `scripts/install.sh`, WebSocket en `/ws`) o vLLM-Omni (endpoints `/v1/realtime` y `/v1/chat/completions`).
+- Espacio en disco: repo completo de 117,5 GB; descargas parciales de unos 67 GB (motor propio) o 41 GB (vLLM-Omni).
+- Throughput: hasta 16 conversaciones concurrentes por H100 con el motor propio y sin retrasos de reproduccion; 40 conversaciones se recomiendan para la variante Flash.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sophon-Realtime-32B-E2E | 32B + ~350M (talker) | No disponible | Voz a voz full-duplex E2E | Apache-2.0 | Hugging Face, ModelScope, GitHub, Space |
-| Sophon-Realtime-32B-Tag | 32B | No disponible | Voz a voz con tokens de voz | Apache-2.0 | ModelScope |
-| Sophon-Realtime-32B-Flash | 32B | No disponible | Voz a voz de baja latencia | Apache-2.0 | ModelScope |
+| Modelo | Parametros | Contexto | NVV-SuperBench (en / zh) | Primer paquete | Licencia | Idiomas |
+|---|---|---|---|---|---|---|
+| Sophon-Realtime-32B-E2E | 32B + ~350M | no disponible | 0,75 / 0,85 | ~0,25 s | Apache-2.0 | zh, en |
+| Sophon-Realtime-32B-Tag | 32B | no disponible | 0,80 / 0,86 | ~0,45 s | Apache-2.0 | zh, en y varias lenguas europeas |
+| Sophon-Realtime-32B-Flash | 32B | no disponible | 0,63 / 0,77 | 0,22 s | Apache-2.0 | zh, en, varias europeas, ja, ru |
+| Sophon-Realtime-4B-Flash | 4B | no disponible | no disponible | no disponible | Apache-2.0 | no disponible |
 
-No se dispone en la información proporcionada de comparaciones con modelos de voz a voz de otros desarrolladores.
+La model card solo ofrece comparaciones dentro de la propia familia. No se dispone de datos de otros modelos de voz a voz comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Un solo timbre de voz integrado; la clonación zero-shot solo está disponible en el despliegue vLLM-Omni (no en el motor propio).
-- Solo responde en chino e inglés.
-- Una sola respuesta puede durar como máximo unos 4,6 minutos de audio con el motor propio (~2,5 minutos con vLLM-Omni); al superarse, la respuesta termina en ese punto.
-- El contenido es preciso hasta unos 2,5 minutos; en respuestas más largas aparecen errores de pronunciación en la parte final, por lo que se recomienda limitar cada respuesta a 2,5 minutos.
-- Riesgo de alucinación no cuantificado en la información disponible; al ser un modelo generativo de lenguaje, es esperable.
-- Sesgos conocidos no documentados en la información disponible.
-- La clonación de voz debe limitarse a la propia voz o a voces con permiso explícito; el autor prohíbe su uso para suplantación o fraude.
-- Requiere hardware de gama alta (H100 80 GB); no es desplegable en GPU de consumo según los datos disponibles.
-- El rendimiento medido corresponde a H100; en otras GPU (p. ej. RTX PRO 6000) la concurrencia y la latencia empeoran notablemente.
-- La licencia Apache-2.0 permite uso comercial, pero los componentes de terceros conservan sus propias licencias (ver NOTICE del repositorio).
+- Un solo timbre de voz integrado; la clonacion de voz solo esta disponible en el modo vLLM-Omni y requiere codigo 1.3.0 o superior.
+- Respuestas unicamente en chino e ingles.
+- Duracion maxima por respuesta de unos 4,6 minutos de audio en el motor propio y unos 2,5 minutos en vLLM-Omni; al superarse, la respuesta termina en ese punto.
+- Precision degradada en respuestas largas: a partir de unos 2,5 minutos el modelo empieza a leer mal el texto; se recomienda limitar cada respuesta a 2,5 minutos.
+- El rendimiento medido depende de la H100; en otras GPU (por ejemplo RTX PRO 6000) la concurrencia cae a 4-8 vias y la sintesis va mas lenta.
+- Riesgo de alucinacion y de errores de transcripcion en la entrada de audio (3,1 % WER en chino, 1,9 % en ingles sobre el conjunto evaluado).
+- Riesgo de uso indebido de la clonacion de voz: la propia model card exige clonar solo la propia voz o voces con permiso y prohibe la suplantacion o el fraude.
+- Licencia Apache-2.0: permite uso comercial, pero el despliegue exige infraestructura de gama alta (80 GB de VRAM) y dependencias de codigo especificas (motor propio o vLLM-Omni).
+- La model card no documenta sesgos, contexto maximo ni comportamiento fuera de chino e ingles; conviene validar en produccion antes de desplegar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/adventists-ai/Sophon-Realtime-32B-E2E
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/adventists-ai/Sophon-Realtime
 - Repositorio GitHub: https://github.com/adventists-ai/sophon-realtime
-- Modelo en ModelScope: https://www.modelscope.cn/models/AdventistsAI/Sophon-Realtime-32B-E2E
-- Versión Tag en ModelScope: https://www.modelscope.cn/models/AdventistsAI/Sophon-Realtime-32B-Tag
-- Versión Flash en ModelScope: https://www.modelscope.cn/models/AdventistsAI/Sophon-Realtime-32B-Flash
+- Guia de despliegue: https://github.com/adventists-ai/sophon-realtime/blob/main/docs/deploy_CN.md
+- README del modo vLLM-Omni: https://github.com/adventists-ai/sophon-realtime/blob/main/e2e/README_CN.md
 - Registro de cambios: https://github.com/adventists-ai/sophon-realtime/blob/main/CHANGELOG.md
-- Guía de despliegue: https://github.com/adventists-ai/sophon-realtime/blob/main/docs/deploy_CN.md
-- README del despliegue vLLM-Omni: https://github.com/adventists-ai/sophon-realtime/blob/main/e2e/README_CN.md
-- Aviso de licencias de terceros: https://github.com/adventists-ai/sophon-realtime/blob/main/NOTICE
-- Contacto comercial: jiejin@adventists.ai
+- Modelo en ModelScope: https://www.modelscope.cn/models/AdventistsAI/Sophon-Realtime-32B-E2E
+- Variante 4B-Flash: https://huggingface.co/adventists-ai/Sophon-Realtime-4B-Flash
+- Demo de 4B-Flash en ZeroGPU: https://huggingface.co/spaces/adventists-ai/sophon-realtime-4b-flash
+- Variante Tag en ModelScope: https://www.modelscope.cn/models/AdventistsAI/Sophon-Realtime-32B-Tag
+- Variante Flash en ModelScope: https://www.modelscope.cn/models/AdventistsAI/Sophon-Realtime-32B-Flash

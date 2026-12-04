@@ -2,98 +2,92 @@
 
 ## Resumen
 
-NOVA-Spark-5.1 es un modelo de lenguaje de tipo causal para generación de texto y conversación, publicado por el usuario cortex-ai-nova (atribuido en la model card a Alexander Semenov) dentro del ecosistema denominado NOVA UNIVERSE. Con 20.914.757.184 parámetros totales según los pesos en safetensors, se posiciona en la franja de los 20B, un tamaño que permite despliegue en una sola GPU de 80 GB en precisión completa o en configuraciones cuantizadas sobre GPUs de consumo. El modelo se presenta como una evolución de cortex-ai-nova/NOVA-Spark-4-Omni, del que hereda la base.
+NOVA-Spark-5.1 es un modelo de lenguaje de 20.900 millones de parámetros (aproximadamente 20,9 B) publicado por cortex-ai-nova, el espacio de Hugging Face asociado al ecosistema NOVA UNIVERSE y a su desarrollador principal, Alexander Semenov. Se presenta como el modelo insignia de la familia y deriva del modelo base cortex-ai-nova/NOVA-Spark-4-Omni, del que hereda la arquitectura transformer subyacente. Está afinado para instrucciones y conversación, con un énfasis explícito en "inteligencia emocional", adherencia al prompt de sistema y velocidad de generación.
 
-La propuesta del autor se centra en tres ejes: velocidad de generación (afirma entre un 30 % y un 40 % más rápida que arquitecturas base estándar), inteligencia emocional (tono cálido, humor y adaptación al estado de ánimo del usuario) y adherencia estricta al prompt de sistema, con resistencia declarada a intentos de jailbreak. El entrenamiento se describe como un pipeline multietapa sobre datos sintéticos propietarios, con destilación de personalidad y un refuerzo de seguimiento de instrucciones.
+El modelo se distribuye con licencia Apache 2.0 en pesos safetensors y cuantizaciones GGUF, lo que facilita su despliegue tanto en servidores como en entornos locales mediante llama.cpp o text-generation-inference. La model card declara soporte para inglés, ruso y kazajo, aunque los metadatos de idioma del repositorio solo listan inglés y ruso. El entrenamiento se describe como una combinación de datos sintéticos propietarios, destilación de personalidad y refuerzo de seguimiento de instrucciones, sin que se publiquen detalles cuantitativos del dataset.
 
-Es relevante ahora porque combina un tamaño medio-grande con licencia Apache 2.0 y compatibilidad declarada con text-generation-inference y llama.cpp, lo que facilita su evaluación en pipelines de producción. No obstante, la información pública es escasa: no se detallan la arquitectura interna, la longitud de contexto ni resultados de benchmarks, por lo que la ficha refleja únicamente lo verificable en la model card y en los metadatos de Hugging Face.
+Su relevancia actual radica en su tamaño intermedio-alto (20,9 B), que lo sitúa en una franja con buen equilibrio entre capacidad y coste de inferencia, y en su orientación a asistentes conversacionales con personalidad definida. No obstante, la información técnica publicada es escasa y mayoritariamente cualitativa, por lo que muchas especificaciones deben considerarse no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo causal de generación de texto; la model card no especifica transformer, MoE ni híbrida) |
-| Parametros totales | 20.914.757.184 (20,9 B) |
+| Arquitectura | Transformer (derivada de NOVA-Spark-4-Omni; detalles no disponibles) |
+| Parametros totales | 20.914.757.184 (~20,9 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (etiqueta llama-cpp sugiere soporte GGUF, sin detalle de variantes) |
-| Idiomas soportados | inglés (en), ruso (ru), kazajo (kk) según la model card; los metadatos de Hugging Face listan en y ru |
+| Tipos de cuantizacion | GGUF (disponible en el repo); niveles concretos no disponibles |
+| Idiomas soportados | en, ru, kk (metadatos del repo solo en, ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors; etiqueta llama-cpp (GGUF) |
-| Modelo base | cortex-ai-nova/NOVA-Spark-4-Omni |
-| Dataset de entrenamiento | cortex-ai-nova/Insider-Nano (sintético, según el autor) |
-| Tamano del repositorio | 41,9 GB |
-| Pipeline | text-generation |
-| Formato de prompt | ChatML |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna más allá de calificarla de "next-generation language model". No se especifica si emplea atención estándar, atención lineal, mezcla de expertos o una combinación híbrida, ni se detalla el número de capas, dimensiones ocultas o cabezas de atención. Tampoco se indica la longitud de contexto soportada ni el tokenizador empleado. Lo único verificable es el recuento de parámetros (20,9 B) y el formato de pesos safetensors, además de la etiqueta llama-cpp, que implica compatibilidad con el formato GGUF para inferencia en CPU y GPU de consumo.
+La model card no detalla la arquitectura interna más allá de indicar que es un modelo de lenguaje para generación de texto y conversación, construido sobre NOVA-Spark-4-Omni. No se especifican número de capas, dimensión oculta, tipo de atención, ni si emplea técnicas como atención lineal o decodificación especulativa. El tamaño de 20,9 B parámetros y el repo de 57,7 GB son coherentes con pesos en precisión de 16 bits o superior, sin información sobre mezcla de expertos.
 
-El entrenamiento se describe en tres etapas sobre datos sintéticos propietarios: primero, una alineación sintética avanzada con "árboles de tareas" que simulan lógica técnica, programación y diálogos creativos multirretorno; segundo, una destilación de personalidad que filtra respuestas secas o burocráticas para favorecer un tono humano y cercano; y tercero, un refuerzo de seguimiento de instrucciones (RL) orientado a respetar parámetros anidados del prompt de sistema. El autor afirma que no se usaron bases de datos públicas estándar. No se especifica el volumen de tokens, la composición exacta del dataset ni si hubo fases de DPO o RLHF con retroalimentación humana. Tampoco se documentan innovaciones técnicas concretas como decodificación especulativa o atención lineal; la única afirmación cuantitativa es la mejora de velocidad del 30-40 % frente a arquitecturas base, sin metodología de medición publicada.
+El proceso de entrenamiento se describe en tres etapas cualitativas: generación de árboles de tareas sintéticas (lógica técnica, código y diálogos creativos multi-turno), destilación de personalidad para eliminar respuestas "robóticas", y un refuerzo de seguimiento de instrucciones (RL) orientado a respetar restricciones anidadas del prompt de sistema. No se publican cifras de tokens de entrenamiento, composición del dataset (más allá de la referencia a cortex-ai-nova/Insider-Nano), ni detalles sobre RLHF/DPO más allá de la mención genérica a RL.
 
 ## Capacidades
 
-- Generación de texto conversacional multirretorno con formato ChatML.
-- Razonamiento técnico y de programación, según la descripción del pipeline de datos sintéticos (sin benchmarks que lo verifiquen).
-- Inteligencia emocional declarada: adaptación del tono, empatía, humor e ironía según el estado del usuario.
-- Seguimiento estricto de instrucciones y del prompt de sistema, con resistencia declarada a jailbreaks.
-- Multilingüismo en inglés, ruso y kazajo, con especial énfasis del autor en la calidad del ruso (ausencia de calcos del inglés, uso de fraseología e idiomas).
-- Soporte de tool calling / function calling: no disponible (no se menciona en la model card).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no se documenta explícitamente).
-- Capacidades de visión o audio: no disponible (el modelo base se denomina "Omni", pero esta versión se publica como text-generation).
-- Modo de razonamiento explícito (thinking): no disponible.
+- Generación de texto y conversación multi-turno con formato ChatML.
+- Seguimiento de instrucciones y restricciones de sistema, con resistencia declarada a intentos de jailbreak.
+- Estilo conversacional con "inteligencia emocional": empatía, humor e ironía según la model card.
+- Soporte multilingüe declarado en inglés, ruso y kazajo, con énfasis en la calidad del ruso.
+- Capacidades de código y lógica técnica derivadas del entrenamiento sintético (sin benchmarks que lo cuantifiquen).
 - Integración nativa con el cliente NOVA UNIVERSE.
+- Tool calling / function calling: no disponible (no se menciona).
+- Modo de razonamiento explícito (thinking): no disponible.
+- Visión, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales con personalidad definida: el modelo está entrenado para mantener una identidad estable y un tono cálido, lo que encaja en productos de acompañamiento, coaching o asistencia personal donde la consistencia del personaje importa tanto como la precisión factual.
-- Atención al cliente en ruso e inglés: la afirmación de calidad lingüística en ruso y la resistencia a jailbreaks lo hacen adecuado para entornos donde el usuario intenta manipular al bot; requiere validación propia del contexto máximo antes de desplegar.
-- Roleplay y entretenimiento interactivo: la destilación de personalidad y el énfasis en humor e ironía apuntan a videojuegos narrativos, chatbots de personajes o experiencias de ficción interactiva.
-- Generación de contenido creativo en ruso: redacción de textos con fraseología natural, útil para marketing, guiones o copy donde los calcos del inglés son un problema recurrente en modelos entrenados mayoritariamente en inglés.
-- Asistencia técnica en programación: el pipeline sintético incluye tareas de código, aunque sin benchmarks públicos conviene tratarlo como generador de borradores sujeto a revisión, no como autocompletado crítico.
-- Despliegue en infraestructura propia: con licencia Apache 2.0 y pesos safetensors más etiqueta llama-cpp, es viable servirlo con vLLM o llama.cpp en una GPU de 80 GB (precisión completa) o en GPUs de consumo mediante cuantización, para prototipos y entornos con requisitos de soberanía de datos.
-- Localización de producto para el mercado kazajo: uno de los pocos modelos abiertos que declara soporte de kazajo, útil para interfaces conversacionales en esa lengua, siempre con evaluación humana por la falta de benchmarks.
+- Asistentes conversacionales con personalidad: el modelo está afinado para mantener un tono cálido y coherente a lo largo de conversaciones multi-turno, lo que lo hace adecuado para chatbots de acompañamiento o atención al cliente con marca propia.
+- Soporte en ruso y kazajo: para organizaciones que operan en mercados de Asia Central o comunidades rusófonas, el modelo declara competencia lingüística específica en estos idiomas, algo poco común en modelos de su tamaño.
+- Generación de contenido creativo y roleplay: el entrenamiento en diálogos creativos sintéticos y la destilación de personalidad lo orientan a escritura de ficción, guiones de personajes y experiencias interactivas.
+- Prototipado de agentes conversacionales: su licencia Apache 2.0 y la disponibilidad de GGUF permiten desplegarlo en entornos de desarrollo sin restricciones comerciales, útil para validar flujos de asistente antes de escalar a modelos mayores.
+- Despliegue local con llama.cpp: las cuantizaciones GGUF permiten ejecutarlo en estaciones de trabajo con GPU de consumo, adecuado para demos privadas o entornos sin conectividad.
+- Integración en el ecosistema NOVA UNIVERSE: para usuarios de ese cliente, el modelo funciona de forma nativa, sirviendo como motor conversacional por defecto de la plataforma.
+- Moderación de estilo y reescritura: su énfasis en evitar lenguaje "robótico" puede aprovecharse para tareas de reescritura con tono humano en textos corporativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye una afirmación cualitativa de velocidad (30-40 % más rápido que arquitecturas base estándar) sin metodología, hardware de referencia ni comparación numérica verificable.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en precisión completa (FP16/BF16): aproximadamente 42 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda una GPU de 80 GB (A100, H100) para contexto largo.
-- Cuantización a 8 bits: alrededor de 21 GB de pesos, viable en una RTX 4090 (24 GB) con contexto moderado.
-- Cuantización a 4 bits (GGUF Q4): alrededor de 11-12 GB de pesos, cabe en RTX 3090, RTX 4080, RTX 4090 y GPUs de 16 GB con margen limitado.
-- GPU recomendadas: A100 80 GB o H100 para servicio en producción sin cuantizar; RTX 4090 para evaluación e inferencia cuantizada; RTX 3090/4080 para cuantización 4 bits.
-- Opciones de despliegue: transformers con device_map="auto" (según la model card), text-generation-inference (etiqueta oficial), llama.cpp (etiqueta oficial, requiere conversión a GGUF si no se publica ya), vLLM como alternativa habitual para modelos de este tamaño (no confirmado por el autor).
-- Latencia y throughput: no disponible. La única referencia es la afirmación del 30-40 % de mejora en velocidad, sin cifras absolutas de tokens por segundo ni hardware de medida.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 42-45 GB solo para pesos, más overhead de contexto; requiere GPU de 48 GB o más (A100 80 GB, H100, L40S 48 GB al límite).
+- Cuantización GGUF Q8: en torno a 22-24 GB de VRAM; viable en RTX 4090 (24 GB) con contexto moderado.
+- Cuantización GGUF Q4: en torno a 12-14 GB de VRAM; cabe en RTX 4080, RTX 4070 Ti Super y GPUs de 16 GB o más.
+- Consumer GPU: sí, en cuantizaciones Q4/Q5 con GPUs de 16-24 GB; en Q8 ajustado en RTX 4090.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) para GGUF; text-generation-inference (TGI) y vLLM para safetensors en servidor (compatibilidad vLLM no confirmada explícitamente).
+- Latencia y throughput: no disponibles; la model card afirma una generación "30-40 % más rápida" que arquitecturas base estándar, sin datos medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formatos | Notas |
 |---|---|---|---|---|---|
-| NOVA-Spark-5.1 | 20,9 B | no disponible | Apache 2.0 | en, ru, kk | Sin benchmarks publicados; énfasis en personalidad y ruso |
-| Qwen2.5-14B-Instruct | 14,7 B | 32 768 tokens (128K en variantes Turbo) | Apache 2.0 | multilingüe amplio | Benchmarks públicos extensos; referencia habitual en esta franja |
-| Mistral-Small-24B-Instruct | 23,6 B | 32 768 tokens | Apache 2.0 | multilingüe | Benchmarks publicados; buen equilibrio tamaño/calidad |
-| Gemma-2-27B-IT | 27 B | 8 192 tokens | Gemma license (uso comercial con restricciones) | multilingüe | Mayor tamaño, licencia menos permisiva |
+| NOVA-Spark-5.1 | ~20,9 B | no disponible | Apache 2.0 | safetensors, GGUF | Enfoque conversacional y multilingüe en/ru/kk |
+| Mistral Small 3 (24B) | 24 B | 32k-128k (según versión) | Apache 2.0 | safetensors, GGUF | Referencia open source en tamaño similar |
+| Gemma 2 27B | 27 B | 8k | Gemma License | safetensors, GGUF | Licencia no Apache; buen rendimiento general |
+| Qwen2.5 32B | 32,5 B | 128k | Apache 2.0 | safetensors, GGUF | Mayor tamaño y contexto; multilingüe amplio |
 
-La comparación cuantitativa de rendimiento no es posible: NOVA-Spark-5.1 no publica MMLU, HumanEval ni GSM8K, mientras que los modelos alternativos sí. La ventaja diferencial declarada del modelo es el soporte de kazajo y la calidad del ruso, junto con la licencia Apache 2.0, frente a la licencia Gemma más restrictiva.
+La comparación es orientativa: no hay benchmarks publicados de NOVA-Spark-5.1 que permitan contrastar rendimiento real frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks públicos: no hay evidencia verificable de rendimiento en razonamiento, código o matemáticas; la afirmación de velocidad del 30-40 % carece de metodología.
-- Longitud de contexto desconocida: impide planificar casos de uso con documentos largos o conversaciones extensas sin pruebas previas.
-- Entrenamiento sobre datos sintéticos propietarios no auditables: aumenta el riesgo de sesgos no documentados y de alucinación en dominios factuales; no se describe ninguna fase de evaluación de seguridad.
-- La model card incluye afirmaciones de marketing no contrastadas ("récord de velocidad", "inteligencia emocional", "resistencia absoluta a jailbreak"); deben tratarse como hipótesis a validar, no como hechos.
-- La fijación de identidad (el modelo "nunca olvida" a su creador y su ecosistema) puede interferir en despliegues de marca blanca o white-label; conviene probar la robustez del prompt de sistema propio.
-- Idiomas: aunque la model card lista kazajo, los metadatos de Hugging Face solo listan inglés y ruso; el soporte real de kazajo requiere evaluación humana.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero el autor no ofrece garantías ni documentación de procedencia de los datos de entrenamiento.
-- Popularidad muy baja (215 descargas, 1 like en el momento de la consulta): no hay comunidad, issues ni informes independientes que respalden la calidad.
-- No se documenta soporte de tool calling ni de agentes; si el caso de uso lo requiere, debe implementarse mediante prompting y validarse empíricamente.
+- Ausencia total de benchmarks publicados: no es posible verificar las afirmaciones de velocidad, calidad o resistencia a jailbreak.
+- Entrenamiento sobre datos sintéticos propietarios sin documentación: riesgo elevado de sesgos no caracterizados y de alucinación en dominios factuales.
+- Idiomas: aunque se declaran en, ru y kk, los metadatos del repo solo listan en y ru; el soporte real de kazajo no está verificado.
+- Contexto desconocido: no se publica la longitud de ventana, lo que impide planificar su uso en tareas de contexto largo.
+- La model card incluye afirmaciones de marketing ("récord de velocidad", "inteligencia emocional") sin evidencia técnica asociada.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo depende de un ecosistema (NOVA UNIVERSE) con poca documentación pública.
+- El énfasis en "no olvidar su identidad y creador" puede traducirse en respuestas rígidas o no deseadas en aplicaciones donde se requiera neutralidad.
+- No se documentan políticas de seguridad, filtros de contenido ni evaluaciones de sesgo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cortex-ai-nova/NOVA-Spark-5.1
+- Hugging Face: https://huggingface.co/cortex-ai-nova/NOVA-Spark-5.1
+- Organización en Hugging Face: https://huggingface.co/cortex-ai-nova
 - Modelo base: https://huggingface.co/cortex-ai-nova/NOVA-Spark-4-Omni
-- Dataset declarado: https://huggingface.co/datasets/cortex-ai-nova/Insider-Nano
+- Dataset referenciado: https://huggingface.co/datasets/cortex-ai-nova/Insider-Nano
 - Cliente NOVA UNIVERSE: https://nova-universe.netlify.app

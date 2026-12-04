@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mradermacher/Ministral-3-3B-Instruct-2512-BF16-GGUF · Hugging Face",
-      "url": "https://huggingface.co/mradermacher/Ministral-3-3B-Instruct-2512-BF16-GGUF",
-      "snippet": "Instructions to use mradermacher/Ministral-3-3B-Instruct-2512-BF16-GGUF with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Ministral-3-3B-Instruct-2512-BF16-i1-GGUF - Hugging Face",
-      "url": "https://huggingface.co/mradermacher/Ministral-3-3B-Instruct-2512-BF16-i1-GGUF",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Ministral 3 3B - docs.mistral.ai",
-      "url": "https://docs.mistral.ai/models/ministral-3-3b-25-12",
-      "snippet": "Ministral 3 3B is the smallest and most efficient model in the Ministral 3 family, offering robust language and vision capabilities in a compact package. Designed for edge deployment, it delivers high performance across diverse hardware, including local setups."
-    },
-    {
-      "title": "Ministral 3 3B Instruct 2512 - Models",
-      "url": "https://www.modelscope.cn/models/mistralai/Ministral-3-3B-Instruct-2512",
-      "snippet": "Ministral 3 3B Instruct 2512 The smallest model in the Ministral 3 family, Ministral 3 3B is a powerful, efficient tiny language model with vision capabilities. This model is the instruct post-trained version in FP8, fine-tuned for instruction tasks, making it ideal for chat and instruction based use cases. The Ministral 3 family is designed for edge deployment, capable of running on a wide ..."
-    },
-    {
-      "title": "Ministral 3 3B Instruct 2512 BF16 - Models",
-      "url": "https://www.modelscope.cn/models/mistralai/Ministral-3-3B-Instruct-2512-BF16",
-      "snippet": "Ministral 3 3B Instruct 2512 BF16 The smallest model in the Ministral 3 family, Ministral 3 3B is a powerful, efficient tiny language model with vision capabilities."
-    }
-  ]
+  "sources": []
 }

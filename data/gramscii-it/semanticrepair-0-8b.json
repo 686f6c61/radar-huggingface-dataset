@@ -71,25 +71,25 @@
       "task": "The repair adapter in the chat's routing chain, with ToolChooser-0.8B: real chat questions",
       "dataset": "480 real Italian chat questions, held out from training",
       "metric": "Ran only capabilities the question asks for (%)",
-      "value": 33.5
+      "value": 40.2
     },
     {
       "task": "The repair adapter in the chat's routing chain, with ToolChooser-0.8B: real chat questions",
       "dataset": "480 real Italian chat questions, held out from training",
       "metric": "Ran a capability the question does not ask for (%), lower is better",
-      "value": 5.4
+      "value": 3.8
     },
     {
       "task": "The repair adapter in the chat's routing chain: test messages written to probe it",
       "dataset": "100 test messages, 50 Italian and 50 English",
       "metric": "Routed right (%)",
-      "value": 93
+      "value": 86
     },
     {
       "task": "The repair adapter in the chat's routing chain: test messages written to probe it",
       "dataset": "100 test messages, 50 Italian and 50 English",
       "metric": "Routed wrong (%), lower is better",
-      "value": 4
+      "value": 10
     }
   ],
   "sources": []

@@ -2,108 +2,110 @@
 
 ## Resumen
 
-PatentSec-12B es un modelo de lenguaje especializado en prosecution de patentes estadounidenses, desarrollado por CaleraLabs sobre Google Gemma 4 12B Instruction (`google/gemma-4-12B-it`). Se distribuye como cuantizacion GGUF (Q4_K_M y Q8_0) para inferencia local completamente offline mediante Ollama, llama.cpp o LM Studio. Forma parte de la serie Calera Bedrock con el identificador interno `PROD-BEDROCK-001` y esta orientado a abogados de patentes, agentes registrados y departamentos juridicos internos que necesitan procesar documentacion confidencial sin sacarla del perimetro de la firma.
+PatentSec-12B es un modelo especializado en prosecution de patentes estadounidenses, desarrollado por CaleraLabs dentro de su serie "Calera Bedrock". Se construye como un fine-tuning de instrucción sobre Google Gemma 4 12B (`google/gemma-4-12B-it`) y se distribuye en formato GGUF (cuantizaciones Q4_K_M y Q8_0) para inferencia local totalmente offline mediante Ollama, llama.cpp o LM Studio. El objetivo declarado es que despachos de abogados y consejeros de propiedad intelectual puedan procesar divulgaciones de invención y respuestas a Office Actions sin que los documentos salgan de su perímetro de hardware.
 
-El modelo esta afinado para tareas concretas del ciclo de prosecution: verificacion de base antecedente bajo 35 U.S.C. § 112(b) y MPEP § 2173.05(e), cribado de elegibilidad bajo § 101 y MPEP § 2106, construccion de claim charts elemento por elemento segun *Pennwalt* bajo § 271(a), calculo de tasas de extension segun 37 CFR §§ 1.16-1.18 y 1.136, y computo de plazos estatutarios de respuesta bajo 35 U.S.C. § 21(b), 37 CFR § 1.7 y MPEP § 710.05. La model card declara una postura de "citation lock" que rechaza numeros de patente fabricados o fuera de horizonte en lugar de inventar file wrappers o examinadores ficticios.
+El modelo cubre tareas concretas del ciclo de examen de la USPTO: verificación de base antecedente bajo 35 U.S.C. § 112(b) y MPEP § 2173.05(e), cribado de elegibilidad bajo § 101 y MPEP § 2106, construcción de claim charts elemento por elemento según el test *Pennwalt* de § 271(a), cálculo de tasas de extensión según 37 CFR §§ 1.16–1.18 y 1.136, y cómputo de plazos estatutarios de respuesta bajo 35 U.S.C. § 21(b), 37 CFR § 1.7 y MPEP § 710.05.
 
-Con 11.907.350.576 parametros, licencia Apache 2.0 y un unico idioma declarado (ingles), el modelo reporta un 77,0 % de acierto en la division mini de PatentBench v0.2.0 (Layer 1, 283 casos, en bf16 con vLLM y en modo "model alone"). Es relevante ahora porque cubre un nicho vertical con requisitos estrictos de privacidad y trazabilidad normativa, donde los modelos generalistas suelen fallar en citas y calculos de plazos.
+La relevancia actual reside en su propuesta de "citation lock" contra alucinaciones: el modelo declara rechazar números de patente o expedientes inventados en lugar de fabricarlos, un requisito crítico en un dominio donde una cita falsa invalida el trabajo profesional. Con 11.907.350.576 parámetros totales y licencia Apache 2.0, se posiciona como una alternativa de código abierto a herramientas legales propietarias, aunque su alcance lingüístico se limita al inglés y su rendimiento declarado (77,0 % en PatentBench Mini Layer 1) procede del propio autor y no está verificado de forma independiente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Gemma 4 12B Instruction; detalles especificos no disponibles) |
-| Parametros totales | 11.907.350.576 |
-| Parametros activos | no disponible (no es MoE segun la informacion proporcionada) |
-| Longitud de contexto | no disponible (el ejemplo de llama.cpp sugiere `-c 4096`, pero no se declara como contexto maximo oficial) |
-| Tipos de cuantizacion | Q4_K_M, Q8_0 (publicadas); GGUF como formato de distribucion |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer decoder-only (heredada de Gemma 4 12B; detalles internos no disponibles) |
+| Parámetros totales | 11.907.350.576 |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de llama.cpp usa `-c 4096` |
+| Tipos de cuantización | Q4_K_M (7,38 GB) y Q8_0 (12,67 GB) |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors como base del modelo original; el repo publica GGUF) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-PatentSec-12B es un fine-tuning de dominio sobre `google/gemma-4-12B-it`, por lo que hereda la arquitectura transformer decoder-only del modelo base de Google. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset de ajuste, ni si se emplearon tecnicas de RLHF, DPO o SFT supervisado. El dataset de evaluacion referenciado es `rhahn/patentbench` (PatentBench v0.2.0), y la model card menciona entrenamiento directo sobre flujos de prosecution modernos del USPTO, lo que sugiere un corpus centrado en MPEP, estatutos (35 U.S.C.) y regulaciones (37 CFR).
+El modelo es un fine-tuning de instrucción sobre `google/gemma-4-12B-it`, por lo que hereda la arquitectura transformer decoder-only del modelo base de Google. CaleraLabs no detalla en la model card el número de tokens de entrenamiento, la composición exacta del dataset de ajuste ni si se emplearon técnicas de RLHF o DPO sobre el modelo base. El dataset declarado es `rhahn/patentbench` (PatentBench v0.2.0), utilizado tanto para evaluación como, presumiblemente, para parte del ajuste.
 
-La innovacion tecnica destacable no esta en la arquitectura sino en el comportamiento: el modelo implementa un mecanismo declarado de "Zero-Hallucination Citation Lock" que rechaza citas de patentes fabricadas o fuera del horizonte temporal conocido, en lugar de generar file wrappers, examinadores o fechas de envio ficticias. La model card distingue dos niveles de capacidad: Tier 1 (este GGUF, modelo aislado, 77,0 % en PatentBench Mini) y Tier 2 (modelo combinado con el runtime propietario Calera ICX, 92,6 % en Mini y 99,23 % en el corpus empresarial completo), aunque el Tier 2 no forma parte de estos pesos.
+La innovación técnica destacada por el autor no está en la arquitectura sino en el comportamiento: un "Zero-Hallucination Citation Lock" que instruye al modelo a rechazar citas de patentes fuera de su horizonte de conocimiento en lugar de generarlas. La model card distingue dos niveles de despliegue: el modelo solo (Tier 1, estos pesos GGUF) y un modo "compound coprocessor" (Tier 2) que combina el modelo con el servicio propietario Calera ICX para recuperación de registros de la USPTO en vivo y docketing estatutario. Las cifras de Tier 2 (92,6 % en Mini, 0,0000 % de tasa de alucinación de citas) no son reproducibles con estos pesos por sí solos. El ejemplo de llama.cpp fija `--temp 0`, lo que sugiere un uso determinista orientado a auditoría.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento juridico especializado en prosecution de patentes estadounidenses.
-- Verificacion de base antecedente en reivindicaciones bajo 35 U.S.C. § 112(b) y MPEP § 2173.05(e).
-- Cribado de elegibilidad de materia patentable bajo 35 U.S.C. § 101 y MPEP § 2106.
-- Construccion de claim charts elemento por elemento segun el test *Pennwalt* bajo 35 U.S.C. § 271(a).
-- Calculo de tasas de extension segun 37 CFR §§ 1.16-1.18 y 1.136 (la model card declara 100,0 %, 90/90, en tablas de tasas de extension del USPTO).
-- Computo de plazos estatutarios de respuesta bajo 35 U.S.C. § 21(b), 37 CFR § 1.7 y MPEP § 710.05, incluyendo festivos federales.
-- Refusal controlado ante dockets o numeros de patente desconocidos (citation lock).
-- Soporte de conversacion multi-turno (tag `conversational`).
+- Generación de texto y razonamiento jurídico especializado en prosecution de patentes estadounidenses.
+- Auditoría de reivindicaciones bajo 35 U.S.C. § 112(b) y MPEP § 2173.05(e): detección de falta de base antecedente.
+- Cribado de elegibilidad bajo 35 U.S.C. § 101 y MPEP § 2106.
+- Construcción de claim charts elemento por elemento según el test *Pennwalt* de § 271(a).
+- Cálculo de tasas de extensión de plazo según 37 CFR §§ 1.16–1.18 y 1.136, incluidas tablas de entidad pequeña.
+- Cómputo de plazos estatutarios de respuesta bajo 35 U.S.C. § 21(b), 37 CFR § 1.7 y MPEP § 710.05, con consideración de festivos federales.
+- Comportamiento de rechazo ante docket numbers o números de patente desconocidos (citation lock).
+- Capacidad conversacional multi-turno (tag `conversational`).
 - Compatibilidad declarada con endpoints (`endpoints_compatible`).
-- Capacidades de tool calling, function calling, agentes multi-paso, vision o audio: no disponibles en la informacion proporcionada.
-- Capacidades multilingues: solo ingles declarado.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multimodales, de audio o thinking mode: no disponibles en la información proporcionada.
+- Multilingüe: no; únicamente inglés.
 
 ## Casos de uso
 
-- Auditoria de reivindicaciones en despacho: el modelo revisa la base antecedente de cada termino en una reivindicacion bajo § 112(b) y MPEP § 2173.05(e), señalando introducciones sin antecedente previo. Adecuado por su entrenamiento especifico en esta norma y por ejecutarse offline en un portatil Apple Silicon de 16 GB.
-- Cribado de elegibilidad § 101 antes de presentar: se introduce el borrador de reivindicaciones y el modelo aplica el marco de MPEP § 2106 para identificar riesgos de abstraccion judicial. Util para in-house counsel que necesita un primer filtro sin enviar el borrador a un servicio en la nube.
-- Construccion de claim charts de infraccion: dado un conjunto de reivindicaciones y una descripcion de producto acusado, el modelo genera un chart elemento por elemento segun *Pennwalt* (§ 271(a)). La ventaja es la trazabilidad y el rechazo a inventar referencias.
-- Calculo de plazos de respuesta a Office Actions: con la fecha de envio y el periodo estatutario acortado, el modelo computa el plazo exacto bajo 35 U.S.C. § 21(b) y 37 CFR § 1.7, incluyendo festivos federales, y devuelve la tabla de tasas de extension aplicable (small entity, 2 meses, etc.).
-- Presupuestacion de tasas USPTO: el modelo genera tablas de tasas de extension y mantenimiento segun 37 CFR §§ 1.16-1.18 y 1.136, con 100,0 % de acierto declarado en las 90 tablas de extension evaluadas.
-- Despliegue air-gapped en firma juridica: al distribuirse como GGUF Q4_K_M (7,38 GB), se ejecuta en Ollama o llama.cpp sin conexion, de modo que las invenciones no publicadas y los borradores provisionales no salen del perimetro del despacho.
-- Asistencia en borradores de respuesta: el modelo puede redactar borradores de respuesta a Office Actions citando el MPEP aplicable, sujeto a revision obligatoria por un agente registrado.
+- Auditoría de reivindicaciones antes de presentación: el modelo revisa cada claim bajo § 112(b) y señala términos sin base antecedente, permitiendo al agente corregir la redacción antes de pagar la tasa de presentación.
+- Cribado de elegibilidad § 101 en divulgaciones de invención: se introduce el borrador de reivindicación y el modelo evalúa riesgos de abstracción según el marco de MPEP § 2106, útil como primera pasada en un despacho con volumen alto.
+- Cálculo de plazos de respuesta a Office Actions: dado un mailing date y un período estatutario acortado, el modelo computa el vencimiento exacto considerando 35 U.S.C. § 21(b) y festivos federales, y calcula la tasa de extensión aplicable.
+- Construcción de claim charts de infracción: el modelo descompone una reivindicación en elementos y ayuda a mapear cada uno contra un producto acusado bajo el test *Pennwalt*, acelerando el trabajo preliminar de litigios.
+- Despliegue air-gapped en despachos: al ejecutarse en Ollama o llama.cpp sobre un Mac con 16 GB de RAM o una GPU con 8 GB de VRAM, permite procesar borradores provisionales y divulgaciones confidenciales sin conexión externa.
+- Formación interna de agentes de patentes: el modelo sirve como tutor de práctica para repasar MPEP y responder preguntas de procedimiento con citas controladas, reduciendo el riesgo de citas inventadas gracias al citation lock.
+- Pre-revisión de respuestas a Office Actions: el modelo puede señalar inconsistencias entre los argumentos y las enmiendas propuestas antes de la revisión final del abogado responsable.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index de la model card (no verificados de forma independiente):
+Resultados declarados por el autor (no verificados de forma independiente):
 
-| Benchmark | Metrica | Resultado | Condiciones |
+| Benchmark | Configuración | Métrica | Resultado |
 |---|---|---|---|
-| PatentBench v0.2.0, Layer 1 Mini Split | Accuracy (283 casos) | 77,0 % (218/283) | bf16, vLLM, modelo aislado |
-| PatentBench v0.2.0, Layer 1 Mini Split (tareas autocontenidas) | Accuracy | 96,5 % (218/226) | Segun la model card |
-| Tablas de tasas de extension USPTO | Accuracy | 100,0 % (90/90) | Segun la model card |
-| PatentBench v0.2.0 Mini (Tier 2, con Calera ICX) | Accuracy | 92,6 % (262/283) | No aplicable a estos pesos |
-| Corpus empresarial completo (Tier 2, con Calera ICX) | Accuracy | 99,23 % (7.042/7.097) | No aplicable a estos pesos |
+| PatentBench v0.2.0, Layer 1 Mini Split | bf16, vLLM, modelo solo | Accuracy (283 casos) | 77,0 % (218/283) |
+| PatentBench v0.2.0, Mini Overall | Modelo solo, tareas autocontenidas | Accuracy | 96,5 % (218/226) |
+| Tablas de tasas de extensión USPTO | Modelo solo | Accuracy | 100,0 % (90/90) |
+| PatentBench v0.2.0, Mini Overall | Tier 2 (modelo + Calera ICX) | Accuracy | 92,6 % (262/283) |
+| Corpus empresarial completo | Tier 2 (modelo + Calera ICX) | Accuracy | 99,23 % (7.042/7.097) |
+| Tasa de alucinación de citas | Tier 2 (modelo + Calera ICX) | Tasa de alucinación | 0,0000 % |
 
-No se han publicado resultados de benchmarks generalistas (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos de Tier 2 corresponden al producto hospedado con el runtime propietario Calera ICX y no son reproducibles con estos pesos GGUF por si solos.
+Las cifras de Tier 2 corresponden al sistema compuesto con el servicio propietario Calera ICX y no son reproducibles con los pesos GGUF por sí solos. El rendimiento de prefill de 117 ms a 4.846 tok/s corresponde al runtime propietario Calera Wavefront, no a llama.cpp ni Ollama.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: Q4_K_M ocupa 7,38 GB (`7.381.382.848` bytes) y Q8_0 ocupa 12,67 GB (`12.669.646.528` bytes).
-- La model card indica que Q4_K_M funciona en cualquier Mac con chip M-series de 16 GB o mas, o en GPU con 8 GB o mas de VRAM; Q8_0 requiere 24 GB o mas de RAM (Mac Studio) o una GPU de estacion de trabajo.
-- Cabe en GPU de consumo: si, Q4_K_M en GPUs de 8 GB o mas (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070); Q8_0 requiere GPUs de 16-24 GB (RTX 4080, RTX 4090, RTX 3090).
-- GPU profesionales recomendadas para mayor throughput: A100, H100 (no especificadas por el autor, pero coherentes con el tamano del modelo).
-- Opciones de despliegue: Ollama (`ollama run hf.co/CaleraLabs/patentsec-12b-gguf`), llama.cpp (`llama-cli -hf ...`), LM Studio, y vLLM en bf16 para evaluacion (usado por el autor para el benchmark).
-- Latencia y throughput: no disponibles para estos pesos GGUF. La model card cita 117 ms de prefill y 4.846 tok/s en el runtime Calera Wavefront, pero esos datos corresponden al Tier 2 hospedado y no a la inferencia local con llama.cpp u Ollama.
+- VRAM estimada: aproximadamente 7,4 GB para Q4_K_M y 12,7 GB para Q8_0, más overhead de contexto KV cache.
+- Consumer GPU: Q4_K_M cabe en GPUs con 8 GB o más de VRAM; Q8_0 requiere 16 GB o más. En Apple Silicon, Q4_K_M funciona en Macs M-series con 16 GB de RAM unificada.
+- GPU de workstation: Q8_0 recomendado en Mac Studio con 24 GB o más de RAM, o GPUs de estación de trabajo con capacidad equivalente.
+- Despliegue: Ollama (recomendado por el autor, con `ollama run hf.co/CaleraLabs/patentsec-12b-gguf`), llama.cpp CLI con `--jinja --temp 0`, y LM Studio.
+- Latencia y throughput: no disponibles para estos pesos en llama.cpp u Ollama. La cifra de 4.846 tok/s de prefill corresponde al runtime propietario Calera Wavefront en el modo Tier 2.
+- Integridad: la model card publica digests SHA-256 para ambos artefactos GGUF, lo que permite verificar la descarga.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Formato |
 |---|---|---|---|---|---|
-| PatentSec-12B (este) | 11,9 B | no disponible | Prosecution de patentes USPTO | Apache 2.0 | GGUF (Q4_K_M, Q8_0) |
-| google/gemma-4-12B-it (base) | 12 B (aproximado) | no disponible | Proposito general, instrucciones | Gemma Terms (no disponible en la informacion) | safetensors |
-| Modelos juridicos generalistas (p. ej. variantes legales de 7-13 B) | no disponible | no disponible | Derecho general, no prosecution USPTO | variable | variable |
+| PatentSec-12B (GGUF) | 11,9 B | no disponible | Prosecution de patentes USPTO | Apache 2.0 | GGUF |
+| Gemma 4 12B IT (base) | ~12 B | no disponible | Propósito general | Términos de Gemma (no disponibles en la información) | Safetensors |
+| Alternativas legales open source comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de benchmarks comparativos frente a alternativas de la misma categoria, por lo que la comparativa se limita a parametros, licencia y formato. El modelo base Gemma 4 12B Instruction es la referencia natural, pero PatentSec-12B anade el ajuste de dominio y la cuantizacion GGUF lista para uso offline.
+No se dispone en la información proporcionada de otros modelos abiertos especializados en prosecution de patentes estadounidenses con los que establecer una comparación cuantitativa. La comparación más directa es con el modelo base Gemma 4 12B IT, del que hereda arquitectura y tamaño pero no la especialización ni el comportamiento de citation lock.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declaran capacidades multilingues.
-- El benchmark de 77,0 % procede del propio autor y esta marcado como `verified: false`; no hay validacion independiente.
-- La distincion Tier 1 / Tier 2 es critica: los resultados del 92,6 % y 99,23 % requieren el runtime propietario Calera ICX y no se obtienen con estos pesos.
-- Riesgo de alucinacion en citas: aunque la model card declara un "citation lock", no hay evidencia independiente de que elimine por completo las citas fabricadas; se recomienda verificacion humana.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al estar entrenado sobre corpus del USPTO, puede heredar sesgos doctrinales y de redaccion de esa fuente.
-- Limitaciones de contexto: la longitud maxima de contexto no se declara; los ejemplos usan `-c 4096`, lo que sugiere que el uso practico puede estar limitado a ventanas moderadas.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero el modelo base Gemma 4 puede imponer terminos adicionales de Google que no se detallan en la informacion disponible; conviene revisar la licencia del modelo base antes de desplegar en produccion.
-- No es asesoramiento juridico: el modelo debe usarse como herramienta de apoyo con revision obligatoria por un agente de patentes registrado.
-- El repositorio tiene 232 descargas y 0 likes en el momento de la consulta, lo que indica adopcion limitada y poca validacion por la comunidad.
-- El checksum SHA-256 del archivo Q8_0 aparece truncado en la model card; no se puede verificar la integridad completa del artefacto con la informacion disponible.
+- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente; el campo `verified` del model-index está a `false`.
+- El modelo solo habla inglés, lo que limita su uso en despachos con práctica multilingüe o en jurisdicciones no estadounidenses.
+- La especialización se limita al sistema de la USPTO; no cubre el EPO, la OEPM ni otros regímenes de patentes.
+- El citation lock reduce pero no elimina el riesgo de alucinación; las citas y los cálculos de plazos deben verificarse siempre contra fuentes oficiales antes de presentar.
+- Las capacidades de Tier 2 (recuperación de registros en vivo, docketing estatutario, tasa de alucinación cero) dependen del servicio propietario Calera ICX y no están disponibles con estos pesos GGUF.
+- Los cálculos de tasas y plazos pueden quedar obsoletos si la USPTO modifica el 37 CFR; la model card menciona docketing para 2026–2027, pero no hay garantía de actualización continua.
+- No sustituye el juicio de un agente de patentes registrado; su uso en producción debe enmarcarse en un flujo con revisión humana.
+- La longitud de contexto no está documentada en la model card; el ejemplo oficial usa 4.096 tokens, lo que puede ser insuficiente para especificaciones completas o historiales de prosecution extensos.
+- No hay información sobre sesgos específicos del dominio ni sobre el proceso de alineación del fine-tuning.
+- Aunque la licencia es Apache 2.0, el modelo base Gemma puede arrastrar condiciones adicionales de uso; conviene revisar los términos de Google antes de un despliegue comercial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CaleraLabs/patentsec-12b-gguf
-- Coleccion Calera Bedrock: https://huggingface.co/collections/CaleraLabs/bedrock-models-6ad809297e55c1dd65da2e43
+- Modelo en Hugging Face: https://huggingface.co/CaleraLabs/patentsec-12b-gguf
+- Modelo base: https://huggingface.co/google/gemma-4-12B-it
+- Dataset de evaluación: https://huggingface.co/datasets/rhahn/patentbench
+- Colección Calera Bedrock: https://huggingface.co/collections/CaleraLabs/calera-bedrock
 - Portal PatentSec: https://patent.caleralabs.com
 - Calera ICX: https://icx.caleralabs.com
-- Documentacion: https://caleralabs.com/docs
-- Space PatentSec Examiner Arena: https://huggingface.co/spaces/CaleraLabs/patentsec-examiner-arena
-- Dataset PatentBench: https://huggingface.co/datasets/rhahn/patentbench
-- Modelo base: https://huggingface.co/google/gemma-4-12B-it
+- Documentación: https://caleralabs.com/docs
+- Demo (PatentSec Examiner Arena): https://huggingface.co/spaces/CaleraLabs/patentsec-examiner-arena

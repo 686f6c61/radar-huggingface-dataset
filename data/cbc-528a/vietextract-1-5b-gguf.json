@@ -49,16 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "cbc-528a/vietextract-0.5b-gguf · Hugging Face",
-      "url": "https://huggingface.co/cbc-528a/vietextract-0.5b-gguf",
-      "snippet": "Text Generation model with 0.5B parameters. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "AI-Powered Tools - a cbc-528a Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/cbc-528a/ai-powered-tools",
-      "snippet": "3 days ago · Unlock the magic of AI with handpicked models, awesome datasets, papers, and mind-blowing Spaces from cbc-528a"
-    }
-  ]
+  "sources": []
 }

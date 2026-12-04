@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "LibertAIDAI/Qwen4-35B-A3B-EXL3-3bpw",
+  "slug": "libertaidai-qwen4-35b-a3b-exl3-3bpw",
+  "author": "LibertAIDAI",
+  "url": "https://huggingface.co/LibertAIDAI/Qwen4-35B-A3B-EXL3-3bpw",
+  "created_at": "2026-12-04T17:23:22.000Z",
+  "updated_at": "2026-12-04T17:30:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "exllamav3",
+  "languages": [],
+  "tags": [
+    "exllamav3",
+    "safetensors",
+    "qwen4_moe",
+    "qwen4",
+    "qwen4-moe",
+    "moe",
+    "quantized",
+    "libertai",
+    "exl3",
+    "image-text-to-text",
+    "conversational",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "3-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9747670419,
+  "parameters_human": "9.75B",
+  "storage_bytes": 30188484185,
+  "storage_human": "30.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "qwen4-35b-a3b - QwenCloud",
+      "url": "https://docs.qwencloud.com/models/qwen4-35b-a3b",
+      "snippet": "Qwen4-35B-A3B uses a sparse mixture-of-experts (MoE) architecture with 35 billion total parameters and about 3 billion active per …"
+    },
+    {
+      "title": "qwen4-35b-a3b Model Info-Alibaba Cloud Model Studio (Model ... - 阿 …",
+      "url": "https://help.aliyun.com/en/model-studio/qwen4-35b-a3b",
+      "snippet": "1 day ago · Qwen4-35B-A3B is the open-source version of the flagship Tongyi Qianwen series, released in December 2026. It uses a …"
+    }
+  ]
+}

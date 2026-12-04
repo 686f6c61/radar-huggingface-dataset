@@ -2,82 +2,108 @@
 
 ## Resumen
 
-AetherSearch DPO es un modelo de lenguaje de 3.085 millones de parámetros (escala 3B) especializado en búsqueda agéntica y razonamiento aumentado por recuperación. Desarrollado por muradil211, continúa el entrenamiento del checkpoint AetherSearch SFT mediante direct preference optimization (DPO) sobre el dataset AetherSearch_DPO. El modelo está basado en la arquitectura Qwen2 causal y ofrece una ventana de contexto de 32.768 posiciones, lo que permite manejar consultas y evidencias extensas en flujos de recuperación multi-paso.
+AetherSearch DPO es un modelo de lenguaje causal de 3.085.938.688 parámetros (aproximadamente 3,09 mil millones) afinado para actuar como política de agente de búsqueda en flujos de generación aumentada por recuperación (RAG). Lo desarrolla el usuario muradil211 y parte del checkpoint AetherSearch SFT, sobre el que se aplica un ajuste por preferencias con Direct Preference Optimization (DPO) utilizando 2.126 pares de trayectorias de búsqueda. Su propósito no es responder preguntas de forma autocontenida, sino emitir peticiones de recuperación explícitas y respuestas fundamentadas en la evidencia devuelta por un recuperador externo.
 
-Su relevancia radica en que aborda el problema de la integración de búsqueda y razonamiento en un único modelo compacto: genera de forma explícita consultas de búsqueda estructuradas en XML (`<search>`), procesa la evidencia devuelta (`<information>`) y produce respuestas fundamentadas (`<answer>`). Está diseñado para ser integrado en un runtime externo que ejecute las búsquedas, lo que lo convierte en una opción ligera y accesible para sistemas de retrieval-augmented generation (RAG) y agentes conversacionales. El modelo se distribuye en formato Transformers y está pensado para inferencia en inglés.
+El modelo emplea la arquitectura Qwen2 (transformer causal decoder-only) con pesos en BF16 y una ventana de contexto de 32.768 posiciones, aunque las secuencias de entrenamiento se limitaron a 4.096 tokens. La innovación principal es el protocolo XML AetherSearch: el modelo intercala etiquetas think para razonar, etiquetas search para solicitar recuperación y etiquetas answer para cerrar con una respuesta sustentada, de modo que el runtime anfitrión ejecuta cada búsqueda e inyecta los resultados como etiquetas information.
 
-## Especificaciones técnicas
+Es relevante porque aborda un problema práctico de los agentes RAG: el exceso de búsquedas innecesarias encarece y ralentiza los pipelines. Según la evaluación del autor sobre el benchmark congelado Eval-1400, el ajuste DPO reduce la media de búsquedas ejecutadas por pregunta de 2,2 a 1,85, es decir, 0,35 búsquedas menos por pregunta (un 15,9 %). El modelo está publicado con 330 descargas y un like en Hugging Face, con licencia no disponible.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2 causal language model |
-| Parametros totales | 3.085.938.688 (3B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 posiciones |
-| Tipos de cuantizacion | No disponible (pesos en BF16) |
-| Idiomas soportados | Inglés |
-| Licencia | No disponible; remite a la licencia de Qwen2.5-3B-Instruct y a los términos del checkpoint SFT y del dataset |
-| Formato de pesos | Transformers (formato estándar de Hugging Face) |
+| Arquitectura | Qwen2 causal language model (transformer decoder-only) |
+| Parametros totales | 3.085.938.688 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 posiciones; secuencias de entrenamiento limitadas a 4.096 |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
+| Idiomas soportados | en |
+| Licencia | no disponible |
+| Formato de pesos | safetensors |
+| Precisión de pesos | BF16 |
+| Método de alineación | Direct Preference Optimization (beta = 0,1) |
+| Modelo base | muradil211/AetherSearch_SFT (revisión 437aca474d3966e57e82af565db95d0ad64aa24d) |
+| Dataset de preferencias | muradil211/AetherSearch_DPO (2.126 pares) |
+| Tamaño del repositorio | 6,2 GB |
+| Librería | transformers |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-AetherSearch DPO emplea una arquitectura transformer causal de la familia Qwen2 con 3.085 millones de parámetros. El modelo fue entrenado mediante un pipeline de post-entrenamiento en varias etapas: primero un ajuste fino supervisado (SFT) sobre trayectorias completas de búsqueda y razonamiento, después una optimización de preferencias directas (DPO) con el dataset AetherSearch_DPO para favorecer trayectorias de búsqueda y respuesta más sólidas, y finalmente un refuerzo agéntico guiado por ganancia de información (Agentic RL) según el repositorio del proyecto. Esta combinación busca que el modelo aprenda a realizar recuperaciones multi-turno efectivas y a fundamentar sus respuestas en la evidencia obtenida.
+El modelo es un transformer causal decoder-only de la familia Qwen2 con 3.085.938.688 parámetros en BF16. No emplea mezcla de expertos ni arquitecturas híbridas SSM: es un decoder denso convencional adaptado mediante instrucciones y preferencias al protocolo de agente de búsqueda AetherSearch. El contexto máximo configurado es de 32.768 posiciones, si bien el entrenamiento se realizó con secuencias de hasta 4.096 tokens.
 
-El protocolo de interacción es explícito: el modelo emite spans XML con etiquetas `<search>`, `<information>` y `<answer>`. El runtime anfitrión debe parsear cada `<search>`, ejecutar la búsqueda en un backend RAG o de búsqueda web, y devolver el resultado dentro de `<information>`. El modelo puede repetir este ciclo varias veces hasta que dispone de suficiente evidencia para generar la respuesta final. No se han publicado detalles sobre el número de tokens de entrenamiento ni la composición exacta del dataset.
+El entrenamiento parte del checkpoint AetherSearch SFT, que enseña al modelo a seguir el protocolo XML de búsqueda, y aplica después DPO con beta = 0,1 sobre 2.126 pares de preferencias de trayectorias de búsqueda. La receta usa 1 época, learning rate 5e-7, scheduler coseno, warmup ratio 0,03, weight decay 0,0, batch global de 12 pares (1 par por dispositivo), precisión BF16, semilla 42 y DeepSpeed ZeRO-3 tanto para la política como para la referencia congelada, aplicando gradientes y actualizaciones solo a la política. La pérdida DPO se adapta al límite agente-entorno: se enmascaran los tokens del prompt compartido en ambos lados y los fragmentos de información proporcionados por el entorno dentro de cualquiera de las dos continuaciones, que permanecen visibles como contexto pero no puntúan. Las continuaciones terminadas en respuesta incluyen el token final de fin de turno, mientras que las terminadas en búsqueda se detienen antes para que el runtime inserte el siguiente resultado de recuperación.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general, con especial énfasis en tareas de búsqueda y recuperación de información.
-- Búsqueda agéntica multi-paso: el modelo puede solicitar múltiples consultas de búsqueda de forma iterativa cuando la primera no es suficiente.
-- Razonamiento explícito sobre qué información falta antes de emitir una consulta de búsqueda.
-- Generación de respuestas fundamentadas en la evidencia recuperada, mediante el protocolo XML `<search>` / `<information>` / `<answer>`.
-- Soporte para integración con backends de búsqueda externos (RAG, búsqueda web, bases de conocimiento) a través del runtime anfitrión.
-- Capacidades multilingües limitadas al inglés (único idioma declarado en la model card).
-- No incluye capacidades de visión, audio ni otras modalidades.
+- Generación de texto conversacional en inglés con razonamiento explícito mediante etiquetas think.
+- Emisión de peticiones de recuperación estructuradas con etiquetas search que el runtime debe ejecutar contra un buscador o backend RAG.
+- Consumo de evidencia externa inyectada como etiquetas information y uso de esa evidencia para fundamentar la respuesta final.
+- Búsqueda multi-paso: puede solicitar evidencia adicional cuando la trayectoria existente resulta insuficiente, repitiendo el bucle de búsqueda.
+- Cierre de la trayectoria con una respuesta final delimitada por etiquetas answer, fundamentada en la evidencia recuperada.
+- Toma de decisiones de búsqueda preferibles gracias al ajuste DPO: consultas más focalizadas y menor número de recuperaciones por pregunta.
+- Soporte de tool calling implícito a través del protocolo XML propio, no mediante el formato JSON de function calling estándar.
+- Capacidades multilingües limitadas al inglés según la model card.
+- No se documentan capacidades de visión, audio, matemáticas avanzadas ni modo thinking separado más allá del razonamiento intercalado en el protocolo.
 
 ## Casos de uso
 
-- Asistentes de investigación con acceso a búsqueda en vivo: el modelo puede formular consultas específicas, recibir resultados y sintetizar una respuesta razonada, ideal para tareas de análisis de documentos o estudios de mercado.
-- Sistemas de respuesta a preguntas con verificación de evidencia: al exigir que cada respuesta se apoye en `<information>`, reduce respuestas sin fundamento en dominios donde la precisión es crítica (legal, médico, técnico).
-- Agentes conversacionales con recuperación de conocimiento corporativo: integrado en un pipeline RAG, puede responder preguntas sobre documentación interna manteniendo el contexto de la conversación en su ventana de 32K tokens.
-- Automatización de tareas de extracción de información: el modelo puede iterar sobre múltiples búsquedas para recopilar datos dispersos y estructurarlos en una respuesta coherente.
-- Generación de informes con citas: al producir respuestas basadas en evidencia, puede servir como base para sistemas que requieran trazabilidad de las fuentes.
-- Búsqueda web aumentada para desarrolladores: consultas técnicas complejas que requieren recuperar documentación, ejemplos de código o discusiones de foros, con razonamiento intermedio sobre la relevancia de los resultados.
+- Asistentes de búsqueda web con recuperación externa: el modelo genera consultas de búsqueda focalizadas y respuestas fundamentadas; encaja en pipelines donde el runtime ejecuta cada etiqueta search contra un motor como Elasticsearch o un servicio de búsqueda web y devuelve los resultados como etiquetas information.
+- Sistemas RAG sobre documentación corporativa: se integra como política del agente que decide cuándo y qué recuperar de un índice vectorial, reduciendo búsquedas redundantes gracias al ajuste DPO (1,85 búsquedas por pregunta en Eval-1400).
+- Atención al cliente con base de conocimiento: gestiona conversaciones multi-turno en inglés, consulta artículos internos mediante el protocolo de búsqueda y responde con la evidencia recuperada, lo que facilita la trazabilidad de las respuestas.
+- Investigación y verificación de hechos: el bucle multi-paso permite pedir evidencia adicional cuando la primera recuperación es insuficiente, adecuado para tareas de fact-checking donde se requiere respaldo documental.
+- Agentes de preguntas y respuestas sobre dominios especializados: con un recuperador propio (jurídico, médico, financiero), el modelo orquesta consultas sucesivas y sintetiza respuestas citando el material devuelto por el entorno.
+- Automatización de soporte técnico interno: desplegado con vLLM o TGI detrás de un orquestador que implemente el protocolo XML, permite responder consultas de empleados consultando wikis y tickets históricos.
+- Evaluación y experimentación académica sobre agentes de búsqueda: su tamaño de 3,09 mil millones de parámetros permite ejecutarlo en GPUs de gama alta de consumo y reproducir experimentos de DPO sobre trayectorias de recuperación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card solo publica una métrica de eficiencia de búsqueda sobre el benchmark congelado Eval-1400, no resultados de benchmarks estándar como MMLU, HumanEval o GSM8K.
+
+| Métrica | AetherSearch DPO | AetherSearch SFT | Diferencia |
+|---|---|---|---|
+| Búsquedas ejecutadas por pregunta (Eval-1400) | 1,85 | 2,2 | -0,35 (-15,9 %) |
+
+No se han publicado resultados de benchmarks de conocimiento general, código o matemáticas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos en BF16, el modelo ocupa aproximadamente 6 GB (3,08 B × 2 bytes), más overhead de activaciones y caché KV; se recomienda al menos 8 GB de VRAM para inferencia cómoda.
-- Con cuantización a 4 bits (por ejemplo, mediante bitsandbytes o GGUF), el uso de VRAM se reduce a unos 2-3 GB, lo que permite ejecutarlo en GPUs de consumo como la RTX 3060 o inferiores.
-- GPUs recomendadas: RTX 3090, RTX 4090, A10, A100, H100, o cualquier GPU con al menos 8 GB de VRAM para BF16.
-- Opciones de despliegue: compatible con vLLM, llama.cpp, Ollama, TGI (el repositorio indica `endpoints_compatible`), así como con la API de FriendliAI para inferencia de baja latencia.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en BF16: aproximadamente 6,2 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, entre 8 y 12 GB según longitud de contexto y batch.
+- VRAM estimada en cuantización de 8 bits: alrededor de 3,5 a 4 GB de pesos; en 4 bits, aproximadamente 2 a 2,5 GB, aunque el autor no publica versiones cuantizadas y habría que generarlas.
+- GPU recomendadas: A100, H100 o L40S para despliegues con concurrencia; RTX 4090, RTX 3090 o RTX 4080 para inferencia en BF16 con contexto moderado.
+- Cabe en GPUs de consumo: sí, en RTX 3090, RTX 4090 y tarjetas con 12 GB o más en BF16; con cuantización de 4 u 8 bits podría caber en GPUs de 8 GB.
+- Opciones de despliegue: transformers (carga directa indicada por el autor), text-generation-inference (etiqueta tgi y endpoints_compatible), vLLM y llama.cpp/Ollama si se generan pesos GGUF, que no se distribuyen en el repositorio.
+- Latencia y throughput: no disponibles en la información proporcionada. El coste total por consulta depende además de las llamadas al recuperador externo, que el modelo no ejecuta por sí mismo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| AetherSearch DPO | 3B | 32K | Búsqueda agéntica + DPO | No disponible (deriva de Qwen2.5-3B-Instruct) |
-| AetherSearch SFT | 3B | 32K | Búsqueda agéntica + SFT | No disponible |
-| Qwen2.5-3B-Instruct | 3B | 32K | Chat/instrucción general | Apache 2.0 |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AetherSearch DPO | 3,09 mil millones | 32.768 | Agente de búsqueda con protocolo XML y DPO | no disponible | Hugging Face |
+| AetherSearch SFT | no disponible (checkpoint base) | no disponible | Agente de búsqueda con SFT | no disponible | Hugging Face |
+| Qwen2.5-3B-Instruct | 3,09 mil millones | 32.768 | Modelo instructivo generalista | Apache 2.0 | Hugging Face |
+| Llama 3.2 3B Instruct | 3,21 mil millones | 131.072 | Modelo instructivo generalista | Llama 3.2 Community License | Hugging Face |
 
-La comparativa directa con otros modelos de búsqueda agéntica de la misma escala no está disponible en la información consultada. AetherSearch DPO se distingue de su base Qwen2.5-3B-Instruct por su protocolo de búsqueda estructurada y su entrenamiento específico para recuperación multi-paso.
+La comparación con modelos generalistas es aproximada: AetherSearch DPO está especializado en el bucle de búsqueda y no compite en conocimiento general, mientras que Qwen2.5-3B-Instruct y Llama 3.2 3B Instruct ofrecen licencias conocidas y contextos mayores, pero carecen del protocolo nativo de búsqueda multi-paso. No se dispone de datos de benchmarks comparativos directos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo puede generar búsquedas y respuestas incorrectas, no fundamentadas o inseguras; la verificación de la evidencia y la validación de las respuestas son responsabilidad del integrador.
-- Depende de un runtime externo que ejecute las búsquedas y devuelva la evidencia; sin ese componente, el modelo no funciona como un servicio de preguntas y respuestas autónomo.
-- Solo soporta inglés; no se ha evaluado su comportamiento en otros idiomas.
-- No se han publicado evaluaciones de sesgos ni de robustez ante entradas adversariales.
-- La licencia no está especificada en la model card; es necesario revisar la licencia de Qwen2.5-3B-Instruct, los términos del checkpoint SFT y los del dataset AetherSearch_DPO antes de su redistribución o uso en producción.
-- Las descargas y los likes del repositorio son cero, lo que sugiere que el modelo es reciente y aún no ha sido ampliamente validado por la comunidad.
+- No es un servicio de preguntas y respuestas autocontenido: requiere un runtime anfitrión que ejecute las etiquetas search y devuelva evidencia como etiquetas information; sin recuperador, el modelo no puede completar el flujo previsto.
+- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribución, lo que supone un riesgo para producción.
+- Solo soporta inglés según la model card, lo que limita su uso en castellano u otros idiomas.
+- Riesgo de alucinación: aunque el protocolo favorece respuestas fundamentadas, el modelo puede generar afirmaciones no respaldadas por la evidencia recuperada o consultas de búsqueda mal formuladas.
+- Las secuencias de entrenamiento se limitaron a 4.096 tokens pese a la ventana de 32.768; el comportamiento con trayectorias muy largas no está validado.
+- El ajuste DPO se realizó con una sola época sobre 2.126 pares, un volumen reducido que puede limitar la robustez de la alineación de preferencias.
+- No se publican resultados en benchmarks estándar (MMLU, HumanEval, GSM8K), por lo que no hay evidencia independiente de su calidad general.
+- No se distribuyen pesos cuantizados (GGUF, AWQ, GPTQ); el despliegue eficiente requiere generarlos y validarlos.
+- Sesgos conocidos: no documentados en la información disponible; al entrenarse solo en inglés, hereda los sesgos de sus datos de entrenamiento y del checkpoint base.
+- El formato de tool calling es un protocolo XML propio, no compatible directamente con APIs de function calling estándar; requiere un parser específico.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/muradil211/AetherSearch_DPO
-- Checkpoint SFT: https://huggingface.co/muradil211/AetherSearch_SFT
-- Repositorio del proyecto en GitHub: https://github.com/Muradil-mamat-211/AetherSearch
-- Página de despliegue en FriendliAI: https://friendli.ai/models/muradil211/AetherSearch
+- Checkpoint SFT base: https://huggingface.co/muradil211/AetherSearch_SFT
+- Dataset de preferencias DPO: https://huggingface.co/datasets/muradil211/AetherSearch_DPO
+- Benchmark de evaluación congelado: https://huggingface.co/datasets/muradil211/AetherSearch_Eval_1400/tree/frozen-v1
+- Repositorio del proyecto: https://github.com/Muradil-mamat-211/AetherSearch
+- Resultados de evaluación DPO: https://github.com/Muradil-mamat-211/AetherSearch/blob/main/dpo/README.md#eval-1400-results

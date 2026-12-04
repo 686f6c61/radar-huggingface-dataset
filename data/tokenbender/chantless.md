@@ -2,87 +2,100 @@
 
 ## Resumen
 
-Chantless es un proyecto de investigación publicado por el usuario TokenBender en Hugging Face que propone una técnica de extracción de capacidades a partir de modelos congelados, sin reentrenar sus pesos. En lugar de comprimir el modelo preservando la mayor parte posible bajo una restricción de tamaño, Chantless aplica algoritmos de búsqueda para identificar qué componentes contribuyen realmente a una capacidad concreta y los abstrae de forma aislada. El resultado es un artefacto desplegable de forma independiente que, según el autor, sigue siendo adaptable.
+Chantless es un marco de compresión de modelos de lenguaje desarrollado por TokenBender (Deus Experiments) que extrae capacidades de modelos congelados sin entrenar sus pesos. En lugar de preservar la mayor parte posible del modelo bajo una restricción de tamaño, emplea algoritmos de búsqueda para atribuir qué componentes contribuyen realmente a una capacidad concreta y los abstrae de forma que la capacidad extraída siga siendo desplegable y adaptable de manera independiente.
 
-El mecanismo descrito en la model card es deliberadamente minimalista: se entrega al sistema un lote pequeño de hasta 25 errores reales y, en lugar de ajustar valores de pesos en coma flotante, el sistema decide qué conjunto reducido de neuronas de las capas finales desactivar. Ese apagado selectivo no añade bytes al fichero de pesos, por lo que la reducción de tamaño proviene de eliminar todo lo que no contribuye a la capacidad objetivo.
+El repositorio aloja mallas (masks) de extracción verificadas en formato JSON puro (entre 6,4 y 52,8 KB, sin floats entrenados) para modelos como Gemma 4 E2B, Qwen3.5-4B, Qwen3-4B, Inkling-2-Mini (MoE con bucles de 26,4B) y Qwen3.8-27B, además de detectores especializados de texto generado por IA derivados de Gemma 4 E2B y Qwen3.5-0.8B. El mecanismo consiste en identificar un pequeño conjunto de neuronas de capas tardías que se desactivan, lo que añade cero bytes al archivo resultante.
 
-El único resultado cuantitativo publicado corresponde a una tarea de detección de escritura generada por IA sobre Gemma 4 E2B, con una retención del 99,76 % de las decisiones correctas del modelo fuente y un tamaño extraído de 930,97 MB (10 % del peso en BF16). El autor advierte que el resultado supera la no inferioridad agrupada, pero que el subconjunto Beemo queda fuera del margen de dos puntos. No se han publicado especificaciones de arquitectura, licencia ni idiomas en la información disponible.
+La relevancia actual reside en que permite obtener especialistas funcionales (por ejemplo, un detector de texto IA de 200 MB o 930 MB) a partir de checkpoints fuente de 3 a 10 GB, con retención declarada del 99,76 % en decisiones de examen y sin necesidad de reentrenar pesos. El modelo base de mayor tamaño indexado en el repositorio contiene 1.834.765.603 parámetros según los safetensors, y el repositorio ocupa 17,5 GB en total.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el artefacto se extrae de Gemma 4 E2B en el único caso publicado) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se describe un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el tamaño de referencia se expresa en BF16) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el artefacto extraído ocupa 930,97 MB en el caso publicado) |
+| Arquitectura | Transformer (modelos base subyacentes: Gemma 4 E2B, Qwen3.5-4B, Qwen3-4B, Inkling-2-Mini MoE con bucles, Qwen3.8-27B, Qwen3.5-0.8B) |
+| Parametros totales | 1.834.765.603 (dato real de safetensors del repositorio) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (BF16, IQ1_S como referencia de comparacion, cortes Q4 en el detector de 200 MB); mallas JSON de extraccion |
+| Idiomas soportados | No disponible |
+| Licencia | chantless-mixed-open-research (license: other) |
+| Formato de pesos | safetensors, GGUF, JSON (mallas `chantless.mask/v3`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe una arquitectura de red neuronal propia. Chantless es una metodología de extracción aplicada sobre un modelo congelado: en el caso publicado, Gemma 4 E2B. El procedimiento consiste en ejecutar algoritmos de búsqueda para atribuir qué componentes del modelo contribuyen a una capacidad concreta y, a partir de un lote de hasta 25 errores reales, seleccionar un conjunto pequeño de neuronas de las capas finales que se desactivan. No se modifican valores de pesos en coma flotante ni se añaden parámetros nuevos, de modo que el coste en bytes del interruptor es nulo.
+Chantless no entrena pesos nuevos: opera sobre checkpoints congelados y aplica búsqueda algorítmica para localizar el subconjunto de neuronas de capas tardías cuya desactivación preserva una capacidad objetivo. La extracción se materializa en mallas JSON (`chantless.mask/v3`) que se compilan en GGUFs deterministas e idénticos byte a byte (SHA256 exacto) mediante la CLI `chantless build`, construida sobre una versión fijada de llama.cpp (`afe77e18`). El flujo de trabajo parte de un lote pequeño de hasta 25 errores reales del modelo y decide qué neuronas apagar, sin escribir nuevos valores float.
 
-El autor enmarca el trabajo frente a la compresión convencional: mientras esta intenta preservar la mayor parte del modelo bajo una restricción de tamaño, Chantless prioriza aislar la capacidad y mantenerla maleable para que pueda adaptarse después. No se especifican en la información proporcionada el volumen de datos de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO, ya que el proceso no entrena pesos. Tampoco se detallan innovaciones de inferencia como decodificación especulativa o atención lineal.
+El repositorio incluye checkpoints fuente afinados en BF16 sobre 842.301 documentos de WildOutlines para los detectores de texto IA (Gemma 4 E2B y Qwen3.5-0.8B), con resultados retenidos del 98,54 % y 98,39 % sobre WildOutlines AI respectivamente. La variante "Apprentice" añade una capa de conmutación de cero bytes (por ejemplo, 3.569 de 96.768 neuronas apagadas en Gemma 4 E2B), que mejora el rendimiento en pasajes frescos de 8/25 a 18/25 sin marcar falsos positivos humanos. El proyecto incluye recibos de evaluación auditados (`claim_ledger.json`) y compuertas de examen (`gate_exam.json`).
 
 ## Capacidades
 
-- Extracción de capacidades de modelos congelados sin reentrenar pesos.
-- Identificación de subconjuntos de neuronas de capas finales responsables de una capacidad mediante búsqueda.
-- Desactivación selectiva de neuronas a partir de un lote de hasta 25 errores reales aportados por el usuario.
-- Generación de artefactos independientemente desplegables y adaptables según el autor.
-- Detección de escritura generada por IA, demostrada sobre Gemma 4 E2B con una retención del 99,76 % de las decisiones correctas del modelo fuente.
-- No se documentan en la información disponible capacidades de tool calling, razonamiento multi-paso, multilingüismo, visión, audio ni modo de pensamiento.
+- Extracción de capacidades de modelos congelados sin entrenamiento de pesos, con mallas de tamaño entre 6,4 y 52,8 KB.
+- Detección de texto generado por IA (AI-text-detection) con especialistas extraídos de 200 MB, 396 MB y 930 MB.
+- Compilación determinista de mallas a GGUF con verificación SHA256 exacta.
+- Soporte de conmutación "Apprentice" de cero bytes para adaptar el especialista a dominios nuevos.
+- Compatibilidad con llama.cpp y endpoints compatibles (tag `endpoints_compatible`).
+- Flujo CLI con `chantless mask pull` y `chantless build` para reconstruir especialistas desde pesos base abiertos.
+- Soporte de cuantización GGUF e imatrix (tag `imatrix`).
+- Capacidad conversacional declarada en los tags del repositorio.
 
 ## Casos de uso
 
-- Detección de texto generado por IA en pipelines editoriales: el caso publicado sobre Gemma 4 E2B permite desplegar un clasificador de escritura sintética con un artefacto de 930,97 MB en lugar del modelo completo en BF16, reduciendo el coste de almacenamiento y despliegue en entornos con recursos limitados.
-- Moderación de contenido en plataformas de publicación: un detector de escritura generada por IA extraído con Chantless puede integrarse como filtro previo a la revisión humana, siempre que se valide el margen de no inferioridad en el dominio concreto de la plataforma.
-- Investigación sobre interpretabilidad y atribución: el enfoque de búsqueda sobre neuronas de capas finales sirve para estudiar qué componentes sostienen una capacidad específica y cómo varía la retención al reducir el conjunto activo.
-- Adaptación de clasificadores existentes a dominios nuevos: dado que el autor describe el artefacto como maleable, un equipo puede partir de una capacidad extraída y ajustar el conjunto de neuronas desactivadas con un lote pequeño de errores propios del dominio.
-- Despliegue en entornos con presupuesto de memoria ajustado: la reducción al 10 % del tamaño en BF16 en el caso publicado hace viable servir la capacidad en instancias más pequeñas, a costa de aceptar las condiciones de no inferioridad documentadas.
-- Evaluación comparativa de técnicas de compresión: Chantless puede utilizarse como línea base frente a destilación, poda estructurada o cuantización, midiendo retención de decisiones correctas sobre conjuntos retenidos y subconjuntos específicos como Beemo.
+- Detección de texto generado por IA en plataformas editoriales: usar `detector-200mb-combo.gguf` (200,30 MB) con AUROC de 0,98 en TextSight y 85,71 % de detección AI a 2,66 % de FPR para filtrar envíos sospechosos en tiempo real.
+- Moderación de contenido en foros y redes: desplegar el especialista de 396,45 MB con 98,09 % de retención en WildOutlines y 1,83 % de falsos positivos, ejecutable en CPU vía llama.cpp sin GPU dedicada.
+- Auditoría académica de integridad: emplear el detector Gemma 4 E2B de 930,97 MB con retención del 99,76 % (50.944/51.066 decisiones correctas) sobre corpus de exámenes y trabajos.
+- Investigación en compresión de modelos: reproducir mallas desde el repositorio y medir la retención de capacidad con la CLI `chantless build` sobre checkpoints BF16 fijados.
+- Despliegue en entornos con restricciones de almacenamiento: sustituir un checkpoint fuente de 3,01 GB por un especialista de 200,30 MB con sobrecoste de cero bytes en la capa Apprentice.
+- Integración en pipelines de clasificación por lotes: usar los GGUFs deterministas con hashes SHA256 verificables para garantizar reproducibilidad en producción.
+- Adaptación rápida a nuevos dominios: aportar hasta 25 errores reales y generar una máscara Apprentice que ajuste el especialista sin reentrenar pesos.
 
 ## Benchmarks y rendimiento
 
-| Capacidad | Modelo fuente | Resultado en held-out | Tamano extraido |
-|---|---|---|---|
-| Deteccion de escritura generada por IA | Gemma 4 E2B | 99,76 % de retencion de decisiones correctas del modelo fuente | 930,97 MB (10 % de BF16) |
+| Artefacto | Tamano | Resultado retenido |
+|---|---|---|
+| `gemma4-e2b-detector-mask10.gguf` | 930,97 MB (10 %) | 99,76 % retención (50.944/51.066); 98,53 % WO AI; 57,98 % Beemo AI |
+| `gemma4-e2b-detector-mask10-apprentice-i1.gguf` | 930,97 MB (+0 B) | 3.569/96.768 neuronas off; 8/25 → 18/25 pasajes frescos; 0 falsos humanos |
+| `detector-bf16.gguf` (Qwen3.5-0.8B) | 1.516,74 MB | 98,39 % / 1,89 % WO (48.869 docs); 48,38 % / 12,59 % Beemo (4.549 docs) |
+| `detector-cls396.gguf` | 396,45 MB | 98,09 % / 1,83 % WO; 50,66 % / 14,04 % Beemo |
+| `detector-200mb-q4cut50.gguf` | 200,30 MB | 50,4 % / 14,2 % Beemo |
+| `detector-200mb-combo.gguf` | 200,30 MB (+0 B) | 46,01 % / 13,05 % Beemo; TextSight AUROC 0,98; 85,71 % AI / 2,66 % FPR |
+| `Gemma 4 E2B` ClsBench (mask) | 928,7 MB (9,97 %) | 99,21 % (+49,78 pts vs IQ1_S); 15/60 no vistos |
 
-El autor indica que el resultado pasa la no inferioridad agrupada, pero que el subconjunto Beemo queda fuera del margen de dos puntos. No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni de otras evaluaciones estándar.
+No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El único dato de tamaño es el artefacto extraído de 930,97 MB para la capacidad de detección de escritura por IA sobre Gemma 4 E2B, que no equivale al peso en memoria durante la ejecución.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible de forma explícita; los especialistas de 200,30 MB y 396,45 MB son aptos para CPU y GPU de gama baja; el detector de 930,97 MB requiere aproximadamente 1 GB en BF16.
+- GPU recomendadas: no disponible; el pipeline usa llama.cpp con backend configurable (`--backend auto`).
+- Cabe en GPU de consumo: sí, los especialistas de 200-930 MB caben en cualquier GPU consumer moderna (RTX 3060 en adelante) e incluso en CPU.
+- Opciones de despliegue: llama.cpp (versión fijada `afe77e18`), endpoints compatibles; CLI `chantless` para construcción de mallas.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Chantless | no disponible | no disponible | Extraccion de capacidades de modelos congelados mediante busqueda y desactivacion de neuronas | no disponible | Repositorio en Hugging Face con 0 descargas |
-| Gemma 4 E2B (modelo fuente) | no disponible | no disponible | Modelo completo de referencia sobre el que se aplica la extraccion | no disponible | no disponible |
-| Tecnicas de poda estructurada | no disponible | no disponible | Eliminacion de componentes bajo restriccion de tamano | no disponible | no disponible |
+| Chantless (este repo) | 1.834.765.603 (base) | No disponible | Extracción por mallas sin entrenamiento | chantless-mixed-open-research | Hugging Face + GitHub |
+| Gemma 4 E2B (base) | No disponible | No disponible | Transformer denso | No disponible | Pesos abiertos |
+| Qwen3.5-0.8B (base) | No disponible | No disponible | Transformer denso | No disponible | Pesos abiertos |
+| IQ1_S (referencia de cuantización) | No disponible | No disponible | Cuantización extrema | No disponible | llama.cpp |
 
-No se dispone de datos de benchmarks comparables ni de especificaciones de los modelos alternativos en la información proporcionada, por lo que la comparativa cuantitativa no está disponible.
+La comparación directa con modelos de detección de texto IA (por ejemplo, clasificadores dedicados) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La información pública es muy escasa: no se documentan arquitectura, licencia, idiomas ni formato de pesos, lo que impide evaluar su idoneidad para producción.
-- El único resultado publicado se limita a una capacidad (detección de escritura por IA) sobre un modelo concreto (Gemma 4 E2B); no hay evidencia de generalización a otras capacidades o modelos.
-- El propio autor advierte que el subconjunto Beemo queda fuera del margen de no inferioridad de dos puntos, por lo que la retención del 99,76 % no se sostiene de forma uniforme en todos los subconjuntos.
-- El repositorio registra 0 descargas y 0 likes, sin pipeline declarado, lo que sugiere que no hay artefactos validados ni uso comunitario verificable.
-- Al no modificarse pesos y basarse en la desactivación de neuronas de capas finales, la capacidad extraída puede ser frágil ante distribuciones de entrada distintas de las usadas para seleccionar los errores.
-- Riesgo de alucinación y sesgos: no evaluado en la información disponible.
-- Restricciones de licencia para uso comercial: no disponibles; debe verificarse antes de cualquier despliegue.
-- La fecha de creación del repositorio (2026-11-26) y la referencia a Gemma 4 E2B no permiten confirmar la madurez ni la reproducibilidad de los resultados.
+- El detector Gemma 4 E2B pasa la no inferioridad agrupada (50.944/51.066) pero Beemo por sí solo queda fuera del margen de dos puntos (`receipts/gemma4-e2b-detector/gate_exam.json`).
+- El especialista de 200 MB (`detector-200mb-q4cut50.gguf`) cae a 50,4 % en Beemo, muy por debajo del detector completo.
+- La licencia `chantless-mixed-open-research` es de tipo "other"; no se detallan restricciones de uso comercial en la información disponible.
+- Los idiomas soportados no están declarados; el rendimiento multilingüe es desconocido.
+- Riesgo de alucinación y sesgos: no documentado en la información proporcionada.
+- La reproducibilidad depende de la versión fijada de llama.cpp (`afe77e18`) y de los hashes SHA256 del `manifest.json`; cualquier desviación invalida la compilación determinista.
+- El flujo requiere clonar el repositorio, compilar la toolchain y disponer de los checkpoints BF16 base, lo que añade complejidad operativa frente a un GGUF convencional.
+- El repositorio ocupa 17,5 GB, mayoritariamente por los checkpoints fuente en BF16.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/TokenBender/Chantless
-- Anuncio de investigación del autor: https://deusexperiments.com/research/how-do-models-lose-weight-without-crying/
+- Hugging Face: https://huggingface.co/TokenBender/Chantless
+- Anuncio de investigación: https://deusexperiments.com/research/how-do-models-lose-weight-without-crying/
+- Código y CLI en GitHub: https://github.com/DeusExperiments/chantless
+- Mallas en GitHub: https://github.com/DeusExperiments/chantless/tree/main/masks
+- Manifiesto del repositorio: https://huggingface.co/TokenBender/Chantless/blob/main/manifest.json

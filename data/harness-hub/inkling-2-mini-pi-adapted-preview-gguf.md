@@ -2,83 +2,82 @@
 
 ## Resumen
 
-Inkling 2 Mini pi adapter GGUF es un adaptador LoRA en formato GGUF para llama.cpp, derivado del adaptador `harness-hub/Inkling-2-Mini-pi-adapted-preview` (checkpoint del paso 200) y publicado por el usuario harness-hub. No se trata de un modelo completo, sino de un delta de pesos de bajo rango que debe cargarse sobre una cuantizacion GGUF del modelo base `thinkingmachines/Inkling-2-Mini`. Su funcion es especializar ese modelo base para su uso como backend de agente dentro de pi, el cliente de agentes de earendil-works, mediante la API compatible con OpenAI que expone llama-server.
+Inkling 2 Mini pi adapter GGUF es la conversión al formato GGUF de un adaptador LoRA entrenado sobre el modelo base thinkingmachines/Inkling-2-Mini. Lo publica el usuario harness-hub y su propósito es permitir cargar el adaptador sobre una cuantización GGUF del modelo base mediante llama.cpp, de modo que el modelo resultante pueda usarse como backend de agente dentro del harness pi (earendil-works/pi). No se trata de un modelo completo, sino de un artefacto de pesos delta que requiere el modelo base para funcionar.
 
-El repositorio contiene un unico fichero, `Inkling-2-Mini-pi-lora-F16.gguf`, con el adaptador convertido en precision F16 mediante `convert_lora_to_gguf.py` de llama.cpp (commit `33aeb17f85869279e3821f746bc645357139bc2c`). El modelo base declara 13.369.344 parametros segun los metadatos de safetensors, lo que situa el conjunto en la categoria de modelos pequenos orientados a inferencia local. La licencia es Apache 2.0 tanto en el adaptador como en el repositorio.
+El adaptador corresponde al step 200 del entrenamiento y está pensado para desplegarse con llama-server, activando `--jinja` para habilitar el tool calling y fijando `reasoning_effort` a `none`, que es la configuración con la que fue entrenado y evaluado. El repositorio incluye un único fichero, `Inkling-2-Mini-pi-lora-F16.gguf`, generado con `convert_lora_to_gguf.py` de llama.cpp en el commit `33aeb17f85869279e3821f746bc645357139bc2c`.
 
-La relevancia de esta publicacion es practica: permite reproducir el comportamiento del adaptador sin necesidad de fusionar pesos ni de salir del ecosistema llama.cpp, manteniendo la posibilidad de combinar el adaptador con distintas cuantizaciones del modelo base. No obstante, el autor advierte explicitamente de que la version GGUF no ha sido reevaluada, por lo que los resultados reportados en la model card del adaptador original corresponden a la version no cuantizada.
+La relevancia de esta ficha es acotada: el autor advierte explícitamente de que la versión GGUF no ha sido reevaluada tras la conversión, por lo que los resultados publicados del adaptador original no son necesariamente trasladables. La información disponible sobre arquitectura, contexto, idiomas y benchmarks del modelo base es muy limitada en la documentación proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el transformer de Inkling-2-Mini; no disponible el detalle arquitectonico del modelo base |
-| Parametros totales | 13.369.344 (modelo base, segun safetensors); el adaptador LoRA anade un numero de parametros no disponible |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | 131.072 tokens en la invocacion de referencia (`-c 131072`); contexto nativo del modelo base no disponible |
-| Tipos de cuantizacion | El adaptador se distribuye unicamente en F16; el modelo base se usa con `Inkling-2-Mini-Q8_0.gguf` en el ejemplo del autor |
+| Arquitectura | no disponible (adaptador LoRA sobre thinkingmachines/Inkling-2-Mini) |
+| Parametros totales | 13.369.344 (dato de safetensors del adaptador; el modelo base no se especifica) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 131072 tokens (configuración de ejemplo en llama-server; no confirmado como máximo del modelo base) |
+| Tipos de cuantizacion | LoRA en F16; el modelo base se distribuye en GGUF (ejemplo con Q8_0) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (adaptador LoRA en un unico fichero) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (adaptador LoRA en F16) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA convertido a GGUF, no un modelo entrenado desde cero. El adaptador original fue entrenado sobre `thinkingmachines/Inkling-2-Mini` y el checkpoint publicado corresponde al paso 200 de entrenamiento; los detalles de dataset, numero de tokens, composicion y si hubo RLHF o DPO no se recogen en la informacion disponible y se remiten a la model card del adaptador original. La conversion a GGUF se realizo con el script oficial de llama.cpp en el commit indicado, lo que garantiza compatibilidad con el cargador de LoRA de llama.cpp.
+La información disponible no detalla la arquitectura del modelo base thinkingmachines/Inkling-2-Mini (transformer, MoE, híbrida u otra). Lo que sí se documenta es el artefacto publicado: un adaptador LoRA entrenado hasta el step 200 sobre dicho modelo base, con el objetivo de adaptarlo al harness de agentes pi. El adaptador se distribuye en F16 y se ha convertido a GGUF con la herramienta oficial de llama.cpp, lo que implica que se aplica en tiempo de carga sobre una cuantización GGUF del modelo base.
 
-El punto tecnico destacable es el modo de uso: el adaptador se entrena y evalua con `reasoning_effort` fijado a `"none"`, un parametro que se pasa a la plantilla de chat mediante `--chat-template-kwargs`. Esto implica que el adaptador esta especializado para operar sin cadena de razonamiento explicita, lo que reduce latencia y tokens generados en cargas de trabajo de agente. El soporte de tool calling requiere `--jinja` para que llama-server aplique la plantilla de chat con las herramientas declaradas.
+No se especifican en la documentación proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por preferencias. Tampoco se detalla ninguna innovación técnica más allá del propio flujo de adaptación al harness pi y de la configuración de inferencia recomendada (`reasoning_effort: none` con plantilla Jinja para tool calling). El autor remite a la model card del adaptador original para resultados, detalles de entrenamiento y limitaciones.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno sobre el modelo base Inkling-2-Mini.
-- Tool calling / function calling a traves de llama-server con `--jinja` activado.
-- Uso como backend de agente para pi, con protocolo `openai-completions` contra el endpoint `/v1`.
-- Operacion en modo sin razonamiento explicito (`reasoning_effort: "none"`), optimizada para interacciones de agente de baja latencia.
-- Contexto configurable hasta 131.072 tokens en la invocacion de referencia.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponibles.
+- Generación de texto y razonamiento: heredadas del modelo base Inkling-2-Mini, sin detalle específico en la información disponible.
+- Tool calling / function calling: soportado mediante `--jinja` en llama-server, requisito explícito del autor para que funcione el uso de herramientas.
+- Uso como agente: el adaptador está entrenado específicamente para el harness pi, que se conecta al endpoint OpenAI-compatible en `http://localhost:8080/v1` con `"api": "openai-completions"`.
+- Modo de razonamiento configurable: la configuración recomendada es `reasoning_effort: none`, que es la empleada en entrenamiento y evaluación.
+- Capacidades multilingües: no disponible.
+- Visión, audio u otras modalidades: no disponible.
+- Razonamiento multi-paso: no documentado de forma explícita; el uso previsto como agente en pi sugiere bucles de herramientas, pero no hay evaluación publicada.
 
 ## Casos de uso
 
-- Backend local para pi: el escenario principal documentado. Se descargan el GGUF Q8_0 del modelo base y el LoRA F16, se arranca `llama-server` con `--jinja` y `reasoning_effort: "none"`, y se apunta el cliente pi a `http://localhost:8080/v1` con `"api": "openai-completions"`. Es adecuado porque reproduce exactamente la configuracion con la que se entreno y evaluo el adaptador.
-- Agentes de codigo en estaciones de trabajo: con 13,4 M de parametros en el modelo base, el conjunto cabe en GPU de consumo y permite ciclos de edicion-ejecucion sin depender de APIs externas, manteniendo el contexto largo para repositorios medianos.
-- Automatizacion de tareas con herramientas: el soporte de function calling via `--jinja` permite exponer APIs internas (consulta de bases de datos, ticketing, shell controlado) y dejar que el agente encadene llamadas en varios pasos.
-- Prototipado de pipelines de agentes: al ser un LoRA intercambiable, se puede comparar el comportamiento del adaptador frente al modelo base sin cambiar de infraestructura, cargando o no el fichero con `--lora`.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 del adaptador y del repositorio facilita su integracion en productos comerciales, sujeta a la licencia del modelo base.
-- Evaluacion de tecnicas de adaptacion eficiente: el par base + LoRA en GGUF sirve como banco de pruebas para medir el impacto de un adaptador de bajo rango en tareas de agente sin reentrenar el modelo completo.
+- Despliegue de un agente local con pi: cargar el modelo base en GGUF Q8_0 junto con el LoRA F16 en llama-server y apuntar el harness pi al endpoint local, lo que permite ejecutar un agente con tool calling sin depender de APIs externas.
+- Automatización de tareas de desarrollo en local: al integrarse con pi mediante una API compatible con OpenAI, el adaptador puede emplearse en flujos de edición de código y ejecución de comandos orquestados por el harness.
+- Prototipado de agentes con llama.cpp: sirve para validar pipelines de agentes sobre una pila totalmente open source (llama.cpp + pi) antes de escalar a infraestructura mayor.
+- Evaluación de adaptadores LoRA en producción: útil para comparar el comportamiento del adaptador frente al modelo base sin adaptador en tareas de agente, manteniendo el mismo backend de inferencia.
+- Experimentación con plantillas de chat y tool calling: el requisito de `--jinja` y de `chat-template-kwargs` permite probar cómo afecta la configuración de razonamiento al comportamiento del agente.
+- Reproducción de entornos de investigación: al estar publicados el commit exacto de conversión y los comandos de descarga y arranque, facilita la reproducibilidad de experimentos con adaptadores sobre modelos GGUF.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que la version GGUF no ha sido reevaluada y remite a la model card del adaptador original para resultados, detalles de entrenamiento y limitaciones.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica que la versión GGUF no ha sido reevaluada y remite a la model card del adaptador original para los resultados, que no se incluyen en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. Con 13,4 M de parametros en el modelo base, el peso en Q8_0 es del orden de decenas de megabytes; el adaptador F16 anade una cantidad no especificada. El consumo real dependera de la cuantizacion elegida y del contexto reservado.
-- GPU recomendadas: no disponibles. Por tamano, el modelo base es apto para GPU de consumo, pero no hay datos publicados de latencia ni throughput.
-- Cabe en GPU de consumo: previsiblemente si, dado el numero de parametros del modelo base; sin cifras verificadas en la informacion disponible.
-- Opciones de despliegue: llama.cpp mediante `llama-server`, con carga de LoRA via `--lora` y plantilla Jinja via `--jinja`. No se documentan otras opciones (vLLM, TGI, Ollama) para este adaptador.
+- VRAM estimada: no disponible para el modelo base; el adaptador LoRA en F16 ocupa muy poco (el repositorio figura con 0.0 GB de tamaño reportado, y los pesos del adaptador suman unos 13,4 millones de parámetros).
+- GPU recomendadas: no disponible. El ejemplo del autor usa llama-server, que puede ejecutarse en CPU o GPU según la compilación de llama.cpp.
+- Compatibilidad con GPU de consumo: no confirmada; depende del tamaño y la cuantización del modelo base Inkling-2-Mini, que no se detalla.
+- Opciones de despliegue: llama.cpp (llama-server) con `--lora` y `--jinja`; el ecosistema GGUF permite también otras herramientas compatibles, aunque no se documentan en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini pi adapter (GGUF) | 13,4 M (base) + LoRA | 131.072 en la invocacion de referencia | GGUF + LoRA | Apache 2.0 | Especializado para agente pi, sin razonamiento explicito |
-| Inkling-2-Mini (base, GGUF) | 13,4 M | no disponible | GGUF | no disponible | Modelo sin especializar; referencia para medir el efecto del adaptador |
-| Inkling-2-Mini pi adapter (no GGUF) | 13,4 M (base) + LoRA | no disponible | safetensors / adaptador | Apache 2.0 | Version evaluada por el autor; referencia de resultados |
-
-No se dispone de datos de rendimiento comparado con otras alternativas en la informacion proporcionada.
+| Inkling-2-Mini-pi-adapted-preview-GGUF (este) | Adaptador de 13,4 M; base no especificado | 131072 en el ejemplo de despliegue | apache-2.0 | GGUF (LoRA F16) | Requiere el GGUF del modelo base; no reevaluado tras conversión |
+| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | no disponible | Modelo base sobre el que se aplica el adaptador |
+| harness-hub/Inkling-2-Mini-pi-adapted-preview | Adaptador de 13,4 M | no disponible | apache-2.0 | safetensors (adaptador) | Versión original del adaptador, con resultados y limitaciones documentados |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de información sobre modelos comparables en la documentación proporcionada |
 
 ## Limitaciones y advertencias
 
-- El adaptador GGUF no ha sido reevaluado: los resultados de la model card original no son trasladables sin verificacion a esta conversion.
-- Requiere descargar por separado el GGUF del modelo base `ggml-org/Inkling-2-Mini-GGUF`; el repositorio no incluye los pesos completos.
-- El adaptador esta entrenado con `reasoning_effort: "none"`; usarlo con otro valor puede degradar el comportamiento esperado.
-- El tool calling depende de `--jinja`; sin esa opcion, llama-server no aplica la plantilla con herramientas.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplicable el riesgo general de los modelos generativos pequenos.
-- Idiomas soportados: no disponibles, lo que impide garantizar calidad fuera del idioma de entrenamiento.
-- Licencia: Apache 2.0 en el adaptador, pero el uso comercial queda sujeto a la licencia del modelo base `thinkingmachines/Inkling-2-Mini`, no indicada en la informacion disponible.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema de validacion muy limitado.
+- No es un modelo autónomo: requiere descargar y cargar el GGUF del modelo base thinkingmachines/Inkling-2-Mini; sin él, el adaptador no es utilizable.
+- La versión GGUF no ha sido reevaluada: los resultados del adaptador original no garantizan el mismo comportamiento tras la conversión.
+- El tool calling depende de `--jinja`; sin esa opción, el uso como agente en pi no funcionará correctamente.
+- La configuración de razonamiento debe fijarse en `reasoning_effort: none`, que es la empleada en entrenamiento y evaluación; otros valores no están validados.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no cuantificado; aplicable el del modelo base, sin datos específicos.
+- Idiomas soportados: no disponibles, lo que impide garantizar calidad multilingüe.
+- Licencia apache-2.0 para el adaptador, pero conviene verificar la licencia del modelo base antes de un uso comercial en producción.
+- El repositorio figura con 0.0 GB de tamaño reportado y 870 descargas; la información técnica publicada es mínima y remite a otras fuentes.
 
 ## Enlaces
 
@@ -86,4 +85,4 @@ No se dispone de datos de rendimiento comparado con otras alternativas en la inf
 - Adaptador original: https://huggingface.co/harness-hub/Inkling-2-Mini-pi-adapted-preview
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - GGUF del modelo base: https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF
-- Cliente pi: https://github.com/earendil-works/pi
+- Harness pi: https://github.com/earendil-works/pi

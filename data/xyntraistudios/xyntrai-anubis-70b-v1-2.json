@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "xyntraistudios/xyntrai-Anubis-70B-v1.2",
+  "slug": "xyntraistudios-xyntrai-anubis-70b-v1-2",
+  "author": "xyntraistudios",
+  "url": "https://huggingface.co/xyntraistudios/xyntrai-Anubis-70B-v1.2",
+  "created_at": "2026-12-04T17:57:48.000Z",
+  "updated_at": "2026-12-04T17:57:48.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "llama",
+    "base_model:meta-llama/Llama-3.3-70B-Instruct",
+    "base_model:finetune:meta-llama/Llama-3.3-70B-Instruct",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 70553706496,
+  "parameters_human": "70.55B",
+  "storage_bytes": 141124707792,
+  "storage_human": "141.1 GB",
+  "context_length": null,
+  "base_model": "meta-llama/Llama-3.3-70B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

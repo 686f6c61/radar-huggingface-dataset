@@ -47,11 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Uncensored Open-weight Models: Redistribution as the Persistence Layer",
-      "url": "http://go/v1/Aa__pEAaSNBWawoM2AFJx-P3-C6sz9R1kTxYfQ7hgRKHDDg7zlET1zxSNdBSUorFXg0VW3iGy71P7EtHwVpjNFi0Es5Gc2uZ9PIqLEiHwLutdPB6UEbn6ZG9BhVRDYruW0lROzI5UTTbRMrn_7Ic7TSepc5oMVnvLWzVzswmFr-f5iVRPbfziqeCjzmAgzfJ8Bjs1bkD",
-      "snippet": "Venice directly commissioned the ... 2026). The commissioned model spawned 73 HuggingFace redistributions (GGUF, AWQ, MLX, EXL2) produced by the same community redistributors — mradermacher, bartowski, Triangle104 — identified in Section 3...."
-    }
-  ]
+  "sources": []
 }

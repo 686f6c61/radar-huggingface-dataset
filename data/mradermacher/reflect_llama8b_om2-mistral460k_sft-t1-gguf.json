@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/reflect_llama8B_om2-mistral460k_sft-t1-GGUF",
+  "slug": "mradermacher-reflect_llama8b_om2-mistral460k_sft-t1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/reflect_llama8B_om2-mistral460k_sft-t1-GGUF",
+  "created_at": "2025-03-14T14:37:06.000Z",
+  "updated_at": "2026-12-04T19:30:16.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "generated_from_trainer",
+    "trl",
+    "sft",
+    "en",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 26,
+  "trending_score": 0,
+  "parameters": 8030269504,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820367168,
+  "storage_human": "71.8 GB",
+  "context_length": 131072,
+  "base_model": "RyanYr/reflect_llama8B_om2-mistral460k_sft-t1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

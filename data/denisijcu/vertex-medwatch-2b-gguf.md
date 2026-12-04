@@ -2,51 +2,52 @@
 
 ## Resumen
 
-vertex-medwatch-2b-gguf es una distribucion en formato GGUF del modelo base Gemma 2 2B Instruct de Google, afinado por el usuario Denisijcu y empaquetado mediante Unsloth para su uso con llama.cpp. El repositorio contiene un unico archivo cuantizado en Q4_K_M, lo que lo hace directamente desplegable en entornos de inferencia local sin necesidad de conversion adicional. El nombre sugiere un fine-tuning orientado a monitorizacion medica ("medwatch"), aunque la model card no documenta el dataset ni el procedimiento de ajuste.
+Vertex-MedWatch-2B (GGUF) es un ajuste fino de `google/gemma-2-2b-it` desarrollado por Vertex Coders LLC (Denis Sánchez Leyva) y especializado en farmacovigilancia y cumplimiento regulatorio. El modelo toma reportes de retirada de productos sanitarios (Drug & Device Enforcement Recalls) del portal público OpenFDA / Data.gov y los transforma en objetos JSON estructurados con clasificación oficial de riesgo, puntuación de riesgo, bandera de cuarentena y protocolo de acción clínica. El ajuste se realizó mediante QLoRA con Unsloth sobre 1.000 pares SFT (500 de fármacos y 500 de dispositivos médicos).
 
-El modelo conserva la arquitectura transformer decoder-only de Gemma 2, con 2.614.341.888 parametros totales segun los metadatos de safetensors, y esta disenado para generacion de texto conversacional. Su relevancia practica reside en la facilidad de despliegue: un unico archivo GGUF de aproximadamente 1.7 GB, compatible con llama-cli, llama-mtmd-cli y Ollama mediante el Modelfile incluido.
+Arquitectura transformer decoder-only de la familia Gemma 2, con 2.614.341.888 parámetros totales (2,6 B) y una ventana de contexto heredada del modelo base. El modelo se distribuye únicamente en formato GGUF cuantizado Q4_K_M, con un tamaño de repositorio de 1,7 GB, pensado para ejecución 100 % local en hardware de consumo con unos 6 GB de VRAM.
 
-La informacion publicada es muy limitada: no se especifican licencia, idiomas soportados, pipeline ni resultados de evaluacion. Cualquier uso en produccion deberia acompanarse de una validacion propia, especialmente si se pretende emplear en el ambito sanitario que sugiere el nombre.
+Su relevancia actual radica en el nicho: no compite como modelo generalista, sino como componente determinista de triage dentro de arquitecturas de agentes basadas en Model Context Protocol (MCP) conectadas a DuckDB. Está entrenado explícitamente contra inyección indirecta de prompts (OWASP LLM01) en campos de texto libre, un requisito habitual en entornos sanitarios regulados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Gemma 2 2B) |
-| Parametros totales | 2.614.341.888 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (la de Gemma 2 2B es 8192 tokens, no confirmado en este repo) |
-| Tipos de cuantizacion | Q4_K_M (unico archivo publicado) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (archivo `gemma-2-2b-it.Q4_K_M.gguf`) |
+| Arquitectura | Transformer decoder-only (Gemma 2), ajuste fino QLoRA |
+| Parametros totales | 2.614.341.888 (2,6 B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (GGUF); el modelo base usa bnb-4bit |
+| Idiomas soportados | Espanol e ingles (segun metadatos de la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repositorio de 1,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Gemma 2 2B Instruct, un transformer decoder-only con atencion por ventanas alternada y atencion global, normalizacion RMSNorm y activacion GeGLU, segun la arquitectura publica de la familia Gemma 2. El fine-tuning se realizo con Unsloth, segun indica la model card, y posteriormente se convirtio a GGUF. La model card menciona un ajuste del comportamiento del token BOS para garantizar la compatibilidad con llama.cpp.
+El modelo parte de `unsloth/gemma-2-2b-it-bnb-4bit`, una version cuantizada en 4 bits del Gemma 2 Instruct de 2 B. Sobre esa base se aplico QLoRA con Unsloth con los siguientes hiperparametros: rango LoRA r=16, lora_alpha=16, 2 epocas, 250 pasos de entrenamiento, tasa de aprendizaje 2e-4 y optimizador adamw_8bit. El dataset de ajuste consta de 1.000 pares supervisados (SFT) construidos a partir de registros reales de retiradas de la FDA, con 500 ejemplos de categoria DRUG y 500 de categoria DEVICE.
 
-No se documentan el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas adicionales mas alla del pipeline de Unsloth. Tampoco se detalla si el fine-tuning fue supervisado (SFT) o si incluyo preferencias. Toda esta informacion debe considerarse no disponible.
+La innovacion tecnica no esta en la arquitectura, sino en el diseno del dataset y del formato de salida: se entrena al modelo para emitir JSON estricto con campos fijos (`recall_id`, `category`, `fda_class`, `risk_score`, `requires_immediate_quarantine`, `recalling_firm`, `affected_lots`, `distribution_scope`, `clinical_summary`, `action_protocol`). Ademas, los datos se sanitizaron para reducir la vulnerabilidad a inyeccion indirecta de prompts en campos de texto libre, alineado con OWASP LLM01. No se documentan fases de RLHF o DPO posteriores al SFT.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato instruct, heredada de Gemma 2 2B Instruct.
-- Razonamiento basico y respuesta a instrucciones de complejidad moderada, limitado por el tamano de 2B parametros.
-- Generacion de codigo y matematicas a nivel introductorio, sin garantias de calidad en tareas complejas.
-- Soporte de plantilla de chat mediante `--jinja` en llama.cpp.
-- Compatibilidad con Ollama a traves del Modelfile incluido en el repositorio.
-- Capacidades multilingues: no disponibles de forma explicita; dependen del modelo base y no estan documentadas en este repo.
-- Tool calling, agentes y multi-step reasoning: no documentados.
-- Vision, audio o modo thinking: no documentados (el uso de `llama-mtmd-cli` en la model card es generico y no implica capacidades multimodales reales en este checkpoint).
+- Triage determinista en JSON: convierte reportes crudos de la FDA en objetos JSON estructurados con `risk_score`, clasificacion oficial (Class I, II, III) y bandera de cuarentena inmediata.
+- Extraccion de entidades criticas: identifica lotes afectados (`code_info`), alcance geografico de distribucion y laboratorio responsable.
+- Generacion de protocolos de accion inmediata: pasos operativos de mitigacion para clinicas, farmacias y directores medicos.
+- Clasificacion de retiradas en dos categorias: DRUG y DEVICE.
+- Robustez frente a inyeccion indirecta de prompts en campos de texto libre (hardening OWASP LLM01).
+- Soporte de tool calling / function calling: no documentado explicitamente en la informacion disponible; la integracion con herramientas se plantea a traves de servidores MCP externos.
+- Capacidades de agente multi-paso: no documentadas; el uso previsto es de una sola pasada de triage por registro.
+- Capacidades multilingues: espanol e ingles segun metadatos, aunque el entrenamiento se realizo sobre datos de la FDA en ingles.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: el archivo Q4_K_M de 1.7 GB se carga en llama.cpp u Ollama en un portatil, lo que permite iterar sobre prompts y plantillas de chat sin infraestructura cloud.
-- Monitorizacion de textos con posible contenido sanitario: dado el nombre "medwatch", puede emplearse como clasificador o resumidor preliminar de notas clinicas, siempre con supervision humana y validacion contra el modelo base.
-- Generacion de resumenes de documentos cortos: con la ventana de contexto heredada de Gemma 2, admite resumenes de informes de extension moderada en local.
-- Educacion y demos: util para ensenar el flujo completo de fine-tuning con Unsloth y despliegue GGUF en cursos o talleres.
-- Chatbot embebido en aplicaciones de escritorio: el formato GGUF y el Modelfile de Ollama permiten integrarlo en herramientas ofimaticas o de escritorio sin dependencias de red.
-- Evaluacion comparativa de fine-tunings: sirve como referencia para medir el impacto de un ajuste especifico frente a Gemma 2 2B Instruct original en tareas acotadas.
-- Filtrado y triaje de mensajes en entornos con recursos limitados: su huella de memoria reducida permite desplegarlo en dispositivos edge o contenedores pequenos.
+- Triage automatizado de retiradas farmaceuticas: el modelo recibe el texto crudo de un aviso de retirada de la FDA y devuelve un JSON con clase oficial, puntuacion de riesgo y bandera de cuarentena, listo para ingesta en un sistema de gestion de calidad.
+- Cuarentena y trazabilidad de lotes en farmacia hospitalaria: a partir de `affected_lots` y `distribution_scope`, el modelo permite cruzar el aviso con el inventario interno y bloquear la dispensacion de lotes afectados.
+- Generacion de protocolos de actuacion clinica: el campo `action_protocol` produce pasos operativos (aislar inventario, suspender dispensacion, notificar al director clinico) que pueden incorporarse a procedimientos internos de farmacovigilancia.
+- Auditoria en tiempo real con MCP y DuckDB: el modelo se conecta a traves de un servidor FastMCP (`vertex_medwatch_mcp.py`) que consulta una base DuckDB para contrastar lotes y mantener un registro auditable de cada triage.
+- Despliegue offline en entornos sanitarios regulados: al ejecutarse en local con LM Studio y unos 6 GB de VRAM, permite procesar datos de recalls sin enviar informacion a servicios en la nube, lo que facilita el cumplimiento de requisitos de confidencialidad.
+- Filtrado y priorizacion de alertas en dispositivos medicos: la clasificacion DRUG/DEVICE y el `risk_score` permiten ordenar la cola de revisiones de un equipo de calidad y dirigir primero los casos Class I.
+- Evaluacion de robustez frente a prompt injection: al estar entrenado contra inyeccion indirecta en campos de texto libre, puede usarse como componente de referencia en pruebas de seguridad de pipelines LLM sanitarios.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +55,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2-3 GB con cuantizacion Q4_K_M, incluyendo overhead de contexto.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (RTX 3050, RTX 4060, RTX 4090); tambien funciona en CPU via llama.cpp.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4 GB de VRAM o mas.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-mtmd-cli`), Ollama mediante el Modelfile incluido, y cualquier runtime compatible con GGUF (LM Studio, koboldcpp). vLLM y TGI no soportan GGUF de forma nativa generalizada; requeririan conversion a safetensors.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 6 GB con la cuantizacion Q4_K_M incluida en el repositorio (1,7 GB de pesos mas overhead de contexto y cache KV).
+- GPU recomendadas: cualquier GPU consumer con 6 GB o mas de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4070); en el segmento profesional, A100 o H100 son sobredimensionadas para este tamano.
+- Cabe en GPU consumer: si, en tarjetas con 6 GB o mas de VRAM; tambien puede ejecutarse en CPU mediante llama.cpp, con latencia mayor.
+- Opciones de despliegue: LM Studio (flujo documentado por el autor con temperatura 0.1 para forzar JSON estricto), llama.cpp y cualquier runtime compatible con GGUF; vLLM y TGI no estan documentados para este artefacto.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
 |---|---|---|---|---|---|
-| vertex-medwatch-2b-gguf | 2.614 M | no disponible | no disponible | GGUF Q4_K_M | Hugging Face |
-| Gemma 2 2B Instruct (Google) | 2.614 M | 8192 tokens | Gemma Terms of Use | safetensors, GGUF | Hugging Face, Kaggle |
-| Qwen2.5 1.5B Instruct | ~1.540 M | 32768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| Phi-3.5-mini Instruct | ~3.800 M | 128000 tokens | MIT | safetensors, GGUF | Hugging Face |
+| Vertex-MedWatch-2B | 2,6 B | No disponible | Farmacovigilancia y recalls FDA | Apache 2.0 | GGUF Q4_K_M |
+| google/gemma-2-2b-it | 2,6 B | No disponible | Proposito general, instrucciones | Gemma Terms | Safetensors, GGUF |
+| unsloth/gemma-2-2b-it-bnb-4bit | 2,6 B | No disponible | Proposito general, base del ajuste | Gemma Terms | bnb-4bit |
+| Alternativas de dominio sanitario | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita a caracteristicas estructurales; no hay datos de rendimiento publicados para vertex-medwatch-2b-gguf que permitan una comparacion cuantitativa.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada; la comparativa se limita a parametros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el dataset de fine-tuning, por lo que se desconocen los sesgos introducidos y la calidad del ajuste.
-- Riesgo de alucinacion inherente a un modelo de 2B parametros, agravado si el fine-tuning se realizo sobre datos ruidosos o escasos.
-- El nombre "medwatch" sugiere uso sanitario, pero no hay validacion clinica, evaluacion ni avales regulatorios documentados; no debe usarse como herramienta de decision medica.
-- Licencia no especificada: no se puede confirmar el uso comercial. El modelo base Gemma 2 esta sujeto a los Gemma Terms of Use, que imponen restricciones de uso aceptable y obligaciones de atribucion.
-- Idiomas soportados no documentados; el comportamiento multilingue depende del modelo base y puede degradarse tras el fine-tuning.
-- Longitud de contexto no confirmada en este repositorio; asumir la de Gemma 2 2B (8192 tokens) sin garantia.
-- Un unico archivo cuantizado (Q4_K_M) limita la eleccion de precision; no hay versiones Q8_0, Q5_K_M ni F16 publicadas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin evidencia de uso comunitario ni validacion externa.
-- El ajuste del token BOS para compatibilidad GGUF puede alterar el comportamiento respecto al modelo original en algunas plantillas de chat.
+- El modelo es una herramienta de apoyo operativo y triage informativo; no sustituye el criterio medico profesional ni las notificaciones legales oficiales ante autoridades sanitarias, tal como advierte el propio autor.
+- Riesgo de alucinacion en campos como `recall_id`, `affected_lots` o `recalling_firm`: al ser un modelo de 2 B ajustado sobre 1.000 ejemplos, puede generar identificadores o lotes plausibles pero incorrectos; se recomienda validacion contra la fuente OpenFDA.
+- El dataset de entrenamiento es reducido (1.000 pares SFT), lo que limita la cobertura de casos atipicos, categorias distintas de DRUG y DEVICE, y agencias reguladoras fuera de la FDA estadounidense.
+- El entrenamiento se realizo sobre datos en ingles de la FDA; el rendimiento en espanol, aunque declarado en los metadatos, no esta validado en la informacion disponible.
+- La longitud de contexto no esta documentada; no debe asumirse la ventana nativa de Gemma 2 sin verificacion.
+- El uso de temperatura baja (0.1) es un requisito practico para obtener JSON estricto; a temperaturas mayores el formato de salida puede degradarse.
+- La licencia Apache 2.0 del ajuste convive con los terminos del modelo base Gemma 2, que deben revisarse antes de un uso comercial.
+- No se documentan evaluaciones independientes de sesgo, robustez ni calidad del JSON en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Denisijcu/vertex-medwatch-2b-gguf
-- Unsloth (herramienta de fine-tuning y conversion): https://github.com/unslothai/unsloth
-- Gemma 2 (modelo base, referencia): https://huggingface.co/google/gemma-2-2b-it
-- llama.cpp (runtime de inferencia): https://github.com/ggml-org/llama.cpp
+- Modelo en Hugging Face: https://huggingface.co/Denisijcu/vertex-medwatch-2b-gguf
+- Modelo base: https://huggingface.co/unsloth/gemma-2-2b-it-bnb-4bit
+- Gemma 2 2B Instruct original: https://huggingface.co/google/gemma-2-2b-it
+- OpenFDA (portal de datos): https://open.fda.gov/
+- Data.gov: https://data.gov/
+- Vertex Coders LLC: https://vertexcoders.com
+- Unsloth: https://github.com/unslothai/unsloth
+- LM Studio: https://lmstudio.ai/
+- Model Context Protocol: https://modelcontextprotocol.io/
+- DuckDB: https://duckdb.org/

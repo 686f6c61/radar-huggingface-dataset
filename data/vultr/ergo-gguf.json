@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "vultr/Ergo-GGUF",
+  "slug": "vultr-ergo-gguf",
+  "author": "vultr",
+  "url": "https://huggingface.co/vultr/Ergo-GGUF",
+  "created_at": "2026-12-03T15:42:02.000Z",
+  "updated_at": "2026-12-03T15:54:49.000Z",
+  "license": "amazon-ergo-open-weight-license",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "ergo",
+    "text-generation",
+    "en",
+    "base_model:Amazon-FMR/Ergo",
+    "base_model:quantized:Amazon-FMR/Ergo",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1105550933760,
+  "parameters_human": "1105.55B",
+  "storage_bytes": 600452700064,
+  "storage_human": "600.5 GB",
+  "context_length": 1048576,
+  "base_model": "Amazon-FMR/Ergo",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

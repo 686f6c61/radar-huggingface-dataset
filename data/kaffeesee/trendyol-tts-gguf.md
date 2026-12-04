@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Trendyol-TTS-GGUF es un repositorio de pesos en formato GGUF publicado por el usuario Kaffeesee en Hugging Face. Por el identificador y el nombre, corresponde a una conversión al formato GGUF de un modelo de síntesis de voz (text-to-speech) vinculado a Trendyol, aunque la model card no aporta ningún detalle técnico sobre el modelo original, su arquitectura ni su proceso de entrenamiento. El repositorio no incluye pipeline declarado, idiomas soportados ni documentación adicional más allá de la etiqueta de licencia MIT.
+Trendyol-TTS-GGUF es una conversión a formato GGUF de cuantización Q8_0 del modelo Trendyol/Trendyol-TTS, un ajuste fino en turco del modelo de síntesis de voz VoxCPM2 de OpenBMB. El modelo lo publica el usuario Kaffeesee y está pensado para su uso con audio.cpp, el runtime de inferencia de audio que da soporte a la familia de modelos VoxCPM2. No se ha reentrenado ni modificado ningún peso: tanto el `model.safetensors` original como el VAE de audio (`audiovae.pth`) se han convertido con el conversor propio de audio.cpp en su versión 0.9.5.
 
-La relevancia de este artefacto es limitada y debe evaluarse con cautela: se trata de una conversión de pesos de terceros, sin métricas publicadas, sin demos y sin ninguna trazabilidad hacia el modelo base. En el momento de la consulta el repositorio registra 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad. Para un desarrollador o investigador, la información disponible es insuficiente para justificar su uso en producción sin una evaluación empírica previa.
+La relevancia de esta ficha es doble. Por un lado, ofrece una vía práctica para ejecutar un modelo TTS turco-inglés en entornos donde el formato GGUF y audio.cpp son la opción preferente, reduciendo la fricción de despliegue respecto al repositorio original en safetensors. Por otro, documenta las condiciones de licencia de una conversión derivada de un modelo con doble capa de licencia (MIT declarada por Trendyol, Apache 2.0 del VoxCPM2 subyacente) y con la advertencia explícita de que el modelo base se describe como prototipo de investigación.
 
-No se dispone de datos sobre arquitectura, número de parámetros, longitud de contexto ni composición del dataset de entrenamiento. Cualquier decisión de adopción debería partir de la inspección directa de los ficheros del repositorio y de pruebas controladas de calidad de síntesis.
+El repositorio ocupa 3,0 GB y contiene un único archivo GGUF de 2.955.003.008 bytes. El pipeline declarado es text-to-speech y los idiomas indicados en las etiquetas son turco (tr) e inglés (en).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | VoxCPM2 (familia de modelo TTS de OpenBMB), ajuste fino con LoRA de Trendyol sobre la base; VAE de audio propio (`audiovae.pth`) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato GGUF; niveles concretos no especificados) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | Q8_0 (8 bits) |
+| Idiomas soportados | turco (tr), inglés (en) |
+| Licencia | MIT (declarada por Trendyol); el modelo base VoxCPM2 es Apache 2.0 |
+| Formato de pesos | GGUF (`trendyol-tts-q8_0.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo base. Al tratarse de un modelo de texto a voz, lo esperable sería una arquitectura de dos etapas (un modelo acústico o de difusión para generar mel-espectrogramas y un vocoder para reconstruir la forma de onda), o bien un modelo neuronal extremo a extremo, pero la model card no confirma ninguna de estas opciones. Tampoco se indica si emplea attention transformer, convoluciones o mecanismos híbridos.
+La información disponible no detalla la arquitectura interna de VoxCPM2 más allá de que se trata de un modelo de text-to-speech con un VAE de audio asociado (`audiovae.pth`) y de que Trendyol-TTS se construye fusionando un adaptador LoRA entrenado por Trendyol sobre la base VoxCPM2 de OpenBMB. No se especifican el número de parámetros, la composición del dataset de entrenamiento, el número de tokens ni si hubo etapas de RLHF o DPO. Tampoco se documentan innovaciones técnicas concretas como decodificación especulativa o atención lineal.
 
-Respecto al entrenamiento, se desconoce el número de horas de audio utilizadas, la composición del corpus, el idioma o idiomas de entrenamiento y si se aplicaron técnicas de ajuste fino, alineamiento o control de prosodia. La conversión a GGUF implica típicamente una cuantización de los pesos para inferencia en CPU o GPU de gama baja, pero el autor no documenta qué herramienta se utilizó ni qué niveles de cuantización se incluyen en el repositorio.
+Lo que sí está documentado es el proceso de conversión: los pesos originales en safetensors y el VAE se han transformado a GGUF Q8_0 mediante el conversor de audio.cpp v0.9.5, sin reentrenamiento ni alteración de los tensores. El resultado es un único archivo de 2.955.003.008 bytes con SHA-256 `856767bb5ea4caa7a18d2581f23cd4fba264202efb24d55d81a78488a7f319f0`, lo que permite verificar la integridad de la descarga.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto: es la función implícita del modelo según su denominación, aunque no está documentada formalmente.
-- Generación de audio en formato GGUF: requiere un runtime compatible con la arquitectura subyacente, que no se especifica.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles; no se declaran idiomas.
-- No consta control de estilo, emoción, hablante o prosodia.
-- No consta clonación de voz ni zero-shot voice cloning.
+- Síntesis de voz (text-to-speech) a partir de texto de entrada, en el pipeline declarado por el repositorio.
+- Soporte de dos idiomas: turco e inglés, según las etiquetas del modelo.
+- Compatibilidad con el runtime audio.cpp, que implementa la familia VoxCPM2.
+- Conversión de pesos verificable mediante hash SHA-256 publicado.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, visión ni audio de entrada.
+- No se documenta modo de pensamiento ni etiquetas think.
+- No se documentan capacidades de clonación de voz, control de prosodia o emoción; no disponible.
 
 ## Casos de uso
 
-- Evaluación experimental de TTS en local: el formato GGUF permite probar el modelo en entornos con recursos limitados, siempre que se identifique primero la arquitectura base y el runtime adecuado.
-- Integración en prototipos de lectura de texto: útil para validar si la calidad de síntesis es aceptable antes de adoptar un modelo TTS documentado y mantenido.
-- Pruebas de cuantización: comparar la calidad de audio frente a los pesos originales del modelo base, si se localizan, para medir la degradación introducida por la conversión a GGUF.
-- Investigación sobre artefactos de terceros: analizar cómo se distribuyen conversiones no documentadas y qué riesgos de reproducibilidad conllevan.
-- Generación de avisos de voz en entornos de desarrollo: uso interno y no crítico donde la falta de garantías de calidad sea asumible.
-- Docencia y formación: ejemplo práctico de despliegue de modelos TTS en formato GGUF y de las limitaciones de los repositorios sin model card.
+- Locución de contenidos en turco para medios digitales: el modelo permite generar audio narrado a partir de guiones de texto, aprovechando el ajuste específico en turco de Trendyol sobre VoxCPM2.
+- Atención al cliente con respuestas de voz: integrado en un pipeline de audio.cpp, puede sintetizar respuestas de un chatbot en turco o inglés para canales telefónicos o asistentes virtuales.
+- Accesibilidad y lectura de textos: conversión de artículos, documentación o avisos a voz para usuarios con discapacidad visual, en entornos donde se prefiera un runtime GGUF ligero.
+- Prototipado rápido de productos de voz: al ser un único archivo GGUF de ~3 GB, facilita pruebas de concepto en máquinas de desarrollo sin necesidad de gestionar safetensors y VAE por separado.
+- Generación de audiolibros o pódcast en turco: síntesis por lotes de capítulos o episodios a partir de texto, con la salvedad de que el modelo base se declara prototipo de investigación.
+- Evaluación comparativa de TTS en entornos de investigación: sirve como referencia cuantizada de VoxCPM2 en turco para experimentos de calidad de síntesis, latencia y naturalidad.
+- Despliegue en entornos con requisitos de formato: equipos que ya utilizan audio.cpp para otros modelos de audio pueden incorporar este TTS sin cambiar de stack.
 
 ## Benchmarks y rendimiento
 
@@ -52,28 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; depende del tamaño del modelo base, que no se especifica.
-- GPU recomendadas: no disponible por falta de datos de parámetros y arquitectura.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamaño del modelo; el formato GGUF sugiere que la conversión busca precisamente facilitar la inferencia en hardware modesto.
-- Opciones de despliegue: al ser GGUF, los runtimes candidatos serían llama.cpp y sus derivados, pero un modelo TTS no se ejecuta con los runners estándar de llama.cpp salvo que exista soporte específico para su arquitectura; no se documenta ninguno.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el archivo GGUF Q8_0 ocupa 2,955 GB, por lo que se necesita al menos esa cantidad de memoria más el overhead del runtime; una estimación razonable es de 3,5 a 4,5 GB de VRAM para el modelo y el VAE en Q8_0, aunque no se documenta una cifra oficial.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cabría en GPUs de consumo con 6-8 GB de VRAM o más.
+- ¿Cabe en GPU de consumo? Probablemente sí en modelos con 8 GB o más (RTX 3060, RTX 4060, RTX 4070), aunque no se confirma oficialmente.
+- Opciones de despliegue: audio.cpp (runtime objetivo declarado, versión del conversor 0.9.5). No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información sobre el modelo base ni sobre alternativas comparables dentro del ecosistema GGUF para TTS, y la ausencia de benchmarks impide establecer una comparación rigurosa con otros sistemas de síntesis de voz.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Trendyol-TTS-GGUF (esta ficha) | no disponible | no disponible | tr, en | MIT (base Apache 2.0) | GGUF Q8_0 | Hugging Face, 563 descargas |
+| Trendyol/Trendyol-TTS (original) | no disponible | no disponible | tr, en | MIT | safetensors + `audiovae.pth` | Hugging Face |
+| openbmb/VoxCPM2 (base) | no disponible | no disponible | no disponible | Apache 2.0 | safetensors | Hugging Face |
+
+No se dispone de datos de benchmarks ni de parámetros para establecer una comparación cuantitativa con otras alternativas TTS. La comparativa se limita a licencia, formato y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card técnica: no hay información sobre arquitectura, datos, idiomas ni evaluación.
-- Riesgo de reproducibilidad: al ser una conversión de terceros, no se garantiza que los pesos correspondan fielmente al modelo original.
-- Calidad de audio no verificada: sin demos ni métricas (MOS, WER, RTF) no es posible estimar la fidelidad de la síntesis.
-- Idiomas desconocidos: no se puede asumir soporte de castellano ni de ningún otro idioma concreto.
-- Licencia MIT declarada, pero la licencia del modelo base podría imponer restricciones adicionales que no se reflejan en este repositorio; conviene verificar la procedencia antes de un uso comercial.
-- Sesgos potenciales desconocidos: al no documentarse el corpus de entrenamiento, no se pueden evaluar sesgos de género, acento o hablante.
-- Sin mantenimiento aparente: 0 descargas y 0 likes, creado y actualizado en la misma fecha, sin historial de revisiones.
-- No apto para producción sin una evaluación previa exhaustiva y sin identificar el modelo original y su licencia.
+- El modelo base Trendyol-TTS se describe como prototipo de investigación; no se garantiza su robustez en producción.
+- La licencia es MIT según Trendyol, pero el repositorio original no incluye un archivo de licencia separado y su model card pide comprobar también los términos de openbmb/VoxCPM2 (Apache 2.0). Conviene revisar ambas licencias antes de un uso comercial.
+- No se documentan sesgos conocidos, pero al ser un ajuste fino en turco e inglés, el rendimiento en otros idiomas no está garantizado.
+- Riesgo de alucinación o de artefactos de audio: no documentado; en TTS, la calidad depende de la entrada de texto y de la prosodia, y no se han publicado métricas objetivas.
+- Solo se ofrece cuantización Q8_0; no hay variantes Q4, Q5 ni FP16 en este repositorio.
+- El runtime soportado es audio.cpp; no se documenta compatibilidad con otros motores de inferencia.
+- El repositorio tiene 0 likes y 563 descargas, lo que sugiere una validación comunitaria limitada.
+- No se especifican limitaciones de longitud de contexto ni de duración máxima del audio generado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Kaffeesee/Trendyol-TTS-GGUF
-- No se han encontrado en la búsqueda web papers, blogs, repositorios de código ni demos adicionales asociados a este modelo.
+- Repositorio Hugging Face: https://huggingface.co/Kaffeesee/Trendyol-TTS-GGUF
+- Modelo base Trendyol/Trendyol-TTS: https://huggingface.co/Trendyol/Trendyol-TTS
+- Modelo base de OpenBMB VoxCPM2: https://huggingface.co/openbmb/VoxCPM2
+- Runtime audio.cpp: https://github.com/0xShug0/audio.cpp

@@ -39,16 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "google/gemma-4-E4B-it-qat-w4a16-ct · Hugging Face",
-      "url": "https://huggingface.co/google/gemma-4-E4B-it-qat-w4a16-ct",
-      "snippet": "Available for Gemma 4 E2B, E4B, 12B, and 31B. Assistant Compatibility: When using multi-token prediction (speculative decoding) with an assistant model alongside a QAT target model, the assistant model must also be a QAT checkpoint with the same precision to ensure compatibility."
-    },
-    {
-      "title": "pleasen/Gemma-4-E4B-QAT at main - Hugging Face",
-      "url": "https://huggingface.co/pleasen/Gemma-4-E4B-QAT/tree/main",
-      "snippet": "Instructions to use pleasen/Gemma-4-E4B-QAT with libraries, inference providers, notebooks, and local apps. Follow these links to get started ..."
-    }
-  ]
+  "sources": []
 }

@@ -2,108 +2,104 @@
 
 ## Resumen
 
-Dory1.0-4B es un modelo de lenguaje de 4.000 millones de parámetros desarrollado por NVIDIA (Nemotron Labs) y redistribuido por el usuario MC7ever en Hugging Face bajo el identificador `MC7ever/dory-turbo-brilliance-agi-v2`. Se trata de un modelo de arquitectura "looped" o latente-recurrente: un bloque compartido de capas se aplica varias veces entre bloques de entrada y salida, de modo que un mismo checkpoint puede ajustar su coste de inferencia cambiando el número de bucles sin reentrenar ni cambiar de pesos. La versión publicada incluye además una plantilla de chat modificada (inspirada en el trabajo de DavidAU) que empaqueta decenas de "modos" de razonamiento e instrucción en el prompt.
+Dory1.0-4B es un modelo de lenguaje de 3.975 millones de parámetros (aproximadamente 4B) desarrollado por NVIDIA Labs dentro de la familia Nemotron. Su particularidad es que emplea una arquitectura *looped* (latente-recurrente) sobre una base GPT normalizada (nGPT), en la que un bloque compartido de capas se aplica varias veces entre un bloque de entrada y uno de salida. Esto permite escalar el cómputo de inferencia por token sin aumentar el número de parámetros, ajustando el número de bucles según la tarea.
 
-El modelo parte del backbone nGPT (normalized-GPT) de NVIDIA, con atención híbrida que intercala capas de ventana deslizante (SWA) y capas de atención completa. Se preentrenó de forma nativa en NVFP4 (formato de coma flotante de 4 bits de NVIDIA) y continuó en BF16, con datos de preentrenamiento con corte en septiembre de 2025 y postentrenamiento con corte en mayo de 2026. Soporta hasta 256K tokens de contexto y está pensado para razonamiento general con una huella pequeña.
+El checkpoint publicado bajo el identificador `MC7ever/dory-turbo-brilliance-agi-v2` es un *fine-tune* comunitario del modelo base oficial `nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16`. El autor ha modificado la plantilla de chat (inspirada en el trabajo de DavidAU sobre "Turbo Brilliance AGI v2"), ha ajustado la ventana de atención deslizante a un rango de 1024-4096 y lo presenta como un modelo "abliterated/uncensored" con etiquetas de modos de razonamiento, constructos de agente y escritura creativa.
 
-Su relevancia actual reside en dos ideas: la elasticidad del cómputo de inferencia (más bucles = más precisión, con un único checkpoint) y el ahorro de memoria mediante caché KV de último bucle, que elimina el sobrecoste de memoria asociado al looping. La ficha del autor lo etiqueta como "uncensored/abliterated" y "heretic", lo que conviene tratar con cautela en despliegues de producción.
+Es relevante porque demuestra dos tendencias actuales: por un lado, la apuesta de NVIDIA por arquitecturas recurrentes con cómputo elástico y entrenamiento nativo en NVFP4; por otro, la práctica comunitaria de reajustar plantillas y estilos sobre modelos pequeños para usos creativos y de rol. El contexto declarado alcanza hasta 256K tokens y el modelo solo soporta inglés.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | GPT normalizado (nGPT) con bucle latente-recurrente; atención híbrida intercalada SWA + atención completa |
-| Parámetros totales | 3.975.229.440 (4B) |
-| Parámetros activos | no disponible (no es MoE; el bucle reutiliza el mismo bloque de parámetros) |
-| Longitud de contexto | hasta 256K tokens |
-| Tipos de cuantización | BF16, MXFP8, NVFP4, Q5_K_M |
-| Idiomas soportados | inglés (en) |
-| Licencia | OpenMDW License Agreement v1.1 (etiquetada como `license: other` en el repo) |
-| Formato de pesos | safetensors (BF16); variantes MXFP8, NVFP4 y GGUF Q5_K_M |
-| Precisión de referencia | BF16 |
-| Ventana deslizante (SWA) | modificada a 1024–4096 en esta redistribución |
-| Fecha de publicación | 16 de octubre de 2026 (según model card) |
-| Tamaño del repo | 8,0 GB |
+| Arquitectura | GPT normalizado (nGPT) con bucle latente-recurrente y atención híbrida intercalada (ventana deslizante + atención completa) |
+| Parametros totales | 3.975.229.440 (~4B) |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | Hasta 256K tokens (ventana deslizante modificada a 1024-4096 en este fine-tune) |
+| Tipos de cuantizacion | BF16, MXFP8, NVFP4 y Q5_K_M (según model card del base) |
+| Idiomas soportados | Inglés |
+| Licencia | OpenMDW 1.1 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-Dory1.0-4B emplea una arquitectura looped o latente-recurrente sobre un backbone nGPT. La pila de capas se divide en tres grupos: entrada (I), recurrente (R) y salida (O). El bloque recurrente compartido (20 capas) se aplica varias veces entre los bloques de entrada y salida (8 capas cada uno), y la entrada se reinyecta en cada bucle. Esto permite que un mismo conjunto de pesos gaste más cómputo por token "pensando" en espacio latente en lugar de generar secuencias más largas, lo que se traduce en eficiencia de tokens. La atención es híbrida: capas de ventana deslizante intercaladas con capas de atención completa.
+La arquitectura se divide en tres grupos de capas: un bloque de entrada (8 capas), un bloque recurrente compartido (20 capas) que se aplica varias veces, y un bloque de salida (8 capas). La entrada se reinyecta en cada bucle, de modo que el modelo puede dedicar más cómputo por token a "pensar" en espacio latente en lugar de generar secuencias más largas. La atención alterna capas de ventana deslizante con capas de atención completa, y el modelo soporta *last-loop KV caching*, que evita el crecimiento de memoria asociado al bucle al mantener una única caché por capa de atención recurrente.
 
-El modelo se preentrenó de forma nativa en NVFP4 (4 bits) y continuó el entrenamiento en BF16. Los datos provienen de los conjuntos de NVIDIA `nemotron-pre-training-datasets` (corte septiembre de 2025) y `nemotron-post-training-v3` (corte mayo de 2026). La model card no detalla el número exacto de tokens de entrenamiento ni la composición del dataset, ni si hubo RLHF/DPO explícito; esa información no está disponible. La innovación destacable es la caché KV de último bucle: en lugar de almacenar una caché por cada bucle, se mantiene una sola por capa de atención recurrente, de modo que el modelo no añade sobrecoste de memoria frente a un modelo no looped equivalente, independientemente del número de bucles. La redistribución de MC7ever modifica la ventana SWA a 1024–4096 y sustituye la plantilla de chat por una versión propia con modos de razonamiento e instrucción empaquetados.
+El preentrenamiento se realizó de forma nativa en NVFP4 (formato de coma flotante de 4 bits de NVIDIA) y continuó en BF16. Los datos de preentrenamiento tienen fecha de corte en septiembre de 2025 y los de postentrenamiento en mayo de 2026, empleando los datasets `nvidia/nemotron-pre-training-datasets` y `nvidia/nemotron-post-training-v3`. No se especifica en la información disponible el número exacto de tokens de entrenamiento ni la composición detallada del dataset, ni si se aplicaron técnicas concretas de RLHF o DPO. El fine-tune comunitario no documenta su propio proceso de entrenamiento más allá del cambio de plantilla de chat y del ajuste de la ventana deslizante.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general en inglés, con modo "thinking" (razonamiento explícito) y varios niveles de esfuerzo ("Xhigh reasoning modes").
-- Elasticidad de cómputo en inferencia: 1, 2 o 4 bucles sobre el mismo checkpoint, con precisión creciente a costa de latencia.
+- Generación de texto general y razonamiento de propósito general en formato compacto (4B).
+- Razonamiento con cómputo elástico: el número de bucles puede aumentarse para tareas difíciles sin cambiar de checkpoint.
+- Modo "thinking" mediante etiquetas think, según las etiquetas de la model card.
 - Generación de código y tareas de agente (etiquetas "coder", "Agent AI Construct").
-- Escritura creativa, narrativa, ficción y roleplaying en múltiples géneros.
-- Plantilla de chat con "27 reasoning modes", "27 instruct modes", "15 AI Constructs", "5 Super AI Constructs" y "21 AGI Constructs" (constructos de prompt predefinidos por el autor de la redistribución).
-- Soporte de tool calling / function calling: no confirmado en la información disponible.
-- Capacidades multimodales (visión, audio): no disponibles; el modelo es solo de texto.
-- Multilingüismo: limitado a inglés según la model card.
-- Modo "uncensored/abliterated/heretic": el autor declara que se han reducido los rechazos, lo que afecta al comportamiento de seguridad.
+- Escritura creativa, narrativa, ficción y roleplay (etiquetas "creative writing", "all genres", "roleplaying").
+- Conversación multi-turno con contexto largo (hasta 256K tokens declarados).
+- Modos de instrucción y razonamiento etiquetados por el autor (27 modos de razonamiento, 27 de instrucción, constructos AGI y "Super AI"), cuya implementación real depende de la plantilla de chat modificada.
+- Capacidades multilingües: limitadas al inglés.
+- No se documentan capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Razonamiento general de bajo coste en producción: con 4B parámetros y cuantización NVFP4 o Q5_K_M, el modelo cabe en GPUs de consumo y puede servir tareas de clasificación, extracción y respuesta a preguntas con latencia baja; el ajuste de bucles permite elegir el equilibrio precisión/latencia por petición.
-- Asistente de código en IDE o CI/CD: las etiquetas "coder" y "Agent AI Construct" apuntan a generación y revisión de código; con 256K de contexto puede procesar repositorios o diffs grandes, aunque el soporte de tool calling no está confirmado y habría que validarlo.
-- Escritura creativa y narrativa: los modos de ficción, roleplaying y "all genres" permiten generar relatos, diálogos y guiones; el modo "uncensored" facilita temáticas adultas o controvertidas, con la advertencia de que requiere moderación externa en entornos públicos.
-- Atención al cliente automatizada: la ventana de 256K permite conversaciones multi-turno con historial largo y documentos adjuntos; el modelo es solo en inglés, por lo que no sirve para atención en castellano sin adaptación.
-- Docencia y explicación ("Universal Teacher AI Construct"): generación de explicaciones, resúmenes y material didáctico en inglés, con modos de razonamiento que permiten mostrar el paso a paso.
-- Procesamiento de documentos largos: resumen y extracción sobre contratos, informes o papers de hasta 256K tokens, aprovechando la atención híbrida para reducir el coste de memoria en secuencias largas.
-- Experimentación en investigación: la elasticidad de bucles permite estudiar el compromiso entre cómputo de inferencia y precisión con un único checkpoint, útil para trabajos sobre latente-recurrencia y eficiencia.
+- Razonamiento general con presupuesto de cómputo ajustable: en un pipeline de clasificación o extracción se puede usar 1 bucle para latencia baja y subir a 2 o 4 bucles en casos ambiguos, sin cambiar de modelo ni reentrenar.
+- Generación de código en entornos con recursos limitados: sus 4B de parámetros permiten desplegarlo en una sola GPU de consumo para autocompletado, generación de tests o asistencia en IDE, con la ventaja de que el bucle adicional mejora tareas de razonamiento sin multiplicar el peso del modelo.
+- Escritura creativa y narrativa: el fine-tune incorpora plantilla y estilos orientados a ficción, roleplay y "todos los géneros", adecuado para herramientas de escritura asistida o generación de borradores largos.
+- Agentes conversacionales de contexto largo: con hasta 256K tokens de ventana puede mantener historiales extensos de conversación o documentos largos en memoria, útil en asistentes documentales o atención al cliente con base de conocimiento.
+- Prototipado e investigación en arquitecturas recurrentes: sirve como banco de pruebas para estudiar el intercambio entre número de bucles, latencia y precisión en tareas concretas.
+- Despliegue en el borde o en estaciones de trabajo: al caber en GPUs de consumo y ofrecer variantes Q5_K_M y NVFP4, es viable para demos locales, entornos sin conectividad o pruebas de concepto de bajo coste.
+- Fine-tunes comunitarios sin restricciones de estilo: al ser un modelo "abliterated/uncensored", se usa en comunidades de rol y escritura que buscan menor rechazo en la generación, siempre asumiendo los riesgos asociados.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de benchmarks con resultados de Dory1.0-4B a 1, 2 y 4 bucles frente a Qwen3.5-4B, Qwen3.5-9B, Gemma 4 26B A4B y Qwen3.6-35B-A3B. La información proporcionada solo muestra la fila de SciCode de forma parcial (1 bucle: 27,3; 2 bucles: 34,94; 4 bucles: valor truncado). El resto de filas y tareas no están disponibles en la información recibida, por lo que no se reproducen aquí para no inventar datos.
+La model card del base incluye una tabla de benchmarks con resultados por número de bucles (1, 2 y 4) frente a Qwen3.5-4B, Qwen3.5-9B, Gemma 4 26B A4B y Qwen3.6-35B-A3B. El fragmento disponible solo muestra la fila de SciCode:
 
-| Tarea | Dory 1 bucle | Dory 2 bucles | Dory 4 bucles | Qwen3.5-4B | Qwen3.5-9B | Gemma 4 26B A4B | Qwen3.6-35B-A3B |
+| Tarea | Dory 1 loop | Dory 2 loops | Dory 4 loops | Qwen3.5-4B | Qwen3.5-9B | Gemma 4 26B A4B | Qwen3.6-35B-A3B |
 |---|---|---|---|---|---|---|---|
-| SciCode | 27,3 | 34,94 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Resto de tareas | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SciCode | 27,3 | 34,94 | no disponible en el fragmento | no disponible en el fragmento | no disponible en el fragmento | no disponible en el fragmento | no disponible en el fragmento |
 
-No se han publicado en la información disponible el resto de resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.).
+No se han publicado en la información disponible el resto de resultados (MMLU, HumanEval, GSM8K u otros) ni benchmarks del fine-tune comunitario. No se deben extrapolar cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: unos 8 GB solo para pesos (3,97B × 2 bytes), más caché KV y activaciones; en la práctica, 10–14 GB según longitud de contexto y número de bucles.
-- VRAM estimada en NVFP4: aproximadamente 2 GB para pesos, más caché KV; apto para GPUs de consumo de gama media.
-- VRAM estimada en Q5_K_M (GGUF): alrededor de 2,8–3 GB para pesos, más caché KV.
-- GPUs recomendadas: A100/H100 para despliegues de alta concurrencia con contexto largo; RTX 4090, RTX 4080 o RTX 3090 para inferencia en BF16 con contexto moderado; RTX 4060 Ti 16 GB o superiores para NVFP4/Q5_K_M.
-- Cabe en GPU de consumo: sí, en cuantizaciones NVFP4 y Q5_K_M en GPUs con 8 GB o más; en BF16 requiere 12–16 GB para contextos largos.
-- Opciones de despliegue: transformers (librería declarada), llama.cpp/Ollama para GGUF Q5_K_M, vLLM y TGI si soportan la arquitectura looped (no confirmado en la información disponible), y el runtime de NVIDIA para NVFP4.
-- Latencia y throughput: no disponibles. El coste de inferencia escala con el número de bucles (1, 2 o 4), por lo que la latencia aumenta proporcionalmente al cómputo recurrente.
+- VRAM estimada para inferencia en BF16: en torno a 8 GB solo para pesos, más caché KV; con contexto largo la memoria crece de forma notable.
+- Cuantizaciones: Q5_K_M reduce el peso a aproximadamente 3 GB, apta para GPUs de consumo de 8 GB; NVFP4 y MXFP8 requieren soporte de hardware y software específico (GPUs NVIDIA recientes con soporte de FP4).
+- GPU recomendadas: A100, H100 o L40S para despliegue en BF16 con contexto largo; RTX 4090, RTX 4080 o RTX 3090 para inferencia en cuantización y contextos moderados.
+- Cabe en GPU de consumo: sí, en cuantización Q5_K_M o NVFP4 en GPUs con 8-16 GB de VRAM, con contexto reducido.
+- Opciones de despliegue: transformers (librería nativa del repo), llama.cpp/Ollama para GGUF, vLLM o TGI si se adapta la arquitectura recurrente; el soporte de vLLM para arquitecturas *looped* debe verificarse, no está confirmado en la información disponible.
+- Latencia y throughput: no disponibles. El coste por token escala con el número de bucles, por lo que 4 bucles implican aproximadamente 4 veces el cómputo del bloque recurrente respecto a 1 bucle.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Dory1.0-4B | 4B (looped) | 256K | OpenMDW 1.1 | Hugging Face | Elasticidad de cómputo por bucles; solo inglés |
-| Qwen3.5-4B | 4B | no disponible | no disponible | Hugging Face | Referencia en la tabla de benchmarks del autor |
-| Qwen3.5-9B | 9B | no disponible | no disponible | Hugging Face | Referencia en la tabla de benchmarks del autor |
-| Gemma 4 26B A4B | 26B (MoE, 4B activos) | no disponible | no disponible | Hugging Face | Referencia en la tabla de benchmarks del autor |
-| Qwen3.6-35B-A3B | 35B (MoE, 3B activos) | no disponible | no disponible | Hugging Face | Referencia en la tabla de benchmarks del autor |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Dory1.0-4B (este fine-tune) | ~4B | 256K | OpenMDW 1.1 | Hugging Face |
+| Qwen3.5-4B | ~4B | no disponible | no disponible | Hugging Face |
+| Qwen3.5-9B | ~9B | no disponible | no disponible | Hugging Face |
+| Gemma 4 26B A4B | 26B totales (MoE, ~4B activos) | no disponible | no disponible | Hugging Face |
+| Qwen3.6-35B-A3B | 35B totales (MoE, ~3B activos) | no disponible | no disponible | Hugging Face |
 
-Los datos de contexto, licencia y rendimiento de los modelos comparables no están disponibles en la información proporcionada; solo se conocen sus nombres y el hecho de que aparecen como referencias en la tabla de benchmarks de la model card.
+Los modelos comparables citados en la model card son los que aparecen en la tabla de benchmarks; no se dispone de sus especificaciones completas (contexto, licencia) en la información proporcionada. El rasgo diferencial de Dory es el cómputo elástico por bucles y el entrenamiento nativo en NVFP4, frente a los MoE de Qwen y Gemma, que escalan por parámetros activos.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no es adecuado para producción en castellano sin adaptación o fine-tuning.
-- El modelo se distribuye con etiquetas "uncensored", "abliterated" y "heretic": el autor declara haber reducido los rechazos de seguridad, lo que aumenta el riesgo de generar contenido dañino, sesgado o no conforme a políticas. Requiere moderación externa en cualquier despliegue público.
-- Riesgo de alucinación inherente a modelos de 4B; la precisión en tareas factuales será inferior a la de modelos mayores.
-- La plantilla de chat modificada y los "constructos" (27 modos de razonamiento, 21 AGI Constructs, etc.) son invenciones del redistribuidor, no de NVIDIA; su comportamiento no está validado ni documentado formalmente.
-- La licencia OpenMDW 1.1 permite uso comercial según la model card, pero conviene revisar los términos exactos en el enlace oficial antes de desplegar.
-- El soporte de tool calling y de frameworks como vLLM o TGI no está confirmado; la arquitectura looped puede no estar soportada por todos los runtimes.
-- El contexto de 256K en un modelo de 4B puede degradar la calidad en el extremo superior de la ventana; no hay datos publicados sobre rendimiento en contexto largo.
-- La fecha de creación del repo (23 de noviembre de 2026) y la fecha de publicación declarada (16 de octubre de 2026) son posteriores a la fecha actual de referencia; verificar la autenticidad y procedencia antes de usar en producción.
+- Solo soporta inglés; no hay capacidades multilingües documentadas.
+- El fine-tune comunitario modifica la plantilla de chat y la ventana deslizante respecto al base; los resultados pueden diferir de los benchmarks oficiales.
+- Riesgo de alucinación inherente a un modelo de 4B; no debe usarse como fuente de verdad sin verificación.
+- Las etiquetas "uncensored/abliterated/heretic" implican menor rechazo en la generación y mayor probabilidad de contenido sensible; requiere moderación en producción.
+- Las etiquetas de "27 modos de razonamiento", "constructos AGI" y similares son descriptivas del autor y no garantizan un comportamiento estructurado verificable.
+- Licencia OpenMDW 1.1: permite uso comercial, pero conviene revisar sus términos exactos antes de desplegar.
+- El soporte de la arquitectura *looped* en frameworks de serving (vLLM, TGI) no está confirmado; puede requerir transformers con código personalizado.
+- La fecha de creación del repo (noviembre de 2026) y la del base (octubre de 2026) son posteriores a la fecha de referencia habitual; verificar la vigencia de los artefactos.
+- No se documentan sesgos específicos ni evaluaciones de seguridad del fine-tune.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MC7ever/dory-turbo-brilliance-agi-v2
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Texto de la licencia OpenMDW 1.1: https://raw.githubusercontent.com/OpenMDW/OpenMDW/refs/heads/main/1.1/LICENSE.OpenMDW-1.1
-- Página de desarrolladores de NVIDIA Nemotron: https://developer.nvidia.com/nemotron
-- Discord de NVIDIA AI Developer: https://discord.gg/9xpKQtVvrk
+- Texto de la licencia: https://raw.githubusercontent.com/OpenMDW/OpenMDW/refs/heads/main/1.1/LICENSE.OpenMDW-1.1
+- Página de desarrollador Nemotron: https://developer.nvidia.com/nemotron
+- Discord NVIDIA AI Developer: https://discord.gg/9xpKQtVvrk
 - Plantilla de chat de referencia (DavidAU): https://huggingface.co/DavidAU/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-50X-V2-AGI/blob/main/README.md?code=true
 - Dataset de postentrenamiento: https://huggingface.co/datasets/nvidia/nemotron-post-training-v3
-- Datasets de preentrenamiento: https://huggingface.co/datasets/nvidia/nemotron-pre-training-datasets
+- Dataset de preentrenamiento: https://huggingface.co/datasets/nvidia/nemotron-pre-training-datasets

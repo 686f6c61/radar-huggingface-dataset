@@ -2,104 +2,104 @@
 
 ## Resumen
 
-Inkling 2 Mini Omni es una variante multimodal del modelo de lenguaje y visión Inkling 2 Mini (desarrollado por Thinking Machines), a la que se añade comprensión de voz y síntesis de voz en streaming. La publicación corre a cargo del usuario `cudabenchmarktest` en Hugging Face y combina los pesos originales de lenguaje (cuantizados en IQ4_XS) y visión (proyector BF16) con un *sidecar* entrenado que contiene un puente de audio de dos capas basado en Qwen3A y el modelo de síntesis Qwen3-TTS con su códec.
+Inkling 2 Mini Omni es una variante multimodal del modelo de lenguaje y visión Inkling 2 Mini, desarrollado por thinkingmachines. Esta release, publicada por el usuario cudabenchmarktest, añade comprensión de voz y salida de voz en streaming al modelo base combinando los pesos originales de lenguaje y visión con un puente de audio entrenado de dos capas y el sintetizador de voz Qwen3-TTS. El resultado es un sistema que procesa texto, imágenes y audio de forma conjunta en un único runtime.
 
-El modelo base Inkling 2 Mini tiene 2.691.041.665 parámetros (aproximadamente 2,7 mil millones), y esta variante Omni se distribuye en tres ficheros GGUF que suman 17,93 GB (16,69 GiB). Está pensado para ejecutarse con Ollama y con un *runtime* parcheado de llama.cpp, con soporte específico para hardware embebido como la Jetson AGX Orin de 32 GB. Es una *preview release* orientada exclusivamente al inglés hablado.
+El modelo parte de un backbone de aproximadamente 2.691 millones de parámetros en safetensors y se distribuye en formato GGUF con cuantización IQ4_XS, pensado para ejecutarse en Ollama y en hardware con recursos limitados, incluido Jetson. La release es una preview centrada en inglés, con métricas de reconocimiento de voz publicadas por el autor: 8,9 % de WER en 147 clips de voz y 0 % de transcripciones falsas en 408 clips sin voz.
 
-Su relevancia radica en que añade una capa de audio completa (entrada y salida de voz en streaming) sobre un modelo pequeño, con licencia Apache 2.0 y despliegue en hardware de consumo o embebido, algo poco habitual en modelos omni de este tamaño.
+Su relevancia actual radica en que empaqueta un pipeline omni (texto, imagen, audio de entrada y salida de voz en streaming) en un bundle de unos 17,93 GB con licencia Apache 2.0, algo poco habitual en modelos de este tamaño. La integración con Ollama requiere un adaptador externo (qwen-omni-adapters) para audio y salida de voz.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (lenguaje + visión) con puente de audio de dos capas (Qwen3A) y síntesis Qwen3-TTS; pesos en GGUF |
-| Parametros totales | 2.691.041.665 (modelo base Inkling 2 Mini) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8.192 tokens (probado en benchmark con KV cache q8_0) |
-| Tipos de cuantizacion | IQ4_XS (lenguaje); proyector de visión en BF16; sidecar de audio en GGUF (cuantización del sidecar no especificada) |
+| Arquitectura | Transformer multimodal (lenguaje + visión) con puente de audio de dos capas y Qwen3-TTS para síntesis de voz; pesos en GGUF |
+| Parámetros totales | 2.691.041.665 (backbone); el sidecar de audio añade tensores adicionales no cuantificados en el dato de safetensors |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | 8.192 tokens (probado en benchmark con caché KV q8_0) |
+| Tipos de cuantización | IQ4_XS (lenguaje), BF16 (proyector de visión), IQ3_XS disponible en bundle Omni de 15,46 GiB |
 | Idiomas soportados | en (inglés) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (tres ficheros: `Inkling-2-Mini-IQ4_XS.gguf`, `mmproj-Inkling-2-Mini-BF16.gguf`, `inkling-omni-sidecar.gguf`) |
+| Formato de pesos | GGUF (safetensors solo para el recuento de parámetros del backbone) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Inkling 2 Mini, un transformer multimodal con capacidades de lenguaje y visión. Sobre él se añade un puente de audio de dos capas entrenado (basado en Qwen3A) que conecta las representaciones acústicas con el espacio del modelo de lenguaje, más un modelo de síntesis de voz Qwen3-TTS con su códec para salida de voz en streaming. El *sidecar* `inkling-omni-sidecar.gguf` contiene tanto la proyección de audio como el modelo TTS y el códec. El adaptador de runtime combina el proyector de imagen original con el proyector de audio entrenado.
+El modelo combina tres componentes: los pesos de lenguaje en IQ4_XS (procedentes de una subida fijada de bartowski), el proyector de visión estándar en BF16 (de ggml-org) y un sidecar GGUF que contiene un proyector de audio Qwen3A entrenado más el modelo y códec Qwen3-TTS. El puente de audio es una red de dos capas entrenada para alinear representaciones acústicas con el espacio del modelo de lenguaje, mientras que la síntesis de voz se delega a Qwen3-TTS para salida en streaming.
 
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La model card menciona atribución de entrenamiento y licencias en `LICENSES.md`. La innovación principal es la integración de entrada de audio, turnos mixtos de audio e imagen, y salida de voz en streaming sobre un modelo pequeño desplegable en Jetson, mediante un *runtime* parcheado de llama.cpp y el sistema Omni Adapters.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en esta release. La model card indica que el sidecar de audio fue entrenado y que se conservan los tensores de audio y voz originales entre las variantes IQ4_XS e IQ3_XS. La integración con Ollama estándar cubre texto, imágenes, modo thinking y tool calling estructurado; el audio y la salida de voz requieren el adaptador externo, que combina el proyector de imagen original con el proyector de audio entrenado al preparar el runtime.
 
 ## Capacidades
 
-- Generación de texto y razonamiento (heredadas del modelo base Inkling 2 Mini).
-- Comprensión de imágenes (visión) mediante el proyector BF16 estándar.
-- Comprensión de voz (entrada de audio) mediante el puente de audio entrenado.
+- Generación de texto y razonamiento con modo thinking (etiquetas think gestionadas por el runtime).
+- Comprensión de imágenes mediante el proyector de visión BF16.
+- Comprensión de voz (transcripción y comprensión de audio) mediante el puente de audio entrenado.
 - Salida de voz en streaming mediante Qwen3-TTS.
-- Turnos mixtos de audio e imagen en una misma conversación.
-- Canal de "thinking" (razonamiento explícito) según las pruebas realizadas con Ollama.
-- Tool calling / function calling estructurado (soportado por Ollama estándar).
-- Capacidades multilingües: limitadas al inglés (idioma declarado: `en`).
+- Turnos mixtos de audio e imagen en una misma conversación (requiere el adaptador Omni).
+- Tool calling y function calling estructurado en Ollama estándar.
+- Razonamiento multi-paso y uso como agente dentro de pipelines con herramientas.
+- Capacidades multilingües limitadas al inglés en esta preview.
 
 ## Casos de uso
 
-- Transcripción y dictado en inglés: el modelo puede transcribir audio con un WER medido del 8,9% en 147 clips de voz y 0,0% de transcripciones falsas en 408 clips sin voz, adecuado para aplicaciones de dictado y subtitulado en inglés.
-- Asistentes de voz en streaming: la integración de Qwen3-TTS permite respuestas habladas en tiempo real, útil para interfaces conversacionales manos libres.
-- Despliegue en hardware embebido: validado en Jetson AGX Orin de 32 GB (transcripción autenticada, turno mixto audio+imagen y seguimiento a 8.192 tokens), apropiado para robótica o dispositivos de borde.
-- Análisis multimodal de reuniones o llamadas: combinación de audio y capturas de imagen en un mismo turno para resumir contenido con contexto de 8.192 tokens.
-- Automatización con tool calling: al soportar llamadas a funciones estructuradas, puede integrarse en pipelines que consulten APIs o bases de datos a partir de instrucciones de voz.
-- Accesibilidad: conversión de voz a texto y de texto a voz en un único modelo local, útil para aplicaciones de asistencia a personas con discapacidad visual o motora en entornos sin conexión.
+- Transcripción y comprensión de reuniones: el modelo procesa audio de entrada y genera resúmenes o respuestas en texto, con 8,9 % de WER en clips de voz y 0 % de transcripciones falsas en clips sin voz, lo que reduce las alucinaciones en silencios.
+- Asistentes de voz en streaming: la integración con Qwen3-TTS permite respuestas habladas en tiempo real, adecuada para interfaces conversacionales de baja latencia en inglés.
+- Análisis conjunto de audio e imagen: en escenarios como revisión de vídeos o presentaciones, el adaptador Omni permite alternar turnos con imagen y audio en la misma sesión.
+- Despliegue en dispositivos edge: el bundle IQ4_XS cabe en una Jetson AGX Orin de 32 GB y completó transcripción autenticada, turno mixto audio-imagen, voz en streaming y seguimiento a 8.192 tokens.
+- Automatización con herramientas: el soporte de tool calling estructurado en Ollama permite integrar el modelo en flujos de agentes que consultan APIs o bases de datos.
+- Procesamiento por lotes de audio en servidor: con una A100 se ejecutó el benchmark de 8.192 tokens con caché KV q8_0, apto para pipelines de transcripción y etiquetado de audio a escala media.
+- Prototipado de asistentes multimodales en local: la licencia Apache 2.0 y el formato GGUF facilitan pruebas en estaciones de trabajo sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Ornith 1.5 9B Omni | Inkling 2 Mini Omni |
+| Comprobación (release completo) | Ornith 1.5 9B Omni | Inkling 2 Mini Omni |
 |---|---:|---:|
-| WER en 147 clips de voz (conjunto de 555 clips) | 8,3% | 8,9% |
-| Transcripciones falsas en 408 clips sin voz | 8,8% | 0,0% |
-| Afirmaciones visuales en 555 clips solo de audio | 2 | 0 |
-| Recall de vocabulario único en 938 lotes | 76,3% | 80,5% |
-| Recall de palabras raras (749 palabras) | 74,2% | 79,4% |
+| WER en 147 clips de voz (conjunto de 555) | 8,3 % | 8,9 % |
+| Transcripciones falsas en 408 clips sin voz | 8,8 % | 0,0 % |
+| Afirmaciones visuales en 555 clips solo audio | 2 | 0 |
+| Recall de vocabulario único en 938 lotes | 76,3 % | 80,5 % |
+| Recall de palabras raras (749 palabras) | 74,2 % | 79,4 % |
 
-| Prueba de desarrollo emparejada | Ornith 1.5 9B Omni | Inkling 2 Mini Omni |
+| Comprobación de desarrollo emparejada | Ornith 1.5 9B Omni | Inkling 2 Mini Omni |
 |---|---:|---:|
-| WER en 60 clips limpios y con ruido | 16,8% | 8,8% |
-| WER en 60 clips reverberantes nivelados | 29,2% | 21,2% |
-| Recall en 120 listas cortas limpias | 81,2% | 83,7% |
-| Recall en 120 listas cortas con ruido | 77,8% | 81,6% |
+| WER en 60 clips limpios y con ruido | 16,8 % | 8,8 % |
+| WER en 60 clips reverberantes nivelados | 29,2 % | 21,2 % |
+| Recall en 120 listas cortas limpias | 81,2 % | 83,7 % |
+| Recall en 120 listas cortas con ruido | 77,8 % | 81,6 % |
 
-Pruebas de voz ampliadas: 15,3% de WER en 630 clips limpios y con ruido de fondo; 18,6% en 180 clips reverberantes.
+Pruebas ampliadas de voz: 15,3 % de WER en 630 clips limpios y con ruido de fondo, y 18,6 % en 180 clips reverberantes. No se han publicado resultados de benchmarks de texto estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los tres ficheros GGUF suman 17,93 GB (16,69 GiB); se requiere memoria suficiente para los pesos más la KV cache a 8.192 tokens (q8_0). En Jetson AGX Orin de 32 GB la memoria unificada disponible bajó a ~1,0 GiB durante la prueba de voz en GPU, con uso de swap.
-- GPU recomendadas: NVIDIA A100 (completó el benchmark de 8.192 tokens con KV cache q8_0); Jetson AGX Orin de 32 GB (validada para transcripción, turno mixto y streaming).
-- GPU de consumo: no se confirma compatibilidad con GPUs de consumo; el tamaño total de pesos (~18 GB) excede la VRAM de la mayoría de tarjetas consumer de 16 GB o menos.
-- Despliegue: Ollama (`ollama pull robit/inkling-2-mini-omni:iq4-xs`) para texto, imágenes, thinking y tool calls; audio, turnos mixtos y salida de voz requieren Omni Adapters con un runtime parcheado de llama.cpp (revisión `f5e6915c28f10330885fcb9243a93ae98d3115ab`).
-- Latencia: en la prueba de voz por CPU en Jetson, el turno de streaming probado tardó 81 segundos y usó swap; se recomienda margen de memoria adicional para sesiones de voz sostenidas.
+- VRAM estimada: el bundle IQ4_XS ocupa 16,69 GiB (17,93 GB) e incluye lenguaje, visión y sidecar de audio; el bundle IQ3_XS ocupa 15,46 GiB.
+- GPU recomendadas: NVIDIA A100 validada para el benchmark de 8.192 tokens con caché KV q8_0; Jetson AGX Orin de 32 GB validada para transcripción, turno mixto y voz en streaming.
+- En Jetson AGX Orin, la memoria unificada disponible bajó a unos 1,0 GiB durante la prueba de voz en GPU y el host recurrió a swap; la prueba de voz en CPU retuvo 3,4 GiB en su punto más bajo y tardó 81 segundos en el turno de streaming probado.
+- Despliegue: Ollama (etiqueta `robit/inkling-2-mini-omni:iq4-xs`) para texto, imagen, thinking y tool calling; audio y voz requieren el adaptador qwen-omni-adapters y un runtime llama.cpp con Qwen3-TTS compilado en la revisión indicada.
+- Se recomienda margen de memoria adicional para sesiones de voz sostenidas por el uso de swap observado.
+- Latencia y throughput no disponibles más allá del dato de 81 segundos en CPU para el turno de streaming probado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER (clips limpios/ruido) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Inkling 2 Mini Omni | 2,69 B (base) | 8.192 tokens | 8,8% (60 clips emparejados) | Apache 2.0 | GGUF en Hugging Face, Ollama |
-| Ornith 1.5 9B Omni | 9 B (aprox., según nombre) | no disponible | 16,8% (60 clips emparejados) | no disponible | no disponible en la información |
-| Modelos omni de referencia (p. ej. Qwen Omni) | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos suficientes para comparar con otras alternativas de la misma categoría más allá de Ornith 1.5 9B Omni, usado como referencia en la evaluación del autor.
+| Modelo | Parámetros | Contexto | WER (release) | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| Inkling 2 Mini Omni | ~2,7 B (backbone) | 8.192 | 8,9 % | Apache 2.0 | GGUF en Hugging Face, Ollama |
+| Ornith 1.5 9B Omni | 9 B | no disponible | 8,3 % | no disponible | no disponible en la información |
+| Inkling 2 Mini (base) | ~2,7 B | no disponible | no aplica (sin audio) | Apache 2.0 | Hugging Face (thinkingmachines) |
 
 ## Limitaciones y advertencias
 
-- Es una *preview release* exclusivamente para inglés hablado; no se declara soporte de otros idiomas.
-- El modelo base tiene ~2,7 B de parámetros: su capacidad de razonamiento y conocimiento es limitada frente a modelos mayores.
-- Riesgo de alucinación inherente a modelos generativos; aunque las transcripciones falsas en clips sin voz fueron del 0,0%, persisten errores de reconocimiento (WER del 8,9% en el conjunto principal).
-- Un lote de los 938 evaluados produjo salida vacía en la prueba de vocabulario único.
-- El despliegue completo requiere aplicar un parche a un *runtime* concreto de llama.cpp y fijar revisiones específicas; no funciona con Ollama estándar para audio.
-- Consumo de memoria ajustado en Jetson AGX Orin (swap activado en las pruebas); se recomienda margen adicional para sesiones sostenidas.
-- Licencia Apache 2.0 permite uso comercial, pero debe revisarse `LICENSES.md` para la atribución de componentes de terceros (Qwen3-TTS, Qwen3A, pesos de bartowski y ggml-org).
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; es una publicación de benchmark/preview sin validación comunitaria amplia.
+- Preview centrada en inglés: no hay soporte multilingüe declarado más allá del inglés.
+- El WER en clips reverberantes sube al 21,2 % en la comprobación emparejada y al 18,6 % en las pruebas ampliadas, lo que limita su uso en entornos con mucha reverberación.
+- La salida de voz y la entrada de audio no funcionan con Ollama estándar: requieren aplicar un parche a una revisión concreta del adaptador y compilar un runtime específico, lo que añade fragilidad operativa.
+- El uso de swap en Jetson durante pruebas de voz indica riesgo de degradación de latencia en sesiones sostenidas.
+- Riesgo de alucinación en texto y razonamiento no cuantificado en la información disponible; las métricas publicadas se centran en audio.
+- Los datos de benchmarks de texto estándar no están disponibles, por lo que la comparación con modelos de su tamaño es incompleta.
+- La licencia Apache 2.0 permite uso comercial, pero las licencias de los componentes de terceros (Qwen3-TTS, pesos de bartowski y ggml-org) deben verificarse en LICENSES.md antes de producción.
+- Sesgos conocidos no documentados en la información proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cudabenchmarktest/Inkling-2-Mini-Omni-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Omni Adapters (repositorio): https://github.com/robit-man/qwen-omni-adapters
+- Adaptador Omni: https://github.com/robit-man/qwen-omni-adapters
 - Parche de runtime: https://huggingface.co/cudabenchmarktest/Inkling-2-Mini-Omni-GGUF/resolve/main/runtime/omni-adapters-inkling.patch
-- Qualification agregada: `qualification.json` (en el repositorio)
-- Atribución de entrenamiento y licencias: `LICENSES.md` (en el repositorio)
+- Cualificación agregada: qualification.json (en el repositorio)
+- Atribución y licencias: LICENSES.md (en el repositorio)

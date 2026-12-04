@@ -2,48 +2,51 @@
 
 ## Resumen
 
-Studyverse Qwen2.5-3B Tutor es un ajuste fino (fine-tuning) del modelo Qwen2.5-3B-Instruct, desarrollado por el usuario joshuarock y publicado en Hugging Face. El modelo parte de la versión cuantizada a 4 bits en formato bnb-4bit de Unsloth (unsloth/Qwen2.5-3B-Instruct-bnb-4bit) y se ha entrenado con la librería Unsloth, que acelera el proceso de fine-tuning. Por el nombre y el contexto, está orientado a tareas de tutoría educativa, aunque la model card no documenta el dataset ni el objetivo concreto del entrenamiento.
+StudyVerse Qwen 2.5 3B Tutor es un ajuste fino (fine-tuning) del modelo Qwen2.5-3B-Instruct de Alibaba, desarrollado por el usuario joshuarock bajo el paraguas del proyecto StudyVerse. El modelo está especializado en tareas educativas: explicaciones académicas ancladas a un temario, generación de cuestionarios en JSON, análisis de errores y acompañamiento emocional del estudiante. Se distribuye con licencia Apache 2.0 y pesos en safetensors y GGUF (cuantización q4_k_m), lo que facilita su despliegue en entornos con recursos limitados.
 
-La arquitectura subyacente es Qwen2, un transformer decoder-only de 3.000 millones de parámetros con ventana de contexto de 32.768 tokens (característica de la familia Qwen2.5). El modelo se distribuye bajo licencia Apache 2.0, lo que permite uso comercial, y está etiquetado únicamente para inglés. El repositorio es muy pequeño (0,1 GB), lo que sugiere que los pesos publicados podrían estar en cuantización de 4 bits o que el artefacto está incompleto.
+El modelo parte de la arquitectura transformer densa de Qwen2.5, con 3.085.938.688 parámetros totales, y se ha entrenado mediante QLoRA con la librería Unsloth sobre una versión cuantizada a 4 bits del modelo base. Su propuesta diferencial no es tanto el rendimiento bruto como la incorporación de modos de operación explícitos (tutor, quiz, diagnostic, companion) que estructuran la respuesta según el contexto pedagógico.
 
-La relevancia de este modelo es limitada: se trata de un fine-tuning comunitario sin benchmarks publicados, sin dataset documentado y con cero descargas en el momento de la consulta. Resulta útil como ejemplo de flujo de trabajo con Unsloth sobre Qwen2.5-3B, pero no como modelo de referencia para producción sin una evaluación previa.
+Es relevante ahora porque demuestra un patrón habitual en el ecosistema open source: adaptar un modelo pequeño y permisivo a un dominio vertical concreto (educación STEM) y publicarlo con formatos ligeros para inferencia en CPU o en GPU de consumo. Su ventana de contexto heredada de Qwen2.5 y su tamaño contenido lo hacen apto para demos en Hugging Face Spaces o despliegues locales con Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
-| Parametros totales | 3.000 millones (heredados de Qwen2.5-3B-Instruct) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (heredada de Qwen2.5-3B-Instruct) |
-| Tipos de cuantizacion | El modelo base es bnb-4bit; el repositorio publicado pesa 0,1 GB, lo que sugiere pesos cuantizados, aunque no se detalla el formato exacto |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer denso (Qwen2) |
+| Parametros totales | 3.085.938.688 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen2.5-3B-Instruct) |
+| Tipos de cuantizacion | GGUF q4_k_m; base entrenado en bnb-4bit |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de Qwen2.5-3B-Instruct, un transformer decoder-only con atención causal estándar, 3.000 millones de parámetros y 32.768 tokens de contexto. El entrenamiento se realizó con Unsloth, una librería que optimiza el fine-tuning mediante kernels personalizados y reduce el uso de memoria, lo que permite entrenar modelos de este tamaño en GPUs de consumo. El modelo base empleado es la variante ya cuantizada a 4 bits (bnb-4bit) de Unsloth, lo que implica que el ajuste se hizo sobre pesos cuantizados (QLoRA o similar).
+El modelo es un fine-tuning del Qwen2.5-3B-Instruct, un transformer denso decoder-only de la familia Qwen2, con 3.085.938.688 parámetros. El ajuste se realizó mediante QLoRA sobre la versión `unsloth/Qwen2.5-3B-Instruct-bnb-4bit`, es decir, el modelo base cuantizado a 4 bits con bitsandbytes y optimizado con Unsloth para reducir el coste de entrenamiento. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO adicionales.
 
-No se documenta el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La model card es una plantilla autogenerada por Unsloth y no aporta información sobre la innovación técnica del ajuste ni sobre la tarea específica de tutoría que sugiere el nombre. Tampoco se indica si se preservaron las capacidades originales del modelo base tras el fine-tuning.
+La model card indica que el ajuste se realizó sobre el currículo académico de StudyVerse, fórmulas, errores comunes en exámenes y soporte de bienestar estudiantil. La innovación principal no es arquitectónica sino de diseño de instrucciones: el modelo expone cuatro modos de operación (`tutor`, `quiz`, `diagnostic`, `companion`) que condicionan el formato y el tono de la respuesta, incluyendo salida JSON estricta para cuestionarios y formato KaTeX para fórmulas matemáticas.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados de Qwen2.5-3B-Instruct.
-- Generación de código y resolución de problemas matemáticos básicos (capacidades del modelo base).
-- Soporte de tool calling y function calling (capacidad del modelo base Qwen2.5-Instruct, no verificada tras el fine-tuning).
-- Capacidades multilingües del modelo base (Qwen2.5 soporta varios idiomas), aunque la model card solo declara inglés.
-- Orientación a tutoría educativa según el nombre del modelo, sin documentación que lo respalde.
-- No se documentan capacidades especiales adicionales (thinking mode, visión, audio) en la información disponible.
+- Generación de texto conversacional orientada a explicaciones académicas concisas y ancladas a un temario.
+- Formateo de fórmulas matemáticas en KaTeX dentro de las respuestas del modo tutor.
+- Generación de cuestionarios de práctica en JSON estricto, pensados para consumo directo por una interfaz interactiva.
+- Análisis diagnóstico de errores: identificación de la causa raíz de un fallo y propuesta de pasos de remediación.
+- Acompañamiento emocional con soporte de líneas de crisis, según la model card.
+- Soporte de conversación multi-turno (pipeline text-generation, conversational).
+- Capacidades multilingües limitadas al inglés según la etiqueta de idioma declarada.
+- No se documenta soporte explícito de tool calling, function calling ni razonamiento agéntico multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Tutoría educativa en inglés: el modelo se presenta como un tutor, por lo que podría emplearse para responder preguntas de estudiantes y explicar conceptos, aunque no hay evaluación que confirme la calidad del ajuste.
-- Prototipado rápido de asistentes conversacionales: al ser un modelo de 3B parámetros, permite iterar en local con coste bajo antes de escalar a modelos mayores.
-- Generación de ejercicios y material de estudio: puede producir preguntas, explicaciones y resúmenes en inglés para plataformas educativas.
-- Fine-tuning adicional: sirve como punto de partida para ajustes específicos de dominio gracias a su licencia Apache 2.0 y su tamaño manejable.
-- Experimentación con Unsloth: útil como referencia de flujo de trabajo para entrenar modelos Qwen2.5 en GPUs de consumo.
-- Despliegue en entornos con recursos limitados: sus 3B parámetros permiten inferencia en una sola GPU consumer, adecuado para demos y entornos de desarrollo.
+- Tutoría académica automatizada: el modelo se invoca con el prefijo `[Mode: tutor]` para generar explicaciones concisas de conceptos STEM con fórmulas en KaTeX, adecuado para integrarse en una plataforma de estudio que renderice matemáticas en el navegador.
+- Generación de cuestionarios interactivos: con `[Mode: quiz]` produce preguntas de práctica en JSON estricto, lo que permite a un frontend consumirlas sin postprocesado y construir tests autoevaluables.
+- Diagnóstico de errores del estudiante: en `[Mode: diagnostic]` analiza una respuesta incorrecta, identifica la causa raíz y propone pasos de remediación, útil en sistemas de feedback automático sobre ejercicios.
+- Acompañamiento y bienestar estudiantil: en `[Mode: companion]` ofrece respuestas empáticas con derivación a líneas de ayuda, apropiado para un chat de apoyo dentro de una app educativa, siempre con supervisión humana.
+- Despliegue en demos de bajo coste: al publicarse en GGUF q4_k_m, puede servirse en Hugging Face Spaces con CPU Basic o localmente con Ollama, lo que facilita prototipos y pruebas de concepto sin GPU.
+- Asistente de repaso para exámenes: combinando los modos tutor y quiz, el modelo puede generar un plan de repaso con explicaciones y preguntas de comprobación sobre un temario concreto.
+- Integración en pipelines de generación de material docente: dado su tamaño de 3B y su licencia Apache 2.0, puede ejecutarse en servidores modestos para producir borradores de explicaciones y ejercicios que luego revisa un docente.
 
 ## Benchmarks y rendimiento
 
@@ -51,37 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 6-7 GB.
-- VRAM estimada en cuantización 4 bits: aproximadamente 2-3 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para mayor throughput.
-- Cabe en GPUs de consumo: sí, en modelos con 8 GB o más de VRAM en cuantización 4 bits.
-- Opciones de despliegue: transformers, vLLM, llama.cpp (si se generan pesos GGUF), Ollama y TGI (etiqueta text-generation-inference presente).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: en FP16, aproximadamente 6,2 GB solo para pesos; en GGUF q4_k_m, en torno a 2 GB de pesos más overhead de contexto.
+- GPU recomendadas: A100 o H100 para servir en FP16 con concurrencia; RTX 4090, RTX 3090 o RTX 4080 para FP16 en una sola GPU.
+- Cabe en GPU de consumo: sí; en q4_k_m es viable en GPUs con 4-6 GB de VRAM (por ejemplo, RTX 3060, RTX 4060) e incluso en CPU.
+- Opciones de despliegue: llama.cpp / llama-cpp-python, Ollama, Hugging Face Spaces (CPU Basic), transformers con safetensors; vLLM y TGI no están documentados en la información disponible para este ajuste.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Studyverse Qwen2.5-3B Tutor | 3B | 32.768 | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen2.5-3B-Instruct | 3B | 32.768 | Apache 2.0 | Hugging Face (oficial) |
-| Llama 3.2 3B Instruct | 3B | 128.000 | Llama 3.2 Community License | Hugging Face (oficial) |
-| Phi-3.5-mini-instruct | 3,8B | 128.000 | MIT | Hugging Face (oficial) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| StudyVerse Qwen 2.5 3B Tutor | 3,09 B | no disponible | Apache 2.0 | HF (safetensors, GGUF) | Fine-tuning educativo con modos explícitos |
+| Qwen2.5-3B-Instruct | 3,09 B | 32.768 tokens (según documentación del base) | Apache 2.0 | HF, Ollama | Modelo base generalista; mayor cobertura idiomática |
+| Llama 3.2 3B Instruct | 3,21 B | 128.000 tokens | Llama 3.2 Community License | HF, Ollama | Licencia con restricciones de uso comercial |
+| Phi-3.5-mini-instruct | 3,8 B | 128.000 tokens | MIT | HF, Ollama | Enfoque fuerte en razonamiento y código |
 
-El modelo de joshuarock no aporta benchmarks que permitan comparar su rendimiento con las alternativas; su principal diferencia es el ajuste específico (no documentado) frente a los modelos base oficiales.
+La comparativa se basa en datos públicos de los modelos alternativos; los valores de contexto del modelo StudyVerse no se detallan en su model card y se asume que hereda los del base, aunque no se confirma en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No hay benchmarks publicados que validen la calidad del fine-tuning ni que confirme que mejora al modelo base.
-- No se documenta el dataset de entrenamiento, por lo que se desconocen posibles sesgos introducidos.
-- Riesgo de alucinación inherente a los modelos de 3B parámetros, especialmente en tareas de razonamiento complejo.
-- El modelo solo declara soporte de inglés; el rendimiento en castellano no está garantizado.
-- El repositorio pesa 0,1 GB, lo que puede indicar pesos incompletos o cuantizados; conviene verificar la integridad antes de usarlo en producción.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validación externa.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo ajustado.
-- El fine-tuning sobre pesos bnb-4bit puede degradar capacidades del modelo base si no se validó adecuadamente.
+- El modelo solo declara soporte de inglés; su uso en castellano u otros idiomas no está garantizado y probablemente degrade la calidad.
+- Al ser un fine-tuning sobre un dataset educativo propietario no documentado, existe riesgo de sobreajuste al temario de StudyVerse y de respuestas pobres fuera de ese dominio.
+- Riesgo de alucinación en contenido académico: las fórmulas y explicaciones deben verificarse, especialmente en matemáticas y ciencias.
+- El modo `companion` aborda soporte emocional y líneas de crisis; no debe usarse como sustituto de atención profesional y requiere supervisión y salvaguardas en producción.
+- No se documentan evaluaciones de sesgo, seguridad ni red-teaming en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el proceso de entrenamiento deben cumplir también sus respectivas condiciones.
+- No se especifican la longitud de contexto efectiva ni el comportamiento del modelo con prompts largos; conviene validarlo antes de desplegarlo en producción.
+- El número de descargas (325) y la ausencia de likes sugieren un modelo poco validado por la comunidad; no hay evidencia independiente de su calidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/joshuarock/studyverse-qwen25-3b-tutor
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-3B-Instruct-bnb-4bit
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
+- Modelo original Qwen2.5-3B-Instruct: no disponible en la información proporcionada
+- Paper o blog del autor: no disponible en la información proporcionada
+- Repositorio o demo: no disponible en la información proporcionada

@@ -1,77 +1,88 @@
 # reaperdoesntknow/Qwen3.5-4B-Coder
 
 ## Resumen
-Qwen3.5-4B-Coder es un ajuste fino (fine-tune) del checkpoint unsloth/Qwen3.5-4B, publicado por el usuario reaperdoesntknow en Hugging Face. Se distribuye como pesos Safetensors fragmentados en dos shards para su uso con Transformers y está etiquetado como un lanzamiento orientado a programación, aunque la model card no documenta ni el dataset de entrenamiento ni la receta de ajuste ni ningún informe de benchmarks que respalde una mejora concreta en tareas de código.
 
-El modelo emplea la arquitectura Qwen3_5ForConditionalGeneration, que en su configuración incluye componentes de texto y de visión, por lo que el pipeline declarado es image-text-to-text. Cuenta con 4.659.865.088 parámetros totales según los pesos reales en Safetensors, lo que lo sitúa en la gama de 4B densos, con un tamaño de repositorio de 18,7 GB. La licencia registrada es Apache-2.0 y el único idioma declarado es el inglés.
+Qwen3.5-4B-Coder es un ajuste fino (fine-tune) del checkpoint Qwen3.5-4B publicado por el usuario reaperdoesntknow bajo licencia Apache-2.0. El modelo base es la version de Unsloth del Qwen3.5-4B, un transformer multimodal de aproximadamente 4.660 millones de parametros que combina configuracion de texto y vision en la clase `Qwen3_5ForConditionalGeneration`. Se distribuye en formato Safetensors fragmentado en dos shards, con tokenizer, processor y plantilla de chat incluidos en el repositorio.
 
-Su relevancia es limitada y fundamentalmente práctica: sirve como punto de partida para experimentación local con asistencia de código sobre una base Qwen3.5 de 4B, con la ventaja de una licencia permisiva y pesos en formato estándar. No obstante, al no existir evaluación reproducible publicada, cualquier expectativa de rendimiento superior al modelo base debe verificarse empíricamente antes de adoptarlo en producción.
+El nombre del repositorio lo presenta como una version orientada a codigo, pero la model card es explicitamente cauta: no documenta dataset de entrenamiento, receta de ajuste, hiperparametros ni evaluacion reproducible. La propia ficha advierte que el nombre no debe interpretarse como evidencia de mejora en rendimiento de programacion. Es, por tanto, un checkpoint de experimentacion local mas que un modelo validado para produccion.
+
+Su relevancia actual es limitada pero concreta: ofrece un punto de partida pequeno (4B) y de licencia permisiva para quien quiera evaluar el ecosistema Qwen3.5 en tareas de asistencia a la programacion sin depender de pesos propietarios, asumiendo que debera validar por su cuenta cualquier ganancia frente al modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (configuración de texto y visión) |
-| Parametros totales | 4.659.865.088 |
-| Parametros activos | no disponible (no se documenta que sea MoE) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, configuracion de texto y vision) |
+| Parametros totales | 4.659.865.088 (dato real de safetensors) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible en este repositorio; existe un repositorio GGUF separado (qwen3.5-4B-Code-GGUF) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (dos shards más índice de pesos) |
+| Idiomas soportados | ingles (segun metadatos) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (dos shards + indice de pesos), tokenizer, processor y chat template |
 
 ## Arquitectura y entrenamiento
-La arquitectura es la definida por la clase Qwen3_5ForConditionalGeneration, con una configuración de texto y una configuración de visión, lo que habilita el pipeline image-text-to-text. El dtype configurado para el texto es bfloat16, si bien la model card aclara que se trata de un valor de configuración y no de una afirmación sobre el dtype de todos los tensores almacenados; la plantilla de exportación original etiquetaba el modelo como FP16. La configuración guardada registra Transformers 5.3.0 como procedencia, no como versión mínima verificada.
 
-En cuanto al entrenamiento, la model card original identifica Unsloth y Hugging Face TRL como herramientas, pero no documenta la composición del dataset, el preprocesado, los hiperparámetros, la duración del entrenamiento ni los criterios de selección de checkpoint. Tampoco se especifica el número de tokens de entrenamiento ni si hubo fases de RLHF o DPO. No se describe ninguna innovación técnica adicional (decodificación especulativa, atención lineal u otras) más allá de lo que aporte la arquitectura base Qwen3.5.
+La configuracion registrada corresponde a `Qwen3_5ForConditionalGeneration`, con subconfiguracion de texto y de vision, lo que situa al modelo en la familia de transformers multimodales de Qwen3.5. El dtype configurado para el texto es bfloat16, aunque la model card aclara que se trata de un valor de configuracion y no de una afirmacion sobre el dtype real de cada tensor almacenado; la plantilla de exportacion original etiquetaba el modelo como FP16. El repositorio guarda la configuracion de Transformers 5.3.0 como dato de procedencia, no como version minima verificada.
+
+En cuanto al entrenamiento, la informacion disponible es minima: la plantilla original identifica Unsloth y Hugging Face TRL como herramientas de entrenamiento, pero no se documentan composicion del dataset, preprocesado, hiperparametros, duracion ni criterios de seleccion de checkpoint. Tampoco se aporta evaluacion de seguridad ni comparacion con baseline. Cualquier afirmacion sobre la calidad del ajuste fino carece de respaldo en los ficheros publicados.
 
 ## Capacidades
-- Generación de texto conversacional, según la etiqueta "conversational" y la plantilla de chat incluida en el repositorio.
-- Asistencia a la programación: el nombre del repositorio indica orientación a código, aunque no se aporta evidencia medida de mejora.
-- Procesamiento image-text-to-text: la configuración incluye visión, pero la model card advierte que la presencia de configuración de visión no establece un rendimiento probado en comprensión de imágenes.
+
+- Generacion de texto conversacional, con plantilla de chat incluida en el repositorio.
+- Asistencia a la programacion por intencion declarada del autor, sin benchmarks que la respalden.
+- Arquitectura con configuracion de vision (image-text-to-text), aunque la model card advierte que no se ha demostrado rendimiento en comprension de imagenes.
 - Soporte de tool calling / function calling: no disponible (no documentado).
 - Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingües: limitadas al inglés según los metadatos del repositorio.
-- Modo thinking, audio u otras capacidades especiales: no disponible (no documentado).
+- Capacidades multilingues: solo ingles segun metadatos.
+- Modo thinking: no disponible (no documentado).
 
 ## Casos de uso
-- Experimentación local con asistencia de código: el modelo puede cargarse en Transformers con una versión que soporte la arquitectura Qwen3.5 y usarse para autocompletar o explicar fragmentos de código en entornos de desarrollo, aprovechando su tamaño de 4B para ejecución en hardware de gama media.
-- Evaluación comparativa frente al modelo base: dado que no hay benchmarks publicados, un uso realista es medir empíricamente si el ajuste fino aporta mejoras en tareas de código respecto a unsloth/Qwen3.5-4B antes de adoptarlo.
-- Generación de borradores de tests unitarios: el modelo puede producir esqueletos de pruebas a partir de funciones existentes, siempre con revisión humana dado el riesgo de salidas incorrectas o incompatibles con las dependencias del proyecto.
-- Prototipado de asistentes de documentación técnica: con su plantilla de chat y ventana conversacional, puede generar borradores de documentación de APIs o comentarios de código en inglés para revisión posterior.
-- Exploración multimodal controlada: la configuración de visión permite experimentar con entradas de imagen y texto (por ejemplo, capturas de código o diagramas), aunque su rendimiento en esta modalidad no está verificado y debe evaluarse por separado.
-- Base para nuevos ajustes finos: al estar bajo Apache-2.0 y en Safetensors, sirve como punto de partida para fine-tunes adicionales con Unsloth o TRL en flujos de trabajo de investigación.
+
+- Evaluacion comparativa de fine-tunes: usar el checkpoint como variante a contrastar frente al Qwen3.5-4B base en un banco de pruebas propio de generacion de codigo, midiendo pass@1 sobre tareas internas antes de adoptarlo.
+- Prototipado local de autocompletado de codigo: al ser un modelo de 4B en Safetensors, puede cargarse en un entorno de desarrollo para experimentar con sugerencias de linea o de funcion, siempre con revision humana.
+- Generacion de tests unitarios en un pipeline de CI: integrar el modelo para proponer casos de prueba a partir de diffs, con validacion automatica de que los tests compilan y pasan antes de aceptarlos.
+- Explicacion de fragmentos de codigo heredado: alimentar funciones antiguas y pedir resumenes o documentacion preliminar, utiles como borrador que un desarrollador revisa y corrige.
+- Traduccion de pseudocodigo o especificaciones en lenguaje natural a esqueletos de codigo: aprovechar la ventana conversacional para iterar sobre requisitos antes de escribir la implementacion definitiva.
+- Base para nuevos ajustes finos: al ser Apache-2.0 y estar en formato Transformers estandar, sirve como punto de partida para experimentos propios con Unsloth o TRL en tareas de codigo especificas del dominio.
+- Experimentacion multimodal controlada: probar el pipeline image-text-to-text con capturas de errores o diagramas, asumiendo que el rendimiento en vision no esta validado y debe medirse.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se suministra ningún benchmark de código reproducible, comparación con líneas base ni evaluación de seguridad, y que la afirmación genérica de velocidad de entrenamiento de la plantilla original no se considera un resultado medido para esta versión.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se suministra ningun benchmark de codigo reproducible, comparacion con baseline ni evaluacion de seguridad, y que la afirmacion generica de velocidad de entrenamiento de la plantilla original no se considera un resultado medido para esta release.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamaño (4,66B parámetros), en bfloat16 los pesos ocuparían aproximadamente 9,3 GB, a los que habría que sumar memoria para el contexto y el runtime; en cuantizaciones de 8 bits o 4 bits el requisito sería considerablemente menor, pero no se documentan cuantizaciones para este repositorio concreto.
-- GPU recomendadas: no disponible (no documentado por el autor). Por tamaño, cabría esperar ejecución en GPUs de 16-24 GB de VRAM en precisión completa, aunque no está verificado.
-- ¿Cabe en GPU de consumo? No confirmado. Con 4,66B parámetros es plausible en tarjetas de 16 GB o más en bfloat16, y en tarjetas de 8-12 GB mediante cuantización, pero la model card no lo ha probado.
-- Opciones de despliegue: Transformers (librería declarada), text-generation-inference (etiqueta del repositorio) y, a través del repositorio GGUF separado, llama.cpp u Ollama; vLLM y TGI no están verificados para esta arquitectura en la información disponible.
-- Latencia y throughput: no disponible.
+
+- VRAM estimada para inferencia en bfloat16: aproximadamente 9,3 GB solo para pesos (4,66B parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica, entre 11 y 14 GB segun longitud de contexto y lote.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 5 GB de pesos; en 4 bits, alrededor de 2,5 a 3 GB. Estas cifras son estimaciones por tamano, no medidas publicadas para este checkpoint.
+- GPU recomendadas: A100 40/80 GB o H100 para despliegue con lotes grandes y contexto largo; L40S o RTX 6000 Ada para servicio de una sola instancia.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en bfloat16 con margen; en RTX 3090 (24 GB) de forma similar; en GPUs de 12-16 GB (RTX 4070 Ti, RTX 4080) sera necesario cuantizar o limitar el contexto.
+- Opciones de despliegue: Transformers (version que soporte la arquitectura Qwen3.5 conditional-generation), text-generation-inference (etiqueta presente en el repositorio), vLLM si soporta la arquitectura, y llama.cpp/Ollama mediante el repositorio GGUF separado del mismo autor.
+- Latencia y throughput: no disponible; no se han publicado mediciones para este checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| reaperdoesntknow/Qwen3.5-4B-Coder | 4,66B | no disponible | Apache-2.0 | safetensors | Fine-tune sin benchmarks publicados; incluye configuración de visión |
-| unsloth/Qwen3.5-4B (base) | no disponible en la información | no disponible | no disponible en la información | no disponible en la información | Modelo de partida del ajuste; referencia natural de comparación |
-| reaperdoesntknow/qwen3.5-4B-Code-GGUF | no disponible en la información | no disponible | no disponible en la información | GGUF | Repositorio hermano con cuantizaciones GGUF; la relación exacta de conversión no se declara |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| reaperdoesntknow/Qwen3.5-4B-Coder | 4,66B | no disponible | Apache-2.0 | Fine-tune sin benchmarks ni receta documentada |
+| unsloth/Qwen3.5-4B (base) | ~4,66B | no disponible | segun modelo upstream (no verificada aqui) | Modelo de partida; referencia natural para comparar el ajuste |
+| reaperdoesntknow/qwen3.5-4B-Code-GGUF | no disponible | no disponible | Apache-2.0 (segun repositorio) | Misma familia en formato GGUF; la relacion exacta de conversion no esta registrada |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que no es posible una comparación cuantitativa de rendimiento.
+No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
-- Ausencia total de evaluación: no hay benchmarks de código, comparaciones con líneas base ni evaluaciones de seguridad, por lo que no puede afirmarse que el ajuste mejore al modelo base.
-- Riesgo de alucinación y código incorrecto: la model card advierte que las salidas pueden ser erróneas, inseguras o incompatibles con las dependencias del proyecto; no deben ejecutarse comandos ni código generado con acceso a secretos o sistemas de producción sin revisión.
-- Visión no verificada: la configuración multimodal existe, pero no se ha probado el rendimiento en comprensión de imágenes de este checkpoint.
-- Idioma: solo se declara inglés, lo que limita su uso en castellano u otros idiomas sin evaluación adicional.
-- Procedencia incompleta: no se documentan dataset, hiperparámetros ni criterios de selección de checkpoint, lo que dificulta la reproducibilidad.
-- Licencia: Apache-2.0 permite uso comercial, pero al derivar de un modelo base cuyas condiciones no se detallan en la información disponible, conviene verificar la licencia de unsloth/Qwen3.5-4B antes de desplegar.
-- Compatibilidad de runtime: requiere una versión de Transformers que soporte la arquitectura Qwen3.5; la versión 5.3.0 registrada es procedencia, no un mínimo probado.
+
+- Ausencia total de evaluacion: no hay benchmarks de codigo, comparaciones con baseline ni evaluacion de seguridad, por lo que no puede afirmarse que mejore al modelo base.
+- Receta de entrenamiento no documentada: sin dataset, hiperparametros ni criterios de seleccion de checkpoint, la reproducibilidad es nula.
+- Riesgo de alucinacion y codigo incorrecto: la model card advierte que las salidas pueden ser erroneas, inseguras o incompatibles con las dependencias del proyecto; no deben ejecutarse comandos generados con acceso a secretos o sistemas de produccion sin revision.
+- Vision no validada: la presencia de configuracion de vision no demuestra rendimiento en comprension de imagenes.
+- Idioma: metadatos solo en ingles; el comportamiento en castellano no esta garantizado ni evaluado.
+- Contexto: no se publica la longitud de contexto soportada, lo que impide planificar cargas con documentos largos.
+- Licencia: Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo upstream (unsloth/Qwen3.5-4B) y las condiciones de los datos de ajuste, no documentadas.
+- Version de Transformers: la configuracion registra 5.3.0; usar versiones anteriores puede fallar al cargar la arquitectura.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/reaperdoesntknow/Qwen3.5-4B-Coder
+
+- Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/Qwen3.5-4B-Coder
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-4B
 - Repositorio GGUF relacionado: https://huggingface.co/reaperdoesntknow/qwen3.5-4B-Code-GGUF

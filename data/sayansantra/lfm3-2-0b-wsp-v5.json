@@ -57,55 +57,55 @@
   "benchmarks": [
     {
       "task": "Function Calling & Agentic Tool Use",
-      "dataset": "UC Berkeley Gorilla BFCL (Full 4,091-Task Official Suite)",
-      "metric": "Official Non-Live Python AST Average (800 tasks, single-pass 1536-tok)",
+      "dataset": "UC Berkeley Gorilla BFCL (4,091-Task Official Suite)",
+      "metric": "Official Non-Live Python AST Average (1,000 tasks)",
       "value": 87.19
     },
     {
       "task": "Function Calling & Agentic Tool Use",
-      "dataset": "UC Berkeley Gorilla BFCL (Full 4,091-Task Official Suite)",
-      "metric": "Official Simple Python AST (400 tasks, single-pass 1536-tok)",
-      "value": 91.75
+      "dataset": "UC Berkeley Gorilla BFCL (4,091-Task Official Suite)",
+      "metric": "Official Simple Python AST (400 tasks)",
+      "value": 93.25
     },
     {
       "task": "Function Calling & Agentic Tool Use",
-      "dataset": "UC Berkeley Gorilla BFCL (Full 4,091-Task Official Suite)",
-      "metric": "Official Multiple Function AST (200 tasks, single-pass 1536-tok)",
-      "value": 90.5
+      "dataset": "UC Berkeley Gorilla BFCL (4,091-Task Official Suite)",
+      "metric": "Official Multiple Function AST (200 tasks)",
+      "value": 93
     },
     {
       "task": "Function Calling & Agentic Tool Use",
-      "dataset": "UC Berkeley Gorilla BFCL (Full 4,091-Task Official Suite)",
-      "metric": "Official Parallel Function AST (200 tasks, single-pass 1536-tok)",
-      "value": 85.5
+      "dataset": "UC Berkeley Gorilla BFCL (4,091-Task Official Suite)",
+      "metric": "Official Parallel Function AST (200 tasks)",
+      "value": 85
     },
     {
       "task": "Function Calling & Agentic Tool Use",
-      "dataset": "UC Berkeley Gorilla BFCL (Full 4,091-Task Official Suite)",
-      "metric": "Official Parallel Multiple Function AST (200 tasks, single-pass 1536-tok)",
-      "value": 81
+      "dataset": "UC Berkeley Gorilla BFCL (4,091-Task Official Suite)",
+      "metric": "Official Parallel Multiple Function AST (200 tasks)",
+      "value": 77.5
     },
     {
       "task": "Function Calling & Agentic Tool Use",
-      "dataset": "UC Berkeley Gorilla BFCL (Full 4,091-Task Official Suite)",
-      "metric": "Official Non-Live Irrelevance Abstention (240 tasks, single-pass 1536-tok)",
+      "dataset": "UC Berkeley Gorilla BFCL (4,091-Task Official Suite)",
+      "metric": "Official Non-Live Irrelevance Abstention (240 tasks)",
       "value": 80.83
     },
     {
       "task": "Function Calling & Agentic Tool Use",
-      "dataset": "UC Berkeley Gorilla BFCL (Full 4,091-Task Official Suite)",
-      "metric": "Official 6-Split Core Single-Turn Average (1,498 tasks, single-pass 1536-tok)",
+      "dataset": "UC Berkeley Gorilla BFCL (4,091-Task Official Suite)",
+      "metric": "Official 6-Split Core Single-Turn Average (1,498 tasks)",
       "value": 83.16
     },
     {
       "task": "Function Calling & Agentic Tool Use",
-      "dataset": "UC Berkeley Gorilla BFCL (Full 4,091-Task Official Suite)",
-      "metric": "Official Full Live Suite Task-Weighted Accuracy (2,251 tasks)",
+      "dataset": "UC Berkeley Gorilla BFCL (4,091-Task Official Suite)",
+      "metric": "Official Full Live Suite Accuracy (1,993 tasks)",
       "value": 69.03
     },
     {
       "task": "Function Calling & Agentic Tool Use",
-      "dataset": "UC Berkeley Gorilla BFCL (Full 4,091-Task Official Suite)",
+      "dataset": "UC Berkeley Gorilla BFCL (4,091-Task Official Suite)",
       "metric": "Official True Stateful Multi-Turn Final Environment State Accuracy (800 episodes)",
       "value": 17.25
     }

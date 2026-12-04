@@ -2,81 +2,90 @@
 
 ## Resumen
 
-Hospitality-llama3_1_8B_instruct-GGUF es una colección de cuantizaciones GGUF del modelo XiaofengAlg/Hospitality-llama3_1_8B_instruct, un ajuste fino de Llama 3.1 8B Instruct especializado en el sector de la hostelería (hoteles, restauración y catering). El autor de las cuantizaciones, mradermacher, ha generado doce versiones con distintos niveles de precisión, desde Q2_K (3,3 GB) hasta f16 (16,2 GB), para facilitar su despliegue en entornos con recursos limitados.
+Hospitality-llama3_1_8B_instruct es un modelo de lenguaje especializado en el dominio de hosteleria y restauracion (hotel, alojamiento, catering), desarrollado por XiaofengAlg y distribuido en formato GGUF por mradermacher. Se construye sobre la base de Llama 3.1 de 8B parametros, afinado con los datasets BAAI/IndustryInstruction y BAAI/IndustryInstruction_Hospitality-Catering para tareas conversacionales especificas del sector turistico y hostelero.
 
-El modelo base fue entrenado con los datasets BAAI/IndustryInstruction y BAAI/IndustryInstruction_Hospitality-Catering, lo que lo orienta a tareas conversacionales y de atención al cliente en el ámbito hotelero y gastronómico. Al estar basado en Llama 3.1, hereda la arquitectura transformer decoder-only de 8.030 millones de parámetros, aunque la longitud de contexto específica de este ajuste no se ha documentado explícitamente.
+El modelo resuelve la necesidad de asistentes conversacionales verticales que manejen con precision terminologia, procedimientos y casuistica del sector hostelero, en lugar de recurrir a un modelo generalista. Con 8.030.261.312 parametros y licencia Apache 2.0, resulta atractivo para despliegues en produccion donde se requiere control de costes y soberania del dato.
 
-La relevancia de esta versión cuantizada radica en que permite ejecutar un modelo especializado en hostelería en hardware de consumo, algo que no sería posible con los pesos originales en fp16. La licencia Apache-2.0 declarada facilita su uso comercial, aunque conviene verificar las condiciones del modelo base original.
+Esta ficha cubre la version cuantizada en GGUF publicada por mradermacher, que ofrece un abanico de cuantizaciones estaticas desde Q2_K (3,3 GB) hasta f16 (16,2 GB), pensadas para inferencia local con llama.cpp y entornos con recursos limitados. La relevancia actual radica en la combinacion de tamano contenido, licencia permisiva y especializacion sectorial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (basado en Llama 3.1 8B Instruct) |
+| Arquitectura | Transformer decoder-only (base Llama 3.1) |
 | Parametros totales | 8.030.261.312 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredado de Llama 3.1, posiblemente 128K, no confirmado) |
+| Longitud de contexto | no disponible en la informacion proporcionada (base Llama 3.1: 128.000 tokens) |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | ingles (segun model card; los tags sugieren chino-ingles, no confirmado) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Idiomas soportados | en (ingles; la model card menciona tags en chino pero declara language: en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un ajuste fino de Llama 3.1 8B Instruct, que emplea una arquitectura transformer decoder-only con atención de múltiples cabezas, normalización RMSNorm y capas de atención con sesgo. No se dispone de información detallada sobre el proceso de entrenamiento del ajuste fino, pero los datasets utilizados (BAAI/IndustryInstruction y su variante de hostelería) indican que se aplicó un entrenamiento supervisado con instrucciones específicas del dominio hotelero y de catering.
+El modelo parte de la arquitectura Llama 3.1 de 8B parametros: un transformer decoder-only con atencion por grupos (GQA) y tokenizador BPE multilingue. Sobre esa base, XiaofengAlg realiza un ajuste supervisado (SFT) orientado a instrucciones del dominio hostelero utilizando los datasets BAAI/IndustryInstruction y BAAI/IndustryInstruction_Hospitality-Catering, que aportan ejemplos de conversacion, atencion al cliente y procedimientos del sector.
 
-No se han publicado detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas como RLHF o DPO. Al ser una cuantización estática realizada por mradermacher, no se han aplicado técnicas de imatrix ni de cuantización ponderada, según indica el propio autor en la model card.
+No se detalla en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card tampoco documenta innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.). La aportacion de mradermacher se limita a la conversion a GGUF con cuantizaciones estaticas (quantize_version 2, output_tensor_quantised 1, convert_type hf); no se han publicado, segun la propia model card, cuantizaciones ponderadas o imatrix.
 
 ## Capacidades
 
-- Generacion de texto conversacional orientado al sector hostelero: atencion al cliente, consultas sobre reservas, servicios y quejas.
-- Soporte de instrucciones en formato chat, heredado de Llama 3.1 Instruct.
-- Capacidad multilingue limitada: la model card declara ingles, aunque los tags mencionan chino e ingles; no hay evidencia de un entrenamiento bilingue explicito.
-- No se ha documentado soporte para tool calling, function calling ni razonamiento multi-paso especifico.
-- No se ha documentado modo de pensamiento (thinking mode) ni capacidades multimodales.
+- Generacion de texto conversacional en ingles, orientada a instrucciones del dominio hostelero.
+- Razonamiento basico y respuesta a preguntas sobre procedimientos, politicas y servicios de hotel y restauracion.
+- Soporte de conversacion multi-turno (chatmodel), adecuado para asistentes de atencion al cliente.
+- Capacidades multilingues limitadas: la model card declara solo `en`, aunque los tags mencionan chino-ingles; no hay evidencia documentada de rendimiento en castellano.
+- No se documenta soporte explicito de tool calling, function calling ni razonamiento agentico multi-paso.
+- No se documenta modo thinking, vision ni audio.
+- No se documentan capacidades especiales adicionales mas alla de la especializacion sectorial.
 
 ## Casos de uso
 
-- Atencion al cliente en hoteles: el modelo puede gestionar conversaciones multi-turno sobre disponibilidad de habitaciones, politicas de cancelacion o servicios del establecimiento, gracias a su ajuste con datos de hostelería.
-- Gestion de reservas en restaurantes: integrado en un chatbot web o de WhatsApp, puede confirmar mesas, modificar reservas o responder sobre el menu, reduciendo la carga del personal.
-- Soporte post-estancia: tras el check-out, el modelo puede recoger opiniones, resolver dudas sobre facturacion o ofrecer promociones de fidelizacion.
-- Formacion de personal: como asistente interno, puede responder a preguntas frecuentes sobre protocolos de servicio o normativas del sector.
-- Generacion de respuestas para plataformas de review: ayuda a redactar respuestas profesionales a comentarios de clientes en TripAdvisor o Google Maps.
-- Automatizacion de FAQs en portales de reservas: despliegue en la pagina web del hotel para responder consultas recurrentes sin intervencion humana.
+- Atencion al cliente en hoteles: el modelo puede gestionar conversaciones multi-turno sobre reservas, politicas de cancelacion y servicios del establecimiento, gracias a su ajuste sobre instrucciones del sector hostelero.
+- Asistente de recepcion virtual: responde consultas frecuentes de huespedes (horarios, wifi, desayuno, transporte) con terminologia adecuada y tono profesional.
+- Generacion de respuestas para canales de mensajeria (WhatsApp, chat web): al ser un modelo de 8B cuantizado, puede desplegarse en infraestructura modesta y responder con baja latencia.
+- Soporte a agentes de reservas: ayuda a redactar confirmaciones, recordatorios y respuestas a incidencias, reduciendo el tiempo de gestion manual.
+- Formacion interna: genera simulaciones de conversaciones con clientes para entrenar al personal de hosteleria.
+- Clasificacion y enriquecimiento de consultas: etiqueta y resume tickets de atencion al cliente del sector turistico antes de derivarlos a un humano.
+- Despliegue en entornos con requisitos de privacidad: al poder ejecutarse en local con llama.cpp, permite procesar datos de huespedes sin enviarlos a servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de MMLU, HumanEval, GSM8K ni otras evaluaciones estandar para este modelo cuantizado ni para su version base.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: segun la cuantizacion elegida, entre 3,3 GB (Q2_K) y 16,2 GB (f16). Para uso practico, se recomienda Q4_K_M (5,0 GB) o Q5_K_M (5,8 GB).
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM puede ejecutar Q4_K_M; para Q8_0 (8,6 GB) se necesitan 10-12 GB. Tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores son adecuadas. Para f16 se requiere una GPU de 24 GB (RTX 3090/4090 o A5000).
-- Si cabe en consumer GPU: si, las cuantizaciones Q4 y Q5 caben en GPUs de gama media (6-8 GB).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. Tambien puede usarse con vLLM si se convierte a otro formato, aunque no es lo habitual.
-- Latencia y throughput: no se han publicado mediciones. En una RTX 4090 con Q4_K_M, se puede esperar una generacion de 40-60 tokens/s, pero es una estimacion orientativa.
+- VRAM estimada para inferencia (GGUF, llama.cpp): Q4_K_M ~5,0 GB de pesos, con overhead adicional de contexto; Q8_0 ~8,6 GB; f16 ~16,2 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 24 GB para cuantizaciones altas; A100 o H100 para despliegues concurrentes con vLLM o TGI (usando pesos safetensors del modelo base).
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 8 GB o mas usando Q4_K_M o Q5_K_M; Q2_K y Q3 permiten incluso 6 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui; para el modelo base en safetensors, vLLM y TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Especializacion |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Hospitality-llama3_1_8B_instruct-GGUF | 8B | no disponible | Apache-2.0 | Hosteleria y catering |
-| Meta-Llama-3.1-8B-Instruct | 8B | 128K | Llama 3.1 Community License | Generalista |
-| Mistral-7B-Instruct-v0.3 | 7B | 32K | Apache-2.0 | Generalista |
+| Hospitality-llama3_1_8B_instruct (este) | 8,03B | no disponible | Apache 2.0 | GGUF + safetensors |
+| Llama 3.1 8B Instruct (Meta) | 8,03B | 128.000 | Llama 3.1 Community License | safetensors, GGUF |
+| Mistral 7B Instruct | 7,24B | 32.000 | Apache 2.0 | safetensors, GGUF |
+| Qwen2.5 7B Instruct | 7,62B | 128.000 | Apache 2.0 | safetensors, GGUF |
 
-La comparativa se limita a aspectos generales porque no se dispone de benchmarks del modelo evaluado. Frente al Llama 3.1 original, este ajuste ofrece una especializacion en hostelería que el generalista no tiene, pero a cambio pierde la garantia de rendimiento en tareas amplias. Mistral 7B es una alternativa mas ligera y con licencia permisiva, pero sin el enfoque sectorial.
+La ventaja diferencial de este modelo frente a los generalistas es la especializacion sectorial; la desventaja es la falta de benchmarks publicados y un soporte idiomatico limitado al ingles. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al ser un ajuste fino sobre datos de industria, puede reflejar sesgos presentes en los datasets de hostelería (por ejemplo, respuestas excesivamente comerciales o limitadas a contextos de habla inglesa).
-- Riesgo de alucinacion: como cualquier modelo de lenguaje, puede inventar informacion sobre disponibilidad, precios o politicas. No debe usarse para decisiones criticas sin verificacion humana.
-- Limitaciones de contexto: no se ha confirmado la longitud de contexto efectiva tras el ajuste fino; es posible que se haya reducido respecto a los 128K de Llama 3.1.
-- Restricciones de licencia: aunque la model card declara Apache-2.0, el modelo base Llama 3.1 tiene su propia licencia que puede imponer condiciones adicionales. Se recomienda revisar la licencia de XiaofengAlg/Hospitality-llama3_1_8B_instruct antes de uso comercial.
-- Caveat de produccion: las cuantizaciones son estaticas, sin imatrix, lo que puede degradar la calidad en tareas complejas. Para produccion seria, se recomienda probar Q5_K_M o superior.
+- Sesgos conocidos: no documentados en la model card; al derivar de Llama 3.1 hereda los sesgos del modelo base.
+- Riesgo de alucinacion: presente como en cualquier LLM de 8B; en dominio hostelero puede inventar politicas o precios si no se le proporciona contexto verificado.
+- Limitaciones de idioma: la model card declara solo `en`; no hay evidencia de calidad en castellano ni en otros idiomas, pese a los tags en chino.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card incluye un gating que exige aceptar no realizar experimentos que causen dano a personas; conviene revisar los terminos del modelo base Llama 3.1.
+- Caveats para produccion: no hay benchmarks publicados, no hay cuantizaciones imatrix/ponderadas, y el contexto real no esta documentado; validar exhaustivamente antes de desplegar en atencion al cliente real.
+- El repo GGUF ocupa 71,8 GB por incluir todas las cuantizaciones; descargar solo el archivo necesario.
 
 ## Enlaces
 
-- Repositorio Hugging Face de las cuantizaciones: https://huggingface.co/mradermacher/Hospitality-llama3_1_8B_instruct-GGUF
-- Modelo base original: https://huggingface.co/XiaofengAlg/Hospitality-llama3_1_8B_instruct
-- Guia de uso de GGUF de TheBloke (referencia): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Pagina de solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Modelo GGUF en Hugging Face: https://huggingface.co/mradermacher/Hospitality-llama3_1_8B_instruct-GGUF
+- Modelo base: https://huggingface.co/XiaofengAlg/Hospitality-llama3_1_8B_instruct
+- Pagina de resumen del autor: https://hf.tst.eu/model#Hospitality-llama3_1_8B_instruct-GGUF
+- Dataset BAAI/IndustryInstruction: https://huggingface.co/datasets/BAAI/IndustryInstruction
+- Dataset BAAI/IndustryInstruction_Hospitality-Catering: https://huggingface.co/datasets/BAAI/IndustryInstruction_Hospitality-Catering
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

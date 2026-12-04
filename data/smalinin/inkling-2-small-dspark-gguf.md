@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Inkling-2-Small-dspark-GGUF es una distribucion de pesos en formato GGUF publicada por el usuario smalinin en Hugging Face bajo licencia Apache 2.0. El repositorio no incluye model card con descripcion tecnica, datos de entrenamiento ni resultados de evaluacion: la unica informacion disponible en la model card es la declaracion de licencia. El nombre sugiere una variante del modelo "Inkling-2-Small" en formato GGUF, con el sufijo "dspark" que no se explica en la documentacion disponible.
+Inkling-2-Small-dspark-GGUF es una cuantizacion en formato GGUF del modelo multimodal thinkingmachines/Inkling-2-Small, publicada por el usuario smalinin. El modelo base es un transformer de tipo mixture-of-experts (MoE) con capacidad image-text-to-text, es decir, acepta imagenes y texto como entrada y genera texto. Esta version concreta incorpora el sufijo "dspark", que segun los tags de la model card hace referencia a un runtime o tecnica denominada dspark, junto con el runtime Maya parcheado por el propio autor.
 
-No se dispone de informacion sobre quien entrena el modelo base, su arquitectura, numero de parametros, longitud de contexto ni idiomas soportados. El repositorio registra cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado el 26 de noviembre de 2026, sin publicaciones posteriores.
+El modelo base cuenta con 1.711.710.384 parametros totales segun los datos de safetensors, lo que lo situa en la categoria de modelos pequenos dentro del ecosistema MoE. El repositorio ocupa 7,0 GB, coherente con un modelo cuantizado en varias precisiones GGUF. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales mas alla de las de dicha licencia.
 
-Dada la ausencia total de especificaciones tecnicas, esta ficha documenta exclusivamente los metadatos verificables del repositorio y senala explicitamente como "no disponible" cualquier dato que no pueda confirmarse. Cualquier evaluacion de idoneidad para produccion requiere consultar directamente los archivos del repositorio y el modelo base original.
+La relevancia de esta publicacion es limitada y practica: se trata de una cuantizacion de terceros orientada a ejecutar el modelo en entornos con recursos ajustados mediante llama.cpp u otros runners compatibles con GGUF. La model card es extremadamente escueta y no aporta informacion sobre datos de entrenamiento, benchmarks ni composicion del dataset, por lo que muchos apartados de esta ficha quedan marcados como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | Mixture-of-Experts (MoE) segun tags; transformer multimodal image-text-to-text |
+| Parametros totales | 1.711.710.384 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio esta en formato GGUF, pero no se detallan los niveles incluidos) |
+| Tipos de cuantizacion | GGUF (se menciona Q5_K-Mixed y UD-IQ3_XXS del modelo base) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en el repositorio. El sufijo "GGUF" indica que los pesos estan empaquetados en el formato de llama.cpp, orientado a inferencia en CPU y GPU con cuantizacion, pero no permite inferir si el modelo base es un transformer denso, un Mixture of Experts, un modelo hibrido o cualquier otra variante.
+La model card del repositorio cuantizado no describe la arquitectura interna del modelo base. Los tags indican que se trata de un modelo MoE (mixture-of-experts) con pipeline image-text-to-text, lo que implica un codificador visual acoplado a un decodificador de lenguaje con capas de expertos dispersos. No se dispone de informacion sobre el numero de expertos, el numero de parametros activos por token, la dimension del hidden state ni el numero de capas.
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. El sufijo "dspark" del nombre no aparece definido en la model card.
+Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del corpus, uso de RLHF o DPO, ni innovaciones tecnicas especificas. El sufijo "dspark" en el nombre del repositorio sugiere una modificacion o tecnica de decodificacion aplicada por el autor de la cuantizacion, pero la model card no la documenta mas alla de referenciar el runtime Maya parcheado en el repositorio de GitHub del autor. Cualquier afirmacion adicional sobre el entrenamiento seria especulativa y no se incluye.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- Se desconoce si el modelo soporta generacion de codigo, matematicas, razonamiento multi-paso, tool calling o capacidades multimodales.
-- No hay informacion sobre soporte multilingue ni sobre modos especiales de inferencia (por ejemplo, modo de razonamiento extendido).
-- El unico dato funcional verificable es que los pesos estan en formato GGUF, por lo que son compatibles con motores de inferencia que lean dicho formato.
+- Generacion de texto a partir de entradas multimodales (imagen y texto), segun el pipeline image-text-to-text declarado.
+- Procesamiento de imagenes combinadas con instrucciones textuales, propio de un modelo vision-language.
+- Arquitectura MoE, que en teoria permite activar solo un subconjunto de parametros por token, aunque no se dispone del ratio de activacion.
+- Extraccion de caracteristicas (tag feature-extraction), lo que sugiere uso como encoder para tareas downstream.
+- Compatibilidad con endpoints (tag endpoints_compatible), orientada a despliegue como servicio.
+- Soporte de tool calling, agentes, razonamiento multi-paso, modo thinking o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluacion local en llama.cpp: el formato GGUF permite cargar el modelo en llama.cpp para pruebas de inferencia en CPU o GPU, siempre que se verifique previamente el tamano de los archivos y la memoria disponible.
-- Prototipado con Ollama: si el repositorio incluye una Modelfile o los tensores son compatibles, podria importarse en Ollama para experimentacion en entornos de desarrollo.
-- Pruebas comparativas internas: util como candidato adicional en un banco de pruebas propio, midiendo perplejidad y calidad de generacion frente a alternativas ya validadas.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 facilita la integracion en productos comerciales, sujeto a la verificacion de que el modelo base original tenga la misma licencia.
-- Investigacion sobre cuantizacion: permite analizar la degradacion de calidad de las distintas cuantizaciones GGUF si el repositorio incluye varios niveles.
-- Uso educativo: como ejemplo practico de publicacion de pesos en formato GGUF y de las limitaciones de distribuir modelos sin documentacion tecnica asociada.
-
-En todos los casos, la ausencia de especificaciones y de evaluaciones publicadas obliga a realizar una validacion propia antes de cualquier uso real.
+- Descripcion automatica de imagenes en local: el modelo puede recibir una imagen y generar una descripcion textual, ejecutandose en GGUF sobre llama.cpp sin necesidad de GPU de datacenter, lo que lo hace adecuado para prototipos de vision por computador en estaciones de trabajo.
+- Extraccion de caracteristicas multimodales: dado el tag feature-extraction, puede emplearse para generar embeddings de pares imagen-texto que alimenten sistemas de busqueda o clasificacion posteriores.
+- Asistente de accesibilidad: conversion de capturas o fotografias en texto descriptivo para lectores de pantalla, aprovechando el pipeline image-text-to-text en un runtime ligero.
+- Moderacion de contenido visual asistida: clasificacion y descripcion de imagenes subidas por usuarios en un pipeline de revision, combinando el modelo con reglas de negocio.
+- Prototipado rapido de aplicaciones VLM: al estar en GGUF y ocupar 7 GB de repositorio, permite iterar en local con cuantizaciones Q5_K-Mixed o UD-IQ3_XXS antes de migrar a un modelo mayor.
+- Experimentacion con el runtime Maya: el autor publica un build parcheado del runtime, por lo que el modelo sirve como banco de pruebas para evaluar el rendimiento de dspark frente a runners estandar.
 
 ## Benchmarks y rendimiento
 
@@ -51,27 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el numero de parametros y las cuantizaciones incluidas.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano de los tensores.
-- Opciones de despliegue: llama.cpp y cualquier runtime compatible con GGUF (Ollama, LM Studio, entre otros). No se confirma compatibilidad con vLLM o TGI, que requieren formatos distintos o conversion previa.
+- VRAM estimada: con 1.711.710.384 parametros totales, una cuantizacion de 4 bits ronda los 1 GB de pesos; una de 5 bits alrededor de 1,2 GB; el repositorio completo de 7 GB incluye varias variantes, no una sola.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM deberia poder cargar las cuantizaciones pequenas; RTX 3060, RTX 4060, RTX 4090 o superiores ofrecen margen para contexto amplio.
+- Cabe en GPU consumer: si, previsiblemente en la mayoria de tarjetas con 4 GB o mas, aunque el dato exacto depende de la variante GGUF elegida y de la longitud de contexto.
+- Opciones de despliegue: llama.cpp, Ollama, runners compatibles con GGUF y el runtime Maya parcheado publicado por el autor. vLLM y TGI no soportan GGUF de forma nativa en todos los casos, por lo que su uso requeriria conversion.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede identificar la categoria del modelo (tamano, tarea, arquitectura) a partir de la informacion publicada, por lo que no es posible establecer una comparacion fundamentada con alternativas.
+| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Inkling-2-Small-dspark-GGUF (este) | 1.711.710.384 | no disponible | Apache 2.0 | GGUF | Cuantizacion de terceros con runtime Maya |
+| thinkingmachines/Inkling-2-Small | 1.711.710.384 (base) | no disponible | Apache 2.0 (segun repo derivado) | safetensors | Modelo original sin cuantizar |
+| Alternativas MoE pequenas multimodales | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+
+No se dispone de informacion suficiente para establecer una comparativa cuantitativa con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre entrenamiento, datos, evaluaciones ni limitaciones declaradas por el autor.
-- Cero descargas y cero likes: no existe evidencia de uso ni validacion por parte de la comunidad.
-- El sufijo "dspark" no esta documentado y podria indicar una modificacion, fine-tuning o variante no descrita.
-- Riesgo de alucinacion y sesgos: no evaluables sin benchmarks ni documentacion.
-- Licencia: el repositorio declara Apache 2.0, pero debe verificarse que el modelo base original tenga una licencia compatible antes de su uso comercial.
-- No se recomienda su uso en produccion sin una evaluacion previa propia y sin confirmar la procedencia y las condiciones de los pesos originales.
-- La fecha de creacion (2026) y la falta de actualizaciones posteriores no permiten descartar que el repositorio sea un experimento aislado.
+- La model card es minima: no documenta sesgos, datos de entrenamiento ni evaluaciones, lo que impide valorar riesgos de alucinacion o sesgo de forma fundamentada.
+- El modelo base es un MoE de 1,7 mil millones de parametros totales; su capacidad de razonamiento y conocimiento factual sera limitada en comparacion con modelos de mayor escala.
+- Al ser una cuantizacion GGUF, puede haber perdida de calidad respecto al modelo original en safetensors, especialmente en precisiones de 4 bits o inferiores.
+- El sufijo "dspark" y el requisito de un runtime Maya parcheado implican dependencia de codigo de terceros no auditado; conviene revisar el repositorio de GitHub antes de usarlo en produccion.
+- No se especifican los idiomas soportados, por lo que el rendimiento en castellano es desconocido.
+- Aunque la licencia es Apache 2.0, el uso comercial debe verificar que el modelo base y el runtime Maya mantengan dicha licencia y que no existan restricciones adicionales en el codigo parcheado.
+- El repositorio tiene 0 likes y 508 descargas, lo que sugiere poca validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/smalinin/Inkling-2-Small-dspark-GGUF
-- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados a este modelo.
+- Repositorio Hugging Face: https://huggingface.co/smalinin/Inkling-2-Small-dspark-GGUF
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Small
+- Runtime Maya parcheado: https://github.com/smalinin/project-maya
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Modelo base cuantizado de referencia mencionado en la model card: https://huggingface.co/unsloth/Inkling-2-Small-GGUF

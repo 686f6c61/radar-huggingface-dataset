@@ -2,50 +2,48 @@
 
 ## Resumen
 
-ThoxNova-12B-Core es un ajuste fino mediante LoRA de rango 8 sobre el modelo base `google/gemma-4-12b-it`, desarrollado por Thox-ai (THOX.ai). El repositorio distribuye conjuntamente el adaptador LoRA en safetensors (131 MB) y dos builds GGUF cuantizados listos para ejecutar: Q4_K_M (7,38 GB) y Q5_K_M (8,55 GB). El objetivo declarado es servir como modelo de chat "conservador" para despliegues en local y en el borde (edge) dentro del stack propio de THOX, con una variante hermanada, ThoxNova-12B-Agent, que aplica una capa de persona distinta orientada a uso de herramientas.
+ThoxNova-12B-Core es un ajuste fino de tipo chat publicado por Thox-ai (THOX.ai) sobre el modelo base google/gemma-4-12b-it. Se distribuye como un adaptador LoRA de rango 8 en formato safetensors, acompanado de dos builds GGUF cuantizados (Q4_K_M de 7,38 GB y Q5_K_M de 8,55 GB) dentro del mismo repositorio, de modo que el modelo ejecutable llega en un unico paquete. El mismo adaptador se publica tambien como ThoxNova-12B-Agent con una capa de persona distinta.
 
-El modelo hereda del base Gemma-4-12B-IT una arquitectura transformer con aproximadamente 11.907 millones de parámetros totales (dato real de safetensors), aunque la model card no detalla la longitud de contexto ni la composición del dataset de entrenamiento. La relevancia actual reside en su enfoque "local-first": un único repositorio público y sin gating que contiene tanto los pesos del adaptador como los GGUF ejecutables, lo que simplifica la puesta en marcha con Ollama o llama.cpp sin pasos intermedios de fusión o conversión.
+El modelo resuelve el caso de uso de chat local-first y en el borde (on-device y edge) dentro del ecosistema THOX, con una postura de generacion "conservadora" segun el autor. La relevancia actual radica en su empaquetado: adaptador mas GGUFs listos para Ollama y llama.cpp, con acceso publico y sin gating, lo que simplifica el despliegue en entornos con recursos limitados.
 
-La licencia declarada es Apache-2.0 para el adaptador y las adiciones de THOX, mientras que el modelo base queda sujeto a los términos de licencia de Gemma 4 de Google, enlazados en la propia card. El idioma declarado es únicamente inglés.
+Los pesos del adaptador suman 11.907.350.576 parametros en safetensors (heredados del modelo base de 12B), el repositorio ocupa 16,1 GB y la licencia declarada es Apache-2.0, aunque el modelo base remite a los terminos de licencia de Gemma 4 de Google.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de google/gemma-4-12b-it); adaptador LoRA de rango 8 |
-| Parametros totales | 11.907.350.576 (11,9 B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | Transformer (modelo base google/gemma-4-12b-it) con adaptador LoRA de rango 8 |
+| Parametros totales | 11.907.350.576 (12B, segun safetensors) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (7,38 GB) y Q5_K_M (8,55 GB); adaptador en safetensors (FP/BF16 segun base) |
+| Tipos de cuantizacion | Q4_K_M (7,38 GB), Q5_K_M (8,55 GB); adaptador en safetensors |
 | Idiomas soportados | en (ingles) |
-| Licencia | Apache-2.0 para adaptador y adiciones de THOX; modelo base sujeto a licencia Gemma 4 de Google |
-| Formato de pesos | safetensors (adaptador LoRA) y GGUF (Q4_K_M, Q5_K_M) |
+| Licencia | Apache-2.0 (adaptador y anadidos); modelo base sujeto a la licencia de Gemma 4 |
+| Formato de pesos | safetensors (adaptador LoRA), GGUF (Q4_K_M, Q5_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 8 entrenado sobre `google/gemma-4-12b-it`. No se publican en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset de SFT ni si se aplicaron fases de RLHF o DPO. La unica indicacion tecnica es la etiqueta `sft` en los tags del repositorio, que sugiere un ajuste supervisado, y la calificacion de "conservative chat" que el autor aplica a la postura del modelo.
+El modelo es un adaptador LoRA de rango 8 aplicado sobre google/gemma-4-12b-it, un transformer denso de 12B parametros. El adaptador se entrena mediante SFT (supervised fine-tuning) segun las etiquetas del repositorio, y se distribuye junto con las conversiones GGUF realizadas por THOX. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
 
-El adaptador pesa 131.234.472 bytes (unos 131 MB), coherente con un LoRA de rango bajo sobre un modelo de 12B. El repositorio incluye tambien el tokenizer y las conversiones GGUF realizadas por THOX. La plantilla de chat empleada es la estandar de la familia Gemma: `<start_of_turn>user ... <end_of_turn>` seguido de `<start_of_turn>model`. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+La innovacion practica del paquete es el empaquetado: el repositorio incluye el adaptador safetensors (131.234.472 bytes) y dos builds GGUF cuantizados, lo que permite dos rutas de carga (Transformers + PEFT o llama.cpp/Ollama) sin depender de conversiones externas. La plantilla de chat es la de Gemma (`<start_of_turn>user ... <end_of_turn>` y `<start_of_turn>model`).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, orientada a chat multi-turno.
-- Ajuste de persona "conservadora" para asistentes en local y en el borde.
-- Ejecucion mediante adaptador PEFT sobre el modelo base o mediante GGUF en Ollama y llama.cpp.
-- Distribucion en un unico repositorio con adaptador y builds cuantizados, lo que facilita el despliegue sin fusion manual.
-- Variante hermanada ThoxNova-12B-Agent con la misma base y un overlay de persona distinto, pensada para uso de herramientas (tool use).
-- Soporte de tool calling / function calling: no documentado de forma explicita para esta variante Core; la card remite a la variante Agent para uso de herramientas.
-- Capacidades multimodales, de audio o modo "thinking": no disponibles en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la card.
+- Generacion de texto conversacional en ingles con postura "conservadora" segun el autor.
+- Chat multi-turno mediante la plantilla de turnos de Gemma.
+- Ejecucion local en Ollama y llama.cpp a traves de los GGUFs incluidos.
+- Carga como adaptador PEFT sobre el modelo base con Transformers.
+- Despliegue en el borde y en dispositivos con recursos limitados (local-first).
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de chat en local para escritorio: el modelo puede ejecutarse con Ollama mediante `ollama run Thox-ai/thoxnova-12b-core` y mantener conversaciones multi-turno en ingles sobre hardware de consumo, gracias al build Q4_K_M de 7,38 GB.
-- Despliegue en dispositivos de borde con recursos limitados: la cuantizacion Q4_K_M permite encajar un modelo de 12B en GPUs con 8-10 GB de VRAM, adecuado para estaciones de trabajo sin aceleradores de datacenter.
-- Integracion en pipelines de llama.cpp: el binario `llama-cli` puede cargar directamente el GGUF descargado desde Hugging Face, lo que facilita pruebas automatizadas y scripts de generacion por lotes.
-- Personalizacion de persona mediante PEFT: al ser un adaptador LoRA de rango 8, un equipo puede cargarlo sobre el base con Transformers + PEFT y sustituirlo o combinarlo con otros adaptadores para ajustar el tono del asistente.
-- Base para prototipos de asistentes privados: al ejecutarse en local sin llamadas a API externas, encaja en escenarios donde los datos no deben salir del dispositivo.
-- Evaluacion y comparacion de tecnicas de ajuste: el par Core/Agent sobre la misma base permite estudiar el efecto de distintos overlays de persona manteniendo constantes los pesos subyacentes.
+- Chat local en estaciones de trabajo: cargar el GGUF Q4_K_M (7,38 GB) en Ollama permite un asistente conversacional sin conexion en equipos con GPU de consumo.
+- Despliegue en el borde: el build Q4_K_M cabe en GPUs de 8-12 GB de VRAM, adecuado para dispositivos locales con requisitos de privacidad.
+- Prototipado rapido con PEFT: adjuntar el adaptador al modelo base con Transformers permite experimentar con la persona Core sin descargar pesos completos adicionales.
+- Integracion en pipelines llama.cpp: usar el GGUF Q5_K_M (8,55 GB) para mayor fidelidad en tareas de generacion de texto en servidores sin GPU dedicada.
+- Evaluacion de adaptadores LoRA: comparar Core frente a Agent (misma base, distinta capa de persona) para estudiar el efecto del ajuste fino en el comportamiento conversacional.
+- Base para fine-tuning posterior: el adaptador de rango 8 sirve como punto de partida para ajustes especificos de dominio sobre Gemma-4-12B-IT.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8-9 GB para Q4_K_M (7,38 GB de pesos mas overhead de contexto) y 9-10 GB para Q5_K_M (8,55 GB de pesos mas overhead).
-- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB), RTX 4070 Ti Super (16 GB) y GPUs profesionales como A100 o H100 para despliegues concurrentes; tambien cabe en GPUs de 8-12 GB con Q4_K_M.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 8-10 GB de VRAM para Q4_K_M; en configuraciones con menos VRAM puede recurrirse a offload parcial a CPU en llama.cpp.
-- Opciones de despliegue: Ollama (`Thox-ai/thoxnova-12b-core`), llama.cpp (GGUF), y Transformers + PEFT para el adaptador sobre el modelo base. No se documenta soporte explicito de vLLM o TGI.
+- VRAM estimada: Q4_K_M unos 7,4 GB de pesos mas overhead de contexto (aproximadamente 8-10 GB en total); Q5_K_M unos 8,6 GB de pesos (aproximadamente 9-11 GB en total).
+- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A100/H100 para despliegues de mayor concurrencia.
+- Cabe en GPU de consumo: si, en tarjetas de 12 GB o mas para Q4_K_M; 16 GB o mas para Q5_K_M con contexto amplio.
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxnova-12b-core`), llama.cpp (`llama-cli`), Transformers + PEFT para el adaptador.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
-|---|---|---|---|---|---|
-| ThoxNova-12B-Core | 11,9 B | no disponible | Apache-2.0 (adaptador) + licencia Gemma 4 (base) | safetensors, GGUF Q4_K_M/Q5_K_M | Ajuste LoRA de chat conservador, solo ingles |
-| ThoxNova-12B-Agent | 11,9 B (misma base) | no disponible | Apache-2.0 (adaptador) + licencia Gemma 4 (base) | safetensors, GGUF | Misma base con overlay de persona orientado a tool use |
-| google/gemma-4-12b-it | 12 B | no disponible | Licencia Gemma 4 | safetensors y ecosistema GGUF | Modelo base sin ajuste de persona de THOX |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ThoxNova-12B-Core | 12B (LoRA r8 sobre Gemma-4-12B-IT) | no disponible | Apache-2.0 (adaptador) | Publico, sin gating, HF + Ollama |
+| google/gemma-4-12b-it | 12B | no disponible | Licencia Gemma 4 | Publico en HF |
+| ThoxNova-12B-Agent | 12B (mismo adaptador, otra persona) | no disponible | Apache-2.0 (adaptador) | Publico en HF |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento entre estas variantes.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo esta declarado unicamente para ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Riesgo de alucinacion: inherente a los modelos generativos de esta escala; no se documentan mitigaciones especificas.
-- Sesgos: no se publica informacion sobre evaluaciones de sesgo o seguridad.
-- Licencia: el adaptador es Apache-2.0, pero el modelo base queda sujeto a la licencia Gemma 4 de Google; es necesario conservar el LICENSE/NOTICE upstream en cualquier redistribucion y revisar los terminos de uso comercial de Gemma 4.
-- Contexto: la longitud de contexto no esta documentada, lo que impide planificar despliegues con ventanas largas sin verificacion empirica.
-- Tool calling: no esta documentado para esta variante Core; para uso de herramientas la card remite a ThoxNova-12B-Agent.
-- Madurez: el repositorio registra 163 descargas y ningun "like" en el momento de la consulta, y la card incluye notas de fundador y de la Chief Agentic Officer que no aportan datos tecnicos verificables.
-- Fechas del repositorio: la card indica creacion en 2026-07-05 y actualizacion en 2026-11-08, fechas que conviene contrastar con el estado real del repositorio antes de usarlo en produccion.
+- Solo soporta ingles segun la model card; el rendimiento en castellano no esta verificado.
+- Riesgo de alucinacion inherente a los modelos de 12B sin datos de evaluacion publicados.
+- La licencia Apache-2.0 cubre el adaptador y los anadidos de THOX, pero el modelo base Gemma-4-12B-IT esta sujeto a los terminos de licencia de Gemma 4 de Google; es necesario conservar LICENSE/NOTICE upstream en cualquier redistribucion.
+- No se documentan capacidades de tool calling ni de agentes; no asumir su disponibilidad en produccion.
+- La longitud de contexto no esta especificada; conviene verificarla con el modelo base antes de disenar flujos de contexto largo.
+- La postura "conservadora" del ajuste puede limitar la expresividad en dominios creativos o tecnicos.
+- Sin benchmarks publicados, la calidad frente al modelo base no esta cuantificada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Thox-ai/ThoxNova-12B-Core
-- Ollama: https://ollama.com/Thox-ai/thoxnova-12b-core
-- Blob Q4_K_M en Ollama: https://ollama.com/Thox-ai/thoxnova-12b-core:latest/blobs/f0895a937c6f
-- Catalogo de modelos de THOX: https://www.thox.ai/docs/model-catalog
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
 - Modelo base: https://huggingface.co/google/gemma-4-12b-it
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Ollama: `ollama run Thox-ai/thoxnova-12b-core`

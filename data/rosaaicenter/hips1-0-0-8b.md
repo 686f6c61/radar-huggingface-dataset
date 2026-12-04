@@ -2,48 +2,52 @@
 
 ## Resumen
 
-Hips1.0-0.8B es un modelo de lenguaje publicado por el usuario rosaaicenter en Hugging Face. Por el identificador y el recuento real de parametros en safetensors (752.393.024, es decir, aproximadamente 0,75 mil millones), se trata de un modelo pequeno, en la linea de los modelos compactos orientados a despliegue en hardware modesto. El tag `qwen3_5_text` sugiere que la arquitectura declarada deriva de la familia Qwen 3.5 en su variante solo texto, aunque no se dispone de documentacion que lo confirme.
+Hips1.0-0.8B es un modelo de generacion de texto desarrollado por rosaaicenter, publicado en Hugging Face bajo la arquitectura declarada en la libreria transformers y con un total de 752.393.024 parametros reales segun los pesos en safetensors. Se presenta como un modelo derivado del modelo base Qwen/Qwen3.5-0.8B, lo que sugiere un ajuste fino (fine-tuning) sobre la familia Qwen3.5 de Alibaba, aunque la model card no detalla el proceso de entrenamiento ni la composicion del dataset utilizado.
 
-La informacion publica disponible es muy limitada: el repositorio no incluye pipeline declarado, licencia, idiomas soportados ni model card con detalles de entrenamiento. El modelo se publico el 20 de noviembre de 2026 y, en el momento de redactar esta ficha, acumula cero descargas y un like, lo que indica que es un lanzamiento reciente y practicamente sin adopcion.
+El modelo se distribuye con una licencia propietaria (rosa-ai-proprietary) y requiere codigo personalizado (custom_code) para su carga, lo que implica que no es un transformer estandar completamente compatible con el pipeline generico de transformers sin la implementacion especifica del autor. El tag de arquitectura interna es rosa_hips, un identificador propio que no corresponde a ninguna arquitectura publica conocida.
 
-Su relevancia potencial reside en el tamano: con unos 750 millones de parametros, es candidato a inferencia en CPU o en GPUs de consumo con cuantizacion, y a tareas de generacion de texto de baja latencia. Sin embargo, la ausencia de benchmarks, licencia explicita y documentacion tecnica hace que cualquier evaluacion de produccion deba hacerse mediante pruebas propias.
+La relevancia de este modelo es limitada y fundamentalmente experimental: con 341 descargas y 3 likes en el momento de la consulta, y sin documentacion tecnica publicada (sin idiomas declarados, sin benchmarks, sin detalles de entrenamiento), debe tratarse como un modelo de nicho o de investigacion interna mas que como una opcion de produccion. Su interes principal radica en ser un ejemplo de fine-tuning sobre la base Qwen3.5-0.8B con licencia restrictiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (tag `qwen3_5_text`, sin confirmacion documental) |
+| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-0.8B); tag interno rosa_hips |
 | Parametros totales | 752.393.024 |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizacion a GGUF/AWQ no documentada) |
+| Tipos de cuantizacion | no disponible (solo pesos safetensors en el repo) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Licencia | rosa-ai-proprietary |
+| Formato de pesos | safetensors (con custom_code, requiere transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna, el dataset de entrenamiento, el numero de tokens procesados ni las tecnicas de alineacion empleadas (RLHF, DPO u otras). El unico indicio es el tag `qwen3_5_text`, que apunta a una implementacion o derivado de la arquitectura de texto de Qwen 3.5, pero no hay model card ni configuracion documentada que permita confirmar la familia exacta, el tipo de atencion, la presencia de capas MoE o el esquema de tokenizacion.
+La informacion disponible indica que el modelo se basa en Qwen/Qwen3.5-0.8B, un transformer decoder-only de la familia Qwen3.5. El tag de arquitectura rosa_hips y la presencia de codigo personalizado (custom_code) sugieren que rosaaicenter ha introducido modificaciones en la implementacion del modelo respecto al original, aunque no se especifica en que consisten: podria tratarse de cambios en la atencion, en la tokenizacion o en capas especificas, pero la model card no lo documenta.
 
-Tampoco se dispone de informacion sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Cualquier afirmacion al respecto seria especulativa y no debe tomarse como dato.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO, ni ninguna innovacion tecnica (decodificacion especulativa, atencion lineal, etc.). Tampoco se detalla si el ajuste fue supervisado (SFT), por preferencias o por destilacion. Todo lo relativo al proceso de entrenamiento debe considerarse no disponible.
 
 ## Capacidades
 
-- Generacion de texto: es la unica capacidad inferible del tag `qwen3_5_text`; no hay documentacion que detalle tareas concretas.
-- Razonamiento, codigo y matematicas: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible; el tag indica variante solo texto.
+- Generacion de texto autoregresiva, heredada de la base Qwen3.5-0.8B.
+- Razonamiento y codigo: presumiblemente soportados por la base, aunque no hay evaluacion publicada que lo confirme para este ajuste concreto.
+- Tool calling / function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Capacidades multilingues: no declaradas; los idiomas soportados figuran como no disponibles.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+
+Dado que la model card no documenta capacidades explicitas, cualquier capacidad mas alla de la generacion de texto basica debe verificarse empiricamente antes de usarla en produccion.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: con unos 750 millones de parametros, el modelo puede ejecutarse en una estacion de trabajo sin GPU dedicada y servir para validar flujos de chat antes de migrar a modelos mayores.
-- Generacion de texto en entornos con recursos limitados: adecuado para tareas de resumen o redaccion breve en dispositivos con poca VRAM, siempre que se valide la calidad con pruebas propias al no haber benchmarks.
-- Filtrado y clasificacion de texto: un modelo de este tamano puede usarse para etiquetado o moderacion de contenido en lotes, con coste computacional bajo.
-- Base para fine-tuning especifico: al ser pequeno, permite ajuste fino en una sola GPU de consumo para dominios concretos (soporte, documentacion tecnica), aunque la licencia no declarada obliga a aclarar antes los terminos de uso.
-- Experimentacion academica: util como punto de comparacion en estudios sobre modelos compactos o sobre destilacion.
-- Servicio de bajo throughput en CPU: para colas de trabajo por lotes donde la latencia no es critica, la inferencia en CPU con cuantizacion resulta viable por el reducido numero de parametros.
+- Prototipado e investigacion sobre fine-tuning de la familia Qwen3.5: util para estudiar como se comporta un ajuste propietario sobre una base de 0,8B, comparando con el modelo original.
+- Generacion de texto en entornos controlados y de bajo riesgo: por su tamano reducido (752 M de parametros) puede ejecutarse en hardware modesto para tareas de completado de texto simple.
+- Experimentacion academica con arquitecturas personalizadas: el tag rosa_hips y el custom_code permiten analizar implementaciones no estandar de transformers.
+- Pruebas de integracion con transformers y safetensors: sirve como caso de prueba para pipelines que cargan modelos con codigo personalizado.
+- Evaluacion de licencias propietarias en flujos open source: util para estudiar las implicaciones de integrar pesos con licencia rosa-ai-proprietary en un stack de desarrollo.
+- Fine-tuning posterior (si la licencia lo permite): base pequena para experimentar con ajustes adicionales en tareas especificas, siempre que se aclaren los terminos de la licencia.
+
+No se recomienda su uso en atencion al cliente, generacion de codigo en produccion ni pipelines de CI/CD sin una evaluacion previa, dada la ausencia de benchmarks, idiomas declarados y garantias de soporte.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +55,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en FP16/BF16: aproximadamente 1,5 GB solo para pesos (752 millones de parametros a 2 bytes), mas overhead de activaciones y cache KV; en la practica, entre 2 y 3 GB.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 0,8-1 GB para pesos.
-- VRAM estimada en cuantizacion de 4 bits: en torno a 0,4-0,5 GB para pesos.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM en FP16; una RTX 3060, RTX 4060 o superior es suficiente. Para despliegues de mayor volumen, A100 o H100 no son necesarias por el tamano del modelo.
-- GPU de consumo: si, cabe holgadamente en GTX 1660, RTX 3050 y superiores; tambien es viable en CPU.
-- Opciones de despliegue: al publicarse solo en safetensors, requiere transformers o un servidor compatible (vLLM, TGI) con el codigo de arquitectura correspondiente; no consta conversion oficial a GGUF para llama.cpp u Ollama.
-- Latencia y throughput: no disponible (sin datos publicados).
+- VRAM estimada para inferencia en fp16: aproximadamente 1,5 GB solo para pesos (752 M de parametros x 2 bytes), mas overhead de activaciones y cache KV.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 0,8 GB para pesos; en 4 bits, alrededor de 0,4 GB (estimaciones teoricas, no confirmadas por el autor).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente por tamano; tambien cabe en GPUs de datacenter (A100, H100) aunque no las aprovecha.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con al menos 4 GB de VRAM, e incluso en CPU para inferencia lenta.
+- Opciones de despliegue: transformers (requerido por el custom_code); no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI, ya que no hay pesos GGUF en el repo y la arquitectura personalizada puede no estar soportada por esos motores.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Hips1.0-0.8B | 752.393.024 | no disponible | no disponible | safetensors en Hugging Face |
-| Qwen2.5-0.5B | ~0,5 B | 32.768 tokens (segun documentacion publica de Qwen) | Apache 2.0 | safetensors, GGUF, amplia adopcion |
-| Qwen2.5-1.5B | ~1,5 B | 32.768 tokens (segun documentacion publica de Qwen) | Apache 2.0 | safetensors, GGUF, amplia adopcion |
-| Llama 3.2 1B | ~1,2 B | 131.072 tokens (segun documentacion publica de Meta) | Llama 3.2 Community License | safetensors, GGUF, amplia adopcion |
+| Hips1.0-0.8B | 752 M | no disponible | rosa-ai-proprietary | Hugging Face (341 descargas) |
+| Qwen/Qwen3.5-0.8B (base) | ~0,8 B | no disponible en esta ficha | segun Qwen (habitualmente Apache 2.0 en la familia Qwen) | Hugging Face |
+| Modelos de ~0,5-1 B de la familia Llama/Qwen | 0,5-1 B | variable | variable (Apache 2.0 o similar) | Hugging Face |
 
-La comparativa se limita a parametros, contexto y licencia porque no hay benchmarks publicados de Hips1.0-0.8B. Frente a los modelos citados, la diferencia principal es la falta de licencia explicita y de ecosistema de cuantizaciones, lo que complica su adopcion en produccion.
+La comparativa cuantitativa de rendimiento no es posible porque Hips1.0-0.8B no publica benchmarks. Frente a su base Qwen3.5-0.8B, la diferencia principal es la licencia propietaria y la necesidad de codigo personalizado, lo que reduce su portabilidad frente a alternativas con licencia permisiva y soporte en motores de inferencia estandar.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card: no hay informacion sobre datos de entrenamiento, sesgos conocidos ni evaluaciones de seguridad.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin benchmarks ni evaluaciones publicadas no puede acotarse su magnitud.
-- Licencia no declarada: no se puede confirmar el uso comercial; debe contactarse con el autor antes de integrarlo en productos.
-- Idiomas no declarados: se desconoce la cobertura linguistica real y el rendimiento en castellano.
-- Contexto desconocido: no se puede planificar su uso en tareas de contexto largo.
-- Ecosistema minimo: sin cuantizaciones GGUF oficiales ni integracion en herramientas habituales, el despliegue requiere trabajo adicional.
-- Adopcion nula: cero descargas en el momento de la ficha; no hay evidencia de uso en produccion ni reportes de la comunidad.
+- Ausencia total de documentacion tecnica: no hay idiomas declarados, ni contexto, ni detalles de entrenamiento, lo que impide evaluar su calidad de forma rigurosa.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano, agravado por la falta de evaluacion publicada.
+- Licencia propietaria (rosa-ai-proprietary): restringe el uso comercial y la redistribucion; es imprescindible revisar los terminos completos antes de cualquier uso en produccion.
+- Dependencia de custom_code: la carga requiere la implementacion especifica del autor, lo que puede romper la compatibilidad con versiones futuras de transformers y con motores de inferencia alternativos.
+- Idiomas no declarados: no se puede garantizar un rendimiento adecuado en castellano ni en ningun otro idioma concreto.
+- Sin soporte comunitario: 341 descargas y 3 likes indican una adopcion muy baja, por lo que la resolucion de problemas dependera exclusivamente del autor.
+- No apto para produccion sin evaluacion previa: no hay benchmarks, ni garantias de seguridad, ni informacion sobre sesgos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rosaaicenter/Hips1.0-0.8B
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B

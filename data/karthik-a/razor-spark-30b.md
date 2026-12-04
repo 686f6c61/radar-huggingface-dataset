@@ -2,99 +2,102 @@
 
 ## Resumen
 
-Razor-Spark 30B (también referido como THLA-30B Causal MoE) es un modelo de mezcla de expertos (MoE) para generación de código y razonamiento algorítmico, publicado por el desarrollador independiente Karthik bajo el identificador `karthik-a`. Se presenta como un modelo de 30.000 millones de parámetros totales con unos 6.300 millones de parámetros activos por token, pensado para tareas de ingeniería de software con un coste de inferencia contenido gracias al enrutado disperso.
+Razor-Spark 30B es un modelo experimental de generacion de texto desarrollado por el usuario independiente karthik-a, publicado en Hugging Face bajo licencia Apache 2.0. Su propuesta tecnica es poco convencional: no es un transformer monolitico, sino una arquitectura de dos niveles que combina un controlador de 3B parametros (Qwen2.5-Coder-3B-Instruct) con ocho "bancos de memoria" MoE de 30B acoplados mediante proyecciones puente entrenables. El controlador procesa la entrada y, en las capas 16 a 30, inyecta representaciones calculadas por los expertos MoE de 30B mediante una puerta residual con tangente hiperbolica.
 
-La arquitectura combina 34 capas transformer con 32 expertos MoE (un experto maestro compartido y 31 expertos enrutados con top-2), pesos ternarios BitLinear b1.58 y una variante de atención denominada Differential Multi-Head Latent Attention (Diff-MLA). El modelo se entrena desde una base propia de 1.77B parámetros y se distribuye en seis shards de safetensors con licencia Apache 2.0, lo que facilita su uso comercial.
+El modelo se presenta como especializado en generacion de codigo y razonamiento matematico, con un post-entrenamiento en dos etapas: primero SFT sobre datasets de codigo (LeetCode, MBPP, Magicoder, CodeFeedback, GSM8K) y despues RL con GRPO verificado mediante tests unitarios de Python en sandbox. Una caracteristica distintiva es el modo "attachable": el usuario puede activar o desactivar dinamicamente los bancos de memoria de 30B con `model.set_attached(True/False)`, de modo que el modelo funciona como un 3B rapido o como un sistema hibrido mas costoso.
 
-Su relevancia radica en la apuesta por cuantización extrema de pesos (ternaria) combinada con MoE para reducir el coste de despliegue, aunque conviene señalar una discrepancia importante: la model card declara 30.000 millones de parámetros, pero los metadatos reales de safetensors del repositorio indican 9.298.997.248 parámetros. Es un modelo de nicho, con muy poca tracción (84 descargas, 0 likes) y sin benchmarks publicados.
+Es relevante ahora por su enfoque de "cirugia en el espacio de pesos" sobre shards de 30B y por su intento de combinar un modelo pequeno con memorias expertas externas, una linea de investigacion activa en eficiencia de inferencia. Sin embargo, el repositorio pesa 407,8 GB mientras que el safetensors declara 9.298.997.248 parametros totales, una discrepancia que conviene tener en cuenta al evaluar el modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal MoE con Diff-MLA (Differential Multi-Head Latent Attention), 34 capas |
-| Parametros totales | 30.003.552.256 según model card; 9.298.997.248 según metadatos de safetensors (discrepancia no resuelta) |
-| Parametros activos | ~6.300.000.000 por token (declarado) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos ternarios BitLinear b1.58; precisión declarada bfloat16 |
-| Idiomas soportados | en, code |
+| Arquitectura | Hibrida: controlador transformer Qwen2.5-Coder-3B + 8 bancos MoE de 30B acoplados por puente residual |
+| Parametros totales | 9.298.997.248 (segun safetensors); el autor describe bancos de 30B |
+| Parametros activos | No disponible (MoE con 1 experto compartido + 31 enrutados top-2 por banco) |
+| Longitud de contexto | No disponible (el controlador base Qwen2.5-Coder-3B-Instruct soporta contexto nativo de 32.768 tokens, no confirmado para el conjunto) |
+| Tipos de cuantizacion | Int8 en pesos congelados de los expertos 30B (`LoRAInt8Linear`); LoRA en rank 16; no se documentan GGUF ni otras |
+| Idiomas soportados | Ingles y codigo |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (6 shards + model.safetensors.index.json) |
-
-Otros datos declarados: vocabulario de 151.936 tokens, hidden size 4.096, intermediate size 2.048, 32 expertos (1 maestro compartido + 31 enrutados, top-2), 50.000 pasos de preentrenamiento, tamaño en disco declarado de 18,58 GB y tamaño del repositorio de 372,0 GB.
+| Formato de pesos | safetensors (6 shards + LoRA de controlador, puente y MoE LoRA en safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal con mezcla de expertos de grano fino: 32 expertos en total, de los cuales uno es un experto maestro compartido y 31 son enrutados con selección top-2. Incorpora Differential Multi-Head Latent Attention (Diff-MLA), una variante de atención latente orientada a reducir el coste de memoria de la caché KV, y aplica cuantización ternaria BitLinear b1.58 sobre los pesos de los expertos, manteniendo bfloat16 como precisión declarada de trabajo. El tokenizador referenciado en el ejemplo de carga es el de Qwen2.5-Coder-1.5B.
+La arquitectura es un hibrido poco habitual. El controlador es Qwen2.5-Coder-3B-Instruct (hidden_size 2048, 36 capas, 16 cabezas Q y 2 KV, rope_theta 1e6, plantilla ChatML) con un LoRA de rango 16 fusionado. En las capas [16, 18, 20, 22, 24, 26, 28, 30] se conectan ocho bancos MoE de 30B (hidden_size 4096, intermediate_size 2048, 1 experto compartido y 31 enrutados con top-2) mapeados desde los shards de 30B. La conexion usa una puerta residual de la forma `x + tanh(alpha) * mem_down(MoE_30B(mem_up(RMSNorm(x))))`, con proyecciones `mem_norm`, `mem_up`, `mem_down` y `mem_alpha` entrenadas conjuntamente.
 
-El preentrenamiento se realizó durante 50.000 pasos sobre un currículo en streaming de 16 datasets de código y razonamiento, entre ellos destilaciones de Claude 3.5 Sonnet (`Data-Agora/magpie_code_claude3.5_sonnet_10000`), trazas agénticas de Cursor y Claude Code (`nlile/misc-merged-claude-code-traces-v1`), código de repositorios (`bigcode/the-stack-smol-xl`, `codeparrot/github-code`), datos sintéticos de razonamiento (`WizardLM_evol_instruct_V2_196k`, `dolphin-coder`) y tareas específicas de Python (`python_code_instructions_18k_alpaca`, `flytech/python-codes-25k`). No se documentan fases de RLHF, DPO ni datos de número de tokens totales procesados.
+El post-entrenamiento tiene dos etapas: SFT de codigo y matematicas con cadena de pensamiento (LeetCode, MBPP, Magicoder, CodeFeedback, GSM8K) y despues RL con GRPO verificado por tests unitarios de Python en un sandbox. El autor menciona una "cirugia directa en el espacio de pesos" de los shards de 30B (v17) con diagnosticos espectrales y de router guardados en `weight_space_diagnostics.json`. No se documentan el numero total de tokens de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Generación de código en múltiples lenguajes, con énfasis declarado en Python y tareas algorítmicas.
-- Razonamiento algorítmico y resolución de problemas de programación.
-- Generación de texto técnica en inglés y código.
-- Modelo causal de generación de texto (`text-generation`) con decodificación autorregresiva estándar (temperatura, max_new_tokens).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; aunque el dataset de entrenamiento incluye trazas agénticas, no se documenta una capacidad explícita de uso como agente.
-- Capacidades multilingües: limitadas a inglés y código según los tags del modelo.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generacion de codigo en Python, Java, Go, C++ y JavaScript, con resultados medidos en HumanEvalPack.
+- Razonamiento matematico basico (GSM8K) y resolucion de problemas tipo LeetCode.
+- Cadena de pensamiento (CoT) en tareas de codigo y matematicas.
+- Modo "attachable": activacion y desactivacion dinamica de los bancos de memoria de 30B mediante `set_attached(True/False)`.
+- Conversacion multi-turno con plantilla ChatML.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio.
+- Capacidades multilingues limitadas a ingles y codigo.
 
 ## Casos de uso
 
-- Autocompletado de código en IDE: el modelo puede generar continuaciones de funciones a partir de una firma y un docstring, como muestra el ejemplo oficial de búsqueda binaria, integrándose en extensiones de editor mediante la API de transformers.
-- Generación de funciones y utilidades Python: adecuado para producir snippets de código a partir de instrucciones en inglés, dado el peso de los datasets de instrucciones Python en su currículo.
-- Prototipado de scripts de automatización: útil para generar código de pegamento y scripts de operaciones a partir de descripciones textuales.
-- Asistencia en tareas de refactorización acotadas: puede proponer reescrituras de fragmentos de código en contextos cortos, siempre con revisión humana.
-- Generación de tests unitarios: el modelo puede producir casos de prueba a partir de funciones existentes, aprovechando los datos de instrucciones de código.
-- Experimentación en investigación sobre cuantización ternaria y MoE: su combinación de BitLinear b1.58 y enrutado top-2 lo hace interesante como banco de pruebas para estudiar el equilibrio entre compresión y calidad.
-- Fine-tuning sobre dominios de código específicos: la licencia Apache 2.0 permite adaptar los pesos a dominios verticales (por ejemplo, código de infraestructura o data engineering).
+- Generacion de funciones y algoritmos en Python: el modelo esta entrenado con LeetCode y MBPP y puede producir funciones con complejidad temporal indicada, como el ejemplo `two_sum` de la model card.
+- Traduccion de codigo entre lenguajes (Python a Java, Go o C++): dispone de evaluacion en HumanEvalPack multilingue, aunque el rendimiento en Go y C++ es bajo.
+- Asistencia en entornos de desarrollo con restricciones de memoria: en modo detached funciona como un 3B ligero para autocompletado y en modo attached se activa la memoria experta para tareas complejas.
+- Experimentacion en investigacion sobre arquitecturas attachable-memory: el codigo y los pesos permiten reproducir el esquema de puente residual y los diagnosticos de router.
+- Generacion de tests unitarios y razonamiento paso a paso sobre problemas de programacion, aprovechando el entrenamiento con GRPO verificado por sandbox.
+- Prototipado de pipelines de evaluacion de codigo: el `eval_scorecard.json` y `weight_space_diagnostics.json` sirven como referencia para comparar variantes.
+- Fine-tuning experimental sobre el controlador: al ser Apache 2.0 y usar LoRA de rango 16, es viable adaptar el controlador a dominios concretos sin tocar los bancos de 30B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados publicados por el autor en la model card (v17, sobre shards de 30B "curados" y con LoRA fusionado, en tareas estrictamente reservadas):
+
+| Benchmark | Baseline previo | Post-cirugia v17 | Delta |
+|---|---:|---:|---:|
+| Python (HumanEvalPack, 30 tareas) | 19/30 (63,3 %) | 22/30 (73,3 %) | +10,0 % |
+| Java (HumanEvalPack, 30 tareas) | 17/30 (56,7 %) | 19/30 (63,3 %) | +6,6 % |
+| Go (HumanEvalPack, 30 tareas) | 6/30 (20,0 %) | 7/30 (23,3 %) | +3,3 % |
+| Python MBPP (split test, 50 tareas) | 29/50 (58,0 %) | 30/50 (60,0 %) | +2,0 % |
+| C++ (HumanEvalPack, 30 tareas) | 13/30 (43,3 %) | 12/30 (40,0 %) | -3,3 % |
+| JavaScript (HumanEvalPack, 30 tareas) | 17/30 (56,7 %) | 13/30 (43,3 %) | -13,4 % |
+
+En una evaluacion anterior (v15, un solo lenguaje) el autor registro OpenAI HumanEval 29/30 (96,7 %) y OpenAI GSM8K 18/30 (60,0 %). Estos resultados no son directamente comparables con los de v17 por usar conjuntos distintos y no se han verificado de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: según la model card, el modelo ocupa 18,58 GB en disco en 6 shards de ~3,1 GB, lo que sugiere que puede cargarse de forma secuencial en VRAM con un pico cercano a los 18-20 GB en bfloat16 declarado. Si se confirma el recuento real de safetensors (9.298.997.248 parámetros), el requisito en bf16 sería de aproximadamente 18,6 GB; en el caso declarado de 30B en bf16 serían ~60 GB.
-- GPU recomendadas: una RTX 4090 (24 GB) podría alojar el modelo si se confirma el tamaño efectivo de ~18,6 GB; para el escenario de 30B completo se necesitarían A100 80 GB, H100 80 GB o configuraciones multi-GPU.
-- Cabe en GPU de consumo: probablemente sí en RTX 4090 o RTX 3090 (24 GB) si el tamaño real es el indicado por safetensors; no en GPUs de 16 GB o menos sin cuantización adicional.
-- Opciones de despliegue: transformers con `trust_remote_code=True` y el pipeline de carga por streaming del autor (`load_trained_30b_model`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; la presencia de `custom_code` y kernels BitLinear propios dificulta su integración con estos runtimes.
+- VRAM estimada para inferencia: no disponible de forma oficial. El repositorio ocupa 407,8 GB y los expertos estan en Int8, por lo que la carga completa requiere hardware de clase servidor con varias GPU.
+- GPU recomendadas: no especificadas por el autor. Por el volumen de pesos, se necesita al menos un nodo multi-GPU (A100 80 GB o H100 80 GB) para el modo attached completo.
+- En GPU de consumo: el modo detached (solo controlador Qwen2.5-Coder-3B) cabe en una RTX 4090 o incluso en GPUs de 8-12 GB con cuantizacion, pero el modo attached no cabe en una sola GPU de consumo.
+- Opciones de despliegue: transformers con `trust_remote_code=True` y `device_map="auto"` es el unico camino documentado. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y el uso de `custom_code` complica su integracion en esos motores.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| Razor-Spark 30B | 30B declarados / 9,3B reales en safetensors | ~6,3B | no disponible | Apache 2.0 | MoE con BitLinear b1.58 y Diff-MLA; sin benchmarks |
-| Qwen2.5-Coder-1.5B | 1,5B | n/a | 32K (estándar de la familia) | Apache 2.0 | Denso, tokenizador reutilizado por Razor-Spark; mucho más pequeño |
-| DeepSeek-Coder-V2-Lite | 16B | 2,4B | 128K | Licencia propia de DeepSeek | MoE denso comparable en filosofía de eficiencia |
-| CodeLlama-34B | 34B | n/a | 16K | Llama 2 Community | Denso, comparable en tamaño total |
+| Razor-Spark 30B | 9,3B declarados (bancos 30B) | No disponible | Apache 2.0 | Controlador 3B + memorias MoE 30B attachable | Hugging Face, transformers |
+| Qwen2.5-Coder-3B-Instruct | 3B | 32.768 tokens | Apache 2.0 | Transformer denso de codigo | Hugging Face, ampliamente soportado |
+| Qwen2.5-Coder-7B-Instruct | 7B | 32.768 tokens | Apache 2.0 | Transformer denso de codigo | Hugging Face, vLLM, llama.cpp |
+| DeepSeek-Coder-V2-Lite | 16B (2,4B activos) | 128.000 tokens | Licencia propia | MoE denso de codigo | Hugging Face, vLLM |
 
-La comparación es aproximada: no hay benchmarks de Razor-Spark que permitan contrastar calidad. La familia Qwen2.5-Coder y DeepSeek-Coder-V2 son las referencias naturales por su orientación a código, mientras que CodeLlama-34B es el comparable más cercano en número de parámetros totales.
+La comparativa es orientativa: los datos de contexto y parametros de Razor-Spark no estan confirmados y sus benchmarks no son directamente equiparables a los de los modelos citados.
 
 ## Limitaciones y advertencias
 
-- Discrepancia crítica entre los parámetros declarados (30B) y los metadatos reales de safetensors (9,3B); conviene verificar el checkpoint antes de planificar despliegues.
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de calidad en HumanEval, MBPP, MMLU ni similares.
-- Modelo con muy poca adopción (84 descargas, 0 likes) y desarrollado por un autor individual; no hay historial de mantenimiento ni soporte comunitario.
-- Uso de `custom_code` y kernels BitLinear propios: requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio y revisar su seguridad antes de usarlo en producción.
-- Idiomas limitados a inglés y código; no se garantiza un buen rendimiento en castellano ni en otros idiomas naturales.
-- Longitud de contexto no documentada: no se debe asumir una ventana larga para tareas de repositorio completo.
-- Riesgo de alucinación inherente a los modelos generativos de código, agravado por el entrenamiento sobre destilaciones y datos sintéticos; se recomienda validación automática (tests, linters) en cualquier pipeline.
-- El repositorio ocupa 372 GB frente a los 18,58 GB declarados del modelo, lo que sugiere artefactos adicionales (checkpoints intermedios, optimizer states) y conviene revisar antes de descargar.
-- Licencia Apache 2.0 permite uso comercial, pero la procedencia de los datos de entrenamiento (destilaciones de Claude, trazas de Cursor) puede plantear dudas legales sobre los términos de los proveedores originales.
+- Discrepancia entre el tamano declarado (9,3B parametros en safetensors) y el repositorio (407,8 GB) y la descripcion de bancos de 30B: conviene verificar la integridad de los pesos antes de usarlo en produccion.
+- Resultados de benchmarks autoinformados por el autor, con conjuntos pequenos (30 tareas) y sin verificacion independiente; la diferencia entre v15 (96,7 % en HumanEval) y v17 (73,3 %) sugiere inconsistencia metodologica.
+- Rendimiento bajo en Go (23,3 %), C++ (40,0 %) y JavaScript (43,3 %), con retroceso en JavaScript y C++ tras la cirugia.
+- Solo soporta ingles y codigo; no se documentan capacidades multilingues naturales.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados.
+- Requiere `trust_remote_code=True` y codigo personalizado, con el riesgo de seguridad que implica ejecutar codigo del autor.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo depende de Qwen2.5-Coder-3B-Instruct (tambien Apache 2.0) y de pesos de 30B cuyo origen exacto no se detalla.
+- Riesgo de alucinacion en codigo no verificado: los tests unitarios del entrenamiento no garantizan correccion en dominios fuera del dataset.
+- Fecha de creacion futura (2026-11-23) en los metadatos, lo que puede indicar manipulacion o error en la publicacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/karthik-a/razor-spark-30b
-- Repositorio base referenciado: https://huggingface.co/karthik-a/razor-spark-base
-- Tokenizador utilizado: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B
-- Dataset de destilaciones: https://huggingface.co/datasets/Data-Agora/magpie_code_claude3.5_sonnet_10000
-- Dataset de trazas agénticas: https://huggingface.co/datasets/nlile/misc-merged-claude-code-traces-v1
-- Dataset de código: https://huggingface.co/datasets/bigcode/the-stack-smol-xl
-- Dataset de código: https://huggingface.co/datasets/codeparrot/github-code
-- Dataset de razonamiento: https://huggingface.co/datasets/cognitivecomputations/dolphin-coder
-- Dataset de instrucciones Python: https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca
-- Dataset de código Python: https://huggingface.co/datasets/flytech/python-codes-25k
-- Dataset de instrucciones evolutivas: https://huggingface.co/datasets/WizardLM/WizardLM_evol_instruct_V2_196k
+- Hugging Face: https://huggingface.co/karthik-a/razor-spark-30b
+- Qwen2.5-Coder-3B-Instruct (controlador base): https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
+- HumanEvalPack (bigcode): https://huggingface.co/datasets/bigcode/humanevalpack
+- MBPP: https://huggingface.co/datasets/google-research-datasets/mbpp
+- GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.

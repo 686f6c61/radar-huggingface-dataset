@@ -2,100 +2,104 @@
 
 ## Resumen
 
-GLiDE-mlx-4bit es una conversión a 4 bits para Apple Silicon (MLX) de GLiDE-27B, el modelo de decisión desarrollado por Fastino sobre la base de Qwen3.8-27B. A diferencia de un modelo conversacional, GLiDE no genera texto: recibe un estado (texto, JSON o imágenes) junto con preguntas tipadas (`choice`, `noul` para sí/no, `score`) y devuelve, en un único forward pass por pregunta, una distribución de probabilidad sobre todas las opciones disponibles. Esta conversión la publica NetProjects (Internet Projects Ltd), que no tiene relación con Fastino.
+GLiDE 27B es un modelo de decisión desarrollado por Fastino, construido sobre Qwen3.8-27B (Apache-2.0) y publicado en su versión original en bf16. A diferencia de un modelo conversacional, GLiDE no genera texto: recibe un estado (texto, JSON o imágenes) y una o varias preguntas tipadas, y devuelve una distribución de probabilidad sobre cada opción de respuesta en un único paso hacia delante por pregunta. Esto lo convierte en una pieza adecuada para sistemas que necesitan calibración explícita y decisiones auditables, como clasificación, enrutamiento o evaluación de alternativas.
 
-El checkpoint conserva las particularidades del original: las capas 24-35 y 36-47 se ejecutan dos veces y se mezclan en float32 (midloop), las 16 capas de atención completa leen el prompt en ambas direcciones sin máscara causal, las 48 capas Gated DeltaNet mantienen su recurrencia y la respuesta se obtiene de un readout separado de 255 vías (`readout.safetensors`). Por eso no funciona con `mlx_lm.server` ni con una llamada genérica a `mlx_vlm`: requiere el servidor `glide-mlx` (v0.2.0 o superior).
+La ficha que nos ocupa, `netprojects/GLiDE-mlx-4bit`, es una conversión a 4 bits en formato MLX (cuantización afín, tamaño de grupo 64) realizada por NetProjects (Internet Projects Ltd) para Apple Silicon, con 15,3 GB de pesos. Está pensada para ejecutarse en Macs con memoria unificada amplia mediante `glide-mlx`, el servidor específico que reproduce el comportamiento del modelo original: capas de atención completa no causal, capas Gated DeltaNet con recurrencia y un readout de 255 vías separado.
 
-La relevancia práctica es doble. Por un lado, ofrece un modelo de decisión calibrado con capacidades de imagen y texto que cabe en un Mac de gama alta: 15,3 GB de pesos y 26.085.330.160 parámetros reales. Por otro, mantiene una fidelidad alta respecto a la implementación de referencia en PyTorch bf16 (194 de 204 preguntas con la misma respuesta principal y diferencia media de probabilidad de 0,014), lo que lo hace utilizable en entornos de desarrollo sobre Apple Silicon sin depender de GPUs NVIDIA.
+Su relevancia actual radica en dos factores: por un lado, la familia Qwen3.5/3.8 de la que deriva ofrece una arquitectura híbrida con atención completa combinada con capas de estado recurrente; por otro, GLiDE introduce un paradigma de inferencia distinto al chat, con preguntas tipadas (`choice`, `noul`, `score`) y probabilidades calibradas. La versión MLX 4 bits conserva el 95 % de coincidencia en la respuesta principal respecto al código PyTorch de referencia y ejecuta cada ítem de JevBench en unos 0,44 s de mediana en un MacBook Pro M5 Max.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 16 capas de atención completa no causal + 48 capas Gated DeltaNet, con midloop (capas 24-35 y 36-47 ejecutadas dos veces) y readout de 255 vías; base Qwen3.8-27B |
-| Parametros totales | 26.085.330.160 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible (los prompts evaluados llegan a unos 4K tokens) |
-| Tipos de cuantizacion | 4 bits afín (affine), group size 64; readout y encoder de visión a precisión original |
+| Arquitectura | Transformer híbrido basado en Qwen3.8-27B: 16 capas de atención completa no causal y 48 capas Gated DeltaNet, con midloop en las capas 24–35 y 36–47 |
+| Parámetros totales | 26.085.330.160 (26,1 B) |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible (prompts de hasta ~4K tokens usados en las pruebas) |
+| Tipos de cuantización | 4 bits MLX afín, tamaño de grupo 64 (existe también una build de 8 bits) |
 | Idiomas soportados | no disponible |
-| Licencia | Fastino Community License (`other`) |
-| Formato de pesos | safetensors (MLX), más `readout.safetensors`; repo de 30,7 GB, pesos de 15,3 GB |
+| Licencia | Fastino Community License (requiere mostrar "Built with Fastino GLiDE"; uso comercial en producción con ingresos anuales > 10 M USD requiere acuerdo con Fastino) |
+| Formato de pesos | safetensors (MLX), más `readout.safetensors` separado |
+| Modelo base | fastino/GLiDE-27B (revisión 4d32743, 5 de noviembre de 2026) |
+| Pipeline | image-text-to-text |
+| Tamaño del repo | 30,7 GB (pesos cuantizados: 15,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de Qwen3.8-27B y la modifica Fastino para convertirla en un modelo de decisión. El bloque principal combina 48 capas Gated DeltaNet (recurrencia lineal) con 16 capas de atención completa que operan sin máscara causal, de modo que ven todo el prompt en ambas direcciones. Sobre esa pila se aplica un midloop: las capas 24-35 y 36-47 se ejecutan dos veces y se mezclan en float32. La salida no es texto generado, sino el estado oculto del último token pasado por un readout de 255 vías y un softmax sobre las opciones a la temperatura definida en `decision_config.json`.
+GLiDE 27B hereda la arquitectura de Qwen3.8-27B: un transformer híbrido con 64 capas, de las cuales 16 son de atención completa y 48 son capas Gated DeltaNet con recurrencia. La conversión MLX mantiene el comportamiento no causal de las capas de atención completa (`noncausal_full_attention`), de modo que el modelo lee todo el prompt en ambas direcciones, mientras las capas DeltaNet conservan su estado recurrente. Además, reproduce el midloop del original: las capas 24–35 y 36–47 se ejecutan dos veces y se mezclan en float32.
 
-El entrenamiento original corresponde a Fastino y no se detalla en la información disponible (número de tokens, composición del dataset, uso de RLHF o DPO). Lo que sí documenta esta conversión es el proceso de cuantización: pesos a 4 bits afín con group size 64, manteniendo el readout y el encoder de visión en su precisión original para no degradar la calibración. Se conservan sin cambios el `prompt.py` y el `images.py` de GLiDE, así como el formato de petición y respuesta `POST /v1/systemone` de su servidor.
+La salida no se genera token a token. El estado oculto del último token pasa por un readout de 255 vías (mantenido en su precisión original) y se aplica softmax sobre las opciones de cada pregunta con la temperatura definida en `decision_config.json`. El encoder de visión también se conserva en su precisión original. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Clasificación y decisión sobre opciones: devuelve una probabilidad para cada opción de una pregunta de tipo `choice` en un solo forward pass, sin generación autoregresiva.
-- Preguntas booleanas (`noul`) y de puntuación (`score`), con salida calibrada.
-- Procesamiento de estados multimodales: acepta texto, JSON e imágenes como entrada del estado a evaluar.
-- Razonamiento bidireccional sobre el prompt gracias a las capas de atención completa sin máscara causal.
-- Evaluación de decisiones con muchas opciones simultáneas dentro de una misma pregunta.
-- Integración vía API HTTP compatible con el servidor de GLiDE (`POST /v1/systemone`) y vía Python (`GlideMLX.from_pretrained(...).decide(state, questions)`).
-- No soporta generación de texto libre, tool calling ni razonamiento multi-paso en el sentido de un modelo conversacional; su función es puntuar opciones.
+- Respuesta a preguntas tipadas: `choice` (elección entre opciones), `noul` (sí/no) y `score` (puntuación), devolviendo una probabilidad por opción.
+- Procesamiento de estados multimodales: acepta texto, JSON e imágenes como entrada.
+- Lectura bidireccional del prompt gracias a las capas de atención completa no causal.
+- Calibración explícita: las probabilidades están pensadas para ser interpretables y comparables, no solo para elegir la opción más probable.
+- Razonamiento multi-paso a nivel de sistema: el modelo no genera cadenas de pensamiento; el bucle de decisión lo orquesta el cliente con múltiples llamadas.
+- Soporte de tool calling / function calling: no disponible como capacidad del modelo; la integración se hace vía la API `POST /v1/systemone`.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Capacidades especiales: midloop, readout de 255 vías, compatibilidad con LM Studio y `mlx-vlm`.
 
 ## Casos de uso
 
-- Enrutamiento de peticiones en un backend: dado el texto de una consulta de usuario, plantear una pregunta `choice` con las rutas disponibles (soporte, facturación, cancelación) y usar la probabilidad más alta como decisión, con umbral de confianza para derivar a revisión humana.
-- Moderación y clasificación de contenido: evaluar un texto o una imagen contra una lista de categorías con preguntas `noul` y `score`, aprovechando que el modelo devuelve probabilidades calibradas en lugar de etiquetas discretas.
-- Validación de formularios y datos estructurados: pasar un JSON como estado y preguntar si cumple una serie de reglas de negocio, obteniendo una puntuación por regla en una sola pasada.
-- Triaje de tickets con imagen adjunta: el pipeline `image-text-to-text` permite incluir capturas o fotos en el estado y decidir la categoría y la urgencia del caso.
-- Control de calidad en pipelines de datos: puntuar pares de ejemplos y decidir si una muestra se acepta, se revisa o se descarta, con la ventaja de que la inferencia es determinista y no requiere muestreo.
-- Evaluación de agentes y sistemas de decisión: usar JevBench (231 ítems, v1.2.1, adaptador `typesafe`) como referencia para medir la calidad de las decisiones de un sistema propio frente a este checkpoint.
-- Prototipado local en Apple Silicon: servir el modelo con `glide-mlx` en un MacBook Pro M5 Max para experimentar con decisiones calibradas sin acceso a GPU NVIDIA, con un tiempo mediano de 0,44 s por ítem de JevBench.
+- Enrutamiento de tickets de soporte: dado un estado con el texto del ticket y un conjunto de categorías, el modelo devuelve la probabilidad de cada categoría en una sola pasada, lo que permite umbrales de confianza y derivación a humano cuando la probabilidad máxima es baja.
+- Clasificación de documentos con criterios auditables: usando preguntas `noul` y `score`, se puede etiquetar documentación legal o financiera y conservar la probabilidad asociada a cada decisión para auditoría.
+- Evaluación de respuestas de un LLM generativo: GLiDE puede actuar como juez calibrado respondiendo preguntas `score` sobre la calidad de una respuesta, con la ventaja de que la salida es una distribución y no texto libre.
+- Moderación de contenido con umbrales: preguntas `noul` sobre categorías de riesgo permiten construir un filtro con umbrales explícitos y coste de inferencia bajo (0,44 s por ítem en M5 Max).
+- Análisis de imágenes en pipelines de inspección: al aceptar imágenes junto con el estado, puede responder preguntas de sí/no o de elección sobre contenido visual, por ejemplo en verificación de documentos o control de calidad.
+- Decisión sobre alternativas en agentes: en un agente multi-paso, GLiDE puede elegir entre herramientas o acciones candidatas devolviendo la probabilidad de cada una, lo que facilita la exploración y el registro de la incertidumbre.
+- Selección de configuración en sistemas de recomendación: con un estado JSON de features, el modelo puntúa cada opción y permite ordenar candidatos con probabilidades calibradas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Coincidencia con la respuesta principal del código PyTorch bf16 de Fastino | 194 / 204 preguntas; diferencia media de probabilidad 0,014 |
-| Preguntas de sí/no y de puntuación idénticas al original | 132 / 132 |
-| JevBench público (231 ítems, v1.2.1, `--adapter typesafe`) | 216 / 231 (easy 48/48, standard 72/72, hard 96/111) |
-| Tiempo por ítem de JevBench (prompts de hasta ~4K tokens) | 0,44 s de mediana |
-| Hardware de medida | MacBook Pro M5 Max, 128 GB, 7 de noviembre de 2026 |
+Resultados publicados en la model card (MacBook Pro M5 Max, 128 GB, 7 de noviembre de 2026):
 
-Las discrepancias frente a la referencia se concentran en preguntas `choice` con muchas opciones donde las dos primeras del original estaban muy próximas (margen top-2 de 0,25 o menos, la mayoría por debajo de 0,1). El conjunto de comparación incluye 72 peticiones con 204 preguntas: estados de texto y JSON de 30 a 1.500 palabras, 12 peticiones con imagen y los tres tipos de pregunta.
+| Prueba | Resultado |
+|---|---|
+| Coincidencia con el código PyTorch de Fastino (bf16) en la respuesta principal | 194 / 204 preguntas; diferencia media de probabilidad 0,014 |
+| Preguntas sí/no y score idénticas al original | 132 / 132 |
+| JevBench público (v1.2.1, `--adapter typesafe`, 231 ítems) | 216 / 231 (fácil 48/48, estándar 72/72, difícil 96/111) |
+| Tiempo por ítem de JevBench (prompts de hasta ~4K tokens) | 0,44 s de mediana |
+
+Las discrepancias respecto al código de referencia se concentran en preguntas `choice` con muchas opciones donde las dos primeras del original tenían un margen de 0,25 o menos (la mayoría por debajo de 0,1). El conjunto de comparación incluye 72 peticiones con 204 preguntas, estados de texto y JSON de 30 a 1.500 palabras, 12 peticiones con imagen y los tres tipos de pregunta.
 
 ## Requisitos de hardware
 
-- Pesos de 15,3 GB en 4 bits; el repositorio completo ocupa 30,7 GB.
-- Diseñado para Apple Silicon con MLX; la medida de referencia se hizo en un MacBook Pro M5 Max con 128 GB de memoria unificada. No hay datos publicados para otros chips.
-- VRAM/memoria unificada estimada: los 15,3 GB de pesos más el estado de activaciones y el encoder de visión a precisión original; conviene reservar holgura por encima de los pesos, aunque no se especifica una cifra exacta.
-- No cabe en GPUs de consumo con 8-12 GB; en el ecosistema Apple requiere equipos con memoria unificada alta.
-- Despliegue: exclusivamente mediante `glide-mlx` v0.2.0 o superior (`python -m glide_mlx.server --model glide-mlx-4bit --port 8790`). No es compatible con `mlx_lm.server` ni con una llamada genérica a `mlx_vlm` generate.
-- Latencia: 0,44 s de mediana por ítem de JevBench con prompts de hasta unos 4K tokens en M5 Max. No se publica throughput agregado.
+- VRAM/memoria unificada: 15,3 GB de pesos en 4 bits; el repo completo ocupa 30,7 GB, por lo que se recomienda al menos 32 GB de memoria unificada y preferiblemente 64 GB para trabajar con prompts largos e imágenes.
+- GPU recomendadas: Apple Silicon (M1 Pro/Max o superior); las pruebas se hicieron en un MacBook Pro M5 Max con 128 GB. No hay soporte para CUDA en esta conversión.
+- Cabe en GPU de consumo: sí, en Macs con memoria unificada de 32 GB o más; no está pensado para GPUs NVIDIA de consumo.
+- Opciones de despliegue: `glide-mlx` (servidor `POST /v1/systemone`), `mlx-lm`, `mlx-vlm`, LM Studio. No usar `mlx_lm.server` ni llamadas genéricas a `mlx_vlm.generate`, porque no reproducen el readout ni la atención no causal.
+- Latencia y throughput: 0,44 s de mediana por ítem de JevBench con prompts de hasta ~4K tokens en M5 Max 128 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLiDE-mlx-4bit (este) | 26,1B | no disponible | Decisión calibrada multimodal, 4 bits MLX | Fastino Community | Hugging Face, 234 descargas |
-| netprojects/GLiDE-mlx-8bit | no disponible | no disponible | Misma conversión a 8 bits, mayor fidelidad al original | Fastino Community | Hugging Face |
-| fastino/GLiDE-27B | 27B (nominal) | no disponible | Modelo de decisión original en PyTorch | Fastino Community | Hugging Face |
-| Qwen3.8-27B | 27B (nominal) | no disponible | LLM conversacional base, Apache-2.0 | Apache-2.0 | Hugging Face |
+| netprojects/GLiDE-mlx-4bit | 26,1 B | no disponible | Modelo de decisión calibrado, multimodal | Fastino Community License | MLX, Apple Silicon |
+| netprojects/GLiDE-27B-MLX-8bit | 26,1 B | no disponible | Igual, cuantización 8 bits | Fastino Community License | MLX, Apple Silicon |
+| fastino/GLiDE-27B | 26,1 B | no disponible | Modelo original en bf16 (PyTorch) | Fastino Community License | PyTorch |
+| Qwen3.8-27B | 27 B aprox. | no disponible | Modelo generativo base | Apache-2.0 | Múltiples formatos |
 
-La comparación con LLM conversacionales del mismo tamaño no es directa: GLiDE no genera texto y su evaluación se hace con JevBench, no con MMLU o HumanEval. Frente al checkpoint de 8 bits, este build ocupa aproximadamente la mitad y mueve algo más las probabilidades; el autor recomienda el de 8 bits cuando se busca la máxima coincidencia con el original.
+La comparación con modelos generativos de tamaño similar no es directa: GLiDE no produce texto y su evaluación se realiza con JevBench, no con MMLU o HumanEval. Para tareas de clasificación y decisión calibrada, la alternativa natural es el propio GLiDE en 8 bits o en bf16, que ofrecen mayor fidelidad al original a costa de más memoria.
 
 ## Limitaciones y advertencias
 
-- No es un modelo conversacional: no genera texto, no soporta tool calling ni razonamiento multi-paso en el sentido habitual. Usarlo como chat produce resultados incorrectos.
-- Requiere el servidor `glide-mlx`; ejecutarlo con `mlx_lm.server` o `mlx_vlm` genera respuestas erróneas porque no aplica el readout ni la atención bidireccional.
-- La cuantización a 4 bits introduce desviaciones en preguntas `choice` con opciones muy próximas (margen top-2 ≤ 0,25); para esos casos conviene el build de 8 bits.
-- No se publican datos sobre sesgos, idiomas soportados ni riesgo de alucinación; al no generar texto, el riesgo se traslada a decisiones mal calibradas en dominios fuera de distribución.
-- Licencia Fastino Community: el uso comercial exige mostrar "Built with Fastino GLiDE" (sección 4) y, para entidades con ingresos anuales superiores a 10 millones de USD, un acuerdo separado con Fastino (secciones 2-3).
-- Esta conversión es una obra derivada y se distribuye bajo los mismos términos; incluye `LICENSE`, `NOTICE` y `licenses/Qwen3.8-27B-LICENSE`.
-- NetProjects no está afiliado a Fastino; los problemas de la conversión deben reportarse al repositorio de `glide-mlx`, no a Fastino.
-- Longitud máxima de contexto no documentada; las pruebas se limitan a prompts de hasta unos 4K tokens.
+- No es un modelo de chat: no genera texto ni mantiene conversaciones; intentar usarlo como tal produce resultados incorrectos.
+- Requiere el servidor `glide-mlx`; snippets genéricos de MLX no reproducen el readout de 255 vías ni la atención no causal.
+- La cuantización a 4 bits introduce desviaciones en preguntas `choice` con opciones cercanas (margen superior ≤ 0,25), con diferencia media de probabilidad de 0,014 respecto al original.
+- No se dispone de información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos; al no generar texto, el riesgo de alucinación se traslada a la calibración de las probabilidades.
+- La licencia Fastino Community exige mostrar "Built with Fastino GLiDE" en uso comercial y un acuerdo separado con Fastino para entidades con ingresos anuales superiores a 10 M USD en producción.
+- Esta conversión es una obra derivada distribuida bajo los mismos términos que el original; incluye `LICENSE`, `NOTICE` y `licenses/Qwen3.8-27B-LICENSE`.
+- NetProjects no está afiliado a Fastino; los problemas de la conversión deben reportarse al autor de la misma, no a Fastino.
+- La longitud de contexto no está documentada; las pruebas se limitan a prompts de hasta ~4K tokens.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/netprojects/GLiDE-mlx-4bit
 - Modelo base: https://huggingface.co/fastino/GLiDE-27B
-- Conversión de 8 bits: https://huggingface.co/netprojects/GLiDE-mlx-8bit
-- Servidor y librería: https://github.com/internet-projects/glide-mlx
+- Build de 8 bits: https://huggingface.co/netprojects/GLiDE-27B-MLX-8bit
+- Servidor glide-mlx: https://github.com/internet-projects/glide-mlx
 - NetProjects: https://netprojects.com
 - Colección de builds MLX de NetProjects: https://huggingface.co/collections/netprojects/netprojects-mlx-builds-6ae3b2683a59a1b4fc4c0c3a
 - Todos los modelos de NetProjects: https://huggingface.co/netprojects

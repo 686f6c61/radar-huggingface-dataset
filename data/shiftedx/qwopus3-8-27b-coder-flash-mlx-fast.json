@@ -54,16 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "qwopus3.8-27b-flash-abliterated-mxfp4-vision-mtplx",
-      "url": "https://huggingface.co/Shiftedx/qwopus3.8-27b-flash-abliterated-mxfp4-vision-mtplx/tree/main",
-      "snippet": "Instructions to use Shiftedx/qwopus3.8-27b-flash-abliterated-mxfp4-vision-mtplx with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Shiftedx/qwopus3.8-27b-flash-v2-mxfp4-vision-mtplx at main",
-      "url": "https://huggingface.co/Shiftedx/qwopus3.8-27b-flash-v2-mxfp4-vision-mtplx/tree/main",
-      "snippet": "Instructions to use Shiftedx/qwopus3.8-27b-flash-v2-mxfp4-vision-mtplx with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    }
-  ]
+  "sources": []
 }

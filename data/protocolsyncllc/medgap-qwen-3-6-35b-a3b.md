@@ -2,84 +2,92 @@
 
 ## Resumen
 
-`protocolsyncllc/medgap-qwen-3.6-35b-a3b` es un modelo publicado en Hugging Face por el usuario `protocolsyncllc`. Por el identificador se deduce que se trata de un ajuste fino (fine-tuning) o derivado de la familia Qwen, con una nomenclatura que sugiere una variante de aproximadamente 35 000 millones de parametros totales con 3 000 millones de parametros activos (patron MoE, *mixture of experts*), y un sufijo "medgap" que apunta a un enfoque en el ambito medico o de brecha de conocimiento clinico.
+MedGap Qwen 3.6 35B A3B es un ajuste fino (fine-tune) publicado por el usuario protocolsyncllc bajo el identificador `protocolsyncllc/medgap-qwen-3.6-35b-a3b`. A pesar del nombre comercial, la model card y los metadatos de Hugging Face indican que el modelo base real es `google/gemma-4-26B-A4B-it`, un modelo de arquitectura Mixture of Experts (MoE) con aproximadamente 26.000 millones de parámetros totales y unos 4.000 millones activos por token. El ajuste se ha realizado sobre un corpus de cartas de advertencia de la FDA (Food and Drug Administration) relativas a dispositivos médicos.
 
-La model card publicada es practicamente vacia: unicamente declara la licencia Apache 2.0 y no incluye descripcion, datos de entrenamiento, especificaciones tecnicas ni resultados de evaluacion. El repositorio no registra descargas ni interacciones en el momento de la consulta, y no se ha publicado informacion sobre el pipeline de inferencia ni sobre los idiomas soportados.
+El objetivo del modelo es especializar un LLM generalista en el dominio regulatorio sanitario estadounidense, de modo que pueda generar, resumir y razonar sobre documentos de cumplimiento normativo de dispositivos médicos. El entrenamiento se llevó a cabo con la librería Unsloth mediante LoRA durante una sola época, con un learning rate de 2e-4, sobre tres GPU NVIDIA GeForce RTX 5060 Ti. El repositorio ocupa 109,1 GB e incluye pesos en safetensors y una cuantización GGUF q8_0.
 
-Por tanto, esta ficha recoge exclusivamente lo verificable a partir de los metadatos disponibles y marca como "no disponible" todo aquello que el autor no ha documentado. Cualquier uso en produccion deberia ir precedido de una evaluacion propia del modelo, dado el nivel de documentacion practicamente nulo.
+La relevancia actual del modelo radica en su nicho: la mayoría de los LLM open source no están especializados en texto regulatorio sanitario, y las cartas de advertencia de la FDA son documentos con estructura y terminología muy específicas. No obstante, conviene señalar que existe una discrepancia notable entre el nombre del modelo (que alude a Qwen y a 35B-A3B) y el modelo base declarado (Gemma 4 26B-A4B), lo que debe tenerse en cuenta al evaluarlo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (la nomenclatura "35b-a3b" sugiere transformer MoE con ~35B totales y ~3B activos, sin confirmar por el autor) |
-| Parametros totales | no disponible (inferido ~35B por el nombre, no confirmado) |
-| Parametros activos | no disponible (inferido ~3B por el nombre, no confirmado) |
+| Arquitectura | Transformer Mixture of Experts (MoE), basada en google/gemma-4-26B-A4B-it |
+| Parámetros totales | 25.805.936.206 (≈25,8 mil millones) |
+| Parámetros activos | ≈4 mil millones (según el sufijo A4B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantización | GGUF q8_0 disponible; safetensors en precisión original |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El identificador del modelo sigue el patron habitual de Qwen para modelos *mixture of experts* (por ejemplo, la convencion "A3B" para indicar parametros activos), lo que sugiere una arquitectura transformer con capas MoE y enrutamiento disperso, pero el autor no lo confirma ni aporta detalles sobre el numero de expertos, la dimension oculta o el mecanismo de atencion.
+El modelo hereda la arquitectura del modelo base `google/gemma-4-26B-A4B-it`, un transformer con capas de mezcla de expertos (MoE) en las que se activan aproximadamente 4.000 millones de parámetros por token de un total de unos 25.800 millones. Esta configuración busca un equilibrio entre capacidad y coste de inferencia, ya que el cómputo por token se aproxima al de un modelo denso de 4B pese a disponer de la capacidad de representación de un modelo mucho mayor.
 
-Tampoco hay datos sobre el proceso de entrenamiento: no se indica el numero de tokens, la composicion del corpus, si hubo ajuste supervisado, RLHF, DPO u otra etapa de alineamiento, ni si el ajuste se realizo sobre un checkpoint base de Qwen. La ausencia de estas secciones impide evaluar la calidad, la procedencia de los datos y los posibles sesgos del modelo.
+El ajuste fino se realizó con Unsloth mediante LoRA (Low-Rank Adaptation) durante una única época, con un learning rate de 2e-4, sobre el dataset `protocolsyncllc/fda-warning-letters` (archivo `medical-devices.jsonl`). El entrenamiento se ejecutó en tres GPU NVIDIA GeForce RTX 5060 Ti. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO posteriores. Tampoco se documentan innovaciones técnicas adicionales más allá del propio ajuste LoRA.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- Por herencia de la familia Qwen (si el identificador es fiable), cabria esperar generacion de texto, razonamiento, codigo y matematicas, pero no esta confirmado por el autor.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- El sufijo "medgap" podria indicar un ajuste orientado a dominio medico, pero no hay documentacion que lo respalde.
+- Generación de texto en inglés orientada a documentación regulatoria de dispositivos médicos.
+- Resumen y análisis de cartas de advertencia de la FDA.
+- Razonamiento sobre cumplimiento normativo sanitario estadounidense.
+- Conversación multi-turno (pipeline `text-generation` con tag `conversational`).
+- Capacidad potencial de generación de código y matemáticas heredada del modelo base (no verificada específicamente en este fine-tune).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no documentadas para este fine-tune.
+- Capacidades multilingües: limitadas al inglés según los metadatos.
+- Modo thinking, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluacion interna de modelos medicos: dado el sufijo "medgap", el modelo podria emplearse en experimentos controlados de respuesta a preguntas clinicas, siempre con revision humana y sin uso diagnostico directo, dado que no hay datos de validacion publicados.
-- Prototipado de asistentes conversacionales: si el modelo confirma la arquitectura MoE inferida, su coste de inferencia por token seria bajo en relacion a su tamano total, lo que lo haria util para pruebas de concepto en entornos de desarrollo.
-- Investigacion sobre ajuste fino en dominio sanitario: el checkpoint puede servir como punto de partida para experimentos academicos sobre adaptacion de modelos abiertos a vocabulario y terminologia clinica.
-- Generacion de resumenes de documentacion medica en pipelines internos: solo tras una evaluacion exhaustiva de exactitud y alucinacion, ya que no hay benchmarks publicados.
-- Base para comparativas de modelos MoE: util en estudios que comparen variantes de Qwen con y sin ajuste de dominio, dado que la licencia Apache 2.0 facilita su redistribucion.
-- Despliegue experimental en infraestructura propia: al no haber pesos publicados en formatos cuantizados documentados, requeriria conversion manual a GGUF o similar antes de integrarlo en herramientas como llama.cpp u Ollama.
+- Revisión de cumplimiento regulatorio: el modelo puede analizar borradores de documentación de dispositivos médicos y señalar posibles incumplimientos comparándolos con el lenguaje típico de las cartas de advertencia de la FDA, gracias a su especialización en ese corpus.
+- Asistencia legal interna: equipos de asuntos regulatorios pueden usar el modelo para resumir cartas de advertencia recibidas y extraer las observaciones clave, agilizando la respuesta corporativa.
+- Formación de personal: generación de material didáctico y casos prácticos basados en infracciones reales documentadas por la FDA para entrenar a equipos de calidad y regulatory affairs.
+- Redacción de respuestas a la FDA: borrador inicial de respuestas formales a observaciones regulatorias, que luego un especialista humano revisa y completa.
+- Auditoría de documentación técnica: el modelo puede contrastar manuales, etiquetado e informes de vigilancia post-comercialización con los requisitos que la FDA suele exigir en sus cartas.
+- Investigación académica en regulación sanitaria: análisis a escala de patrones en cartas de advertencia para estudiar tendencias regulatorias por tipo de dispositivo o tipo de infracción.
+- Extracción de información estructurada: procesamiento de lotes de cartas para poblar bases de datos de incidencias regulatorias, aprovechando la ventana de contexto del modelo base (longitud no confirmada para este fine-tune).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia teorica, un modelo de ~35B parametros en FP16 requiere del orden de 70 GB de VRAM, y en cuantizacion de 4 bits alrededor de 20-25 GB, pero estas cifras son estimaciones basadas en el nombre y no en especificaciones confirmadas.
-- GPU recomendadas: no disponible. Para el tamano inferido, serian necesarias A100 80GB, H100 o configuraciones multi-GPU para precision completa; una RTX 4090 (24 GB) solo seria viable con cuantizacion agresiva, si el modelo lo permite.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no documentadas por el autor; requeriria verificacion manual de compatibilidad.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precisión original (safetensors, ~25,8B parámetros): aproximadamente 52 GB en FP16, más overhead de contexto y caché KV.
+- VRAM estimada con cuantización GGUF q8_0: en torno a 27-28 GB, según el tamaño del archivo publicado.
+- GPU recomendadas: para FP16, una A100 80 GB o H100 80 GB; para q8_0, una RTX 6000 Ada (48 GB) o A6000 (48 GB) resultan suficientes.
+- En GPU de consumo: no cabe en una RTX 4090 (24 GB) en q8_0; sería necesario recurrir a cuantizaciones más agresivas (q4_K_M, q5_K_M) no publicadas en el repositorio, o a offloading parcial a CPU.
+- Opciones de despliegue: llama.cpp u Ollama para el GGUF q8_0; vLLM o TGI para los pesos safetensors en servidores con GPU de 80 GB; Unsloth para reentrenamiento o ajustes adicionales.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| protocolsyncllc/medgap-qwen-3.6-35b-a3b | no disponible (~35B inferido) | no disponible | Apache 2.0 | Practicamente nula | Repositorio sin descargas |
-| Qwen (variantes MoE oficiales) | no disponible en esta ficha | no disponible | segun variante | Completa | Amplia |
-| Otros ajustes medicos de Qwen | no disponible | no disponible | variable | variable | variable |
+| MedGap Qwen 3.6 35B A3B (este modelo) | ~25,8B totales / ~4B activos | no disponible | Cartas FDA, dispositivos médicos | Apache 2.0 | Hugging Face |
+| google/gemma-4-26B-A4B-it (base) | ~26B totales / ~4B activos | no disponible | Generalista | Apache 2.0 (según metadatos) | Hugging Face |
+| Modelos médicos open source comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento del modelo ni de alternativas comparables documentadas en la informacion proporcionada, por lo que la comparativa cuantitativa no es posible.
+No se dispone de información sobre benchmarks que permita una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: no hay model card sustantiva, lo que impide conocer datos de entrenamiento, sesgos o limitaciones declaradas.
-- Riesgo elevado de alucinacion no cuantificado, especialmente preocupante si el modelo esta orientado a dominio medico.
-- No apto para uso clinico o diagnostico sin validacion externa rigurosa y supervision profesional.
-- Idiomas soportados desconocidos; no se puede garantizar un rendimiento adecuado en castellano.
-- Longitud de contexto desconocida, lo que limita el diseno de aplicaciones que dependan de ventanas largas.
-- Cero descargas y cero interacciones: no hay evidencia de uso comunitario ni de validacion por terceros.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion traslada todo el riesgo de evaluacion al usuario.
-- El identificador "qwen-3.6" no corresponde a una version oficial conocida de la familia Qwen, lo que genera dudas sobre la base real del modelo.
+- Discrepancia de nomenclatura: el nombre del modelo alude a "Qwen 3.6 35B A3B", pero el modelo base declarado y los metadatos apuntan a `google/gemma-4-26B-A4B-it`; conviene verificar la procedencia antes de usarlo en producción.
+- Entrenamiento muy ligero: una sola época con LoRA sobre un dataset de dominio estrecho puede provocar sobreajuste al estilo de las cartas de la FDA y degradar capacidades generales del modelo base.
+- Riesgo de alucinación: como todo LLM, puede inventar referencias regulatorias, números de carta o requisitos legales; toda salida debe ser revisada por un profesional cualificado.
+- No sustituye asesoramiento legal o regulatorio: el uso en decisiones de cumplimiento real conlleva responsabilidad profesional y no debe delegarse en el modelo.
+- Idiomas: solo inglés documentado; el rendimiento en castellano u otros idiomas no está garantizado.
+- Sesgos: el corpus de cartas de la FDA refleja la perspectiva regulatoria estadounidense y puede contener sesgos propios de ese organismo y de los casos documentados.
+- Longitud de contexto no confirmada para este fine-tune; no asumir la del modelo base sin verificación.
+- Sin datos de benchmarks ni evaluaciones independientes publicadas; el rendimiento real en tareas de dominio es desconocido.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base podría tener condiciones adicionales que deben revisarse en su propia model card.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/protocolsyncllc/medgap-qwen-3.6-35b-a3b
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/protocolsyncllc/medgap-qwen-3.6-35b-a3b
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Dataset: https://huggingface.co/datasets/protocolsyncllc/fda-warning-letters
+- GGUF q8_0: https://huggingface.co/protocolsyncllc/medgap-gemma-4-26b-a4b/blob/main/medgap-gemma-4-26b-a4b_q8_0.gguf
+- Librería Unsloth: https://github.com/unslothai/unsloth

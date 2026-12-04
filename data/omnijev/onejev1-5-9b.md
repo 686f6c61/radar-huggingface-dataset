@@ -2,115 +2,114 @@
 
 ## Resumen
 
-OneJev1.5-9B es un modelo multimodal de decisión de tipo "System One" desarrollado por OmniJev, un fine-tune completo de Qwen/Qwen3.5-9B con 9.409.813.744 parámetros. A diferencia de un modelo generativo convencional, su función es recibir un estado multimodal (captura de pantalla, fotografía, vídeo o texto plano) junto con un conjunto de preguntas tipadas y devolver, en un único forward pass, una probabilidad calibrada para cada opción de respuesta. Está pensado como motor de decisión para agentes, no como chatbot.
+OneJev1.5-9B es un modelo multimodal de 9.409.813.744 parámetros desarrollado por OmniJev, presentado como un "System One decision model". A diferencia de los LLM conversacionales convencionales, no genera texto libre: recibe un estado (captura de pantalla, foto, vídeo o texto plano) junto con un conjunto de preguntas tipadas y devuelve, en un único forward pass, una probabilidad calibrada para cada opción de respuesta. Es un fine-tune completo de Qwen/Qwen3.5-9B sobre aproximadamente 320.000 preguntas extraídas de ejecuciones reales de agentes, vídeos, imágenes y los splits de entrenamiento de conjuntos de datos públicos de decisión.
 
-El modelo se entrena sobre aproximadamente 320.000 preguntas extraídas de ejecuciones reales de agentes, vídeos, imágenes y los splits de entrenamiento de conjuntos de datos públicos de decisión. Su relevancia actual radica en que aborda un problema distinto al de los LLM generativos: la evaluación rápida, calibrada y de baja latencia de alternativas discretas en bucles de agente (por ejemplo, decidir si una tarea está completada o cuál es la siguiente acción sobre una interfaz gráfica).
+Su relevancia radica en el enfoque: en lugar de razonar paso a paso mediante cadenas de pensamiento, el modelo está optimizado para la toma de decisión rápida y calibrada, lo que lo hace adecuado para agentes de interfaz gráfica (GUI agents) y pipelines donde se necesita una señal probabilística fiable por paso. En la parte pública del Decision Index 0.3 (37 benchmarks, 140.178 peticiones) obtiene 59,03, la puntuación más alta entre los modelos de hasta 10B de parámetros del tablero, y supera a 31 de los 43 modelos de 25B a 36B.
 
-Según la model card, OneJev1.5-9B obtiene 59,03 en la parte pública de Decision Index 0.3 (37 benchmarks, 140.178 peticiones), la puntuación más alta de cualquier modelo de hasta 10B parámetros del tablero, y supera a 31 de los 43 modelos de 25B a 36B parámetros evaluados.
+La arquitectura subyacente es la de Qwen3.5-9B (transformers, pipeline image-text-to-text), con licencia Apache 2.0 y pesos en safetensors. El repositorio ocupa 18,8 GB y acumula 1.348 descargas desde su publicación en octubre de 2026.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (fine-tune completo de Qwen/Qwen3.5-9B); detalles internos no disponibles |
-| Parámetros totales | 9.409.813.744 |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Arquitectura | Transformer multimodal (fine-tune completo de Qwen/Qwen3.5-9B) |
+| Parametros totales | 9.409.813.744 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (repo en safetensors, 18,8 GB) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-OneJev1.5-9B parte de Qwen/Qwen3.5-9B y se somete a un fine-tune completo (full fine-tune) sobre aproximadamente 320.000 preguntas. La composición del dataset combina preguntas derivadas de ejecuciones reales de agentes, vídeos, imágenes y los splits de entrenamiento de conjuntos de datos públicos de decisión. La model card no detalla el número exacto de tokens de entrenamiento ni si se emplearon técnicas de RLHF o DPO; esa información no está disponible.
+El modelo parte de Qwen/Qwen3.5-9B y se somete a un fine-tune completo (no se menciona LoRA ni adaptadores) sobre unas 320.000 preguntas. Estas preguntas proceden de ejecuciones reales de agentes, vídeos, imágenes y los splits de entrenamiento de conjuntos de datos públicos de decisión. La model card no detalla la composición exacta del dataset, el número total de tokens vistos ni si se aplicaron fases de RLHF o DPO.
 
-La innovación principal no reside en la arquitectura del backbone sino en la interfaz y el objetivo de entrenamiento: el modelo consume un estado (texto más medios) y un esquema de preguntas tipadas (`Noul` para preguntas booleanas, `Choice` para selección entre opciones) y produce probabilidades calibradas para cada opción en una sola pasada. El servidor expone la System One API de TypeSafe con un campo adicional `media` para imágenes y vídeo. No se documentan en la información disponible técnicas como decodificación especulativa o atención lineal.
+La innovación principal no está en el bloque transformer, sino en la interfaz de salida: el modelo responde a preguntas tipadas (por ejemplo, tipo `noul` para probabilidad de sí, tipo `choice` para distribución sobre opciones, tipo `score` para nivel esperado) y produce una distribución calibrada en un solo forward pass. El despliegue se realiza mediante Flide, que implementa la API System One de TypeSafe con un campo `media` adicional para imágenes y vídeo. El paper asociado es arXiv:2610.42148.
 
 ## Capacidades
 
-- Decisión multimodal calibrada: devuelve una probabilidad por opción a partir de imagen, vídeo o texto, en un único forward pass.
-- Preguntas tipadas: soporta preguntas booleanas (`Noul`) y de elección múltiple (`Choice`) mediante un esquema estructurado.
-- Comprensión de capturas de pantalla e interfaces gráficas, orientada a agentes GUI.
+- Toma de decisión multimodal: recibe capturas de pantalla, fotos, vídeo o texto y devuelve probabilidades calibradas por opción.
+- Respuesta a preguntas tipadas: soporta tipos `noul` (probabilidad de sí), `choice` (una probabilidad por opción con criterios definidos) y `score` (nivel esperado sobre una escala ordinal).
+- Agentes de interfaz gráfica (GUI agents): diseñado para decidir la siguiente acción (clic, escritura, scroll, parada) a partir del estado de pantalla.
 - Procesamiento de vídeo como entrada de estado.
-- Procesamiento de imagen y texto combinados (pipeline `image-text-to-text`).
-- Integración con agentes: pensado para bucles de decisión de varios pasos donde se evalúa el estado tras cada acción.
-- Compatibilidad con endpoints (`endpoints_compatible` según los tags del repo).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no documentado en la información disponible.
-- Modo de razonamiento extendido (thinking): no documentado.
+- Calibración probabilística: las salidas están pensadas para ser usadas directamente como señal de decisión, no como texto a interpretar.
+- Integración con API compatible con endpoints (`endpoints_compatible` en los tags).
+- Capacidades conversacionales y multilingües: no disponibles en detalle en la información proporcionada.
 
 ## Casos de uso
 
-- Agentes de automatización de interfaz gráfica: dado un estado con captura de pantalla y la pregunta "¿qué hago ahora?", el modelo devuelve la probabilidad de cada acción (clic, parada, escritura), lo que permite políticas de agente con umbral de confianza explícito.
-- Verificación de finalización de tareas: con `Noul("The invoice has been paid")` el agente comprueba si el objetivo se ha cumplido antes de cerrar el bucle, reduciendo acciones redundantes.
-- Enrutamiento con abstención: al disponer de probabilidades calibradas, se puede derivar a un humano o a un modelo mayor cuando la confianza cae por debajo de un umbral, útil en pipelines de atención al cliente.
-- Control de calidad de vídeo e imagen: clasificación binaria o multietiqueta de fotogramas o capturas con probabilidad asociada, apto para monitorización automatizada.
-- Evaluación de políticas de agente en investigación: al ser un modelo de decisión puro, sirve como evaluador barato de trayectorias generadas por otros modelos en entornos simulados.
-- Detección de estados de error en flujos de trabajo: preguntar al modelo si la pantalla muestra un mensaje de error permite disparar reintentos o alertas en sistemas RPA.
-- Moderación o filtrado de decisiones en producción: la salida probabilística permite fijar umbrales auditables en lugar de depender de texto generado.
+- Agentes de automatización de interfaz gráfica: dado un screenshot y una tarea ("pagar la factura de ACME"), el modelo devuelve la distribución de probabilidad sobre la siguiente acción (clic, escribir, scroll, parar) y una estimación de progreso, lo que permite a un orquestador elegir la acción de mayor probabilidad o detenerse si la confianza es baja.
+- Verificación de finalización de tareas: usando la pregunta tipo `noul` ("la factura ha sido pagada"), el agente puede comprobar automáticamente si ha completado el objetivo antes de cerrar el bucle.
+- Enrutamiento y triaje en pipelines de agentes: las probabilidades calibradas permiten umbrales de confianza para derivar casos ambiguos a revisión humana.
+- Evaluación de políticas de agente: el modelo puede puntuar estados intermedios con la pregunta tipo `score` para medir el progreso de una trayectoria sin necesidad de un evaluador externo.
+- Análisis de vídeo para decisión: al aceptar vídeo como `media`, puede emplearse en escenarios donde el estado relevante es una secuencia temporal (por ejemplo, demos de interfaz o grabaciones de procesos).
+- Señal auxiliar en sistemas de recomendación de acciones: integrado como componente de decisión dentro de un sistema mayor que use un LLM generativo para la parte conversacional y OneJev para la parte de elección calibrada.
+- Control de calidad en datasets de decisión: al estar entrenado sobre conjuntos públicos de decisión, puede usarse para detectar etiquetas inconsistentes comparando la probabilidad asignada a la opción anotada.
 
 ## Benchmarks y rendimiento
 
-La model card incluye resultados en Decision Index 0.3 (parte pública) y en un test set propio de OneJev. Los datos concretos de la tabla de resultados contra Jev 1.13, Jev-Omni 12B y Qwen3.8-27B thinking se presentan en imágenes SVG en la model card y no están disponibles como cifras textuales en la información proporcionada, salvo el agregado de Decision Index.
+La model card proporciona resultados en el Decision Index 0.3 (parte pública) y en el test set propio de OneJev. Los datos disponibles son los siguientes:
 
-| Benchmark | OneJev1.5-9B | Nace.AI Drex v1.5 | Bespoke Nimble 9B v3 | Cloudflare clef-flash | Sieve 9B Plus |
-|---|---|---|---|---|---|
-| Decision Index 0.3 (parte pública) | 59,03 | 58,1 | 57,2 | 56,1 | 53,4 |
+| Evaluación | Resultado |
+|---|---|
+| Decision Index 0.3 (parte pública, 37 benchmarks, 140.178 peticiones) | 59,03 |
+| Comparación con Nace.AI Drex v1.5 | 58,1 |
+| Comparación con Bespoke Nimble 9B v3 | 57,2 |
+| Comparación con Cloudflare clef-flash | 56,1 |
+| Comparación con Sieve 9B Plus | 53,4 |
+| Modelos de 25B-36B superados | 31 de 43 |
+| Comparación con linne-fern 1.0 | 58,9 |
+| Comparación con Surogate Rune v3 | 58,3 |
+| Comparación con Blink v0.3 | 58,2 |
+| Comparación con deck31b | 58,2 |
+| Comparación con decisio 0.6.0 | 58,1 |
+| Comparación con GEV-26B-Decide | 58,0 |
 
-Comparación con modelos de mayor tamaño en el mismo tablero:
-
-| Modelo | Parámetros | Decision Index 0.3 |
-|---|---|---|
-| OneJev1.5-9B | 9,4B | 59,03 |
-| linne-fern 1.0 | no disponible | 58,9 |
-| Surogate Rune v3 | no disponible | 58,3 |
-| Blink v0.3 | no disponible | 58,2 |
-| deck31b | no disponible | 58,2 |
-| decisio 0.6.0 | no disponible | 58,1 |
-| GEV-26B-Decide | 26B | 58,0 |
-
-No se han publicado en la información disponible resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K) para este modelo.
+Las puntuaciones de los demás modelos corresponden a la parte pública del tablero a fecha de 12 de octubre de 2026. La model card menciona además una tabla de resultados frente a Jev 1.13, Jev-Omni 12B y Qwen3.8-27B thinking en el test set propio de OneJev, pero los valores numéricos no están incluidos en la información disponible. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 9,41B parámetros en safetensors (18,8 GB en fp16/bf16), la inferencia en precisión nativa requiere aproximadamente 19-20 GB de VRAM más el coste de activaciones y del codificador visual; no se dispone de cifras oficiales.
-- Cuantización: no se documentan versiones GGUF ni cuantizadas en la información disponible; el despliegue se realiza mediante el servidor `qev` del propio proyecto.
-- GPU recomendadas: por tamaño, encajan A100 40/80 GB, H100, L40S y RTX A6000; en consumer, una RTX 4090 (24 GB) podría alojar los pesos en bf16, aunque sin margen para contexto largo.
-- Cabe en GPU de consumo: previsiblemente en RTX 4090 y RTX 3090 de 24 GB en bf16; en GPUs de 16 GB requeriría cuantización, no documentada.
-- Opciones de despliegue: `qev serve` (servidor propio del proyecto, compatible con la System One API de TypeSafe), además de carga vía `transformers` al ser un modelo `qwen3_5` con safetensors. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 9.409.813.744 parámetros, en FP16 se requieren aproximadamente 18,8 GB solo para pesos, más overhead de activaciones y del codificador visual; en cuantizaciones de 8 bits o 4 bits el requisito bajaría, pero no se documentan formatos soportados.
+- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, un modelo de ~9,4B en FP16 encaja en GPUs de 24 GB o más (RTX 4090, L40S, A100 40GB, H100).
+- ¿Cabe en GPU de consumo? Probablemente en RTX 4090 (24 GB) en FP16 con margen ajustado; en GPUs de 16 GB requeriría cuantización, no documentada.
+- Opciones de despliegue: Flide (`flide serve --model OmniJev/OneJev1.5-9B`), que expone la API System One con endpoint `/v1/systemone`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Decision Index 0.3 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OneJev1.5-9B | 9,4B | no disponible | 59,03 | Apache 2.0 | Hugging Face, GitHub |
-| Nace.AI Drex v1.5 | no disponible | no disponible | 58,1 | no disponible | no disponible |
-| Bespoke Nimble 9B v3 | ~9B | no disponible | 57,2 | no disponible | no disponible |
-| Cloudflare clef-flash | no disponible | no disponible | 56,1 | no disponible | no disponible |
-| Sieve 9B Plus | ~9B | no disponible | 53,4 | no disponible | no disponible |
+| Modelo | Parámetros | Decision Index (parte pública) | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| OneJev1.5-9B | 9,4B | 59,03 | Apache 2.0 | Hugging Face |
+| Nace.AI Drex v1.5 | no disponible | 58,1 | no disponible | no disponible |
+| Bespoke Nimble 9B v3 | ~9B | 57,2 | no disponible | no disponible |
+| Cloudflare clef-flash | no disponible | 56,1 | no disponible | no disponible |
+| Sieve 9B Plus | ~9B | 53,4 | no disponible | no disponible |
+| linne-fern 1.0 | 25B-36B (rango) | 58,9 | no disponible | no disponible |
+| GEV-26B-Decide | 26B | 58,0 | no disponible | no disponible |
 
-Los modelos comparados pertenecen a la misma categoría funcional (modelos de decisión evaluados en Decision Index) según la model card; sus parámetros y licencias no se detallan en la información disponible.
+La comparación se limita al Decision Index porque no hay datos de benchmarks estándar para ninguno de los modelos citados en la información disponible. Los detalles de parámetros, contexto y licencia de los competidores no están documentados en la model card.
 
 ## Limitaciones y advertencias
 
-- Modelo de decisión, no generativo: no está diseñado para producir texto libre ni para tareas de generación abierta; usarlo como chatbot no es su propósito.
-- Calibración dependiente del dominio: las probabilidades se calibraron sobre ejecuciones de agente, vídeo e imagen; fuera de esa distribución la fiabilidad de la calibración no está garantizada.
-- Idiomas soportados no documentados: no hay evidencia publicada sobre rendimiento multilingüe, por lo que el uso en castellano u otros idiomas requiere validación propia.
-- Sesgos: no se documentan análisis de sesgo en la información disponible.
-- Riesgo de alucinación: aunque la salida es probabilística, el modelo puede asignar alta confianza a opciones incorrectas en estados visuales ambiguos o fuera de distribución.
-- Contexto máximo no especificado: limita la planificación de conversaciones o trayectorias largas.
-- Ecosistema de despliegue propietario: la interfaz recomendada es el servidor `qev` del proyecto; el soporte en herramientas estándar (vLLM, TGI, llama.cpp) no está confirmado.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen/Qwen3.5-9B.
-- Madurez del proyecto: creado en octubre de 2026 y actualizado en noviembre de 2026, con 1.232 descargas y 2 likes en el momento de la consulta; el ecosistema y la documentación pueden ser limitados.
+- No es un modelo generativo de texto libre: su salida es una distribución de probabilidad sobre preguntas tipadas; usarlo como chatbot requeriría un componente adicional.
+- Riesgo de calibración sesgada: las probabilidades están calibradas sobre la distribución de los datos de entrenamiento (agentes, vídeo, imágenes y datasets públicos de decisión); en dominios fuera de esa distribución la calibración puede degradarse.
+- Riesgo de alucinación: aunque el formato de salida limita la generación libre, las probabilidades pueden ser excesivamente confiadas en estados ambiguos o novedosos.
+- Idiomas soportados no documentados: no se especifica cobertura multilingüe, por lo que el rendimiento fuera del inglés (u otros idiomas no indicados) es incierto.
+- Longitud de contexto no documentada: no se puede garantizar el manejo de estados con muchas imágenes o vídeos largos.
+- Dependencia de Flide: el flujo de despliegue documentado usa el servidor Flide y su API propietaria de facto (System One de TypeSafe); no se documentan alternativas de serving estándar.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3.5-9B debe verificarse por si impone condiciones adicionales no reflejadas en esta ficha.
+- Fecha de referencia de los benchmarks: las puntuaciones comparativas corresponden al 12 de octubre de 2026 y pueden haber cambiado.
+- Sin datos de benchmarks estándar: no hay resultados publicados de MMLU, HumanEval, GSM8K ni similares, lo que dificulta comparar con LLM convencionales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OmniJev/OneJev1.5-9B
-- Organización OmniJev en Hugging Face: https://huggingface.co/OmniJev
+- Organización en Hugging Face: https://huggingface.co/OmniJev
 - Repositorio GitHub: https://github.com/OmniJev/OneJev
-- Sitio web del proyecto: https://omnijev.github.io/OneJev/
-- Licencia: https://github.com/OmniJev/OneJev/blob/main/LICENSE
-- Decision Index 0.3 (parte pública): https://huggingface.co/spaces/multimodalart/jev-decision-index
+- Sitio web: https://omnijev.github.io/OneJev/
+- Paper (Flide): https://arxiv.org/abs/2610.42148
+- Repositorio Flide: https://github.com/OmniJev/Flide
+- Decision Index 0.3 (Space): https://huggingface.co/spaces/multimodalart/jev-decision-index
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Licencia: https://github.com/OmniJev/OneJev/blob/main/LICENSE

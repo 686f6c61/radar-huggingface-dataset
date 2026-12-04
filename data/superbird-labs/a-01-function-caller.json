@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "superbird-labs/a-01-function-caller",
+  "slug": "superbird-labs-a-01-function-caller",
+  "author": "superbird-labs",
+  "url": "https://huggingface.co/superbird-labs/a-01-function-caller",
+  "created_at": "2026-12-04T14:02:24.000Z",
+  "updated_at": "2026-12-04T14:02:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "grpo",
+    "lora",
+    "reinforcement-learning",
+    "small-model",
+    "on-device",
+    "superbird-labs",
+    "text-generation",
+    "en",
+    "dataset:google/mobile-actions",
+    "base_model:Qwen/Qwen3.5-0.8B",
+    "base_model:adapter:Qwen/Qwen3.5-0.8B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 27891796,
+  "storage_human": "28 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-0.8B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "function calling",
+      "dataset": "google/mobile-actions eval (961 requests)",
+      "metric": "exact match",
+      "value": 85.3
+    }
+  ],
+  "sources": []
+}

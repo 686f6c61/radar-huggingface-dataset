@@ -69,14 +69,19 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "OrcaRouter — One AI gateway: adaptive LLM routing & governance",
+      "title": "OrcaRouter — Built for Privacy and Security, on every AI Model & API",
       "url": "https://www.orcarouter.ai/",
       "snippet": "OrcaRouter is a production AI gateway: one OpenAI-compatible endpoint with adaptive routing, load balancing, automatic failover, …Read more"
     },
     {
-      "title": "OrcaRouter — Passerelle IA : routage LLM adaptatif",
+      "title": "OrcaRouter — Confidentialité et sécurité sur chaque modèle d'IA et API",
       "url": "https://www.orcarouter.ai/fr",
       "snippet": "OrcaRouter est une passerelle IA de production : un point d'accès compatible OpenAI avec routage adaptatif, répartition de charge, …Read more"
+    },
+    {
+      "title": "Get an API key - OrcaRouter",
+      "url": "https://docs.orcarouter.ai/getting-started/get-api-key",
+      "snippet": "Sign up, create an OrcaRouter API key, and authenticate. ... API keys are issued from your Dashboard. Every key starts with sk-orca …Read more"
     },
     {
       "title": "Welcome to OrcaRouter - OrcaRouter",
@@ -84,14 +89,9 @@
       "snippet": "OrcaRouter exposes OpenAI, Anthropic, and Gemini surfaces directly, and translates between them when you call across protocols …Read more"
     },
     {
-      "title": "Bienvenue sur OrcaRouter - OrcaRouter",
-      "url": "https://docs.orcarouter.ai/fr/introduction",
-      "snippet": "Routage intelligent Chaînes de repli via extra_body.models, routeurs nommés et orcarouter/auto pour sélectionner le modèle vivant …Read more"
-    },
-    {
-      "title": "OrcaRouter Playground — Test 200+ AI models in your browser",
-      "url": "https://www.orcarouter.ai/playground",
-      "snippet": "Try OpenAI, Anthropic, Google and 200+ other models directly in the OrcaRouter playground. No credit card required; compare …Read more"
+      "title": "orcarouter/Qwen3.8-27B-Uncensored",
+      "url": "https://ollama.com/orcarouter/Qwen3.8-27B-Uncensored",
+      "snippet": "The same weights are served on OrcaRouter behind an OpenAI-compatible endpoint — 262K context, vision and tool calling, no …Read more"
     }
   ]
 }

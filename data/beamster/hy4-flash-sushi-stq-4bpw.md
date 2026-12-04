@@ -2,113 +2,104 @@
 
 ## Resumen
 
-Hy4-Flash-Sushi-STQ-4bpw es un empaquetado cuantizado del modelo multimodal tencent/Hy4-flash, desarrollado por el usuario beamster para el motor de inferencia nativo sushi, orientado a Apple Silicon. Se trata de un modelo de arquitectura MoE (mixture of experts) con 104.184.354.726 parámetros totales, capacidad de entrada imagen-texto y una ventana de contexto de hasta 1.048.576 tokens, lo que lo sitúa en la categoria de modelos de contexto muy largo con soporte visual.
+Hy4-Flash-Sushi-STQ-4bpw es un empaquetado cuantizado del modelo multimodal tencent/Hy4-flash, desarrollado por el usuario beamster para el motor de inferencia nativo de Apple Silicon llamado sushi. El modelo base es un transformer de tipo mixtura de expertos (MoE) con torre de vision, capaz de procesar entradas de imagen y texto (pipeline image-text-to-text) y con una ventana de contexto de hasta 1.048.576 tokens. El pack contiene 104.184.354.726 parametros totales almacenados en safetensors y ocupa aproximadamente 208,4 GB en el repositorio.
 
-El pack emplea la tecnica propietaria STQ (Sushi Trellis Quant): los expertos enrutados de 41 capas x 512 se almacenan a 4 bits con codewords PAIR1, mientras que el tronco, el lm_head y los embeddings usan 6 bits con el codebook SPEC1. Ademas, incluye un drafter de decodificacion especulativa (DFly2) a 4 bits, un vision tower en bf16 y tablas Engram que se leen desde SSD sin cargarse en memoria de GPU. El resultado es un pack de aproximadamente 194 GiB en disco (76 GiB de pesos + 118 GiB de tablas Engram).
+La relevancia de este empaquetado radica en que hace viable ejecutar un modelo de gran tamano en hardware Apple Silicon mediante una cuantizacion especifica denominada STQ (Sushi Trellis Quant), que combina codewords bidimensionales PAIR1 de 4 bits para los expertos enrutados y un codebook SPEC1 de 6 bits para el tronco, el lm_head y el embedding. Ademas, incluye un borrador de decodificacion especulativa (DFly2) y mantiene las tablas Engram en bf16 sobre SSD, leidas por filas sin cargarse en memoria de GPU.
 
-Su relevancia actual radica en que demuestra la viabilidad de servir un modelo MoE multimodal de gran tamano y contexto millonario en hardware de consumo Apple Silicon, con una fidelidad respecto al checkpoint original BF16 muy alta (KLD de 0.0194 y top-1 del 96,30% frente al 0.1022 y 91,72% del pack hermano de 2.25 bpw). Es, por tanto, la variante de mayor calidad de la familia Sushi para este modelo base.
+Se trata de la variante de mayor calidad de la familia Sushi-STQ, con una divergencia KL de 0,0194 frente al checkpoint original en BF16 y un top-1 del 96,30 %, muy superior al pack de 2,25 bpw. Esta disenado exclusivamente para el motor sushi 1.8.0 o superior sobre macOS 26.2 o posterior, por lo que no es un artefacto portable a otros runtimes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) |
+| Arquitectura | Transformer MoE con torre de vision (modelo base hy_v4_flash) |
 | Parametros totales | 104.184.354.726 |
 | Parametros activos | no disponible |
 | Longitud de contexto | hasta 1.048.576 tokens |
-| Tipos de cuantizacion | STQ 4 bits (expertos enrutados, PAIR1), STQ 6 bits (tronco, lm_head, embeddings, SPEC1), STQ 4 bits (drafter DFly2), bf16 (vision tower y tablas Engram) |
+| Tipos de cuantizacion | STQ 4 bits (expertos enrutados, PAIR1), STQ 6 bits (tronco, lm_head, embedding, SPEC1), STQ 4 bits (DFly2, SPEC1), bf16 (tablas Engram y torre de vision) |
 | Idiomas soportados | no disponible |
-| Licencia | tencent-hy-license (otra, derivada de tencent/Hy4-flash) |
-| Formato de pesos | safetensors (pack STQ para el motor sushi) |
+| Licencia | tencent-hy-license (other) |
+| Formato de pesos | safetensors (pack STQ para sushi) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base tencent/Hy4-flash es un transformer de tipo mixture of experts con capacidades multimodales de entrada imagen-texto. La arquitectura del pack conserva 41 capas de expertos enrutados con 512 expertos por capa, un tronco denso, lm_head y embeddings, ademas de un vision tower en bf16 para el procesamiento de imagenes. Incorpora tablas Engram que se consultan por filas directamente desde el SSD, lo que permite mantener un footprint de memoria de GPU reducido a costa de almacenamiento en disco.
+El modelo base es un transformer de mixtura de expertos con 41 capas y 512 expertos enrutados por capa, segun la descripcion del empaquetado. Incorpora una torre de vision en bf16 que habilita la entrada de imagenes, ademas de un modulo de decodificacion especulativa denominado DFly2 que actua como drafter para acelerar la generacion. Las tablas Engram se distribuyen como parte del modelo y se leen desde el SSD por filas, lo que reduce la presion sobre la memoria unificada del sistema.
 
-El entrenamiento original del modelo base no se detalla en la informacion disponible (numero de tokens, composicion del dataset, uso de RLHF o DPO). La innovacion tecnica destacable de este pack es doble: por un lado, la cuantizacion STQ con codewords bidimensionales PAIR1 para los expertos y codebook SPEC1 para el tronco, que logra una fidelidad alta a 4 bits; por otro, la inclusion del drafter DFly2 para decodificacion especulativa, que acelera la generacion manteniendo la coherencia con el modelo original. El proceso de medida de calidad se realizo con productos en f32, KV cache de 8 bits y DFly2 desactivado durante la evaluacion.
+El empaquetado no entrena el modelo: aplica cuantizacion STQ sobre el checkpoint tencent/Hy4-flash. Los expertos enrutados se almacenan con codewords bidimensionales PAIR1 de 4 bits en orden de tile pair-major, mientras que el tronco, el lm_head y el embedding usan el codebook SPEC1 de 6 bits. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO. La innovacion tecnica destacable es la propia cuantizacion STQ combinada con la decodificacion especulativa DFly2 y la gestion fuera de memoria de las tablas Engram.
 
 ## Capacidades
 
-- Generacion de texto conversacional y multimodal: acepta entradas de imagen y texto (pipeline image-text-to-text).
-- Razonamiento y matemáticas: los KLD por categoria muestran buen comportamiento en math (0.0058) y reasoning (0.0137).
-- Generacion de codigo: categoria con la menor degradacion respecto al original (KLD 0.0060).
-- Procesamiento de contexto muy largo: ventana de hasta 1.048.576 tokens, adecuada para documentos extensos y conversaciones multi-turno prolongadas.
-- Capacidades multilingues: la evaluacion incluye una categoria multilingual con KLD 0.0168, aunque los idiomas concretos no estan disponibles.
-- Decodificacion especulativa integrada mediante el drafter DFly2, que acelera la inferencia.
+- Generacion de texto y comprension de imagenes gracias a la torre de vision incluida en bf16.
+- Razonamiento, matematicas y generacion de codigo, segun las categorias de evaluacion reportadas (code, math, reasoning).
+- Procesamiento de contexto muy largo, con ventana de hasta 1.048.576 tokens.
+- Capacidades multilingues, evaluadas en la categoria multilingual del informe de calidad.
+- Decodificacion especulativa integrada mediante el drafter DFly2, que acelera la generacion.
 - Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la informacion proporcionada.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional multimodal en local: el modelo puede mantener conversaciones multi-turno combinando imagenes y texto gracias a su vision tower y a su ventana de 1.048.576 tokens, lo que permite adjuntar capturas, diagramas o documentos escaneados dentro de una misma sesion.
-- Analisis de documentos extensos: con un contexto de mas de un millon de tokens, es posible introducir manuales tecnicos, expedientes o bases de codigo completas y formular preguntas sobre ellos sin fragmentacion.
-- Generacion de codigo en estaciones de trabajo Apple Silicon: la baja degradacion en la categoria code (KLD 0.0060) y la decodificacion especulativa lo hacen apto para autocompletado y refactorizacion asistida en un Mac con suficiente memoria unificada.
-- Razonamiento matematico y cientifico asistido: los KLD de math (0.0058) y science (0.0079) indican que el pack conserva bien el comportamiento del original en tareas de calculo y explicacion cientifica, util para tutoria o validacion de resultados.
-- Procesamiento de imagenes tecnicas: al ser image-text-to-text, puede describir diagramas, extraer texto de imagenes o responder preguntas sobre esquemas, integrable en flujos de documentacion tecnica.
-- Investigacion sobre cuantizacion y despliegue en Apple Silicon: el pack sirve como referencia reproducible para estudiar el impacto de STQ a 4 bits frente a 2.25 bits en un MoE de 104B, con metricas KLD por categoria publicadas.
-- Prototipado de agentes con contexto largo: aunque el soporte de tool calling no esta documentado, la ventana millonaria permite mantener el estado de tareas complejas en un unico contexto para experimentacion.
+- Analisis de documentos extensos con imagenes: la ventana de 1.048.576 tokens permite procesar manuales, informes o expedientes completos junto con sus figuras, usando la torre de vision para interpretar diagramas y tablas escaneadas.
+- Asistencia de codigo en local sobre Mac: el pack puede servir autocompletado y explicacion de codigo en un flujo de desarrollo integrado en el escritorio, aprovechando el rendimiento del motor sushi en Apple Silicon sin depender de la nube.
+- Procesamiento de imagenes medicas o tecnicas en entornos con requisitos de privacidad: al ejecutarse localmente en un Mac, los datos no salen del dispositivo, lo que encaja en flujos donde no se permite el envio a servicios externos.
+- Investigacion sobre cuantizacion extrema: sirve como referencia practica para estudiar el impacto de STQ a 4 y 6 bits comparando la KLD por categoria frente al checkpoint original, con datos publicados de code, math, reasoning, design, wikitext, multilingual, story y science.
+- Generacion de resumenes multilingues de material mixto texto-imagen: la evaluacion multilingue del pack respalda su uso en la sintesis de contenido en varios idiomas a partir de fuentes heterogeneas.
+- Prototipado de asistentes conversacionales multimodales en macOS: el pipeline image-text-to-text y el soporte conversacional permiten construir demos de chat que aceptan capturas de pantalla o fotos como entrada.
+- Evaluacion comparativa de decodificacion especulativa: el DFly2 incluido permite medir el efecto del drafter en latencia y throughput dentro de sushi, util para experimentos de optimizacion de inferencia.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor son metricas de fidelidad (KLD y top-1) frente al checkpoint original BF16, no benchmarks estandar de tareas. Se presentan a continuacion:
+Los datos publicados corresponden a la divergencia KL frente al checkpoint original en BF16, medida por sushi con cache KV de 8 bits y DFly2 desactivado, sobre ocho categorias, 2 prompts de 512 tokens cada uno y 7.859 posiciones.
 
-| Metrica | Sushi-STQ-4bpw | Sushi-STQ-2.25bpw |
-|---|---|---|
-| KLD global | 0.0194 | 0.1022 |
-| Top-1 | 96,30% | 91,72% |
-| Disco | 194 GiB | 163 GiB |
+| Pack | KLD | top-1 | Disco |
+|---|---|---|---|
+| Sushi-STQ-4bpw | 0,0194 | 96,30 % | 194 GiB |
+| Sushi-STQ-2.25bpw | 0,1022 | 91,72 % | 163 GiB |
 
-KLD por categoria:
+| Pack | code | math | reasoning | design | wikitext | multilingual | story | science |
+|---|---|---|---|---|---|---|---|---|
+| Sushi-STQ-4bpw | 0,0060 | 0,0058 | 0,0137 | 0,0166 | 0,0369 | 0,0168 | 0,0500 | 0,0079 |
+| Sushi-STQ-2.25bpw | 0,0290 | 0,0399 | 0,0875 | 0,1079 | 0,0802 | 0,1099 | 0,3256 | 0,0368 |
 
-| Categoria | Sushi-STQ-4bpw | Sushi-STQ-2.25bpw |
-|---|---|---|
-| code | 0.0060 | 0.0290 |
-| math | 0.0058 | 0.0399 |
-| reasoning | 0.0137 | 0.0875 |
-| design | 0.0166 | 0.1079 |
-| wikitext | 0.0369 | 0.0802 |
-| multilingual | 0.0168 | 0.1099 |
-| story | 0.0500 | 0.3256 |
-| science | 0.0079 | 0.0368 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: el pack ocupa aproximadamente 194 GiB en disco, de los cuales 76 GiB son pesos y 118 GiB son tablas Engram. Las tablas Engram se leen desde el SSD por filas y no se cargan en memoria de GPU, por lo que el requisito de memoria unificada se reduce respecto al total en disco, aunque el valor exacto no esta disponible.
-- GPU recomendadas: exclusivamente Apple Silicon; no se soportan GPU NVIDIA ni AMD con este pack.
-- Compatibilidad con consumer GPU: si, en equipos Apple Silicon con macOS 26.2 o superior y memoria unificada suficiente; los modelos concretos de Mac y la memoria por contexto se detallan en la documentacion de uso de sushi (no disponible en esta ficha).
-- Opciones de despliegue: unicamente el motor sushi 1.8.0 o superior (version no publicada aun en el momento de la model card). No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la decodificacion especulativa DFly2 esta incluida para acelerar la generacion, pero no se publican cifras.
+- VRAM o memoria unificada estimada: no disponible de forma explicita; el pack ocupa unos 194 GiB en disco, de los cuales 76 GiB son pesos y 118 GiB son tablas Engram que se leen desde el SSD y no se cargan en memoria de GPU.
+- Hardware objetivo: Apple Silicon con macOS 26.2 o posterior; no esta pensado para GPU NVIDIA ni AMD.
+- GPU recomendadas: no aplica; el motor sushi es nativo de Apple Silicon. No se especifican modelos de Mac concretos en la informacion disponible.
+- Opciones de despliegue: exclusivamente el motor sushi 1.8.0 o superior; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card remite a la documentacion de uso de sushi para consultar memoria y contexto por modelo de Mac.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy4-Flash-Sushi-STQ-4bpw | 104,18B | 1.048.576 | STQ (sushi) | tencent-hy-license | Hugging Face, requiere sushi 1.8.0+ |
-| Hy4-Flash-Sushi-STQ-2.25bpw | 104,18B | 1.048.576 | STQ (sushi) | tencent-hy-license | Hugging Face, requiere sushi 1.8.0+ |
-| tencent/Hy4-flash (BF16) | 104,18B | 1.048.576 | safetensors | tencent-hy-license | Hugging Face |
+| Hy4-Flash-Sushi-STQ-4bpw | 104,18 mil millones | 1.048.576 | KLD 0,0194; top-1 96,30 % | tencent-hy-license | Solo motor sushi en Apple Silicon |
+| Hy4-Flash-Sushi-STQ-2.25bpw | no disponible | 1.048.576 | KLD 0,1022; top-1 91,72 % | tencent-hy-license | Solo motor sushi en Apple Silicon |
+| tencent/Hy4-flash (original BF16) | no disponible | no disponible | Referencia de calidad | tencent-hy-license | Pesos originales en Hugging Face |
 
-La comparativa se limita a la familia Sushi y al modelo base, ya que no se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada. El pack de 4 bpw ofrece mejor fidelidad que el de 2.25 bpw a costa de 31 GiB adicionales de disco.
+No se dispone de datos sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta del motor sushi: requiere sushi 1.8.0 o superior, version que segun la model card aun no se ha publicado, y macOS 26.2 o posterior. No funciona con otros runtimes.
-- Exclusivo para Apple Silicon: no es desplegable en GPU NVIDIA, AMD ni en CPU x86, lo que limita su uso en infraestructura de servidores convencional.
-- Licencia tencent-hy-license: es una licencia "other" derivada del modelo base; deben revisarse sus terminos para uso comercial antes de desplegar en produccion.
-- Idiomas soportados no documentados: aunque existe una categoria multilingual en la evaluacion, no se especifican los idiomas cubiertos.
-- Riesgo de alucinacion: inherente a los modelos generativos; la cuantizacion a 4 bits introduce una degradacion medible (KLD 0.0194), mayor en las categorias story (0.0500) y wikitext (0.0369).
-- Rendimiento en disco: las tablas Engram se leen desde SSD, por lo que la latencia puede depender de la velocidad del almacenamiento del equipo.
-- Sin datos de benchmarks estandar ni de tool calling: no hay evidencia publicada sobre su rendimiento en tareas de agente o function calling.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay validacion comunitaria ni reportes independientes de uso.
+- Dependencia total del motor sushi 1.8.0 o superior y de macOS 26.2 o posterior; no puede ejecutarse en otros runtimes ni en GPU de otros fabricantes.
+- El pack requiere unos 194 GiB de disco, con 118 GiB correspondientes a tablas Engram que deben residir en SSD y leerse por filas, lo que impone requisitos de almacenamiento y de ancho de banda de disco.
+- La cuantizacion introduce perdida de calidad respecto al original: la KLD global es de 0,0194, con el peor valor en la categoria story (0,0500) y wikitext (0,0369).
+- Riesgo de alucinacion inherente al modelo base; no se documentan mitigaciones especificas en el pack.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponible; solo se confirma que existe una categoria multilingue en la evaluacion de calidad.
+- Licencia tencent-hy-license: es necesario revisar los terminos del modelo base antes de cualquier uso comercial, ya que el pack es una obra derivada sujeta a dicha licencia.
+- No se documentan capacidades de tool calling, agentes ni modo thinking, por lo que no deben asumirse en produccion sin verificacion previa.
+- El numero de parametros activos del MoE no esta disponible, lo que dificulta estimar el coste computacional real por token.
 
 ## Enlaces
 
-- [Hugging Face: beamster/Hy4-Flash-Sushi-STQ-4bpw](https://huggingface.co/beamster/Hy4-Flash-Sushi-STQ-4bpw)
-- [Modelo base: tencent/Hy4-flash](https://huggingface.co/tencent/Hy4-flash)
-- [Licencia Tencent Hy](https://huggingface.co/tencent/Hy4-flash/blob/main/LICENSE)
-- [Motor sushi (repositorio)](https://github.com/beamivalice/sushi)
-- [Documentacion de uso de sushi](https://github.com/beamivalice/sushi/blob/main/docs/usage.md)
-- [Pack hermano: Sushi-STQ-2.25bpw](https://huggingface.co/beamster/Hy4-Flash-Sushi-STQ-2.25bpw)
-- [mlx-serve, proyecto del que deriva sushi](https://github.com/ddalcu/mlx-serve)
+- Modelo en Hugging Face: https://huggingface.co/beamster/Hy4-Flash-Sushi-STQ-4bpw
+- Modelo base: https://huggingface.co/tencent/Hy4-flash
+- Licencia del modelo base: https://huggingface.co/tencent/Hy4-flash/blob/main/LICENSE
+- Repositorio del motor sushi: https://github.com/beamivalice/sushi
+- Documentacion de uso de sushi: https://github.com/beamivalice/sushi/blob/main/docs/usage.md
+- Pack hermano de 2,25 bpw: https://huggingface.co/beamster/Hy4-Flash-Sushi-STQ-2.25bpw
+- Proyecto mlx-serve (origen de sushi): https://github.com/ddalcu/mlx-serve

@@ -56,11 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Thox-ai/ThoxHeretic-27B · Hugging Face",
-      "url": "https://huggingface.co/Thox-ai/ThoxHeretic-27B",
-      "snippet": "Thox-ai / ThoxHeretic-27B like 0 Follow THOX.ai LLC 9 Image-Text-to-Text GGUF English thox uncensored abliterated multimodal qwen imatrix conversational License:apache-2.0 Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this model"
-    }
-  ]
+  "sources": []
 }

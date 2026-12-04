@@ -2,109 +2,116 @@
 
 ## Resumen
 
-Qwopus3.8-27B-Coder-Flash-MLX-Balanced es una cuantizacion de precision mixta en formato MLX del modelo Jackrong/Qwopus3.8-27B-Coder-Flash, un transformer de 27.356.728.560 parametros (27,36 B) orientado a generacion de codigo y uso de herramientas. La publica el usuario Shiftedx como variante "Balanced" dentro de una coleccion de cuantizaciones MLX para Apple Silicon, junto a una variante "Fast" con menor huella de memoria y mayor velocidad de decodificacion. El modelo base declara arquitectura qwen3_5 y licencia Apache-2.0, con soporte de vision (pesos BF16) y decodificacion especulativa nativa mediante MTP (multi-token prediction).
+Qwopus3.8-27B-Coder-Flash-MLX-Balanced es una cuantizacion en precisión mixta para MLX del modelo Jackrong/Qwopus3.8-27B-Coder-Flash, un modelo de 27.356.728.560 parámetros orientado a generación de código y uso de herramientas, con arquitectura derivada de la familia Qwen 3.5 (tag `qwen3_5`). Lo publica el usuario Shiftedx como artefacto experimental para ejecución local en Apple Silicon, y su interés radica en que comprime un modelo de ~27B en 23,8 GB de pesos manteniendo capas críticas en 8 bits y proyecciones recurrentes en BF16, lo que permite servirlo en un Mac con 64 GiB de memoria unificada.
 
-El interes practico de esta ficha esta en que no es un checkpoint entrenado desde cero, sino un artefacto de despliegue: una receta de cuantizacion concreta (4 bits en MLP con grupo 32, 8 bits en atencion, embeddings, cabeza y ocho capas MLP finales, y 96 proyecciones de gating recurrentes en BF16) pensada para ejecutarse en un solo equipo Apple Silicon de 64 GiB. El autor publica mediciones locales de velocidad y de recuperacion en contexto largo, ademas de un recetario de cuantizacion, un manifiesto de hashes y un contrato de evaluacion.
+La receta de cuantización es selectiva: MLP en 4 bits con grupo 32, catorce proyecciones de baja sensibilidad en grupo 64, y atención, embeddings, cabeza de salida y ocho capas MLP finales en 8 bits con grupo 64. Además conserva 96 proyecciones de gating recurrentes en BF16, el tokenizador y plantilla del publicador, la torre de visión en BF16 y el mecanismo nativo de multi-token prediction (MTP).
 
-Es relevante ahora porque ejemplifica una tendencia: checkpoints de codigo de ~27 B con contexto de 128 K que se distribuyen ya cuantizados para hardware de consumo, con decodificacion especulativa integrada y validaciones de capacidad publicadas junto a los pesos. La contrapartida es que se trata de un artefacto experimental, sin benchmarks academicos y con una edicion de direccion de rechazo no verificada.
+El modelo está pensado para decodificación estructurada y flujos agénticos con contexto largo (hasta 131.072 tokens configurados), y el autor reporta 6 de 8 tareas superadas en un smoke test de código, con fallos en weighted interval scheduling y semántica de caché TTL. La licencia es Apache 2.0, los idiomas declarados son inglés y chino, y el estado del artefacto es explícitamente experimental: la reducción de rechazos, la fidelidad respecto a BF16 y el MTP nativo en contexto largo permanecen sin verificar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia qwen3_5), con MTP nativo y soporte de vision; pesos BF16 en el modelo base |
-| Parametros totales | 27.356.728.560 (27,36 B) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | 131.072 tokens configurados (128 K); 65.536 tokens (64 K) como opcion recomendada; prompt y salida comparten el limite |
-| Tipos de cuantizacion | MLX de precision mixta: MLP a 4 bits grupo 32; 14 proyecciones de baja sensibilidad a grupo 64; atencion, embeddings, cabeza y ocho capas MLP finales a 8 bits grupo 64; 96 proyecciones de gating recurrentes en BF16; vision en BF16 |
-| Idiomas soportados | ingles (en), chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria MLX); repo de 23,8 GB |
+| Arquitectura | Transformer derivado de Qwen 3.5 (tag `qwen3_5`), con MTP nativo y torre de visión BF16 |
+| Parametros totales | 27.356.728.560 |
+| Parametros activos | no disponible (no se declara MoE) |
+| Longitud de contexto | 131.072 tokens configurados en el ejemplo de servicio (prompt y salida comparten ventana); validado en replay a 64K y 128K |
+| Tipos de cuantizacion | MLP 4 bits grupo 32; 14 proyecciones de baja sensibilidad a 4 bits grupo 64; atención, embeddings, cabeza y 8 capas MLP finales a 8 bits grupo 64; 96 proyecciones de gating recurrentes en BF16; visión en BF16 |
+| Idiomas soportados | en, zh |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería `mlx`), repo de 23,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de la familia qwen3_5 con 27,36 B de parametros, segun los metadatos del repositorio. La model card describe componentes propios de las arquitecturas hibridas recientes: proyecciones de gating recurrentes (96 de ellas conservadas en BF16 en esta cuantizacion), una cabeza de prediccion multi-token (MTP) nativa con profundidades 1 a 3, y una torre de vision en BF16 que permite entrada de imagen. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+La model card no documenta el entrenamiento del modelo base: no se indica número de tokens, composición del dataset ni si hubo RLHF o DPO. Lo que sí se describe es la transformación aplicada por Shiftedx sobre Jackrong/Qwopus3.8-27B-Coder-Flash: una cuantización de precisión mixta con receta explícita en `quantization_recipe.json`, donde las capas más sensibles (atención, embeddings, cabeza de salida y las ocho capas MLP finales) se mantienen en 8 bits y las proyecciones de gating recurrentes se conservan íntegras en BF16. El resultado son 23,74 GB de pesos.
 
-Esta publicacion no entrena: convierte los pesos BF16 del checkpoint fijado de Jackrong mediante pesos en streaming y aplica una receta de cuantizacion selectiva documentada en quantization_recipe.json. La innovacion tecnica destacable es la decodificacion especulativa: el autor reporta que las profundidades MTP 1-3 y el decodificador DFlash2 (modelo separado, incoai/Qwen3.8-27B-DFlash2) coincidieron con la generacion greedy plana en 4 de 4 sondas de texto, y que en dos prompts cortos de codigo y prosa se midieron 20,2 tok/s en modo plano, 45,5 tok/s con MTP3 y 90,3 tok/s con DFlash2 sobre Kapitsa 0.2.31. Ademas, la model card menciona una edicion experimental de direccion de rechazo (strength 0,5 sobre las salidas de atencion de las capas 10 a 17) cuya eficacia y fidelidad respecto a BF16 no estan verificadas.
+El artefacto incorpora una edición experimental que aplica una fuerza de 0,5 sobre las salidas de atención en las capas 10 a 17, presumiblemente orientada a modificar el comportamiento de rechazo del modelo; el autor advierte que la reducción de rechazos no está verificada. También se conserva el mecanismo nativo de multi-token prediction (MTP) con profundidad 3, que el autor reporta como superado en 8 de 8 casos de esquema original, aunque su comportamiento en contexto largo sigue sin validar. La inferencia se plantea con el servidor Kapitsa (v0.2.27 o superior) y el draft model incoai/Qwen3.8-27B-DFlash2 para decodificación especulativa.
 
 ## Capacidades
 
-- Generacion de texto y codigo: el autor reporta 6 de 8 tareas ejecutables superadas en un smoke test de codigo, con fallos en weighted interval scheduling y en semantica de cache TTL.
-- Razonamiento multi-paso con modo thinking desactivable mediante chat_template_kwargs={"enable_thinking": false}.
-- Uso de herramientas (tool use) y function calling, validado en la prueba de recuperacion con herramientas.
-- Recuperacion en contexto largo: pruebas de retrieval a 64 K y 128 K superadas segun la model card.
-- Vision: entrada de imagen con torre BF16; en ocho preguntas de imagen, el JSON normalizado coincidio 8 de 8 y el JSON estricto sin fences 4 de 8.
-- Decodificacion especulativa: MTP nativo (profundidades 1-3) y DFlash2 como modelo draft separado.
-- Multilingue limitado a ingles y chino.
-- Cache de codigo para decodificacion repetida con contexto cacheado.
+- Generación de código y prosa técnica, con decodificación medida a 90,2 tok/s en modo Balanced sobre M4 Max.
+- Decodificación estructurada JSON: 128,1 tok/s en Balanced y 165,6 tok/s en la variante Fast; 12 de 12 casos retenidos superados con los esquemas proporcionados.
+- Uso de herramientas (tool use) validado en replay de contexto a 64K y 128K.
+- Recuperación (retrieval) en contexto largo, validada a ambas longitudes.
+- Codificación con caché de contexto: 78,4 tok/s a 64K y 61,9 tok/s a 128K.
+- Capacidades de visión heredadas de la torre BF16 del modelo base (no se detalla el alcance).
+- Modo thinking desactivable mediante `chat_template_kwargs={"enable_thinking":false}`; el autor recomienda desactivarlo.
+- Multilingüe limitado a inglés y chino según los metadatos.
+- Decodificación especulativa mediante DFlash2 y MTP nativo de profundidad 3.
 
 ## Casos de uso
 
-- Asistente de codigo local en Mac: el modelo cabe en un Apple Silicon de 64 GiB y decodifica a 78,4 tok/s con contexto cacheado de 64 K, lo que permite iterar sobre un repositorio mediano sin salir del equipo.
-- Revision de codigo con contexto largo: con 128 K de ventana se puede cargar un conjunto amplio de ficheros y discutir cambios; el autor midio 61,9 tok/s en decodificacion cacheada a esa longitud, con un primer turno en frio de 579 s.
-- Agentes con tool calling: la validacion de herramientas superada permite encadenar llamadas a APIs o ejecutores de codigo en pipelines de agentes de un solo paso de inferencia local.
-- Extraccion estructurada de imagenes: con 8 de 8 en JSON normalizado en preguntas de imagen, es utilizable para convertir capturas o diagramas en registros estructurados, validando siempre el esquema y eliminando fences.
-- Prototipado de pipelines de CI/CD: integrable via servidor compatible con /v1/chat/completions (Kapitsa) para generar parches o tests en un runner con GPU Apple, aceptando temperatura 0 y top_p 1 para reproducibilidad.
-- Investigacion sobre cuantizacion: el recetario, el manifiesto de hashes y el contrato de evaluacion publicados lo convierten en un banco de pruebas para estudiar el impacto de la precision mixta en tareas de codigo.
-- Despliegue con decodificacion especulativa: util para medir el rendimiento de MTP frente a DFlash2 en hardware de consumo antes de adoptar estas tecnicas en produccion.
+- Asistente de código en local sobre Apple Silicon: el modelo cabe en 23,8 GB y permite autocompletado y generación de funciones en un Mac Studio o MacBook Pro con 64 GiB, sin depender de la nube.
+- Generación de JSON estructurado en pipelines: con los esquemas proporcionados y decodificación a 128 tok/s, encaja en extracción de datos, clasificación y formateo de respuestas para APIs internas.
+- Agentes con tool calling en contexto largo: la validación a 64K y 128K con uso de herramientas permite mantener conversaciones multi-turno con documentos extensos y llamadas a funciones.
+- Análisis de repositorios completos: la ventana de 131.072 tokens admite volcar varios ficheros y mantener el contexto en caché durante sesiones de refactorización, con decodificación sostenida de 61,9 tok/s a 128K.
+- Prototipado de asistentes bilingües inglés-chino: para equipos que trabajan con documentación en ambos idiomas y necesitan un modelo local sin coste por token.
+- Evaluación de técnicas de cuantización: la receta explícita y los manifiestos de hashes lo convierten en un banco de pruebas para estudiar el impacto de precisión mixta en modelos de ~27B.
+- Servicio privado de inferencia: el comando de ejemplo usa `kapitsa serve --private --local`, adecuado para entornos con requisitos de confidencialidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos son mediciones locales del autor:
+Los datos publicados son de rendimiento de decodificación y validación funcional, no de benchmarks académicos estándar.
 
-| Medicion local (M4 Max 40-core GPU / 64 GiB) | 64 K | 128 K |
+| Metrica | Balanced | Fast |
+|---|---:|---:|
+| Decodificación JSON estructurado (tok/s) | 128,1 | 165,6 |
+| Decodificación código/prosa (tok/s) | 90,2 | 108,0 |
+| Casos de salida estructurada superados | 12/12 | no disponible |
+| Smoke test de código | 6/8 | no disponible |
+
+Mediciones sobre M4 Max con 64 GiB, mediana de tres repeticiones, con Kapitsa 0.2.31 y DFlash2.
+
+| Replay de contexto | 64K | 128K |
 |---|---:|---:|
 | Tokens de prompt | 61.441 | 126.976 |
-| Turno en frio | 192,87 s | 579,09 s |
-| Decodificacion de codigo con cache | 78,4 tok/s | 61,9 tok/s |
+| Turno en frío (s) | 192,87 | 579,09 |
+| Decodificación con caché (tok/s) | 78,4 | 61,9 |
 
-| Modo de decodificacion (Kapitsa 0.2.31, dos prompts cortos) | tok/s |
-|---|---:|
-| Plano (sin especulacion) | 20,2 |
-| MTP3 nativo | 45,5 |
-| DFlash2 | 90,3 |
-
-Condiciones declaradas: un slot, cache en disco desactivada, greedy, thinking desactivado, una ejecucion por celda de contexto.
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: los pesos ocupan 23,74 GB; con overhead de ejecucion y cache KV para 128 K conviene disponer de 64 GiB de memoria unificada, como el equipo de referencia (M4 Max, 40 nucleos de GPU, 64 GiB).
-- GPU recomendadas: Apple Silicon de gama alta (M4 Max y superiores) para contexto completo; en equipos con menos memoria unificada, reducir a 64 K o usar la variante Fast.
-- GPU NVIDIA: no hay datos de despliegue en CUDA en la informacion disponible, ya que los pesos estan en formato MLX.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente; no se documenta su ejecucion en RTX 4090 u otras GPU discretas.
-- Opciones de despliegue: servidor Kapitsa (0.2.27 o 0.2.31) con soporte de DFlash2 y MTP; descarga mediante hf download. No se documentan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: ver tabla de benchmarks; el primer turno en contexto largo es el principal cuello de botella (192,87 s a 64 K y 579,09 s a 128 K).
+- VRAM o memoria unificada: 23,74 GB de pesos más overhead de contexto y caché KV; en la práctica se validó con 64 GiB en M4 Max.
+- GPU recomendadas: Apple Silicon con memoria unificada amplia (M4 Max 64 GiB es la referencia medida); no hay datos publicados para A100, H100 ni RTX 4090, y el formato MLX no es compatible con CUDA.
+- Cabe en GPU de consumo: solo en el ecosistema Apple Silicon; en GPUs NVIDIA no es desplegable directamente por el formato.
+- Opciones de despliegue: servidor Kapitsa (v0.2.27 o superior) con DFlash2 como draft model; la librería declarada es `mlx`.
+- Latencia: turno en frío de 192,87 s a 64K y 579,09 s a 128K; decodificación de 61,9 a 128 tok/s según modo y longitud de contexto.
+- Configuración recomendada: `temperature=0`, `top_p=1`, `top_k=0`, thinking desactivado, un solo slot y caché de disco desactivada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Shiftedx/Qwopus3.8-27B-Coder-Flash-MLX-Balanced | 27,36 B | 131.072 | MLX precision mixta (4/8 bits + BF16 selectivo) | Apache-2.0 | Hugging Face, 0 descargas |
-| Shiftedx/Qwopus3.8-27B-Coder-Flash-MLX-Fast | no disponible | no disponible | MLX, menor memoria y decodificacion mas rapida | Apache-2.0 (heredada) | Hugging Face |
-| mlx-community/Qwopus3.8-27B-Coder-Flash-4bit | 27 B | no disponible | MLX 4 bits | no disponible | Hugging Face |
-| Jackrong/Qwopus3.8-27B-Coder-Flash (base) | 27,36 B | no disponible | BF16 safetensors | Apache-2.0 | Hugging Face |
+| Qwopus3.8-27B-Coder-Flash-MLX-Balanced | 27,36B | 131.072 | MLX safetensors, precision mixta | Apache 2.0 | 23,74 GB, validado en M4 Max |
+| Qwopus3.8-27B-Coder-Flash-MLX-Fast | 27,36B | no disponible | MLX safetensors | Apache 2.0 | Variante del mismo autor, mayor throughput (165,6 tok/s en JSON) |
+| Jackrong/Qwopus3.8-27B-Coder-Flash | 27,36B | no disponible | safetensors (BF16 presumiblemente) | Apache 2.0 | Modelo base sin cuantizar; requiere más memoria |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada; la unica comparacion publicada es la recomendacion del autor de elegir Balanced por mayor puntuacion local de codigo y Fast por menor memoria y mayor velocidad.
+No se dispone de datos de benchmarks comparativos con otras familias (Qwen Coder, DeepSeek Coder, Codestral) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: la propia model card lo etiqueta como experimental y declara que la reduccion de rechazos y la fidelidad respecto a BF16 no estan verificadas.
-- Sin benchmarks academicos publicados; las unicas metricas son mediciones locales de un unico equipo y una ejecucion por celda.
-- Fallos documentados en el smoke test de codigo: weighted interval scheduling y semantica de cache TTL.
-- Vision limitada: el JSON estricto sin fences solo coincidio en 4 de 8 preguntas de imagen; hay que eliminar fences y validar el esquema de salida.
-- Cobertura de idiomas restringida a ingles y chino; no se documenta castellano.
-- Las pruebas de MTP solo cubren texto, imagen fija y secuencias cortas; el comportamiento de MTP en contexto largo no esta probado.
-- Requiere el decodificador DFlash2 como modelo separado para la decodificacion especulativa; no viene incluido en los pesos.
-- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de sesgo ni de robustez en la informacion disponible.
-- Licencia Apache-2.0 permite uso comercial, pero el caracter experimental y la falta de validacion desaconsejan produccion sin evaluacion propia.
-- Repositorio sin descargas ni likes en el momento de la consulta, lo que reduce la evidencia de uso comunitario.
+- Artefacto marcado como experimental por el propio autor; no apto para producción sin validación propia.
+- El smoke test de código falla en 2 de 8 tareas: weighted interval scheduling y semántica de caché TTL.
+- La reducción de rechazos mediante la edición en capas 10-17 no está verificada, y sus efectos secundarios sobre la calidad son desconocidos.
+- La fidelidad respecto al modelo en BF16 no está comprobada.
+- El MTP nativo en contexto largo permanece sin verificar.
+- Solo inglés y chino declarados; el rendimiento en castellano no está evaluado.
+- Riesgo de alucinación inherente a modelos de ~27B sin datos de evaluación publicados.
+- El formato MLX limita el despliegue a hardware Apple; no hay soporte CUDA, vLLM ni llama.cpp documentado.
+- El turno en frío a 128K supera los 9 minutos, lo que condiciona su uso interactivo con contextos muy largos.
+- Sesgos conocidos: no documentados en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero al ser una cuantización de un modelo de terceros conviene revisar las condiciones del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Shiftedx/Qwopus3.8-27B-Coder-Flash-MLX-Balanced
+- Hugging Face: https://huggingface.co/Shiftedx/Qwopus3.8-27B-Coder-Flash-MLX-Balanced
 - Modelo base: https://huggingface.co/Jackrong/Qwopus3.8-27B-Coder-Flash/tree/c7d46e5dadf43ab838f2d594839805b2c2f6ccd3
 - Variante Fast: https://huggingface.co/Shiftedx/Qwopus3.8-27B-Coder-Flash-MLX-Fast
-- Coleccion de cuantizaciones MLX: https://huggingface.co/collections/Shiftedx/qwopus38-27b-flash-mlx-quants
-- Cuantizacion de mlx-community: https://huggingface.co/mlx-community/Qwopus3.8-27B-Coder-Flash-4bit
-- Decodificador DFlash2: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
+- Draft model DFlash2: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
 - Servidor Kapitsa v0.2.27: https://github.com/nace-ai/kapitsa/tree/v0.2.27
+- Receta de cuantización: `quantization_recipe.json` (en el repo)
+- Perfiles de salida estructurada: `structured_output_profiles.json` (en el repo)
+- Validación de salida estructurada: `structured_output_validation.json` (en el repo)
+- Contrato de evaluación: `evaluation_summary.json` (en el repo)
+- Manifiesto de hashes: `weights_manifest.json` (en el repo)

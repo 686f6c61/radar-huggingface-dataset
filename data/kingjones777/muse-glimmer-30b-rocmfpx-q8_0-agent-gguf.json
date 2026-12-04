@@ -63,31 +63,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "kingjones777/Muse-Glimmer-30B-ROCmFP4-Strix-Halo-DFlash-GGUF · Hugging Face",
-      "url": "https://huggingface.co/kingjones777/Muse-Glimmer-30B-ROCmFP4-Strix-Halo-DFlash-GGUF",
-      "snippet": "Four ROCmFP4 quantisations of Meta&#x27;s Muse-Glimmer-30B built for AMD Ryzen AI Max+ 395 / Radeon 8060S / gfx1151, bundled with the DFlash speculative drafter and vision projector. ROCmFP4 is a runtime tensor format that exists only in the ROCmFPX fork of llama.cpp; Muse Glimmer support exists only in current upstream — this build ports the model forward into the ROCmFPX base so the two can meet."
-    },
-    {
-      "title": "Muse-Glimmer-30B-Q4_0_ROCMFP4_STRIX-GGUF - Hugging Face",
-      "url": "https://huggingface.co/kingjones777/Muse-Glimmer-30B-Q4_0_ROCMFP4_STRIX-GGUF",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - cobusgreyling/Muse-Glimmer: Introducing Muse Glimmer: open ...",
-      "url": "https://github.com/cobusgreyling/Muse-Glimmer/tree/main",
-      "snippet": "Introducing Muse Glimmer: open-weight 30B agentic multimodal model that runs on your device (Meta). Interactive local agent lab + guide. Apache 2.0 · on-device AI · function calling - cobusgreyling..."
-    },
-    {
-      "title": "Muse Glimmer - Meta",
-      "url": "https://developer.meta.com/ai/models/muse-glimmer/",
-      "snippet": "An open 30B model for always-on local agents. Runs on a single GPU, Apache 2.0 licensed. Tuned for tool use, long tasks, and failure recovery."
-    },
-    {
-      "title": "Model API | Get the model - dev.meta.ai",
-      "url": "https://dev.meta.ai/docs/muse-glimmer/get-the-model",
-      "snippet": "Get the model Download Muse Glimmer from Hugging Face and pick the build that matches your runtime. Everything runs offline once the weights land: there&#x27;s no API key and no gated access."
-    }
-  ]
+  "sources": []
 }

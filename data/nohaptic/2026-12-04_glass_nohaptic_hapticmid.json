@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "NOHAPTIC/2026-12-04_glass_nohaptic_hapticmid",
+  "slug": "nohaptic-2026-12-04_glass_nohaptic_hapticmid",
+  "author": "NOHAPTIC",
+  "url": "https://huggingface.co/NOHAPTIC/2026-12-04_glass_nohaptic_hapticmid",
+  "created_at": "2026-12-04T13:47:45.000Z",
+  "updated_at": "2026-12-04T13:49:32.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8392784168,
+  "storage_human": "8.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Lidl Rungis 94150 (adresse, téléphone et horaires) - Alternativi",
+      "url": "https://alternativi.fr/annuaire/lidl/rungis-94150",
+      "snippet": "Nov 8, 2026 · L'établissement Lidl, situé dans la ville de Rungis au code postal 94150, est une enseigne de grande distribution bien …"
+    }
+  ]
+}

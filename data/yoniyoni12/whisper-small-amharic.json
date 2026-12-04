@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "yoniyoni12/whisper-small-amharic",
+  "slug": "yoniyoni12-whisper-small-amharic",
+  "author": "yoniyoni12",
+  "url": "https://huggingface.co/yoniyoni12/whisper-small-amharic",
+  "created_at": "2026-11-14T10:25:13.000Z",
+  "updated_at": "2026-12-04T20:38:13.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 69,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 11605202437,
+  "storage_human": "11.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

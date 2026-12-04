@@ -2,105 +2,106 @@
 
 ## Resumen
 
-SO-CODE-VTLR es un modelo de lenguaje de investigación desarrollado por el usuario dimitarpg13 dentro del programa "semsimula", una línea de trabajo sobre modelos de lenguaje conservativos basados en mecánica lagrangiana y potenciales escalares. No es un transformer ni usa atención: se trata de una arquitectura alternativa, sin atención y con memoria constante en inferencia, entrenada sobre código Python del dataset CodeParrot. El modelo tiene 76.572.109 parámetros y se entrenó sobre exactamente 315.392.000 tokens.
+SO-CODE-VTLR (identificador completo `semsimula-ladder-live-code-d384-l2-none-norc-sr2-vtlr0p25`) es un modelo de lenguaje de investigación desarrollado por dimitarpg13 dentro de la familia SemSimula, una línea de trabajo que explora modelos de lenguaje conservativos basados en mecánica lagrangiana en lugar de la atención de los transformers. Este modelo concreto es un control experimental: replica la arquitectura SO-CODE (cinco canales de contexto, 76,6 millones de parámetros, 384 dimensiones ocultas y dos capas) pero entrena el banco de potenciales V_θ con una tasa de aprendizaje reducida a una cuarta parte (×0,25). Su propósito no es ofrecer un modelo de producción, sino aislar si la ralentización del potencial corrige el fallo de "pozos muertos" observado al añadir un sexto canal de contexto.
 
-Este checkpoint concreto es un control experimental, no un modelo pensado para producción. Su propósito es aislar una variable en un estudio pre-registrado sobre "pozos muertos" (dead wells) en el banco de potenciales V_θ: se entrena con la tasa de aprendizaje de V_θ multiplicada por 0,25 manteniendo cinco canales de contexto, para comprobar si ralentizar el potencial corrige el fallo observado al añadir un sexto canal. La hipótesis es que el sexto canal no aporta nada en código y que la mejora aparente proviene del ajuste del optimizador, no de la arquitectura.
+El contexto del experimento es una ablación escalonada (ladder study) pre-registrada sobre generación de código Python con el dataset CodeParrot. El modelo base SO-CODE alcanza una perplejidad de validación de 6,00; al añadir un sexto canal (XI6-CODE) la perplejidad se degrada un 42,6% hasta 8,55 porque los pozos de potencial de la segunda capa mueren. SO-CODE-VTLR demuestra que reducir la tasa de aprendizaje del potencial a ×0,25 mantiene los pozos vivos y recupera el rendimiento, con una perplejidad asentada de 6,09 (+1,6% frente a SO-CODE).
 
-El resultado declarado es una perplejidad de validación de 6,09 en el bloque 512 sobre CodeParrot clean (Python), un 1,6 % peor que la línea base SO-CODE (6,00) y prácticamente empatado con la pantalla B de seis canales (5,98). El modelo es relevante como evidencia empírica en investigación de arquitecturas alternativas y como ejemplo de metodología pre-registrada con ablaciones controladas, no como herramienta de generación de código lista para usar.
+La relevancia es metodológica: es un modelo de ablación con hipótesis pre-registradas y resultados verificables paso a paso, útil para investigadores que estudien arquitecturas alternativas a la atención, modelos basados en energía o dinámicas de optimización en bancos de potenciales. No es un modelo pensado para uso comercial ni para tareas generativas de propósito general.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No transformer, sin atención (attention-free), modelo de lenguaje conservativo con potencial escalar y mecánica lagrangiana; integración BAOAB, potencial gaussiano anisotrópico, geometría riemanniana con métrica de Jacobi |
-| Parámetros totales | 76.572.109 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrenamiento y evaluación con bloques de 512 tokens) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Inglés (en) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (repo de 0,3 GB); no se indica safetensors ni GGUF |
+| Arquitectura | Modelo de lenguaje conservativo (parFLM) no-transformer, sin atención, con potencial gaussiano anisotrópico y dinámica BAOAB; 2 capas, dimensión 384 |
+| Parametros totales | 76.572.109 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (evaluado a bloques de 512 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | PyTorch (`pytorch`); tamaño del repo 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un modelo de lenguaje conservativo ("conservative language model") que sustituye la atención por un sistema dinámico con un potencial escalar V_θ y formulación lagrangiana. El modelo integra la dinámica con el esquema BAOAB y emplea un potencial gaussiano anisotrópico sobre una geometría riemanniana definida por la métrica de Jacobi, con geodesicas riemannianas. La inferencia es de memoria constante, una propiedad propia de las arquitecturas sin atención. El modelo organiza el contexto en canales ("context channels"); este checkpoint usa cinco, igual que la línea base SO-CODE, y la variable experimental es únicamente la tasa de aprendizaje de V_θ, reducida a ×0,25.
+El modelo pertenece a la familia parFLM (particle field language model) de SemSimula: una arquitectura sin atención que modela la generación de tokens mediante un sistema de partículas con potencial escalar conservativo, integrado con el esquema BAOAB (integración estocástica tipo Langevin). Incorpora geometría riemanniana con geodésicas y métrica de Jacobi, un potencial gaussiano anisotrópico y un banco de potenciales V_θ compartido entre canales de contexto. La inferencia tiene memoria constante por diseño, una propiedad poco común en transformers. En esta variante concreta (VTLR, "V_θ learning rate") el único cambio respecto a SO-CODE es la tasa de aprendizaje del optimizador del banco de potenciales, reducida a ×0,25; la arquitectura y el número de parámetros son idénticos.
 
-El entrenamiento usó exactamente 315.392.000 tokens (19.250 pasos × 32 × 512) sobre CodeParrot clean, con el schedule WSD del "ladder": 16.250 pasos con el schedule y 3.000 pasos adicionales a la tasa de aprendizaje mínima. Todos los modelos de la comparativa parten del paso 0 con semilla 0 y los mismos batches, de modo que las evaluaciones están emparejadas paso a paso. La evaluación se hace sobre los primeros 2 millones de tokens de los ficheros de validación de CodeParrot, con split a nivel de fichero. La ejecución duró 5,98 horas en una sola sesión, sin disparos del watchdog, con una subida máxima de 0,074 entre pérdidas de entrenamiento registradas, norma de gradiente mediana de 0,49 tras el paso 2.000 (máximo 1,86 en el paso 500, durante el warmup) y monitor de fuga SCAF en estado CLEAN en las cuatro auditorías.
+El entrenamiento utilizó exactamente 315.392.000 tokens (19.250 pasos × 32 de batch × 512 de secuencia) sobre `codeparrot/codeparrot-clean-train`, con el schedule WSD del ladder durante 16.250 pasos y 3.000 pasos adicionales a la tasa mínima. Todos los modelos de la tabla parten del paso 0 con semilla 0 y los mismos batches, lo que permite comparaciones emparejadas paso a paso. La ejecución completa duró 5,98 horas en una sola sesión, sin disparos del watchdog y con una subida máxima de pérdida entre pasos registrados de 0,074. No se menciona RLHF ni DPO; el objetivo es modelado de lenguaje autorregresivo puro.
 
 ## Capacidades
 
-- Generación de texto autoregresiva sobre código Python, con perplejidad de validación de 6,09 en bloques de 512 tokens.
-- Modelado de lenguaje de dominio específico (código) entrenado exclusivamente con CodeParrot clean.
-- Inferencia con memoria constante, sin coste de atención que crezca con la longitud de secuencia.
-- Capacidad de control experimental: el modelo incorpora canales de contexto cuyo número y escala son configurables, lo que permite ablaciones de mecanismo reproducibles.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo thinking, visión ni audio.
-- Multilingüe: no; solo inglés (y código Python).
+- Generación de texto autorregresiva en inglés, orientada experimentalmente a código Python.
+- Modelado de lenguaje con perplejidad competitiva dentro de su familia (6,09 asentada en validación de CodeParrot a bloque 512).
+- Inferencia con memoria constante gracias a su formulación sin atención.
+- Capacidades de razonamiento, matemáticas, visión, audio y tool calling: no disponibles; el modelo no declara soporte para ninguna de ellas.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Multilingüismo: limitado a inglés según la model card.
+- Capacidad especial: potenciales conservativos con pozos vivos verificables (el "removal cost" del canal contextual es de +272% en el checkpoint medido), útil como objeto de estudio más que como funcionalidad de producto.
 
 ## Casos de uso
 
-- Investigación en arquitecturas sin atención: el modelo sirve como punto de comparación reproducible frente a transformers de tamaño similar (el GPT-2 emparejado en los mismos tokens de código alcanza 4,96 de perplejidad) para estudiar el coste de prescindir de la atención.
-- Ablaciones de mecanismo controladas: al compartir batches, semilla y presupuesto de tokens con la línea base y las pantallas del estudio, permite comparaciones emparejadas paso a paso, útil para grupos que investigan dinámicas de entrenamiento.
-- Estudio de "pozos muertos" en bancos de potenciales: el checkpoint documenta si los pozos de la capa 1 sobreviven (ratio de pozo más cercano ≤ 1,03 en siete checkpoints, coste de eliminación +272 %), lo que lo hace útil para analizar colapso de gradientes en modelos basados en energía.
-- Reproducción de estudios pre-registrados: las predicciones VT1–VT4 están registradas antes del entrenamiento y puntuadas sobre la letra, lo que permite replicar la metodología y auditar la disciplina experimental.
-- Benchmark de eficiencia de inferencia: su memoria constante lo convierte en candidato para medir latencia y consumo frente a transformers en secuencias largas, aunque no se publican cifras de throughput.
-- Docencia y divulgación técnica: como ejemplo didáctico de modelo lagrangiano con potencial escalar, integrador BAOAB y geometría riemanniana aplicado a generación de lenguaje.
-- No es adecuado como generador de código en producción: su perplejidad está muy por encima del GPT-2 emparejado y su propósito declarado es experimental.
+- Investigación en arquitecturas sin atención: sirve como punto de comparación controlado para estudiar si la ralentización del potencial corrige patologías de optimización en modelos conservativos, con resultados emparejados paso a paso frente a SO-CODE.
+- Reproducción de ablaciones pre-registradas: el modelo permite verificar las hipótesis VT1–VT4 declaradas antes del entrenamiento (asentamiento dentro de ±2%, ventaja temprana superior al 5% en el paso 3.000, supervivencia de los pozos y equivalencia con el screen B).
+- Estudio de dinámicas de pozos de potencial: útil para analizar por qué un sexto canal de contexto mata los pozos de la segunda capa y cómo distintas mitigaciones (tasa de aprendizaje reducida, normalización unitaria) afectan a la salud del banco V_θ.
+- Generación de código Python a pequeña escala en entornos de investigación: con 76,6 millones de parámetros y perplejidad de 6,09 en CodeParrot, puede emplearse para completar fragmentos en experimentos controlados, no en producción.
+- Docencia y divulgación sobre modelos basados en energía: su tamaño reducido (0,3 GB de pesos) y su formulación física lo hacen adecuado para explicar mecánica lagrangiana aplicada al lenguaje sin requerir infraestructura grande.
+- Benchmarking de eficiencia de memoria: su inferencia de memoria constante permite medir latencias y consumo en secuencias largas frente a transformers de tamaño comparable, aunque no se publican cifras de throughput.
+- Base para estudios de escalado del ladder: al compartir exactamente los parámetros de SO-CODE, cualquier diferencia observada es atribuible al optimizador, lo que simplifica el diseño de experimentos posteriores.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Canales | LR de V_θ | Pozos capa 1 | Perplejidad (bloque 512) | Frente a SO-CODE |
+| Modelo | Canales de contexto | Tasa de aprendizaje de V_θ | Pozos capa 1 | Perplejidad asentada | Frente a SO-CODE |
 |---|---:|---:|---|---:|---:|
-| SO-CODE (línea base) | 5 | ×1 | vivos | 6,00 | — |
-| XI6-CODE (no en el Hub) | 6 | ×1 | muertos | 8,55 | +42,6 % |
-| Pantalla B (fix) | 6 | ×0,25 | vivos | 5,98 | −0,3 % |
-| SO-CODE-VTLR (este modelo) | 5 | ×0,25 | vivos | 6,09 | +1,6 % |
-| Pantalla A (segundo fix, entrada unit-norm) | 6 | ×1 | vivos | 5,95 | −0,7 % |
-| SO-CODE-VTUN (control del segundo fix) | 5 | ×1 | vivos | 6,34 | +5,8 % |
-| GPT-2 emparejado (mismos tokens) | — | — | — | 4,96 | — |
+| SO-CODE (base) | 5 | ×1 | vivos | 6,00 | — |
+| XI6-CODE (no en el Hub) | 6 | ×1 | muertos | 8,55 | +42,6% |
+| Screen B (fix) | 6 | ×0,25 | vivos | 5,98 | −0,3% |
+| SO-CODE-VTLR (este modelo) | 5 | ×0,25 | vivos | 6,09 | +1,6% |
+| Screen A (fix unit-norm) | 6 | ×1 | vivos | 5,95 | −0,7% |
+| SO-CODE-VTUN (control unit-norm) | 5 | ×1 | vivos | 6,34 | +5,8% |
+| GPT-2 emparejado en tokens | — | — | — | 4,96 | — |
 
-Detalle de este checkpoint: perplejidad asentada 6,09 (media de las evaluaciones en los pasos 18.000, 18.500 y 19.000: 5,96, 6,11 y 6,20); mejor valor 5,96 en el paso 18.000. Predicciones pre-registradas: VT1 (dentro de ±2 % de SO-CODE, probabilidad declarada 55 %) acertada con +1,6 %; VT2 (más de 5 % por delante en el paso 3.000, 65 %) acertada con −12,7 %; VT3 (pozos de la capa 1 vivos, 90 %) acertada; VT4 (pantalla B y este modelo dentro de ±2 %, 60 %) acertada con −1,8 %. Las métricas figuran como no verificadas en el model-index.
+Métrica oficial declarada en el model-index: perplejidad de validación de 6,0882 a bloque 512, media de las tres últimas evaluaciones de 500 pasos (pasos 18.000, 18.500 y 19.000: 5,96, 6,11 y 6,20), sobre los primeros 2 millones de tokens de los ficheros de validación de CodeParrot con split a nivel de fichero. El mejor valor fue 5,96 en el paso 18.000. Las hipótesis pre-registradas se cumplieron las cuatro: VT1 (asentamiento dentro de ±2%), VT2 (ventaja superior al 5% en el paso 3.000, con −12,7%), VT3 (pozos vivos con ratio de pozo más cercano máximo de 1,03 en siete checkpoints y coste de eliminación de +272%) y VT4 (equivalencia con screen B dentro de ±2%, con −1,8%).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 76,57 M de parámetros, en fp32 los pesos ocupan aproximadamente 0,3 GB, y en fp16 unos 0,15 GB, pero son cálculos derivados del tamaño, no datos publicados.
-- GPU recomendadas: no disponible. Por tamaño, cualquier GPU consumer con al menos 1 GB de VRAM libre debería alojar los pesos; no se documentan requisitos oficiales.
-- Cabe en GPU consumer: sí por tamaño de parámetros (cálculo derivado), aunque no hay validación publicada.
-- Opciones de despliegue: no disponible. El repo usa PyTorch y no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; al ser una arquitectura no transformer sin atención, es improbable que funcione sin código específico del autor.
-- Latencia y throughput: no disponible. La arquitectura declara memoria constante en inferencia, pero no se publican medidas.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 76,6 millones de parámetros en fp32 los pesos ocupan aproximadamente 0,3 GB, por lo que en la práctica cabría en cualquier GPU consumer, pero el autor no publica cifras de memoria en ejecución.
+- GPU recomendadas: no disponible; el modelo se entrenó en una sola sesión de 5,98 horas sin especificar el hardware.
+- Cabe en GPU consumer: previsiblemente sí por tamaño de pesos, aunque no se confirma ni se indican modelos concretos.
+- Opciones de despliegue: no disponible; la librería es PyTorch y no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI. Al ser una arquitectura no-transformer, es probable que no sea compatible con los runners estándar, pero no se confirma.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Perplejidad (CodeParrot clean, bloque 512) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SO-CODE-VTLR (este) | 76,57 M | No disponible (bloques de 512) | 6,09 | CC-BY-4.0 | Hugging Face |
-| SO-CODE (línea base) | 76,57 M | No disponible (bloques de 512) | 6,00 | CC-BY-4.0 | Hugging Face |
-| Pantalla A (fix unit-norm) | No disponible | No disponible (bloques de 512) | 5,95 | CC-BY-4.0 | Hugging Face |
-| GPT-2 emparejado | No disponible (GPT-2 estándar) | No disponible | 4,96 | No disponible en la información | No disponible |
+| Modelo | Parámetros | Contexto | Perplejidad (CodeParrot val) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| SO-CODE-VTLR (este) | 76,6 M | no disponible (eval. a 512) | 6,09 | CC BY 4.0 | Hugging Face |
+| SO-CODE (base) | 76,6 M | no disponible (eval. a 512) | 6,00 | CC BY 4.0 | Hugging Face |
+| Screen B (XI6 + VTLR) | no disponible | no disponible (eval. a 512) | 5,98 | no disponible | Hugging Face |
+| GPT-2 emparejado en tokens | no disponible | no disponible (eval. a 512) | 4,96 | no disponible | no disponible |
 
-La comparativa relevante es interna al estudio: todos los modelos semsimula comparten exactamente 76.572.109 parámetros, presupuesto de tokens y batches, de modo que las diferencias de perplejidad reflejan solo el cambio de mecanismo u optimizador. Frente al transformer emparejado (GPT-2, 4,96), la familia semsimula queda entre un 20 % y un 72 % por detrás en perplejidad.
+La comparación relevante es interna a la familia SemSimula, ya que no existen alternativas públicas directas de modelos conservativos sin atención con estas características. El GPT-2 emparejado en tokens sirve como referencia externa y supera a todos los modelos de la familia en perplejidad sobre el mismo corpus.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: no está pensado para producción ni para generación de código fiable; su perplejidad supera ampliamente la de un GPT-2 emparejado.
-- Entrenado solo con código Python de CodeParrot clean y solo en inglés; no cubre otros lenguajes naturales ni de programación.
-- Riesgo de alucinación y de código sintácticamente plausible pero incorrecto: no se documentan evaluaciones funcionales (pass@k, HumanEval) que lo descarten.
-- No se documentan sesgos específicos, pero el corpus CodeParrot clean puede arrastrar sesgos de su origen; no hay auditoría publicada.
-- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución, pero el modelo no ofrece garantías de calidad para ese uso.
-- Ausencia de formatos estándar (GGUF, safetensors) y de soporte en frameworks de despliegue habituales; requiere el código del autor para ejecutarse.
-- Los resultados de benchmarks figuran como no verificados en el model-index y proceden del propio autor.
-- Forma parte de un estudio con hipótesis pre-registradas; su valor es metodológico y comparativo, no de rendimiento absoluto.
-- El número de contexto máximo no está documentado; solo se conoce el tamaño de bloque usado en entrenamiento y evaluación (512).
+- Es un modelo de investigación, no un producto: no declara soporte de tool calling, agentes, visión ni matemáticas, y su uso esperado es experimental.
+- Solo inglés; no se ha evaluado en otros idiomas.
+- Riesgo de alucinación no cuantificado; no se publican evaluaciones de fidelidad ni de seguridad.
+- Sesgos conocidos: no disponibles; no se documenta ningún análisis de sesgo sobre CodeParrot, un corpus con sesgos propios del código de GitHub.
+- Restricciones de licencia: CC BY 4.0 permite uso comercial con atribución, pero el modelo no está validado para producción y su rendimiento está por debajo de un GPT-2 emparejado en tokens (6,09 frente a 4,96).
+- Longitud de contexto no especificada más allá de la evaluación a bloques de 512 tokens; no se garantiza comportamiento en secuencias más largas.
+- Compatibilidad limitada: al ser una arquitectura no-transformer con dinámica BAOAB y potenciales conservativos, es probable que requiera código propio para la inferencia y no funcione con herramientas estándar como vLLM o llama.cpp, aunque esto no se confirma en la información disponible.
+- El resultado principal es negativo para el sexto canal: el modelo demuestra que la tasa de aprendizaje reducida es un parche, no una ganancia general (+1,6% frente a SO-CODE), por lo que no debe interpretarse como una mejora del modelo base.
+- Las hipótesis están pre-registradas y puntuadas "a la letra", pero el autor no las confirma de forma independiente; los resultados son de un único run con semilla 0.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-sr2-vtlr0p25
-- Línea base SO-CODE: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-sr2
-- Pantalla B (fix con seis canales y LR ×0,25): https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-xi6long-sr2-wr3-vtlr0p25
-- Pantalla A (fix con entrada unit-norm): https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-xi6long-sr2-wr3-vtun
+- Modelo base SO-CODE: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-sr2
+- Screen B (fix con seis canales): https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-xi6long-sr2-wr3-vtlr0p25
+- Screen A (fix unit-norm): https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-xi6long-sr2-wr3-vtun
 - Control SO-CODE-VTUN: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-sr2-vtun
-- Colección "dead wells" (generación 3): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-dead-wells-in-the-v-bank-6ae5275768c02fe9f540c5a3
-- Nota técnica sobre pozos muertos: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/Dead_Wells_in_the_Joint_V_theta_Bank.md
-- Pre-registro del estudio: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/Code_Dead_Wells_and_Screens.md
-- Dataset CodeParrot clean: https://huggingface.co/datasets/codeparrot/codeparrot-clean-train
+- Colección "dead wells": https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-dead-wells-in-the-v-bank-6ae5275768c02fe9f540c5a3
+- Nota de análisis "Dead Wells in the Joint V_theta Bank": https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/Dead_Wells_in_the_Joint_V_theta_Bank.md
+- Pre-registro "Code Dead Wells and Screens": https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/Code_Dead_Wells_and_Screens.md
+- Nota sobre costes de eliminación de acoplamiento: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/Coupling_Removal_Costs_CD.md#n-removal-cost
+- Dataset CodeParrot clean train: https://huggingface.co/datasets/codeparrot/codeparrot-clean-train
+- Dataset CodeParrot clean valid: https://huggingface.co/datasets/codeparrot/codeparrot-clean-valid

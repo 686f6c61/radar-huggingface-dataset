@@ -2,93 +2,97 @@
 
 ## Resumen
 
-SmolLM2-135M-Instruct-ExecuTorch es una exportación del modelo HuggingFaceTB/SmolLM2-135M-Instruct a formato ExecuTorch (.pte), preparada por el usuario experimentalmachines para inferencia en dispositivo (on-device) en Android. No se trata de un modelo nuevo entrenado desde cero, sino de una compilación cuantizada del modelo base de 135 millones de parámetros de Hugging Face, empaquetada con múltiples backends de ejecución (XNNPACK para CPU, Vulkan para GPU, QNN para NPU de Qualcomm y NeuroPilot para NPU de MediaTek) y distintas ventanas de contexto fijas.
+SmolLM2-135M-Instruct-ExecuTorch es una exportación del modelo SmolLM2-135M-Instruct de Hugging Face para su ejecución en dispositivos móviles mediante el runtime ExecuTorch. El autor del repositorio es el usuario experimentalmachines, que publica los artefactos compilados en formato .pte listos para ser cargados por la aplicación Android openweights o por cualquier runtime compatible con ExecuTorch 1.5.1.
 
-El interés de esta ficha radica en que demuestra el flujo de despliegue de un LLM pequeño en hardware móvil de gama alta, con variantes que cubren desde cualquier dispositivo arm64 hasta aceleradores específicos como el Snapdragon 8 Elite (SM8750) y el Dimensity 9400 (MT6991). Cada archivo .pte incorpora una ventana de contexto fija (2k, 4k, 8k, 16k o 32k tokens) y una cuantización 8da4w con GPTQ para los backends XNNPACK y Vulkan, o esquemas híbridos/a16w8 para los backends NPU.
+El modelo base, SmolLM2-135M-Instruct, es un transformer decoder-only de 135 millones de parámetros entrenado por Hugging Face, pensado para tareas de generación de texto con un coste computacional muy bajo. Esta exportación no modifica los pesos originales: los cuantiza y compila para distintos backends de hardware (CPU XNNPACK, GPU Vulkan, NPU Qualcomm QNN y NPU MediaTek NeuroPilot), de modo que el mismo modelo puede ejecutarse íntegramente en un teléfono sin conexión a la nube.
 
-Es relevante ahora porque el ecosistema ExecuTorch 1.5.1 permite ejecutar modelos de lenguaje directamente en teléfonos sin conexión, con tamaños de archivo de entre 0,04 GB y 0,21 GB según backend y ventana, lo que lo hace apto para aplicaciones Android con presupuesto de memoria ajustado (la propia model card menciona un presupuesto de referencia de 5 GB).
+La relevancia de este repositorio radica en que demuestra un pipeline completo de despliegue on-device: ventanas de contexto fijas de 2k a 32k tokens, ficheros de entre 0,02 GB y 0,21 GB, y soporte para aceleradores NPU de gama alta como Snapdragon 8 Elite, Dimensity 9300 y Dimensity 9400. Es un recurso útil para desarrolladores que necesitan un modelo de lenguaje pequeño, con licencia Apache 2.0, para prototipos de inferencia local en Android.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de SmolLM2-135M-Instruct) |
-| Parametros totales | 135 millones (modelo base) |
+| Arquitectura | Transformer decoder-only (modelo base SmolLM2-135M-Instruct) |
+| Parametros totales | 135 millones |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Fija por archivo: 2.048, 4.096, 8.192, 16.384 o 32.768 tokens (según backend) |
-| Tipos de cuantizacion | 8da4w con GPTQ (XNNPACK, Vulkan); híbrida QNN (Qualcomm); a16w8 (MediaTek NeuroPilot) |
+| Longitud de contexto | 2.048, 4.096, 8.192, 16.384 o 32.768 tokens segun el fichero exportado (ventana fija dentro de cada .pte) |
+| Tipos de cuantizacion | 8da4w con GPTQ (XNNPACK y Vulkan); QNN hybrid (Qualcomm); a16w4kv8-GPTQ (MT6989); a16w8 (MT6991) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ExecuTorch (.pte) |
+| Formato de pesos | .pte (ExecuTorch); el modelo base esta en safetensors |
+| Backends de ejecucion | XNNPACK (CPU arm64), Vulkan (GPU arm64), Qualcomm QNN HTP (SM8750), MediaTek NeuroPilot (MT6989, MT6991) |
+| Version de runtime requerida | ExecuTorch 1.5.1 (CPU y GPU); runner especifico para NPU |
+| Tamano de los ficheros | 0,02 GB a 0,21 GB segun backend y ventana |
+| Tamano del repositorio | 5,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es SmolLM2-135M-Instruct, un transformer decoder-only de 135 millones de parámetros desarrollado por Hugging Face. Esta ficha no aporta información sobre la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo etapas de RLHF o DPO en el modelo base; esos detalles deben consultarse en la model card original de HuggingFaceTB/SmolLM2-135M-Instruct.
+El modelo base SmolLM2-135M-Instruct es un transformer decoder-only de 135 millones de parámetros desarrollado por Hugging Face dentro de la familia SmolLM2. La model card del repositorio de exportación no detalla la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO; esa información corresponde al modelo original y no se reproduce aquí. La revisión concreta del modelo base utilizada es `12fd25f77366`.
 
-La innovación técnica de esta exportación reside en el pipeline de compilación a ExecuTorch 1.5.1 y en la segmentación por backend. Los archivos XNNPACK y Vulkan usan cuantización 8da4w con GPTQ (pesos de 4 bits, activaciones de 8 bits), mientras que los de Qualcomm QNN emplean un esquema híbrido y los de MediaTek NeuroPilot usan a16w8 (activaciones de 16 bits, pesos de 8 bits) y se dividen en tres fragmentos (chunk1of3, chunk2of3, chunk3of3) por limitaciones del runtime. La ventana de contexto está fijada dentro del archivo: el runtime reserva la totalidad del KV cache al cargar, por lo que debe elegirse el archivo con la ventana más grande que el dispositivo pueda sostener. Cada carpeta incluye un campo `fits_phone_budget` en su `config.json` como estimación frente a un presupuesto de 5 GB.
+La innovación de esta publicación no está en la arquitectura, sino en el pipeline de compilación y cuantización para ExecuTorch. Los ficheros XNNPACK y Vulkan emplean cuantización de pesos 8da4w con GPTQ, mientras que las variantes NPU usan esquemas híbridos (QNN hybrid para Qualcomm, a16w4kv8-GPTQ para MT6989 y a16w8 para MT6991). La ventana de contexto queda fijada dentro del fichero: el runtime reserva la totalidad de la caché KV al cargar, por lo que debe elegirse la ventana más grande que el dispositivo pueda mantener en memoria (el campo `fits_phone_budget` de cada `config.json` estima la viabilidad frente a un presupuesto de 5 GB). Los ficheros NPU de MediaTek se dividen en tres fragmentos (chunk1of3, chunk2of3, chunk3of3).
 
 ## Capacidades
 
-- Generación de texto conversacional e instrucciones, heredadas del modelo Instruct base.
-- Inferencia on-device en Android sin conexión a red.
-- Ejecución sobre CPU arm64 genérica mediante XNNPACK.
-- Aceleración GPU mediante Vulkan en dispositivos arm64 compatibles.
-- Aceleración NPU en Qualcomm Snapdragon 8 Elite (SM8750) mediante QNN HTP.
-- Aceleración NPU en MediaTek Dimensity 9400 (MT6991) mediante NeuroPilot.
-- Selección de ventana de contexto según memoria disponible (2k a 32k en CPU/GPU; 2k a 8k en QNN; 2k a 8k en MediaTek).
-- Integración con la aplicación Android openweights y con cualquier runtime ExecuTorch 1.5.1.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo thinking en la información disponible.
+- Generación de texto conversacional e instrucciones, heredadas del modelo base SmolLM2-135M-Instruct.
+- Inferencia completamente local en dispositivos Android arm64, sin conexión a red.
+- Ejecución en CPU (XNNPACK) y GPU (Vulkan) en cualquier dispositivo arm64 compatible con ExecuTorch 1.5.1.
+- Aceleración por NPU en Qualcomm Snapdragon 8 Elite (SM8750) mediante QNN HTP.
+- Aceleración por NPU en MediaTek Dimensity 9300 (MT6989) y Dimensity 9400 (MT6991) mediante NeuroPilot.
+- Ventanas de contexto seleccionables entre 2k y 32k tokens según backend y dispositivo.
+- Soporte de tool calling, agentes o modo de razonamiento extendido: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Asistentes de texto offline en Android: el modelo puede ejecutarse íntegramente en el dispositivo con XNNPACK y un archivo de 0,11 GB, ofreciendo generación de texto sin conexión para aplicaciones de notas, correo o chat básico.
-- Autocompletado y sugerencias en teclados móviles: con ventanas de 2k o 4k tokens y un footprint de 0,11 GB, encaja en el presupuesto de memoria de un teclado que necesita respuestas de baja latencia.
-- Clasificación y etiquetado de texto en el borde: al ser un modelo Instruct pequeño, puede usarse para tareas de extracción o categorización de mensajes sin enviar datos a la nube, útil por privacidad.
-- Prototipado de aplicaciones ExecuTorch: sirve como referencia para validar pipelines de exportación y despliegue en los backends XNNPACK, Vulkan, QNN y NeuroPilot antes de pasar a modelos mayores.
-- Demostraciones de inferencia acelerada por NPU: los archivos QNN para SM8750 y NeuroPilot para MT6991 permiten evaluar el rendimiento de LLMs en aceleradores móviles de gama alta.
-- Educación y experimentación: al ser Apache 2.0 y de tamaño reducido, es adecuado para cursos y talleres sobre despliegue de modelos en dispositivos.
-- Pruebas de integración en CI para apps Android: los archivos .pte de 0,04 a 0,21 GB permiten incluir pruebas de humo de generación de texto en pipelines automatizados.
+- Asistente de texto offline en aplicaciones Android: el modelo puede responder instrucciones simples dentro de la app sin enviar datos a servidores externos, usando el fichero XNNPACK de 2k u 8k según la memoria disponible del terminal.
+- Autocompletado y sugerencias en teclados móviles: con 135M parámetros y un fichero de 0,11 GB en CPU, la latencia y el consumo de memoria son compatibles con la generación de sugerencias breves en tiempo real.
+- Clasificación y etiquetado de texto en el dispositivo: el modelo puede procesar notas, mensajes o formularios localmente para tareas de categorización, evitando el coste de una API en la nube.
+- Prototipado de aplicaciones LLM on-device: sirve como banco de pruebas para validar el pipeline ExecuTorch, la integración con la app openweights y el rendimiento de distintos backends antes de migrar a modelos mayores.
+- Procesamiento de documentos con contexto largo en GPU: la variante Vulkan de 32k tokens (0,17 GB) permite resumir o extraer información de textos extensos en dispositivos con GPU compatible.
+- Demostración de aceleración NPU en smartphones de gama alta: los ficheros QNN y NeuroPilot permiten medir el rendimiento de inferencia en Snapdragon 8 Elite o Dimensity 9300/9400 para evaluar la viabilidad de modelos mayores en esos aceleradores.
+- Filtrado y moderación de contenido local: un modelo pequeño puede ejecutarse en el propio dispositivo para marcar texto sensible antes de transmitirlo, reduciendo la exposición de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta pruebas de humo (smoke tests): los archivos XNNPACK superaron la prueba generando "Paris"; los archivos Vulkan, QNN y MediaTek fueron únicamente verificados estructuralmente, sin runtime NPU en el host de compilación.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta pruebas de humo (smoke tests): los ficheros XNNPACK superaron la prueba generando "Paris", mientras que los ficheros Vulkan, QNN y MediaTek solo fueron verificados estructuralmente por falta de runtime NPU en el host de compilación. No se proporcionan cifras de latencia ni de throughput.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: entre 0,04 GB y 0,21 GB por archivo .pte, más la reserva del KV cache completa al cargar (dependiente de la ventana elegida). El repo completo ocupa 5,2 GB.
-- CPU: cualquier dispositivo arm64 para los archivos XNNPACK.
-- GPU: cualquier dispositivo arm64 con soporte Vulkan para los archivos Vulkan.
-- NPU Qualcomm: Snapdragon 8 Elite (SM8750) para los archivos QNN.
-- NPU MediaTek: Dimensity 9400 (MT6991) para los archivos NeuroPilot.
-- No aplica a GPU de escritorio (A100, H100, RTX 4090): el formato .pte está orientado a móvil y no se documenta despliegue en esas plataformas.
-- Opciones de despliegue: runtime ExecuTorch 1.5.1 y la app Android openweights. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- CPU (XNNPACK): cualquier dispositivo arm64 con ExecuTorch 1.5.1; ficheros de 0,11 a 0,12 GB de pesos, más la caché KV correspondiente a la ventana elegida (2k a 32k tokens).
+- GPU (Vulkan): cualquier dispositivo arm64 con soporte Vulkan y ExecuTorch 1.5.1; ficheros de 0,13 a 0,17 GB.
+- NPU Qualcomm: exclusivamente Snapdragon 8 Elite (SM8750) con el runner QNN indicado; ficheros de 0,20 a 0,21 GB y ventanas de 2k a 8k.
+- NPU MediaTek MT6989 (Dimensity 9300): ficheros fragmentados en tres partes, 0,02 a 0,03 GB por fragmento, ventanas de 2k y 4k.
+- NPU MediaTek MT6991 (Dimensity 9400): ficheros fragmentados, 0,04 GB por fragmento, ventanas de 2k a 16k.
+- Presupuesto de memoria de referencia: la model card estima la viabilidad frente a un presupuesto de 5 GB por dispositivo (`fits_phone_budget`).
+- Despliegue: runtime ExecuTorch 1.5.1 o la app Android openweights; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son compatibles con el formato .pte.
+- VRAM en GPU de escritorio, latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| SmolLM2-135M-Instruct-ExecuTorch | 135 M | 2k-32k (fijo por archivo) | .pte | Apache 2.0 | On-device Android con múltiples backends |
-| SmolLM2-135M-Instruct (base) | 135 M | no disponible en esta ficha | safetensors | Apache 2.0 | Modelo original para servidor/GPU |
-| Otras exportaciones ExecuTorch de SmolLM2 | 135 M | no disponible | .pte | Apache 2.0 | No se dispone de datos comparativos en la información proporcionada |
+| Modelo | Parametros | Contexto | Formato / despliegue | Licencia |
+|---|---|---|---|---|
+| SmolLM2-135M-Instruct-ExecuTorch (esta ficha) | 135M | 2k a 32k segun fichero | .pte para ExecuTorch en Android | Apache 2.0 |
+| SmolLM2-135M-Instruct (modelo base) | 135M | no disponible en la informacion | safetensors, transformers | Apache 2.0 |
+| Alternativas comparables de 100-200M para on-device | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de esta exportación con alternativas.
+No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la información proporcionada que permitan una comparación cuantitativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- El modelo base de 135 M tiene capacidad limitada de razonamiento y conocimiento factual; es propenso a errores y alucinaciones en tareas complejas.
-- La ventana de contexto es fija por archivo y el KV cache se reserva completo al cargar; elegir una ventana mayor de la que el dispositivo soporta puede provocar fallos de memoria.
-- Los archivos Vulkan, QNN y MediaTek solo han sido verificados estructuralmente, no ejecutados en hardware real durante la compilación; su funcionamiento en dispositivo no está validado en la model card.
-- Los archivos MediaTek están fragmentados en tres partes y requieren el runtime NeuroPilot adecuado.
-- No se documentan idiomas soportados ni sesgos conocidos; debe consultarse la model card del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base y de las dependencias de ExecuTorch.
-- No apto para cargas de producción en servidor: el formato .pte y los backends están orientados exclusivamente a Android.
+- El modelo base tiene solo 135M parámetros: su capacidad de razonamiento, conocimiento factual y coherencia en contextos largos es limitada en comparación con modelos de miles de millones de parámetros.
+- Riesgo elevado de alucinación y de respuestas incorrectas en tareas que requieren conocimiento especializado; no debe usarse como fuente de verdad sin verificación.
+- La ventana de contexto es fija por fichero: no puede ampliarse en tiempo de ejecución, y elegir una ventana grande incrementa la memoria reservada para la caché KV.
+- Los ficheros Vulkan, QNN y MediaTek solo han pasado una verificación estructural, no una prueba funcional en dispositivo; su correcto funcionamiento no está confirmado por el autor.
+- Los ficheros NPU están atados a chipsets concretos (SM8750, MT6989, MT6991); no son portables a otros SoC.
+- Idiomas soportados y sesgos conocidos: no disponible en la información proporcionada.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero debe conservarse el aviso de licencia y atribución correspondiente.
+- El repositorio ocupa 5,7 GB debido a la multiplicidad de backends y ventanas; conviene descargar solo los ficheros necesarios.
+- No se especifican requisitos de versión de Android, drivers Vulkan ni versiones de firmware NPU más allá del runtime ExecuTorch 1.5.1.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/experimentalmachines/SmolLM2-135M-Instruct-ExecuTorch
+- Repositorio Hugging Face: https://huggingface.co/experimentalmachines/SmolLM2-135M-Instruct-ExecuTorch
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
-- App openweights: https://github.com/alpharomercoma/openweights
+- Aplicación openweights: https://github.com/alpharomercoma/openweights
 - ExecuTorch: no disponible en la información proporcionada
-- Paper: no disponible en la información proporcionada
-- Blog o demo: no disponible en la información proporcionada
+- Papers, blogs y demos adicionales: no disponible en la información proporcionada

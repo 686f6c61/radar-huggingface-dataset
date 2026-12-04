@@ -56,16 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "DRUPEs/CherryPit-1.0-2B-GGUF · Hugging Face",
-      "url": "https://huggingface.co/DRUPEs/CherryPit-1.0-2B-GGUF",
-      "snippet": "CherryPit-1.0-2B-GGUF CherryPit-1.0-2B is a ~2B-parameter language model from DRUPEs (Dense Representation & Unified Parameter Encoding Systems), built on MiniCPM5-2B. It's a drop-in upgrade with overall improvements: a comparatively large gain in coding, small gains in math and reasoning, and the same size, architecture and speed as the base model."
-    },
-    {
-      "title": "Dense Representation & Unified Parameter Encoding Systems",
-      "url": "https://huggingface.co/DRUPEs",
-      "snippet": "A drupe is a fruit with a hard stone in the middle, like a cherry. That's our idea of a good model: small, sweet, and solid at the center. We make compact models that run on your own machine. 🌱 Our models 🍒 CherryPit-1.0-2B-GGUF"
-    }
-  ]
+  "sources": []
 }

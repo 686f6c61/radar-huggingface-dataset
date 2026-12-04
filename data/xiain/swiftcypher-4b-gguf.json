@@ -1,0 +1,101 @@
+{
+  "schema": 2,
+  "id": "xiain/SwiftCypher-4B-GGUF",
+  "slug": "xiain-swiftcypher-4b-gguf",
+  "author": "xiain",
+  "url": "https://huggingface.co/xiain/SwiftCypher-4B-GGUF",
+  "created_at": "2026-12-04T12:56:56.000Z",
+  "updated_at": "2026-12-04T12:57:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "text2cypher",
+    "text-to-cypher",
+    "cypher",
+    "neo4j",
+    "memgraph",
+    "falkordb",
+    "kuzu",
+    "graphrag",
+    "knowledge-graph",
+    "qwen3",
+    "ollama",
+    "text-generation",
+    "en",
+    "zh",
+    "dataset:neo4j/text2cypher-2025v1",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:quantized:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 6777685248,
+  "storage_human": "6.8 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text-to-Cypher Live Graph Execution (Bilingual + Direction Traps)",
+      "dataset": "SwiftCypher-Kuzu-Live-300",
+      "metric": "Execution Accuracy (System + 1-Shot Guardrail)",
+      "value": 72.08
+    },
+    {
+      "task": "Text-to-Cypher Live Graph Execution (Bilingual + Direction Traps)",
+      "dataset": "SwiftCypher-Kuzu-Live-300",
+      "metric": "Asymmetric Direction-Trap EX",
+      "value": 61.67
+    },
+    {
+      "task": "Text-to-Cypher Live Graph Execution (Bilingual + Direction Traps)",
+      "dataset": "SwiftCypher-Kuzu-Live-300",
+      "metric": "Anti-Hallucination Refusal F1",
+      "value": 89.26
+    },
+    {
+      "task": "Text-to-Cypher Live Graph Execution (Bilingual + Direction Traps)",
+      "dataset": "SwiftCypher-Kuzu-Live-300",
+      "metric": "Strict JSON Compliance",
+      "value": 99.33
+    },
+    {
+      "task": "Text-to-Cypher Schema & Structural Evaluation",
+      "dataset": "neo4j/text2cypher-2025v1",
+      "metric": "Schema & Direction Whitelist Valid Rate (System)",
+      "value": 95.6
+    },
+    {
+      "task": "Text-to-Cypher Schema & Structural Evaluation",
+      "dataset": "neo4j/text2cypher-2025v1",
+      "metric": "Structural Cypher F1",
+      "value": 91.86
+    }
+  ],
+  "sources": []
+}

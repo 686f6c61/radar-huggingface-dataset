@@ -2,86 +2,93 @@
 
 ## Resumen
 
-El modelo `gplsi/Gemma-3-4B-OntologyLearning-DBpediaArchivo-TDSelect-MatOnto-Top10-e1` es un ajuste fino (fine-tuning) del modelo base Gemma 3 de 4.000 millones de parametros, desarrollado por el grupo GPLSI (Grupo de Procesamiento del Lenguaje y Sistemas de Informacion, Universidad de Alicante). Su nombre codifica con precision el pipeline de entrenamiento: aprendizaje de ontologias (OntologyLearning) sobre el corpus DBpedia Archivo, con seleccion de terminos mediante TDSelect, evaluado sobre la ontologia MatOnto y limitado a las 10 clases mas relevantes (Top10), en la epoca 1 (e1).
+Gemma-3-4B-OntologyLearning-DBpediaArchivo-TDSelect-MatOnto-Top10-e1 es un checkpoint de lenguaje causal derivado de google/gemma-3-4b-pt, desarrollado por el grupo GPLSI de la Universidad de Alicante (Miquel Canal Esteve). El modelo ha recibido una epoca de preentrenamiento continuado (CPT) sobre un subconjunto curado de DBpedia Archivo orientado a la construccion de ontologias, concretamente a la tarea de descubrimiento de taxonomias (taxonomy discovery) del reto LLMs4OL Challenge 2025.
 
-El modelo resuelve una tarea muy especifica dentro del procesamiento del lenguaje natural: la extraccion y estructuración de conocimiento ontologico a partir de texto, es decir, identificar clases, propiedades y relaciones para construir o enriquecer ontologias formales. Se trata de un modelo de investigacion orientado a la evaluacion academica de tecnicas de aprendizaje ontologico, no de un modelo de proposito general.
+El problema que aborda es la adaptacion semantica de modelos de lenguaje de proposito general al dominio ontologico (RDF, OWL, jerarquias de clases y relaciones de subclase). En lugar de ajustar directamente sobre la tarea final, el autor aplica una seleccion de datos basada en metricas de ontologia, texto y semantica para maximizar el F1 downstream, y despues realiza CPT con una ventana de 4.096 tokens.
 
-Es relevante por su caracter reproducible y abierto (licencia Apache 2.0), y por aplicar un modelo moderno de la familia Gemma 3 a un dominio clasico del NLP simbolico como es la ingenieria ontologica. No obstante, la informacion publicada es minima: la model card practicamente no aporta datos sobre datos de entrenamiento, hiperparametros, idiomas o resultados.
+El checkpoint no es un modelo final de clasificacion: sirve como punto de partida para el ajuste supervisado posterior (el modelo afinado se publica por separado). Su relevancia actual radica en que documenta una metodologia reproducible de seleccion eficiente de datos para la adaptacion de LLMs a dominios altamente estructurados, con codigo y datasets publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 3); detalles especificos no disponibles |
-| Parametros totales | 4.300.079.472 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponibles (pesos publicados en safetensors) |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only causal (Gemma 3), con capacidad multimodal image-text-to-text segun tags; el checkpoint se usa como modelo de lenguaje causal |
+| Parametros totales | 4.300.079.472 (4,3 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada; el CPT uso una ventana de entrenamiento de 4.096 tokens |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | no disponible |
+| Licencia | Gemma Terms of Use (license: gemma) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Gemma 3 4B, un transformer decoder-only de Google DeepMind, y se ajusta para la tarea de aprendizaje de ontologias. El identificador del repositorio indica que el entrenamiento se realizo sobre el corpus DBpedia Archivo, aplicando una etapa de seleccion de terminos (TDSelect) y evaluando sobre la ontologia MatOnto, restringida a las 10 clases mas relevantes (Top10). Corresponde a la epoca 1 de un proceso de entrenamiento por epocas.
+El modelo parte de google/gemma-3-4b-pt, un transformer decoder-only causal de 4,3 mil millones de parametros. El checkpoint se carga mediante AutoModelForCausalLM o Gemma3ForConditionalGeneration segun el campo model_type de la configuracion, lo que refleja la naturaleza multimodal de la familia Gemma 3 subyacente. Sobre esta base se aplico una epoca de preentrenamiento continuado con objetivo de modelado de lenguaje causal y ventana de 4.096 tokens.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de RLHF/DPO ni innovaciones tecnicas especificas del ajuste. La model card publicada no incluye hiperparametros, configuracion de entrenamiento ni detalles del procedimiento TDSelect.
+Los datos de CPT provienen del snapshot de DBpedia Archivo del 15 de julio de 2025 en formato Turtle. El corpus se fragmento y se filtro para retener declaraciones explicitas de subclase que coincidieran con los pares de test dirigidos del benchmark. Los ficheros se ordenaron por dominio segun metricas de ontologia, texto y semantica, ponderadas por su asociacion con el F1 downstream medido sobre corpora de entrenamiento muestreados aleatoriamente. El subconjunto Top10 incluye los ficheros mejor clasificados hasta aproximadamente el 10% del corpus filtrado en numero de tokens, dominado por la Protein Ontology (PR), el NCI Thesaurus (NCIt) y NCBI Taxonomy. La seleccion de ficheros se reutilizo de los experimentos con Llama 3.2-3B y se retokenizo con el tokenizador de Gemma. No se documenta en la informacion disponible el uso de RLHF, DPO ni otras tecnicas de alineacion posteriores.
 
 ## Capacidades
 
-- Generacion de texto y extraccion de terminos ontologicos (clases, propiedades, relaciones) a partir de texto, en el dominio del corpus DBpedia Archivo.
-- Aprendizaje de ontologias: identificacion de conceptos candidatos para la construccion de ontologias formales.
-- Seleccion de terminos (TDSelect): filtrado de candidatos relevantes segun el procedimiento de entrenamiento.
-- Ajuste especifico para la ontologia MatOnto, con foco en las 10 clases principales.
-- Capacidades multilingues: no disponibles mas alla de las heredadas de Gemma 3.
-- Soporte de tool calling, agentes o multi-step reasoning: no documentado.
-- Capacidades de vision o audio: no documentadas.
+- Generacion de texto autoregresiva como modelo base de lenguaje causal.
+- Modelado de conocimiento ontologico: representaciones especializadas en jerarquias de clases, relaciones de subclase y vocabulario RDF/OWL tras el CPT.
+- Punto de partida para ajuste supervisado en descubrimiento de taxonomias (taxonomy discovery) y clasificacion de pares de clases.
+- Capacidad multimodal image-text-to-text heredada de la arquitectura Gemma 3 (segun tags), aunque el entrenamiento realizado es exclusivamente textual.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo thinking, vision o audio: no disponible en la informacion proporcionada para este checkpoint.
 
 ## Casos de uso
 
-- Aprendizaje ontologico automatizado: dado un corpus de texto, el modelo propone clases y propiedades candidatas que un ingeniero de ontologias puede validar y formalizar en OWL/RDF. Adecuado por su ajuste especifico sobre DBpedia Archivo y MatOnto.
-- Enriquecimiento de bases de conocimiento: extraccion de terminos nuevos para incorporarlos a una base de conocimiento existente, usando el modelo como generador de candidatos previo a revision humana.
-- Investigacion academica en NLP simbolico: servir como linea base o punto de comparacion en experimentos de aprendizaje de ontologias, dado su caracter reproducible y su licencia abierta.
-- Evaluacion de tecnicas de seleccion de terminos: el identificador TDSelect-Top10 permite reproducir y comparar el pipeline de seleccion de terminos en estudios posteriores.
-- Prototipado de pipelines de extraccion de conocimiento: integrar el modelo en un flujo que combine generacion de candidatos, validacion con razonadores OWL y curacion manual.
-- Docencia y experimentacion: uso en entornos academicos para ilustrar el ajuste fino de modelos de lenguaje a tareas estructuradas de ingenieria del conocimiento.
+- Descubrimiento de taxonomias en dominios biomedicos: el modelo sirve como inicializacion para el ajuste supervisado que decide si un par de clases mantiene una relacion de subclase, aprovechando el CPT sobre Protein Ontology, NCIt y NCBI Taxonomy.
+- Investigacion en seleccion de datos para CPT: el checkpoint permite reproducir y comparar la metodologia de ranking de ficheros (metricas de ontologia, texto y semantica) frente a selecciones aleatorias o heuristicas.
+- Inicializacion de experimentos de clasificacion ontologica: al cargarse como modelo causal, puede adaptarse con cabezas de clasificacion para tareas de vinculacion de entidades y clases.
+- Construccion y mantenimiento de ontologias empresariales: partiendo de este checkpoint, un equipo puede afinar un modelo que sugiera relaciones jerarquicas en vocabularios controlados internos.
+- Benchmarking academico en LLMs4OL: util como baseline reproducible para comparar con otros modelos de la misma talla en la tarea de taxonomy discovery.
+- Estudio de retokenizacion y transferencia entre familias: al reutilizar la seleccion de datos de Llama 3.2-3B retokenizada para Gemma, permite analizar el efecto del tokenizador en el CPT sobre datos estructurados.
+- Generacion de tripletas RDF/OWL asistida: tras ajuste adicional, puede emplearse para proponer aserciones de subclase en pipelines de enriquecimiento de grafos de conocimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los resultados de benchmark se documentan en la model card del modelo afinado (Gemma-3-4B-OntologyLearning-DBpediaArchivo-TDSelect-MatOnto-Top10-e1-ft), no en este checkpoint de CPT.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (FP16/BF16): en torno a 8,6 GB solo para pesos, mas memoria para activaciones y KV cache.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 4,3-5 GB; en 4 bits: aproximadamente 2,5-3,5 GB.
-- GPU recomendadas: A100, H100 o L40S para despliegue en FP16; RTX 4090 o RTX 3090 (24 GB) para inferencia comoda en FP16.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en cuantizacion 4/8 bits (por ejemplo RTX 3060 12 GB, RTX 4060 Ti 16 GB).
-- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama (previa conversion a GGUF), Transformers con safetensors.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa por tamano (4,3 mil millones de parametros), en precision bf16/fp16 el peso ronda los 8,6 GB, por lo que se necesitarian aproximadamente 10-12 GB de VRAM incluyendo cache de activaciones y contexto.
+- GPU recomendadas: no especificadas por el autor. Por tamano, cabria en GPUs de gama alta de consumo y en GPUs de datacenter (A100, H100) para mayor throughput.
+- GPU de consumo: previsiblemente viable en tarjetas con 16 GB o mas de VRAM en bf16; en cuantizacion de 8 o 4 bits podria caber en tarjetas de 8-12 GB, aunque no se documentan cuantizaciones oficiales.
+- Opciones de despliegue: transformers (soporte nativo segun la model card); los tags incluyen text-generation-inference y endpoints_compatible, lo que sugiere compatibilidad con TGI y endpoints de Hugging Face. Otras opciones como vLLM, llama.cpp u Ollama no se mencionan en la informacion disponible.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gplsi/Gemma-3-4B-OntologyLearning-DBpediaArchivo-TDSelect-MatOnto-Top10-e1 | 4,3 B | no disponible | Aprendizaje de ontologias | Apache 2.0 | Hugging Face |
-| Gemma 3 4B (base) | 4 B | no disponible en la informacion | Proposito general | Gemma Terms of Use | Google / Hugging Face |
-| Alternativas de aprendizaje de ontologico | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Gemma-3-4B-OntologyLearning-...-Top10-e1 (este) | 4,3 B | no disponible (CPT a 4.096 tokens) | CPT sobre DBpedia Archivo Top10 para taxonomias | Gemma Terms of Use | Hugging Face (gplsi) |
+| google/gemma-3-4b-pt | 4,3 B | no disponible en la informacion | Modelo base de proposito general | Gemma Terms of Use | Hugging Face (google) |
+| Gemma-3-4B-OntologyLearning-...-Top10-e1-ft | 4,3 B (derivado) | no disponible | Ajuste supervisado para taxonomy discovery | Gemma Terms of Use | Hugging Face (gplsi) |
+| Llama 3.2-3B (experimentos de referencia del autor) | 3 B aprox. | no disponible | Base usada para la seleccion de datos original | Llama license | Hugging Face (Meta) |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con modelos especializados en aprendizaje de ontologias.
+La comparacion de rendimiento entre estos modelos no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion altamente especializado: su rendimiento fuera del dominio DBpedia Archivo/MatOnto es incierto.
-- La model card no documenta sesgos, datos de entrenamiento ni evaluacion, lo que dificulta auditar su comportamiento.
-- Riesgo de alucinacion en la generacion de terminos ontologicos: los candidatos deben validarse con herramientas formales (razonadores OWL, revision humana).
-- Restriccion a Top10 clases de MatOnto: cobertura limitada a un subconjunto pequeno de la ontologia.
-- Idiomas soportados no documentados; no se garantiza un rendimiento multilingue mas alla del heredado de Gemma 3.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion sobre el dataset de entrenamiento puede implicar riesgos de cumplimiento que conviene revisar.
-- Solo una epoca de entrenamiento (e1): posible infraentrenamiento respecto a versiones con mas epocas.
+- Este checkpoint es un modelo intermedio de CPT, no un clasificador final: para la tarea de taxonomy discovery debe usarse el modelo afinado publicado por separado.
+- Sesgos conocidos: no documentados en la informacion disponible; al derivar de Gemma 3 hereda los sesgos del modelo base.
+- Riesgo de alucinacion: como modelo causal de proposito general, puede generar aserciones ontologicas plausibles pero incorrectas; no debe usarse sin validacion en produccion.
+- Limitaciones de contexto e idioma: la ventana de contexto no se especifica y el CPT se realizo con 4.096 tokens; los idiomas soportados no estan documentados.
+- Restricciones de licencia: se rige por los Gemma Terms of Use, que imponen condiciones de uso comercial y de redistribucion que deben revisarse antes de desplegar.
+- Dominio restringido: el corpus de CPT esta dominado por ontologias biomedicas (PR, NCIt, NCBI Taxonomy), por lo que la especializacion fuera de ese dominio es limitada.
+- Caveat de produccion: el modelo no ha sido evaluado para uso conversacional general ni para tareas de seguridad; su uso previsto es la investigacion y el ajuste posterior.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gplsi/Gemma-3-4B-OntologyLearning-DBpediaArchivo-TDSelect-MatOnto-Top10-e1
-- Gemma 3 (modelo base): https://huggingface.co/google/gemma-3-4b-it
-- DBpedia Archivo: https://archivo.dbpedia.org/
-- GPLSI (Universidad de Alicante): https://gplsi.dlsi.ua.es/
+- Modelo en Hugging Face: https://huggingface.co/gplsi/Gemma-3-4B-OntologyLearning-DBpediaArchivo-TDSelect-MatOnto-Top10-e1
+- Modelo base: https://huggingface.co/google/gemma-3-4b-pt
+- Modelo afinado para taxonomy discovery: https://huggingface.co/gplsi/Gemma-3-4B-OntologyLearning-DBpediaArchivo-TDSelect-MatOnto-Top10-e1-ft
+- Dataset MatOnto Full: https://huggingface.co/datasets/gplsi/DBpediaOntoTrain-for-TaxonomyDiscovery-MatOnto-Full
+- Dataset MatOnto Top10: https://huggingface.co/datasets/gplsi/DBpediaOntoTrain-for-TaxonomyDiscovery-MatOnto-Top10
+- Pipeline de seleccion de datos: https://github.com/gplsi/OntoSelect4CPT
+- Codigo de CPT: https://github.com/gplsi/LMTK/tree/deterministic
+- DBpedia Archivo: https://www.dbpedia.org/resources/archivo/
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms

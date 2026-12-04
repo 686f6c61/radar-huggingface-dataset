@@ -2,92 +2,101 @@
 
 ## Resumen
 
-PAN 2 es un modelo del mundo (world model) de propósito general desarrollado por el Institute of Foundation Models (IFM) de la Universidad MBZUAI. Su función es simular cómo evolucionará una escena en respuesta a acciones descritas en lenguaje natural: partiendo de una observación (una imagen opcional más texto) y de una descripción textual de las acciones, genera un vídeo de hasta 20 segundos que representa el estado futuro del mundo. Esto habilita el razonamiento simulado (simulative reasoning), en el que un agente imagina las consecuencias de cada plan candidato antes de elegir uno.
+PAN 2 es un modelo de mundo generativo desarrollado por el Institute of Foundation Models (IFM) de la Universidad MBZUAI. Su funcion es simular como evolucionara una escena a partir de una observacion (una imagen opcional mas texto) y de acciones descritas en lenguaje natural, produciendo como salida un video de hasta 20 segundos. El modelo esta pensado para razonamiento simulado: un agente puede imaginar el resultado de sus acciones candidatas antes de elegir, simulando cada plan y actuando segun el desenlace simulado mas favorable.
 
-Técnicamente, PAN 2 sigue la arquitectura Generative Latent Prediction (GLP) formalizada en el paper "Critique of World Models" (arXiv:2507.05169) y combina dos componentes: un modelo de lenguaje grande que actúa como backbone de razonamiento conceptual y un diffusion transformer (MMDiT) de 29 000 millones de parámetros entrenado desde cero que actúa como backbone de razonamiento perceptivo. El LM razona sobre la observación y las acciones y escribe el siguiente estado del mundo como una descripción estructurada y anclada temporalmente (eventos, acciones con sus actores y movimiento de cámara); un codificador de texto congelado (Qwen3.5-9B) convierte esa descripción en las features de condicionamiento que consume el MMDiT.
+Tecnicamente, PAN 2 sigue la arquitectura Generative Latent Prediction (GLP) y combina razonamiento conceptual mediante un modelo de lenguaje con razonamiento perceptual mediante un modelo de difusion latente. El backbone perceptual es un MMDiT de 29.201.996.992 parametros entrenado desde cero sobre cientos de millones de videos anotados, que genera latentes de video decodificados por el VAE de Wan 2.2 a 704x1248 y 24 fps. El backbone conceptual es un LLM congelado (Qwen3.5-9B) que escribe el siguiente estado del mundo como descripcion estructurada.
 
-El modelo se publica bajo licencia Apache 2.0, con pesos en formato safetensors y layout de Diffusers, y es relevante ahora porque ofrece una vía abierta y de tamaño medio (29B) para construir agentes que planifiquen mediante simulación visual, además de cubrir text-to-video e image-to-video con una sola checkpoints y soporte nativo en Diffusers y vLLM.
+El modelo se distribuye bajo licencia Apache 2.0, con pesos en formato safetensors y soporte en Diffusers y vLLM. Es relevante porque plantea un enfoque de world model acoplado a un LLM que produce descripciones temporales estructuradas, lo que permite verificar cada prediccion contra metraje real y encadenar simulaciones en bucles de planificacion de agentes.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Generative Latent Prediction (GLP): LM de razonamiento conceptual + MMDiT (diffusion transformer) de razonamiento perceptivo, con VAE Wan 2.2 |
-| Parámetros totales | 29 201 996 992 (29B, backbone de difusión) |
-| Parámetros activos | no disponible (no es un modelo MoE según la información disponible) |
+| Arquitectura | Generative Latent Prediction (GLP): LLM conceptual (Qwen3.5-9B, congelado) + MMDiT perceptual de difusion latente |
+| Parametros totales | 29.201.996.992 (backbone de difusion) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (checkpoint publicado en BF16) |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
+| Idiomas soportados | en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (layout Diffusers, `PAN2Transformer3DModel`); conversión a formato nativo mediante `scripts/convert_checkpoint.py` |
+| Formato de pesos | safetensors (layout diffusers, `PAN2Transformer3DModel`); conversion a formato nativo DCP/`model_state.pt` |
+| Resolucion de salida | 704x1248 a 24 fps |
+| Duracion maxima de video | hasta 20 segundos |
+| Tareas soportadas | text-to-video (t2v), image-to-video (i2v), image-text-to-video |
+| Componentes congelados | Text encoder Qwen3.5-9B, VAE Wan 2.2 |
+| Tamano del repositorio | 86.2 GB |
 
 ## Arquitectura y entrenamiento
 
-PAN 2 implementa la arquitectura GLP descrita en "Critique of World Models". El pipeline tiene tres piezas: (1) un LM backbone de razonamiento conceptual que interpreta la observación y las acciones solicitadas y produce una descripción estructurada del siguiente estado del mundo, con eventos anclados en el tiempo, acciones ligadas a actores y movimiento de cámara; (2) un codificador de texto congelado, Qwen3.5-9B, que proyecta esa descripción a las features de condicionamiento; y (3) un MMDiT de 29B parámetros, el backbone perceptivo, que predice los latentes de vídeo que realizan ese estado, condicionado por la descripción y por el latente VAE de la imagen inicial. El decoder VAE de Wan 2.2 renderiza los latentes predichos como la siguiente observación observable.
+PAN 2 implementa la arquitectura Generative Latent Prediction formalizada en el paper "Critique of World Models". El sistema separa dos funciones: un backbone de razonamiento conceptual, el LLM Qwen3.5-9B congelado, que recibe la observacion y las acciones solicitadas y escribe el siguiente estado del mundo como una descripcion estructurada y anclada temporalmente (eventos, acciones con marca temporal ligadas a actores y movimiento de camara). Un text encoder congelado proyecta esa descripcion a las features de condicionamiento.
 
-El MMDiT se entrenó desde cero sobre cientos de millones de vídeos anotados en el mismo formato estructurado que produce el LM de razonamiento. El checkpoint liberado sirve tanto text-to-video como image-to-video con un único conjunto de pesos. La salida es de 704x1248 a 24 fps con hasta 20 segundos de duración. No se detalla en la información disponible el número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO.
+El backbone perceptual es un MMDiT de 29B parametros entrenado desde cero sobre cientos de millones de videos anotados en ese mismo formato estructurado. Predice los detalles perceptuales que la descripcion deja abiertos, es decir, los latentes de video que materializan el estado, condicionados por la descripcion y por el latente VAE de la imagen inicial. El decoder VAE de Wan 2.2 renderiza esos latentes como la siguiente observacion, lo que permite que cada prediccion sea visible y contrastable con metraje real. No se detalla en la informacion disponible el numero exacto de tokens de entrenamiento ni si se aplicaron etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Simulación de estados futuros del mundo a partir de una observación (imagen opcional) y acciones descritas en texto.
-- Text-to-video (`t2v`) e image-to-video (`i2v`) con un único checkpoint.
-- Razonamiento simulado: permite a un agente simular cada plan candidato y elegir el de mejor resultado simulado.
-- Generación de descripciones estructuradas del siguiente estado (eventos, acciones con actores, movimiento de cámara) mediante el LM de razonamiento conceptual.
-- Salida de vídeo de 704x1248 a 24 fps con hasta 20 segundos de duración.
-- Soporte de condicionamiento negativo estructurado en los prompts de ejemplo.
-- Soporte multilingüe limitado al inglés (`language: en`).
-- No se documenta en la información disponible soporte de tool calling, function calling ni modo thinking explícito.
+- Simulacion de mundo: predice la evolucion de una escena ante acciones descritas en texto.
+- Generacion de video text-to-video (t2v) e image-to-video (i2v) desde una condicion estructurada de estado del mundo.
+- Razonamiento simulado para agentes: permite imaginar y comparar los resultados de acciones candidatas antes de decidir.
+- Generacion de descripciones estructuradas de estado del mundo con eventos, acciones con marca temporal y movimiento de camara.
+- Salida de video de hasta 20 segundos a 704x1248 y 24 fps.
+- Integracion en pipelines de Diffusers y despliegue con vLLM.
+- Soporte de prompts negativos estructurados en los ejemplos de inferencia.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Planificación de agentes robóticos: simular con PAN 2 el resultado visual de cada trayectoria o acción candidata antes de ejecutarla en el mundo real, y seleccionar la que produzca la simulación más favorable.
-- Validación de planes en entornos simulados: generar vídeos de hasta 20 s de la evolución esperada de una escena para comparar la predicción con metraje real y detectar desviaciones del modelo.
-- Previsualización de escenas para producción audiovisual: a partir de una imagen de referencia y una descripción de acciones y movimiento de cámara, obtener un clip de 704x1248 a 24 fps para revisar el encuadre y la continuidad antes del rodaje.
-- Generación de datos sintéticos para entrenamiento de percepción: producir secuencias vídeo condicionadas por acciones controladas para aumentar datasets de visión por computador.
-- Prototipado de interfaces de simulación: integrar el modelo vía Diffusers o vLLM para construir demos interactivas donde el usuario describe acciones y observa el resultado simulado.
-- Investigación en world models: usar el checkpoint como referencia reproducible de la arquitectura GLP para experimentos de razonamiento conceptual y perceptivo acoplados.
-- Evaluación de políticas de navegación: simular el avance de un agente por un entorno a partir de una imagen inicial y comparar resultados entre políticas antes de desplegarlas.
+- Planificacion de agentes roboticos: un agente puede simular con PAN 2 el resultado de varias politicas de movimiento y elegir la que produce el desenlace simulado mas deseable, usando el video generado como proxy de la realidad.
+- Entrenamiento de agentes por imaginacion: generar trayectorias sinteticas de video para aumentar los datos de entrenamiento de politicas de control o navegacion.
+- Validacion de guiones y previsualizacion: convertir una descripcion textual de acciones y camara en un clip de hasta 20 segundos para previsualizar una escena antes de rodarla.
+- Investigacion en world models: servir como banco de pruebas reproducible para estudiar la fidelidad de la simulacion comparando predicciones con metraje real.
+- Prototipado de video generativo en producto: integrar el modelo via Diffusers o vLLM en herramientas de generacion de video condicionada por imagen y texto.
+- Simulacion de entornos para evaluacion: generar escenarios contrafactuales de una observacion dada para probar la robustez de sistemas de percepcion.
+- Analisis de movimiento de camara: producir variantes de una escena con movimientos de camara especificos para estudiar efectos visuales o cinematograficos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el backbone de difusión tiene 29B parámetros en BF16, lo que supone aproximadamente 58 GB solo para los pesos; a ello se suman el codificador de texto Qwen3.5-9B y el VAE de Wan 2.2. No se dispone de cifras oficiales de VRAM total.
-- GPU recomendadas: no se especifican en la información disponible; por el tamaño en BF16 se requiere hardware de clase数据中心 (A100/H100 de 80 GB o superior) para ejecutar el modelo completo sin cuantización.
-- Viabilidad en GPU de consumo: no disponible; el tamaño del repositorio (86,2 GB) y la precisión BF16 hacen inviable el despliegue completo en GPUs de consumo convencionales.
-- Opciones de despliegue: Diffusers, vLLM, y el `generate.py` del repositorio oficial; el script de inferencia lanza un worker por GPU, cada uno con el modelo completo de 29B y reparto de prompts entre workers.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- El backbone de difusion tiene 29.201.996.992 parametros en BF16, lo que supone aproximadamente 58 GB solo para los pesos, sin contar el text encoder Qwen3.5-9B ni el VAE de Wan 2.2.
+- El repositorio completo ocupa 86.2 GB, por lo que se recomienda almacenamiento local amplio y cache de Hugging Face configurada via `HF_HOME`.
+- No cabe en GPU de consumo convencional en BF16; se requieren GPUs de datacenter con memoria suficiente, como A100 de 80 GB o H100.
+- El script de inferencia `inference/inference.sh` lanza un worker de `generate.py` por GPU, y cada worker mantiene el modelo completo de 29B, por lo que el paralelismo es por replicas y no por tensor parallelism.
+- Entorno recomendado: Python 3.14, PyTorch 2.12.1 con CUDA 13.2, flash-attn-4 4.0.0b29 y quack-kernels 0.6.4.
+- Opciones de despliegue: Diffusers (`PAN2Transformer3DModel`), vLLM y el `generate.py` propio del repositorio.
+- No se dispone de datos de latencia ni throughput en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / duración | Tareas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / duracion | Salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PAN 2 (IFM/MBZUAI) | 29B (backbone de difusión) | vídeo de hasta 20 s a 704x1248, 24 fps | t2v, i2v, world simulation | Apache 2.0 | Hugging Face, Diffusers, vLLM |
-| Wan 2.2 (Wan-AI) | no disponible (se usa su VAE y su variante TI2V-5B) | no disponible | generación de vídeo | no disponible en esta ficha | Hugging Face |
+| PAN 2 (IFM) | 29B (backbone de difusion) + LLM 9B congelado | videos de hasta 20 s | 704x1248 a 24 fps | Apache 2.0 | Hugging Face, Diffusers, vLLM |
+| Wan 2.2 (usado como VAE) | no disponible | no disponible | video | no disponible | Hugging Face |
 | Alternativas de world models | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de modelos comparables en la información proporcionada para establecer una comparación cuantitativa fiable.
+No se dispone de datos suficientes en la informacion proporcionada para comparar rendimiento con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Idiomas: el modelo está etiquetado únicamente para inglés, lo que limita su uso con prompts en castellano u otras lenguas.
-- Riesgo de alucinación visual: al ser un modelo generativo de simulación, los vídeos producidos pueden divergir del resultado real de las acciones; deben validarse contra metraje real antes de usarse en decisiones críticas.
-- Sesgos: no se documentan análisis de sesgos en la información disponible; al entrenarse con cientos de millones de vídeos, puede reproducir sesgos presentes en esos datos.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar el fichero LICENSE del repositorio y las licencias de los componentes congelados (Qwen3.5-9B y Wan 2.2 VAE) antes de desplegar en producción.
-- Dependencias externas: el pipeline requiere descargar por separado el codificador de texto y el VAE, y convertir el checkpoint con `scripts/convert_checkpoint.py` para usar `generate.py`.
-- Requisitos de hardware elevados: 29B parámetros en BF16 exigen GPUs de gran memoria; no se documentan recetas de cuantización.
-- Duración y resolución acotadas: los clips se limitan a 20 segundos a 704x1248 y 24 fps, lo que restringe escenarios de simulación de mayor horizonte temporal.
+- El modelo solo declara soporte para ingles; los prompts en otros idiomas pueden degradar la calidad de la simulacion.
+- La duracion maxima de video es de 20 segundos, lo que limita la simulacion de horizontes temporales largos.
+- Al ser un modelo generativo, puede producir contenido plausible pero incorrecto (alucinacion visual) que no se corresponda con la fisica real de la escena.
+- La calidad depende fuertemente de la descripcion estructurada del estado del mundo generada por el LLM; descripciones pobres o ambiguas degradan el resultado.
+- No se documentan sesgos especificos en la informacion disponible, pero el entrenamiento sobre videos anotados puede reflejar sesgos de los datos de origen.
+- Aunque la licencia es Apache 2.0, conviene revisar el archivo LICENSE del repositorio y las licencias de los componentes congelados (Qwen3.5-9B y Wan 2.2) antes de un uso comercial.
+- El despliegue requiere hardware de datacenter y un proceso de conversion de checkpoint previo a la inferencia con `generate.py`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/IFM/PAN2
-- Repositorio GitHub: https://github.com/ifm-ai/PAN2
-- Documentación: https://github.com/ifm-ai/PAN2/blob/main/README.md
+- Hugging Face: https://huggingface.co/IFM/PAN2
+- Paper (Critique of World Models): https://arxiv.org/abs/2507.05169
+- Paper (arXiv 2611.38268): https://arxiv.org/abs/2611.38268
+- GitHub: https://github.com/ifm-ai/PAN2
+- Documentacion Diffusers: https://huggingface.co/docs/diffusers/main/en/api/pipelines/pan2
+- Receta vLLM: https://recipes.vllm.ai/IFM/PAN2
+- Documentacion del repositorio: https://github.com/ifm-ai/PAN2/blob/main/README.md
 - Licencia: https://github.com/ifm-ai/PAN2/blob/main/LICENSE
-- Documentación de Diffusers: https://huggingface.co/docs/diffusers/main/en/api/pipelines/pan2
-- Receta de vLLM: https://recipes.vllm.ai/IFM/PAN2
-- Paper "Critique of World Models": https://arxiv.org/abs/2507.05169
-- Codificador de texto Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Entorno de instalacion: https://github.com/ifm-ai/PAN2/blob/main/docs/environment.md
+- Text encoder Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
 - VAE Wan 2.2: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers

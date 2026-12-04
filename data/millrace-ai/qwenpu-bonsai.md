@@ -2,106 +2,104 @@
 
 ## Resumen
 
-Bonsai-QwenPU 27B es un checkpoint GGUF experimental publicado por millrace-ai que combina los pesos del modelo Bonsai-27B de prism-ml con un circuito RISC-V vectorial integrado en el forward pass de CUDA. El modelo base es un transformer de 26.895.998.464 elementos tensoriales con arquitectura declarada `qwen35`, anchura oculta de 5.120 y 64 bloques de lenguaje. La modificación añade 23 subcapas de circuito activas que se ejecutan como nodos GGML personalizados respaldados por CUDA, junto con instantáneas de estado de un guest de tres tokens (pesos int4 del dataset stories260K).
+Bonsai–QwenPU 27B es un checkpoint experimental publicado por millrace-ai que combina un modelo de lenguaje Bonsai-27B cuantizado en Q1_0 con un procesador RISC-V vectorial embebido dentro del propio archivo GGUF. El modelo base es prism-ml/Bonsai-27B-gguf, una arquitectura `qwen35` de 26.895.998.464 elementos tensoriales, anchura oculta 5.120 y 64 bloques de lenguaje, a la que se le anaden coeficientes de circuito disperso y snapshots de un "guest" (invitado) de 3 tokens de historias.
 
-El interés técnico del checkpoint no reside en sus capacidades de generación de texto, sino en la demostración de que es posible incrustar un intérprete de instrucciones RISC-V dentro del grafo de cómputo de un LLM cuantizado en Q1_0 y ejecutarlo de forma verificable en una GPU Pascal (GTX 1080, `sm_61`). La validación publicada compara trazas de ejecución token a token contra un intérprete de referencia independiente, con coincidencia total de 150.405 tokens de traza en la prueba de tres tokens.
+La propuesta tecnica es inusual: el decodificador parcheado ejecuta 23 subcapas activas del circuito como nodos GGML respaldados por CUDA dentro del forward pass del modelo de lenguaje. El checkpoint resultante pesa 3,825 GB y fue validado en una GTX 1080 (Pascal, `sm_61`) con 5.403 MiB de VRAM pico durante una ejecucion de 3 tokens. El guest stories260K produce la secuencia `Once upon a` a partir del prefijo fijo `Run<tool_call></tool_call>`.
 
-El modelo está pensado para reproducir el experimento, no para uso en producción: requiere una compilación parcheada de llama.cpp para Windows CUDA, es incompatible con llama.cpp estándar, LM Studio y Ollama, y su cobertura declarada se limita a un decodificador de una sola GPU completamente descargado, un token por llamada en la secuencia cero y un prefijo de tool-call fijo.
+Es relevante ahora porque demuestra un patron de co-diseno hardware-software dentro de un artefacto de modelo, pero tambien porque rompe la compatibilidad con el ecosistema estandar: requiere una build parcheada de Prism llama.cpp y es incompatible con llama.cpp stock, LM Studio y Ollama. No es un modelo de proposito general para produccion, sino una pieza de investigacion reproducible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer `qwen35` con circuito RISC-V vectorial integrado en CUDA (23 subcapas activas, 13 bloques) |
-| Parametros totales | 26.917.758.976 elementos tensoriales (26.895.998.464 del GGUF base + 21.760.512 de circuito y guest) |
+| Arquitectura | Transformer `qwen35` con circuito RISC-V vectorial integrado en CUDA |
+| Parametros totales | 26.917.758.976 elementos tensoriales (26.895.998.464 base + 21.760.512 de circuito y guest) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262.144 tokens declarados en la cabecera del GGUF |
-| Tipos de cuantizacion | Q1_0 (checkpoint publicado); pesos del guest en int4 |
+| Longitud de contexto | 262.144 tokens declarados en la cabecera GGUF |
+| Tipos de cuantizacion | Q1_0 (host de lenguaje) e int4 (pesos del guest stories260K) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (854 tensores) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint parte de los tensores empaquetados de Bonsai-27B en Q1_0, sin reentrenamiento: el exportador verifica igualdad byte a byte de los 851 tensores originales y de las entradas de metadatos del GGUF original. Sobre esa base se añaden coeficientes de circuito disperso y instantáneas de estado de máquina del guest, que incluyen los pesos int4 del modelo stories260K. El decodificador parcheado ejecuta las 23 subcapas de circuito como nodos GGML personalizados con soporte CUDA, agrupadas en 13 bloques por el emisor de capa estándar fijado.
+El host de lenguaje es un transformer `qwen35` con 64 bloques, hidden width 5.120 y 17.408 filas de FFN por bloque, cuantizado a Q1_0. Sobre esa base, el exportador anade coeficientes de circuito disperso y snapshots nombrados del guest, incluyendo el estado inicial de programa y maquina y los pesos int4 del modelo stories260K. El exportador verifico igualdad byte a byte de los 851 tensores originales y de las entradas de metadatos del GGUF base.
 
-La innovación clave es que las coordenadas retenidas del circuito contribuyen a la normalización residual del modelo de lenguaje, de modo que bytes de tensores idénticos pueden producir logits distintos según el estado del circuito. La anchura oculta es de 5.120 y cada bloque tiene 17.408 filas de FFN. No se documentan datos de entrenamiento adicionales, número de tokens, composición del dataset ni fases de RLHF o DPO, ya que el proceso es de integración y cuantización, no de preentrenamiento.
+El decodificador parcheado ejecuta 23 subcapas activas del circuito como nodos GGML personalizados con respaldo CUDA, agrupadas en 13 bloques por el emisor de capa estandar fijado. Las coordenadas retenidas del circuito contribuyen a la normalizacion residual del modelo de lenguaje, de modo que bytes tensoriales identicos pueden producir logits distintos. No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni fases de RLHF o DPO para el modelo base en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto base heredada de Bonsai-27B (no evaluada en este checkpoint).
-- Ejecución de un guest RISC-V de tres tokens con pesos int4 de stories260K dentro del forward pass de CUDA.
-- Soporte de prefijo de tool-call fijo (`Run<tool_call></tool_call>`) como punto de entrada validado.
-- Trazas de ejecución verificables contra un intérprete de referencia independiente.
-- Dispatch autónomo en CUDA descrito parcialmente en la documentación (cobertura incompleta).
-- Capacidades multilingües: no disponibles.
-- Vision, audio, thinking mode: no disponibles.
+- Generacion de texto autoregresiva sobre el host Bonsai-27B en Q1_0.
+- Ejecucion de un programa RISC-V vectorial embebido dentro del forward pass CUDA del modelo.
+- Generacion de historias a nivel de juguete mediante el guest stories260K (3 tokens validados: `Once upon a`).
+- Soporte de etiquetas think y tool calling a nivel de formato de prompt (el prefijo de validacion usa `Run<tool_call></tool_call>`), aunque no hay evidencia de uso funcional de herramientas.
+- Capacidades multilingues: no disponible.
+- Capacidades de vision, audio o thinking mode funcional: no disponible.
 
 ## Casos de uso
 
-- Reproducción de investigación en cómputo heterogéneo: permite replicar el experimento de incrustar un intérprete RISC-V en el grafo de un LLM cuantizado, con trazas de referencia y manifiesto de validación incluidos.
-- Estudio de decodificación especulativa implícita: el circuito actúa como coprocesador dentro del forward pass, útil para analizar cómo el estado de máquina afecta a los logits del modelo anfitrión.
-- Verificación de integridad de checkpoints: el manifiesto y los hashes SHA-256 permiten auditar la cadena de exportación y la igualdad byte a byte de los tensores originales.
-- Docencia sobre cuantización extrema: Q1_0 con 26.900 millones de elementos en 3,825 GB sirve como caso práctico de compromise entre tamaño y fidelidad numérica.
-- Pruebas de compatibilidad de runtimes: útil para validar compilaciones parcheadas de llama.cpp en GPUs Pascal y detectar divergencias frente a binarios estándar.
-- Benchmark de memoria en GPUs consumer: el pico medido de 5.403 MiB de VRAM en una GTX 1080 permite estudiar límites de despliegue en hardware antiguo.
+- Investigacion en co-diseno modelo-hardware: permite estudiar como un circuito RISC-V embebido interactua con la normalizacion residual de un transformer de 27B, usando el checkpoint y el validador como referencia reproducible.
+- Reproduccion de resultados experimentales: el manifest y los ELFs permiten regenerar las trazas de referencia y verificar igualdad byte a byte del GGUF exportado.
+- Docencia sobre formatos GGUF no estandar: sirve para ilustrar como se anaden tensores personalizados y nodos GGML a un checkpoint existente sin romper la integridad de los tensores originales.
+- Pruebas de portabilidad CUDA en hardware antiguo: validado en GTX 1080 (`sm_61`), util para entornos con GPUs Pascal y presupuesto de VRAM reducido (5.403 MiB pico).
+- Verificacion de cadenas de suministro de modelos: los hashes SHA-256 y el manifest permiten auditar procedencia de pesos y binarios.
+- Desarrollo de runtimes alternativos: el checkpoint y las trazas sirven como banco de pruebas para implementar decodificadores compatibles con nodos GGML personalizados.
+- Prototipado de agentes con tool calling: el prefijo `Run<tool_call></tool_call>` puede usarse para experimentar con formatos de invocacion, aunque sin garantias de calidad en produccion.
 
 ## Benchmarks y rendimiento
+
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). Los unicos datos de rendimiento son las validaciones de ejecucion del circuito:
 
 | Prueba | Resultado en GTX 1080 |
 |---|---|
 | Hasta el primer producto matriz-vector | 3.252 tokens de traza coincidentes |
 | 1 token stories260K | `Once`, 51.187 tokens de traza coincidentes |
-| 3 tokens stories260K | `Once upon a`, 150.405 tokens de traza coincidentes |
-| Velocidad en bucle nativo | 618 tokens de traza/s |
-| Tiempo de sonda de 3 tokens | 246,9 s de tiempo de pared |
-| VRAM pico (3 tokens) | 5.403 MiB (línea base 1.192 MiB) |
-| RAM del árbol de procesos | 4,80 GiB de working set pico |
-| Mutación de coeficiente | Salida `8` pasa a `0`; restaurar el coeficiente restaura la traza exacta |
-| Comparación con Bonsai original | IDs greedy coincidentes, diferencia máxima de logit ~0,106 en reposo y ~0,107 tras el handoff |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| 3 tokens stories260K | `Once upon a`, 150.405 tokens de traza coincidentes, 618 tokens de traza/s en bucle nativo, 246,9 s de tiempo de sonda |
+| Memoria, ejecucion de 3 tokens | 5.403 MiB VRAM pico muestreada (1.192 MiB de linea base), 4,80 GiB RSS pico del arbol de procesos |
+| Estado del host | Cache y posicion de texto de Bonsai sin cambios durante el circuito |
+| Mutacion de coeficiente | Salida `8` pasa a `0`; restaurar el coeficiente restaura la traza exacta |
+| Comparacion con Bonsai original | IDs greedy coincidentes con diferencia absoluta maxima de logits de ~0,106 en reposo y ~0,107 tras el handoff |
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~5,4 GB en el checkpoint Q1_0 de 3,825 GB durante la prueba de tres tokens (medido en GTX 1080).
-- GPU validadas: GTX 1080 (Pascal, `sm_61`). El build apunta explícitamente a esta arquitectura.
-- GPU recomendadas: no disponibles más allá de la GTX 1080 documentada.
-- Cabe en GPU consumer: sí, al menos en GTX 1080 con 8 GB; no se documentan pruebas en otras.
-- Despliegue: exclusivamente mediante compilación parcheada de llama.cpp para Windows CUDA (guía v0.1.0). llama.cpp estándar, LM Studio y Ollama son incompatibles.
-- Latencia y throughput: 618 tokens de traza/s en bucle nativo; 246,9 s para una sonda de tres tokens, incluyendo overhead de validación.
+- VRAM estimada para inferencia: 5.403 MiB pico medidos en la ejecucion de 3 tokens sobre GTX 1080; el modelo original completo QwenPU requeria 40 GB para cargar modelo y procesador juntos, y la demo solo-procesador cabia en 24 GB.
+- GPU recomendadas: GTX 1080 (Pascal, `sm_61`) es la plataforma validada; no hay datos para A100, H100 o RTX 4090 en la informacion disponible.
+- Cabe en GPU consumer: si, al menos en GTX 1080 con la build parcheada; no hay validacion en otras consumer.
+- Opciones de despliegue: exclusivamente Prism llama.cpp parcheado para Windows CUDA (build v0.1.0). llama.cpp stock, LM Studio y Ollama son incompatibles con este formato.
+- Latencia y throughput: 618 tokens de traza/s en bucle nativo y 246,9 s de tiempo de sonda para 3 tokens en GTX 1080; no se dispone de throughput de generacion de texto del host.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| millrace-ai/qwenpu-bonsai | 26,9 B (Q1_0) | 262.144 | LLM + circuito RISC-V en CUDA | Apache 2.0 | GGUF parcheado, 383 descargas |
-| prism-ml/Bonsai-27B-gguf | 26,9 B | 262.144 | LLM base cuantizado | no disponible | GGUF estándar |
-| millrace-ai/qwenpu-bonsai-27b-stock-prism | 26,9 B | no disponible | Variante para Prism sin parchear | no disponible | Checkpoint separado |
+| millrace-ai/qwenpu-bonsai | 26,9B elementos | 262.144 | Q1_0 + int4 guest | Apache 2.0 | GGUF en HF, requiere runtime parcheado |
+| prism-ml/Bonsai-27B-gguf | 26,9B elementos | 262.144 | Q1_0 | no disponible | GGUF en HF, runtime estandar |
+| millrace-ai/qwenpu-bonsai-27b-stock-prism | no disponible | no disponible | no disponible | no disponible | GGUF en HF, Prism sin modificar |
+| Qwen3.5-4B UD-IQ2_M (mencionado) | ~4B | no disponible | IQ2_M | no disponible | GGUF en HF |
 
-No se dispone de datos de rendimiento comparables entre estas variantes más allá de la diferencia máxima de logit (~0,106) reportada frente al Bonsai original.
+La comparativa de rendimiento frente a alternativas no esta disponible: no hay benchmarks publicados para ninguno de estos checkpoints en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cobertura limitada: solo decodificador de una GPU completamente descargado, un token por llamada en secuencia cero y prefijo de tool-call fijo.
-- Incompatible con runtimes estándar: llama.cpp, LM Studio y Ollama no funcionan con este formato; requiere compilación propia.
-- Solo Windows CUDA validado en Pascal `sm_61`; no hay garantías en otras arquitecturas.
-- El dispatch autónomo en CUDA aparece descrito de forma parcial en la documentación disponible.
-- Riesgo de alucinación y sesgos del modelo base no evaluados en este checkpoint.
-- Idiomas soportados no declarados.
-- Uso comercial permitido por Apache 2.0, pero la viabilidad práctica en producción es dudosa por la dependencia de un build parcheado y la ausencia de benchmarks de calidad.
-- El estado del circuito altera los logits del modelo anfitrión, por lo que la reproducibilidad exige conservar el manifiesto y el estado del guest.
+- Requiere una build parcheada de Prism llama.cpp; llama.cpp stock, LM Studio y Ollama no pueden cargar este formato.
+- La validacion funcional se limita a 3 tokens del guest stories260K; no hay evidencia de generacion de texto util a escala.
+- El guest es un modelo de juguete (stories260K, int4) y no debe confundirse con las capacidades del host Bonsai-27B.
+- Las coordenadas del circuito alteran la normalizacion residual, por lo que los logits difieren del Bonsai original (diferencias de ~0,106-0,107), lo que puede afectar a la reproducibilidad.
+- No hay datos publicados de sesgos, tasas de alucinacion ni evaluacion multilingue.
+- La licencia Apache 2.0 permite uso comercial del artefacto, pero la dependencia de un runtime parcheado y la falta de benchmarks impiden recomendarlo para produccion.
+- El checkpoint esta pensado para Windows CUDA; no hay validacion en Linux, ROCm ni otros backends.
+- El manifest debe mantenerse junto al GGUF para ejecutar el validador; sin el, la verificacion de integridad no es posible.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/millrace-ai/qwenpu-bonsai)
-- [Modelo base Bonsai-27B-gguf](https://huggingface.co/prism-ml/Bonsai-27B-gguf)
-- [Variante stock Prism](https://huggingface.co/millrace-ai/qwenpu-bonsai-27b-stock-prism)
-- [Release original en GitHub](https://github.com/tim-osterhus/qwenpu-bonsai/releases/tag/v0.1.0)
-- [Guía de compilación y ejecución en Windows](https://github.com/tim-osterhus/qwenpu-bonsai/blob/v0.1.0/docs/REPRODUCE.md)
-- [Identidad del runtime](https://github.com/tim-osterhus/qwenpu-bonsai/blob/v0.1.0/results/forward/release-v0.1/runtime-identity.json)
-- [Informe de validación de historias](https://github.com/tim-osterhus/qwenpu-bonsai/blob/v0.1.0/results/forward/release-v0.1/validation.json)
-- [Informe de validación vectorial v0.1](https://github.com/tim-osterhus/qwenpu-bonsai/blob/v0.1.0/results/forward/release-v0.1/vector-validation.json)
-- [Informe histórico de validación vectorial](https://github.com/tim-osterhus/qwenpu-bonsai/blob/v0.1.0/results/forward/decoder-validation/validation.json)
-- [Procedencia del guest](https://github.com/tim-osterhus/qwenpu-bonsai/blob/v0.1.0/guests/README.md)
-- [Verificación en cuatro hosts](https://github.com/tim-osterhus/qwenpu-bonsai/blob/d1bdc3f10e405494ee59f0f05262d2f476ac1204/results/forward/standard-layer/evidence-snapshot.json)
+- Modelo en Hugging Face: https://huggingface.co/millrace-ai/qwenpu-bonsai
+- Modelo base: https://huggingface.co/prism-ml/Bonsai-27B-gguf
+- GGUF base fijado: https://huggingface.co/prism-ml/Bonsai-27B-gguf/blob/f10afb355f104535e3e3e98cf7ab7795c72bd292/Bonsai-27B-Q1_0.gguf
+- Model card stock Prism: https://huggingface.co/millrace-ai/qwenpu-bonsai-27b-stock-prism
+- Release original en GitHub: https://github.com/tim-osterhus/qwenpu-bonsai/releases/tag/v0.1.0
+- Guia de build y ejecucion en Windows: https://github.com/tim-osterhus/qwenpu-bonsai/blob/v0.1.0/docs/REPRODUCE.md
+- Identidad del runtime: https://github.com/tim-osterhus/qwenpu-bonsai/blob/v0.1.0/results/forward/release-v0.1/runtime-identity.json
+- Procedencia del guest: https://github.com/tim-osterhus/qwenpu-bonsai/blob/v0.1.0/guests/README.md
+- Informe de validacion de historias: https://github.com/tim-osterhus/qwenpu-bonsai/blob/v0.1.0/results/forward/release-v0.1/validation.json
+- Verificacion en cuatro hosts: https://github.com/tim-osterhus/qwenpu-bonsai/blob/d1bdc3f10e405494ee59f0f05262d2f476ac1204/results/forward/standard-layer/evidence-snapshot.json
+- Requisitos de hardware del QwenPU original: https://github.com/divagr18/QwenPU/blob/6e2767aaa59b69ea03300c0a5199d7b36debbe50/README.md

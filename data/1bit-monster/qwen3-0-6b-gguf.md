@@ -2,97 +2,96 @@
 
 ## Resumen
 
-Qwen3-0.6B-GGUF es un repositorio de cuantizaciones en formato GGUF del modelo Qwen3-0.6B, desarrollado originalmente por Alibaba Qwen y re-alojado por el usuario 1bit-MONSTER. El modelo base es un transformer denso de aproximadamente 596 millones de parámetros, orientado a generación de texto conversacional y tareas ligeras de razonamiento. La relevancia de esta ficha reside en que el repositorio incluye una única cuantización Q8_0 (8 bits) y datos de rendimiento medidos sobre hardware Strix Halo con el motor de inferencia propietario del autor.
+Qwen3-0.6B-GGUF es un repositorio espejo del modelo Qwen3-0.6B de Alibaba Qwen, publicado por el usuario 1bit-MONSTER. No se trata de una cuantizacion propia ni de una modificacion del modelo: el autor re-aloja los bytes originales del GGUF Q8_0 publicado por Qwen en su repositorio oficial, sin convertirlos ni re-cuantizarlos. El valor anadido del repositorio es que documenta mediciones de rendimiento del modelo ejecutado con el motor de inferencia propio del autor (1bit engine) sobre hardware Strix Halo.
 
-El autor publica este artefacto como parte de su familia de pruebas para el motor 1bit engine, no como una nueva versión del modelo. Por tanto, las capacidades, el entrenamiento y los idiomas son los del Qwen3-0.6B original; lo que cambia es el empaquetado y las métricas de inferencia. No se aporta información sobre el dataset de entrenamiento ni sobre benchmarks de calidad en la model card.
+El modelo subyacente, Qwen3-0.6B, es un transformer denso de 596.049.920 parametros (aproximadamente 0,6 mil millones) perteneciente a la familia Qwen3. Es el miembro mas pequeno de dicha familia y esta pensado para tareas de generacion de texto y conversacion con requisitos de hardware minimos. La licencia es Apache 2.0, heredada del modelo base.
 
-La licencia Apache 2.0 se hereda del modelo base, lo que permite uso comercial y modificación con atribución. El tamaño del repositorio es de 0,6 GB y las descargas registradas en el momento de la consulta son 75, con 0 likes, lo que indica una adopción muy limitada.
+La relevancia de este repositorio es limitada y muy especifica: sirve como referencia de rendimiento para quienes quieran ejecutar Qwen3-0.6B en un AMD Ryzen AI Max+ 395 (Radeon 8060S) mediante el motor 1bit, y como espejo del GGUF oficial. Para cualquier otro proposito, el repositorio canonico es el de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Qwen3-0.6B); no se detalla en la model card |
+| Arquitectura | Transformer denso (familia Qwen3) |
 | Parametros totales | 596.049.920 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0 (8 bits) |
-| Idiomas soportados | No disponible |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q8_0 (unico fichero incluido: `Qwen3-0.6B-Q8_0.gguf`) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (Q8_0) |
+| Tamano del repositorio | 0,6 GB |
+| Modelo base | Qwen/Qwen3-0.6B |
+| Revision del espejo | `23749fefcc72300e3a2ad315e1317431b06b590a` de Qwen/Qwen3-0.6B-GGUF |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna ni el proceso de entrenamiento. La información disponible indica únicamente que se trata de una cuantización Q8_0 del modelo Qwen/Qwen3-0.6B, generada a partir de la cuantización Q8_0 oficial de Qwen (Qwen/Qwen3-0.6B-GGUF) y re-alojada. No se especifican número de tokens de entrenamiento, composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones.
+La model card de este repositorio no describe la arquitectura ni el proceso de entrenamiento del modelo; se limita a indicar que es un espejo del GGUF oficial de Qwen. Por tanto, los detalles de arquitectura (numero de capas, dimension del modelo, mecanismo de atencion, uso de RoPE, etc.) y de entrenamiento (numero de tokens, composicion del dataset, fases de RLHF o DPO) no estan disponibles en la informacion proporcionada.
 
-La única innovación técnica documentada no pertenece al modelo sino al entorno de ejecución: el autor mide el rendimiento con el backend Vulkan de su motor 1bit engine sobre Strix Halo, backend que según la propia model card ha sido eliminado y sustituido por la ruta HRX GPU. Las cifras publicadas (pp512: 10.449 tok/s, tg128: 236 tok/s) corresponden a septiembre de 2026 y el autor indica que están pendientes de re-medición en HRX, por lo que deben tratarse como referencia histórica y no como rendimiento actual del motor.
+Lo unico verificable a partir de los datos es que se trata de un transformer denso de 596.049.920 parametros, que el autor declara no haber realizado ninguna conversion ni cuantizacion propia (los bytes son los de Qwen, sin cambios), y que el unico artefacto incluido es una cuantizacion Q8_0 en formato GGUF. Cualquier innovacion tecnica del modelo base (por ejemplo, modos de razonamiento o etiquetas think presentes en la familia Qwen3) no se documenta en esta ficha.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat, según la etiqueta `conversational` del repositorio.
-- Razonamiento básico y respuesta a instrucciones, heredado del modelo base Qwen3-0.6B.
-- Compatibilidad con endpoints de inferencia (`endpoints_compatible`).
-- Ejecución mediante llama.cpp en la ruta GGUF del motor 1bit engine.
-- Capacidades multilingües: no disponible (no se documentan idiomas).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking, visión o audio: no disponible en la información proporcionada.
+- Generacion de texto y conversacion multi-turno (el repositorio esta etiquetado como `conversational`).
+- Inferencia en formato GGUF mediante llama.cpp y motores compatibles.
+- Ejecucion en el motor 1bit engine del autor, con backend HRX GPU.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Capacidades de razonamiento, codigo, matematicas, tool calling, agentes o vision: no disponibles en la informacion proporcionada para este repositorio concreto.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Pruebas de integración de motores de inferencia: el repositorio sirve para validar la ruta GGUF de 1bit engine y comparar el rendimiento de la ruta HRX frente a las métricas históricas de Vulkan, con un modelo pequeño que cabe en memoria de forma holgada.
-- Prototipado rápido de chatbots: al ser un modelo de 0,6 GB en Q8_0, permite levantar un servicio conversacional en local con un consumo de memoria reducido, útil para validar flujos de conversación antes de migrar a modelos mayores.
-- Generación de texto en entornos con recursos limitados: adecuado para dispositivos con poca VRAM o para ejecución en CPU, donde un modelo de 596 M de parámetros mantiene latencias bajas.
-- Clasificación y extracción de información simple: tareas de etiquetado, resumen corto o extracción de campos en documentos breves, donde no se requiere razonamiento profundo.
-- Educación y experimentación: material didáctico para estudiar el formato GGUF, la cuantización Q8_0 y el despliegue con llama.cpp sin incurrir en costes de hardware.
-- Benchmarking de hardware: el par de métricas pp512/tg128 permite comparar el throughput de prompt processing y de generación entre distintas GPU (por ejemplo, Strix Halo frente a otras plataformas) usando una carga reproducible.
-- Servicio de bajo coste en producción para tareas no críticas: respuestas automáticas, borradores o generación de texto auxiliar donde el coste por token prima sobre la calidad máxima.
+- Pruebas de rendimiento en hardware Strix Halo: el repositorio incluye mediciones reproducibles (pp512 y tg128) sobre un AMD Ryzen AI Max+ 395, utiles para comparar el motor 1bit engine con otras implementaciones de llama.cpp en el mismo hardware.
+- Validacion de pipelines GGUF: al ser un espejo de los bytes oficiales de Qwen, sirve para verificar que una instalacion de llama.cpp o de un motor compatible carga y responde correctamente con un fichero Q8_0 de referencia.
+- Prototipado de asistentes conversacionales ligeros: con 0,6 mil millones de parametros y cuantizacion Q8_0, el modelo cabe en entornos con recursos muy limitados y permite iterar rapidamente en el diseno de prompts y flujos conversacionales.
+- Educacion y experimentacion: un modelo de este tamano es adecuado para estudiar el comportamiento de un transformer generativo, medir latencias y analizar el efecto de la cuantizacion sin necesidad de infraestructura dedicada.
+- Benchmarking de motores de inferencia: el par de metricas publicado (prompt processing y token generation) permite comparar backends (HRX, Vulkan, CPU) sobre el mismo fichero.
+- Despliegue en entornos de borde con requisitos minimos: el tamano del repositorio (0,6 GB) y la cuantizacion Q8_0 facilitan su uso en dispositivos con poca memoria, siempre que el motor soporte GGUF.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor solo publica métricas de inferencia del motor:
+El repositorio publica mediciones de rendimiento de inferencia (no de calidad) realizadas el 2026-11-27 en un AMD Ryzen AI Max+ 395 (Radeon 8060S) con el llama.cpp del payload de 1bit OS (build `5776842df`, `--device HRX0 -ngl 99`), usando `llama-bench -p 512 -n 128 -r 3`:
 
-| Metrica | Valor | Entorno |
+| Metrica | Resultado (HRX GPU) | Resultado anterior (Vulkan, 2026-09) |
 |---|---|---|
-| pp512 (prompt processing) | 10.449 tok/s | Strix Halo, backend Vulkan, 2026-09 |
-| tg128 (token generation) | 236 tok/s | Strix Halo, backend Vulkan, 2026-09 |
+| pp512 (procesamiento de prompt) | 12.596 ± 4.193 tok/s | 10.449 tok/s |
+| tg128 (generacion de tokens) | 230 ± 18,4 tok/s | 236 tok/s |
 
-Estas cifras corresponden a un backend retirado y el autor indica que están pendientes de re-medición en la ruta HRX GPU.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6-0,8 GB con la cuantización Q8_0 incluida, más el overhead del runtime y la caché KV.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria libre; el autor reporta mediciones en Strix Halo (APU de AMD) mediante Vulkan y la ruta HRX GPU.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna (por ejemplo, GTX 1050 Ti, RTX 3050, RTX 4060) e incluso en iGPU con memoria compartida.
-- Opciones de despliegue: llama.cpp (ruta GGUF estándar), 1bit engine con `1bit serve -m Qwen3-0.6B-Q8_0.gguf --device hrx`, y cualquier runtime compatible con GGUF. No se confirma soporte de vLLM, TGI u Ollama en la información disponible.
-- Latencia y throughput: 236 tok/s de generación y 10.449 tok/s de prompt processing en Strix Halo con Vulkan (septiembre de 2026); no hay datos para HRX ni para otras GPU.
+- VRAM estimada: el fichero Q8_0 ocupa aproximadamente 0,6 GB, por lo que la inferencia requiere del orden de 1 GB de memoria, dependiendo del contexto y de las estructuras internas del motor.
+- GPU recomendadas: el autor ha medido el modelo en una GPU integrada Radeon 8060S (AMD Ryzen AI Max+ 395) mediante el backend HRX. No se documentan mediciones en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, con margen amplio, dado el tamano del fichero; es adecuado para GPUs integradas y tarjetas con 2 GB o mas de memoria.
+- Opciones de despliegue: llama.cpp (ruta GGUF), 1bit engine (`1bit serve -m Qwen3-0.6B-Q8_0.gguf --device hrx`) y cualquier motor compatible con GGUF. No se confirma compatibilidad con vLLM, Ollama o TGI en la informacion proporcionada.
+- Latencia y throughput: medidos en el hardware indicado; 230 tok/s de generacion y 12.596 tok/s de procesamiento de prompt en el mejor caso documentado, con alta variabilidad en pp512 (± 4.193 tok/s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| 1bit-MONSTER/Qwen3-0.6B-GGUF (este) | 596 M | No disponible | GGUF Q8_0 | Apache 2.0 | Hugging Face, 75 descargas |
-| Qwen/Qwen3-0.6B | 596 M | No disponible | safetensors | Apache 2.0 | Hugging Face (oficial) |
-| Qwen/Qwen3-0.6B-GGUF | 596 M | No disponible | GGUF (varias cuantizaciones) | Apache 2.0 | Hugging Face (oficial) |
+No se dispone de datos de benchmarks de calidad ni de especificaciones completas de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa rigurosa. Como referencia estructural, el propio modelo base Qwen/Qwen3-0.6B y su repositorio oficial Qwen/Qwen3-0.6B-GGUF son las alternativas directas: este repositorio es un espejo de este ultimo, con la unica diferencia de las mediciones de rendimiento anadidas por el autor.
 
-La comparativa se limita a las variantes del mismo modelo base, ya que la información proporcionada no incluye datos de rendimiento ni contexto que permitan contrastarlo con otras familias. Frente a las versiones oficiales, este repositorio solo aporta métricas de inferencia en un motor concreto y una única cuantización Q8_0.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| 1bit-MONSTER/Qwen3-0.6B-GGUF | 596.049.920 | no disponible | Apache 2.0 | GGUF Q8_0 | Espejo del GGUF oficial con mediciones en Strix Halo |
+| Qwen/Qwen3-0.6B-GGUF | 596.049.920 | no disponible | Apache 2.0 | GGUF (varias cuantizaciones) | Fuente original de los bytes re-alojados |
+| Qwen/Qwen3-0.6B | 596.049.920 | no disponible | Apache 2.0 | safetensors | Pesos originales sin cuantizar |
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos del modelo base; al ser una cuantización, hereda los del Qwen3-0.6B original, no evaluados en esta ficha.
-- Riesgo de alucinación: inherente a un modelo de 596 M de parámetros; su capacidad de razonamiento y de adherencia a los hechos es limitada en comparación con modelos mayores.
-- Longitud de contexto e idiomas no documentados: no es posible planificar despliegues que dependan de una ventana concreta o de cobertura multilingüe sin consultar la documentación del modelo base.
-- Las métricas de rendimiento publicadas corresponden a un backend eliminado (Vulkan) y están pendientes de re-medición; no deben usarse para dimensionar producción en la ruta HRX.
-- Dependencia de un motor propietario (1bit engine) para las métricas y el comando de ejecución documentados; fuera de ese motor, el uso se reduce a llama.cpp estándar.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero el autor no ofrece garantías ni soporte.
-- Adopción muy baja (75 descargas, 0 likes): no hay evidencia de comunidad que valide la calidad de la cuantización ni su estabilidad en producción.
-- El repositorio no incluye información sobre tool calling ni agentes; no debe asumirse su disponibilidad sin verificar el modelo base.
+- El repositorio no aporta ninguna mejora tecnica sobre el modelo base: es un espejo de bytes sin modificar, por lo que hereda todas las limitaciones de Qwen3-0.6B.
+- Con 0,6 mil millones de parametros, la capacidad de razonamiento, el conocimiento factual y la robustez frente a tareas complejas son limitadas en comparacion con modelos de mayor tamano; el riesgo de alucinacion es elevado en dominios especializados.
+- No se documentan sesgos conocidos, idiomas soportados ni evaluaciones de seguridad en la informacion proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las condiciones del modelo base y de cualquier componente del motor de inferencia utilizado.
+- Las mediciones de rendimiento se realizaron en una unica ventana de un equipo compartido, con alta varianza en pp512; no deben extrapolarse a otros hardware o configuraciones.
+- El backend Vulkan mencionado en las mediciones anteriores fue eliminado del motor, por lo que esas cifras no son reproducibles con la version actual.
+- No se confirma el soporte de tool calling, agentes, vision ni modos de razonamiento para este artefacto concreto; conviene consultar la documentacion oficial del modelo base antes de usarlo en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen3-0.6B-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen3-0.6B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Cuantización GGUF oficial de Qwen: https://huggingface.co/Qwen/Qwen3-0.6B-GGUF
+- GGUF oficial de Qwen: https://huggingface.co/Qwen/Qwen3-0.6B-GGUF
 - Motor 1bit engine: https://github.com/1bit-MONSTER/engine
 - Familias del autor: https://huggingface.co/1bit-MONSTER#families
 - Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here

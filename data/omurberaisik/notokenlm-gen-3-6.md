@@ -2,98 +2,97 @@
 
 ## Resumen
 
-NoTokenLM-Gen-3.6 es un modelo de lenguaje de 13,87 millones de parámetros desarrollado por el usuario omurberaisik dentro de la familia NoTokenLM. Su particularidad es que opera a nivel de byte: no utiliza tokenizador de subpalabras ni BPE, sino que recibe y emite bytes UTF-8 en crudo. Está entrenado desde cero con una mezcla de texto educativo, Wikipedia, historias simples y texto de estilo libro de texto en inglés y francés. El checkpoint publicado corresponde al paso 13.000 de preentrenamiento, con pesos EMA (media móvil exponencial) y una pérdida de validación de 0,8915 nats por byte (aproximadamente 1,29 bits por byte) sobre una partición reservada de la mezcla de entrenamiento.
+NoTokenLM-Gen-3.6 es un modelo de lenguaje de 13,87 millones de parámetros desarrollado por el usuario omurberaisik dentro de la familia NoTokenLM, una serie de modelos pequeños construidos en torno a una pregunta de investigación: cuánto puede hacer un modelo genuinamente pequeño si la arquitectura y el entrenamiento se cuidan, sin apoyarse en la escala. Su rasgo distintivo es que opera a nivel de byte puro: no hay vocabulario de subpalabras ni BPE, sino que recibe bytes UTF-8 en bruto y emite bytes UTF-8 en bruto.
 
-El modelo se presenta explícitamente como un ejercicio de investigación sobre cuánto puede lograr un modelo genuinamente pequeño cuando la arquitectura y el entrenamiento se cuidan, sin depender de la escala. No está pensado para responder preguntas, resolver matemáticas ni mantener conversaciones: el autor lo indica de forma directa en la model card. Su interés es técnico y experimental, no de producto.
+El modelo es un transformer de 12 capas con `d_model=320`, entrenado desde cero sobre una mezcla de texto educativo web, Wikipedia, historias simples y texto de estilo libro de texto en inglés y francés. Se distribuye como un checkpoint de preentrenamiento puro (paso 13.000, pesos EMA), sin ajuste por instrucciones, con licencia Apache 2.0.
 
-Arquitectónicamente es un transformer de 12 capas con `d_model=320`, RoPE, RMSNorm, SwiGLU, una convolución corta de entrada, QK-norm, residual de valores y puertas de salida por cabeza. Se distribuye con código propio (`trust_remote_code=True`) y licencia Apache 2.0.
+Es relevante ahora como pieza de investigación reproducible: permite estudiar el comportamiento de modelos byte-level de escala muy reducida, evaluar alternativas al tokenizador subword y experimentar con arquitecturas personalizadas en hardware de consumo. No está pensado para responder preguntas, resolver matemáticas ni mantener conversaciones, y su propia model card lo advierte explícitamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only byte-level, 12 capas, `d_model=320`, RoPE, RMSNorm, SwiGLU, convolución corta de entrada, QK-norm, residual de valores, puertas de salida por cabeza |
+| Arquitectura | Transformer decoder-only byte-level con RoPE, RMSNorm, SwiGLU, convolución de entrada corta, QK-norm, value residual y compuertas de salida por cabeza; 12 capas, d_model=320 |
 | Parametros totales | 13.874.556 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el entrenamiento usa secuencias de 1.024 bytes) |
-| Tipos de cuantizacion | No disponible (solo se publican pesos safetensors en precisión original) |
-| Idiomas soportados | Inglés y francés |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (el entrenamiento usa secuencias de 1.024 bytes) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, fr |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con código de arquitectura propio en el repo) |
+| Formato de pesos | safetensors (con código de arquitectura propio, requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 12 capas y dimensión 320, con atención rotatoria (RoPE), normalización RMSNorm, activación SwiGLU y una convolución corta a la entrada que mezcla bytes locales antes de las capas de atención. Incorpora además QK-norm, residual de valores y puertas de salida por cabeza, elementos que en conjunto buscan estabilizar el entrenamiento a escala pequeña. La entrada y la salida son bytes UTF-8; `AutoTokenizer` solo actúa como un mapeo fino byte-a-id para que el modelo cargue por la vía estándar de Hugging Face.
+Se trata de un transformer decoder-only de 12 capas y dimensión de modelo 320, con atención rotatoria (RoPE), normalización RMSNorm, activación SwiGLU y una convolución de entrada corta sobre la secuencia de bytes. Incorpora además QK-norm, value residual y compuertas de salida por cabeza, innovaciones que buscan estabilizar y mejorar el flujo de información en un modelo de tamaño muy reducido. La entrada y la salida son bytes UTF-8 directos, sin tokenizador de subpalabras; el `AutoTokenizer` incluido es solo un mapeo byte-a-id para que el modelo cargue de la forma estándar de Hugging Face.
 
-El entrenamiento se realizó desde cero (from-scratch) durante 13.000 pasos con batch 16, acumulación de gradiente 4 y secuencias de 1.024 bytes, lo que equivale a aproximadamente 0,85 GB de texto procesado. La tasa de aprendizaje máxima fue 1e-3, con 500 pasos de warmup y weight decay 0,1. La mezcla de datos combina texto educativo web, Wikipedia, historias simples y texto estilo libro de texto en inglés y francés. No hubo ajuste por instrucciones ni alineamiento posterior (RLHF/DPO); es exclusivamente preentrenamiento. Los pesos publicados son los EMA del paso 13.000.
+El entrenamiento es un preentrenamiento desde cero de 13.000 pasos, con batch 16, acumulación de gradiente 4 y secuencias de 1.024 bytes, lo que equivale a aproximadamente 0,85 GB de texto procesado. La tasa de aprendizaje máxima fue 1e-3, con 500 pasos de calentamiento y weight decay 0,1. No hubo ajuste por instrucciones ni RLHF/DPO. La mejor pérdida de validación registrada fue 0,8915 nats por byte (aproximadamente 1,29 bits por byte) sobre una partición reservada de la mezcla de entrenamiento, y los pesos publicados corresponden a los pesos EMA finales del paso 13.000. Los datos combinan texto educativo web, Wikipedia, historias simples y texto tipo libro de texto en inglés y francés.
 
 ## Capacidades
 
-- Generación de texto a nivel de byte en inglés y francés, con salida UTF-8 directa.
-- Continuación de texto corto con coherencia gramatical alta en frases de una o dos oraciones (99,5 % gramaticalmente correctas en la evaluación de 1.000 prompts del autor).
-- Coherencia semántica limitada: 78,0 % de las generaciones evaluadas se clasificaron como plenamente coherentes.
-- Seguimiento parcial de personajes, objetos y pronombres en contextos narrativos simples.
+- Generación de texto a nivel de byte: continuación de historias, frases y fragmentos de texto en inglés y francés.
+- Continuación coherente de aperturas narrativas cortas: en una evaluación de 1.000 prompts con 35 bytes generados, el 62,7 % de las salidas se etiquetaron como completamente coherentes y el 36,2 % como gramaticalmente coherentes pero con fallos semánticos.
+- Modelado de lenguaje byte-level sin vocabulario: capacidad de operar sobre cualquier secuencia UTF-8, incluyendo caracteres fuera del inglés y el francés, aunque sin garantías de calidad.
 - No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agente.
-- No dispone de modo de pensamiento (thinking), visión, audio ni otras modalidades.
-- Capacidad multilingüe limitada a inglés y francés; no se documenta soporte de castellano.
-- No realiza instrucciones ni diálogo: es un modelo base de continuación de texto.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo de razonamiento (thinking mode), visión ni audio.
+- Capacidad multilingüe limitada a inglés y francés según la model card.
+- No está ajustado por instrucciones: no responde preguntas ni sigue instrucciones de forma fiable.
 
 ## Casos de uso
 
-- Investigación sobre modelos sin tokenizador: sirve como banco de pruebas controlado para estudiar el comportamiento de transformers byte-level de escala pequeña, comparando con variantes con BPE en las mismas condiciones.
-- Experimentos de arquitectura a bajo coste: con 13,87 M de parámetros y 0,1 GB de repo, permite iterar sobre RoPE, QK-norm o puertas por cabeza en una sola GPU consumer sin infraestructura relevante.
-- Generación de texto creativo muy corto: continuaciones de una o dos frases en inglés o francés para prototipos de narrativa simple, asumiendo revisión humana por la tasa de incoherencia semántica.
-- Docencia y divulgación: ejemplo didáctico completo de un pipeline de preentrenamiento from-scratch (datos, EMA, evaluación manual de 1.000 prompts) reproducible en un notebook de Colab o Kaggle incluido en el repo.
-- Estudio de evaluación cualitativa: el conjunto de 1.000 salidas etiquetadas publicado en el repositorio permite analizar modos de fallo (desajustes de pronombre y género, contradicciones de escena) sin necesidad de reentrenar.
-- Pruebas de robustez byte-level: útil para medir cómo un modelo sin vocabulario de subpalabras maneja caracteres multibyte, acentos del francés y puntuación, en comparación con modelos con tokenizador.
-- Baseline en experimentos de destilación o currículum de datos: al ser pequeño y estar entrenado con una mezcla amplia, sirve como referencia inferior en estudios sobre mezcla de datos o secuencias más largas.
+- Investigación sobre tokenización libre: permite estudiar cómo un modelo byte-level de 13,9 M de parámetros modela la distribución de bytes UTF-8 y comparar con enfoques BPE o SentencePiece en tareas controladas de laboratorio.
+- Experimentación académica reproducible: su tamaño reducido y su licencia Apache 2.0 facilitan reproducir el entrenamiento y las evaluaciones en una sola GPU de consumo, algo inviable con modelos de miles de millones de parámetros.
+- Generación de continuaciones narrativas breves: adecuado para prototipos de escritura asistida muy acotados, donde se espera continuar una frase o un párrafo corto con coherencia gramatical, aceptando fallos semánticos ocasionales.
+- Docencia y divulgación: sirve para explicar de forma tangible el funcionamiento interno de un transformer, el papel de RoPE, RMSNorm o SwiGLU, y las diferencias entre modelado a nivel de byte y a nivel de subpalabra.
+- Base para ajuste fino experimental: al ser un checkpoint de preentrenamiento pequeño, puede usarse como punto de partida para probar técnicas de ajuste (LoRA, destilación, currículos de datos) con coste computacional mínimo.
+- Pruebas de infraestructura y pipelines: útil para validar flujos de carga con `trust_remote_code`, integración con `transformers`, empaquetado de pesos safetensors y despliegue en entornos con recursos limitados antes de escalar a modelos mayores.
+- Evaluación de robustez byte-level: permite medir cómo se comporta el modelo ante entradas con caracteres no vistos, errores de codificación o mezclas de idiomas, un caso de interés para quienes investigan la resistencia de los tokenizadores.
 
 ## Benchmarks y rendimiento
 
-El autor no publica resultados en benchmarks estándar (MMLU, HumanEval, GSM8K u otros). La única evaluación disponible es una prueba propia de generación con 1.000 prompts distintos, temperatura 0,5, top-k 40 y 35 bytes nuevos por generación, con etiquetado manual de cada salida:
+La model card no publica resultados de benchmarks estándar como MMLU, HumanEval o GSM8K. El único dato de rendimiento disponible es una evaluación propia de continuación de historias:
 
-| Categoria | Definicion | Recuento | Porcentaje |
-|---|---|---|---|
-| Plenamente coherente | Gramática correcta y significado consistente, con personajes, objetos y pronombres bien mantenidos | 780 | 78,0 % |
-| Gramática correcta, significado roto | Oraciones bien formadas pero con desajustes de pronombre/género, detalles sin sentido o inconsistencias de escena | 215 | 21,5 % |
-| Gramática rota | Estructura de la oración colapsada, repetición atascada o cláusula malformada | 5 | 0,5 % |
+| Metrica | Resultado |
+|---|---|
+| Perdida de validacion (mejor registrada) | 0,8915 nats/byte (aprox. 1,29 bits/byte) |
+| Continuaciones completamente coherentes (1.000 prompts, 35 bytes) | 62,7 % |
+| Continuaciones gramaticalmente coherentes con fallo semantico | 36,2 % |
+| Continuaciones completamente rotas | 1,1 % |
 
-Pérdida de validación registrada durante el entrenamiento: 0,8915 nats por byte (aproximadamente 1,29 bits por byte) sobre una partición reservada de la mezcla. No se han publicado resultados de benchmarks en la información disponible más allá de esta evaluación cualitativa.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los 13,87 M de parámetros; en la práctica, unos pocos cientos de MB incluyendo buffers y el código de arquitectura.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; funciona en CPU sin problema.
-- Cabe en cualquier GPU consumer, incluidas GTX 1050, RTX 2060, RTX 3060, RTX 4090 y en iGPU con memoria compartida.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la vía soportada; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI, y el formato byte-level con código propio probablemente requiera adaptación para esos motores.
-- Latencia y throughput: no disponibles de forma medida; por tamaño, la inferencia en GPU consumer es de milisegundos por generación de decenas de bytes, pero no se publican cifras oficiales.
+- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (13,9 M de parámetros en fp32 ocupan aproximadamente 55 MB, más overhead de activaciones y del código personalizado); en la práctica cabe holgadamente en cualquier GPU con 2 GB o más.
+- GPU recomendadas: cualquier GPU moderna, incluida una GTX 1650, RTX 3050, RTX 4090, A100 o H100; el modelo no aprovecha la capacidad de las GPU de gama alta.
+- Cabe en GPU de consumo: sí, en prácticamente todas las GPU de consumo actuales e incluso en CPU.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la vía documentada; al requerir código de arquitectura propio, no hay soporte confirmado en vLLM, llama.cpp, Ollama o TGI. El repositorio incluye un notebook de Colab/Kaggle con controles de muestreo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera que sean muy bajos en latencia, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NoTokenLM-Gen-3.6 | 13,87 M | No disponible (entrenado a 1.024 bytes) | Byte-level sin tokenizador, preentrenamiento from-scratch | Apache 2.0 | Hugging Face, código propio |
-| NoTokenLM Gen-4.5 (misma familia) | No disponible en la información | No disponible | Byte-level, entrenado solo con historias infantiles | No disponible en la información | Hugging Face |
-| Modelos byte-level pequeños tipo ByT5 | No disponible en la información | No disponible | Encoder-decoder byte-level | No disponible en la información | Hugging Face / Google |
-| Modelos con tokenizador de escala similar (por ejemplo, GPT-2 small) | 124 M | 1.024 tokens | Transformer con BPE | No disponible en la información | Hugging Face |
+| NoTokenLM-Gen-3.6 | 13,87 M | no disponible (entrenado con 1.024 bytes) | Byte-level sin tokenizador | Apache 2.0 | Hugging Face |
+| NoTokenLM Gen-4.5 (misma familia) | no disponible | no disponible | Byte-level, entrenado solo con historias infantiles | no disponible | Hugging Face (referenciado en la model card) |
+| Modelos byte-level pequeños tipo ByT5 | no disponible | no disponible | Seq2seq byte-level | no disponible | no disponible |
 
-La comparación cuantitativa con alternativas no está disponible: el autor solo contrasta cualitativamente con Gen-4.5 de su propia familia, señalando que Gen-3.6 generaliza mejor por la mezcla amplia de datos pero rinde peor en texto narrativo estrecho.
+La model card menciona Gen-4.5 como un modelo de la misma familia entrenado únicamente con texto de historias infantiles, y señala que Gen-3.6, al entrenarse con una mezcla más amplia, es mejor en algunos aspectos y peor en otros. No se dispone de datos suficientes para una comparación cuantitativa con alternativas externas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de instrucciones ni de diálogo: no responde preguntas, no hace matemáticas y no mantiene conversaciones; el autor lo advierte explícitamente.
-- Tasa de incoherencia semántica del 21,5 % en la evaluación del propio autor, con desajustes frecuentes de pronombre y género (112 de 215 casos en esa categoría).
-- Riesgo alto de alucinación y de contradicción de escena incluso cuando la gramática es correcta.
-- Ventana de contexto efectiva muy corta: el entrenamiento usa secuencias de 1.024 bytes y no se documenta la longitud de contexto soportada en inferencia.
-- Cobertura lingüística limitada a inglés y francés; no hay evidencia de calidad en castellano ni en otros idiomas.
-- Entrenamiento con solo ~0,85 GB de texto, lo que limita severamente el conocimiento factual y el vocabulario efectivo.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; conviene auditar el repositorio antes de desplegarlo en entornos sensibles.
-- Licencia Apache 2.0 permite uso comercial, pero el rendimiento del modelo hace inviable su uso en producción para tareas reales de generación de contenido sin revisión humana intensiva.
-- La evaluación de coherencia fue realizada por un único anotador, sin verificación entre pares, lo que introduce sesgo de etiquetado.
+- No es un modelo conversacional: no responde preguntas, no resuelve matemáticas ni mantiene diálogos; su propio autor lo advierte en la model card.
+- Riesgo alto de alucinación semántica: el 36,2 % de las continuaciones evaluadas eran gramaticalmente correctas pero con incoherencias de significado (pronombres incorrectos, objetos que cambian de identidad, detalles sin apoyo en el contexto).
+- Sesgos conocidos: no se documentan sesgos específicos, pero al entrenarse con texto web educativo y Wikipedia en inglés y francés puede reflejar los sesgos presentes en esas fuentes; no hay evaluación de sesgos publicada.
+- Limitaciones de idioma: solo se declaran inglés y francés; el rendimiento en otros idiomas no está evaluado y probablemente sea deficiente.
+- Limitaciones de contexto: el entrenamiento usa secuencias de 1.024 bytes, por lo que la ventana efectiva es muy corta; no se especifica la longitud de contexto soportada en inferencia.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; conviene auditar ese código antes de usarlo en producción.
+- Caveat para producción: es un checkpoint de preentrenamiento sin ajuste por instrucciones, con 913 descargas y 2 likes en el momento de la consulta; no hay garantías de mantenimiento ni soporte.
+- La evaluación de coherencia fue realizada por un modelo de IA (Claude) y el propio autor señala que las etiquetas de distintos evaluadores no son comparables entre sí.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/omurberaisik/NoTokenLM-Gen-3.6
-- Notebook interactivo incluido en el repo: https://huggingface.co/omurberaisik/NoTokenLM-Gen-3.6/blob/main/notebook.ipynb
-- Salidas de la evaluación de 1.000 prompts: https://huggingface.co/omurberaisik/NoTokenLM-Gen-3.6/blob/main/gen36_13000_1000_test_outputs.json
+- Notebook interactivo incluido en el repositorio: https://huggingface.co/omurberaisik/NoTokenLM-Gen-3.6/blob/main/notebook.ipynb
+- Datos de evaluación de las 1.000 continuaciones: https://huggingface.co/omurberaisik/NoTokenLM-Gen-3.6/blob/main/gen36_1000_graded.json
+- Banner del modelo: https://huggingface.co/omurberaisik/NoTokenLM-Gen-3.6/blob/main/Gen-3_6-Banner.png

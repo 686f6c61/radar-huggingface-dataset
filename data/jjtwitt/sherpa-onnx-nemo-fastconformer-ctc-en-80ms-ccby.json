@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "jjtwitt/sherpa-onnx-nemo-fastconformer-ctc-en-80ms-ccby",
+  "slug": "jjtwitt-sherpa-onnx-nemo-fastconformer-ctc-en-80ms-ccby",
+  "author": "jjtwitt",
+  "url": "https://huggingface.co/jjtwitt/sherpa-onnx-nemo-fastconformer-ctc-en-80ms-ccby",
+  "created_at": "2026-12-04T15:25:47.000Z",
+  "updated_at": "2026-12-04T15:25:57.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "sherpa-onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "sherpa-onnx",
+    "onnx",
+    "streaming",
+    "ctc",
+    "automatic-speech-recognition",
+    "en",
+    "base_model:nvidia/stt_en_fastconformer_hybrid_large_streaming_multi",
+    "base_model:quantized:nvidia/stt_en_fastconformer_hybrid_large_streaming_multi",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 132053878,
+  "storage_human": "132 MB",
+  "context_length": null,
+  "base_model": "nvidia/stt_en_fastconformer_hybrid_large_streaming_multi",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

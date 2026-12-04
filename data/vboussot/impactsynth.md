@@ -2,124 +2,111 @@
 
 ## Resumen
 
-ImpactSynth (TotalSynth) es un conjunto de modelos de síntesis de TC (synthetic CT, sCT) a partir de imágenes de resonancia magnética (MRI) y tomografía computarizada de haz cónico (CBCT). Lo desarrolla VBoussot y se distribuye bajo licencia Apache 2.0. Resuelve un problema clínico concreto en radioterapia: la planificación de dosis requiere TC con unidades Hounsfield calibradas, pero la MRI ofrece mejor contraste de tejidos blandos y la CBCT está disponible en el propio acelerador; generar un TC sintético a partir de esas modalidades evita exploraciones adicionales y dosis de radiación extra al paciente.
+ImpactSynth (publicado como TotalSynth) es una familia de modelos de síntesis de TC (sCT, synthetic CT) a partir de imágenes de resonancia magnética (MRI) y tomografía computarizada de haz cónico (CBCT), desarrollada por VBoussot y construida sobre el framework KonfAI. Resuelve un problema clínico concreto en radioterapia: la planificación de dosis requiere TC, pero muchos flujos de trabajo adquieren MRI o CBCT, por lo que generar un TC sintético fiable evita exploraciones adicionales y reduce la dosis de radiación al paciente.
 
-El modelo cubre el cuerpo completo, desde la cabeza hasta la pelvis, y se apoya en la librería KonfAI. La red es una U-Net++ 2.5D con codificador ResNet-34 de 26,1 millones de parámetros: recibe cinco cortes axiales adyacentes y predice el TC del corte central. Se publican cuatro variantes (`MR`, `CBCT`, `MR_CBCT` y `Finetune`), cada una con cinco checkpoints de validación cruzada que pueden combinarse en un ensemble en inferencia.
+El modelo cubre el cuerpo completo, desde la cabeza hasta la pelvis, y se distribuye en cuatro aplicaciones (MR, CBCT, MR_CBCT y Finetune) que comparten una misma red: una U-Net++ 2.5D con encoder ResNet-34 de 26,1 M de parámetros. Cada aplicación incluye cinco checkpoints de validación cruzada que pueden combinarse en inferencia (ensemble), además de estimación de incertidumbre y herramientas de evaluación.
 
-Es relevante ahora porque unifica en un único modelo la síntesis desde dos modalidades distintas, incluye estimación de incertidumbre, utilidades de evaluación y flujo de reajuste fino local, y porque los pares de entrenamiento y los campos de deformación empleados están publicados, lo que permite auditar la supervisión. Todo ello lo sitúa como una herramienta práctica para investigación en radioterapia guiada por imagen, no como un producto clínico validado.
+Es relevante ahora porque parte de los conjuntos públicos de los retos SynthRAD (2023 y 2025), publica los campos de deformación del registro para que la supervisión sea auditable y ofrece integración directa con 3D Slicer, línea de comandos y Python, lo que facilita su validación en entornos hospitalarios antes de cualquier uso clínico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net++ 2.5D con codificador ResNet-34 |
+| Arquitectura | U-Net++ 2.5D con encoder ResNet-34 |
 | Parametros totales | 26,1 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen; parche axial de 512 × 512 y 5 cortes de entrada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | no aplica (modelo de imagen; entrada de 5 cortes axiales consecutivos, parches de 512 x 512) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin cuantizaciones publicadas) |
+| Idiomas soportados | no disponible (modelo de imagen, no de texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | checkpoints `.pt` (PyTorch) gestionados por KonfAI; repo de 13,6 GB |
-| Modalidades de entrada | MRI y CBCT |
-| Modalidad de salida | TC sintético en unidades Hounsfield |
-| Resolución de trabajo | remuestreo a 1 × 1 × 3 mm |
-| Checkpoints por app | 5 (CV_0 a CV_4), combinables en ensemble |
-| Pipeline | image-to-image |
+| Formato de pesos | safetensors (CV_0.safetensors a CV_4.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-La red es una U-Net++ 2.5D con codificador ResNet-34. El enfoque 2.5D procesa cinco cortes axiales consecutivos como canales de entrada y genera el TC del corte central, lo que aporta contexto volumétrico sin la carga computacional de una convolución 3D completa. Cada app incluye cinco checkpoints de validación cruzada que se promedian en inferencia, con aumento de test mediante volteo (`--tta 2` por defecto). El preprocesado predice una máscara corporal con ImpactSeg, la dilata cinco vóxeles, remuestrea la entrada a 1 × 1 × 3 mm, la recorta entre su mínimo y el percentil 99,5 y la escala a [-1, 1].
+La red es una U-Net++ 2.5D: la entrada son cinco cortes axiales adyacentes y la salida es el TC del corte central. El encoder es un ResNet-34 y el conjunto suma 26,1 M de parámetros. Cada una de las cuatro aplicaciones comparte esta misma red y se diferencia en los datos de entrenamiento y en el dominio de entrada.
 
-El entrenamiento usa pares de los retos públicos SynthRAD2023 (cerebro, pelvis) y SynthRAD2025 (cabeza y cuello, tórax, abdomen), más cuatro cohortes de próstata. El TC de planificación se registró a cada MRI o CBCT con IMPACT-Reg, cada deformación fue revisada y se conservaron 1450 de los 1800 pares públicos. La variante `MR` usa 805 pares MRI/TC, la `CBCT` 929 pares CBCT/TC y `MR_CBCT` los 1734 pares conjuntos. La variante `Finetune` parte del modelo `MR` y se reajusta sobre 45 casos de MRI corporal total Dixon (BIC-MAC). Los campos de deformación y los ficheros de partición están publicados para inspección de la supervisión.
+Los pares de entrenamiento provienen de los retos públicos SynthRAD. El TC de planificación se registró a cada MRI o CBCT con IMPACT-Reg, se revisó cada deformación y se conservaron 1450 de los 1800 pares públicos. Los campos de deformación están publicados para inspeccionar la supervisión. Los volúmenes de datos son: 805 pares MRI/CT para la app MR (SynthRAD2023 cerebro y pelvis, SynthRAD2025 cabeza y cuello, tórax y abdomen, y cuatro cohortes de próstata), 929 pares CBCT/CT para la app CBCT (SynthRAD2023 y SynthRAD2025) y 1734 pares combinados para MR_CBCT. La app Finetune parte del modelo MR ajustado sobre 45 casos de cuerpo completo BIC-MAC (Dixon). El pipeline de inferencia predice una máscara corporal con ImpactSeg y la dilata cinco vóxeles, remuestrea la entrada a 1 x 1 x 3 mm, la recorta entre el mínimo y el percentil 99,5 y la escala a [-1, 1], sintetiza parches axiales de 512 x 512 con test-time augmentation con volteo (por defecto `--tta 2`), promedia las predicciones, las devuelve a unidades Hounsfield, enmascara el aire exterior al cuerpo y escribe el resultado en la geometría de la entrada.
 
 ## Capacidades
 
-- Síntesis de TC a partir de MRI en regiones de cerebro, pelvis, cabeza y cuello, tórax y abdomen.
-- Síntesis de TC a partir de CBCT en las mismas regiones anatómicas.
-- Modelo unificado (`MR_CBCT`) que acepta indistintamente MRI o CBCT con una sola red.
-- Cobertura de cuerpo completo, desde la cabeza hasta la pelvis.
-- Ensemble de hasta cinco checkpoints de validación cruzada para reducir varianza.
-- Aumento de test (volteo) configurable en inferencia.
-- Estimación de incertidumbre a partir de la pila de inferencia, sin necesidad de TC de referencia.
-- Evaluación integrada: MAE, PSNR, SSIM, Dice de estructuras de TotalSegmentator sobre sCT y TC, distancia perceptual en el espacio de características de SAM 2.1 y término de registro basado en IMPACT entre el sCT y su entrada.
-- Reajuste fino local sobre pares propios con la configuración de entrenamiento incluida.
-- Ejecución desde línea de comandos, desde Python y como extensión de 3D Slicer.
-- No soporta tool calling, agentes ni procesamiento de lenguaje: es un modelo puramente de imagen.
+- Síntesis de TC a partir de MRI en cuerpo completo (cabeza a pelvis).
+- Síntesis de TC a partir de CBCT en cuerpo completo.
+- Modelo unificado MR_CBCT que acepta cualquiera de las dos modalidades de entrada.
+- Ensemble de cinco checkpoints de validación cruzada en inferencia.
+- Test-time augmentation con volteo (`--tta 2`).
+- Estimación de incertidumbre a partir del stack de inferencia, sin necesidad de TC de referencia.
+- Evaluación integrada contra un TC de referencia: mapa de MAE, PSNR, SSIM y Dice de estructuras de TotalSegmentator segmentadas sobre el sCT y sobre el TC.
+- Distancia perceptual en el espacio de características de SAM 2.1.
+- Término de registro basado en IMPACT entre el sCT y su propia entrada.
+- Ajuste fino sobre pares propios del usuario a partir de los pesos publicados.
+- Ejecución desde línea de comandos, desde Python y dentro de 3D Slicer mediante las extensiones ImpactSynth y KonfAI.
+- No dispone de tool calling, agentes ni capacidades de texto; es un modelo de imagen a imagen.
 
 ## Casos de uso
 
-- Planificación de radioterapia basada en MRI: generar el TC sintético necesario para el cálculo de dosis a partir de la MRI de planificación, aprovechando el contraste de tejidos blandos de la resonancia y evitando una TC adicional.
-- Cálculo de dosis en el acelerador con CBCT: sintetizar un TC calibrado en Hounsfield a partir de la CBCT adquirida durante la sesión para verificar o recalcular la dosis del día, gracias al modelo `CBCT` entrenado con 929 pares.
-- Reajuste fino por centro: adaptar los pesos publicados a la población local con la variante `Finetune` o con `konfai-apps fine-tune`, útil cuando la distribución de imágenes difiere de los datos de SynthRAD.
-- Control de calidad e investigación: usar las utilidades de evaluación (MAE, SSIM, PSNR, Dice con TotalSegmentator, distancia perceptual en SAM 2.1) para comparar pipelines de síntesis sobre cohortes propias.
-- Cuantificación de incertidumbre: emplear la opción `-uncertainty` para obtener la dispersión del ensemble y decidir qué regiones del sCT requieren revisión manual antes de usarse.
-- Integración en flujos clínicos existentes: ejecutar la síntesis dentro de 3D Slicer mediante la extensión ImpactSynth, con el sCT superpuesto sobre la imagen de entrada.
-- Procesado por lotes en servidor: desplegar `konfai-apps-server` con `--host` y `--port` para sintetizar series de forma centralizada en un servicio de imagen médica.
-- Segmentación de estructuras sobre sCT: alimentar TotalSegmentator con el TC sintético para obtener contornos de órganos de riesgo en estudios donde solo se dispone de MRI o CBCT.
+- Planificación de radioterapia basada en MRI: generar un sCT con geometría de TC a partir de la MRI de planificación permite calcular dosis sin adquirir un TC adicional, reduciendo la dosis de radiación y simplificando el flujo de trabajo en cerebro, pelvis, cabeza y cuello, tórax y abdomen.
+- Corrección de CBCT en tratamiento guiado por imagen: la app CBCT convierte la CBCT diaria en un sCT con valores en unidades Hounsfield utilizables para verificación de dosis y recalculo en línea.
+- Control de calidad con estimación de incertidumbre: el modo `-uncertainty` conserva cada predicción muestreada, lo que permite identificar regiones de baja confianza antes de usar el sCT en decisiones clínicas.
+- Adaptación local mediante ajuste fino: con 45 casos locales la app Finetune recupera el error en rango de distribución (MAE de 62,21 HU frente a 100,91 HU del modelo MR directo en BIC-MAC), de modo que un centro puede adaptar el modelo a su propio escáner y protocolo.
+- Investigación en imagen médica: los pesos, los splits de validación cruzada y los campos de deformación publicados permiten reproducir experimentos y comparar métodos de síntesis de forma controlada.
+- Integración en 3D Slicer para revisión clínica: la extensión ImpactSynth permite cargar una MRI o CBCT, elegir los checkpoints del ensemble y ejecutar la síntesis, con evaluación integrada contra un TC de referencia.
+- Segmentación automática de estructuras sobre sCT: el flujo de evaluación ejecuta TotalSegmentator sobre el sCT y sobre el TC y compara el Dice, lo que sirve para validar la calidad geométrica antes de usar el sCT en contorneo.
 
 ## Benchmarks y rendimiento
 
-Casos reservados; métricas calculadas dentro de la máscara corporal frente al TC registrado (media ± desviación estándar).
+Casos reservados, métricas calculadas dentro de la máscara corporal contra el TC registrado (media ± desviación típica).
 
 | Modelo | Dominio de evaluacion | MAE (HU) | SSIM | PSNR (dB) |
 |---|---|---|---|---|
-| `MR` | MRI/TC, 140 casos | 67,49 ± 15,97 | 0,920 ± 0,025 | 29,28 ± 2,10 |
-| `CBCT` | CBCT/TC, 150 casos | 53,55 ± 17,79 | 0,939 ± 0,026 | 32,09 ± 2,93 |
-| `MR_CBCT` | entradas MRI | 67,68 ± 16,42 | 0,920 ± 0,025 | 29,22 ± 2,18 |
-| `MR_CBCT` | entradas CBCT | 54,22 ± 17,54 | 0,938 ± 0,025 | 31,89 ± 2,87 |
-| `MR`, directo | BIC-MAC, externo, 15 sujetos | 100,91 ± 18,67 | 0,968 ± 0,007 | 26,69 ± 1,40 |
-| `Finetune` | BIC-MAC, externo, 15 sujetos | 62,21 ± 6,19 | 0,982 ± 0,002 | 30,45 ± 0,92 |
+| MR | MRI/CT, 140 casos | 67,49 ± 15,97 | 0,920 ± 0,025 | 29,28 ± 2,10 |
+| CBCT | CBCT/CT, 150 casos | 53,55 ± 17,79 | 0,939 ± 0,026 | 32,09 ± 2,93 |
+| MR_CBCT | entradas MRI | 67,68 ± 16,42 | 0,920 ± 0,025 | 29,22 ± 2,18 |
+| MR_CBCT | entradas CBCT | 54,22 ± 17,54 | 0,938 ± 0,025 | 31,89 ± 2,87 |
+| MR, directo | BIC-MAC, externo, 15 sujetos | 100,91 ± 18,67 | 0,968 ± 0,007 | 26,69 ± 1,40 |
+| Finetune | BIC-MAC, externo, 15 sujetos | 62,21 ± 6,19 | 0,982 ± 0,002 | 30,45 ± 0,92 |
 
-MAE por región anatómica, en HU:
+MAE por región, en HU:
 
 | Modelo | Cerebro | Pelvis | Cabeza y cuello | Torax | Abdomen | CSIRO (MRI) |
 |---|---|---|---|---|---|---|
-| `MR` | 79,7 | 48,2 | 80,9 | 58,5 | 60,1 | 76,0 |
-| `CBCT` | 39,4 | 34,8 | 67,5 | 57,3 | 57,2 | no disponible |
+| MR | 79,7 | 48,2 | 80,9 | 58,5 | 60,1 | 76,0 |
+| CBCT | 39,4 | 34,8 | 67,5 | 57,3 | 57,2 | no disponible |
 
 ## Requisitos de hardware
 
-- No se especifican requisitos oficiales de VRAM en la información disponible. Como referencia, la red tiene 26,1 M de parámetros y trabaja con parches axiales de 512 × 512; el consumo vendrá dominado por las activaciones de la U-Net++ y por el número de checkpoints del ensemble.
-- Las instrucciones de uso emplean `--gpu 0`, lo que presupone una GPU dedicada; no se detalla el modelo mínimo.
-- El ensemble de cinco checkpoints con aumento de test multiplica el coste de inferencia por cinco (o por diez con `--tta 2`); conviene dimensionar la VRAM y el tiempo según el número de checkpoints seleccionados.
-- No se indican GPU concretas recomendadas (A100, H100, RTX 4090 u otras) en la información disponible.
-- El repo ocupa 13,6 GB, por lo que conviene prever espacio en disco para los pesos y los ficheros de configuración.
-- Opciones de despliegue: CLI `impact-synth-konfai` (paquete `impact_synth_konfai`), runner genérico `konfai-apps infer`, servidor `konfai-apps-server` con `--host` y `--port`, y extensiones de 3D Slicer (ImpactSynth y KonfAI).
-- Latencia y throughput no disponibles.
+- VRAM estimada: con 26,1 M de parámetros el modelo es muy ligero en pesos; el grueso del consumo lo determina el tamaño de los volúmenes y los parches de 512 x 512. No se publican cifras oficiales de VRAM.
+- GPU recomendadas: el autor documenta ejecución con `--gpu 0`; no se especifican modelos concretos de GPU. Por tamaño, cualquier GPU con suficiente memoria para parches de 512 x 512 y volúmenes 3D debería ser suficiente.
+- GPU de consumo: previsiblemente cabe en GPU de consumo, aunque no se publica una lista de modelos verificados.
+- Opciones de despliegue: línea de comandos `impact-synth-konfai` (paquete `impact_synth_konfai`), runner genérico `konfai-apps infer`, servidor `konfai-apps-server` con `--host` y `--port`, y extensión de 3D Slicer. No se documenta soporte de vLLM, llama.cpp ni TGI (no aplican a un modelo de imagen).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | MAE (HU) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ImpactSynth `MR` | 26,1 M | MRI, 5 cortes axiales | 67,49 (MRI/TC) | Apache 2.0 | Hugging Face, CLI, Slicer |
-| ImpactSynth `CBCT` | 26,1 M | CBCT, 5 cortes axiales | 53,55 (CBCT/TC) | Apache 2.0 | Hugging Face, CLI, Slicer |
-| ImpactSynth `MR_CBCT` | 26,1 M | MRI o CBCT | 67,68 / 54,22 | Apache 2.0 | Hugging Face, CLI, Slicer |
+| ImpactSynth / TotalSynth (este) | 26,1 M | 5 cortes axiales, parches 512 x 512 | MAE 67,49 HU (MR), 53,55 HU (CBCT) | Apache 2.0 | Hugging Face, CLI, Python, 3D Slicer |
 | Alternativas de síntesis de TC | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la información proporcionada de datos de rendimiento de otros modelos de síntesis de TC comparables, por lo que la comparativa cuantitativa con alternativas queda como no disponible.
+No se dispone de datos de benchmarks de otros modelos de síntesis de TC en la información proporcionada que permitan una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo médico validado: el propio autor advierte de validar sobre datos propios antes de cualquier uso clínico.
-- Sensibilidad al cambio de dominio: en la cohorte externa BIC-MAC con MRI corporal total Dixon, la variante `MR` sube a 100,91 HU de MAE; el reajuste fino con 45 casos locales lo reduce a 62,21 HU. Es esperable un deterioro similar con protocolos de adquisición alejados del entrenamiento.
-- El error varía mucho por región: en cerebro y cabeza y cuello el MAE de la variante `MR` ronda 80 HU, frente a 48,2 HU en pelvis.
-- Los datos de entrenamiento proceden de retos públicos (SynthRAD2023, SynthRAD2025 y cohortes de próstata); la cobertura de anatomías y equipos fuera de ese conjunto es limitada.
-- La calidad depende del registro entre modalidades: aunque las deformaciones fueron revisadas, los errores de registro se propagan a la supervisión.
-- La estimación de incertidumbre se basa en la dispersión del ensemble y no en una calibración probabilística explícita.
-- Riesgo de artefactos o valores Hounsfield poco realistas en zonas de hueso, aire o implantes metálicos; no se documenta un tratamiento específico de artefactos metálicos.
-- Uso comercial permitido por Apache 2.0, pero sin garantías del autor; la responsabilidad regulatoria recae en el implementador.
-- No se documentan sesgos demográficos ni evaluación por subgrupos de población.
-- No aplica a tareas de texto, código o agentes; cualquier uso fuera de la síntesis de imagen médica queda fuera de su diseño.
+- Cambio de dominio: en datos externos de cuerpo completo (BIC-MAC, MRI Dixon) el modelo MR directo empeora hasta 100,91 HU de MAE; es necesario validar sobre los datos propios y, si difieren del dominio de entrenamiento, ajustar fino.
+- Uso clínico: el autor indica explícitamente que hay que validar sobre datos propios antes de cualquier uso clínico; no es un dispositivo médico.
+- Sesgos de datos: el entrenamiento se apoya en los retos SynthRAD y en cohortes de próstata, con posible infrarrepresentación de anatomías, equipos y protocolos distintos a los de esos conjuntos.
+- Riesgo de error anatómico: al ser un modelo de imagen, puede generar estructuras o valores de HU incorrectos en regiones fuera de distribución; la estimación de incertidumbre y la comparación con TC de referencia son mecanismos de control, no garantías.
+- Idiomas: no aplica; el modelo no procesa texto.
+- Licencia Apache 2.0: permite uso comercial, pero debe verificarse el cumplimiento de las licencias de los datos de entrenamiento (SynthRAD y cohortes asociadas) para el uso previsto.
+- Dependencia de herramientas externas: el pipeline requiere ImpactSeg para la máscara corporal y, en evaluación, TotalSegmentator y SAM 2.1; su disponibilidad y versiones condicionan la reproducibilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/VBoussot/ImpactSynth
 - Paper TotalSynth: https://arxiv.org/abs/2609.13838
-- Paper referenciado: https://arxiv.org/abs/2510.21358
-- Paper referenciado: https://arxiv.org/abs/2508.09823
-- KonfAI (librería): https://github.com/fideus-labs/KonfAI
-- Extensión ImpactSynth para 3D Slicer: https://github.com/vboussot/SlicerImpactSynth
-- Extensión KonfAI para 3D Slicer: https://github.com/vboussot/SlicerKonfAI
-- ImpactSeg (máscara corporal): https://huggingface.co/VBoussot/ImpactSeg
+- Referencias adicionales citadas en los tags: https://arxiv.org/abs/2510.21358 y https://arxiv.org/abs/2508.09823
+- Framework KonfAI: https://github.com/fideus-labs/KonfAI
+- Extensión 3D Slicer ImpactSynth: https://github.com/vboussot/SlicerImpactSynth
+- Extensión 3D Slicer KonfAI: https://github.com/vboussot/SlicerKonfAI
 - Dataset de registro SynthRAD2023: https://huggingface.co/datasets/VBoussot/synthrad2023-impact-registration
 - Dataset de registro SynthRAD2025: https://huggingface.co/datasets/VBoussot/synthrad2025-impact-registration
+- Modelo ImpactSeg: https://huggingface.co/VBoussot/ImpactSeg

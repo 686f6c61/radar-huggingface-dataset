@@ -57,16 +57,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Aletheia tackles FirstProof autonomously",
-      "url": "http://go/v1/AQgST8IYSkgsawbb0AGtdMrJomr3oxVyBG7F8WMVgN-ChdICo4uF8GqMnKov0YePxvBlZ5ncV2j284gOgJfPc2PuZcvXMHv71vVppS2IwvZ2qH1O_fnS-BVjbe2TuaVYMc8i9a2zCHed7tKJj2KgC2HIsUgWtGePwt4uuIIayRxIyZCzgDQer1_a5D2LRplCeeQH",
-      "snippet": "Within the allowed timeframe of the challenge, Aletheia autonomously solved 6 problems (2, 5, 7, 8, 9, 10) out of 10 according to majority expert assessments; we note that experts were not unanimous on Problem 8 (only). For full transparency, we explain our interpretation of FirstProof and disclose details about our experiments as well as our evaluation."
-    },
-    {
-      "title": "r/math on Reddit: Aletheia tackles FirstProof autonomously",
-      "url": "http://go/v1/AQgST8IYSkgsawbb0AGtdMrJomr3oxVyBG7F8WMVghs9WdSfg01hNKMoUmZN1FzWD1IEBg5tGed7d3ryNrYT2q9VKy2Sg6nMPhIBoiufzLhCHiUOEvX7Zu6_OsTeWh4q_H_HkzNDBZsTuQga6QGpqbSZOQjs-HjLqpII-ZNdS6Qm1X1CgUwnI5wxycaL6IEfPvbAGx5l010dk5Q6Sno0EqWr67DJwrQk6uHdBMg9BzcTShTCliu3Ev4H1Wp3idN7ODgAWO_FJVKgJQU",
-      "snippet": "This was an LLM repeatedly confabulating proofs into a formalizer which provided feedback into the LLM to try again. And the researchers have dubbed this brute-force architecture consisting of multiple interlinked tools an “autonomous” agent ..."
-    }
-  ]
+  "sources": []
 }

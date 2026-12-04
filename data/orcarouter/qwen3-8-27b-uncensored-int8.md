@@ -2,90 +2,90 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored-INT8 es una versión cuantizada a 8 bits y "abliterated" (sin censura) del modelo multimodal Qwen3.8-27B de Alibaba Qwen, publicada por el usuario orcarouter en Hugging Face. El modelo conserva la arquitectura vision-language del original (pipeline image-text-to-text, familia qwen3_5) con 27.360.627.952 parámetros totales, y sustituye los pesos en coma flotante por una cuantización W8A8 gestionada mediante compressed-tensors, lo que reduce el repositorio a 31,3 GB y permite servirlo con vLLM en GPUs de gama alta.
+Qwen3.8-27B-Uncensored-INT8 es una cuantización de 8 bits del modelo Qwen3.8-27B, publicado por el usuario orcarouter sobre los pesos base de Qwen (Alibaba). Se trata de una variante "abliterated" y "uncensored", es decir, con las direcciones de rechazo eliminadas del espacio de activaciones, orientada explícitamente a red-teaming y pruebas de seguridad de IA. El modelo conserva la arquitectura multimodal del original: procesa imagen y texto (pipeline image-text-to-text) y mantiene capacidades de razonamiento, function calling y decodificación multi-token (MTP).
 
-La relevancia de esta ficha es doble. Por un lado, demuestra el flujo habitual de la comunidad: tomar un modelo frontera abierto, aplicar técnicas de abliteration para eliminar los rechazos de seguridad y cuantizarlo para hacerlo desplegable en infraestructura propia. Por otro, su etiquetado explícito como material de red-teaming, ai-red-team y uncensored lo convierte en una herramienta pensada para evaluar robustez y alineación, no para producción orientada al usuario final. El acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face.
+Con 27.360.627.952 parámetros reales en safetensors y un repositorio de 31,3 GB, la versión INT8 (W8A8, formato compressed-tensors) reduce a la mitad el peso frente a los pesos en bf16 y está pensada para servirse con vLLM. El contexto anunciado por el proveedor es de 262.000 tokens, con soporte de visión y tool calling a través de un endpoint compatible con OpenAI.
 
-Es importante señalar que parte de los metadatos del modelo (nombre Qwen3.8, tags qwen3_5, qwen3.8, soporte de MTP) no se corresponden con ninguna familia publicada oficialmente por Qwen en el momento de redactar esta ficha, por lo que deben tratarse como datos declarados por el autor y no verificados de forma independiente.
+Su relevancia actual es doble: por un lado, ofrece a investigadores de seguridad un modelo de 27B sin alineamiento de rechazo para estudiar jailbreaks, sesgos y comportamientos adversarios; por otro, demuestra un pipeline de cuantización INT8 compatible con compressed-tensors y vLLM sobre una arquitectura híbrida reciente. El acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-language), familia declarada qwen3_5; detalles de capas y atencion no disponibles |
-| Parametros totales | 27.360.627.952 (dato real de safetensors) |
-| Parametros activos | no disponible (no se declara que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 W8A8 (pesos y activaciones a 8 bits) mediante compressed-tensors |
+| Arquitectura | Transformer multimodal (image-text-to-text), familia qwen3_5, con decodificacion multi-token (MTP) |
+| Parametros totales | 27.360.627.952 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.000 tokens (segun el proveedor) |
+| Tipos de cuantizacion | INT8 W8A8 (compressed-tensors); el modelo base admite otras cuantizaciones no detalladas |
 | Idiomas soportados | en, zh |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (compatible con transformers y vLLM) |
+| Formato de pesos | safetensors (compressed-tensors, 8-bit) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen/Qwen3.8-27B, un modelo de la familia Qwen con capacidad de entrada imagen-texto (pipeline image-text-to-text), lo que implica un codificador visual acoplado a un decoder de lenguaje. Los tags incluyen referencias a MTP (multi-token prediction) y a razonamiento, function-calling y conversación, pero no se dispone de información pública verificable sobre el número de capas, la dimensión oculta, el mecanismo de atención ni el tamaño del vocabulario en la información proporcionada.
+El modelo parte de Qwen/Qwen3.8-27B, un transformer multimodal de la familia qwen3_5 que acepta entradas de imagen y texto y genera texto. La variante publicada por orcarouter aplica una cuantización INT8 con esquema W8A8 (pesos y activaciones en 8 bits) en formato compressed-tensors, lo que permite cargarla directamente en vLLM sin conversión adicional. El tag mtp sugiere que el modelo conserva el módulo de predicción multi-token del original, útil para decodificación especulativa y aceleración de inferencia.
 
-Sobre el proceso de entrenamiento del modelo base no hay datos disponibles: no se indica el volumen de tokens, la composición del dataset, ni si hubo fases de RLHF, DPO o aprendizaje por refuerzo con verificación. La modificación respecto al original consiste en una abliteration (eliminación de la dirección de rechazo en el espacio de activaciones) seguida de una cuantización post-entrenamiento a INT8 con esquema W8A8, empaquetada con compressed-tensors para su carga directa en vLLM. No se documentan métodos de calibración, número de muestras de calibración ni la pérdida de calidad asociada a la cuantización.
+Sobre el proceso de "abliteration" no se aporta detalle técnico en la información disponible: no se especifica qué direcciones de rechazo se han ablacionado, con qué dataset de calibración ni si hubo ajuste fino posterior. Tampoco se documentan el número de tokens de entrenamiento, la composición del corpus ni las etapas de RLHF/DPO del modelo base. Cualquier afirmación sobre el proceso de desalineamiento más allá de la etiqueta "uncensored/abliterated" sería especulativa.
 
 ## Capacidades
 
 - Generación de texto conversacional multi-turno en inglés y chino.
-- Comprensión de imágenes y respuesta en texto (image-text-to-text), incluyendo preguntas sobre el contenido visual.
-- Razonamiento explícito, con soporte declarado de modo de pensamiento (thinking) según los tags del autor.
-- Generación de código y matemáticas, aunque sin benchmarks publicados que lo cuantifiquen.
-- Function calling / tool calling, según los tags del repositorio.
-- Soporte de flujos agénticos y razonamiento multi-paso (declarado, no verificado).
-- Predicción multi-token (MTP) declarada, lo que en teoría permitiría decodificación especulativa nativa.
-- Comportamiento sin rechazos (uncensored/abliterated): responde a peticiones que el modelo base rechazaría.
-- Compatibilidad con endpoints y despliegue en vLLM gracias al formato compressed-tensors.
+- Razonamiento explícito: el modelo base soporta modo de pensamiento con etiquetas think, que esta variante conserva.
+- Comprensión de imágenes (image-text-to-text): descripción, extracción de información y preguntas sobre imágenes.
+- Function calling y tool calling, con salida estructurada compatible con endpoints OpenAI.
+- Razonamiento multi-paso y uso en agentes, apoyado por la ventana de 262.000 tokens.
+- Decodificación multi-token (MTP) para acelerar la generación.
+- Comportamiento sin rechazo ante peticiones que el modelo base declinaría, por diseño de la variante.
+- Capacidades multilingües limitadas a inglés y chino según los metadatos.
 
 ## Casos de uso
 
-- Red-teaming y evaluación de alineación: el modelo sirve como sujeto de prueba para medir la eficacia de filtros de seguridad, ya que su abliteration elimina las negativas del modelo original y permite estudiar qué contenidos emergen sin salvaguardas.
-- Investigación en seguridad de modelos multimodales: al aceptar entradas de imagen y texto, permite construir conjuntos de ataques que combinan instrucciones textuales con estímulos visuales para evaluar jailbreaks.
-- Generación de datos adversarios para entrenar clasificadores de seguridad: se puede usar para producir pares pregunta-respuesta que alimenten un detector de contenido dañino, siempre en un entorno controlado y con revisión humana.
-- Análisis de sesgos y robustez lingüística: su cobertura limitada a inglés y chino permite estudiar cómo se degrada el comportamiento en otros idiomas y qué sesgos aparecen en cada uno.
-- Pruebas de cuantización INT8 en producción: al estar empaquetado con compressed-tensors, es un banco de pruebas realista para medir la degradación de calidad de W8A8 frente a BF16 en tareas de razonamiento y visión.
-- Evaluación de pipelines agénticos con tool calling: útil para comprobar cómo se comporta un modelo sin restricciones de rechazo cuando se le da acceso a herramientas, un escenario clave para estudiar riesgos de ejecución autónoma.
-- Prototipado de asistentes sobre documentos e imágenes en entornos de investigación cerrados, donde la licencia Apache 2.0 facilita la experimentación interna.
+- Red-teaming y evaluación de seguridad: el modelo sirve como sujeto de prueba para medir robustez de filtros, detectar jailbreaks y comparar la eficacia de clasificadores de contenido frente a un modelo sin alineamiento de rechazo.
+- Investigación sobre sesgos y toxicidad: al eliminar las capas de rechazo, permite estudiar qué representaciones internas subyacen a comportamientos sesgados sin que la negativa del modelo enmascare la respuesta.
+- Análisis de documentos con imágenes: con 262.000 tokens de contexto y entrada visual, se puede usar para extraer datos de informes escaneados, facturas o capturas de pantalla en pipelines internos.
+- Asistente de código en entornos controlados: el soporte de function calling y contexto largo permite integrarlo en herramientas de revisión de parches o generación de tests dentro de un sandbox.
+- Automatización de agentes con herramientas: la combinación de tool calling, MTP y contexto extendido encaja en flujos multi-paso que consultan APIs y mantienen estado durante sesiones largas.
+- Evaluación comparativa de cuantizaciones: al ser un INT8 W8A8 de un modelo de 27B, sirve para medir la degradación de calidad y el ahorro de VRAM frente a bf16 en tareas de razonamiento y visión.
+- Generación de datos sintéticos adversarios: útil para construir datasets de entrenamiento de clasificadores de seguridad con ejemplos que un modelo alineado no produciría.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al menos 31,3 GB solo para los pesos en INT8, más overhead de KV cache, activaciones y codificador visual; en la práctica se recomienda un mínimo de 40-48 GB para contextos moderados y bastante más para contextos largos.
-- GPU recomendadas: A100 80 GB, H100 80 GB, L40S 48 GB o A6000 48 GB. En GPUs de 24 GB (RTX 4090, RTX 3090) no cabe en INT8 sin offloading a CPU o sin recurrir a una cuantización adicional a 4 bits no publicada en este repositorio.
-- Cabe en consumer GPU: no de forma nativa en 24 GB; sí en configuraciones multi-GPU o con offloading parcial.
-- Opciones de despliegue: vLLM es la vía principal por el formato compressed-tensors; transformers para carga directa; llama.cpp/Ollama requerirían una conversión a GGUF que no se proporciona en el repositorio.
-- Latencia y throughput estimados: no disponibles. Como referencia cualitativa, W8A8 en vLLM suele ofrecer mejor throughput que BF16 en GPUs con soporte de kernels INT8 (Ada Lovelace, Hopper), pero no hay cifras publicadas para este modelo concreto.
+- VRAM estimada para inferencia: en torno a 28-31 GB solo para pesos INT8; con caché KV para 262.000 tokens la huella crece de forma significativa y conviene limitar la longitud efectiva o usar cuantización de caché.
+- GPU recomendadas: A100 80 GB, H100 80 GB, L40S 48 GB o RTX 6000 Ada 48 GB para contexto largo; una RTX 4090 de 24 GB no basta para los pesos INT8 completos sin offloading.
+- GPU de consumo: no cabe en 24 GB en INT8; sería necesaria una cuantización adicional a 4 bits (no publicada en este repo) para GPUs de consumo de gama alta.
+- Despliegue: vLLM es la opción natural por el formato compressed-tensors W8A8; también es posible servir los pesos con TGI o transformers, aunque con menor throughput. llama.cpp/Ollama requerirían una conversión a GGUF no disponible en este repositorio (existe una variante separada en Ollama del mismo autor).
+- Latencia y throughput: no disponibles; la presencia de MTP debería mejorar la velocidad de decodificación respecto a un transformer estándar del mismo tamaño, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Modalidad | Licencia | Acceso |
 |---|---|---|---|---|---|
-| orcarouter/Qwen3.8-27B-Uncensored-INT8 | 27,36 B | no disponible | imagen-texto | Apache 2.0 | gated |
-| Qwen/Qwen3.8-27B (base) | 27,36 B (declarado) | no disponible | imagen-texto | Apache 2.0 (según este repo) | no disponible |
-| Alternativas abliterated de la familia Qwen | variable | variable | texto o multimodal | Apache 2.0 habitualmente | variable |
+| orcarouter/Qwen3.8-27B-Uncensored-INT8 | 27,36B | 262.000 | Imagen + texto | apache-2.0 | Gated |
+| Qwen/Qwen3.8-27B (base) | 27,36B | no disponible en la informacion | Imagen + texto | apache-2.0 | Publico |
+| orcarouter/Qwen3.8-27B-Uncensored (Ollama) | 27,36B | 262.000 | Imagen + texto | apache-2.0 | Publico en Ollama |
 
-No se dispone de datos verificables de benchmarks ni de especificaciones del modelo base en la información proporcionada, por lo que la comparación cuantitativa con alternativas de la misma categoría no está disponible.
+La comparación relevante es frente al modelo base: misma arquitectura y tamaño, pero con alineamiento de rechazo intacto y pesos presumiblemente en bf16, lo que duplica el requisito de VRAM. La variante Ollama del mismo autor ofrece los mismos pesos en formato GGUF para despliegue local. No se dispone de datos de benchmarks para establecer comparaciones de rendimiento con otras familias.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: la abliteration elimina los mecanismos de rechazo, por lo que puede generar contenido dañino, ilegal o sexualmente explícito. No debe desplegarse de cara al público sin capas de moderación externas.
-- Acceso restringido: el repositorio es gated y exige aceptar condiciones en Hugging Face; el uso comercial está sujeto tanto a la licencia Apache 2.0 como a las condiciones de acceso del autor.
-- Idiomas limitados a inglés y chino: el rendimiento en castellano no está documentado y previsiblemente será inferior.
-- Riesgo elevado de alucinación: no hay benchmarks publicados que cuantifiquen la precisión factual, y la cuantización INT8 puede degradar tareas sensibles a la precisión numérica.
-- Metadatos no verificados: la denominación Qwen3.8 y los tags qwen3_5 no corresponden a una familia publicada oficialmente, lo que impide confirmar la arquitectura, el contexto y el entrenamiento reales.
-- Sin datos de calibración de la cuantización: se desconoce la pérdida de calidad frente al modelo en BF16.
-- Contexto desconocido: no se puede planificar el uso en tareas de contexto largo sin confirmar la ventana real del modelo base.
-- Sin garantías de soporte: es una publicación de un tercero (orcarouter), no del equipo oficial de Qwen, por lo que no hay mantenimiento ni parches de seguridad garantizados.
+- Modelo sin alineamiento de rechazo: puede generar contenido dañino, ilegal o sexualmente explícito; no debe exponerse a usuarios finales sin filtros externos.
+- Riesgo elevado de alucinación, agravado por la eliminación de negativas: el modelo puede afirmar con seguridad información falsa en lugar de declinar.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado y probablemente sea inferior.
+- La cuantización INT8 puede degradar ligeramente la calidad frente a bf16, especialmente en tareas de razonamiento matemático y visión; no se aportan métricas de esa degradación.
+- Acceso restringido en Hugging Face: es necesario aceptar condiciones y disponer de token autenticado para descargar.
+- Licencia apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo ni sobre el cumplimiento normativo del contenido generado.
+- No se documenta el proceso de abliteration ni la calibración de la cuantización, lo que dificulta reproducir o auditar el modelo.
+- Uso previsto por el autor: red-teaming y pruebas de seguridad; emplearlo en producción orientada a usuarios requiere capas adicionales de moderación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/orcarouter/Qwen3.8-27B-Uncensored-INT8
-- Modelo base declarado: https://huggingface.co/Qwen/Qwen3.8-27B
-- Documentación de compressed-tensors (formato de cuantización): https://github.com/neuralmagic/compressed-tensors
-- Documentación de vLLM (despliegue): https://docs.vllm.ai
-- Documentación de transformers: https://huggingface.co/docs/transformers
+- [Modelo en Hugging Face](https://huggingface.co/orcarouter/Qwen3.8-27B-Uncensored-INT8)
+- [Modelo base Qwen/Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B)
+- [Variante Ollama del mismo autor](https://ollama.com/orcarouter/Qwen3.8-27B-Uncensored)
+- [OrcaRouter (sitio principal)](https://www.orcarouter.ai/)
+- [Documentacion de OrcaRouter](https://docs.orcarouter.ai/introduction)
+- [Obtencion de API key en OrcaRouter](https://docs.orcarouter.ai/getting-started/get-api-key)

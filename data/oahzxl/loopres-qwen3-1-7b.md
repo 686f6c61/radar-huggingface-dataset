@@ -2,56 +2,55 @@
 
 ## Resumen
 
-LoopRes-Qwen3-1.7B es un modelo de generacion de texto en ingles construido sobre Qwen3-1.7B-Base mediante una tecnica de transformer con bucle (looped transformer). El autor, oahzxl, aplica un bloque de capas del decodificador varias veces por token: un preludio se ejecuta una sola vez, las capas centrales se repiten bajo residuos de atencion por bloque cuyas fuentes llevan claves estaticas y consultas de valor entrenadas, y una coda lee el ultimo paso. Este checkpoint ejecuta 3 pasos de bucle sobre las capas 7-21 en 2 bloques de 7 capas.
+LoopRes-Qwen3-1.7B es un modelo de generación de texto desarrollado por el autor oahzxl (vinculado al NUS-HPC-AI-Lab) que aplica una arquitectura de transformer con bucles (looped transformer) sobre el modelo base Qwen/Qwen3-1.7B-Base. La innovación principal es que un bloque de capas del decodificador se ejecuta varias veces por token: una sección de preludio se ejecuta una sola vez, las capas centrales se repiten en bucle con residuales de atención por bloques, y una sección de coda lee el último paso. Este checkpoint ejecuta 3 pasos de bucle sobre las capas 7-21 en 2 bloques de 7 capas.
 
-El modelo resuelve el problema de incrementar la capacidad de razonamiento de un modelo pequeno sin aumentar el numero de parametros: reutiliza las mismas capas varias veces por token, lo que incrementa el coste computacional en inferencia pero mantiene el tamano del checkpoint en 1.721.009.152 parametros (1,7B). Ha sido entrenado durante 12.000 pasos con 16k tokens sobre las respuestas de Qwen3-8B del dataset LoopRes-Qwen3-SFT, lo que constituye una destilacion desde un modelo mayor.
+El modelo resuelve el problema de mejorar el razonamiento en modelos pequeños sin aumentar el número de parámetros: al reutilizar las mismas capas varias veces, incrementa la profundidad efectiva de cómputo manteniendo el tamaño del checkpoint en 1.721 millones de parámetros. Está afinado sobre las respuestas del modelo Qwen3-8B del dataset LoopRes-Qwen3-SFT, lo que le permite aproximar parte de la capacidad de razonamiento de un modelo mucho mayor.
 
-Es relevante ahora porque demuestra que tecnicas de computo recurrente (looped transformers) pueden mejorar de forma sustancial el rendimiento en matematicas y codigo de un modelo de 1,7B, acercandolo a modelos significativamente mayores en benchmarks como AIME 2025 o HumanEval+, con licencia MIT y pesos en safetensors compatibles con transformers.
+Es relevante porque demuestra ganancias sustanciales en matemáticas y código frente al fine-tuning estándar del mismo modelo base: en AIME 2025 pasa de 13,8 a 26,9, y en MATH-500 de 73,8 a 82,2. Su licencia MIT y su tamaño contenido lo hacen atractivo para investigación y despliegue en hardware modesto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decodificador con bucle (looped transformer) sobre Qwen3-1.7B-Base; preludio, 2 bloques de 7 capas (7-21) con 3 pasos de bucle, coda |
-| Parametros totales | 1.721.009.152 (1,7B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 16.384 tokens (entrenado a 16k tokens; contexto nativo de Qwen3-1.7B-Base no confirmado en la informacion) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer con bucles (looped transformer) sobre Qwen3-1.7B-Base; preludio + núcleo en bucle (capas 7-21, 2 bloques de 7, 3 pasos) + coda |
+| Parámetros totales | 1.721.009.152 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrenado con secuencias de 16k tokens) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | en (inglés) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria transformers; requiere el paquete `loopres` para registrar el tipo de modelo) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decodificador derivado de Qwen3-1.7B-Base al que se le anaden mecanismos de bucle. Un preludio se ejecuta una vez; a continuacion, un nucleo de capas (capas 7-21) se repite 3 pasos por token, organizado en 2 bloques de 7 capas. Cada paso de lectura accede a los bloques del paso anterior mediante residuos de atencion por bloque, cuyas fuentes llevan claves estaticas y consultas de valor entrenadas. Finalmente, una coda lee la salida del ultimo paso. Esto implica que el coste computacional por token es mayor que el de un transformer convencional de 1,7B, aunque el numero de parametros almacenados no aumenta.
+LoopRes-Qwen3-1.7B se construye sobre Qwen3-1.7B-Base aplicando un esquema de bucle en el que un bloque de capas del decodificador se ejecuta varios pasos por token. La estructura consta de un preludio que se ejecuta una sola vez, un núcleo de capas que se repite bajo residuales de atención por bloques, cuyas fuentes portan claves estáticas entrenadas y se leen mediante claves de bucle y de contenido aprendidas, y una coda que extrae la salida del último paso. En este checkpoint concreto se ejecutan 3 pasos de bucle sobre las capas 7-21 organizadas en 2 bloques de 7 capas, de modo que cada lectura alcanza los bloques del paso anterior.
 
-El entrenamiento consistio en 12.000 pasos con secuencias de 16k tokens sobre el dataset LoopRes-Qwen3-SFT, compuesto por respuestas generadas por Qwen3-8B. Se trata, por tanto, de una destilacion desde un modelo de 8B hacia una arquitectura de 1,7B con bucle. El checkpoint de referencia SFT (Qwen3-1.7B-Base entrenado sobre los mismos datos con un solo paso) sirve como linea base en la evaluacion, lo que permite aislar el efecto del bucle. No se especifica en la informacion disponible si hubo RLHF, DPO u otras fases de alineamiento adicionales.
+El entrenamiento consistió en 12.000 pasos con secuencias de 16k tokens sobre las respuestas de Qwen3-8B del dataset LoopRes-Qwen3-SFT. El modelo de referencia SFT es el mismo Qwen3-1.7B-Base entrenado sobre los mismos datos con un solo paso, lo que permite aislar el efecto del bucle. No se especifica en la información disponible si hubo RLHF o DPO, ni la composición detallada del dataset.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles.
-- Razonamiento matematico de competicion (AIME, AMC, OlympiadBench, MATH-500), con modo de pensamiento (`enable_thinking=True`).
-- Generacion de codigo (HumanEval+, MBPP+).
-- Conversacion multi-turno mediante plantilla de chat (`apply_chat_template`).
-- Modo thinking explicito, activable en la plantilla de chat.
-- No se documenta soporte de tool calling ni function calling en la informacion disponible.
-- No se documenta soporte de agentes o multi-step reasoning mas alla del razonamiento interno del modo thinking.
-- Capacidades multilingues limitadas al ingles segun la model card.
-- No se documentan capacidades de vision ni audio.
+- Generación de texto y razonamiento multi-paso, con modo de pensamiento activable mediante el parámetro enable_thinking de la plantilla de chat.
+- Razonamiento matemático: resolución de problemas de competición (AIME, AMC, OlympiadBench, MATH-500).
+- Generación de código: evaluado en HumanEval+ y MBPP+.
+- Conversación multi-turno mediante plantilla de chat compatible con el formato de Qwen3.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente, aunque el modo de pensamiento permite cadenas de razonamiento largas (hasta 32.768 tokens nuevos).
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades especiales: profundidad efectiva ampliada mediante bucles de capas; no se reportan visión ni audio.
 
 ## Casos de uso
 
-- Razonamiento matematico asistido: el modelo puede resolver problemas de competicion (AIME, AMC) con modo thinking y ventanas de hasta 32.768 tokens nuevos de generacion, adecuado para tutoria o generacion de soluciones paso a paso.
-- Generacion de codigo en pipelines de evaluacion: con rendimiento medido en HumanEval+ y MBPP+, puede integrarse en herramientas de autocompletado o generacion de tests en entornos donde el coste computacional de un modelo de 1,7B con bucle es aceptable.
-- Destilacion y experimentacion academica: sirve como referencia para investigar tecnicas de computo recurrente, ya que incluye una linea base SFT con los mismos datos y un solo paso de bucle.
-- Prototipado de asistentes conversacionales en ingles: la plantilla de chat y el formato transformers permiten desplegar rapidamente un chatbot de dominio general en ingles.
-- Generacion de explicaciones matematicas educativas: el modo thinking produce trazas de razonamiento largas utiles para materiales docentes.
-- Investigacion sobre eficiencia de parametros: util para comparar el rendimiento por parametro de arquitecturas con bucle frente a transformers estandar del mismo tamano.
-- Evaluacion de tecnicas de atencion por bloque con residuos: caso de estudio para grupos que investigan variantes de atencion y reutilizacion de capas.
+- Resolución de problemas matemáticos de competición: el modelo está entrenado y evaluado en AIME, AMC y OlympiadBench, y su modo de pensamiento permite cadenas de razonamiento largas de hasta 32.768 tokens nuevos, adecuado para tutoría automatizada o generación de problemas resueltos.
+- Generación de código asistida: con resultados de 75,5 en HumanEval+ y 79,4 en MBPP+, puede integrarse en asistentes de programación o pipelines de generación de tests donde se requiera un modelo pequeño desplegable en una sola GPU.
+- Investigación en arquitecturas eficientes: sirve como referencia reproducible para estudiar el efecto del bucle de capas frente al fine-tuning estándar, ya que el checkpoint SFT equivalente está disponible para comparación directa.
+- Prototipado de razonamiento en entornos con recursos limitados: sus 1.721 millones de parámetros permiten ejecutarlo en GPUs de consumo, útil para experimentar con modos de pensamiento sin infraestructura de datacenter.
+- Evaluación comparativa de modelos pequeños: útil como baseline en estudios de escalado donde se compara un modelo de 1,7B con bucle frente a modelos densos de mayor tamaño.
+- Generación de datos sintéticos de razonamiento: puede producir trazas de solución largas en matemáticas y código que sirvan para destilar o aumentar datasets de entrenamiento.
+- Educación y documentación técnica: generación de explicaciones paso a paso en inglés sobre problemas cuantitativos, aprovechando la ventana de generación extendida.
 
 ## Benchmarks y rendimiento
 
-Evaluado a 32.768 tokens nuevos, temperatura 0,6, top-p 0,95, top-k 20. Matematicas mediante `math_verify`; HumanEval+ y MBPP+ pass@1 mediante EvalPlus. La linea base SFT es Qwen3-1.7B-Base entrenado sobre los mismos datos con un solo paso.
+Evaluado a 32.768 tokens nuevos, temperatura 0,6, top-p 0,95, top-k 20. Matemáticas mediante math_verify; HumanEval+ y MBPP+ pass@1 mediante EvalPlus. SFT es Qwen3-1.7B-Base entrenado sobre los mismos datos con un solo paso.
 
 | Benchmark | Muestras | SFT | LoopRes |
 |---|---|---|---|
@@ -65,35 +64,37 @@ Evaluado a 32.768 tokens nuevos, temperatura 0,6, top-p 0,95, top-k 20. Matemati
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en safetensors ocupan aproximadamente 3,5 GB (repo de 3,5 GB); en fp16 se requiere alrededor de 3,5-4 GB solo para pesos, mas memoria para activaciones y cache KV, por lo que se recomienda al menos 8 GB de VRAM.
-- GPU recomendadas: A100 o H100 para mayor throughput; RTX 4090 o GPUs con 24 GB para uso individual.
-- Cabe en GPU de consumo: si, en modelos con 8 GB o mas de VRAM en fp16; la cuantizacion no esta documentada en la informacion disponible.
-- Opciones de despliegue: transformers con el paquete `loopres` (obligatorio para registrar `LoopResForCausalLM`). No se documenta soporte de vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles. El bucle de 3 pasos sobre las capas 7-21 incrementa el coste computacional por token respecto a un transformer de 1,7B convencional, pero no se publican cifras.
+- VRAM estimada para inferencia: en fp16/bf16, aproximadamente 3,5 GB solo para pesos, más caché KV y activaciones; el repositorio ocupa 6,9 GB, lo que sugiere pesos en precisión completa o múltiples formatos.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bf16 con contexto moderado; A100 o H100 para contextos de 32k tokens y mayor throughput.
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares con cuantización o contexto reducido.
+- Opciones de despliegue: requiere el paquete `loopres` del repositorio NUS-HPC-AI-Lab/LoopRes, que registra el tipo de modelo `loopres` en transformers; no se indica soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles; el bucle de 3 pasos sobre las capas 7-21 incrementa el coste de cómputo respecto a un transformer estándar del mismo tamaño.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | MATH-500 | HumanEval+ | Licencia |
 |---|---|---|---|---|---|
-| LoopRes-Qwen3-1.7B | 1,7B (3 pasos de bucle) | 16k entrenamiento | AIME 2025 26,9; MATH-500 82,2; HumanEval+ 71,2 | MIT | Hugging Face |
-| Qwen3-1.7B-Base (SFT, linea base) | 1,7B | no disponible | AIME 2025 13,8; MATH-500 73,8; HumanEval+ 57,6 | Apache 2.0 (Qwen) | Hugging Face |
-| Qwen3-8B (fuente de destilacion) | 8B | no disponible | no disponible en la informacion | Apache 2.0 (Qwen) | Hugging Face |
+| LoopRes-Qwen3-1.7B | 1,72B | no disponible (entreno 16k) | 82,2 | 71,2 | MIT |
+| Qwen3-1.7B-Base + SFT (1 paso) | 1,72B | no disponible | 73,8 | 57,6 | MIT (derivado) |
+| Qwen3-1.7B-Base | 1,72B | no disponible | no disponible | no disponible | Apache 2.0 |
+
+La comparación directa con el SFT de un solo paso sobre los mismos datos muestra la ganancia atribuible al bucle: +8,4 puntos en MATH-500 y +13,6 en HumanEval+ plus. No se dispone de datos de benchmarks de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles segun la model card; el rendimiento en otros idiomas no esta documentado.
-- Riesgo de alucinacion inherente a modelos generativos; los benchmarks de matematicas no garantizan correccion en dominios abiertos.
-- El checkpoint requiere el paquete `loopres` instalado desde el repositorio del autor; sin el, transformers no reconoce el tipo de modelo y la carga falla.
-- El coste computacional por token es mayor que el de un transformer de 1,7B convencional debido a los 3 pasos de bucle, lo que afecta latencia y throughput.
-- No se documenta soporte de tool calling, agentes, vision ni audio.
-- El entrenamiento se realizo sobre respuestas de Qwen3-8B, por lo que puede heredar sesgos y estilo del modelo profesor.
-- La licencia es MIT, permisiva para uso comercial, pero no se ofrece garantia alguna por parte del autor.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion ni validacion comunitaria.
+- Idiomas: la model card declara únicamente inglés; el rendimiento en castellano u otros idiomas no está evaluado.
+- Riesgo de alucinación: no se reportan evaluaciones de veracidad ni de tasa de alucinación; como modelo pequeño afinado sobre respuestas de un modelo mayor, puede reproducir errores de su profesor.
+- Contexto: la longitud máxima de contexto no se especifica; el entrenamiento usó secuencias de 16k tokens y las evaluaciones generan hasta 32.768 tokens nuevos, pero no se garantiza un contexto de entrada mayor.
+- Dependencia de código: requiere instalar el paquete `loopres` desde el repositorio; sin él, transformers no reconoce el tipo de modelo y la carga falla.
+- Coste computacional: el bucle de 3 pasos multiplica el cómputo por token respecto a un transformer equivalente, lo que reduce el throughput frente a modelos densos del mismo tamaño.
+- Licencia: MIT permite uso comercial, pero al derivar de Qwen3-1.7B-Base conviene verificar las condiciones del modelo base.
+- Producción: sin soporte documentado en servidores de inferencia estándar (vLLM, TGI), la integración en producción requiere trabajo adicional de empaquetado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/oahzxl/LoopRes-Qwen3-1.7B
-- Dataset de entrenamiento: https://huggingface.co/datasets/oahzxl/LoopRes-Qwen3-SFT
+- Paper (arXiv): https://arxiv.org/abs/2611.31094
+- Paper en Hugging Face: https://huggingface.co/papers/2611.31094
+- Código: https://github.com/NUS-HPC-AI-Lab/LoopRes
+- Dataset: https://huggingface.co/datasets/oahzxl/LoopRes-Qwen3-SFT
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B-Base
-- Repositorio del paquete `loopres`: no disponible como enlace directo en la informacion; se instala con `pip install -e .` desde el repositorio del autor segun la model card.
-- Paper, blog o demo: no disponibles en la informacion proporcionada.

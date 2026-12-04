@@ -2,85 +2,102 @@
 
 ## Resumen
 
-LFM3 1.7B Harness dispatcher es un ajuste fino (fine-tune) del modelo LiquidAI/LFM3-1.7B, desarrollado por el usuario Saltorious. El modelo está especializado en una tarea muy concreta: el despacho de trabajo hacia agentes personales dentro de Harness. En la práctica, se encarga de redactar títulos de hilos, briefs, check-ins y respuestas, además de evaluar si el informe devuelto por un agente contiene realmente el resultado solicitado. Es, por tanto, un modelo de texto puro orientado a la orquestación de agentes y no a la generación generalista.
+LFM3 1.7B Harness Dispatcher es un ajuste fino (fine-tune) del modelo LiquidAI/LFM3-1.7B desarrollado por el usuario Saltorious. El modelo está especializado en una tarea muy concreta: actuar como despachador de trabajo para los agentes de una persona dentro de una aplicación llamada Harness. Es decir, se encarga de redactar títulos de hilos, briefs, partes de agentes, check-ins, respuestas, preguntas, notas de elementos abiertos, explicaciones de pausa y actualizaciones del compositor de voz, además de evaluar informes de agentes, traspasos (handoffs), rechazos, preguntas de estado y alertas de vigilancia. Es un modelo exclusivamente de texto.
 
-La base es LFM3-1.7B de Liquid AI, con 1.728.801.600 parámetros según los pesos en safetensors. El ajuste se realizó mediante una LoRA con r=16 y alpha=32 sobre 1.379 ejemplos construidos por el propio código de Harness, usando un modelo mayor como generador de respuestas y conservando únicamente los ejemplos que superaban las comprobaciones automáticas de cada tarea. Posteriormente, los pesos se fusionaron y se cuantizaron a Q8_0 con llama.cpp.
+La relevancia de este modelo es doble. Por un lado, demuestra cómo un modelo pequeño (1.700 millones de parámetros) puede especializarse mediante LoRA en un conjunto acotado de tareas de enrutamiento y juicio con una mejora sustancial del rendimiento determinista: en la puerta de validación de 109 casos, la tasa de acierto pasó del 61,5 % al 91,7 % con la versión v3 en cuantización Q8_0. Por otro lado, es un ejemplo de despliegue práctico en formato GGUF, pensado para ejecutarse en presupuestos de memoria ajustados y con llama.cpp.
 
-Su relevancia es acotada pero clara: cubre un nicho de orquestación de agentes con un modelo pequeño que puede ejecutarse en hardware modesto, a cambio de una licencia restrictiva para uso comercial por encima de 10 millones de dólares de facturación anual. El repositorio tiene un tamaño de 1,8 GB y no registra descargas ni likes en el momento de la consulta.
+El modelo se distribuye únicamente en dos cuantizaciones GGUF (Q8_0 por defecto y Q6_K), lo que facilita su integración en entornos locales o de borde. La licencia LFM Open License v1.0 impone un límite al uso comercial cuando los ingresos anuales superan los 10 millones de dólares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de LiquidAI/LFM3-1.7B); detalles internos no disponibles |
+| Arquitectura | no disponible (derivada de LiquidAI/LFM3-1.7B; la model card no detalla la arquitectura interna) |
 | Parametros totales | 1.728.801.600 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0 (GGUF); otras cuantizaciones no disponibles |
-| Idiomas soportados | No disponibles |
-| Licencia | LFM Open License v1.0 (lfm1.0); limite de uso comercial por encima de 10M USD de ingresos anuales |
-| Formato de pesos | GGUF (Q8_0); el modelo base está en safetensors |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0 (1,72 GiB, por defecto) y Q6_K (1,33 GiB) |
+| Idiomas soportados | no disponible (la model card no los enumera; el ajuste es en inglés) |
+| Licencia | LFM Open License v1.0 (lfm1.0), con límite de uso comercial por encima de 10 M USD de ingresos anuales |
+| Formato de pesos | GGUF (pesos base en safetensors según el repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LFM3-1.7B, un transformer de 1.728.801.600 parámetros. Sobre esa base se aplicó una LoRA con rango r=16 y alpha=32, entrenada sobre 1.379 ejemplos que cubren cada una de las tareas que ejecuta el dispatcher de Harness. Los ejemplos se generaron con el propio código de Harness, con un modelo de mayor tamaño produciendo las respuestas, y se filtraron conservando solo aquellos que pasaban las comprobaciones automáticas de la tarea correspondiente. Este filtrado por validación programática reduce el ruido del dataset y alinea el modelo con criterios verificables.
+La model card no describe la arquitectura interna del modelo base más allá de identificarlo como LiquidAI/LFM3-1.7B. El ajuste se realizó mediante un LoRA con rango 32, alpha 64 y tasa de aprendizaje 1,5e-4, entrenado sobre 1.554 ejemplos auditados (1.693 en total repartidos entre las 19 tareas del despachador, incluida voice_composer). El conjunto de entrenamiento se rebalanceó con negativos duros bloqueados de judge_handoff al 50/50, pings coloquiales y concisos de judge_status, rechazos educados de judge_declined, una expansión 5x de parts con divisiones de tres agentes, casos de brief con already_tried y standing.guests, títulos sin sesgo y casos de question con no_agent.
 
-Tras el entrenamiento, la LoRA se fusionó con los pesos base y el resultado se cuantizó a Q8_0 mediante llama.cpp. La model card no detalla la composición del dataset original de LFM3-1.7B, el número de tokens de entrenamiento, ni si hubo etapas de RLHF o DPO en el ajuste. Tampoco se documentan innovaciones arquitectónicas propias más allá de la herencia del modelo base.
+Los datos se generaron con Gemini 4 Neon (0 % Claude) con validación determinista y sin fuga de datos respecto a suites en vivo reservadas. El mejor checkpoint se alcanzó en la época 2,04 sobre una partición de validación estratificada de 139 filas, con una pérdida de evaluación que bajó de 2,59 a 0,97 y una precisión de tokens del 74,2 %. Los pesos se fusionaron y cuantizaron con llama.cpp b12032. No se documentan innovaciones arquitectónicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto para tareas de orquestación: redacción de títulos de hilos, briefs, check-ins y respuestas dentro de Harness.
-- Evaluación de informes de agentes: determina si el reporte devuelto contiene el resultado solicitado.
-- Despacho de trabajo hacia agentes personales en un flujo multi-paso.
-- Modelo de texto puro: no soporta visión, audio ni otras modalidades.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles.
-- Modo de razonamiento extendido (thinking mode): no disponible.
+- Redacción de títulos de hilos (title) para conversaciones y tareas.
+- Generación de briefs de trabajo con casos como already_tried y standing.guests.
+- Creación de partes de agentes (parts), incluidas divisiones de tres agentes.
+- Check-ins, respuestas, preguntas y notas de elementos abiertos.
+- Explicaciones de pausa y actualizaciones del compositor de voz (voice_composer).
+- Evaluación de informes de agentes, traspasos (judge_handoff), rechazos (judge_declined), preguntas de estado (judge_status) y alertas de vigilancia.
+- Capacidad de juicio con negativos duros bloqueados y rechazos educados.
+- Modelo exclusivamente de texto; no se documentan capacidades de visión, audio ni tool calling nativo.
+- Soporte de conversación multiturno según la etiqueta conversational del repositorio.
+- Capacidades multilingües: no disponibles según la información proporcionada.
 
 ## Casos de uso
 
-- Orquestación de agentes en Harness: el modelo genera los briefs y las instrucciones que se envían a cada agente personal, manteniendo la coherencia del flujo de trabajo entre tareas.
-- Validación automática de resultados de agentes: se usa como juez para comprobar si el informe de un agente contiene el resultado pedido, lo que permite cerrar o reintentar tareas de forma programática.
-- Generación de títulos de hilos: produce títulos concisos para conversaciones y tareas dentro de la interfaz, mejorando la navegabilidad del historial.
-- Check-ins periódicos: redacta mensajes de seguimiento para recabar el estado de un agente o de una tarea en curso.
-- Respuestas de dispatcher: genera respuestas breves al usuario o al sistema cuando el flujo requiere una contestación inmediata sin invocar un modelo mayor.
-- Despliegue en local con llama.cpp u Ollama: al estar en GGUF Q8_0 y pesar 1,8 GB, puede ejecutarse en equipos de desarrollo para pruebas de integración del pipeline de agentes sin depender de servicios externos.
-- Prototipado de sistemas de agentes: sirve como componente de bajo coste para validar la lógica de despacho antes de escalar a modelos mayores.
+- Enrutamiento de tareas dentro de un asistente multiagente: el modelo decide qué agente debe recibir un trabajo y redacta el brief correspondiente, gracias a su entrenamiento específico en las 19 tareas del despachador.
+- Generación automática de títulos de hilos: útil en interfaces de chat o paneles de agentes para etiquetar conversaciones de forma coherente; la v3 elevó la tasa de acierto de title del 18,2 % al 81,8 %.
+- Evaluación de traspasos entre agentes (judge_handoff): el modelo juzga si un handoff es correcto, con negativos duros bloqueados que reducen falsos positivos; pasó del 52,6 % al 84,2 %.
+- Gestión de rechazos y pausas: redacta rechazos educados (judge_declined) y explicaciones de pausa, adecuado para flujos donde la cortesía y la claridad importan.
+- Seguimiento de estado y alertas: responde a pings de estado concisos (judge_status) y genera alertas de vigilancia, con una tasa del 100 % en la validación de la v3.
+- Compositor de voz: genera actualizaciones para el compositor de voz, una tarea que en la v2 no funcionaba (0 %) y que en la v3 alcanzó el 81,3 %.
+- Despliegue local en presupuesto ajustado: con Q6_K (1,33 GiB) puede ejecutarse en entornos con poca memoria, lo que lo hace apto para aplicaciones de escritorio o integraciones embebidas que necesiten un despachador de agentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Metrica | v2 (Q8_0) | v3 (Q8_0) |
+|---|---|---|
+| Tasa de acierto determinista (109 casos) | 61,5 % (67/109) | 91,7 % (100/109) |
+| voice_composer | 0 % | 81,3 % |
+| title | 18,2 % | 81,8 % |
+| judge_status | 50 % | 100 % |
+| judge_handoff | 52,6 % | 84,2 % |
+| judge_declined | 85,7 % | 100 % |
+| parts | 88,9 % | 100 % |
+| brief | 80,0 % | 93,3 % |
+
+La v3 logró +33 victorias y 0 regresiones en la puerta de validación de 109 casos (auditoría del 2 de diciembre). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en Q8_0, aproximadamente 1,8 GB de pesos más overhead de contexto; el consumo real depende de la longitud de contexto y del backend.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores.
-- Cabe en GPU de consumo: sí, con holgura en modelos con 8 GB o más de VRAM.
-- Opciones de despliegue: llama.cpp y Ollama por el formato GGUF; vLLM y TGI requerirían conversión a otro formato, no documentada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: aproximadamente 1,72 GiB para Q8_0 y 1,33 GiB para Q6_K, más el overhead de la ventana de contexto y del runtime.
+- GPU recomendadas: cualquier GPU con al menos 2-3 GB de VRAM libre; tarjetas consumer como RTX 3060, RTX 4060 o superiores son suficientes.
+- Cabe en GPU consumer: sí, en la práctica totalidad de GPU consumer modernas e incluso en sistemas con memoria unificada.
+- Opciones de despliegue: llama.cpp (versión b12032 o superior, usada para la cuantización), Ollama y otros runtimes compatibles con GGUF; la etiqueta endpoints_compatible sugiere compatibilidad con endpoints.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| LFM3 1.7B Harness dispatcher | 1.728.801.600 | No disponible | LFM Open License v1.0 (límite comercial >10M USD) | GGUF Q8_0 | Fine-tune especializado en despacho de agentes |
-| LiquidAI/LFM3-1.7B | 1.728.801.600 | No disponible | LFM Open License v1.0 | Safetensors | Modelo base generalista |
-| Alternativas de ~1-2B para orquestación | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos verificados |
+| LFM3 1.7B Harness Dispatcher | 1.728.801.600 | no disponible | LFM Open License v1.0 (límite comercial 10 M USD) | GGUF en Hugging Face | Especializado en despacho de agentes; validación determinista del 91,7 % |
+| LiquidAI/LFM3-1.7B (base) | 1.700 M aprox. | no disponible | LFM Open License v1.0 | Hugging Face | Modelo base sin el ajuste de despacho; no se dispone de sus métricas en esta información |
+| Alternativas de 1-2 B para enrutamiento | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada, por lo que la comparativa de rendimiento queda limitada a la evolución v2-v3 del propio modelo.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho: entrenado exclusivamente para las tareas del dispatcher de Harness; su rendimiento fuera de ese dominio no está documentado y probablemente sea limitado.
-- Dataset pequeño: 1.379 ejemplos filtrados por reglas automáticas pueden no cubrir la variabilidad real de producción.
-- Riesgo de alucinación: no evaluado; al ser un modelo pequeño y especializado, la fiabilidad en la validación de informes de agentes debe verificarse con pruebas propias.
-- Idiomas soportados no documentados; no se garantiza un buen comportamiento en castellano.
-- Longitud de contexto no disponible; no se recomienda asumir ventanas largas.
-- Licencia LFM Open License v1.0: restringe el uso comercial por encima de 10 millones de dólares de ingresos anuales; revisar el archivo LICENSE antes de integrarlo en un producto.
-- Solo texto: no admite entradas multimodales.
-- Sin descargas ni validación comunitaria: no hay evidencia pública de uso en producción.
-- El autor no documenta tool calling ni integración con APIs de agentes más allá del propio Harness.
+- Modelo especializado: está entrenado para las 19 tareas del despachador de Harness; su rendimiento fuera de ese dominio no está documentado.
+- Solo texto: no admite visión, audio ni otras modalidades.
+- Idiomas: la model card no enumera idiomas soportados; el ajuste se realizó en inglés, por lo que el rendimiento en castellano no está garantizado.
+- Riesgo de alucinación: no se documentan evaluaciones de alucinación; en tareas de juicio (handoff, declined, status) un falso positivo o negativo puede propagarse a la orquestación de agentes.
+- Sesgos: no se documentan análisis de sesgos; los datos de entrenamiento se generaron con Gemini 4 Neon, lo que puede introducir sesgos del generador.
+- Licencia: LFM Open License v1.0 limita el uso comercial cuando los ingresos anuales superan los 10 M USD; es necesario revisar el archivo LICENSE antes de un despliegue comercial.
+- Contexto: la longitud de contexto no está disponible, lo que impide planificar conversaciones largas con garantías.
+- Datos de validación limitados: la puerta de validación consta de 109 casos, por lo que las métricas tienen un intervalo de confianza amplio.
+- Fecha de creación del repositorio: 2026-11-26, según los metadatos de Hugging Face.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Saltorious/lfm3-1.7b-harness-dispatcher
+- Hugging Face: https://huggingface.co/Saltorious/lfm3-1.7b-harness-dispatcher
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
 - Licencia LFM Open License v1.0: incluida en el archivo LICENSE del repositorio
+- llama.cpp (usado para cuantización, versión b12032): no se proporciona enlace en la información disponible

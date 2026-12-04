@@ -2,88 +2,85 @@
 
 ## Resumen
 
-KuroCoder-14B-Brasil es un ajuste fino (fine-tune) del modelo Qwen2.5-Coder-14B-Instruct desarrollado por Engenho AI dentro de su denominada "Linha Kuro". El modelo se posiciona como un especialista en ingeniería de software, arquitectura de sistemas, auditoría criptográfica y sistemas embarcados (ESP32, Rust, Python, C/C++), con soporte para portugues e ingles. Se distribuye bajo licencia Apache 2.0 y esta disponible principalmente en formato GGUF cuantizado Q4_K_M.
+KuroCoder-14B-Brasil es un ajuste fino (fine-tune) del modelo Qwen2.5-Coder-14B-Instruct desarrollado por Engenho AI dentro de su linea denominada "Linha Kuro". El modelo se presenta como un especialista en ingenieria de software, arquitectura de sistemas, auditoria criptografica y sistemas embarcados, con enfasis en lenguajes como Rust, Python y C/C++ y en plataformas como ESP32. Está publicado bajo licencia Apache 2.0 y soporta los idiomas portugués e inglés.
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-Coder-14B-Instruct, con 14 mil millones de parametros, y se ofrece como una alternativa orientada a tareas de codigo y seguridad ofensiva/defensiva. Su relevancia radica en la especializacion en nichos concretos (embedded, ciberseguridad) que los modelos generalistas cubren de forma menos profunda, y en su empaquetado GGUF que permite ejecucion en GPUs de consumo con 8 GB o mas de VRAM.
+Con 14.770.033.664 parametros totales (aproximadamente 14,77 mil millones), se posiciona en la gama media de modelos de codigo, lo que permite desplegarlo en hardware relativamente modesto si se recurre a cuantizacion. El autor distribuye versiones GGUF oficiales pensadas para GPUs de 8 GB de VRAM,incluida la AMD Radeon RX 580, lo que lo hace atractivo para entornos de desarrollo local con recursos limitados.
 
-La informacion publica disponible es muy limitada: la model card no detalla el dataset de entrenamiento, el numero de tokens, ni resultados de benchmarks. Creado el 27 de noviembre de 2026, el repositorio no registra descargas ni interacciones en el momento de redactar esta ficha.
+Su relevancia actual radica en la combinacion de un modelo base solido para generacion de codigo con un enfoque declarado en ciberseguridad y sistemas embebidos, ademas de un esfuerzo explicito por ofrecer artefactos cuantizados listos para usar en herramientas como llama.cpp, LM Studio, KoboldCpp u Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-14B-Instruct) |
-| Parametros totales | 14 mil millones (14B) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-Coder-14B-Instruct) |
+| Parametros totales | 14.770.033.664 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (unico formato documentado) |
-| Idiomas soportados | Portugues (pt), ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors no documentado) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF Q3_K_S (6,20 GB), Q3_K_M (6,84 GB), Q4_K_M (~7,4 GB); safetensors en el repo |
+| Idiomas soportados | pt, en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-KuroCoder-14B-Brasil es un fine-tune del modelo Qwen2.5-Coder-14B-Instruct, que emplea una arquitectura transformer decoder-only con 14B parametros. No se dispone de informacion publica sobre el proceso de ajuste: ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT supervisado. La model card unicamente menciona la especializacion tematica en ingenieria de software, arquitectura de sistemas, auditoria criptografica y sistemas embarcados (ESP32, Rust, Python, C/C++).
+El modelo se basa en Qwen2.5-Coder-14B-Instruct, un transformer decoder-only de la familia Qwen2.5, por lo que hereda su arquitectura de atencion estandar y su tokenizador. La model card no detalla el proceso de ajuste fino llevado a cabo por Engenho AI: no se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o SFT. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
-No se documentan innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Tampoco se especifica si el fine-tune preserva integramente las capacidades del modelo base o si se ha producido algun tipo de degradacion por olvido catastrofico en tareas generales.
+Lo unico documentado a nivel de entrenamiento es el modelo base del que parte y el enfasis tematico del ajuste: ingenieria de software, arquitectura de sistemas, auditoria criptografica y sistemas embarcados. La ausencia de detalles sobre el dataset y el procedimiento de entrenamiento limita la capacidad de evaluar la calidad y el alcance real del fine-tune.
 
 ## Capacidades
 
-- Generacion de codigo en multiples lenguajes, con enfasis declarado en Rust, Python y C/C++.
-- Desarrollo y depuracion de firmware para sistemas embebidos, en particular ESP32.
-- Auditoria criptografica y tareas de ciberseguridad (analisis de vulnerabilidades, revision de implementaciones criptograficas).
-- Arquitectura de sistemas y diseno de software.
-- Soporte bilingue portugues-ingles.
-- Capacidad de generacion de texto general (pipeline text-generation).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generacion de texto y codigo en Rust, Python, C y C++.
+- Razonamiento sobre arquitectura de sistemas y diseno de software.
+- Soporte declarado para tareas de auditoria criptografica.
+- Trabajo con sistemas embebidos, mencionando ESP32 de forma explicita.
+- Conversacion multi-turno (pipeline text-generation, tag conversational).
+- Capacidades multilingues limitadas a portugues e ingles.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Desarrollo de firmware para ESP32: el modelo puede generar y revisar codigo C/C++ especifico de microcontroladores, incluyendo gestion de perifericos y comunicaciones, gracias a su especializacion declarada en sistemas embarcados.
-- Auditoria de implementaciones criptograficas: revision de codigo que implementa primitivas criptograficas para detectar patrones inseguros, uso incorrecto de APIs o vulnerabilidades conocidas.
-- Revision de codigo en Rust para proyectos de sistemas: analisis de seguridad de memoria, gestion de ownership y lifetimes, aprovechando el enfasis del modelo en este lenguaje.
-- Asistencia en arquitectura de software: generacion de propuestas de diseno, diagramas textuales y justificacion de decisiones arquitectonicas en proyectos de ingenieria.
-- Automatizacion de tareas de ciberseguridad defensiva: analisis estatico asistido de fragmentos de codigo sospechosos o generacion de pruebas de concepto en entornos controlados.
-- Desarrollo backend en Python: generacion de scripts, APIs y utilidades con foco en calidad y mantenibilidad, en un contexto bilingue portugues-ingles.
-- Despliegue local en estaciones de trabajo con GPU de 8 GB: al distribuirse en GGUF Q4_K_M (~7.4 GB), permite inferencia en hardware de consumo sin depender de servicios en la nube.
+- Asistencia en desarrollo de firmware para ESP32: el modelo puede generar y revisar codigo C/C++ orientado a microcontroladores, aprovechando su especializacion declarada en sistemas embebidos.
+- Revision de codigo en Rust y Python: adecuado para tareas de refactorizacion y deteccion de patrones problematicos en proyectos de ambos lenguajes.
+- Auditoria de implementaciones criptograficas: el modelo esta orientado a revisar el uso de primitivas criptograficas y detectar malas practicas en el codigo, aunque sus resultados deben validarse manualmente.
+- Desarrollo local en equipos con GPU de 8 GB: gracias a las cuantizaciones GGUF Q3 y Q4, puede ejecutarse en una RX 580 o GPUs consumer equivalentes mediante llama.cpp con backend Vulkan.
+- Documentacion tecnica bilingue portugues-ingles: util para equipos lusofonos que necesitan generar documentacion o comentarios de codigo en ambos idiomas.
+- Integracion en asistentes de IDE o entornos como LM Studio, KoboldCpp u Ollama: el formato GGUF y su tamano permiten desplegarlo como asistente de programacion local sin dependencia de la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas como MMLU, HumanEval o GSM8K, ni comparaciones cuantitativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 7.4 GB con la cuantizacion GGUF Q4_K_M documentada por el autor.
-- GPU recomendadas: el autor indica compatibilidad con GPUs de 8 GB o mas de VRAM mediante "Full-VRAM Swapping". No se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM (por ejemplo, RTX 3060 Ti, RTX 3070, RTX 4060 Ti, RTX 4070 y superiores), segun la indicacion del autor.
-- Opciones de despliegue: llama.cpp y Ollama son compatibles con el formato GGUF. vLLM y TGI no estan documentados para este repositorio.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada segun cuantizacion: Q3_K_S ~6,6 GB, Q3_K_M ~7,3 GB, Q4_K_M ~7,4 GB (cifras aportadas por el autor).
+- GPU recomendadas por el autor: AMD Radeon RX 580 8 GB (backend Vulkan). Para el modelo en precision completa o semi-precision se requeriria hardware de mayor capacidad (no especificado).
+- Cabe en GPU consumer de 8 GB de VRAM con las cuantizaciones Q3 y Q4 indicadas.
+- Opciones de despliegue: llama.cpp (recomendado con `-ngl 99` y Vulkan en AMD Polaris), LM Studio, KoboldCpp y Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| KuroCoder-14B-Brasil | 14B | no disponible | Apache 2.0 | GGUF Q4_K_M | Fine-tune especializado en codigo, ciberseguridad y embedded; bilingue pt/en |
-| Qwen2.5-Coder-14B-Instruct (base) | 14B | no disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Modelo base sin especializacion tematica adicional |
-| Alternativas de 14B orientadas a codigo | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| KuroCoder-14B-Brasil | 14,77 B | no disponible | Apache 2.0 | Hugging Face (safetensors y GGUF) |
+| Qwen2.5-Coder-14B-Instruct (base) | ~14,7 B | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| Alternativas de codigo de tamano similar | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo base, ya que no se han proporcionado datos verificables de benchmarks ni de otros modelos comparables dentro de la informacion disponible.
+La comparacion se limita al modelo base, ya que la informacion proporcionada no incluye datos de rendimiento ni referencias a otros modelos comparables.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no es posible verificar el rendimiento real del fine-tune frente al modelo base ni frente a alternativas.
-- Dataset de entrenamiento no documentado: se desconoce la composicion, el volumen y la procedencia de los datos, lo que impide evaluar sesgos y calidad.
-- Riesgo de olvido catastrofico: al ser un fine-tune especializado, puede degradar capacidades generales del modelo base en tareas ajenas a codigo y ciberseguridad.
-- Riesgo de alucinacion en codigo: como todo modelo generativo, puede producir APIs inexistentes, funciones inventadas o fragmentos de codigo que compilan pero son incorrectos.
-- Idiomas limitados a portugues e ingles: no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- Contexto no documentado: se desconoce la ventana de contexto efectiva, lo que dificulta planificar su uso en tareas de contexto largo.
-- Uso en ciberseguridad: la especializacion declarada en auditoria criptografica y seguridad debe emplearse exclusivamente en entornos autorizados y con supervision humana; el modelo podria generar contenido de doble uso.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar el cumplimiento de las condiciones de la licencia del modelo base Qwen2.5-Coder-14B-Instruct.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la ficha, lo que reduce la validacion comunitaria y el soporte disponible.
+- No se documentan sesgos conocidos; al derivar de Qwen2.5-Coder, puede heredar los sesgos del modelo base y de sus datos de entrenamiento.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente en tareas de auditoria criptografica donde una recomendacion incorrecta puede tener consecuencias de seguridad.
+- Idiomas soportados limitados a portugues e ingles; el rendimiento en castellano no esta garantizado.
+- La longitud de contexto no se especifica en la informacion disponible, lo que impide planificar su uso en tareas de contexto largo.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen2.5-Coder-14B-Instruct antes de un uso comercial.
+- No hay benchmarks publicados que respalden las capacidades declaradas; el rendimiento real en ciberseguridad y sistemas embebidos no esta cuantificado.
+- El modelo tiene muy pocas interacciones en Hugging Face (1 like, 1202 descargas), lo que sugiere una validacion comunitaria limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/engenho-ai/KuroCoder-14B-Brasil
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-14B-Instruct
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

@@ -2,90 +2,101 @@
 
 ## Resumen
 
-Qwen3.8-27B-SQ4-GGUF es una cuantización del modelo Qwen3.8-27B publicada por el usuario hif1000 en Hugging Face. Se trata de un checkpoint en formato GGUF generado con Shifter, un runtime de cuantización basado en el paper "Shifter Quantization: Compact Representations for Native Integer Computation" (arXiv:2611.33080). El esquema de cuantización empleado se denomina SQ4 y el artefacto resultante ocupa 17,8 GB en el repositorio, lo que corresponde a una representación de 4 bits sobre los 27.344.057.642 parámetros del modelo base.
+Qwen3.8-27B-SQ4-GGUF es una cuantización del modelo denso Qwen3.8-27B, publicada por el usuario hif1000 mediante el esquema de cuantización Shifter, que da lugar a un fichero GGUF de 53,1 GB. El modelo base, desarrollado por el equipo Qwen, es un transformer causal denso de 27.332.234.240 parámetros (unos 27B) con codificador de visión nativo, 64 capas y una disposición híbrida que alterna bloques Gated DeltaNet (atención lineal) y Gated Attention. Su contexto nativo es de 262.144 tokens, extensible hasta 1.000.000.
 
-El modelo subyacente, Qwen3.8-27B, es un modelo denso de 27B parámetros desarrollado por el equipo Qwen (Alibaba). Se trata de un modelo causal con codificador de visión, es decir, un modelo nativo visión-lenguaje capaz de procesar imágenes y vídeos además de texto. Su arquitectura combina capas de atención lineal (Gated DeltaNet) con capas de atención clásica (Gated Attention) en un patrón híbrido, e incorpora entrenamiento con Multi-Token Prediction (MTP). La longitud de contexto nativa es de 262.144 tokens, extensible hasta 1.000.000.
+La relevancia de esta ficha concreta no está en el modelo base, sino en el formato: SQ4 es una cuantización de 4 bits que, según el autor, no es cargable por llama.cpp estándar y requiere el runtime Shifter (Linux x86-64, CUDA). El checkpoint se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial, pero la dependencia de un runtime específico condiciona por completo su despliegue en producción.
 
-La relevancia de esta ficha radica en que combina un modelo frontera de tamaño medio con una cuantización agresiva a 4 bits, lo que reduce drásticamente los requisitos de memoria frente a los pesos originales en safetensors. No obstante, el runtime necesario (Shifter) es poco común y no está integrado en los ecosistemas habituales como llama.cpp, Ollama o vLLM, lo que limita su adopción práctica.
+El modelo resuelve tareas de generación de texto, razonamiento, código, trabajo profesional y agentes de horizonte largo, además de comprensión de imágenes y vídeo. Incluye control flexible de modo thinking (activo por defecto, desactivable por petición y ajustable mediante `reasoning_effort`), lo que lo hace adecuado para pipelines donde se quiere equilibrar latencia y profundidad de razonamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con vision encoder: 16 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)); MTP |
-| Parametros totales | 27.344.057.642 (27B) |
+| Arquitectura | Transformer causal denso con codificador de visión; layout híbrido 16 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)) |
+| Parametros totales | 27.332.234.240 (27B) |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 262.144 tokens nativos; extensible hasta 1.000.000 |
-| Tipos de cuantizacion | SQ4 (Shifter Quantization, 4 bits) |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | SQ4 (Shifter, 4 bits); el repo solo publica el fichero SQ4 |
+| Idiomas soportados | No disponible en la información proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Shifter) |
+| Formato de pesos | GGUF (`Qwen3.8-27B-SQ4.gguf`), 53,1 GB de repo |
+| Dimension oculta | 5120 |
+| Numero de capas | 64 |
+| Cabezas de atencion (GQA) | 24 para Q, 4 para KV; dimension de cabeza 256; RoPE dim 64 |
+| Cabezas de atencion lineal (Gated DeltaNet) | 48 para V, 16 para QK; dimension de cabeza 128 |
+| FFN intermedio | 17.408 |
+| Embedding / LM output | 248.320 (padded) |
+| MTP (Multi-Token Prediction) | Entrenado con múltiples pasos |
+| Runtime requerido | Shifter (Linux x86-64, glibc ≥ 2.35, CUDA); llama.cpp estándar no carga estos ficheros |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B emplea una arquitectura de transformer causal con un layout híbrido de 64 capas: por cada bloque de cuatro capas, tres usan Gated DeltaNet (atención lineal con 48 cabezas para V y 16 para QK, dimensión de cabeza 128) y una usa Gated Attention clásica (24 cabezas para Q y 4 para KV, dimensión de cabeza 256, RoPE de dimensión 64). La dimensión oculta es 5120, la dimensión intermedia del FFN es 17.408 y el vocabulario está paddeado a 248.320 tokens. Incorpora un cabezal de Multi-Token Prediction entrenado con múltiples pasos, lo que habilita decodificación especulativa nativa.
+El modelo base es un transformer causal denso con codificador de visión, entrenado en dos etapas (pre-entrenamiento y post-entrenamiento). La innovación estructural principal es la disposición híbrida de capas: por cada cuatro bloques, tres usan Gated DeltaNet (atención lineal con 48 cabezas para V y 16 para QK) y uno usa Gated Attention clásica con GQA (24 cabezas Q, 4 KV). Esta combinación reduce el coste de atención en contextos largos manteniendo la calidad de la atención completa en una de cada cuatro capas. El modelo incorpora además Multi-Token Prediction (MTP) entrenado con varios pasos, lo que habilita decodificación especulativa nativa y mejora el throughput.
 
-El modelo se entrena en dos fases (pre-entrenamiento y post-entrenamiento) e incluye un codificador de visión que lo convierte en un modelo visión-lenguaje nativo. La model card original no detalla el número de tokens de entrenamiento ni la composición exacta del dataset. Sí se documenta un control flexible del modo de razonamiento ("thinking mode") activado por defecto, desactivable por petición, con ajuste de profundidad mediante `reasoning_effort` y retención de contexto de razonamiento histórico mediante `preserve_thinking`. El checkpoint SQ4 se obtiene aplicando la cuantización Shifter sobre los pesos originales; el paper describe representaciones compactas orientadas a computación nativa en enteros.
+No se detalla en la información disponible el número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF, DPO u otras técnicas de alineación posteriores. La model card del modelo base menciona mejoras en tareas agénticas de horizonte largo y en el manejo de feedback del entorno, lo que sugiere un post-entrenamiento orientado a agentes, pero sin cifras publicadas. La cuantización SQ4 es una transformación del checkpoint original: no reentrena el modelo, sino que compacta las representaciones para cómputo entero nativo según el paper de Shifter (arXiv:2611.33080).
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con modo de pensamiento configurable.
-- Comprensión nativa de imágenes y vídeos, incluyendo diagramas STEM, documentos y vídeos de hasta una hora.
-- Generación y comprensión de código, con mejoras declaradas en tareas de programación y trabajo profesional.
-- Ejecución agéntica: planificación autónoma y manejo de retroalimentación del entorno para completar tareas de horizonte largo.
-- Control flexible del razonamiento: activación/desactivación por petición, ajuste de profundidad y preservación del contexto de razonamiento.
-- Compatibilidad con harnesses y herramientas de desarrollo populares (según la model card original).
-- Capacidades multilingües: no detalladas en la información disponible.
+- Generación de texto y razonamiento multi-paso, con modo thinking activado por defecto y desactivable por petición.
+- Control de profundidad de razonamiento mediante el parámetro `reasoning_effort` y retención de contexto de razonamiento histórico con `preserve_thinking`.
+- Generación y edición de código, con mejoras declaradas en tareas de programación y trabajo profesional.
+- Comprensión nativa de imágenes y vídeo: diagramas STEM, documentos y vídeos de hasta una hora de duración.
+- Ejecución agéntica: planificación autónoma, manejo de feedback del entorno y finalización fiable de tareas de extremo a extremo.
+- Compatibilidad con harnesses y herramientas de desarrollo populares (sin detallar cuáles en la información disponible).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible, aunque la orientación agéntica del modelo lo hace probable.
+- Decodificación especulativa nativa gracias al entrenamiento con MTP.
 
 ## Casos de uso
 
-- Análisis de documentos técnicos con imágenes: el modelo puede procesar diagramas STEM, tablas y figuras junto con texto, lo que resulta adecuado para revisión de papers o documentación de ingeniería.
-- Comprensión de vídeo de larga duración: con contexto de 262.144 tokens y soporte de vídeo de hasta una hora, puede resumir o extraer información de grabaciones extensas.
-- Agentes autónomos de desarrollo: su planificación multi-paso y manejo de retroalimentación del entorno lo hacen apto para pipelines que requieren ejecución de tareas encadenadas con verificación.
-- Asistencia en programación en producción: la mejora declarada en código y su compatibilidad con harnesses permiten integrarlo en flujos de revisión y generación de código.
-- Razonamiento con control de coste: la posibilidad de desactivar el thinking mode o ajustar `reasoning_effort` permite equilibrar latencia y calidad según la tarea.
-- Despliegue con memoria reducida: la cuantización SQ4 a 17,8 GB permite ejecutar un modelo de 27B en hardware donde los pesos originales en safetensors no cabrían, siempre que se use el runtime Shifter.
-- Procesamiento de contexto largo: tareas de recuperación y síntesis sobre documentos extensos gracias a la ventana nativa de 262K tokens.
+- Agentes autónomos de horizonte largo: el modelo puede planificar y ejecutar tareas de varios pasos con feedback del entorno, apoyándose en su contexto de 262.144 tokens para mantener el estado de la tarea y el historial de acciones.
+- Análisis de documentos técnicos y diagramas STEM: el codificador de visión permite extraer información de figuras, tablas y esquemas en informes de ingeniería o papers, combinándola con razonamiento textual.
+- Procesamiento de vídeo de larga duración: con soporte de vídeos de hasta una hora, es adecuado para resumir reuniones, analizar grabaciones de clases o auditar material audiovisual.
+- Generación de código en pipelines de integración: el modelo puede integrarse en flujos de revisión de código y generación de parches, con el modo thinking desactivado para reducir latencia en tareas simples.
+- Asistencia en investigación: síntesis de literatura, extracción de datos de figuras y comparación de resultados entre papers, aprovechando contexto largo y visión.
+- Atención al cliente técnica multi-turno: conversaciones prolongadas con historial extenso gracias a la ventana de contexto, con razonamiento ajustable según la complejidad de la consulta.
+- Despliegue en hardware limitado: la cuantización SQ4 reduce el peso a 53,1 GB, lo que permite ejecutar un modelo de 27B en GPUs de gama alta de consumo o en nodos con menos VRAM que el checkpoint original, siempre que se use el runtime Shifter.
 
 ## Benchmarks y rendimiento
 
-La model card reproduce parcialmente la tabla de resultados del modelo original, pero los datos numéricos de la tabla no están disponibles en la información proporcionada (el HTML aparece truncado). No se han publicado resultados de benchmarks específicos para la cuantización SQ4 en la información disponible.
+La model card del modelo base incluye una sección de benchmarks de rendimiento textual, pero los datos numéricos no están disponibles en la información proporcionada (la tabla aparece truncada). No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 17,8 GB solo para pesos; se requiere memoria adicional para KV cache y activaciones, por lo que en la práctica se necesitan al menos 24 GB para contextos moderados.
-- GPU recomendadas: no especificadas en la información disponible; el runtime Shifter requiere Linux con soporte CUDA.
-- Cabe en GPU de consumo: probablemente en GPUs con 24 GB o más (por ejemplo, RTX 4090), aunque no está confirmado por el autor.
-- Opciones de despliegue: exclusivamente Shifter (compilado desde fuente, `shifter serve`). No hay soporte documentado para llama.cpp, Ollama, vLLM, TGI ni SGLang con este artefacto GGUF concreto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el fichero SQ4 ocupa 53,1 GB, por lo que la inferencia requiere al menos ~54-56 GB de VRAM para cargar pesos y overhead de contexto; con contexto largo, la KV cache añade varios GB adicionales.
+- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU en GPUs de 24 GB (RTX 4090, RTX 3090) mediante reparto de capas, si el runtime Shifter lo soporta.
+- Cabe en consumer GPU: una sola RTX 4090 (24 GB) no es suficiente para el fichero completo; sería necesario repartir entre dos o más GPUs de 24 GB.
+- Runtime: exclusivamente Shifter (Linux x86-64, glibc ≥ 2.35, driver NVIDIA compatible). No es compatible con llama.cpp estándar, Ollama ni, presumiblemente, vLLM o TGI en formato GGUF.
+- Instalación: `pip install shifter-launcher` en Python 3.11+ y `shifter serve hif1000/Qwen3.8-27B-SQ4-GGUF`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Runtime |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-SQ4-GGUF | 27B | 262K (ext. 1M) | Sí | Apache 2.0 | GGUF (Shifter) |
-| Qwen3.8-27B (original) | 27B | 262K (ext. 1M) | Sí | Apache 2.0 | Safetensors |
-| Alternativas de 27B-30B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Qwen3.8-27B-SQ4-GGUF (este) | 27B | 262.144 (ext. 1M) | GGUF SQ4 | Apache 2.0 | Shifter |
+| Qwen3.8-27B (base) | 27B | 262.144 (ext. 1M) | Safetensors | Apache 2.0 | Transformers, vLLM, SGLang, TokenSpeed |
+| Cuantizaciones GGUF convencionales (Q4_K_M, etc.) | 27B | Según modelo base | GGUF | Según modelo base | llama.cpp, Ollama |
 
-No se dispone de datos de benchmarks comparativos en la información proporcionada para establecer diferencias de rendimiento entre la versión SQ4 y el modelo original u otras alternativas.
+La comparativa con otras alternativas de la misma categoría (por ejemplo, otros modelos densos de ~27B con visión) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El artefacto solo es ejecutable con el runtime Shifter, que debe compilarse desde fuente y requiere Linux con CUDA; no es compatible con las herramientas estándar de inferencia GGUF.
-- La cuantización a 4 bits puede degradar la precisión respecto al modelo original, especialmente en tareas de razonamiento y matemáticas; no se han publicado evaluaciones que cuantifiquen esta pérdida.
-- Riesgo de alucinación inherente a los modelos de lenguaje, no mitigado de forma específica en esta cuantización.
+- Dependencia total del runtime Shifter: los ficheros no cargan en llama.cpp estándar, lo que limita la portabilidad y obliga a usar Linux x86-64 con CUDA. No hay soporte declarado para macOS, Windows nativo ni CPU.
+- La cuantización SQ4 puede degradar la calidad respecto al checkpoint original en tareas sensibles (matemáticas, código complejo); no se han publicado evaluaciones comparativas del impacto de la cuantización.
+- Riesgo de alucinación inherente a los modelos generativos, especialmente en tareas de investigación y extracción de datos de documentos.
+- Idiomas soportados no documentados en esta ficha; el rendimiento fuera de inglés y chino puede ser inferior.
 - Sesgos conocidos: no documentados en la información disponible.
-- Idiomas soportados: no detallados; la model card original no especifica la cobertura lingüística.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del runtime Shifter y del modelo base por separado.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validación comunitaria del artefacto.
-- La fecha de creación (2026-11-25) y el número de versión del modelo base deben contrastarse con las fuentes oficiales antes de usarlo en producción.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del runtime Shifter (distribuido aparte desde GitHub Releases), que puede tener su propia licencia.
+- El repo tiene solo 1 like y 1.437 descargas, con una comunidad muy reducida; el soporte y la validación por terceros son escasos.
+- El modelo base se describe como "post-trained" y con modo thinking por defecto, lo que puede aumentar la latencia y el consumo de tokens si no se ajusta `reasoning_effort`.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/hif1000/Qwen3.8-27B-SQ4-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Paper de Shifter Quantization: https://arxiv.org/abs/2611.33080
+- Guía de instalación de Shifter: https://github.com/yufenghuang/shifter/blob/main/docs/install.md
 - Repositorio de Shifter: https://github.com/yufenghuang/shifter
-- Model card original (revisión referenciada): https://huggingface.co/Qwen/Qwen3.8-27B/blob/37561816e66b5b9153b1b64c10968c18c1e6f4a0/README.md
 - Qwen Cloud (servicio gestionado): https://www.qwencloud.com
 - Overview de Qwen3.8-27B en Qwen Cloud: https://www.qwencloud.com/models/qwen3.8-27b

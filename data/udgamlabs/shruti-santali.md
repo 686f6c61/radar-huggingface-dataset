@@ -2,100 +2,100 @@
 
 ## Resumen
 
-Shruti Santali es un modelo de reconocimiento automatico del habla (ASR) desarrollado por Udgam Labs, disenado especificamente para transcribir santali (escrito en alfabeto Ol Chiki) y para gestionar de forma nativa el cambio de codigo santali-ingles. Con aproximadamente 56 millones de parametros, es un modelo compacto que se distribuye en un unico archivo de 29,7 MB con pesos cuantizados a 4 bits, pensado para ejecutarse integramente en el dispositivo (telefono, portatil o navegador) sin conexion a internet ni servidor.
+Shruti Santali es un modelo de reconocimiento automático del habla (ASR) desarrollado por Udgam Labs, diseñado específicamente para transcribir santali escrito en ol chiki, inglés y habla mixta santali-inglés. Con aproximadamente 56 millones de parámetros, es un modelo compacto pensado para ejecutarse íntegramente en dispositivo (on-device), sin servidor y sin conexión a internet, gracias al motor Cactus y a un formato de pesos cuantizado de 29,7 MB. Forma parte de la familia Shruti, que ofrece un modelo pequeño por idioma.
 
-El modelo forma parte de la familia Shruti, que sigue la filosofia de "un modelo pequeno por idioma". Se construye sobre Cactus Whistle (Apache-2.0) a traves de Shruti Hindi, reentrenando todos los pesos con voz en santali e ingles y anadiendo 700 piezas de vocabulario santali. Su relevancia radica en cubrir una lengua de bajos recursos como el santali con un modelo desplegable offline mediante el motor Cactus, que ofrece ejecucion nativa y compilacion a WebAssembly.
+El modelo parte de Shruti Hindi (de Udgam Labs), construido a su vez sobre Cactus Whistle (de Cactus Compute), ambos con licencia Apache-2.0. Udgam Labs reentrenó todos los pesos sobre habla en santali e inglés y añadió 700 piezas de vocabulario santali. El resultado es un modelo que cabe en un teléfono móvil y que, según el autor, transcribe unas 13 veces más rápido que el tiempo real en un Samsung Galaxy F62 de 2021 usando 64 MB de memoria.
 
-La propuesta es deliberadamente modesta en sus afirmaciones: el autor indica que en sus dos pruebas no se observa una diferencia clara frente a IndicConformer Santali, un modelo casi cinco veces mayor, y advierte de que la salida aun no ha sido revisada por hablantes nativos de santali.
+Su relevancia radica en cubrir una lengua de bajos recursos como el santali con un modelo extremadamente pequeño y desplegable en navegador mediante WebAssembly, algo poco habitual en ASR de lenguas minorizadas. El autor advierte que aún no ha habido revisión por parte de hablantes nativos de santali.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder de 8 capas de encoder y 8 de decoder, anchura 512 (familia Cactus Whistle) |
+| Arquitectura | Transformer encoder-decoder (8 capas de encoder + 8 de decoder, anchura 512) |
 | Parametros totales | Aproximadamente 56M (55.875.913) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Audio de 16 kHz de cualquier longitud (no se especifica limite en tokens) |
-| Tipos de cuantizacion | 4 bits pesos / 8 bits activaciones (archivo .cact); se incluye version fp32 en safetensors |
-| Idiomas soportados | Santali (Ol Chiki), ingles y santali mezclado con ingles |
+| Longitud de contexto | Audio de cualquier longitud a 16 kHz (no se especifica límite en tokens) |
+| Tipos de cuantizacion | Pesos 4-bit con activaciones 8-bit (formato .cact); se incluye version fp32 sin probar |
+| Idiomas soportados | Santali (ol chiki), inglés y santali mezclado con inglés |
 | Licencia | Apache-2.0 (sujeta a los terminos de los datos de entrenamiento) |
-| Formato de pesos | `.cact` (motor Cactus) y `.safetensors` (fp32) |
+| Formato de pesos | .cact (motor Cactus) y .safetensors (fp32) |
 
 ## Arquitectura y entrenamiento
 
-Shruti Santali es un modelo encoder-decoder de tipo transformer con 8 capas en el encoder y 8 en el decoder, con una anchura de 512 dimensiones y cerca de 56 millones de parametros. La arquitectura subyacente es Cactus Whistle (Apache-2.0), que Udgam Labs tomo a traves de su modelo intermedio Shruti Hindi: se reentrenaron todos los pesos sobre voz en santali e ingles y se anadieron 700 piezas de vocabulario especificas del santali para cubrir el alfabeto Ol Chiki.
+Shruti Santali es un transformer encoder-decoder de 8 capas en cada bloque y anchura 512, con unos 56M de parámetros. Se construye sobre Shruti Hindi, que a su vez deriva de Cactus Whistle (Apache-2.0). Udgam Labs reentrenó la totalidad de los pesos sobre habla en santali e inglés y amplió el vocabulario con 700 piezas específicas de santali.
 
-El entrenamiento combina conjuntos de datos publicos: ai4bharat/IndicVoices, ARTPARK-IISc/Vaani-transcription-part y openslr/librispeech_asr. No se detalla en la informacion disponible el numero exacto de horas ni la composicion porcentual del dataset, ni si se aplicaron fases de RLHF o DPO (poco habituales en ASR). La innovacion principal no es arquitectonica sino de despliegue: cuantizacion agresiva a 4 bits y un motor (Cactus) con backend nativo y WebAssembly que permite inferencia offline en dispositivos de gama media.
+Los datos de entrenamiento provienen de ai4bharat/IndicVoices, ARTPARK-IISc/Vaani-transcription-part y openslr/librispeech_asr. La model card no detalla el número exacto de horas ni la composición porcentual del dataset, ni menciona explícitamente el uso de RLHF o DPO. La innovación principal es la eficiencia: un archivo de 29,7 MB con pesos 4-bit y activaciones 8-bit que se ejecuta en el motor Cactus, tanto de forma nativa como en WebAssembly dentro del navegador.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla para santali con salida en alfabeto Ol Chiki.
-- Transcripcion de ingles y de habla con cambio de codigo santali-ingles, manteniendo algunas palabras inglesas en caracteres latinos.
-- Deteccion automatica del idioma de la entrada (santali o ingles) sin configuracion manual.
-- Procesamiento de audio de 16 kHz de cualquier duracion.
-- Ejecucion offline y on-device: nativa (Mac, Android) y en navegador via WebAssembly.
-- Inferencia con huella de memoria reducida (unos 64 MB en el telefono de prueba).
-- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla de la transcripcion.
+- Transcripción de voz a texto en santali, con salida en escritura ol chiki.
+- Transcripción de inglés y de habla mixta santali-inglés, manteniendo algunas palabras inglesas en alfabeto latino.
+- Detección automática del idioma de entrada (santali o inglés).
+- Procesamiento de audio de cualquier duración a 16 kHz.
+- Ejecución on-device sin conexión, en teléfono, portátil o navegador.
+- Inferencia mediante motor Cactus en Python, línea de comandos y WebAssembly.
+- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y conversaciones en santali en entornos sin conectividad: el modelo funciona completamente offline en un telefono, lo que permite registrar actas en zonas rurales o con red limitada.
-- Subtitulado y documentacion de contenido audiovisual en santali: al procesar audio de cualquier longitud y emitir Ol Chiki, sirve para generar subtitulos de videos comunitarios o educativos.
-- Aplicaciones moviles de accesibilidad para hablantes de santali: integrado mediante el motor Cactus en Android, permite dictado por voz sin enviar audio a la nube, lo que reduce riesgos de privacidad.
-- Digitalizacion de archivos orales y patrimonio linguistico: investigadores pueden transcribir grabaciones de campo en lotes sobre un portatil, con un modelo de 29,7 MB facil de versionar y desplegar.
-- Asistentes de voz en navegador para comunidades santali: la build WebAssembly permite incrustar la transcripcion en una pagina web sin backend, util para formularios o servicios publicos.
-- Manejo de habla mixta santali-ingles en contextos laborales o urbanos: el modelo conserva terminos ingleses en alfabeto latino, lo que facilita la lectura de transcripciones donde se mezclan ambos idiomas.
+- Transcripción de conversaciones en santali en dispositivos móviles sin cobertura: el modelo funciona offline y cabe en 64 MB de memoria, lo que permite dictado y notas de voz en zonas rurales sin conectividad.
+- Aplicaciones de accesibilidad en navegador: mediante la compilación WebAssembly del motor Cactus, se puede integrar la transcripción directamente en una página web sin backend, útil para subtitulado en vivo de contenido en santali.
+- Digitalización de archivos orales en santali: grabaciones de campo, entrevistas o material etnográfico pueden transcribirse localmente con un modelo de 29,7 MB, reduciendo costes de infraestructura.
+- Sistemas de atención ciudadana en zonas con habla mixta santali-inglés: el modelo mantiene términos ingleses en alfabeto latino, lo que facilita el procesamiento posterior de nombres propios y tecnicismos.
+- Herramientas educativas para la enseñanza del ol chiki: transcripción de ejercicios orales y apoyo a la lectoescritura en esta escritura.
+- Integración en aplicaciones de mensajería o asistentes de voz de bajo consumo: el tamaño reducido y la velocidad (unas 13 veces el tiempo real en un Galaxy F62) permiten transcripción en tiempo real en hardware modesto.
+- Prototipado rápido de ASR para lenguas minorizadas: sirve como base para fine-tuning en variedades dialectales del santali.
 
 ## Benchmarks y rendimiento
 
-Tasa de error de palabra (WER, %, menor es mejor), medidos el 3 de noviembre de 2026 con los mismos clips y scorer para cada modelo; Shruti Santali evaluado en su motor on-device sobre un Mac.
+Tasa de error de palabra (%, menor es mejor). Mismas grabaciones y mismo evaluador para todos los modelos; Shruti Santali medido en su motor on-device sobre un Mac. Fecha de medición: 3 de noviembre de 2026.
 
 | Modelo | Tamano de archivo | IndicVoices valid | DiarBench, ingles en ingles | DiarBench, nativo |
 |---|---|---|---|---|
 | Shruti Santali | 29,7 MB | 40,3 | 33,0 | 33,6 |
 | IndicConformer Santali (int8) | 137,7 MB | 42,6 | 35,4 | 34,2 |
 
-El autor senala que IndicConformer Santali tiene menos errores de caracter en ambas pruebas (11,7 % frente a 15,88 % y 13,3 % frente a 16,88 %). Los intervalos de confianza pareados al 95 % (Shruti Santali menos el otro modelo) incluyen el 0 en IndicVoices valid (-5,29 a +0,52 por clip) y en DiarBench nativo (-3,16 a +2,03 por clip; -2,67 a +1,61 por conversacion), por lo que no se puede afirmar una ventaja. En DiarBench "ingles en ingles" el intervalo es -4,94 a +0,25 por clip y -4,60 a +0,10 por conversacion. El modelo escribe en letras latinas el 36,5 % de las 63 palabras inglesas de DiarBench, mientras que IndicConformer Santali no escribe ninguna. En LibriSpeech test-clean obtiene 5,98 (dato truncado en la informacion disponible).
+El autor señala que IndicVoices valid procede de la misma fuente que los datos de entrenamiento, por lo que favorece a Shruti Santali. DiarBench es conversación real externa: 99 turnos de 28 conversaciones, 2.897 palabras de referencia, 63 de ellas en inglés, en 34 turnos. Los intervalos de confianza pareados al 95% incluyen el 0 en todas las comparaciones, por lo que no se observa una ventaja clara frente a IndicConformer Santali. IndicConformer Santali tiene menos errores de carácter en ambas pruebas (11,7% frente a 15,88%; 13,3% frente a 16,88%). En LibriSpeech test-clean, Shruti Santali obtiene 5,98 (la model card trunca el dato). El 36,5% de las 63 palabras inglesas de DiarBench se escriben en alfabeto latino; IndicConformer Santali no escribe ninguna en alfabeto latino.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: alrededor de 64 MB de memoria en inferencia con el archivo `.cact` de 4 bits (medido en un Samsung Galaxy F62 de 2021).
-- GPU recomendadas: no requiere GPU; esta disenado para CPU. No se especifican requisitos para ejecucion en GPU.
-- Cabe en cualquier GPU de consumo e incluso en moviles de gama media; el modelo completo ocupa 29,7 MB en disco.
-- Opciones de despliegue: motor Cactus (`cactus-compute` en Python, binario `cactus` de linea de comandos y build WebAssembly). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 13 veces mas rapido que tiempo real en un Samsung Galaxy F62 (2021). No se aportan cifras de latencia en otros dispositivos.
-- Nota: la version fp32 en safetensors se incluye pero el autor indica que no la ha probado.
+- VRAM/memoria estimada: unos 64 MB de memoria en inferencia con el archivo .cact de 29,7 MB.
+- GPU recomendadas: no requiere GPU; el motor Cactus está pensado para CPU. Se ha medido en un Mac, un Android (Samsung Galaxy F62 de 2021) y Chrome en ese mismo teléfono.
+- Cabe en cualquier GPU de consumo y en dispositivos móviles; no se especifican modelos de GPU concretos.
+- Opciones de despliegue: motor Cactus (paquete Python cactus-compute, binario de línea de comandos y compilación WebAssembly), con versiones nativas para distintas plataformas.
+- Latencia y throughput: aproximadamente 13 veces más rápido que el tiempo real en un Samsung Galaxy F62; no se publican cifras de latencia absoluta ni de throughput en otros equipos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | WER DiarBench nativo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | WER IndicVoices valid | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Shruti Santali | ~56M | Audio 16 kHz de cualquier longitud | 33,6 | Apache-2.0 | Hugging Face, motor Cactus (nativo y WASM) |
-| IndicConformer Santali (int8) | No disponible (archivo 137,7 MB, ~5x mayor) | No disponible | 34,2 | No disponible en la informacion | Hugging Face (ONNX) |
-| Shruti Hindi (modelo base de la familia) | ~56M (misma familia) | Audio 16 kHz | No disponible | Apache-2.0 | Hugging Face, motor Cactus |
+| Shruti Santali | ~56M | Audio de cualquier duración a 16 kHz | 40,3 | Apache-2.0 | Hugging Face, motor Cactus |
+| IndicConformer Santali (int8) | No disponible (archivo de 137,7 MB) | No disponible | 42,6 | No disponible en la informacion | Hugging Face (OpenVoiceOS/ai4bharat-indicconformer-sat-onnx) |
 
-La comparativa se limita a IndicConformer Santali, unico modelo con resultados medidos en la misma prueba. La diferencia de tamano (29,7 MB frente a 137,7 MB) es el principal argumento del autor, que no reclama superioridad en precision.
+No se dispone de datos de otros modelos comparables de ASR en santali en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La salida no ha sido revisada por ningun hablante nativo de santali; la calidad linguistica real esta pendiente de validacion humana.
-- La prueba en ingles es muy reducida (63 palabras en DiarBench), por lo que las conclusiones sobre su rendimiento en ingles son debiles.
-- IndicConformer Santali obtiene menos errores de caracter en ambas pruebas (11,7 % y 13,3 % frente a 15,88 % y 16,88 %).
-- El conjunto IndicVoices valid comparte fuente con los datos de entrenamiento, lo que puede favorecer al modelo; DiarBench, externo, es la referencia mas fiable.
-- Riesgo de sesgo por la composicion de los datos de entrenamiento (IndicVoices, Vaani, LibriSpeech), no documentada en detalle.
-- La licencia del modelo es Apache-2.0, pero el autor remite a los terminos de los datos de entrenamiento, que pueden imponer restricciones adicionales para uso comercial.
-- El paquete `cactus-compute` envia conteos de uso anonimos por defecto; es necesario definir `CACTUS_TELEMETRY=0` para desactivarlo.
-- La version fp32 en safetensors no ha sido probada por el autor.
-- El modelo solo cubre santali e ingles; otros idiomas requieren sus propios modelos de la familia Shruti.
+- El autor indica que ningún hablante nativo de santali ha revisado las salidas del modelo.
+- La prueba de inglés es muy reducida: solo 63 palabras inglesas en 34 turnos de DiarBench.
+- Los intervalos de confianza al 95% incluyen el 0 en todas las comparaciones con IndicConformer Santali, por lo que no hay evidencia de superioridad.
+- IndicConformer Santali presenta menos errores de carácter en ambas pruebas (11,7% y 13,3% frente a 15,88% y 16,88%).
+- IndicVoices valid comparte fuente con los datos de entrenamiento, lo que puede inflar los resultados.
+- El archivo fp32 en safetensors se incluye pero no ha sido probado por el autor.
+- Solo cubre santali, inglés y su mezcla; otras lenguas requieren otros modelos de la familia Shruti.
+- La licencia del modelo es Apache-2.0, pero los términos de los datos de entrenamiento (IndicVoices, Vaani, LibriSpeech) pueden imponer condiciones adicionales para uso comercial.
+- El paquete cactus-compute envía recuentos de uso anónimos por defecto; debe desactivarse con CACTUS_TELEMETRY=0.
+- Riesgo de alucinación y de errores en nombres propios o terminología técnica no contemplada en el vocabulario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/udgamlabs/shruti-santali
-- Coleccion de la familia Shruti: https://huggingface.co/collections/udgamlabs/shruti-6ad5f80d9d300685a6249c9b
+- Colección de la familia Shruti: https://huggingface.co/collections/udgamlabs/shruti-6ad5f80d9d300685a6249c9b
 - Modelo base Cactus Whistle: https://huggingface.co/Cactus-Compute/whistle
 - Motor Cactus: https://huggingface.co/Cactus-Compute/cactus
-- Binarios de Cactus 4.1.0: https://huggingface.co/Cactus-Compute/cactus/tree/main/releases/4.1.0
-- Pagina del modelo en Udgam Labs: https://udgamlabs.com/models/shruti/santali
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/udgamlabs/Shruti
-- Codigo y ejemplos (documentacion santali): https://github.com/udgamlabs/shruti/blob/main/docs/santali.md
-- IndicConformer Santali (ONNX): https://huggingface.co/OpenVoiceOS/ai4bharat-indicconformer-sat-onnx
+- Demo en Hugging Face: https://huggingface.co/spaces/udgamlabs/Shruti
+- Página del modelo en Udgam Labs: https://udgamlabs.com/models/shruti/santali
+- Código y ejemplos (documentación de santali): https://github.com/udgamlabs/shruti/blob/main/docs/santali.md
+- Binarios del motor Cactus (release 4.1.0): https://huggingface.co/Cactus-Compute/cactus/tree/main/releases/4.1.0
+- Modelo comparable IndicConformer Santali: https://huggingface.co/OpenVoiceOS/ai4bharat-indicconformer-sat-onnx

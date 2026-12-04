@@ -2,101 +2,101 @@
 
 ## Resumen
 
-BAGEL-7B-MoT ConvRot es una familia de checkpoints cuantizados del modelo multimodal ByteDance-Seed/BAGEL-7B-MoT, publicada por el usuario SUSSYEATING. El objetivo es reducir el consumo de VRAM del modelo original en BF16 (31,32 GB en pico de inferencia) hasta 17,17–18,19 GB, de forma que quepa en una única GPU de 24 GB. Para ello se aplica ConvRot, una tecnica que combina rotacion de Hadamard por bloques con cuantizacion simetrica fila a fila, y se empaquetan los pesos en ficheros unicos compatibles con ComfyUI.
+BAGEL-7B-MoT ConvRot es una familia de checkpoints cuantizados de un solo archivo del modelo multimodal ByteDance-Seed/BAGEL-7B-MoT, publicada por el usuario SUSSYEATING para su uso en ComfyUI. BAGEL-7B-MoT es un modelo any-to-any de ByteDance que combina un transformer Qwen2 para comprensión y razonamiento con una cabeza de difusión para generación de imágenes, bajo una arquitectura Mixture-of-Transformers (MoT). Esta versión cuantizada comprime las 392 capas lineales acopladas del bloque MoT a cuatro anchos de bits distintos (INT8, INT6, INT4 e INT2), manteniendo el codificador visual SigLIP, los conectores, las cabezas VAE y los embeddings en BF16.
 
-El modelo base es un transformer de 7B parametros con arquitectura Mixture-of-Transformers (MoT), disenado para tareas any-to-any: generacion de imagen a partir de texto, edicion de imagen, comprension de imagen y generacion guiada por modo de razonamiento (`<think>`). Esta publicacion no modifica la arquitectura ni el entrenamiento, solo el formato numerico de los pesos, e incluye ademas el nodo personalizado ComfyUI-BAGEL parcheado y un script de desempaquetado para las variantes INT6 con pesos empaquetados a nivel de bit.
+La relevancia de esta publicación es práctica: reduce el peso del modelo desde 29,21 GB en BF16 hasta 7,20 GB en INT2, lo que permite ejecutar generación y edición de imágenes con razonamiento textual en GPUs de consumo. La técnica central es ConvRot (rotación de Hadamard por bloques), aplicada de forma transversal a todas las capas cuantizadas para estabilizar la distribución de activaciones, combinada con SmoothQuant, GPTQ y, en el nivel INT2, un proceso de quantización consciente del entrenamiento (QAT) con flow-matching de extremo a extremo.
 
-La relevancia practica es que permite ejecutar un modelo multimodal de 7B con calidad cercana a BF16 en hardware de consumo (RTX 4090 y similares), con tiempos de inferencia incluso inferiores al baseline BF16 en las pruebas publicadas. La licencia declarada es Apache 2.0, heredada del modelo base.
+El checkpoint INT2 se marca explícitamente como trabajo en curso (WIP): preserva el razonamiento con etiquetas think, la comprensión VLM y la edición de imágenes, pero la fidelidad en text-to-image todavía se está mejorando. Los niveles INT8, INT6 e INT4 son funcionales y presentan métricas de similitud cercanas al baseline BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Transformers (MoT) multimodal, modelo base ByteDance-Seed/BAGEL-7B-MoT |
-| Parametros totales | 7B (modelo base) |
+| Arquitectura | Mixture-of-Transformers (MoT): Qwen2 + cabeza de difusión, con codificador SigLIP y VAE |
+| Parametros totales | 7B (modelo base BAGEL-7B-MoT) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 ConvRot (392/392 capas), W6/W8 Hybrid ConvRot (288 INT6 + 104 INT8), W6A8 INT6 ConvRot (392/392 en rango [-31, 31]); variantes empaquetadas a nivel de bit |
+| Tipos de cuantizacion | INT8 (w8a8 con GPTQ), INT6 (w6a8_int8), INT4 (asym_w4a8_int8 con Lloyd-Max), INT2 (w2a8_int8 QAT) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (single-file para ComfyUI); variantes `*-packed.safetensors` requieren desempaquetado con `scripts/unpack_int6.py` |
+| Formato de pesos | safetensors (single-file para ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es BAGEL-7B-MoT de ByteDance-Seed, un transformer multimodal con arquitectura Mixture-of-Transformers que unifica generacion y comprension de imagen y texto en un unico modelo. Esta publicacion no aporta informacion sobre el dataset de entrenamiento, el numero de tokens, ni sobre si hubo RLHF o DPO; esos datos corresponden al modelo base y no se detallan en la model card de la cuantizacion.
+El modelo base BAGEL-7B-MoT emplea una arquitectura Mixture-of-Transformers en la que un transformer Qwen2 y una cabeza de difusión comparten el mismo espacio latente, permitiendo tareas any-to-any (texto a imagen, imagen a texto, edición de imagen). Esta versión cuantizada no reentrena el modelo desde cero, sino que aplica un pipeline de compresión sobre las 392 capas lineales acopladas del bloque MoT, dejando intactos en BF16 el codificador visual SigLIP, los conectores, las cabezas VAE y los embeddings.
 
-La innovacion tecnica de esta ficha es el esquema de cuantizacion ConvRot: rotacion de Hadamard por bloques seguida de cuantizacion simetrica fila a fila. Se ofrecen tres configuraciones. La variante INT8 ConvRot cuantiza las 392 capas a INT8 y es la recomendada por el autor por su fidelidad al BF16. La variante W6/W8 Hybrid mantiene en INT8 las capas `layers.0`, `layers.1`, `layers.26`, `layers.27` y todas las `o_proj` (104 capas), y cuantiza las 288 restantes a INT6. La variante W6A8 INT6 aplica INT6 a las 392 capas con rango restringido a [-31, 31]. Los pesos INT6 se almacenan dentro de tensores `torch.int8` estandar para que carguen sin kernels CUDA personalizados; las versiones empaquetadas reducen el tamano de descarga empaquetando cuatro valores de 6 bits en tres bytes `uint8`.
+La cadena de cuantización combina varias técnicas. ConvRot aplica una rotación de Hadamard por bloques para reducir valores atípicos en las activaciones. SmoothQuant se aplica de forma dividida (Split-MoT) para equilibrar la dificultad de cuantización entre las ramas de comprensión y de difusión. GPTQ con compensación de Hessiana se usa en INT8 e INT6, y en INT4 se añade GPTQ secuencial con refinamiento Lloyd-Max en dos pasadas y descenso de coordenadas con damping en CUDA. El nivel INT2 emplea QAT en dos fases (Block-AP + flow-matching de extremo a extremo), escalas FP8 agrupadas (gs=16), activaciones INT8 dinámicas con ConvRot-256 y códigos Lloyd-Max simétricos de 4 entradas.
 
 ## Capacidades
 
-- Generacion de texto a imagen (text-to-image) con resoluciones de trabajo de 1024x1024 en las pruebas publicadas.
-- Generacion de imagen guiada por cadena de razonamiento mediante el modo `<think>`, que produce tokens de razonamiento autorregresivos antes de la difusion.
-- Edicion de imagen a partir de una imagen de entrada y una instruccion textual.
-- Comprension de imagen (image understanding) con respuesta en texto.
-- Pipeline any-to-any: entrada y salida pueden combinar texto e imagen.
-- Integracion directa con ComfyUI mediante el nodo personalizado ComfyUI-BAGEL incluido en el repositorio.
-- No se documenta en la informacion disponible soporte de tool calling, function calling, agentes multi-paso, audio ni capacidades multilingues explicitas.
+- Generación de imágenes a partir de texto (text-to-image) en resolución 1024x1024.
+- Edición de imágenes guiada por instrucciones en lenguaje natural.
+- Comprensión visual (VLM): descripción y respuesta a preguntas sobre imágenes.
+- Razonamiento multimodal con cadena de pensamiento mediante etiquetas think.
+- Generación de texto y razonamiento heredados del backbone Qwen2.
+- Soporte any-to-any: combinación de entradas y salidas de texto e imagen.
+- Integración nativa en ComfyUI mediante el nodo personalizado ComfyUI-BAGEL con cargadores para w6a8_int8, asym_w4a8_int8 y w2a8_int8.
+- No se documenta soporte de tool calling ni de agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Generacion de ilustraciones en flujos ComfyUI: el checkpoint INT8 ConvRot se carga como fichero unico en el nodo ComfyUI-BAGEL y permite generar imagenes de 1024x1024 en unos 25–28 s en una GPU de 24 GB, con calidad cercana a BF16 (SSIM 0,89–0,93 y PSNR 24 dB en las pruebas del autor).
-- Edicion fotografica asistida por instrucciones: la variante INT8 ConvRot obtiene SSIM 0,95865 y PSNR 32,08 dB frente al BF16 en la tarea de edicion publicada, lo que la hace adecuada para retoques iterativos donde la fidelidad estructural importa.
-- Prototipado e investigacion en vision-lenguaje: al caber en una RTX 4090, permite experimentar con un modelo any-to-any de 7B sin acceso a GPUs de 80 GB.
-- Generacion guiada por razonamiento: el modo `<think>` permite tareas donde conviene que el modelo planifique antes de dibujar; el autor advierte que en este modo solo INT8 ConvRot mantiene la coherencia compositiva del BF16.
-- Despliegue en estaciones de trabajo con una sola GPU: reduce el pico de VRAM de 31,32 GB a 17,17–18,19 GB, lo que habilita entornos de 24 GB que no podrian ejecutar el BF16.
-- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio incluye scripts (`scripts/eval_bagel_g4.py`), metricas archivadas (`metrics/`) y comparativas visuales que sirven como base reproducible para estudiar el impacto de INT8/INT6 en modelos multimodales.
-- Distribucion con ancho de banda limitado: las variantes `*-packed.safetensors` reducen el fichero INT6 de 16,18 GB a 12,91 GB, utiles para descargas sobre conexiones lentas antes de desempaquetar en local.
+- Generación de imágenes en estación de trabajo con GPU de consumo: el checkpoint INT4 (10,47 GB) o INT6 (13,73 GB) permite ejecutar text-to-image a 1024x1024 en GPUs con 12-16 GB de VRAM, con tiempos de 26-35 s por imagen a 50 pasos.
+- Edición de imágenes por instrucciones en flujos de diseño: el nivel INT8 conserva un PSNR de 32,38 dB en edición, prácticamente idéntico al BF16, lo que lo hace adecuado para retoque iterativo con control de calidad.
+- Prototipado rápido de pipelines multimodales en ComfyUI: al cargarse como single-file safetensors con el nodo ComfyUI-BAGEL, se puede integrar en grafos existentes sin reescribir el pipeline.
+- Razonamiento visual con cadena de pensamiento: el modelo mantiene las etiquetas think en INT6 e INT8, útil para tareas que requieren explicar el proceso antes de generar o editar una imagen.
+- Despliegue en entornos con VRAM limitada: el nivel INT2 (7,20 GB, 8,24 GB de pico en T2I) permite ejecutar el modelo completo en GPUs de 8-10 GB, a costa de una fidelidad de generación reducida.
+- Investigación sobre cuantización extrema: los cuatro niveles publicados con métricas de similitud (cos, SSIM, PSNR) frente a BF16 sirven como referencia para estudiar el impacto de la cuantización en modelos de difusión con MoT.
+- Automatización de generación de assets: la reducción de VRAM y el aumento de velocidad (28,53 s frente a 36,60 s en INT8 para t2i_cabin) permiten lotes mayores en el mismo hardware.
 
 ## Benchmarks y rendimiento
 
-Las metricas publicadas comparan cada checkpoint cuantizado contra el BF16 original en una GPU G4 con ComfyUI v0.45.0 (1024x1024, 50 pasos, `cfg_text_scale=4.0`, `timestep_shift=3.0`). Las columnas de calidad muestran similitud coseno, SSIM y PSNR frente a la salida BF16.
+Métricas medidas en GPU G4 con ComfyUI v0.45.3 frente al baseline BF16 (bagel-7b-mot.safetensors). T2I a 1024x1024, 50 pasos, cfg_text_scale=4.0, timestep_shift=3.0.
 
-| Variante | VRAM pico (T2I / Edit) | t2i_cabin_s42 (tiempo / cos / SSIM / PSNR) | t2i_watch_s1337 (tiempo / cos / SSIM / PSNR) | t2i_think_s42 (tiempo / cos / SSIM / PSNR) | edit_cabin_winter_s42 (tiempo / cos / SSIM / PSNR) | understand_cabin (tiempo) |
+| Nivel | VRAM pico T2I/Edit | t2i_cabin (tiempo/cos/SSIM/PSNR) | t2i_watch (tiempo/cos/SSIM/PSNR) | t2i_think (tiempo/cos/SSIM/PSNR) | edit_cabin (tiempo/cos/SSIM/PSNR) | understand_cabin |
 |---|---|---|---|---|---|---|
-| BF16 baseline | 30,30 / 31,32 GB | 36,38 s / ref | 31,43 s / ref | 34,55 s / ref | 40,32 s / ref | 1,58 s |
-| INT8 ConvRot (392/392) | 17,17 / 18,19 GB | 27,75 s / 0,97786 / 0,89359 / 24,42 dB | 25,78 s / 0,98396 / 0,92897 / 24,13 dB | 33,92 s / 0,52064 / 0,49434 / 9,72 dB | 33,79 s / 0,99582 / 0,95865 / 32,08 dB | 1,53 s |
-| W6/W8 Hybrid ConvRot | 17,18 / 18,19 GB | 28,20 s / 0,95340 / 0,80723 / 21,93 dB | 25,77 s / 0,96230 / 0,87035 / 20,82 dB | 34,13 s / 0,51049 / 0,48816 / 9,59 dB | 33,78 s / 0,99503 / 0,95232 / 31,08 dB | 1,85 s |
-| W6A8 INT6 ConvRot (392/392) | 17,18 / 18,19 GB | 28,16 s / 0,95483 / 0,81805 / 22,08 dB | 25,77 s / 0,93379 / 0,83128 / 18,12 dB | 35,90 s / 0,54385 / 0,49905 / 10,03 dB | 33,77 s / 0,99477 / 0,95100 / 30,62 dB | 1,85 s |
+| BF16 baseline | 30,30 / 31,32 GB | 36,60 s / ref | 31,58 s / ref | 34,72 s / ref | 40,48 s / ref | 1,59 s |
+| INT8 ConvRot | 17,17 / 18,19 GB | 28,53 s / 0,99687 / 0,96509 / 32,21 dB | 25,96 s / 0,99041 / 0,95838 / 26,71 dB | 29,93 s / 0,86022 / 0,65112 / 15,18 dB | 33,97 s / 0,99611 / 0,95728 / 32,38 dB | 1,96 s |
+| INT6 ConvRot | 14,74 / 15,76 GB | 29,35 s / 0,99627 / 0,96011 / 31,38 dB | 27,20 s / 0,97862 / 0,91515 / 23,32 dB | 30,86 s / 0,94435 / 0,80724 / 19,53 dB | 35,56 s / 0,99584 / 0,95983 / 32,46 dB | 1,73 s |
+| INT4 ConvRot | 11,47 / 12,48 GB | 28,71 s / 0,98822 / 0,92394 / 28,02 dB | 26,78 s / 0,95403 / 0,84440 / 20,30 dB | 35,53 s / 0,71399 / 0,56152 / 12,12 dB | 35,08 s / 0,99254 / 0,94893 / 28,92 dB | 1,71 s |
+| INT2 ConvRot QAT (WIP) | 8,24 / 9,25 GB | 29,42 s / 0,39500 / 0,29581 / 9,32 dB | 27,69 s / 0,58873 / 0,31820 / 9,96 dB | 34,71 s / 0,37770 / 0,39292 / 7,95 dB | 36,00 s / 0,89627 / 0,66833 / 16,95 dB | 1,13 s |
 
-No se han publicado resultados en benchmarks academicos estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 17,17 GB en pico para text-to-image y 18,19 GB en pico para edicion con las tres variantes cuantizadas; el BF16 requiere 30,30 GB y 31,32 GB respectivamente.
-- GPU recomendadas: cualquier GPU con al menos 24 GB de VRAM, como RTX 4090, RTX 3090, A10G, L4 (24 GB) o superiores (A100, H100) si se busca mayor throughput.
-- Cabe en GPU de consumo: si, en RTX 4090 y RTX 3090 con 24 GB; no cabe en GPUs de 16 GB o menos segun los picos medidos.
-- Opciones de despliegue: ComfyUI con el nodo ComfyUI-BAGEL incluido (ruta oficial documentada); las variantes `*-packed.safetensors` requieren ejecutar antes `scripts/unpack_int6.py`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para estos checkpoints.
-- Latencia y throughput medidos (GPU G4, ComfyUI v0.45.0): text-to-image 25,77–28,20 s; edicion 33,77–33,79 s; comprension de imagen 1,53–1,85 s. Las variantes cuantizadas resultan mas rapidas que el BF16 en text-to-image (27,75 s frente a 36,38 s en `t2i_cabin_s42`).
+- VRAM estimada para inferencia: 17-18 GB (INT8), 15-16 GB (INT6), 11-12 GB (INT4), 8-9 GB (INT2), según picos medidos en T2I y edición.
+- GPU recomendadas: Ampere, Ada, Hopper o Blackwell con CUDA. Para INT8 se recomienda A100, H100 o RTX 4090; para INT6/INT4, RTX 4080/4090 o superiores; para INT2, GPUs de 8-10 GB como RTX 3060 Ti, 4060 Ti o 3070.
+- Cabe en GPU de consumo: sí, desde INT4 en GPUs de 12 GB y desde INT2 en GPUs de 8 GB.
+- Opciones de despliegue: ComfyUI >= v0.45.0 con el nodo ComfyUI-BAGEL y comfy-kitchen (kernels Triton nativos). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 26-36 s por imagen de 1024x1024 a 50 pasos según nivel y prompt; comprensión visual en 1,13-1,96 s por imagen. El INT8 es más rápido que el BF16 en todas las tareas medidas (28,53 s frente a 36,60 s en t2i_cabin).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | VRAM pico (T2I) | Licencia | Formato / despliegue |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BAGEL-7B-MoT ConvRot INT8 (esta ficha) | 7B | no disponible | 17,17 GB | Apache 2.0 | safetensors single-file, ComfyUI |
-| ByteDance-Seed/BAGEL-7B-MoT (BF16) | 7B | no disponible | 30,30 GB | Apache 2.0 (modelo base) | safetensors, ComfyUI |
-| BAGEL-7B-MoT ConvRot W6/W8 Hybrid (esta ficha) | 7B | no disponible | 17,18 GB | Apache 2.0 | safetensors single-file, ComfyUI |
-| BAGEL-7B-MoT ConvRot W6A8 INT6 (esta ficha) | 7B | no disponible | 17,18 GB | Apache 2.0 | safetensors single-file, ComfyUI |
+| BAGEL-7B-MoT ConvRot (esta ficha) | 7B | no disponible | Ver tabla de benchmarks (PSNR 32,21 dB en INT8) | Apache 2.0 | Hugging Face, ComfyUI |
+| ByteDance-Seed/BAGEL-7B-MoT (BF16) | 7B | no disponible | Baseline de referencia | Apache 2.0 | Hugging Face |
+| Otros modelos any-to-any de 7B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros modelos any-to-any comparables en la informacion proporcionada; la comparativa se limita a las variantes del propio BAGEL-7B-MoT.
+No se dispone de información sobre modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modo `<think>` degrada notablemente la fidelidad respecto al BF16 en todas las variantes cuantizadas: similitud coseno de 0,51–0,54, SSIM de 0,49–0,50 y PSNR de 9,59–10,03 dB. El autor desaconseja las variantes INT6 para produccion con modo de razonamiento.
-- La variante W6A8 INT6 mostro artefactos de composicion bajo `<think>` (por ejemplo, una cabeza de robot flotante adicional); la variante hibrida W6/W8 los elimina en parte, pero aun puede fusionar objetos incorrectamente.
-- La calidad en edicion de imagen es alta (SSIM 0,95–0,96), pero la similitud coseno en text-to-image sin razonamiento baja a 0,93–0,98 segun variante; no es una replica exacta del BF16.
-- No se documentan sesgos conocidos, riesgos de alucinacion especificos ni idiomas soportados para esta publicacion; deben consultarse en la model card del modelo base ByteDance-Seed/BAGEL-7B-MoT.
-- La licencia Apache 2.0 se hereda del modelo base, pero conviene verificar las condiciones del modelo original antes de uso comercial, ya que esta ficha no las detalla.
-- Los checkpoints estan pensados para ComfyUI; no se garantiza su funcionamiento en otros runners sin adaptaciones.
-- Las variantes `*-packed.safetensors` no cargan directamente: es obligatorio desempaquetarlas con `scripts/unpack_int6.py` antes de usarlas.
-- El repositorio ocupa 75,0 GB en total por incluir todas las variantes, el nodo ComfyUI y los artefactos de evaluacion; la descarga completa no es necesaria para usar una sola variante.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y el autor es un usuario individual, no el equipo de ByteDance; no hay validacion independiente de las metricas publicadas.
+- El checkpoint INT2 está marcado como WIP y no es la versión final: la fidelidad en text-to-image es muy baja (PSNR de 9,32 dB y cos de 0,395 en t2i_cabin), por lo que no es apto para producción de imágenes.
+- El razonamiento con etiquetas think degrada notablemente en INT4 (cos de 0,714 y PSNR de 12,12 dB en t2i_think) y en INT2; solo INT8 e INT6 lo preservan con calidad aceptable.
+- La cuantización introduce pérdida de fidelidad progresiva: incluso INT8 baja el PSNR de t2i_watch a 26,71 dB frente al BF16, aunque la similitud estructural se mantiene alta.
+- Riesgo de alucinación inherente al modelo base en tareas de comprensión visual y generación de texto; no se documentan mitigaciones específicas en esta versión.
+- No se documentan sesgos conocidos ni composición del dataset de entrenamiento en la información disponible.
+- Idiomas soportados no especificados; el modelo base está orientado principalmente al inglés, aunque no se confirma.
+- Requiere ComfyUI >= v0.45.0, comfy-kitchen y GPU CUDA de arquitectura Ampere o superior; no funciona en hardware sin CUDA ni en versiones antiguas de ComfyUI.
+- El VAE (ae.safetensors) debe colocarse manualmente en ComfyUI/models/vae/; el checkpoint no lo incluye.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado recae en el usuario.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SUSSYEATING/BAGEL-7B-MoT-ConvRot
+- Modelo en Hugging Face: https://huggingface.co/SUSSYEATING/BAGEL-7B-MoT-ConvRot
 - Modelo base: https://huggingface.co/ByteDance-Seed/BAGEL-7B-MoT
-- Nodo ComfyUI-BAGEL incluido en el repositorio: carpeta `ComfyUI-BAGEL/` y archivo `ComfyUI-BAGEL-a1a19a40e619.tar.gz`
-- Script de desempaquetado INT6: `scripts/unpack_int6.py`
-- Script de evaluacion: `scripts/eval_bagel_g4.py`
-- Metricas archivadas: carpeta `metrics/` del repositorio
-- Comparativas visuales: carpeta `comparisons/` del repositorio
+- Nodo ComfyUI-BAGEL incluido en el repositorio: ./ComfyUI-BAGEL/ y ./ComfyUI-BAGEL-93811c5c5931.tar.gz
+- Script de evaluación: ./scripts/eval_bagel_g4.py
+- Informes de métricas: ./metrics/g4_bagel_bf16_stats.json, g4_bagel_int8_stats.json, g4_bagel_int6_stats.json, g4_bagel_int4_stats.json, g4_bagel_int2_stats.json
+- Comparativas visuales: ./comparisons/t2i_cabin_s42_5way.png, t2i_watch_s1337_5way.png, t2i_think_s42_5way.png, edit_cabin_winter_s42_5way.png

@@ -2,94 +2,95 @@
 
 ## Resumen
 
-Qwen3-1.7B-GGUF es un repositorio de pesos cuantizados en formato GGUF del modelo Qwen3-1.7B, desarrollado originalmente por Alibaba Qwen y re-alojado por el usuario 1bit-MONSTER. El modelo base es un transformer denso de 1.720.574.976 parámetros (aproximadamente 1,7 mil millones), perteneciente a la familia Qwen3, que incluye modos de razonamiento y capacidades conversacionales y de generación de código. Este repositorio concreto no aporta un modelo nuevo, sino una distribución del cuantizado Q8_0 oficial de Qwen, empaquetada junto con mediciones de rendimiento para el motor de inferencia propio del autor, denominado 1bit engine.
+Qwen3-1.7B-GGUF es la distribucion en formato GGUF del modelo Qwen3-1.7B desarrollado por Alibaba Qwen, re-alojada por el usuario 1bit-MONSTER. El repositorio no contiene una nueva cuantizacion ni una conversion propia: segun la model card, se trata de un espejo de los bytes originales de Qwen/Qwen3-1.7B-GGUF en una revision concreta (90862c4b9d2787eaed51d12237eafdfe7c5f6077), sin modificaciones. El unico archivo incluido es `Qwen3-1.7B-Q8_0.gguf`, una cuantizacion de 8 bits del modelo base.
 
-La relevancia de esta ficha es doble: por un lado, documenta un modelo pequeño (1,7B) que puede ejecutarse en hardware de consumo y en GPUs integradas, lo que lo hace útil para prototipado local, agentes ligeros y despliegues con recursos limitados. Por otro, ilustra un patrón habitual en el ecosistema open source: la redistribución de cuantizados oficiales con metadatos de rendimiento específicos de un motor. El repositorio tiene un tamaño de 1,8 GB y una licencia Apache 2.0 heredada del modelo base.
+El modelo base Qwen3-1.7B es un transformer decoder-only denso de 1.720.574.976 parametros (1,7 mil millones), perteneciente a la familia Qwen3, que incorpora modo de razonamiento con etiquetas think y soporte multilingue amplio. Su tamano lo hace apto para inferencia en hardware de consumo y para despliegues con requisitos de latencia bajos.
 
-El contexto del modelo base Qwen3-1.7B no se especifica en la información disponible para este repositorio; los datos de la familia Qwen3 no se detallan en la model card. El repositorio está etiquetado como compatible con endpoints y de tipo conversacional, aunque no se documentan los idiomas soportados ni el pipeline concreto.
+La relevancia de este repositorio concreto es acotada: actua como espejo con mediciones de rendimiento publicadas para el motor propietario "1bit engine" sobre hardware AMD Strix Halo. Para la mayoria de usuarios resulta mas directo acudir al repositorio oficial de Qwen, que ofrece un catalogo completo de cuantizaciones (Q2 a Q8, entre otras) y documentacion de primera mano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3; detalles no disponibles en la informacion proporcionada) |
+| Arquitectura | Transformer decoder-only denso (Qwen3) |
 | Parametros totales | 1.720.574.976 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0 (unico archivo incluido: `Qwen3-1.7B-Q8_0.gguf`) |
-| Idiomas soportados | No disponible |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q8_0 (unico archivo en el repo) |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base Qwen3-1.7B más allá de su naturaleza de transformer denso con 1.720.574.976 parámetros. No se especifican el número de capas, la dimensión oculta, el mecanismo de atención (si es atención completa, lineal o híbrida), ni la composición del dataset de entrenamiento. Tampoco se documentan fases de RLHF, DPO u otras etapas de alineación en la model card de este repositorio.
+El modelo subyacente es Qwen3-1.7B, un transformer decoder-only denso de 1,7 mil millones de parametros. La familia Qwen3 introduce un modo de razonamiento explicito delimitado por etiquetas think, que puede activarse o desactivarse segun la tarea, ademas de un modo de respuesta directa sin cadena de pensamiento. La informacion proporcionada no detalla la composicion del dataset de entrenamiento, el numero de tokens utilizados ni las etapas de alineacion (RLHF, DPO u otras).
 
-Lo que sí se documenta es el proceso de cuantización: el repositorio redistribuye el archivo Q8_0 GGUF oficial de Qwen (`Qwen/Qwen3-1.7B-GGUF`), sin modificaciones indicadas, junto con mediciones de rendimiento del motor 1bit engine. Las mediciones originales (pp512: 5326 tok/s, tg128: 100 tok/s) se tomaron en septiembre de 2026 con el backend Vulkan del motor sobre hardware Strix Halo; según el autor, ese backend ha sido eliminado y las cifras se están re-midiendo en la ruta HRX GPU, por lo que deben tratarse como históricas y no como representativas del estado actual del motor.
+Este repositorio no aporta informacion sobre el entrenamiento: es un espejo de bytes sin cambios del GGUF oficial de Qwen en Q8_0. La model card unicamente documenta mediciones de inferencia del motor 1bit sobre AMD Ryzen AI Max+ 395 (Radeon 8060S), con `--device HRX0 -ngl 99` y la herramienta `llama-bench -p 512 -n 128 -r 3`.
 
 ## Capacidades
 
-- Generación de texto conversacional: el repositorio está etiquetado como `conversational`, lo que indica uso previsto para diálogo multi-turno.
-- Razonamiento y generación de código: capacidades propias de la familia Qwen3, aunque no se detallan en la información disponible para este repositorio.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere que puede servirse mediante infraestructura de inferencia estándar compatible con GGUF.
-- Ejecución en el motor 1bit engine: el autor documenta el comando `1bit serve -m Qwen3-1.7B-Q8_0.gguf --device hrx` para servir el modelo en la ruta HRX GPU.
-- Soporte de tool calling, agentes, modo thinking, visión o audio: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto conversacional multi-turno (tag `conversational` en el repositorio).
+- Razonamiento con modo explicito de cadena de pensamiento mediante etiquetas think, heredado de la familia Qwen3.
+- Generacion de codigo y resolucion de problemas matematicos, capacidades propias del modelo base.
+- Soporte multilingue: la informacion del repositorio no detalla la lista de idiomas; debe consultarse la model card oficial de Qwen3-1.7B.
+- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que permite servirlo mediante APIs compatibles con el formato de Hugging Face.
+- Ejecucion en CPU y GPU a traves de llama.cpp y motores derivados.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: con 1,7B parámetros y cuantización Q8_0 (aproximadamente 1,8 GB de pesos), el modelo cabe en equipos de consumo y permite iterar sobre prompts y flujos de diálogo sin depender de APIs externas.
-- Evaluación de motores de inferencia GGUF: el repositorio incluye mediciones de prefill (pp512) y decodificación (tg128) en Strix Halo, lo que lo convierte en un banco de pruebas útil para comparar backends (Vulkan, HRX GPU) y validar el rendimiento de un motor propio.
-- Despliegue en hardware integrado o mini-PC: la ejecución sobre GPU integrada (Strix Halo) documentada por el autor sugiere viabilidad en entornos sin GPU dedicada, útil para demos en ferias, edge computing ligero o laboratorios docentes.
-- Generación de texto en pipelines por lotes: al ser un modelo pequeño y con licencia Apache 2.0, puede integrarse en tareas de clasificación, resumen o extracción sobre volúmenes moderados de texto donde un modelo mayor no sea rentable.
-- Base para fine-tuning ligero: al ser un modelo de 1,7B con licencia permisiva, sirve como punto de partida para ajuste supervisado en dominios específicos con recursos de GPU limitados.
-- Servicio compatible con endpoints: la etiqueta `endpoints_compatible` permite integrarlo en arquitecturas de servicio estándar (por ejemplo, servidores compatibles con la API de OpenAI) para pruebas de integración antes de escalar a modelos mayores de la misma familia.
-- Educación y experimentación con cuantización: permite estudiar el impacto de Q8_0 frente a otras cuantizaciones en calidad y velocidad usando un modelo de referencia bien conocido.
+- Asistente conversacional ligero en local: el modelo de 1,7 mil millones de parametros en Q8_0 ocupa aproximadamente 1,8 GB, por lo que puede ejecutarse en portatiles y equipos sin GPU dedicada mediante llama.cpp u Ollama.
+- Clasificacion y extraccion de informacion en pipelines de datos: su tamano permite procesar grandes volumenes de texto con coste bajo por token, por ejemplo para etiquetado de documentos o extraccion de entidades.
+- Prototipado rapido de aplicaciones LLM: sirve como modelo de desarrollo antes de escalar a variantes mayores de la familia Qwen3, manteniendo el mismo formato de prompt y las mismas etiquetas think.
+- Generacion de codigo en entornos con recursos limitados: util para autocompletado o generacion de fragmentos en editores y scripts de CI/CD donde no es viable desplegar modelos de mayor tamano.
+- Despliegue en hardware AMD Strix Halo: la model card documenta explicitamente el rendimiento en Ryzen AI Max+ 395 con el motor 1bit, lo que lo hace adecuado para estaciones de trabajo con APU Radeon 8060S.
+- Servicio de inferencia con requisitos de latencia estrictos: con 92 tok/s de generacion medidos en el hardware citado, es viable para aplicaciones interactivas de baja concurrencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor solo documenta métricas de rendimiento del motor de inferencia:
+La model card solo publica mediciones de throughput de inferencia, no resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.).
 
-| Metrica | Valor | Entorno |
+| Medicion | Hardware / motor | Resultado |
 |---|---|---|
-| pp512 (prefill) | 5326 tok/s | Strix Halo, backend Vulkan (2026-09, backend ya eliminado) |
-| tg128 (decodificacion) | 100 tok/s | Strix Halo, backend Vulkan (2026-09, backend ya eliminado) |
+| pp512 (prefill) | Strix Halo, 1bit engine (llama.cpp build 5776842df) | 3.783 ± 413 tok/s |
+| tg128 (generacion) | Strix Halo, 1bit engine (llama.cpp build 5776842df) | 92 ± 2,2 tok/s |
+| pp512 (prefill) | Strix Halo, backend Vulkan (retirado, sep. 2026) | 5.326 tok/s |
+| tg128 (generacion) | Strix Halo, backend Vulkan (retirado, sep. 2026) | 100 tok/s |
 
-Estas cifras corresponden a un backend retirado y el autor indica que las mediciones en la ruta HRX GPU están pendientes; no deben extrapolarse al estado actual del motor.
+No se han publicado resultados de benchmarks de calidad en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo Q8_0 ocupa aproximadamente 1,8 GB (tamaño del repositorio), por lo que la inferencia requiere del orden de 2 GB de memoria, más overhead del runtime y de la caché KV (no cuantificada en los datos disponibles).
-- GPU recomendadas: el autor documenta ejecución en GPU integrada Strix Halo; no se especifican requisitos para A100, H100 o RTX 4090.
-- GPU de consumo: por tamaño, es compatible con cualquier GPU de consumo con al menos 2-4 GB de VRAM libre (por ejemplo, RTX 3060 en adelante), aunque no se aportan mediciones en esas tarjetas.
-- Opciones de despliegue: 1bit engine (`1bit serve --device hrx`); al ser un GGUF estándar, es previsible su uso con llama.cpp, Ollama u otros runtimes GGUF, aunque no se documenta explícitamente en la información disponible.
-- Latencia y throughput: 100 tok/s de decodificación y 5326 tok/s de prefill en Strix Halo con el backend Vulkan histórico; sin datos para otros entornos.
+- VRAM estimada: aproximadamente 1,8 GB para el archivo Q8_0, mas overhead del runtime y de la cache KV (dependiente de la longitud de contexto configurada).
+- GPU recomendadas: cualquier GPU con 3 GB o mas de memoria libre; tambien funciona en CPU pura.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4060, RTX 4090, etc.) e incluso en iGPU con memoria unificada.
+- Opciones de despliegue: llama.cpp, Ollama, y motores compatibles con GGUF; la model card documenta el motor 1bit (`1bit serve -m Qwen3-1.7B-Q8_0.gguf --device hrx`) sobre Strix Halo.
+- Latencia y throughput: 92 tok/s de generacion y 3.783 tok/s de prefill medidos en AMD Ryzen AI Max+ 395 con el motor 1bit; en otras plataformas no hay datos publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen3-1.7B (este repo, Q8_0) | 1,72B | No disponible | Apache 2.0 | GGUF | Re-alojado por 1bit-MONSTER con mediciones propias |
-| Qwen/Qwen3-1.7B-GGUF (original) | 1,72B | No disponible | Apache 2.0 | GGUF | Fuente oficial del cuantizado redistribuido |
-| Qwen/Qwen3-1.7B (pesos base) | 1,72B | No disponible | Apache 2.0 | Safetensors | Modelo original sin cuantizar |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3-1.7B (este repo, Q8_0) | 1,72 B | no disponible | Apache 2.0 | GGUF, espejo de Qwen |
+| Qwen/Qwen3-1.7B-GGUF (oficial) | 1,72 B | no disponible | Apache 2.0 | Multiples cuantizaciones |
+| Qwen3-1.7B (safetensors) | 1,72 B | no disponible | Apache 2.0 | Pesos completos |
 
-No se dispone de datos de benchmarks ni de contexto para comparar el rendimiento frente a alternativas de otros fabricantes (por ejemplo, Llama 3.2 1B o Gemma 2 2B); esa comparación no está disponible en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada; la diferencia principal es el catalogo de cuantizaciones y el soporte documental, superior en el repositorio oficial de Qwen.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo: se trata de una redistribución del Q8_0 oficial de Qwen; las mejoras o carencias del modelo base aplican íntegramente.
-- Sesgos conocidos: no documentados en la información disponible; al ser un modelo entrenado con datos web, es esperable que herede sesgos del corpus, pero no se aportan análisis específicos.
-- Riesgo de alucinación: no cuantificado; con 1,7B parámetros, la fiabilidad factual es limitada en comparación con modelos mayores, especialmente en dominios especializados.
-- Contexto e idiomas: no se especifican la longitud de contexto ni los idiomas soportados, lo que impide garantizar su idoneidad para tareas multilingües o de contexto largo.
-- Métricas de rendimiento obsoletas: las cifras publicadas corresponden a un backend Vulkan ya eliminado; no representan el rendimiento actual del motor HRX.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base original de Qwen antes de desplegarlo en producción.
-- Madurez del repositorio: 70 descargas y 0 likes en el momento de la consulta, sin pipeline declarado ni idiomas documentados; es un artefacto de nicho orientado al motor del autor más que una distribución de referencia.
+- El repositorio es un espejo sin modificaciones: no aporta valor anadido frente al GGUF oficial de Qwen salvo las mediciones en Strix Halo y la integracion con el motor 1bit.
+- Solo se ofrece Q8_0; no hay cuantizaciones de menor precision (Q4_K_M, Q5_K_M, etc.) que reduzcan el uso de memoria.
+- Tamano de 1,7 mil millones de parametros: capacidad de razonamiento y conocimiento factual limitados en comparacion con modelos de 7B o superiores; mayor riesgo de alucinacion en tareas que requieren conocimiento especializado.
+- La model card no documenta sesgos conocidos, idiomas soportados ni evaluaciones de seguridad.
+- El motor 1bit y el hardware HRX citados son propietarios del autor del repositorio; las mediciones no son directamente reproducibles fuera de ese entorno.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la model card oficial de Qwen3-1.7B para condiciones adicionales de uso aceptable.
+- El repositorio tiene 351 descargas y 0 likes, y no esta verificado por el equipo de Qwen; para produccion se recomienda partir del repositorio oficial.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen3-1.7B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Cuantizado oficial de referencia: https://huggingface.co/Qwen/Qwen3-1.7B-GGUF
-- Motor de inferencia del autor: https://github.com/1bit-MONSTER/engine
+- GGUF oficial de Qwen: https://huggingface.co/Qwen/Qwen3-1.7B-GGUF
+- Motor 1bit: https://github.com/1bit-MONSTER/engine
 - Familias del autor: https://huggingface.co/1bit-MONSTER#families
 - Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here

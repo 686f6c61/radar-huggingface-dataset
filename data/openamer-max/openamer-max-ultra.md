@@ -2,107 +2,105 @@
 
 ## Resumen
 
-OpenAmer-Ultra es un ajuste fino del modelo base Qwen2.5-32B-Instruct, desarrollado por el colectivo openamer-max y publicado bajo licencia Apache-2.0. Se trata de un modelo de generación de texto de 32.763.876.352 parámetros (32B) orientado a un uso local-first, distribuido principalmente en formato GGUF cuantizado Q4_K_M para su ejecución con Ollama y llama.cpp. Forma parte de una familia de seis tamaños (Watch 0,6B, Phone 3,1B, Tab 7,6B, Desktop 14,7B, Pro 24B y Ultra 32B) y constituye la etapa de mayor tamaño de la serie.
+OpenAmer-Max-Ultra es un ajuste fino mediante QLoRA del modelo Qwen2.5-32B-Instruct, desarrollado por el colectivo openamer-max dentro de su familia de modelos locales orientados a un asistente de escritorio. El modelo resuelve el problema de dotar de un comportamiento conversacional afinado en alemán, inglés y bosnio a un transformer denso de 32.760 millones de parámetros, manteniendo la licencia Apache-2.0 del modelo base y distribuyéndose principalmente como GGUF cuantizado en Q4_K_M para su uso con Ollama y llama.cpp.
 
-El modelo se ha entrenado mediante QLoRA (r=32, alpha=64, una época, 2.716 frases, cuantización 4-bit NF4) sobre el citado Qwen2.5-32B-Instruct, con el objetivo de mejorar el seguimiento de instrucciones, la adherencia a formatos, el manejo de negaciones y la honestidad ante preguntas sin respuesta conocida, en alemán, inglés y bosnio. Su contexto máximo de entrenamiento es de 32.768 tokens, aunque la medición del autor sitúa el mayor acierto práctico en 30.067 tokens (92 % del máximo).
+La relevancia del modelo es doble: por un lado demuestra un flujo de trabajo de ajuste fino accesible (QLoRA de una época sobre 2.716 frases, con un pico de VRAM de 25,79 GB en una L40S) y, por otro, el propio autor documenta de forma inusualmente honesta que la escala de 32B no rinde mejor que sus etapas menores de 14B y 24B en su banco de pruebas interno de 45 casos. Es, por tanto, un caso de estudio sobre los límites del escalado cuando el volumen de datos de ajuste es reducido.
 
-La relevancia de este modelo reside en su transparencia poco habitual: el propio autor documenta que Ultra, pese a ser la etapa más grande, obtiene un resultado inferior (41/45, 91,1 %) que las etapas Desktop (44/45) y Pro (43/45) en su banco de pruebas de 45 casos, atribuyéndolo a que 2.890 frases de entrenamiento son insuficientes para justificar 32B de parámetros. Es, por tanto, un modelo útil para evaluación y experimentación local más que un candidato a producción de alto rendimiento.
+El modelo conserva la arquitectura Qwen2 con una longitud de contexto de 32.768 tokens (con un máximo medido de 30.067 tokens, el 92 % de la ventana) y se publica en un repositorio de 19,9 GB que incluye los pesos GGUF y un adaptador LoRA separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen2.5-32B-Instruct), ajuste QLoRA |
-| Parametros totales | 32.763.876.352 (32B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens (máximo de entrenamiento); mayor acierto medido: 30.067 tokens |
-| Tipos de cuantizacion | Q4_K_M (GGUF); adaptador QLoRA separado en 4-bit NF4 |
-| Idiomas soportados | Alemán (de), inglés (en), bosnio (bs) |
+| Arquitectura | Transformer denso (Qwen2), ajuste fino QLoRA |
+| Parametros totales | 32.763.876.352 (32,76B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens (máximo medido: 30.067 tokens) |
+| Tipos de cuantizacion | Q4_K_M (GGUF publicado); QLoRA 4-bit NF4 durante el entrenamiento |
+| Idiomas soportados | de, en, bs (entrenados); es y fr declarados en la model card; albanés entrenado pero excluido por errores de palabra |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (openamer-max-ultra-q4.gguf, 18,49 GB); adaptador LoRA separado |
+| Formato de pesos | GGUF (openamer-max-ultra-q4.gguf, 18,49 GB) y adaptador LoRA separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-32B-Instruct, un transformer denso de 32B parámetros con atención estándar (no se documentan innovaciones de atención lineal ni decodificación especulativa en la información disponible). Sobre esa base se aplicó un ajuste fino supervisado mediante QLoRA con rango r=32, alpha=64, una única época y cuantización 4-bit NF4, empleando 2.716 frases (2.890 según la tabla comparativa del autor). El pico de VRAM durante el entrenamiento fue de 25,79 GB sobre una GPU L40S de 48 GB.
+El modelo parte de Qwen2.5-32B-Instruct, un transformer denso con atención completa y RoPE, y aplica un ajuste fino supervisado mediante QLoRA con rango r=32, alpha=64, una sola época y cuantización de 4 bits NF4. El conjunto de entrenamiento consta de 2.716 frases (2.890 según la tabla de medición), un volumen muy reducido para un modelo de 32B, lo que el propio autor señala como causa directa de que la etapa Ultra no supere a las etapas Desktop (14,7B) y Pro (24B) de la misma familia. El pico de VRAM durante el entrenamiento fue de 25,79 GB sobre una NVIDIA L40S de 48 GB.
 
-No se especifica el número total de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO posteriores al ajuste supervisado. El autor reconoce explícitamente que el volumen de datos es insuficiente para un modelo de 32B y que las etapas menores de la familia resultan más eficientes en su banco de pruebas. El entrenamiento se realizó con herramientas locales y HuggingFace Jobs.
+No se documenta en la información disponible el uso de RLHF, DPO ni decodificación especulativa. La innovación destacable no es arquitectónica sino de proceso: el autor publica un banco de pruebas interno de 45 casos que mide hechos concretos, seguimiento de formato, negaciones y honestidad ante preguntas sin respuesta conocida, y reporta los resultados de todas las etapas de la familia junto con el del modelo base sin entrenar. El adaptador se distribuye por separado del GGUF, lo que permite reutilizarlo sobre el modelo base original.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en alemán, inglés y bosnio.
-- Seguimiento de instrucciones y adherencia a formatos (medido en el banco de pruebas del autor).
-- Manejo de negaciones y respuestas honestas ante preguntas sin respuesta conocida (capacidad evaluada explícitamente en el banco de 45 casos).
-- Razonamiento de hechos concisos ("knappe Fakten" según el autor).
-- Capacidad de contexto largo hasta 32.768 tokens, con acierto medido hasta 30.067 tokens.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking en la información disponible.
-- El modelo no cumple el requisito mínimo de 64.000 tokens de contexto del agente OpenAmer, por lo que no es apto para ese agente, aunque sí para chat y llamadas a API.
+- Generación de texto conversacional multi-turno en alemán, inglés y bosnio, con soporte declarado (aunque no verificado) para español y francés.
+- Seguimiento de instrucciones y de formato, evaluado explícitamente en el banco de pruebas interno.
+- Manejo de negaciones y respuestas de honestidad ante preguntas cuya respuesta no es conocida.
+- Capacidad de contexto largo: ventana de 32.768 tokens con un máximo medido de 30.067 tokens.
+- Integración con el asistente OpenAmer, que aporta 126 herramientas, interfaz de escritorio, entrada de voz y control de navegador; el modelo en sí no documenta soporte nativo de tool calling.
+- Ejecución local sin cloud ni API key mediante Ollama y llama.cpp.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido con etiquetas think.
 
 ## Casos de uso
 
-- Chat local en escritorio: ejecutable con `ollama run amersacirovic/openamer-max-ultra` sobre una máquina con ~22 GB de RAM, útil para asistentes conversacionales privados sin conexión a la nube.
-- Evaluación comparativa de etapas: permite contrastar el rendimiento de un ajuste QLoRA de 32B frente a las etapas menores (Desktop 14,7B, Pro 24B) sobre el mismo banco de pruebas, para decidir qué tamaño desplegar.
-- Procesamiento de documentos largos en alemán: con 32.768 tokens de contexto puede resumir o extraer información de contratos, informes o artículos extensos en alemán o inglés.
-- Generación de texto en bosnio: uno de los pocos modelos abiertos que declara soporte explícito de bosnio, útil para contenido y atención al cliente en esa lengua.
-- Investigación sobre ajuste fino eficiente: el adaptador QLoRA publicado por separado permite estudiar el efecto de un ajuste de bajo rango sobre un modelo base de 32B.
-- Pruebas de despliegue con llama.cpp/Ollama: sirve como banco de pruebas para medir latencia y throughput de un GGUF Q4_K_M de 18,49 GB en hardware consumer o de gama profesional.
-- Filtrado y clasificación de texto con formato estricto: su entrenamiento en seguimiento de formatos y negaciones lo hace adecuado para tareas de extracción estructurada simple.
+- Asistente de escritorio local: el modelo se integra en el agente OpenAmer sobre Ollama para ofrecer conversación y ejecución de herramientas sin conexión a la nube, aprovechando la licencia Apache-2.0 y el formato GGUF para un despliegue de un solo comando.
+- Atención al cliente en alemán y bosnio: la ventana de 32.768 tokens permite mantener conversaciones multi-turno con historial extenso y documentación adjunta, en los idiomas para los que el ajuste está verificado.
+- Generación de documentación técnica multilingüe: el modelo puede redactar y traducir entre de, en y bs, lo que encaja en equipos con documentación en estos tres idiomas.
+- Prototipado de pipelines de ajuste fino: el adaptador LoRA publicado sirve como referencia reproducible para experimentar con QLoRA sobre Qwen2.5-32B en hardware de 48 GB.
+- Procesamiento por lotes de textos largos: con 30.067 tokens medidos de contexto efectivo, es adecuado para resumir o extraer información de documentos extensos en local.
+- Evaluación comparativa de escalado: útil como caso de estudio para investigadores que analizan por qué un modelo mayor con pocos datos de ajuste rinde peor que etapas menores de la misma familia.
+- Despliegue en estaciones de trabajo con 22 GB de RAM: el GGUF Q4_K_M de 18,49 GB permite ejecución en CPU o GPU de gama alta de consumo sin infraestructura cloud.
 
 ## Benchmarks y rendimiento
 
-El autor publica un banco de pruebas propio de 45 casos que mide hechos concisos, seguimiento de formato, negaciones y honestidad. No mide razonamiento libre ni contexto largo. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor publica un banco de pruebas interno de 45 casos (no benchmarks estándar como MMLU o HumanEval) que mide hechos concretos, formato, negaciones y honestidad:
 
-| Modelo | Parámetros | Prüfstand (45 casos) |
+| Modelo | Parámetros | Prueba interna (45 casos) |
 |---|---|---|
 | Desktop | 14,70B | 44/45 (97,8 %) |
 | Pro | 24,00B | 43/45 (95,6 %) |
 | Phone | 3,09B | 43/45 (95,6 %) |
 | Tab | 7,62B | 42/45 (93,3 %) |
-| **Ultra** | **32,00B** | **41/45 (91,1 %)** |
+| Ultra (este modelo) | 32,00B | 41/45 (91,1 %) |
 | Watch | 0,60B | 37/45 (82,2 %) |
 | Qwen2.5-14B sin entrenar | 14,7B | 22/45 (48,9 %) |
 
-En contexto, el autor reporta una medición de 30.067 tokens como mayor acierto (92 % del máximo de 32.768) y, con offload parcial (num_gpu 10), un throughput de aproximadamente 200 tokens/s, 12 veces superior a la primera versión con uso exclusivo de CPU.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El propio autor advierte que 45 casos son una señal, no una prueba, y que la prueba no mide razonamiento libre ni contexto largo.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: ~22 GB de RAM para el GGUF Q4_K_M de 18,49 GB según la tabla del autor.
-- GPU recomendadas: no se especifican modelos concretos; el entrenamiento se realizó en una L40S de 48 GB. Para inferencia, una GPU con 24 GB de VRAM (RTX 3090/4090, A5000) permitiría cargar el modelo cuantizado con offload parcial.
-- Cabe en GPU consumer de gama alta con 24 GB (RTX 3090, RTX 4090) usando Q4_K_M; en GPUs de 16 GB requeriría offload a RAM del sistema.
-- Opciones de despliegue: Ollama (`ollama run amersacirovic/openamer-max-ultra`), llama.cpp, y cualquier runtime compatible con GGUF.
-- Latencia y throughput: ~200 tokens/s con offload parcial (num_gpu 10) según medición del autor; no se dispone de cifras para carga completa en GPU.
+- VRAM estimada para inferencia: aproximadamente 22 GB de RAM/VRAM con la cuantización Q4_K_M publicada (18,49 GB de pesos más overhead).
+- GPU recomendadas: NVIDIA L40S (48 GB, usada para el entrenamiento), A100 o H100 para margen amplio; en consumo, RTX 4090 (24 GB) queda al límite y puede requerir offload parcial.
+- Cabe en GPU de consumo: sí en RTX 4090 de 24 GB con Q4_K_M, aunque con poco margen; en GPUs de 16 GB o menos requiere offload a CPU.
+- Opciones de despliegue: Ollama (`ollama run amersacirovic/openamer-max-ultra`), llama.cpp y el agente OpenAmer para Windows.
+- Latencia y throughput: no disponible en la información proporcionada; el autor remite a su página de "Gerätepass" para tiempos de respuesta medidos por dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Prueba interna | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenAmer-Ultra | 32B | 32.768 | Apache-2.0 | GGUF, adaptador LoRA | Ajuste QLoRA sobre Qwen2.5-32B-Instruct; 41/45 en banco propio |
-| Qwen2.5-32B-Instruct | 32B | 32.768 (según base) | Apache-2.0 | safetensors, GGUF | Modelo base sin ajuste; referencia directa |
-| OpenAmer-Desktop | 14,7B | no disponible | Apache-2.0 | GGUF | 44/45 en banco propio; mejor resultado de la familia |
-| OpenAmer-Pro | 24B | no disponible | Apache-2.0 | GGUF | 43/45 en banco propio |
+| OpenAmer-Max-Ultra | 32,76B | 32.768 | 41/45 | Apache-2.0 | GGUF + adaptador LoRA en HF |
+| OpenAmer Desktop | 14,70B | no disponible | 44/45 | Apache-2.0 (familia) | familia OpenAmer |
+| OpenAmer Pro | 24B | no disponible | 43/45 | Apache-2.0 (familia) | familia OpenAmer |
+| Qwen2.5-32B-Instruct (base) | 32,76B | 32.768 | no disponible | Apache-2.0 | safetensors en HF |
 
-No se dispone de datos de benchmarks estándar para comparar con alternativas de otros autores; la comparación se limita a la familia OpenAmer y al modelo base.
+La comparación más informativa es interna a la familia: Ultra, siendo la etapa de mayor tamaño, obtiene dos puntos menos que Desktop y uno menos que Pro en la prueba de 45 casos, lo que refleja la insuficiencia de datos de ajuste para 32B. Frente al Qwen2.5-32B-Instruct original no hay medición publicada en esta prueba.
 
 ## Limitaciones y advertencias
 
-- Rendimiento inferior al de etapas menores de la misma familia (41/45 frente a 44/45 de Desktop y 43/45 de Pro), pese a tener más parámetros.
-- El volumen de datos de entrenamiento (2.716-2.890 frases) es insuficiente para justificar 32B de parámetros, según reconoce el propio autor.
-- El banco de pruebas de 45 casos es una muestra pequeña; los resultados son una señal, no una prueba concluyente.
-- Solo se han verificado los idiomas alemán, inglés y bosnio; otros idiomas no están evaluados.
-- Contexto insuficiente para el agente OpenAmer, que exige al menos 64.000 tokens.
-- Riesgo de alucinación no cuantificado; no se publican tasas de error en tareas abiertas.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
-- El modelo se distribuye principalmente como GGUF Q4_K_M, lo que introduce pérdida de precisión respecto al adaptador en 4-bit NF4.
+- El autor reconoce explícitamente que 32B no está justificado por el volumen de datos (2.716 frases) y que las etapas menores son más eficientes.
+- La prueba interna de 45 casos es una muestra pequeña y no mide razonamiento libre ni contexto largo; no debe tomarse como evidencia de rendimiento general.
+- Idiomas verificados solo de, en y bs; español y francés figuran en la model card pero no están comprobados, y el albanés se excluye por errores de palabra documentados.
+- Riesgo de alucinación no cuantificado; el modelo hereda los sesgos de Qwen2.5-32B-Instruct y del corpus de ajuste.
+- La model card incluye enlaces de descarga a un ejecutable de Windows y a un enlace de donaciones; conviene tratar el binario como software de terceros y verificar su procedencia antes de ejecutarlo.
+- Licencia Apache-2.0 permite uso comercial, pero la model card no ofrece garantías ni evaluación de seguridad para producción.
+- El contexto máximo medido (30.067 tokens) queda por debajo de la ventana nominal de 32.768, por lo que conviene no saturar el límite en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/openamer-max/openamer-max-ultra
-- Adaptador QLoRA: https://huggingface.co/openamer-max/openamer-max-ultra-adapter
+- Modelo en Hugging Face: https://huggingface.co/openamer-max/openamer-max-ultra
+- Adaptador LoRA: https://huggingface.co/openamer-max/openamer-max-ultra-adapter
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-32B-Instruct
-- Web del proyecto: https://openamer-max.github.io
-- Código fuente: https://github.com/openamer-max/openamer
-- Informe de medición de contexto: https://github.com/openamer-max/models/blob/main/docs/KONTEXT-MESSUNG.md
-- Página de dispositivos compatibles: https://openamer-max.github.io/geraetepass/
-- Versión Android: https://openamer-max.github.io/android.html
+- Sitio web del proyecto: https://openamer-max.github.io
+- Página de compatibilidad por dispositivo: https://openamer-max.github.io/geraetepass/
+- Página de Android: https://openamer-max.github.io/android.html
+- Código fuente del agente: https://github.com/openamer-max/openamer
+- Repositorio del instalador: https://github.com/openamer/openamer/releases/download/v261127/OpenAmer-Setup-261127-win-x64.exe
 - API de traducción (138 idiomas): https://openamer-max-openamer-translate.hf.space/health
-- Grupo de Facebook: https://www.facebook.com/groups/1862788325147358/
+- Enlace de donaciones: https://www.paypal.com/qrcodes/managed/bfb5b6b5-c04c-4836-af60-987dff8cff61

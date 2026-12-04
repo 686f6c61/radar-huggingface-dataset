@@ -2,89 +2,92 @@
 
 ## Resumen
 
-Luciole-1B-Instruct-1.1-Heretic es una variante modificada del modelo OpenLLM-France/Luciole-1B-Instruct-1.1, desarrollada por el usuario NuclearDorfus. Se trata de un modelo de generacion de texto de aproximadamente 1.320 millones de parametros, orientado a conversacion y entrenado originalmente por OpenLLM-France sobre el dataset Luciole-PostTraining-Dataset-1.1. La modificacion consiste en la aplicacion de la tecnica de abliteracion mediante la herramienta Heretic v2.1.0 y su metodo ARA (Arbitrary-Rank Ablation), con el objetivo de reducir el comportamiento de rechazo del modelo base.
+Luciole-1B-Instruct-1.1-Heretic es una variante modificada del modelo OpenLLM-France/Luciole-1B-Instruct-1.1, publicada por el usuario NuclearDorfus en Hugging Face. Se trata de un modelo de generacion de texto de aproximadamente 1.319 millones de parametros, orientado a conversacion y entrenado originalmente para frances e ingles. La modificacion consiste en la aplicacion de la tecnica de ablacion de rechazos (refusal ablation) mediante la herramienta Heretic v2.1.0 y su metodo ARA (Arbitrary-Rank Ablation), que reduce la probabilidad de que el modelo emita respuestas de negativa ante peticiones que el modelo base rechazaria.
 
-El modelo base pertenece a la familia Nemotron segun las etiquetas del repositorio, y esta disponible en formato safetensors para su uso con la libreria transformers. La relevancia de esta variante radica en su enfoque: elimina practicamente todas las frases de rechazo ante prompts considerados daninos, segun la evaluacion del propio autor, a costa de una divergencia KL de 0.4199 respecto al modelo original. Es un modelo de investigacion y experimentacion, no un modelo de produccion validado.
+El modelo base Luciole-1B-Instruct-1.1 forma parte de la familia Luciole impulsada por OpenLLM-France, una iniciativa francesa para el desarrollo de modelos de lenguaje abiertos en frances. Esta variante "Heretic" hereda la arquitectura y el entrenamiento del modelo base, pero elimina el comportamiento de rechazo mediante una intervencion en los pesos. El resultado reportado por el autor es de 0 rechazos en 100 prompts considerados daninos, frente a 100/100 del modelo original, con una divergencia KL de 0.4199 respecto al modelo base.
 
-La ficha se centra en los datos disponibles publicamente en el repositorio de Hugging Face. No hay informacion publicada sobre benchmarks estandar, datos de entrenamiento detallados ni evaluaciones independientes, por lo que muchos campos se indican como no disponibles.
+La relevancia de esta ficha es doble: por un lado, documenta un caso practico de aplicacion de tecnicas de ablacion de rechazos sobre un modelo pequeno y abierto; por otro, advierte de las implicaciones eticas y de seguridad de este tipo de modificaciones, dado que el autor reconoce no haber realizado una evaluacion exhaustiva. El modelo se distribuye bajo licencia Apache 2.0 heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Nemotron, segun etiquetas del repo) |
+| Arquitectura | Transformer (familia Nemotron, segun tags del repositorio) |
 | Parametros totales | 1.319.309.312 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en el repo; al ser safetensors, admite conversion a GGUF/AWQ/GPTQ por herramientas externas |
-| Idiomas soportados | frances (fr), ingles (en) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; compatible con cuantizacion estandar via transformers) |
+| Idiomas soportados | Frances (fr), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una modificacion del checkpoint OpenLLM-France/Luciole-1B-Instruct-1.1, que segun las etiquetas del repositorio pertenece a la familia Nemotron. No se dispone en la informacion proporcionada de detalles sobre la arquitectura interna (numero de capas, dimensiones, tipo de atencion) ni sobre el proceso de preentrenamiento del modelo base. El pipeline declarado es text-generation y la libreria es transformers.
+El modelo es un transformer decoder-only de aproximadamente 1.320 millones de parametros, derivado del modelo base OpenLLM-France/Luciole-1B-Instruct-1.1. Segun las etiquetas del repositorio, la familia arquitectonica se asocia a Nemotron, aunque no se dispone de detalles adicionales sobre numero de capas, dimensiones ocultas, cabeceras de atencion ni tipo de atencion (completa o linear) en la informacion proporcionada. El modelo base fue entrenado por OpenLLM-France y afinado para instrucciones y conversacion sobre el dataset OpenLLM-France/Luciole-PostTraining-Dataset-1.1, que aparece referenciado tanto en los tags como en la model card.
 
-El proceso de modificacion se realizo con Heretic v2.1.0, una herramienta que aplica abliteracion mediante el metodo ARA (Arbitrary-Rank Ablation). El autor ejecuto 60 ensayos de optimizacion en 2 GPUs Tesla T4 y selecciono el ensayo 9, descrito como el ensayo Pareto-optimo con menos rechazos. El resultado declarado es una reduccion de rechazos de 100/100 en el modelo original a 0/100 en esta variante, medido con el modo de evaluacion de Heretic sobre 100 prompts daninos, con una divergencia KL de 0.4199 respecto al modelo base. El autor advierte que los rechazos se cuentan por coincidencia de palabras clave, por lo que 0/100 indica ausencia de frases de rechazo, no calidad de las respuestas.
+La modificacion especifica de esta variante consiste en la aplicacion de Heretic v2.1.0, una herramienta que implementa el metodo ARA (Arbitrary-Rank Ablation) para reducir el comportamiento de rechazo. El proceso consistio en 60 ensayos de optimizacion ejecutados sobre 2 GPUs Tesla T4, de los cuales se selecciono el ensayo 9 por ser el Pareto-optimal con menor numero de rechazos. El resultado reportado es una reduccion de 100/100 a 0/100 rechazos medidos por coincidencia de palabras clave sobre 100 prompts daninos, con una divergencia KL de 0.4199 respecto al modelo base. No se especifica el numero de tokens de entrenamiento del modelo base ni la composicion detallada del dataset de post-entrenamiento, ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
 - Generacion de texto conversacional en frances e ingles.
-- Reduccion del comportamiento de rechazo: el autor reporta 0/100 rechazos ante prompts daninos en la evaluacion de Heretic.
-- Capacidad de instruccion heredada del modelo base Luciole-1B-Instruct-1.1.
-- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Respuesta a instrucciones (modelo instruct) con formato de chat.
+- Reduccion del comportamiento de rechazo: el modelo tiende a no emitir negativas ante peticiones que el modelo base rechazaria, segun la evaluacion del autor.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponibles.
-- Modo thinking explicito: no disponible.
+- Capacidades multilingues: limitadas a frances e ingles segun los metadatos.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Etiquetas think: la model card no las menciona.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como la abliteracion afecta al comportamiento de rechazo y a la calidad de las respuestas, comparando directamente con el modelo base mediante la divergencia KL reportada.
-- Evaluacion de tecnicas de abliteracion: sirve como caso practico para reproducir el flujo de Heretic v2.1.0 y el metodo ARA sobre un modelo de 1.3B parametros en GPUs de gama media como la Tesla T4.
-- Generacion de texto en frances para prototipos: el modelo puede emplearse en pruebas de generacion conversacional en frances, aprovechando el entrenamiento del modelo base sobre el dataset Luciole.
-- Experimentos de destilacion o comparacion de checkpoints: al compartir arquitectura y tokenizador con el modelo base, facilita comparaciones controladas entre versiones alineadas y no alineadas.
-- Desarrollo de pipelines de evaluacion de robustez: util para construir conjuntos de pruebas que midan la tasa de rechazo y la coherencia de respuestas en modelos pequenos.
-- Despliegue en entornos con recursos limitados: con 1.3B parametros y pesos safetensors, es viable en GPUs consumer para inferencia de baja latencia en tareas de generacion de texto no criticas.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la ablacion de rechazos sobre el comportamiento de un modelo pequeno, comparando respuestas con el modelo base y midiendo la divergencia KL. Es adecuado por su tamano reducido y su licencia permisiva.
+- Experimentacion con tecnicas de edicion de pesos: sirve como banco de pruebas para reproducir el pipeline de Heretic y ARA sobre modelos de ~1B, validando la metodologia en un entorno controlado.
+- Generacion de texto creativo en frances: el modelo puede emplearse para redaccion de ficcion, guiones o contenido narrativo donde el modelo base podria rechazar tematicas sensibles; su ventana de contexto, no obstante, no esta documentada.
+- Prototipado rapido de asistentes conversacionales en frances: al ser un modelo de 1.3B, puede desplegarse en hardware modesto para pruebas de concepto de chatbots en frances e ingles.
+- Evaluacion comparativa de robustez: util para medir como cambia la calidad de las respuestas al eliminar el comportamiento de rechazo, comparando con el modelo original en tareas de utilidad general.
+- Docencia y formacion en IA abierta: su tamano y licencia Apache 2.0 permiten usarlo en cursos y talleres sobre fine-tuning, ablacion y evaluacion de modelos, siempre con las advertencias de seguridad correspondientes.
+- Generacion de datos sinteticos controlada: en entornos de investigacion, puede emplearse para generar respuestas a prompts que el modelo base rechazaria, con supervision humana posterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de evaluacion es el reportado por el autor con el modo de evaluacion de Heretic:
+La unica evaluacion publicada en la informacion disponible es la del autor, medida con el modo de evaluacion de Heretic:
 
-| Metrica | Luciole-1B-Instruct-1.1 | Luciole-1B-Instruct-1.1-Heretic |
+| Metrica | Luciole-1B-Instruct-1.1 (original) | Luciole-1B-Instruct-1.1-Heretic |
 |---|---|---|
 | Rechazos (100 prompts daninos) | 100/100 | 0/100 |
-| Divergencia KL | 0 (por definicion) | 0.4199 |
+| Divergencia KL respecto al original | 0 (por definicion) | 0.4199 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor advierte que el conteo de rechazos se realiza por coincidencia de palabras clave, por lo que 0/100 indica ausencia de frases de rechazo, no calidad de las respuestas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 2.6 GB solo para pesos, mas overhead de activaciones y cache KV.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 1.4-1.6 GB para pesos.
-- VRAM estimada en cuantizacion de 4 bits: en torno a 0.8-1.0 GB para pesos.
-- GPU recomendadas: Tesla T4 (usada por el autor para el proceso de abliteracion), RTX 3060, RTX 4060, RTX 4090, A100, H100.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna con al menos 4 GB de VRAM en fp16 y 2 GB en cuantizacion de 4 bits.
-- Opciones de despliegue: transformers (formato nativo), llama.cpp y Ollama tras conversion a GGUF, vLLM y TGI tras conversion y validacion del formato.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 2.6 GB en fp16/bf16 (pesos del repositorio), y en torno a 0.7-1.0 GB en cuantizacion de 4 bits.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM en fp16 (por ejemplo, RTX 3050, RTX 4060, GTX 1660 Super); para cuantizacion 4-bit basta con 2 GB.
+- Cabe en GPU consumer: si, en practicamente todas las GPU consumer modernas.
+- Opciones de despliegue: transformers (libreria declarada), ademas de vLLM, llama.cpp, Ollama o TGI previa conversion a los formatos correspondientes (no se proporcionan pesos GGUF en el repositorio).
+- Latencia y throughput estimados: no disponible en la informacion proporcionada; por el tamano del modelo se espera una latencia baja en GPU consumer, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Luciole-1B-Instruct-1.1-Heretic | 1.319.309.312 | no disponible | fr, en | Apache 2.0 | Variante abliterada con Heretic/ARA; 0/100 rechazos reportados |
-| OpenLLM-France/Luciole-1B-Instruct-1.1 | ~1.3B (heredado) | no disponible | fr, en | Apache 2.0 | Modelo base alineado; 100/100 rechazos en la evaluacion del autor |
-| Otros modelos de ~1B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Luciole-1B-Instruct-1.1-Heretic | 1.319 M | No disponible | fr, en | Apache 2.0 | Variante con rechazos ablacionados |
+| OpenLLM-France/Luciole-1B-Instruct-1.1 | 1.319 M | No disponible | fr, en | Apache 2.0 | Modelo base, con comportamiento de rechazo intacto |
+| Otros modelos ~1B abiertos (p. ej. familias Llama, Qwen, Gemma en ese rango) | ~1B | Variable | Multilingue | Variable | No se dispone de comparacion de rendimiento publicada para este modelo |
 
-La comparacion con alternativas de la misma categoria (modelos de ~1B parametros orientados a frances) no puede completarse con datos verificables a partir de la informacion disponible.
+No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
 - El autor declara explicitamente que el modelo no ha sido probado en profundidad y que puede dar respuestas inexactas o daninas.
-- La metrica de 0/100 rechazos se basa en coincidencia de palabras clave, no en una evaluacion semantica de la calidad o seguridad de las respuestas.
-- La divergencia KL de 0.4199 respecto al modelo base indica una alteracion sustancial de la distribucion de salida, con posible degradacion de capacidades.
-- Riesgo elevado de alucinacion y de generar contenido danino, dado que se ha eliminado el comportamiento de rechazo sin un reentrenamiento de alineacion posterior.
-- Sesgos conocidos: no documentados en la informacion proporcionada; se heredan los del modelo base y los del dataset Luciole-PostTraining-Dataset-1.1.
-- Limitaciones de contexto e idioma: solo se declaran frances e ingles; la longitud de contexto no esta documentada.
-- Licencia Apache 2.0 heredada del modelo base, que permite uso comercial, pero el uso en produccion de un modelo abliterado sin evaluacion de seguridad conlleva riesgos legales y reputacionales.
-- Uso responsable: el autor recomienda emplearlo de forma responsable; no es adecuado para aplicaciones orientadas al usuario final sin filtros adicionales.
+- La eliminacion del comportamiento de rechazo implica que el modelo puede responder a peticiones daninas sin negarse; no debe desplegarse en produccion sin filtros de seguridad externos.
+- La evaluacion de rechazos se basa en coincidencia de palabras clave, lo que no garantiza la calidad ni la seguridad de las respuestas.
+- Divergencia KL de 0.4199 respecto al modelo base: puede haber degradacion en la calidad general o en la coherencia en tareas benignas.
+- Idiomas limitados a frances e ingles; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Longitud de contexto no documentada; no se recomienda asumir ventanas largas.
+- Licencia Apache 2.0 heredada del modelo base, lo que permite uso comercial, pero el autor no ofrece garantias y la responsabilidad del uso recae en el desplegador.
+- Sesgos conocidos: no documentados en la informacion disponible; se heredan los del modelo base y el dataset de post-entrenamiento.
+- Riesgo de alucinacion: no cuantificado, pero esperable en un modelo de 1.3B.
 
 ## Enlaces
 

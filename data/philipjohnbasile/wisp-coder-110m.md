@@ -2,88 +2,90 @@
 
 ## Resumen
 
-Wisp Coder 110M es un modelo de lenguaje especializado en código, desarrollado por Philip John Basile como parte de su proyecto de investigación abierta "The Wisp Fieldbook". Se trata de un modelo transformer de tipo Llama con 100,7 millones de parámetros en su tronco principal (108,2 millones si se incluyen los módulos de predicción multi-token), diseñado explícitamente para tareas de generación de código y fill-in-the-middle (FIM), es decir, completar huecos en fragmentos de código existentes.
+Wisp Coder 110M es un modelo de lenguaje especializado en autocompletado de codigo mediante la tecnica de fill-in-the-middle (FIM), desarrollado por el autor independiente philipjohnbasile dentro de la serie "The Wisp Fieldbook". Con 100,7 millones de parametros en el tronco y 108,2 millones al incluir la cabeza de prediccion multi-token (MTP), esta disenado especificamente para completar huecos de codigo entre lineas existentes, no para generacion libre de texto. Su tamano reducido lo orienta a ejecucion local en hardware modesto, con soporte explicito para Apple Silicon a traves de MLX.
 
-El modelo destaca por incorporar de serie capacidades de predicción multi-token (MTP) y decodificación especulativa, técnicas habitualmente reservadas a modelos de mayor escala, pero aplicadas aquí a un modelo extremadamente compacto (0,3 GB de pesos en safetensors). Su ventana de contexto es de solo 2.048 tokens, lo que lo posiciona como una herramienta para autocompletado local y tareas acotadas, no para razonamiento sobre repositorios extensos.
+La relevancia del modelo radica en su combinacion de dos tecnicas: por un lado, la cabeza de prediccion multi-token que permite generar varios tokens por paso de decodificacion, lo que acelera la inferencia; por otro, su uso como modelo borrador en esquemas de decodificacion especulativa, donde un modelo pequeno propone tokens que un modelo mayor verifica. Con una ventana de contexto de solo 2.048 tokens, el modelo esta claramente acotado al ambito de la edicion de codigo en el editor, no a tareas de razonamiento largo.
 
-Su relevancia actual radica en dos factores: por un lado, su licencia Apache 2.0 permite uso comercial sin restricciones; por otro, su orientación explícita a Apple Silicon mediante etiquetas MLX sugiere un enfoque en inferencia local en hardware de consumo. Con 671 descargas y 3 likes en el momento de la consulta, es un experimento de nicho más que un modelo de producción consolidado, pero resulta interesante como caso de estudio de optimización de modelos pequeños para código.
+Se distribuye bajo licencia Apache 2.0 en formato safetensors y con la libreria transformers, con compatibilidad declarada para text-generation-inference y endpoints. El modelo se declara unicamente para el idioma "code", es decir, contenido de codigo fuente, sin capacidades de lenguaje natural general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (según tag `llama`), con módulos de predicción multi-token (MTP) |
-| Parametros totales | 100.682.496 (tronco); 108,2 M incluyendo MTP según la model card |
+| Arquitectura | Transformer tipo Llama (tag `llama`) con cabeza de prediccion multi-token (MTP) |
+| Parametros totales | 100.682.496 (tronco); 108,2 M incluyendo la cabeza MTP |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | No disponible (la model card no detalla cuantizaciones publicadas; el repo contiene safetensors en precisión original) |
-| Idiomas soportados | Código (tag `language: code`); no se declaran lenguajes naturales |
+| Tipos de cuantizacion | No disponible (el repo solo contiene pesos safetensors; se menciona soporte MLX) |
+| Idiomas soportados | Codigo fuente (`code`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (librería transformers) |
+| Formato de pesos | safetensors (transformers); variantes MLX para Apple Silicon |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de estilo Llama, con 100,7 M de parámetros en el tronco y un total de 108,2 M al incluir los cabezales de predicción multi-token. La innovación técnica más destacable es precisamente ese componente MTP: el modelo no solo predice el siguiente token, sino varios tokens futuros de forma simultánea, lo que habilita decodificación especulativa (speculative decoding) incluso en un modelo de este tamaño. Esto puede traducirse en mejoras de throughput en inferencia local, especialmente en hardware Apple Silicon, donde el proyecto declara soporte MLX.
+El modelo sigue una arquitectura transformer de tipo Llama con 100,7 millones de parametros en el tronco principal. Sobre ese tronco se anade una cabeza de prediccion multi-token (MTP) que eleva el total a 108,2 millones y que permite emitir varios tokens por paso de decodificacion. Esta cabeza es el mecanismo que habilita tanto la generacion acelerada como el uso del modelo como borrador en decodificacion especulativa. La ventana de contexto es de 2.048 tokens, coherente con el caso de uso de autocompletado en editor, donde el prefijo y el sufijo relevantes suelen ser cortos.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO. La model card está dominada por elementos de presentación visual (HTML y CSS embebidos) y no incluye una sección técnica detallada de entrenamiento. Las etiquetas indican soporte de fill-in-the-middle, lo que implica que el entrenamiento incluyó tareas de completado de código con marcadores FIM, pero no se especifican los detalles del preprocesado ni la mezcla de lenguajes de programación.
+El entrenamiento esta orientado a fill-in-the-middle: el modelo aprende a rellenar un hueco de codigo dados el prefijo y el sufijo que lo rodean. No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona una edicion posterior de la familia (Wisp 2.1 1.5B Pro) con metricas de "blind Tier-1 EM" del 37,99% y "executable Tier-2A" del 90,0%, pero esas cifras corresponden a otro modelo de la serie, no al 110M aqui descrito.
 
 ## Capacidades
 
-- Generación de texto orientada a código: completado de funciones, snippets y fragmentos en distintos lenguajes de programación.
-- Fill-in-the-middle (FIM): capacidad declarada de rellenar huecos en código existente, útil para autocompletado en editores.
-- Predicción multi-token (MTP): genera varios tokens por paso, lo que habilita decodificación especulativa.
-- Decodificación especulativa: pensada para acelerar la inferencia en entornos locales.
-- Soporte para Apple Silicon vía MLX (según etiquetas del repositorio).
-- Compatibilidad con text-generation-inference y endpoints (etiquetas `text-generation-inference` y `endpoints_compatible`).
-- No se declaran capacidades de tool calling, agentes, visión, audio ni razonamiento multi-paso.
-- Capacidades multilingües: limitadas a código; no se declaran idiomas naturales soportados.
+- Autocompletado de codigo fill-in-the-middle: completa huecos entre un prefijo y un sufijo dados.
+- Prediccion multi-token: la cabeza MTP permite generar varios tokens por paso de decodificacion.
+- Uso como modelo borrador en decodificacion especulativa, verificando con un modelo mayor.
+- Ejecucion local en Apple Silicon mediante MLX.
+- Compatibilidad con text-generation-inference y endpoints compatibles.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- No se documentan capacidades multilingues de lenguaje natural; el ambito declarado es codigo.
 
 ## Casos de uso
 
-- Autocompletado en editores de código: el modelo puede integrarse como backend de extensiones tipo Continue o similares para sugerir la siguiente línea o bloque, aprovechando su tamaño reducido (0,3 GB) y su ventana de 2.048 tokens para contexto local de archivo.
-- Relleno de huecos en refactorizaciones: gracias al soporte FIM, encaja en flujos donde el desarrollador marca una sección incompleta y el modelo propone el cuerpo faltante, por ejemplo al completar stubs de funciones o tests.
-- Inferencia local en portátiles Apple Silicon: con soporte MLX y un tamaño que cabe holgadamente en memoria unificada, permite ejecutar el modelo sin GPU dedicada, útil para entornos offline o con requisitos de privacidad.
-- Generación de tests unitarios sencillos: para funciones pequeñas y bien delimitadas, el modelo puede proponer casos de prueba básicos dentro de su ventana de contexto, siempre con revisión humana.
-- Prototipado rápido de scripts: en tareas de scripting acotadas (parseo, transformaciones de datos), el modelo puede generar borradores que el desarrollador corrige, reduciendo el tiempo de escritura inicial.
-- Aceleración de pipelines de CI con decodificación especulativa: en entornos donde se necesita generar documentación de código o mensajes de commit automáticos, la MTP puede mejorar el throughput frente a decodificación autoregresiva estándar, aunque el contexto de 2.048 tokens limita su alcance a fragmentos pequeños.
+- Autocompletado en el editor: el modelo rellena el hueco entre el codigo ya escrito (prefijo) y el codigo posterior (sufijo) directamente en el IDE, aprovechando su entrenamiento FIM y su contexto de 2.048 tokens.
+- Decodificacion especulativa en produccion: se usa como modelo borrador que propone varios tokens por paso, verificados por un modelo mayor, reduciendo la latencia de un asistente de codigo sin sacrificar calidad final.
+- Asistente de codigo en local sin GPU dedicada: al tener 100,7 M de parametros, puede ejecutarse en CPU o en Apple Silicon via MLX, lo que permite asistencia de codigo sin enviar el codigo a un servicio externo.
+- Relleno de plantillas y scaffolding: completar bloques repetitivos en plantillas de codigo, configuraciones o ficheros de infraestructura donde el prefijo y el sufijo determinan el contenido central.
+- Completado en pipelines de CI/CD y herramientas de desarrollo: integrable mediante text-generation-inference o endpoints compatibles para ofrecer sugerencias en herramientas internas de desarrollo.
+- Prototipado e investigacion sobre decodificacion especulativa: su tamano y su cabeza MTP lo hacen util como banco de pruebas para estudiar el equilibrio entre velocidad y aceptacion de tokens en esquemas draft-verify.
+- Completado en entornos con restricciones de privacidad: al ser Apache 2.0 y ejecutable en local, encaja en organizaciones que no pueden enviar codigo fuente a APIs de terceros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible para este modelo concreto. Las cifras de la model card (37,99% blind Tier-1 EM, 90,0% executable Tier-2A, 30,4 ms por pulsacion en caliente) corresponden a Wisp-2.1-1.5B-Pro, una edicion posterior de la familia, y no deben atribuirse al 110M.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de un modelo de ~100 M de parámetros, los pesos en FP32 ocupan aproximadamente 0,4 GB; en FP16, ~0,2 GB; en cuantización de 8 bits, ~0,1 GB. Cabe en cualquier GPU de consumo moderna.
-- GPU recomendadas: no se especifican oficialmente; por tamaño, funciona en RTX 3060, RTX 4090, A100 o H100 sin problema, aunque el hardware objetivo declarado es Apple Silicon.
-- Consumer GPU: sí, cabe en cualquier GPU con al menos 1-2 GB de VRAM libre, incluidas integradas modestas.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (etiqueta), endpoints compatibles y MLX para Apple Silicon. No se confirma soporte de llama.cpp, Ollama o vLLM en la información disponible.
-- Latencia y throughput: no disponibles. La decodificación especulativa vía MTP sugiere mejoras, pero no se publican cifras.
+- VRAM estimada: con 100,7 M de parametros en precisión completa (fp32) ocupa aproximadamente 0,4 GB; en bf16/fp16 alrededor de 0,2 GB; en cuantizaciones de 8 o 4 bits, por debajo de 0,15 GB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4090 y similares, e incluso en iGPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer y en CPU.
+- Despliegue: transformers, text-generation-inference, endpoints compatibles y MLX para Apple Silicon. No se documenta soporte explicito de llama.cpp, Ollama o GGUF en la informacion disponible.
+- Latencia y throughput: no disponibles para este modelo; la model card solo aporta cifras de latencia para la edicion 1.5B Pro.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Wisp Coder 110M | ~100,7 M (108,2 M con MTP) | 2.048 | Apache 2.0 | Código + FIM + MTP, Apple Silicon |
-| SmolLM2-135M | 135 M | 8.192 | Apache 2.0 | Texto general, no específico de código |
-| Qwen2.5-Coder-0.5B | 500 M | 32.768 | Apache 2.0 | Código, contexto amplio |
-| StarCoder2-3B | 3 B | 16.384 | BigCode OpenRAIL-M | Código, mayor escala |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Wisp Coder 110M | 100,7 M (108,2 M con MTP) | 2.048 | FIM + MTP + decodificacion especulativa | Apache 2.0 | Hugging Face (transformers, MLX) |
+| Modelos FIM de codigo de tamano pequeno (p. ej. variantes de 100-200 M) | ~100-200 M | Variable | FIM | Variable | No disponible en la informacion proporcionada |
+| Modelos de autocompletado de mayor tamano (1-7 B) | 1-7 B | 4.096-32.768 | Generacion y FIM | Variable | No disponible en la informacion proporcionada |
 
-La comparación con SmolLM2-135M y Qwen2.5-Coder-0.5B es la más directa por rango de tamaño. Wisp Coder 110M ofrece un contexto notablemente menor (2.048 frente a 8.192 o 32.768) y no publica benchmarks, por lo que su ventaja competitiva se limita al soporte MTP y a la integración MLX, no a métricas de calidad demostradas.
+No se dispone de datos de benchmarks comparativos en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Contexto muy limitado: 2.048 tokens restringen su uso a fragmentos pequeños; no es adecuado para razonamiento sobre repositorios o archivos largos.
-- Ausencia de benchmarks: no hay datos publicados que permitan estimar su calidad frente a alternativas, lo que dificulta una adopción informada en producción.
-- Especialización estrecha: solo declara soporte de código; no se recomienda para tareas de lenguaje natural general.
-- Riesgo de alucinación: como todo modelo generativo pequeño, puede producir APIs inexistentes, imports incorrectos o código sintácticamente plausible pero erróneo; requiere validación humana.
-- Sesgos: no se documentan sesgos conocidos, pero el dataset de entrenamiento no está descrito, lo que impide evaluar sesgos de lenguaje o de estilo de código.
-- Licencia Apache 2.0: permisiva para uso comercial, sin restricciones adicionales declaradas.
-- Documentación escasa: la model card prioriza presentación visual sobre información técnica, lo que complica la reproducibilidad y la evaluación.
-- Madurez: pocas descargas y likes; es un experimento de investigación, no un modelo con soporte de producción.
+- Contexto muy limitado (2.048 tokens): no apto para tareas que requieran razonar sobre ficheros grandes o conversaciones largas.
+- Ambito restringido a codigo: no esta pensado para lenguaje natural general ni para tareas de conocimiento.
+- No se documentan salvaguardas frente a sesgos; al entrenarse sobre codigo, puede reproducir patrones de estilo y convenciones presentes en los datos.
+- Riesgo de alucinacion: como cualquier modelo generativo, puede producir APIs, funciones o identificadores inexistentes; la verificacion en compilacion o tests es imprescindible.
+- Tamano reducido: la calidad en tareas complejas sera inferior a la de modelos de varios miles de millones de parametros; su valor esta en la latencia y el coste, no en la precision absoluta.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del dataset de entrenamiento, no detalladas en la informacion disponible.
+- Es un "research checkpoint" segun la model card: no se garantiza estabilidad de API ni soporte a largo plazo.
+- No se documentan capacidades de tool calling ni de agentes; no debe asumirse su disponibilidad en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/philipjohnbasile/wisp-coder-110m
-- Demo (playground): https://huggingface.co/spaces/philipjohnbasile/wisp-coder-demo
-- Colección The Wisp Fieldbook: https://huggingface.co/collections/philipjohnbasile/the-wisp-fieldbook-6b046d3efc921b5ab45b42f5
-- Modelo relacionado Wisp-2-0.8B-MLX-8bit: https://huggingface.co/philipjohnbasile/Wisp-2-0.8B-MLX-8bit
+- Modelo en Hugging Face: https://huggingface.co/philipjohnbasile/wisp-coder-110m
+- Playground: https://huggingface.co/spaces/philipjohnbasile/wisp-coder-demo
+- Coleccion de la familia Wisp: https://huggingface.co/collections/philipjohnbasile/the-wisp-family-fieldbook-series-6b046d3efc921b5ab45b42f5
+- Edicion posterior Wisp-2.1-1.5B-Pro MLX: https://huggingface.co/philipjohnbasile/Wisp-2.1-1.5B-Pro-MLX
+- Edicion posterior Wisp-2.1-1.5B-Pro BF16: https://huggingface.co/philipjohnbasile/Wisp-2.1-1.5B-Pro
+- Playground de Wisp 2.1: https://huggingface.co/spaces/philipjohnbasile/wisp-2-1-demo
+- Sitio de la serie: https://wisp.science

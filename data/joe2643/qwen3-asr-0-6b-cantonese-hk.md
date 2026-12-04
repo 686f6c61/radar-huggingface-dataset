@@ -2,117 +2,112 @@
 
 ## Resumen
 
-Qwen3-ASR-0.6B-Cantonese-HK es un ajuste fino de parametros completos del modelo de reconocimiento automatico del habla Qwen3-ASR-0.6B de Alibaba Qwen, especializado en cantonés coloquial de Hong Kong (yue-HK) con alternancia de codigo con ingles (code-switching). Lo desarrolla el autor independiente joe2643 (proyecto Koelony) y resuelve un problema concreto: los modelos ASR multilingues genericos rinden mal en cantonés hablado informal, especialmente en caracteres coloquiales, vocabulario local y mezcla cantones-ingles.
+Qwen3-ASR-0.6B-Cantonese-HK es un ajuste fino de parámetros completos del modelo de reconocimiento automático del habla Qwen3-ASR-0.6B de Alibaba Qwen, especializado en cantonés coloquial de Hong Kong (yue-HK) con cambio de código (code-switching) a inglés. Lo desarrolla el usuario independiente joe2643 (con apoyo de sennett-lau en estrategia de ajuste y dirección de recogida de datos) y se publica bajo licencia Apache 2.0. Resuelve un problema concreto: los modelos ASR multilingües genéricos rinden mal en cantonés hablado informal y en la mezcla cantonés-inglés típica de Hong Kong, y además no manejan bien los caracteres coloquiales del chino tradicional hongkonés (係, 喺, 嘅, 咗, 㗎, 閂).
 
-El modelo conserva la arquitectura del ASR base de Qwen3 (encoder de audio mas decoder tipo transformer con atencion completa), con 782.426.112 parametros reales en safetensors y pesos BF16. Su ventaja practica es el tamano: ofrece precision de transcripcion en cantonés superior a la del modelo base de 0.6B y competitiva frente a variantes de 1.7B, con aproximadamente un tercio del coste computacional de estas ultimas.
+El modelo conserva la arquitectura multimodal de audio del Qwen3-ASR original (encoder de audio más decoder de lenguaje sobre base Qwen3), con 782 millones de parámetros reales según los pesos safetensors, y se distribuye en BF16 para Transformers. Su interés actual radica en que ofrece una precisión en cantonés cercana a la del modelo de 1.7B con aproximadamente un tercio del tamaño, lo que lo hace viable en despliegues de borde, aplicaciones de escritorio y dictado por voz.
 
-Es relevante ahora porque incluye entrenamiento especifico para comandos de voz cortos (por ejemplo `閂燈`, `閂冷氣`, `開燈`) y un mecanismo de sesgo por hotwords con contexto que evita el "parroting" (que el modelo repita terminos del prompt que no aparecen en el audio). Ademas publica pesos GGUF en repositorios hermanos, lo que permite despliegue en llama.cpp y en el borde (edge/movil).
+Incluye además dos características diferenciales: entrenamiento específico para comandos de voz cortos (por ejemplo, encender o apagar luces y aire acondicionado) y un sesgo por palabras clave de contexto (hotwords) con entrenamiento anti-parroting, de modo que el modelo aprovecha vocabulario relevante sin repetir términos del prompt que no aparecen en el audio.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ASR basada en Qwen3 (encoder de audio + decoder transformer); familia `qwen3_asr` |
-| Parametros totales | 782.426.112 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Qwen3-ASR (encoder de audio + decoder de lenguaje basado en Qwen3) |
+| Parámetros totales | 782.426.112 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (este repo); GGUF `Q4_K_M`, `Q6_K`, `Q8_0` en el repo hermano `-GGUF`, con `mmproj` y variantes single-file para `transcribe.cpp` |
-| Idiomas soportados | yue (cantonés, yue-HK), zh (chino), en (ingles); evaluado solo en cantonés y cantonés-ingles |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (BF16, Transformers: `config.json` + `model.safetensors`); GGUF en repo separado |
-| Tamano del repo | 1,6 GB |
-| Modelo base | Qwen/Qwen3-ASR-0.6B (finetune de parametros completos) |
+| Tipos de cuantización | BF16 (este repo); GGUF Q4_K_M, Q6_K, Q8_0 en el repo GGUF asociado, con mmproj y variantes single-file para transcribe.cpp |
+| Idiomas soportados | yue (cantonés, yue-HK), zh (chino), en (inglés); entrenado específicamente para cantonés e inglés con code-switching |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (BF16, Transformers); GGUF en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-ASR-0.6B y se somete a un ajuste fino de parametros completos (full-parameter fine-tune) orientado a cantonés de Hong Kong. El autor no detalla en la model card el volumen exacto de horas de audio ni la composicion completa del dataset; si indica que la direccion de recoleccion de datos y la estrategia de ajuste corresponden a @sennett-lau. La salida nativa es chino tradicional de Hong Kong con caracteres coloquiales (`係`, `喺`, `嘅`, `咗`, `㗎`, `閂`) y mantiene las palabras en ingles en ingles.
+El modelo parte de Qwen3-ASR-0.6B, un sistema ASR que combina un encoder de audio con un decoder de lenguaje derivado de la familia Qwen3, y se somete a un ajuste fino de parámetros completos (no LoRA) sobre datos de habla cantonesa de Hong Kong. El objetivo del ajuste es doble: por un lado, mejorar la transcripción de cantonés coloquial con salida nativa en chino tradicional hongkonés y caracteres coloquiales; por otro, manejar el cambio de código cantonés-inglés manteniendo las palabras inglesas en inglés.
 
-La innovacion tecnica destacable es el entrenamiento con sesgo por hotwords mediante contexto, bajo un curriculum de condicionamiento 75/15/7/3 que incluye trampas de homofonos, distractores puros y enunciados ultra-cortos de 1 a 4 caracteres. El objetivo es que el modelo aproveche hotwords relevantes sin repetir terminos del prompt que no estan en el audio (anti-parroting). Tambien se entrena explicitamente para comandos de voz cortos. No se documenta en la informacion disponible el uso de RLHF/DPO ni el numero de tokens de entrenamiento.
+El entrenamiento incorpora un currículo de condicionamiento por contexto con proporciones 75/15/7/3, que incluye trampas de homófonos, distractores puros y enunciados ultracortos de 1 a 4 caracteres. Este diseño busca que el modelo use las hotwords relevantes del prompt de sistema sin parrotear (repetir) términos no presentes en el audio, un fallo habitual en ASR con sesgo léxico. También se entrena de forma dedicada para comandos de voz cortos. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en cantonés de Hong Kong (yue-HK) con salida en chino tradicional y caracteres coloquiales.
-- Alternancia de codigo cantonés-ingles (code-switching): mantiene las palabras inglesas en ingles.
-- Sesgo por hotwords o vocabulario de dominio mediante parametro `context`, colocado internamente en el system prompt.
-- Anti-parroting: no repite hotwords del prompt que no aparecen en el audio (tasa de parroting reportada del 0,0% en la suite de estres).
-- Transcripcion de comandos de voz ultra-cortos (1 a 4 caracteres).
-- Soporte de multiples idiomas declarados (yue, zh, en), aunque el rendimiento fuera de cantonés puede ser peor que el del modelo base.
-- Compatibilidad con endpoints y con el ecosistema `qwen-asr` / Transformers; exportacion a GGUF para llama.cpp y `transcribe.cpp`.
+- Reconocimiento automático del habla en cantonés de Hong Kong (yue-HK) con salida en chino tradicional y caracteres coloquiales (係, 喺, 嘅, 咗, 㗎, 閂).
+- Transcripción con cambio de código cantonés-inglés, conservando las palabras inglesas en inglés.
+- Sesgo por palabras clave de contexto (hotwords) mediante el parámetro `context`, útil para vocabulario de dominio y nombres propios.
+- Entrenamiento anti-parroting: usa hotwords relevantes sin repetir términos del prompt ausentes en el audio.
+- Reconocimiento de comandos de voz cortos (por ejemplo, 閂燈, 開燈, 閂冷氣, 較細聲啲).
+- Salida en chino simplificado o tradicional según se solicite mediante el parámetro de idioma (Cantonese).
+- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Dictado por voz en macOS para cantonés: integrado en OraType, que distribuye el GGUF `Q6_K` con encoder `mmproj-Q8_0` como modelo de voz por defecto para cantonés; adecuado por su tamano reducido y su salida en caracteres coloquiales.
-- Control por voz de dispositivos del hogar: entrenado para comandos cortos como `閂燈` o `閂冷氣`, lo que permite mapear utterances breves a acciones con baja tasa de error en audio de pocos caracteres.
-- Transcripcion de reuniones y actas del Consejo Legislativo de Hong Kong (LegCo): el modelo reporta CER del 7,62% en ese conjunto, util para generar actas con terminologia institucional mediante hotwords.
-- Subtitulado de contenido audiovisual cantones con mezcla de ingles: el CER del 6,98% en el conjunto MCE lo hace apto para transcripcion de podcasts y videos con code-switching.
-- Sesgo de vocabulario de dominio en entornos sanitarios o legales: el parametro `context` permite inyectar listas de terminos especializados sin que el modelo los alucine cuando no se pronuncian.
-- Despliegue en el borde o movil: las variantes GGUF `Q4_K_M`/`Q6_K`/`Q8_0` permiten ejecucion en llama.cpp (`llama-server`) y en `transcribe.cpp`/Hex en macOS, con un modelo inferior a 1 GB en cuantizaciones bajas.
-- Preprocesado de datos de voz para entrenamiento de otros modelos: la salida normalizada en chino tradicional facilita la generacion de transcripciones de referencia en corpus cantoneses.
+- Dictado por voz en escritorio: integrado en la aplicación Munia (teclado de voz para macOS y Windows), el modelo transcribe dictado cantonal en tiempo real usando la build GGUF Q6_K con proyector de audio mmproj-Q8_0, adecuado por su tamaño reducido y su latencia baja en CPU/GPU de consumo.
+- Control por voz de dispositivos del hogar: gracias al entrenamiento específico en comandos cortos (encender/apagar luces, aire acondicionado, ajustar volumen), puede alimentar un pipeline de domótica que mapea la transcripción a acciones concretas.
+- Transcripción de reuniones y actas en Hong Kong: su manejo del code-switching cantonés-inglés lo hace apto para reuniones bilingües donde se mezclan ambos idiomas en la misma frase, con salida en chino tradicional.
+- Subtitulado y postproducción de contenido audiovisual: transcripción de pódcasts, vídeos y entrevistas en cantonés coloquial, con la ventaja de producir directamente caracteres coloquiales correctos en lugar de una normalización a chino estándar.
+- Sesgo de vocabulario de dominio en atención al cliente: usando el parámetro `context` con nombres de productos, marcas o términos internos, se mejora la transcripción de llamadas sin que el modelo parrotee términos irrelevantes.
+- Aplicaciones de borde y móviles: las variantes GGUF single-file (Q4_K_M, Q6_K, Q8_0) sin mmproj permiten desplegar el modelo con llama.cpp o transcribe.cpp en dispositivos con recursos limitados, útil para asistentes de voz offline.
+- Investigación y ajuste posterior: al publicarse en BF16 con Transformers, sirve como punto de partida para nuevos ajustes finos en otras variedades de chino o para conversión a otros formatos.
 
 ## Benchmarks y rendimiento
 
-Tasa de error de caracteres (CER), decodificacion greedy, BF16 con `transformers`. El texto se convierte a simplificado (OpenCC `t2s`), se normalizan numeros y se eliminan espacios; el idioma se fuerza a cantonés.
+Resultados de Character Error Rate (CER, greedy, BF16 en Transformers) publicados en la model card. El texto se convierte a simplificado (OpenCC t2s), se normalizan números y se eliminan espacios; el idioma se fuerza a cantonés.
 
-| Conjunto de prueba | Qwen3-ASR-0.6B base | Este modelo (0.6B-Cantonese-HK) | Qwen3-ASR-1.7B base | 1.7B-Cantonese-HK v2 | whisper-large-v3 |
+| Test set | Qwen3-ASR-0.6B original | Este modelo (0.6B-Cantonese-HK) | Qwen3-ASR-1.7B original | 1.7B-Cantonese-HK v2 | whisper-large-v3 |
 |---|---:|---:|---:|---:|---:|
-| FLEURS (`yue_hant_hk`) | 6,10% | 5,70% | 4,20% | 3,95% | 20,97% |
-| Common Voice `yue` | 6,84% | 5,12% | 5,46% | 3,86% | 36,44% |
-| Common Voice 23 `zh-HK` | 9,55% | 6,44% | 7,65% | 5,09% | 41,76% |
-| MDCC | 5,45% | 3,29% | 4,25% | 2,49% | 34,52% |
-| LegCo (Consejo Legislativo de HK) | 8,81% | 7,62% | 7,22% | 7,16% | 32,15% |
-| MCE (code-switching cantonés-ingles) | 15,52% | 6,98% | 11,74% | 5,62% | 24,00% |
+| FLEURS (yue_hant_hk) | 6,10 % | 5,70 % | 4,20 % | 3,95 % | 20,97 % |
+| Common Voice yue | 6,84 % | 5,12 % | 5,46 % | 3,86 % | 36,44 % |
+| Common Voice 23 zh-HK | 9,55 % | 6,44 % | 7,65 % | 5,09 % | 41,76 % |
+| MDCC | 5,45 % | 3,29 % | 4,25 % | 2,49 % | 34,52 % |
+| LegCo (Consejo Legislativo de HK) | 8,81 % | 7,62 % | 7,22 % | 7,16 % | 32,15 % |
+| MCE (code-switching cantonés-inglés) | 15,52 % | 6,98 % | 11,74 % | 5,62 % | 24,00 % |
 
-Suite de estres de 210 clips para sesgo por hotwords y anti-parroting:
+Prueba de estrés de sesgo por hotwords y anti-parroting (210 clips):
 
-| Condicion | CER Qwen3-ASR-0.6B base | CER este modelo | Tasa de parroting |
+| Condición | CER Qwen3-ASR-0.6B original | CER este modelo | Tasa de parroting |
 |---|---:|---:|---:|
-| Hotwords relevantes + distractores homofonos | 11,23% | 8,14% | 0,0% |
-| Lista de distractores 100% irrelevantes | 15,69% | 11,92% | 0,0% |
-| Audio ultra-corto + lista larga de hotwords | 14,38% | 12,50% | 0,0% |
-
-Solo se evaluaron habla en cantonés y cantonés-ingles; otros idiomas pueden rendir peor que el modelo base.
+| Hotwords relevantes + distractores homófonos | 11,23 % | 8,14 % | 0,0 % |
+| Lista 100 % de distractores irrelevantes | 15,69 % | 11,92 % | 0,0 % |
+| Audio ultracorto + lista larga de hotwords | 14,38 % | 12,50 % | 0,0 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 1,6 GB de pesos mas overhead de activaciones y encoder de audio; en la practica, holgadamente por debajo de 4 GB en GPU.
-- Cuantizaciones GGUF: `Q8_0` en torno a 0,8 GB, `Q6_K` en torno a 0,6 GB y `Q4_K_M` en torno a 0,5 GB (estimacion segun el tamano del repo y los pesos BF16; no confirmada en la model card).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para BF16 (RTX 3050/4060 en adelante); A100/H100 no son necesarias y solo aportarian throughput.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna, e incluso en CPU mediante llama.cpp con GGUF.
-- Opciones de despliegue: `transformers` con `qwen-asr`, vLLM, llama.cpp (`llama-server`), `transcribe.cpp`/Hex (macOS) y OraType.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada en BF16: aproximadamente 1,6 GB de pesos, más overhead de activaciones y del encoder de audio; en la práctica cabe en GPUs con 4 GB o más.
+- Cuantizaciones GGUF: Q8_0 en torno a 0,8 GB, Q6_K en torno a 0,6 GB y Q4_K_M en torno a 0,4 GB (estimaciones según el tamaño de pesos; el repo GGUF incluye además el proyector mmproj).
+- GPU recomendadas: cualquier GPU de consumo moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; para servidores, A100 o H100 aportan margen para lotes grandes. También funciona en CPU para las variantes GGUF.
+- Cabe en GPU de consumo: sí, en todas las mencionadas, e incluso en iGPU y dispositivos de borde con las variantes Q4_K_M o Q6_K.
+- Opciones de despliegue: Transformers con la librería `qwen-asr`, vLLM, llama.cpp (`llama-server`) con GGUF, transcribe.cpp/Hex en macOS y la aplicación Munia.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER MCE (code-switching) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Idiomas | CER MCE (code-switching) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (0.6B-Cantonese-HK) | 782 M | no disponible | 6,98% | apache-2.0 | HF (BF16 + GGUF) |
-| Qwen3-ASR-0.6B base | no disponible | no disponible | 15,52% | no disponible | HF |
-| Qwen3-ASR-1.7B-Cantonese-HK v2 | no disponible (1.7B) | no disponible | 5,62% | no disponible | HF (BF16 + GGUF) |
-| whisper-large-v3 | no disponible | no disponible | 24,00% | no disponible | no disponible |
+| Este modelo (0.6B-Cantonese-HK) | 782 M | yue, zh, en | 6,98 % | Apache 2.0 | HF (BF16 y GGUF) |
+| Qwen3-ASR-0.6B original | 0,6 B (nominal) | multilingüe | 15,52 % | Apache 2.0 | HF |
+| Qwen3-ASR-1.7B-Cantonese-HK v2 | 1,7 B (nominal) | yue, zh, en | 5,62 % | Apache 2.0 | HF (BF16 y GGUF) |
+| whisper-large-v3 | no disponible | multilingüe | 24,00 % | MIT (según OpenAI) | HF, OpenAI |
 
-El modelo se situa entre el 0.6B base y las variantes de 1.7B: mejora claramente al base en todos los conjuntos evaluados y se acerca al 1.7B ajustado, con un coste de inferencia aproximadamente tres veces menor.
+La comparativa se limita a los modelos presentes en la model card; no se dispone de datos de otros sistemas ASR específicos para cantonés en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se ha evaluado en cantonés y cantonés-ingles; en otros idiomas puede rendir peor que el modelo base, pese a declarar soporte de zh y en.
-- Riesgo de alucinacion y de sustitucion de palabras en audio con ruido, acentos no hongkoneses o terminologia muy especializada fuera de los hotwords proporcionados.
-- La salida esta fijada a chino tradicional de Hong Kong con caracteres coloquiales; puede requerir normalizacion adicional para pipelines que esperen simplificado o texto formal.
-- El sesgo por hotwords depende de que la lista `context` sea relevante; listas muy largas o con distractores elevan el CER (hasta 12,50% en el caso de audio ultra-corto con lista larga).
-- No se documentan sesgos demograficos ni de genero en la model card.
-- Licencia apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-ASR-0.6B y de los pesos derivados.
-- El autor no publica el dataset de entrenamiento ni el numero de horas de audio, lo que dificulta auditar la cobertura y los sesgos del ajuste.
-- Desarrollado por un autor independiente, no por Alibaba; el soporte y las actualizaciones no estan garantizados a largo plazo.
+- Solo se evaluaron habla cantonesa y cantonesa-inglesa; otros idiomas pueden rendir peor que el modelo original Qwen3-ASR-0.6B.
+- El sesgo por hotwords puede degradar la transcripción si la lista de contexto contiene distractores muy similares fonéticamente; aunque la tasa de parroting medida es 0,0 % en las pruebas publicadas, no hay garantía fuera de ese conjunto.
+- Riesgo de alucinación inherente a los modelos ASR generativos, especialmente en audio con ruido, solapamiento de hablantes o segmentos muy cortos.
+- La salida se orienta a chino tradicional hongkonés con caracteres coloquiales; para otras variantes de chino puede requerir normalización posterior.
+- No se documentan sesgos específicos de género, acento o edad; la evaluación se hizo sobre conjuntos públicos (FLEURS, Common Voice, MDCC, LegCo, MCE) que pueden no representar todos los acentos del cantonés.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3-ASR-0.6B y de los datasets de evaluación utilizados.
+- No se especifican en la información disponible la longitud máxima de audio soportada, el contexto en tokens ni el rendimiento en streaming.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/joe2643/Qwen3-ASR-0.6B-Cantonese-HK
+- Modelo en Hugging Face: https://huggingface.co/joe2643/Qwen3-ASR-0.6B-Cantonese-HK
+- Repo GGUF asociado: https://huggingface.co/koelony/Qwen3-ASR-0.6B-Cantonese-HK-GGUF
+- Modelo 1.7B-Cantonese-HK: https://huggingface.co/koelony/Qwen3-ASR-1.7B-Cantonese-HK
+- Repo GGUF del 1.7B: https://huggingface.co/koelony/Qwen3-ASR-1.7B-Cantonese-HK-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
-- Repo GGUF: https://huggingface.co/koelony/Qwen3-ASR-0.6B-Cantonese-HK-GGUF
-- Variante 1.7B: https://huggingface.co/koelony/Qwen3-ASR-1.7B-Cantonese-HK
-- Variante 1.7B GGUF: https://huggingface.co/koelony/Qwen3-ASR-1.7B-Cantonese-HK-GGUF
 - Demo en vivo: https://demo.koelony.com
-- Pagina del proyecto: https://koelony.com/asr/
+- Página del proyecto: https://koelony.com/asr/
 - GitHub: https://github.com/koelony/qwen3-asr-cantonese-hk
-- OraType (integracion): https://github.com/sennett-lau/oratype
+- Aplicación Munia: https://koelony.com/munia/
 - transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
 - Apoyo al autor: https://buymeacoffee.com/joe2643

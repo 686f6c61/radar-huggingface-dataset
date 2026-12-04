@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "CeresGen/Ceres",
+  "slug": "ceresgen-ceres",
+  "author": "CeresGen",
+  "url": "https://huggingface.co/CeresGen/Ceres",
+  "created_at": "2026-12-04T19:05:22.000Z",
+  "updated_at": "2026-12-04T19:35:39.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "safetensors",
+    "pytorch",
+    "causal-lm",
+    "russian",
+    "reasoning",
+    "chain-of-thought",
+    "ru",
+    "base_model:CeresGen/CeresM1-base",
+    "base_model:finetune:CeresGen/CeresM1-base",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 21916032,
+  "parameters_human": "21.9M",
+  "storage_bytes": 88921319,
+  "storage_human": "89 MB",
+  "context_length": null,
+  "base_model": "AntResearcher/CeresM1-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

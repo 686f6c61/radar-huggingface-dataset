@@ -2,96 +2,104 @@
 
 ## Resumen
 
-GR00T (Renesas/GR00T) es un paquete de despliegue optimizado del modelo fundacional vision-lenguaje-accion (VLA) de NVIDIA para robots humanoides, adaptado por Renesas a la plataforma R-Car Gen5 (placa X5H). El modelo subyacente es `nvidia/GR00T-N1.5-3B`, aunque la documentación del paquete hace referencia a la variante GR00T-N1.7-3B afinada sobre el conjunto de datos LIBERO. El modelo mapea dos imagenes de camara y una instruccion en lenguaje natural, junto con el estado del robot, a un chunk de acciones de 40 pasos temporales.
+GR00T es un modelo fundacional de tipo vision-language-action (VLA) para robots humanoides desarrollado originalmente por NVIDIA. La version publicada por Renesas bajo el identificador `Renesas/GR00T` es una distribucion optimizada de `nvidia/GR00T-N1.7-3B` (checkpoint LIBERO, suite `libero_10`) preparada para ejecutarse sobre la plataforma embebida R-Car X5H de Renesas, en concreto sobre su NPU (NPX48K). El modelo recibe dos imagenes de camara, una instruccion en lenguaje natural y el estado del robot, y devuelve un chunk de 40 pasos de acciones motoras.
 
-La relevancia de esta publicacion no reside en el modelo en si, sino en la cadena de despliegue: un runner precompilado para aarch64 Linux que ejecuta el encoder de vision, el backbone LLM (cuantizado W4A16: pesos de 4 bits, activaciones de 16 bits) y la cabeza de accion sobre la NPU del SoC Renesas X5H, sin necesidad de toolchain en placa. Es un ejemplo de portado de un VLA de 3B parametros a hardware embebido de automocion/robotica.
+La relevancia de esta publicacion es la del despliegue en el borde: el vision encoder, el backbone de lenguaje (cuantizado W4A16, pesos de 4 bits y activaciones de 16 bits) y la action head se ejecutan integramente en la NPU del SoC, con un tiempo total medido de 324,3 ms por observacion. Esto convierte a GR00T en un candidato realista para control de robots en tiempo casi real sin depender de GPU externas ni de conectividad a la nube.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, esta marcado con el tag `coming-soon` y se distribuye bajo licencia "other". El tamano del repo es de 0.8 GB, correspondiente unicamente al instalador; los pesos GGUF (6.3 GB adicionales) se descargan por separado desde un SharePoint corporativo de Renesas, no desde Hugging Face.
+El repositorio incluye los pesos en formato GGUF (vision encoder, tabla de embeddings del backbone y action head) junto con un runner precompilado para aarch64 Linux, firmware de NPU y un episodio de prueba de LIBERO. La arquitectura subyacente combina un vision encoder tipo transformer con DeepStack, un backbone de lenguaje derivado de Qwen3-VL y una action head basada en bloques DiT con atencion cruzada sobre 156 tokens vision-language.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (vision-language-action): encoder de vision tipo transformer con patch embedding y DeepStack, backbone LLM tipo Qwen3-VL y cabeza de accion basada en DiT (Diffusion Transformer con cross-attention y self-attention) |
-| Parametros totales | 3B (segun el nombre del checkpoint base, `nvidia/GR00T-N1.5-3B` / GR00T-N1.7-3B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el backbone procesa 156 tokens de vision-lenguaje segun el benchmark) |
-| Tipos de cuantizacion | W4A16 en el backbone (pesos int4, activaciones fp16); encoder de vision y cabeza de accion en F16 |
-| Idiomas soportados | no disponible (las instrucciones son en lenguaje natural, sin listado de idiomas) |
-| Licencia | other |
-| Formato de pesos | GGUF (tres ficheros: vision F16, LLM/embeddings F16, action head F16) mas secciones int4 propietarias del backbone en el paquete del runner |
+| Arquitectura | VLA (vision-language-action): vision encoder transformer con DeepStack + backbone LLM Qwen3-VL + action head DiT con cross-attention |
+| Parametros totales | 1.620.515.968 (segun safetensors); el modelo base se denomina N1.7-3B |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | W4A16 en el backbone (4 bits pesos, 16 bits activaciones); vision encoder y action head en F16 |
+| Idiomas soportados | no disponible |
+| Licencia | other (licencia personalizada; consultar terminos de NVIDIA y Renesas) |
+| Formato de pesos | GGUF (tres ficheros: vision F16, LLM F16 para embeddings, action head F16) + secciones int4 del backbone empaquetadas |
+| Tamano del repo | 7,1 GB |
+| Pipeline | robotics |
+| Hardware objetivo | Renesas R-Car X5H (b001, doble NPX48K), NPU0 o NPU1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el diseno VLA de NVIDIA GR00T: un encoder de vision que procesa las imagenes de camara mediante patch embedding, 24 capas transformer y modulos DeepStack merger en las capas 5, 11 y 17; un backbone LLM derivado de Qwen3-VL que inyecta caracteristicas visuales en las capas 0, 1 y 2 mediante DeepStack inject y que en el despliegue se ejecuta con 16 capas transformer en W4A16; y una cabeza de accion DiT que genera el chunk de acciones mediante 16 bloques de cross-attention y 16 de self-attention, iterados 4 pasos con actualizaciones de Euler. La cabeza incluye un adaptador VL con self-attention sobre los 156 tokens de vision-lenguaje.
+El modelo es un VLA compuesto por tres modulos que se ejecutan secuencialmente en la NPU. El vision encoder procesa las imagenes mediante patch embedding, 24 capas transformer y un mecanismo DeepStack que inyecta caracteristicas de las capas 5, 11 y 17 en el backbone de lenguaje. El backbone es un LLM derivado de Qwen3-VL con 16 capas transformer cuantizadas a W4A16 y con inyeccion DeepStack en las capas 0, 1 y 2. La action head emplea 16 bloques DiT con atencion cruzada y atencion propia, ejecutados en 4 pasos de difusion, y produce un chunk de 40 acciones a partir de 156 tokens vision-language.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. El checkpoint desplegado corresponde a un afinamiento sobre el suite `libero_10` del benchmark LIBERO, orientado a tareas de manipulacion robotica. La innovacion tecnica destacable es el propio pipeline de despliegue: compilacion de los grafos del encoder, backbone y cabeza de accion para la NPU NPX48K del X5H, con cuantizacion int4 del backbone y ejecucion integra en NPU sin intervencion de la CPU para las operaciones matriciales principales.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El checkpoint base, `nvidia/GR00T-N1.7-3B`, se distribuye con el sufijo LIBERO, lo que indica que esta ajustado sobre la suite de tareas manipulativas LIBERO; la variante publicada por Renesas corresponde a la suite `libero_10`. La innovacion tecnica destacable es la compilacion completa de los grafos (vision, backbone y action head) para la NPU del X5H, con pesos del backbone ya empaquetados en secciones int4 de aproximadamente 440 MB.
 
 ## Capacidades
 
-- Generacion de acciones roboticas: produce un chunk de 40 pasos temporales de acciones del robot a partir de dos imagenes de camara, una instruccion en lenguaje y el estado actual del robot.
-- Comprension visio-linguistica: encoder de vision con 24 capas transformer y fusion DeepStack con el backbone de lenguaje.
-- Seguimiento de instrucciones en lenguaje natural para control de manipuladores y humanoides.
-- Ejecucion en hardware embebido: inferencia completa (vision, backbone y cabeza de accion) sobre NPU del SoC Renesas R-Car X5H.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, modo thinking, audio ni capacidades multilingues explicitas.
+- Control de robots humanoides mediante mapeo directo de observaciones visuales e instrucciones en lenguaje natural a acciones motoras.
+- Generacion de chunks de accion de 40 pasos temporales por observacion, lo que reduce la frecuencia de inferencia necesaria.
+- Procesamiento multimodal: dos imagenes de camara por observacion, mas el estado del robot como entrada adicional.
+- Comprension de instrucciones en lenguaje natural para guiar la tarea (el backbone deriva de Qwen3-VL).
+- Ejecucion integra en NPU embebida, sin GPU externa ni toolchain en la placa.
+- Soporte de dos NPU (NPU0 y NPU1) seleccionables por argumento de linea de comandos.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso ni modo thinking.
 
 ## Casos de uso
 
-- Manipulacion robotica en laboratorio: ejecucion del episodio de prueba LIBERO incluido en el paquete (`test_data/libero_10_ep0`) para validar la cadena de inferencia completa sobre la placa X5H antes de desplegar en un robot real.
-- Prototipado de humanoides con control por lenguaje: el modelo traduce instrucciones como "coge el objeto" en chunks de 40 acciones, adecuado para brazos y bases moviles en fase de desarrollo.
-- Robotica embebida de bajo consumo: al ejecutarse integramente en NPU con backbone int4, encaja en plataformas con restricciones termicas y de potencia propias del automocion (R-Car Gen5).
-- Evaluacion de hardware para VLA: el benchmark por etapa (vision 75.4 ms, LLM 52.1 ms, cabeza 196.8 ms en NPU) permite dimensionar si la latencia de 447.4 ms por observacion es aceptable para el bucle de control de un robot concreto.
-- Investigacion en imitation learning: el checkpoint afinado sobre `libero_10` sirve como base para comparar politicas VLA en tareas estandarizadas de manipulacion.
-- Integracion en pipelines de robotica industrial: el instalador autocontenido y los scripts de arranque de NPU (`setup_npu.sh`, `npuN_power_on.sh`) facilitan el despliegue reproducible en flotas de placas X5H.
+- Manipulacion robotica en cadena de montaje: el modelo recibe imagenes de las camaras del brazo y una instruccion como "coloca la pieza en la bandeja" y devuelve 40 acciones consecutivas, adecuado para tareas repetitivas de pick-and-place con latencia de 324 ms por observacion.
+- Robot humanoide de servicio en entornos controlados: la ventana de 40 pasos por chunk permite controlar el robot con una frecuencia de inferencia baja, lo que encaja con las limitaciones termicas y energeticas de un SoC embebido.
+- Investigacion en VLA sobre hardware de bajo consumo: el runner precompilado y el episodio de prueba LIBERO permiten reproducir resultados sin infraestructura de GPU, util para validar tecnicas de cuantizacion o de compilacion para NPU.
+- Prototipado de aplicaciones roboticas en el borde: al ejecutarse en la R-Car X5H, el modelo sirve para desarrollar productos donde no hay conectividad a la nube ni espacio para una GPU dedicada.
+- Evaluacion comparativa de backends de inferencia: los desgloses por etapa (vision 75,4 ms, LLM 52,1 ms, action head 196,8 ms) permiten identificar cuellos de botella y optimizar cada modulo por separado.
+- Formacion y demos de robotica: el instalador autocontenido y el episodio de prueba incluido facilitan montar una demostracion funcional en la propia placa sin compilar nada.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son los tiempos de inferencia del runner sobre la NPU del X5H, no resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros).
+Los unicos datos publicados son los tiempos de inferencia medidos en la NPU del R-Car X5H, no resultados de calidad de tarea.
 
-| Etapa | Tiempo NPU | Tiempo wall por observacion |
-|---|---|---|
-| Encoder de vision | 75.4 ms | 81.7 ms |
-| Backbone LLM | 52.1 ms | 144.6 ms |
-| Cabeza de accion | 196.8 ms | 207.3 ms |
-| **Total** | **324.3 ms** | **447.4 ms** |
+| Etapa | Tiempo en NPU |
+|---|---|
+| Vision encoder | 75,4 ms |
+| Backbone LLM | 52,1 ms |
+| Action head | 196,8 ms |
+| Total por observacion | 324,3 ms |
 
-Desglose del encoder de vision: patch embedding 1.4 ms, 24 capas transformer 66.2 ms, DeepStack merger 5.7 ms, patch merger 1.7 ms, lectura 0.4 ms. Desglose del backbone: 16 capas transformer W4A16 49.3 ms, DeepStack inject 1.7 ms, preparacion de entrada 0.8 ms, norm final 0.2 ms, lectura 0.1 ms. Desglose de la cabeza de accion: 128 llamadas a bloque DiT 168.8 ms, adaptador VL 16.3 ms, K/V de cross-attention 7.0 ms, codificacion de estado y accion 3.2 ms, proyeccion de salida y decoder 1.3 ms.
+Desglose del vision encoder: patch embedding 1,4 ms; 24 capas transformer 66,2 ms; DeepStack merger 5,7 ms; patch merger 1,7 ms; lectura 0,4 ms. Desglose del backbone: 16 capas W4A16 49,3 ms; inyeccion DeepStack 1,7 ms; preparacion de entrada 0,8 ms; norm final 0,2 ms; lectura 0,1 ms. Desglose de la action head: 128 bloques DiT 168,8 ms; adaptador VL 16,3 ms; K/V de atencion cruzada 7,0 ms; codificacion de estado y accion 3,2 ms; proyeccion de salida 1,3 ms.
 
-No se han publicado resultados de benchmarks de calidad en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (tasa de exito en LIBERO u otras suites) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Placa objetivo: R-Car X5H (b001, doble NPX48K) con acceso root; el runner esta precompilado para aarch64 Linux y no requiere toolchain en placa.
-- Espacio en disco: aproximadamente 0.5 GB para el paquete, 0.5 GB tras la instalacion y 6.3 GB adicionales para los tres ficheros GGUF.
-- Memoria: no se especifica el consumo de RAM del sistema; los pesos del backbone int4 ocupan aproximadamente 440 MB en secciones de coeficientes.
-- GPU: no aplica; el despliegue esta disenado para la NPU del X5H. No se documenta ejecucion en GPU de escritorio ni en consumer GPU.
-- Opciones de despliegue: runner propietario `groot-vla-q-runner` con scripts `run_demo.sh`, `setup_npu.sh` y `npuN_run.sh`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 447.4 ms de wall time por observacion (324.3 ms en NPU) segun el benchmark del autor. No se publica throughput agregado.
+- Hardware objetivo: placa Renesas R-Car X5H (b001, doble NPX48K) con acceso root. No es un modelo pensado para GPU de proposito general.
+- VRAM estimada para inferencia: no aplica en el sentido convencional; el modelo se ejecuta en NPU. Los pesos ocupan 6,3 GB en GGUF mas aproximadamente 440 MB de secciones int4 del backbone.
+- Espacio en disco: unos 0,5 GB para el paquete, 0,5 GB adicionales tras la instalacion y 6,3 GB para los ficheros GGUF.
+- GPU recomendadas: no disponible; el runner esta compilado solo para aarch64 Linux sobre la NPU del X5H.
+- Compatibilidad con GPU de consumo: no documentada. El modelo base de NVIDIA podria ejecutarse en GPU, pero esta distribucion concreta no incluye ese camino de ejecucion.
+- Opciones de despliegue: runner propietario `groot-vla-q-runner` con scripts `setup_npu.sh` y `run_demo.sh`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 324,3 ms por observacion en NPU1. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Renesas/GR00T (este) | 3B | no disponible | VLA para robotica, desplegado en NPU X5H | other | Paquete en HF; pesos GGUF via SharePoint |
-| nvidia/GR00T-N1.5-3B | 3B | no disponible | VLA base de NVIDIA para humanoides | no disponible en la informacion | Hugging Face (modelo base) |
-| nvidia/GR00T-N1.7-LIBERO | 3B | no disponible | VLA afinado sobre LIBERO `libero_10` | no disponible en la informacion | Pesos GGUF referenciados por el autor |
+| Renesas/GR00T (esta ficha) | 1.620.515.968 | no disponible | NPU R-Car X5H | other | Hugging Face, runner precompilado |
+| nvidia/GR00T-N1.7-3B | no disponible (denominacion 3B) | no disponible | GPU NVIDIA | otra licencia de NVIDIA | Hugging Face |
+| nvidia/GR00T-N1.7-LIBERO | no disponible | no disponible | GPU NVIDIA | otra licencia de NVIDIA | Hugging Face |
 
-No se dispone de datos de benchmarks de calidad para establecer una comparacion cuantitativa con alternativas como OpenVLA u otras politicas VLA.
+La comparativa con otros modelos VLA de la misma categoria (por ejemplo, variantes de OpenVLA o RT-2) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio esta marcado como `coming-soon`: la publicacion puede ser incompleta o sujeta a cambios.
-- Los pesos no se alojan en Hugging Face; se descargan desde un SharePoint corporativo de Renesas, lo que limita la reproducibilidad y la verificacion independiente.
-- La licencia es "other" sin texto visible en la informacion proporcionada; es imprescindible revisar los terminos antes de cualquier uso comercial.
-- El modelo esta afinado especificamente sobre el suite `libero_10`; su generalizacion a otras tareas de manipulacion no esta documentada.
-- No hay informacion sobre sesgos, tasas de alucinacion ni evaluacion de seguridad en entornos fisicos.
-- El despliegue esta atado al hardware X5H; no se documenta portabilidad a otras NPU, GPU o CPU.
-- La latencia de 447.4 ms por observacion puede ser limitante para bucles de control que requieran frecuencias superiores a aproximadamente 2 Hz.
-- No se especifican los idiomas soportados por las instrucciones de lenguaje natural.
+- El modelo esta ajustado a la suite `libero_10`; su generalizacion a otras tareas roboticas no esta documentada.
+- La licencia es "other": es imprescindible revisar los terminos de NVIDIA (modelo base) y de Renesas (runner y firmware) antes de cualquier uso comercial.
+- El runner esta precompilado exclusivamente para aarch64 Linux sobre la NPU del R-Car X5H; no hay soporte documentado para otras plataformas.
+- El modelo requiere acceso root a la placa y la carga de firmware de NPU (14 ELFs por NPU), lo que anade complejidad operativa.
+- Riesgo de alucinacion y de acciones incorrectas inherente a los modelos VLA: no se documentan mecanismos de salvaguarda ni limites de seguridad en el movimiento.
+- No se dispone de informacion sobre sesgos, composicion del dataset de entrenamiento ni idiomas soportados.
+- La longitud de contexto no esta publicada, lo que dificulta planificar instrucciones largas o conversaciones multi-turno.
+- El rendimiento medido (324,3 ms por observacion) limita la frecuencia de control a aproximadamente 3 Hz, insuficiente para tareas que requieran reactividad alta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Renesas/GR00T
-- Modelo base: https://huggingface.co/nvidia/GR00T-N1.5-3B
 - Repositorio oficial de NVIDIA Isaac-GR00T: https://github.com/NVIDIA/Isaac-GR00T
-- Carpeta de pesos GGUF (SharePoint de Renesas): https://htecgroup.sharepoint.com/sites/Renesas/Shared%20Documents/Forms/AllItems.aspx?id=%2Fsites%2FRenesas%2FShared%20Documents%2FGeneral%2FTest%20Data%2FGR00T%201%2E7%203B%2FGGUF
+- Modelo base: https://huggingface.co/nvidia/GR00T-N1.7-3B
+- Checkpoint de referencia LIBERO: https://huggingface.co/nvidia/GR00T-N1.7-LIBERO
+- Web de Renesas: https://www.renesas.com/
+- Wikipedia de Renesas Electronics: https://en.wikipedia.org/wiki/Renesas_Electronics

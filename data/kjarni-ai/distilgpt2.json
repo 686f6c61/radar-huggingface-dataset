@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "kjarni-ai/distilgpt2",
+  "slug": "kjarni-ai-distilgpt2",
+  "author": "kjarni-ai",
+  "url": "https://huggingface.co/kjarni-ai/distilgpt2",
+  "created_at": "2026-12-04T16:30:15.000Z",
+  "updated_at": "2026-12-04T16:30:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "kjarni",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "kjarni",
+    "safetensors",
+    "gpt2",
+    "text-generation",
+    "offline",
+    "en",
+    "base_model:distilbert/distilgpt2",
+    "base_model:finetune:distilbert/distilgpt2",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 88204032,
+  "parameters_human": "88.2M",
+  "storage_bytes": 352824413,
+  "storage_human": "353 MB",
+  "context_length": null,
+  "base_model": "distilbert/distilgpt2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,105 +2,113 @@
 
 ## Resumen
 
-parentheses-1.0-240M (Project Tanzanite) es un modelo de lenguaje compacto de tipo recurrente desarrollado por uncoalesced-org, construido sobre atención lineal selectiva (arquitectura `slab_v4`). Con 253.544.176 parámetros reales, deriva del checkpoint anterior 0.9-120M y está diseñado específicamente para ejecutarse en portátiles convencionales, con o sin GPU. Su innovación principal es que mantiene un estado de tamaño fijo durante la generación, de modo que el consumo de memoria no crece con la longitud del texto.
+parentheses-1.0-240M (Project Tanzanite) es un modelo de lenguaje recurrente compacto de 253.544.176 parametros desarrollado por uncoalesced-org. Se construye sobre atencion lineal selectiva (denominada `slab_v4`) y emplea un estado de tamano fijo durante la generacion, de modo que el consumo de memoria no crece con la longitud del texto. Esta disenado para ejecutarse en portatiles convencionales, con o sin GPU, y se distribuye con licencia Apache 2.0 para los pesos y MIT para el codigo de inferencia.
 
-El modelo se centra en cinco idiomas principales (canarés, tamil, telugu, malayalam e inglés) y añade cuatro idiomas dravídicos en fase experimental (tulu, koya, kuvi y kolami). Con una longitud de contexto de entrenamiento de 4.096 tokens y un vocabulario de 32.768 entradas BPE a nivel de byte, está pensado para investigación y experimentación con modelos recurrentes pequeños en lenguas dravídicas, no para producción crítica.
+El modelo deriva del checkpoint 0.9-120M y se ha entrenado en una unica GPU de portatil de 8 GB. Su enfoque principal son las lenguas dravidicas: kannada, tamil, telugu y malayalam, ademas del ingles, con soporte experimental para tulu, koya, kuvi y kolami. La ventana de contexto de entrenamiento es de 4096 tokens y el vocabulario es un BPE a nivel de byte de 32.768 entradas.
 
-Su relevancia actual radica en la exploración de alternativas a los transformers densos para despliegue en el borde (edge AI), combinando atención lineal selectiva con un estado recurrente constante de solo 4,85 MB en fp32. La model card advierte explícitamente de que las tablas de benchmarks publicadas con la versión 1.0 no deben citarse por errores metodológicos, y que la reevaluación con lm-evaluation-harness está pendiente de revisión.
+Es relevante por su propuesta de arquitectura recurrente de bajo coste para lenguas con poca representacion en modelos grandes, y por la transparencia poco habitual de su model card, que retira unas tablas de evaluacion anteriores por estar sobredimensionadas y publica resultados corregidos que sitúan al modelo cerca del azar en la mayoria de tareas. Es, por tanto, una pieza de investigacion sobre modelos recurrentes pequenos, no un modelo listo para produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | SSM recurrente con atención lineal selectiva (`slab_v4`), 16 bloques recurrentes uniformes con token-shift y SwiGLU |
-| Parámetros totales | 253.544.176 (≈253,54 M) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4.096 tokens (contexto de entrenamiento; calidad más allá no medida) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Canarés (kn), tamil (ta), telugu (te), malayalam (ml), inglés (en); experimentales: tulu (tcy), koya (kff), kuvi (kxv), kolami (nit) |
-| Licencia | Pesos: Apache 2.0; código: MIT |
-| Formato de pesos | safetensors (`model.safetensors`) |
+| Arquitectura | Transformer recurrente con atencion lineal selectiva (`slab_v4`), bloques uniformes con token-shift y SwiGLU |
+| Parametros totales | 253.544.176 (unos 253,54 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4096 tokens (contexto de entrenamiento; calidad mas alla no medida) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | Kannada (kn), tamil (ta), telugu (te), malayalam (ml), ingles (en); experimentales: tulu (tcy), koya (kff), kuvi (kxv), kolami (nit) |
+| Licencia | Pesos: Apache 2.0; codigo: MIT |
+| Formato de pesos | safetensors (libreria transformers, requiere `custom_code`) |
+
+Datos adicionales de arquitectura: 16 capas (`n_layer`), dimension de modelo 1024 (`n_embd`), 16 cabezas de 64 dimensiones (`n_head`, `head_dim`), anchura SwiGLU de 2752 (`n_inner`) sin sesgos, vocabulario de 32.768 con 256 ranuras de tokens especiales. Memoria de inferencia: 4,85 MB en fp32 (1.212.416 floats), constante respecto a la longitud de secuencia.
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura recurrente basada en atención lineal selectiva (`slab_v4`), con 16 capas de bloques recurrentes uniformes que incorporan token-shift y SwiGLU. La dimensión del modelo es 1.024, con 16 cabezas de atención lineal selectiva de 64 dimensiones cada una, y un ancho SwiGLU (`n_inner`) de 2.752 sin sesgos. La dimensión de cabeza coincide con el tamaño de chunk de 64 usado en el kernel recurrente. Durante la inferencia mantiene un estado de tamaño fijo de 1.212.416 floats (4,85 MB en fp32), constante respecto a la longitud de secuencia, lo que elimina el crecimiento cuadrático de memoria típico de la atención completa.
+El modelo es un transformer recurrente que sustituye la atencion cuadratica por atencion lineal selectiva (`slab_v4`), con 16 bloques uniformes que incorporan token-shift y capas SwiGLU sin sesgos. La innovacion central es el estado recurrente de tamano fijo: durante la generacion, la memoria no crece con la longitud del texto, lo que reduce el coste de inferencia en secuencias largas y facilita el despliegue en dispositivos con recursos limitados. La dimension de cabeza (64) coincide con el tamano de chunk del kernel recurrente.
 
-El modelo fue entrenado en una única GPU de portátil de 8 GB, lo que subraya su orientación a eficiencia. El vocabulario es BPE a nivel de byte con 32.768 entradas y 256 slots de tokens especiales; el pre-tokenizador mantiene signos vocálicos y viramas junto a su letra a nivel de palabra, aunque BPE puede dividir un akshara antes de un signo vocálico dentro de una palabra. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El entrenamiento se realizo en una unica GPU de portatil de 8 GB, un dato que subraya el caracter de bajo presupuesto del proyecto. La informacion proporcionada no detalla el numero de tokens, la composicion del dataset ni si se aplicaron fases de RLHF o DPO; estos datos figuran como no disponibles. El tokenizador es un BPE a nivel de byte cuyo pre-tokenizador conserva signos vocales y viramas junto a su letra a nivel de palabra, aunque el BPE puede separar un akshara antes de un signo vocal dentro de una palabra, por lo que un akshara no siempre equivale a un token.
 
 ## Capacidades
 
-- Generación de texto fluida en canarés, tamil, telugu, malayalam e inglés.
-- Manejo razonable de peticiones simples de código y preguntas cortas.
-- Capacidades multilingües con soporte experimental para cuatro idiomas dravídicos adicionales (tulu, koya, kuvi, kolami).
-- Estado recurrente de tamaño fijo que permite generación con memoria constante independientemente de la longitud.
-- Selección de idioma en la interfaz de chat mediante comandos (`/kan`, `/tam`, `/tel`, `/mal`, `/eng`).
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Generacion de texto fluido en kannada, tamil, telugu, malayalam e ingles, segun la propia model card.
+- Manejo razonable de peticiones de codigo simples y preguntas cortas.
+- Generacion con estado recurrente de tamano fijo: la memoria de inferencia (4,85 MB en fp32) no crece con la longitud de la secuencia.
+- Capacidades multilingues centradas en lenguas dravidicas, con soporte experimental para tulu, koya, kuvi y kolami.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- No se documenta modo de razonamiento explicito (etiquetas think), vision ni audio.
 
 ## Casos de uso
 
-- Investigación en modelos recurrentes pequeños: el modelo sirve como banco de pruebas para estudiar atención lineal selectiva y estados recurrentes de tamaño fijo en lenguas de bajos recursos, gracias a su reducido tamaño y a la disponibilidad del código MIT.
-- Experimentación en lenguas dravídicas: permite evaluar la calidad de generación en canarés, tamil, telugu y malayalam en entornos académicos, con la advertencia de que las frases de evaluación fueron generadas por IA y no verificadas por hablantes nativos.
-- Despliegue en el borde y en portátiles: con 4,85 MB de estado en fp32 y 253 M de parámetros, puede ejecutarse en CPU o en GPU integrada de un portátil convencional sin necesidad de aceleradores dedicados.
-- Generación de texto asistida en dispositivos sin GPU: útil para prototipos de autocompletado o redacción en inglés y lenguas dravídicas en hardware de gama baja.
-- Estudio de degradación de memoria a largo plazo: el test interno de recall (needle-recall) permite analizar cómo decae la retención de información entre 128 y 4.096 tokens según el idioma y el formato (documento plano frente a chat).
-- Docencia y formación: su tamaño compacto y su licencia permisiva lo hacen adecuado para cursos sobre arquitecturas recurrentes, SSM y atención lineal, así como para reproducir experimentos en una sola GPU de 8 GB.
-- Pruebas de tokenización multilingüe: el vocabulario BPE con manejo especial de aksharas permite investigar el impacto de la segmentación en lenguas dravídicas.
+- Investigacion sobre modelos recurrentes pequenos: el modelo sirve como banco de pruebas para estudiar atencion lineal selectiva y estados de tamano fijo en un presupuesto de entrenamiento de una sola GPU de 8 GB.
+- Experimentacion con lenguas dravidicas de bajos recursos: permite probar tokenizacion y generacion en kannada, tamil, telugu y malayalam, y comparar el comportamiento con modelos multilingues mayores.
+- Despliegue en dispositivos de borde: con 253,54 M de parametros y estado constante, cabe en portatiles y entornos con memoria limitada, util para demos de inferencia local sin GPU.
+- Estudio de tokenizacion de escrituras indicas: el vocabulario BPE con pre-tokenizador especifico para signos vocales y viramas permite analizar como se segmentan los aksharas en la practica.
+- Generacion de texto de relleno para pruebas de infraestructura: su bajo coste de memoria lo hace adecuado para validar pipelines de inferencia (transformers con `custom_code`) antes de escalar a modelos mayores.
+- Docencia sobre arquitecturas de espacio de estados: sirve para ilustrar en clase las diferencias entre atencion cuadratica y recurrente con un modelo pequeno y reproducible.
 
 ## Benchmarks y rendimiento
 
-La model card indica explícitamente que las tablas de benchmarks publicadas con la versión 1.0 no deben citarse, ya que usaron muestras pequeñas, puntuación por palabras clave y la mejor de cuatro ejecuciones, sobreestimando el modelo. La reevaluación con lm-evaluation-harness (conjuntos de test completos y una ejecución greedy) está realizada y pendiente de revisión. Hasta entonces, no se reportan puntuaciones de benchmarks.
+Los resultados proceden de lm-evaluation-harness 0.4.14.dev0 sobre los conjuntos de test completos, zero-shot, decodificacion greedy, una ejecucion por tarea y en float32. Las cifras son precision en porcentaje, con el error estandar entre parentesis. La propia model card advierte que el modelo esta en o cerca del azar en la mayoria de pruebas.
 
-Se dispone únicamente de un test interno de memoria (needle-recall), no considerado benchmark, con 50 ítems por celda. Recuerdo exacto en documento plano:
+| Test | Azar | parentheses 1.0 | pythia-160m | SmolLM-135M | mamba-130m |
+|---|---|---|---|---|---|
+| MMLU (57 materias) | 25 | 24,09 (0,36) | 23,07 (0,35) | 25,50 (0,37) | 22,74 (0,35) |
+| HellaSwag | 25 | 27,58 (0,45) | 28,38 (0,45) | 35,16 (0,48) | 30,80 (0,46) |
+| ARC-Easy | 25 | 37,29 (0,99) | 43,64 (1,02) | 61,62 (1,00) | 47,98 (1,03) |
+| ARC-Challenge | 25 | 20,31 (1,18) | 19,45 (1,16) | 26,02 (1,28) | 19,71 (1,16) |
+| TruthfulQA mc1 | ninguno | 26,93 (1,55) | 24,11 (1,50) | 25,21 (1,52) | 23,13 (1,48) |
+| TruthfulQA mc2 | ninguno | 47,71 (1,59) | 44,31 (1,50) | 39,29 (1,46) | 41,77 (1,49) |
+| LAMBADA (accuracy) | ~0 | 23,83 (0,59) | 35,38 (0,67) | 37,69 (0,68) | 44,25 (0,69) |
+| Belebele ingles | 25 | 23,67 (1,42) | 24,22 (1,43) | 24,67 (1,44) | 23,33 (1,41) |
+| Belebele kannada | 25 | 26,22 (1,47) | 24,44 (1,43) | 22,89 (1,40) | 22,89 (1,40) |
+| Belebele tamil | 25 | 27,22 (1,48) | 23,22 (1,41) | 23,11 (1,41) | 22,78 (1,40) |
+| Belebele telugu | 25 | 26,67 (1,47) | 24,67 (1,44) | 22,89 (1,40) | 22,56 (1,39) |
+| Belebele malayalam | 25 | 26,00 (1,46) | 23,22 (1,41) | 22,89 (1,40) | 22,89 (1,40) |
+| WinoGrande | 50 | 49,96 (1,41) | 51,30 (1,40) | 53,28 (1,40) | 52,09 (1,40) |
+| PIQA | 50 | 58,27 (1,15) | 62,30 (1,13) | 68,61 (1,08) | 64,47 (1,12) |
+| BoolQ | 62,2 (siempre si) | 49,42 (0,87) | 56,91 (0,87) | 60,15 (0,86) | 55,35 (0,87) |
+| OpenBookQA | 25 | 18,60 (1,74) | 15,00 (1,60) | 23,00 (1,88) | 16,60 (1,67) |
+| XCOPA tamil | 50 | 53,80 (2,23) | 55,60 (2,22) | 56,80 (2,22) | 55,40 (2,23) |
 
-| Tokens tras el número | Inglés | Canarés | Tamil | Telugu | Malayalam |
-|--:|--:|--:|--:|--:|--:|
-| 128 | 0,96 | 0,98 | 0,96 | 1,00 | 1,00 |
-| 512 | 0,52 | 0,86 | 0,58 | 0,90 | 0,88 |
-| 1.024 | 0,08 | 0,26 | 0,04 | 0,44 | 0,36 |
-| 2.048 (elección) | 0,68 | 0,82 | 0,70 | 0,86 | 0,86 |
-| 4.096 (elección) | 0,20 | 0,32 | 0,26 | 0,24 | 0,24 |
-
-El recuerdo exacto se mantiene hasta unos 256-512 tokens, permanece por encima del azar (0,20) hasta unos 2.048 tokens y desaparece a 4.096. En formato de chat decae antes: el recuerdo exacto en inglés a 512 tokens es de 0,04. Canarés, telugu y malayalam resisten más que inglés y tamil.
+GSM8K: 0,00 exact match estricto y 1,74 flexible. Las cinco puntuaciones de Belebele caen dentro de la banda indistinguible del azar, igual que las de los modelos de comparacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el estado recurrente ocupa 4,85 MB en fp32; con 253,54 M de parámetros, los pesos en fp32 rondan 1,0 GB (tamaño del repo), y en fp16 aproximadamente 0,5 GB. No se documentan cuantizaciones oficiales.
-- GPU recomendadas: el modelo fue entrenado en una GPU de portátil de 8 GB; para inferencia basta con CPU, GPU integrada o cualquier GPU consumer.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna e incluso en CPU; el script de chat selecciona CUDA, GPU de Mac o CPU automáticamente con `--device auto`.
-- Opciones de despliegue: el código oficial está en el repositorio `parentheses-1.1` (licencia MIT), con CLI (`python -m parentheses.chat`) y API de Python basada en `transformers` y `tokenizers`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 253,54 M de parametros, en fp32 los pesos ocupan aproximadamente 1,0 GB; en fp16 unos 0,5 GB. La memoria de estado recurrente es de 4,85 MB en fp32 y constante respecto a la longitud de secuencia. Las cifras de cuantizacion no se detallan en la informacion disponible.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM libre es suficiente en fp16; el modelo se entreno en una unica GPU de portatil de 8 GB. Tambien puede ejecutarse en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090, entre otras) e incluso en portatiles sin GPU dedicada.
+- Opciones de despliegue: transformers con `custom_code` (requiere cargar el codigo del repositorio parentheses-1.1, con licencia MIT). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks publicados del modelo, por lo que la comparación se limita a características estructurales.
+| Modelo | Parametros | Contexto | MMLU | HellaSwag | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| parentheses-1.0-240M | 253,54 M | 4096 | 24,09 | 27,58 | Apache 2.0 (pesos) / MIT (codigo) | Hugging Face |
+| pythia-160m | ~160 M | no disponible | 23,07 | 28,38 | Apache 2.0 | Hugging Face |
+| SmolLM-135M | ~135 M | no disponible | 25,50 | 35,16 | Apache 2.0 | Hugging Face |
+| mamba-130m | ~130 M | no disponible | 22,74 | 30,80 | Apache 2.0 | Hugging Face |
 
-| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| parentheses-1.0-240M | 253,54 M | 4.096 | SSM recurrente con atención lineal selectiva | Apache 2.0 (pesos) / MIT (código) | Hugging Face + GitHub |
-| Mamba-2 (referencia arquitectónica) | Varía por tamaño | Varía | SSM selectivo | Apache 2.0 | Público |
-| RWKV (referencia arquitectónica) | Varía por tamaño | Varía | Recurrente lineal | Apache 2.0 | Público |
-
-No se dispone de comparativas de rendimiento con alternativas de la misma categoría en la información proporcionada.
+Los tres modelos de comparacion tienen entre 130 M y 160 M de parametros, frente a los 253,54 M de parentheses 1.0, y se entrenaron con mucho mas texto. En las tareas medidas, parentheses 1.0 queda por debajo de los tres en HellaSwag, ARC-Easy, LAMBADA y PIQA, y solo destaca ligeramente en las pruebas de Belebele en lenguas dravidicas, donde todas las puntuaciones son indistinguibles del azar. La comparativa de contexto de los modelos alternativos no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo no es una fuente de hechos: a menudo afirma datos incorrectos con confianza. No debe usarse para asesoramiento médico, legal, financiero o de seguridad.
-- Las tablas de benchmarks de la versión 1.0 no deben citarse por errores metodológicos (muestras pequeñas, puntuación por palabras clave, mejor de cuatro ejecuciones); la reevaluación está pendiente de revisión.
-- El recuerdo a largo plazo es limitado: el recuerdo exacto cae a 0,08 en inglés a 1.024 tokens y desaparece a 4.096; en formato de chat decae aún más rápido (0,04 en inglés a 512 tokens).
-- La calidad más allá de los 4.096 tokens de contexto no ha sido medida.
-- Las frases de evaluación en canarés, tamil, telugu y malayalam fueron generadas por un modelo de IA y no han sido verificadas por hablantes nativos.
-- Los idiomas tulu, koya, kuvi y kolami son experimentales.
-- La tokenización BPE puede dividir un akshara antes de un signo vocálico dentro de una palabra, por lo que un akshara no siempre corresponde a un token.
-- La licencia Apache 2.0 permite uso comercial de los pesos, pero el modelo no está diseñado para producción crítica; el código es MIT.
-- No se documentan sesgos específicos conocidos ni soporte de cuantización.
+- Rendimiento cercano al azar: MMLU (24,09) y ARC-Challenge (20,31) estan por debajo del 25 de azar; WinoGrande (49,96) y BoolQ (49,42) tambien caen en la banda del azar o por debajo de la linea base trivial. Los resultados no demuestran comprension lectora, razonamiento ni matematicas.
+- Alucinacion: la propia model card advierte que el modelo afirma hechos falsos con confianza y no es una fuente de hechos.
+- Uso prohibido por el autor: no debe emplearse para asesoramiento medico, legal, financiero ni de seguridad.
+- Contexto limitado: 4096 tokens de entrenamiento; la calidad mas alla de esa longitud no se ha medido.
+- Idiomas experimentales: tulu, koya, kuvi y kolami estan marcados como experimentales, sin garantias de calidad.
+- Tokenizacion imperfecta en escrituras indicas: el BPE puede separar un akshara antes de un signo vocal, lo que afecta a la coherencia en esas lenguas.
+- Licencia: los pesos son Apache 2.0 y el codigo MIT, lo que permite uso comercial, pero el estado del modelo y sus resultados desaconsejan cualquier despliegue en produccion.
+- Requiere `custom_code`: la carga en transformers depende del codigo del repositorio parentheses-1.1, no de una arquitectura estandar de la libreria.
+- Historial de evaluacion corregido: las tablas de la primera release 1.0 estaban sobredimensionadas (muestras pequenas, scoring por palabras clave y mejor de cuatro ejecuciones) y fueron retiradas; conviene no citar esas cifras antiguas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/uncoalesced-org/parentheses-1.0-240M
-- Repositorio de código (parentheses-1.1, MIT): https://github.com/uncoalesced/parentheses
-- Historia y explicación de los errores de benchmark: https://github.com/uncoalesced/parentheses/blob/main/HISTORY.md#the-benchmark-tables-november-2026
-- Especificación de benchmarks: https://github.com/uncoalesced/parentheses/blob/main/docs/BENCHMARK_SPEC.md
-- Resultados del test de recall: https://github.com/uncoalesced/parentheses/blob/main/eval/results/needle-recall-1.0/summary.md
-- Guía de instalación: https://github.com/uncoalesced/parentheses/blob/main/docs/SETUP.md
+- Repositorio de codigo (MIT): https://github.com/uncoalesced/parentheses
+- Historial y correccion de las tablas de benchmark: https://github.com/uncoalesced/parentheses/blob/main/HISTORY.md#the-benchmark-tables-november-2026
+- Especificacion del protocolo de evaluacion: https://github.com/uncoalesced/parentheses/blob/main/docs/BENCHMARK_SPEC.md
 - lm-evaluation-harness: https://github.com/EleutherAI/lm-evaluation-harness
-- Dataset Belebele: https://huggingface.co/datasets/facebook/belebele

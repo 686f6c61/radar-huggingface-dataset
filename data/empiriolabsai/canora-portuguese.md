@@ -1,11 +1,12 @@
 # empiriolabsai/canora-portuguese
 
 ## Resumen
-Canora Portuguese es un modelo de síntesis de voz (text-to-speech) especializado en portugués de Brasil, desarrollado por EmpirioLabs. Se trata de un ajuste fino (finetune) del conocido Kokoro-82M de hexgrad, del que hereda la arquitectura y el tamaño: 82 millones de parámetros, una cifra muy reducida que lo sitúa en la categoría de modelos ligeros aptos para inferencia en CPU y en dispositivos con recursos limitados. El modelo incorpora dos voces, `beatriz` (femenina) y `rafael` (masculina), y se distribuye con pesos ONNX en precisión completa, media e int8.
 
-La relevancia del modelo radica en su enfoque práctico: el autor publica métricas comparativas frente a las voces en portugués del propio Kokoro-82M y frente a varias voces de Piper, midiendo la tasa de error de palabra (WER) tras transcripción con Whisper large-v3 y la naturalidad estimada con UTMOS. Según esos datos, Canora Portuguese obtiene los mejores valores de naturalidad de la comparativa y un WER a la altura de la mejor voz de Kokoro, con un tamaño de fichero int8 de solo 115 MB.
+Canora Portuguese es un modelo de síntesis de voz (text-to-speech) especializado en portugués de Brasil, desarrollado por EmpirioLabs. Se trata de un ajuste fino (finetune) del conocido Kokoro-82M de hexgrad, del que hereda su arquitectura compacta de 82 millones de parámetros y su velocidad de inferencia. El modelo incorpora dos voces predefinidas, `beatriz` (femenina) y `rafael` (masculina), y está pensado para generar audio natural en portugués brasileño con una calidad superior a las alternativas ligeras del ecosistema, como las voces de Piper.
 
-La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, lo que junto con su formato ONNX y su compatibilidad con transformers.js lo convierte en una opción atractiva para integrar síntesis de voz en portugués de Brasil dentro de aplicaciones web y servicios en producción.
+La relevancia del modelo radica en su combinación de tamano reducido, licencia permisiva y calidad medida. Frente a las voces nativas de Kokoro-82M para portugués (`pf_dora`, `pm_alex`, `pm_santa`) y frente a las voces de Piper, Canora Portuguese obtiene el mejor WER (2,97% con `beatriz`) y la mejor puntuación de naturalidad UTMOS (4,19 con `beatriz`), según las mediciones publicadas por el propio autor sobre 200 frases no vistas. Además, maneja de forma explícita la lectura de números, fechas, horas y precios al estilo brasileño.
+
+El modelo se distribuye con pesos en formato ONNX (precisión completa, media precisión e int8) para su uso con ONNX Runtime y transformers.js, además de cargarse con el paquete estándar `kokoro` de Python. Su licencia Apache 2.0 permite uso comercial sin restricciones adicionales, lo que lo hace atractivo para integraciones en producto.
 
 ## Especificaciones tecnicas
 
@@ -15,38 +16,43 @@ La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, lo q
 | Parametros totales | 82 millones |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | ONNX en precisión completa, media precisión (half) e int8; pesos PyTorch |
+| Tipos de cuantizacion | ONNX en precisión completa, media precisión e int8 |
 | Idiomas soportados | Portugués (pt), con foco en portugués de Brasil (pt-BR) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors/PyTorch, ONNX (full, half, int8); compatible con transformers.js |
+| Formato de pesos | ONNX (precisión completa, fp16 e int8); carga con paquete `kokoro` |
+| Voces | `beatriz` (femenina), `rafael` (masculina) |
+| Tamano del repositorio | 0,9 GB |
+| Tamano del archivo int8 | 115 MB |
 
 ## Arquitectura y entrenamiento
-Canora Portuguese es un ajuste fino de hexgrad/Kokoro-82M, un modelo de síntesis de voz de 82 millones de parámetros cuya arquitectura se corresponde con la familia StyleTTS 2 (así lo indica el tag `style_text_to_speech_2` de Hugging Face). El modelo base emplea un pipeline de texto a fonemas seguido de un modelo acústico con estilización, y se carga mediante el paquete estándar `kokoro` de Python. El repositorio incluye además un módulo de texto a fonemas en un único fichero que invoca `espeak-ng`.
 
-No se dispone de información detallada sobre el corpus de entrenamiento del ajuste fino: la model card no especifica el número de horas de audio, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente a TTS). Sí se documenta que el modelo maneja correctamente números, fechas, horas y precios con la pronunciación habitual de un hablante brasileño, lo que sugiere un trabajo específico de normalización textual en el pipeline de fonemización.
+Canora Portuguese hereda la arquitectura de Kokoro-82M, un modelo de síntesis de voz de 82 millones de parámetros basado en StyleTTS 2, tal como indica el tag `style_text_to_speech_2`. El modelo original de Kokoro está disenado para ser ligero y rápido, y esta variante mantiene ese perfil: el autor afirma que "la arquitectura es la de Kokoro-82M, por lo que coincide con Kokoro-82M en la misma máquina" en términos de velocidad. El pipeline incluye un módulo de texto a fonemas (text-to-phoneme) de un solo archivo incluido en el repositorio, que invoca `espeak-ng`.
 
-La innovación principal no está en la arquitectura, heredada íntegramente de Kokoro-82M, sino en la adaptación al portugués de Brasil con dos voces y en la publicación de pesos ONNX en tres precisiones, pensados para ONNX Runtime y transformers.js. El modelo incluye pesos en precisión completa, media e int8, lo que facilita el despliegue tanto en servidor como en navegador.
+No se dispone de información detallada sobre el conjunto de datos de entrenamiento (número de tokens, composición del dataset, horas de audio) ni sobre si se aplicaron técnicas de RLHF o DPO. La model card únicamente indica que es un finetune de `hexgrad/Kokoro-82M` y que se ha evaluado sobre 200 frases en portugués que el modelo no había visto. Tampoco se detalla la innovación técnica del ajuste más allá de la adaptación al portugués brasileño y el manejo de números, fechas, horas y precios.
 
 ## Capacidades
-- Síntesis de voz en portugués de Brasil con dos voces diferenciadas: `beatriz` (femenina) y `rafael` (masculina).
-- Lectura correcta de números, fechas, horas y precios según la convención del portugués brasileño.
-- Generación de audio a partir de texto con el paquete estándar `kokoro` de Python.
-- Inferencia mediante ONNX Runtime en precisión completa, media e int8.
-- Ejecución en navegador mediante transformers.js gracias a los pesos ONNX publicados.
-- Identificación robusta como portugués por parte de Whisper large-v3, con probabilidad media de 0,99 o superior en todas las voces evaluadas.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada; es un modelo exclusivamente de texto a voz.
+
+- Síntesis de voz en portugués de Brasil con dos voces: `beatriz` (femenina) y `rafael` (masculina).
+- Lectura natural de números, fechas, horas y precios con las convenciones del portugués brasileño (por ejemplo, "R$ 5,50" o "14h35").
+- Generación de audio a partir de texto con calidad medida mediante WER y UTMOS.
+- Carga con el paquete estándar `kokoro` de Python, además de un módulo de texto a fonemas incluido en el repositorio.
+- Ejecución en navegador mediante transformers.js y ONNX Runtime (pesos ONNX incluidos).
+- Identificación de idioma fiable: `openai/whisper-large-v3` clasifica las voces como portugués con probabilidad media de 0,99 o superior.
+- No se mencionan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
 
 ## Casos de uso
-- Audiolibros y lectura asistida: el modelo puede convertir textos largos en audio en portugués de Brasil con una velocidad de 2,5 a 3,2 veces tiempo real según el backend, lo que permite procesar volúmenes considerables en servidores modestos.
-- Asistentes de voz para atención al cliente: con dos voces disponibles y una latencia baja derivada de sus 82 millones de parámetros, puede integrarse en sistemas de respuesta interactiva que necesiten síntesis en tiempo casi real.
-- Accesibilidad web: los pesos ONNX y la compatibilidad con transformers.js permiten ejecutar la síntesis directamente en el navegador, sin enviar el texto a un servidor, para lectores de pantalla y funciones de lectura en voz alta.
-- Locución de contenidos para marketing y medios: la naturalidad medida (UTMOS 4,19 para `beatriz` y 4,04 para `rafael`) y la corrección en la lectura de precios y fechas lo hacen adecuado para anuncios, promociones y boletines de noticias.
-- Sistemas de megafonía y transporte público: la lectura correcta de horas y plataformas (por ejemplo, "às 14h35 da plataforma 5") encaja en anuncios automatizados de estaciones y aeropuertos.
-- Prototipado y demos de aplicaciones de voz: el tamaño reducido (115 MB en int8) y la licencia Apache 2.0 permiten incluirlo en entornos de desarrollo y pruebas sin coste de licencia ni infraestructura GPU.
-- Generación de voces para vídeos y pódcast en portugués de Brasil: la disponibilidad de dos timbres permite alternar narradores en un mismo proyecto con una única dependencia.
+
+- Audiolibros y narración automatizada: el modelo puede convertir textos largos en audio con dos voces distintas, lo que permite alternar narradores o asignar voces a personajes. Su tamano de 82M y su velocidad (hasta 3,2x tiempo real en ONNX int8) facilitan el procesado por lotes de capítulos completos.
+- Asistentes de voz para atención al cliente: integrado en un pipeline de IVR o chatbot, puede leer respuestas generadas por un LLM en portugués brasileño con una naturalidad medida de UTMOS 4,19, adecuada para interacciones telefónicas.
+- Lectura de precios y disponibilidad en comercio electrónico: el manejo explícito de precios ("R$ 5,50") y horas ("14h35") lo hace idóneo para anuncios de producto, confirmaciones de pedido o mensajes de estado en portugués de Brasil.
+- Accesibilidad y lectura de pantalla: puede emplearse como motor TTS para aplicaciones de lectura de textos, noticias o documentos en portugués, con un archivo int8 de 115 MB que cabe en dispositivos con recursos limitados.
+- Generación de contenido para redes sociales y vídeo: creación de locuciones para vídeos cortos, pódcast o anuncios con dos voces, sin coste de licencia gracias a Apache 2.0.
+- Sistemas de anuncios públicos y transporte: lectura de horarios, plataformas y avisos ("O trem para São Paulo sai às 14h35 da plataforma 5"), un caso que la model card usa como ejemplo de muestra.
+- Integración en aplicaciones web sin backend: gracias a los pesos ONNX y transformers.js, puede ejecutarse en el navegador del usuario, reduciendo la latencia y el coste de infraestructura.
 
 ## Benchmarks y rendimiento
-Datos publicados por EmpirioLabs el 2026-11-24 sobre 200 frases en portugués no vistas durante el entrenamiento. La transcripción se realizó con `openai/whisper-large-v3` y el WER compara la transcripción con el texto original (menor es mejor). UTMOS estima la naturalidad en una escala de 1 a 5 (mayor es mejor).
+
+Resultados publicados por EmpirioLabs el 24 de noviembre de 2026 sobre 200 frases en portugués no vistas. El WER se calcula transcribiendo con `openai/whisper-large-v3` y comparando con el texto original (menor es mejor); UTMOS estima la naturalidad en una escala de 1 a 5 (mayor es mejor).
 
 | Sistema | WER | UTMOS |
 |---|---:|---:|
@@ -60,45 +66,46 @@ Datos publicados por EmpirioLabs el 2026-11-24 sobre 200 frases en portugués no
 | Piper `pt_BR-edresson-low` | 11,93% | 2,84 |
 | Piper `pt_BR-jeff-medium` | 15,72% | 2,43 |
 
-Con los pesos int8, el mismo conjunto de frases arroja para `beatriz` un WER de 3,26% y UTMOS de 3,43, y para `rafael` un WER de 3,38% y UTMOS de 3,33.
+Con cuantización int8, el autor reporta `beatriz` con 3,26% WER y UTMOS 3,43, y `rafael` con 3,38% WER y UTMOS 3,33 sobre las mismas frases.
 
-En identificación de idioma, la probabilidad media de portugués según Whisper large-v3 es de 0,99 para `beatriz` y `rafael`, y de entre 0,99 y 1,00 para las voces comparadas.
-
-En velocidad, medida sobre 60 frases con 4 hilos de un AMD EPYC 7713 de 64 núcleos, se obtienen 2,5 veces tiempo real con PyTorch, 2,8 veces con ONNX en precisión completa y 3,2 veces con ONNX int8.
+Velocidad medida sobre 60 frases con 4 hilos de un AMD EPYC 7713 de 64 núcleos (segundos de audio por segundo de cómputo): PyTorch 2,5x tiempo real, ONNX precisión completa 2,8x, ONNX int8 3,2x. El autor indica que la velocidad depende del procesador y del número de hilos.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explícita; con 82 millones de parámetros, los pesos en precisión completa ocupan del orden de 330 MB y el fichero ONNX int8 es de 115 MB, por lo que la huella de memoria es muy reducida.
-- GPU recomendadas: no se especifican; el modelo está pensado para ejecutarse también en CPU. Cualquier GPU consumer reciente (por ejemplo, RTX 4090 o inferiores) dispone de memoria más que suficiente.
-- Cabe en GPU consumer: sí, con amplio margen, dado el tamaño del modelo.
-- Opciones de despliegue: paquete `kokoro` de Python con PyTorch, ONNX Runtime (precisión completa, half e int8) y transformers.js para navegador. Requiere `espeak-ng` instalado en el sistema para el módulo de texto a fonemas.
-- Latencia y throughput: 2,5 veces tiempo real con PyTorch, 2,8 con ONNX full y 3,2 con ONNX int8, medidos en 4 hilos de un AMD EPYC 7713. El rendimiento depende del procesador y del número de hilos; según el autor, al compartir arquitectura con Kokoro-82M iguala a este en la misma máquina.
+
+- VRAM estimada para inferencia: no disponible de forma explícita; con 82 millones de parámetros, el modelo es muy ligero. El archivo ONNX int8 ocupa 115 MB, por lo que la huella de memoria es reducida.
+- GPU recomendadas: no se especifican en la información disponible. Dado el tamano del modelo, cualquier GPU consumer moderna debería ser suficiente; el autor mide velocidad en CPU (AMD EPYC 7713), no en GPU.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con unos pocos GB de VRAM, aunque no se aportan cifras concretas.
+- Opciones de despliegue: paquete `kokoro` de Python, ONNX Runtime, transformers.js (navegador). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS de este tipo).
+- Latencia y throughput: 2,5x tiempo real con PyTorch, 2,8x con ONNX precisión completa y 3,2x con ONNX int8, medidos en CPU de 64 núcleos con 4 hilos.
+- Requiere `espeak-ng` instalado en el sistema para el módulo de texto a fonemas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | WER (pt-BR) | UTMOS | Licencia | Formatos |
+| Modelo | Parámetros | Idiomas | WER (pt-BR) | UTMOS | Licencia | Formato |
 |---|---|---:|---:|---:|---|---|
-| Canora Portuguese | 82 M | pt-BR | 2,97% (`beatriz`) / 3,43% (`rafael`) | 4,19 / 4,04 | Apache 2.0 | PyTorch, ONNX (full, half, int8) |
-| Kokoro-82M (`pf_dora`, `pm_alex`, `pm_santa`) | 82 M | múltiples, incl. pt | 2,97% / 3,14% / 4,42% | 3,73 / 3,51 / 3,03 | Apache 2.0 | PyTorch, ONNX |
-| Piper `pt_BR-cadu-medium` | no disponible | pt-BR | 5,30% | 3,81 | no disponible en la información | no disponible |
-| Piper `pt_BR-faber-medium` | no disponible | pt-BR | 6,99% | 3,43 | no disponible en la información | no disponible |
+| Canora Portuguese | 82M | pt-BR | 2,97% (beatriz) | 4,19 | Apache 2.0 | ONNX, kokoro |
+| Kokoro-82M (`pf_dora`) | 82M | pt | 2,97% | 3,73 | Apache 2.0 | PyTorch, ONNX |
+| Piper `pt_BR-cadu-medium` | no disponible | pt-BR | 5,30% | 3,81 | no disponible | ONNX |
+| Piper `pt_BR-faber-medium` | no disponible | pt-BR | 6,99% | 3,43 | no disponible | ONNX |
 
-Frente a las voces en portugués de Kokoro-82M, Canora mejora la naturalidad de forma clara (UTMOS 4,19 frente al máximo de 3,73) manteniendo un WER equivalente al mejor de ellas. Frente a Piper, la ventaja en WER es notable en todas las voces comparadas y la naturalidad supera a la mejor de Piper (3,81).
+Canora Portuguese iguala el mejor WER de Kokoro-82M `pf_dora` (2,97%) y lo supera claramente en naturalidad (4,19 frente a 3,73). Frente a las voces de Piper, mejora tanto el WER como el UTMOS en todos los casos comparados. La licencia Apache 2.0 es común con Kokoro-82M; para Piper no se detalla en la información disponible.
 
 ## Limitaciones y advertencias
-- Solo cubre portugués de Brasil; no se documenta soporte para portugués europeo ni para otros idiomas.
-- Solo dispone de dos voces (`beatriz` y `rafael`); no se documenta clonación de voz ni control fino de prosodia o emoción.
-- La cuantización int8 degrada la calidad de forma medible: el UTMOS cae de 4,19 a 3,43 en `beatriz` y de 4,04 a 3,33 en `rafael`, con un aumento del WER de aproximadamente 0,3 puntos en `beatriz`.
-- Las métricas publicadas (WER y UTMOS) proceden del propio autor y se basan en 200 frases; no se dispone de evaluaciones independientes.
-- No se documentan sesgos demográficos, acentos regionales cubiertos ni comportamiento ante texto con ruido, abreviaturas no convencionales o código mixto.
-- Requiere `espeak-ng` instalado en el sistema para la fonemización, lo que añade una dependencia externa en el despliegue.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Kokoro-82M conserva su propia licencia, que conviene verificar para el uso previsto.
-- No se han publicado resultados de benchmarks de razonamiento, código o matemáticas porque el modelo no realiza esas tareas.
+
+- Solo soporta portugués (con foco en portugués de Brasil); no se ha entrenado para otros idiomas.
+- Solo dispone de dos voces (`beatriz` y `rafael`); no hay clonación de voz ni voces personalizadas.
+- No se detalla el conjunto de entrenamiento, por lo que se desconoce el sesgo de los datos (acentos regionales, género, edad) y el riesgo de alucinación o artefactos en textos fuera de dominio.
+- La cuantización int8 reduce la naturalidad de forma notable (UTMOS de 4,19 a 3,43 en `beatriz`), por lo que en producción conviene evaluar el equilibrio entre tamano y calidad.
+- Requiere `espeak-ng` para el módulo de texto a fonemas, lo que anade una dependencia del sistema.
+- Los benchmarks son mediciones del propio autor sobre 200 frases; no hay una evaluación independiente publicada en la información disponible.
+- Aunque la licencia Apache 2.0 permite uso comercial, conviene verificar las licencias de las dependencias (`espeak-ng`, `kokoro`) en el contexto de despliegue.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/empiriolabsai/canora-portuguese
 - Modelo base Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
+- Demo en Spaces: https://huggingface.co/spaces/empiriolabsai/canora-text-to-speech
 - Web de EmpirioLabs: https://empiriolabs.ai
-- Todos los modelos de EmpirioLabs: https://huggingface.co/empiriolabsai
 - Plataforma de EmpirioLabs: https://platform.empiriolabs.ai
-- Discord de EmpirioLabs: https://discord.gg/bM52azW4ZD
-- Gráfico de resultados: https://media.empiriolabs.ai/assets/hf/canora-portuguese/v1/results.png
+- Organización en Hugging Face: https://huggingface.co/empiriolabsai
+- Discord: https://discord.gg/bM52azW4ZD

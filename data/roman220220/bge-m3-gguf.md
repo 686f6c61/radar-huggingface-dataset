@@ -2,109 +2,112 @@
 
 ## Resumen
 
-bge-m3-GGUF es una conversión al formato GGUF del modelo de embeddings multilingüe BAAI/bge-m3, publicada por el usuario roman220220 (IPSupport LLC) como parte del stack de herramientas locales LLMTray. El modelo original, desarrollado por el Beijing Academy of Artificial Intelligence (BAAI), es un encoder XLM-RoBERTa de 568 millones de parámetros que genera vectores densos de 1024 dimensiones con una ventana de contexto de 8192 tokens y cobertura de más de 100 idiomas. Esta conversión conserva únicamente la salida densa (token CLS, normalizada L2), descartando las cabezas sparse (lexical) y multi-vector (ColBERT) del modelo original.
+bge-m3-GGUF es una conversión a formato GGUF del modelo de embeddings multilingüe BAAI/bge-m3, publicada por el usuario roman220220 (vinculado al proyecto IPSupport/LLMTray). El modelo original, desarrollado por el Beijing Academy of Artificial Intelligence (BAAI), es un codificador XLM-RoBERTa de 568 millones de parámetros que genera vectores densos de 1024 dimensiones con una ventana de contexto de 8192 tokens y cobertura de más de 100 idiomas. Esta conversión permite ejecutar el modelo en llama.cpp y en cualquier aplicación que sirva embeddings a través de `llama-server`, sin necesidad de PyTorch.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de recuperación de alta calidad en llama.cpp y llama-server sin dependencias de PyTorch, con tamaños que van desde 438 MB (Q4_K_M) hasta 1158 MB (F16). El autor documenta una validación cuantitativa frente al original en fp32 sobre 10.240 textos, con métricas de similitud coseno, recuperación de traducciones y recuperación de código, lo que aporta trazabilidad al proceso de cuantización poco habitual en conversiones comunitarias.
+La relevancia de esta ficha radica en que ofrece builds cuantizados medidos rigurosamente contra el modelo original en fp32, con métricas de similitud coseno y solapamiento de recuperación sobre 12.039 textos. El autor documenta que Q8_0 es prácticamente indistinguible del original (coseno medio de 0,99958 en frases y 0,9983 en textos largos) con la mitad del tamaño de F16, mientras que Q4_K_M degrada notablemente los vectores de entradas largas.
 
-El modelo está pensado para búsqueda semántica, RAG y memoria de proyectos en aplicaciones locales, y su licencia MIT (heredada del modelo base) facilita su integración en productos comerciales.
+El modelo está pensado exclusivamente para embeddings densos: las cabezas sparse (léxica) y multi-vector (ColBERT) del BGE-M3 original no están incluidas en estos archivos. La licencia es MIT y el repositorio ocupa 3,2 GB en total, con builds individuales que van desde 438 MB (Q4_K_M) hasta 1158 MB (F16).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (encoder transformer), pooling CLS, salida densa |
-| Parametros totales | 566.703.104 |
+| Arquitectura | XLM-RoBERTa (encoder transformer), pooling CLS con normalización L2 |
+| Parametros totales | 566.703.104 (568 M) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 8192 tokens |
 | Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M |
-| Idiomas soportados | más de 100 (modelo base multilingüe; el repo no declara lista explícita) |
+| Idiomas soportados | más de 100 idiomas (según el modelo base BAAI/bge-m3) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (para llama.cpp) |
+| Formato de pesos | GGUF (para llama.cpp); el original en safetensors/PyTorch |
 | Dimension de embedding | 1024 |
-| Tamano del repo | 3,2 GB |
-| Revision del modelo base | 5617a9f |
-| Herramienta de conversion | llama.cpp b12751 |
+| Revision del modelo base | 5617a9f (BAAI/bge-m3) |
+| Version de llama.cpp usada | b12751 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base BAAI/bge-m3 es un encoder XLM-RoBERTa de 568 millones de parámetros entrenado para producir representaciones densas, sparse y multi-vector de forma conjunta (Multi-Functionality, Multi-Linguality y Multi-Granularity). Esta conversión GGUF conserva exclusivamente la funcionalidad densa: el vector se obtiene del token CLS y se normaliza L2, y llama.cpp lee la configuración de pooling CLS directamente del archivo. Las cabezas sparse y ColBERT no están incluidas en los ficheros.
+El modelo subyacente es BAAI/bge-m3, un encoder XLM-RoBERTa de 568 millones de parámetros entrenado por BAAI para generar embeddings multilingües de propósito general. El modelo original soporta tres tipos de salida: embeddings densos, sparse (léxicos) y multi-vector (estilo ColBERT); esta conversión GGUF incluye únicamente la salida densa, correspondiente al token CLS normalizado en L2, cuyo pooling se lee directamente desde el archivo GGUF.
 
-La conversión se realizó con llama.cpp b12751 y el autor midió cada build frente al modelo original en PyTorch fp32 sobre 10.240 textos, incluyendo pares de Tatoeba para ruso, ucraniano, chino, japonés y alemán contra inglés, y funciones de la biblioteca estándar de Python para recuperación de código. También verificó la equivalencia del tokenizador: los IDs de llama.cpp coinciden con los de transformers en 519 textos comprobados, sin diferencias. El autor advierte que el tokenizador de BAAI convierte un salto de línea final en un token extra antes de `</s>`, por lo que recomienda eliminar espacios finales antes de generar embeddings para mantener la consistencia entre implementaciones.
+Esta publicación no entrena el modelo: es una conversión y cuantización realizada con llama.cpp b12751, con cada build evaluado contra el original en PyTorch (fp32). El pipeline, los scripts y las mediciones completas están en el repositorio `rromenskyi/quant-ternary`, carpeta `bge-m3-quant/`. La evaluación se hizo sirviendo cada build mediante `llama-server --embedding` (endpoint `/v1/embeddings`) sobre 12.039 textos: pares de traducción de Tatoeba para ruso, ucraniano, chino, japonés y alemán contra inglés, 1.000 funciones de la librería estándar de Python y 39 módulos completos de 5–6,5k tokens. No se dispone de información sobre el dataset de entrenamiento original en la información proporcionada.
 
 ## Capacidades
 
-- Generación de embeddings densos de 1024 dimensiones para textos de hasta 8192 tokens.
-- Similitud semántica y búsqueda por similitud (pipeline `feature-extraction` / `sentence-similarity`).
-- Recuperación multilingüe: el autor valida recuperación de traducciones en ruso, ucraniano, chino, japonés y alemán frente a inglés.
-- Recuperación de código: validada con docstrings de funciones de la biblioteca estándar de Python.
-- Sin prefijos de consulta ni de documento: BGE-M3 no los utiliza, a diferencia de otros modelos de la familia BGE.
-- Servicio mediante API compatible con OpenAI (`/v1/embeddings`) a través de `llama-server --embedding`.
-- No incluye salidas sparse (lexical) ni multi-vector (ColBERT).
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Generación de embeddings densos de 1024 dimensiones para búsqueda semántica y similitud de frases.
+- Recuperación multilingüe: cobertura de más de 100 idiomas, con evaluación específica en ruso, ucraniano, chino, japonés y alemán contra inglés.
+- Recuperación de código: capacidad medida para que un docstring localice su función entre 1.000 candidatas.
+- Procesamiento de textos largos: ventana de 8192 tokens, adecuada para documentos completos y módulos de código extensos.
+- Compatibilidad con el endpoint OpenAI `/v1/embeddings` a través de `llama-server`.
+- Sin prefijos de consulta ni de documento: BGE-M3 no los requiere.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es un modelo exclusivamente de extracción de características.
+- No incluye salidas sparse ni multi-vector (ColBERT).
 
 ## Casos de uso
 
-- Búsqueda semántica en documentación local: indexar ficheros de proyecto y recuperar fragmentos relevantes por similitud coseno, aprovechando la ventana de 8192 tokens para indexar secciones completas sin trocear en exceso.
-- RAG sobre bases de conocimiento privadas: generar embeddings de chunks y consultas en un servidor llama.cpp local, sin enviar datos a servicios externos, con Q8_0 como equilibrio recomendado entre tamaño (635 MB) y fidelidad (coseno medio 0,99958 frente al original).
-- Memoria de agentes y asistentes: almacenar interacciones pasadas como vectores y recuperar contexto relevante en conversaciones multi-turno, integrándolo en aplicaciones como LLMTray.
-- Deduplicación y agrupación de textos multilingües: detectar documentos o registros duplicados en corpus con varios idiomas, dado el soporte de más de 100 lenguas del modelo base.
-- Recuperación de código en asistentes de programación: localizar la función que corresponde a una descripción en lenguaje natural, con una tasa de recuperación de código del 74,2 % en la prueba del autor (idéntica al original en Q8_0).
-- Búsqueda transfronteriza en atención al cliente: emparejar consultas de usuarios en un idioma con artículos de ayuda en otro, con una recuperación de traducción del 95,87 % en Q8_0 (ligeramente superior al 95,83 % del original en la prueba del autor).
-- Despliegue en entornos con memoria limitada: usar Q4_K_M (438 MB) o Q5_K_M (468 MB) cuando el presupuesto de RAM es crítico, asumiendo una reordenación de resultados de aproximadamente un sexto del top-10 en Q4_K_M.
+- Búsqueda semántica en documentación técnica: indexar manuales y artículos y recuperar fragmentos relevantes mediante similitud coseno, aprovechando la ventana de 8192 tokens para indexar secciones completas sin trocear en exceso.
+- Recuperación aumentada (RAG) local: servir embeddings desde `llama-server` en una máquina sin GPU dedicada, con el build Q8_0 (635 MB), manteniendo los datos en local sin llamadas a APIs externas.
+- Búsqueda de código en repositorios: usar la recuperación de código medida por el autor (docstring a cuerpo de función) para construir un buscador de funciones de la librería estándar o de un codebase propio.
+- Sistemas multilingües de atención al cliente: emparejar consultas de usuarios en distintos idiomas con artículos de ayuda en inglés, gracias a la recuperación de traducción evaluada (95,87 % top-1 con Q8_0).
+- Deduplicación y agrupación de documentos: calcular embeddings de grandes colecciones de textos y agrupar por similitud para eliminar duplicados o clasificar contenido.
+- Memoria de agentes y asistentes: indexar el historial de conversaciones o notas de proyecto y recuperar contexto relevante, como hace LLMTray con archivos de proyecto y memoria.
+- Filtrado de textos largos: comparar módulos o documentos de 5–6,5k tokens mediante un único vector, siempre que se use Q8_0 o superior para preservar la fidelidad en entradas largas.
 
 ## Benchmarks y rendimiento
 
-El autor no publica benchmarks estándar (MMLU, MTEB) en la información disponible, pero sí mediciones propias de fidelidad frente al modelo original en fp32 sobre 10.240 textos:
+El autor publica mediciones de fidelidad frente al modelo original en PyTorch (fp32) sobre 12.039 textos. La tabla siguiente resume los datos disponibles:
 
-| Build | Tamano | Coseno medio / minimo | Recuperacion traduccion | Recuperacion codigo | Solapamiento top-10 |
-|---|---|---|---|---|---|
-| Original (PyTorch fp32) | 2,27 GB | — | 95,83 % | 74,2 % | — |
-| F16 | 1158 MB | 0,99999 / 0,9996 | 95,83 % | 74,2 % | 99,7 % |
-| Q8_0 | 635 MB | 0,99958 / 0,998 | 95,87 % | 74,2 % | 97,2 % |
-| Q6_K | 499 MB | 0,9965 / 0,984 | 95,79 % | 72,5 % | 92,8 % |
-| Q5_K_M | 468 MB | 0,9937 / 0,974 | 95,79 % | 74,2 % | 90,2 % |
-| Q4_K_M | 438 MB | 0,9826 / 0,928 | 95,88 % | 75,8 % | 84,4 % |
+| Build | Tamano | Coseno medio/min (frases) | Coseno medio/min (codigo) | Coseno medio/min (textos largos) | Recuperacion traduccion | Recuperacion codigo | Solapamiento top-10 |
+|---|---|---|---|---|---|---|---|
+| original (fp32) | 2,27 GB | — | — | — | 95,83 % | 49,7 % | — |
+| F16 | 1158 MB | 0,99999 / 0,9999 | 0,99999 / 0,9996 | 0,99994 / 0,9995 | 95,83 % | 49,7 % | 99,6 % |
+| Q8_0 | 635 MB | 0,99958 / 0,998 | 0,99931 / 0,998 | 0,9983 / 0,997 | 95,87 % | 49,6 % | 97,1 % |
+| Q6_K | 499 MB | 0,9966 / 0,984 | 0,9948 / 0,987 | 0,9903 / 0,987 | 95,79 % | 50,0 % | 92,7 % |
+| Q5_K_M | 468 MB | 0,9939 / 0,974 | 0,9893 / 0,981 | 0,9794 / 0,974 | 95,79 % | 49,6 % | 90,0 % |
+| Q4_K_M | 438 MB | 0,9828 / 0,928 | 0,9721 / 0,950 | 0,9461 / 0,934 | 95,88 % | 48,9 % | 84,0 % |
 
-El autor indica que las mediciones con entradas largas (5–8k tokens) estaban pendientes de publicación en el momento de redactar la model card. También señala que los vectores de su Q8_0 son idénticos (coseno 1,000000) a los de ggml-org/bge-m3-Q8_0-GGUF, con una diferencia menor en un flag de metadatos del tokenizador, por lo que los índices construidos con cualquiera de los dos son intercambiables.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que se trata de un modelo de embeddings y no de generación. El autor indica además que su Q8_0 comparte tensores con `ggml-org/bge-m3-Q8_0-GGUF` (coseno ≥ 0,9999999 entre vectores), por lo que un índice construido con cualquiera de los dos funciona con el otro.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: entre 438 MB (Q4_K_M) y 1158 MB (F16) solo para los pesos; hay que sumar el espacio para el contexto (hasta 8192 tokens) y los buffers de cómputo de llama.cpp.
-- Cabe en cualquier GPU consumer con al menos 2 GB de memoria libre, e incluso en CPU con llama.cpp.
-- GPU recomendadas: no se especifican en la información disponible; para uso en servidor, cualquier GPU con soporte CUDA, Metal o Vulkan que ejecute llama.cpp es suficiente dado el tamaño del modelo.
-- Despliegue: llama.cpp y llama-server (`--embedding`), con API compatible con OpenAI en `/v1/embeddings`. El autor no menciona soporte explícito de vLLM, TGI u Ollama en la información disponible.
-- Parámetros de servidor indicados por el autor: `-c 8192 -b 8192 -ub 8192`; `-ub` debe ser al menos la longitud del input más largo, ya que llama-server rechaza entradas más largas en lugar de truncarlas.
+- VRAM estimada: entre 438 MB (Q4_K_M) y 1158 MB (F16) solo para los pesos; añadir memoria para el contexto de hasta 8192 tokens, que puede elevar el consumo a varios GB según el lote.
+- Cabe en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090 e incluso iGPU con suficiente memoria compartida. También funciona en CPU.
+- GPU recomendadas para producción con alto throughput: A100, H100 o L4 para servir lotes grandes de embeddings.
+- Despliegue mediante `llama-server -m bge-m3-q8_0.gguf --embedding --port 8080 -c 8192 -b 8192 -ub 8192`, con `-ub` igual o mayor que la entrada más larga en tokens (el servidor rechaza entradas más largas en lugar de truncarlas).
+- Alternativas de despliegue: llama.cpp directamente, Ollama u otras herramientas compatibles con GGUF; en macOS el autor recomienda los builds MLX (8-bit, fp16, 6-bit).
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension | Formatos | Licencia | Notas |
+| Modelo | Parametros | Contexto | Dimension | Licencia | Formato | Notas |
 |---|---|---|---|---|---|---|
-| bge-m3-GGUF (esta ficha) | 566,7 M | 8192 | 1024 | GGUF (F16 a Q4_K_M) | MIT | Solo salida densa; validado frente al original |
-| BAAI/bge-m3 (original) | 568 M | 8192 | 1024 | safetensors (PyTorch) | MIT | Salidas densa, sparse y ColBERT; requiere transformers |
-| ggml-org/bge-m3-Q8_0-GGUF | 568 M | 8192 | 1024 | GGUF Q8_0 | MIT | Vectores idénticos al Q8_0 de esta ficha según el autor |
-| Otros modelos de embeddings comparables | no disponible | no disponible | no disponible | no disponible | no disponible | No se proporcionan datos de alternativas en la información disponible |
+| roman220220/bge-m3-GGUF (esta ficha) | 568 M | 8192 | 1024 | MIT | GGUF | Solo embeddings densos; cuantizaciones medidas contra el original |
+| BAAI/bge-m3 (original) | 568 M | 8192 | 1024 | MIT | safetensors | Incluye salidas dense, sparse y multi-vector; requiere PyTorch |
+| ggml-org/bge-m3-Q8_0-GGUF | 568 M | 8192 | 1024 | MIT | GGUF | Mismos tensores que el Q8_0 de esta ficha; difiere en un flag de metadatos del tokenizer |
+| roman220220/bge-m3-mlx-8bit | 568 M | 8192 | 1024 | MIT | MLX | Build para Apple Silicon, 610 MB; más cercano al original que Q8_0 según el autor |
+
+No se dispone de datos comparativos de rendimiento frente a otros modelos de embeddings (por ejemplo, e5 o gte) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo embeddings densos: las salidas sparse (lexical) y multi-vector (ColBERT) del modelo original no están incluidas, lo que impide reproducir el pipeline híbrido completo de BGE-M3.
-- No es un modelo generativo: no puede usarse para chat, generación de texto, tool calling ni razonamiento.
-- El autor no publica mediciones con entradas largas (5–8k tokens); el comportamiento en ese rango no está validado en la model card.
-- Q5_K_M y Q4_K_M conservan la precisión de recuperación en la prueba del autor, pero reordenan resultados: en Q4_K_M cambia aproximadamente un sexto del top-10 y algunos vectores alcanzan un coseno mínimo de 0,928 frente al original.
-- El tokenizador convierte un salto de línea final en un token extra; si no se eliminan los espacios finales, los vectores pueden diferir ligeramente entre implementaciones.
-- llama-server rechaza entradas más largas que el valor de `-ub` en lugar de truncarlas; hay que dimensionarlo según el input más largo esperado.
-- Riesgo de alucinación y sesgos: no aplica directamente al ser un encoder, pero los sesgos del corpus de entrenamiento del modelo base pueden reflejarse en la similitud semántica y en la recuperación.
-- El repositorio no declara una lista explícita de idiomas; la cobertura multilingüe se hereda del modelo base.
-- La licencia MIT se hereda del modelo base, que declara MIT en sus metadatos pero no incluye fichero de licencia; el autor incluye el texto estándar de MIT.
-- El autor distribuye la conversión "tal cual", sin garantías, y no se responsabiliza de los resultados ni del cumplimiento de la licencia del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación independiente de la comunidad.
+- Solo embeddings densos: las salidas sparse y multi-vector del BGE-M3 original no están incluidas; si se necesitan, hay que usar el modelo en PyTorch.
+- La cuantización afecta especialmente a las entradas largas: con Q4_K_M un texto de 5–6k tokens queda en coseno 0,95 frente al original y cambia una sexta parte del top-10. El autor recomienda Q8_0 o superior para indexar documentos largos.
+- Q5_K_M y Q4_K_M mantienen la precisión en los tests de recuperación pero reordenan resultados; están pensados para presupuestos de memoria muy ajustados.
+- `llama-server` rechaza entradas de más de 8192 tokens en lugar de truncarlas; hay que gestionar ese caso en la aplicación.
+- Hay que eliminar espacios en blanco finales antes de generar embeddings: el tokenizer de BAAI convierte un salto de línea final en un token extra antes de `</s>`, lo que produce vectores ligeramente distintos entre implementaciones.
+- Riesgo de alucinación: no aplica directamente al ser un modelo de embeddings, pero la recuperación puede devolver resultados poco relevantes si el corpus o la cuantización son inadecuados.
+- Sesgos: no se documentan sesgos específicos en la información disponible; al heredar el modelo base, pueden persistir sesgos de género, culturales o lingüísticos del corpus de entrenamiento original.
+- Licencia MIT: permite uso comercial, pero el autor distribuye la conversión "tal cual", sin garantías, y no entrenó el modelo original.
+- El repositorio no declara la lista de idiomas en sus metadatos (aparece como "no disponible"); la cobertura de más de 100 idiomas proviene del modelo base.
+- Fecha de creación del repositorio: 26 de noviembre de 2026, según los metadatos de Hugging Face.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/roman220220/bge-m3-GGUF
 - Modelo base: https://huggingface.co/BAAI/bge-m3
-- Conversión Q8_0 de referencia: https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF
-- Pipeline y mediciones: https://github.com/rromenskyi/quant-ternary (carpeta `bge-m3-quant/`)
-- LLMTray: https://www.ipsupport.us/llmtray/
+- Build MLX 8-bit: https://huggingface.co/roman220220/bge-m3-mlx-8bit
+- Build MLX fp16: https://huggingface.co/roman220220/bge-m3-mlx-fp16
+- Build MLX 6-bit: https://huggingface.co/roman220220/bge-m3-mlx-6bit
+- Build GGUF de ggml-org: https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF
+- Pipeline y mediciones: https://github.com/rromenskyi/quant-ternary
+- LLMTray (IPSupport): https://www.ipsupport.us/llmtray/
 - IPSupport Code: https://ipsupport-llc.github.io/ipsupport-code/
-- Dataset de evaluación Tatoeba: https://huggingface.co/datasets/mteb/tatoeba-bitext-mining
+- Dataset Tatoeba usado en la evaluación: https://huggingface.co/datasets/mteb/tatoeba-bitext-mining

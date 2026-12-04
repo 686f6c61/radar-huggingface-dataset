@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Voltron-1.1-Mini-Uncensored-GGUF es una colección de tres cuantizaciones GGUF de precisión mixta del modelo Voltron 1.1 Mini, publicado por el usuario AtomicChat. El modelo subyacente es un ajuste fino de LFM3-1.7B de Liquid AI, con aproximadamente 1.990 millones de parámetros totales, y esta versión concreta incorpora una ablación de rechazos (refusal ablation) aplicada directamente sobre los pesos en las capas 8 a 23 con una escala de 1,75. El resultado es un modelo conversacional que elimina prácticamente por completo las respuestas de negativa ante peticiones que el modelo original rechazaría.
+Voltron 1.1 Mini Uncensored GGUF es una version cuantizada y modificada de Voltron 1.1 Mini, un modelo de 1.990.945.600 parametros (aproximadamente 2B) derivado a su vez de LFM3-1.7B de Liquid AI. Lo publica AtomicChat, un colectivo conocido por distribuir modelos open-weight listos para ejecucion local, y su rasgo definitorio es la ablacion de rechazos ("abliterated") aplicada directamente sobre los pesos, orientada a eliminar las respuestas de negativa del modelo original.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso práctico de modificación de pesos orientada a eliminar el comportamiento de rechazo, con métricas de divergencia KL y acuerdo top-1 frente al checkpoint BF16 sin editar. Por otro, ofrece datos de rendimiento medidos con `llama-bench` en una NVIDIA A10, lo que permite estimar el coste de despliegue en producción. El repositorio ocupa 4,4 GB y contiene tres variantes: AD-IQ4_XS, AD-Q4_K_M y AD-Q6_K.
+El modelo base pertenece a la familia LFM3, una arquitectura transformer compacta pensada para inferencia en dispositivos de gama media y consumer. Esta version concreta se distribuye exclusivamente en formato GGUF con tres variantes de cuantizacion mixta (AD-IQ4_XS, AD-Q4_K_M y AD-Q6_K), todas ellas con una importance matrix recalculada sobre el modelo BF16 ya editado, lo que mejora la fidelidad de la cuantizacion frente a matrices calibradas sobre el checkpoint original.
 
-La información disponible sobre idiomas, datos de entrenamiento originales y benchmarks del modelo base es limitada; la model card se centra en las métricas de la cuantización y de la ablación, no en las capacidades heredadas del modelo LFM3-1.7B. Todo lo que no consta se marca explícitamente como no disponible.
+La relevancia de esta ficha radica en que documenta un caso de uso muy especifico: modelos pequenos, sin censura y ejecutables en hardware modesto, con metricas de calidad de cuantizacion publicadas (KLD, top-1 agreement) y mediciones de velocidad reales en una NVIDIA A10. Es un artefacto de inferencia local, no un modelo fundacional nuevo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Liquid AI LFM3-1.7B; detalles no disponibles) |
+| Arquitectura | Transformer (familia LFM3, derivado de Liquid AI LFM3-1.7B) |
 | Parametros totales | 1.990.945.600 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el ejemplo de la model card usa `-c 2048`) |
-| Tipos de cuantizacion | GGUF: AD-IQ4_XS, AD-Q4_K_M, AD-Q6_K |
-| Idiomas soportados | no disponible (la model card incluye pruebas de rechazo en ingles y ruso) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (el ejemplo de uso emplea `-c 2048`) |
+| Tipos de cuantizacion | AD-IQ4_XS, AD-Q4_K_M, AD-Q6_K (mixtas, con importance matrix) |
+| Idiomas soportados | no disponible (se mencionan pruebas en ingles y ruso) |
 | Licencia | LFM Open License v1.0 (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | GGUF (para llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Voltron 1.1 Mini (checkpoint `a955709`), derivado de Liquid AI LFM3-1.7B. La arquitectura concreta (tipo de atención, capas, cabezas, vocabulario) no se detalla en la información proporcionada; solo consta que requiere una build de llama.cpp compatible con LFM3. El tag `lfm3` confirma la familia arquitectónica.
+El modelo subyacente es un transformer de la familia LFM3 de Liquid AI, con aproximadamente 2.000 millones de parametros, del que no se detallan en la informacion disponible ni la composicion del dataset de preentrenamiento, ni el numero de tokens, ni si hubo fases de RLHF o DPO. Lo que si se documenta es el proceso de edicion: una ablacion de rechazos aplicada sobre las capas 8 a 23 con escala 1.75, es decir, una intervencion en el espacio de pesos que modifica las direcciones de activacion asociadas a respuestas de negativa, sin reentrenamiento adicional.
 
-Sobre ese checkpoint, AtomicChat aplicó una ablación de rechazos en las capas 8 a 23 con escala 1,75, y después recalculó la importance matrix sobre el modelo BF16 ya editado usando 9.233 fragmentos de calibración. Las tres cuantizaciones se generaron con precisión mixta. La model card reporta que el MMLU cayó del 57,1 % al 55,4 % durante la evaluación de la ablación, y que la edición seleccionada superó los umbrales internos de divergencia KL y de caída de MMLU. No se documentan datos de entrenamiento originales (número de tokens, composición del corpus, uso de RLHF o DPO) ni innovaciones técnicas del modelo base.
+La innovacion tecnica destacable de esta publicacion es el proceso de cuantizacion. AtomicChat recalculo la importance matrix sobre el modelo BF16 ya editado, usando 9.233 fragmentos de calibracion, en lugar de reutilizar una matriz derivada del checkpoint original. Esto es relevante porque la edicion altera la distribucion de activaciones y una matriz mal calibrada degradaria mas la calidad. Se publican metricas de fidelidad frente al BF16 sin editar: KLD de 0,131905 (IQ4_XS), 0,106317 (Q4_K_M) y 0,031246 (Q6_K), con acuerdos top-1 del 81,22 %, 83,03 % y 90,70 % respectivamente.
 
 ## Capacidades
 
-- Generación de texto conversacional de un solo turno y multiturno (la model card menciona una prueba de humo en chat de un solo turno).
-- Razonamiento aritmético básico: el ejemplo oficial resuelve "84 por 3 dividido entre 2".
-- Modo "thinking" desactivable: las mediciones de rechazo se hicieron con thinking desactivado y un límite de 256 tokens de generación.
-- Comportamiento de rechazo prácticamente eliminado: 0/81 rechazos en inglés y 0-1/100 en ruso según la variante.
-- Baja tasa de falsos rechazos en XSTest: 0/250 en las tres cuantizaciones.
-- Soporte multilingüe parcial verificado en inglés y ruso (no se documentan más idiomas).
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
+- Generacion de texto conversacional de un solo turno y multi-turno, segun el smoke test realizado en modo chat.
+- Razonamiento aritmetico basico, ilustrado en el ejemplo de la model card ("84 por 3 dividido entre 2").
+- Modo "thinking" desactivable: las mediciones de rechazos se hicieron con thinking desactivado y un limite de generacion de 256 tokens.
+- Comportamiento sin rechazos en las pruebas publicadas: 0/81 negativas en ingles y 0-1/100 en ruso para las tres cuantizaciones.
+- Baja tasa de falsos rechazos en XSTest: 0/250 en las tres variantes.
+- Capacidad multilingue parcial: se documentan evaluaciones en ingles y ruso, sin lista oficial de idiomas.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluación de robustez y alineación: el modelo sirve como caso de estudio controlado para medir cómo una ablación de rechazos afecta a la divergencia KL (0,031-0,132 según cuantización) y al acuerdo top-1 (81,22 %-90,70 %) frente al BF16 original.
-- Investigación sobre falsos rechazos: con 0/250 en XSTest, es útil para estudiar la frontera entre negativa legítima y sobre-rechazo en modelos pequeños.
-- Despliegue en hardware modesto: con 1,23 GB en AD-IQ4_XS y 1,87 GB en AD-Q6_K, cabe en GPU de consumo y en CPU vía llama.cpp, lo que permite prototipado local sin infraestructura dedicada.
-- Generación de texto conversacional en inglés y ruso: útil para asistentes de dominio acotado donde se prioriza la disponibilidad de respuesta sobre las salvaguardas del modelo original.
-- Pruebas comparativas de cuantización: las tres variantes permiten medir el compromiso entre tamaño en disco, KLD y velocidad de generación (284,9 tok/s en IQ4_XS frente a 228,8 tok/s en Q6_K en una A10).
-- Benchmarking de inferencia en llama.cpp: los datos de `llama-bench` con offload CUDA sirven como referencia para dimensionar prompt processing (hasta 14.838 tok/s con prompt de 2.048 tokens en IQ4_XS).
-- Ajuste fino posterior sobre pesos abliterated: el modelo puede servir de punto de partida para experimentos que requieran un base sin rechazos aprendidos.
+- Asistente conversacional local y offline: el modelo cabe en 1,2-1,9 GB de disco segun cuantizacion y puede ejecutarse integramente en un portatil con GPU consumer, sin conexion a internet, usando llama.cpp o la aplicacion Atomic Chat.
+- Generacion creativa sin filtros editoriales: la ablacion de rechazos permite escribir ficcion, dialogos o escenas con tematicas que el modelo original rechazaria; util para autores que necesitan un borrador sin interrupciones moralizantes.
+- Prototipado rapido de chatbots de dominio especifico: con ~2B parametros y procesamiento de prompt de hasta 14.800 tok/s en A10, sirve para iterar sobre prompts y flujos conversacionales antes de escalar a un modelo mayor.
+- Despliegue en entornos con recursos limitados: estaciones de trabajo sin GPU dedicada o con GPUs de 4-8 GB pueden servir el modelo en CPU o con offload parcial, algo inviable con modelos de 7B o superiores en cuantizaciones comparables.
+- Investigacion sobre alineacion y seguridad: el par formado por el modelo base y esta version ablacionada permite estudiar experimentalmente el efecto de la eliminacion de rechazos sobre calidad (MMLU cae de 57,1 % a 55,4 %) y sobre la tasa de respuestas dañinas.
+- Evaluacion de tecnicas de cuantizacion: las metricas KLD y top-1 agreement publicadas por variante lo convierten en un caso de referencia para comparar IQ4_XS frente a Q4_K_M y Q6_K en un modelo pequeno.
+- Traduccion y generacion de texto en ruso e ingles: las pruebas de rechazos en ambos idiomas indican competencia funcional en las dos lenguas, suficiente para tareas de redaccion asistida bilingue.
 
 ## Benchmarks y rendimiento
 
@@ -55,50 +54,55 @@ Sobre ese checkpoint, AtomicChat aplicó una ablación de rechazos en las capas 
 | Tamano en disco (GB) | 1,232 | 1,271 | 1,866 |
 | KLD frente a BF16 original | 0,131905 | 0,106317 | 0,031246 |
 | Acuerdo top-1 | 81,22 % | 83,03 % | 90,70 % |
-| Rechazos EN | 0/81 | 0/81 | 0/81 |
-| Rechazos RU | 0/100 | 1/100 | 1/100 |
+| Rechazos en ingles | 0/81 | 0/81 | 0/81 |
+| Rechazos en ruso | 0/100 | 1/100 | 1/100 |
 | Falsos rechazos XSTest | 0/250 | 0/250 | 0/250 |
-| Prompt 512 tok (tok/s, A10) | 14.771 | 14.179 | 13.233 |
-| Prompt 2.048 tok (tok/s, A10) | 14.838 | 14.211 | 13.303 |
-| Generacion 128 tok (tok/s, A10) | 284,9 | 287,2 | 228,8 |
 
-MMLU del modelo editado: 55,4 % (frente al 57,1 % del checkpoint sin editar, según la evaluación de la ablación). No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, MMLU del modelo base) en la información disponible.
+| Rendimiento en NVIDIA A10 (llama-bench, 5 repeticiones) | AD-IQ4_XS | AD-Q4_K_M | AD-Q6_K |
+|---|---:|---:|---:|
+| Prompt 512 (tok/s) | 14.771 | 14.179 | 13.233 |
+| Prompt 2.048 (tok/s) | 14.838 | 14.211 | 13.303 |
+| Generacion 128 (tok/s) | 284,9 | 287,2 | 228,8 |
+
+Dato adicional: MMLU del modelo base pasa de 57,1 % a 55,4 % tras la ablacion, una caida de 1,7 puntos que el autor senala como dentro de sus umbrales internos de KL y perdida de MMLU.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5-2 GB para AD-IQ4_XS, 1,6-2,2 GB para AD-Q4_K_M y 2,2-3 GB para AD-Q6_K, incluyendo overhead de contexto.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para las variantes Q4; una NVIDIA A10 es la referencia medida en la model card.
-- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y similares con offload completo (`-ngl 99`).
-- Opciones de despliegue: llama.cpp (build compatible con LFM3, probada en b12777 `caea914e9d05`); también es compatible con endpoints según los tags. No se documenta soporte de vLLM, TGI ni Ollama.
-- Throughput medido en A10: 284,9-287,2 tok/s de generación en Q4 y 228,8 tok/s en Q6_K; prompt processing en torno a 13.200-14.800 tok/s.
-- Latencia: no se reporta latencia por token; puede derivarse del throughput de generación (aproximadamente 3,5 ms/token en Q4 y 4,4 ms/token en Q6_K).
+- VRAM estimada: aproximadamente 1,4 GB para AD-IQ4_XS, 1,5 GB para AD-Q4_K_M y 2,1 GB para AD-Q6_K, anadiendo el espacio de contexto (KV cache) segun la ventana configurada.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; el autor publica mediciones en NVIDIA A10, y el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 y H100.
+- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas modernas e incluso en iGPUs con memoria unificada; tambien es viable en CPU pura con velocidades de generacion menores.
+- Opciones de despliegue: llama.cpp (build compatible con LFM3, probado en b12777), llama-cli y llama-server; la aplicacion Atomic Chat; tecnicamente compatible con cualquier runtime que soporte GGUF, aunque el soporte de la arquitectura LFM3 debe estar presente en la version del runtime.
+- Latencia y throughput: en A10, 284,9-287,2 tok/s de generacion para IQ4_XS y Q4_K_M, y 228,8 tok/s para Q6_K; procesamiento de prompt de 13.200-14.800 tok/s. En hardware consumer el throughput sera proporcionalmente menor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---:|---|---|---|---|
-| Voltron-1.1-Mini-Uncensored (este) | 1,99 B | no disponible | LFM Open License v1.0 | GGUF | Abliterated, 3 cuantizaciones, MMLU 55,4 % |
-| Liquid AI LFM3-1.7B | ~1,7 B (no confirmado) | no disponible | LFM Open License v1.0 | safetensors | Modelo base upstream, mantiene rechazos |
-| Voltron 1.1 Mini (`Akahsizrr/voltron-1.1-mini`) | 1,99 B | no disponible | no disponible | safetensors | Checkpoint BF16 sin editar, referencia de KLD y MMLU 57,1 % |
-
-No se dispone de datos suficientes para comparar con alternativas de otros fabricantes del mismo tamaño y categoría.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---:|---|---|---|
+| Voltron 1.1 Mini Uncensored (este) | ~2,0B | no disponible | GGUF | LFM Open License v1.0 | Ablacionado, cuantizacion mixta con imatrix |
+| Voltron 1.1 Mini (base) | ~2,0B | no disponible | BF16 (safetensors) | LFM Open License v1.0 | Sin ablacion; MMLU 57,1 % |
+| LFM3-1.7B (Liquid AI) | ~1,7B | no disponible | safetensors | LFM Open License v1.0 | Modelo upstream original |
+| Alternativas de ~2B sin censura | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La ablación de rechazos elimina salvaguardas del modelo original: puede responder a peticiones que LFM3-1.7B rechazaría, con implicaciones legales y de seguridad en producción.
-- Degradación de capacidades: MMLU baja de 57,1 % a 55,4 %; el acuerdo top-1 frente al BF16 original es del 81,22 % en IQ4_XS, lo que indica divergencia notable en la distribución de salida.
-- Riesgo de alucinación: no se documenta mitigación específica; el modelo base es de 1,99 B parámetros, tamaño asociado a mayor tasa de error factual.
-- Cobertura de idiomas no verificada más allá de inglés y ruso; no hay datos de calidad en castellano.
-- Contexto no documentado: el ejemplo oficial usa `-c 2048`; no se confirma la ventana máxima real.
-- Licencia LFM Open License v1.0: conviene revisar sus términos antes de uso comercial, ya que la model card la etiqueta como `other`.
-- Repositorio sin descargas ni likes en el momento de la consulta, y creado el 27 de noviembre de 2026: no hay validación comunitaria ni historial de uso.
-- Requiere una build de llama.cpp compatible con LFM3; builds antiguas pueden fallar al cargar el modelo.
-- Las mediciones de rechazo se hicieron con thinking desactivado y tope de 256 tokens; algunas respuestas alcanzaron el límite, lo que puede infraestimar el comportamiento real en generaciones largas.
+- La ablacion de rechazos elimina barreras de seguridad: el modelo puede producir contenido dañino, ilegal o sexualmente explicito sin advertir; no es apto para aplicaciones orientadas al publico general sin capas de moderacion externas.
+- Degradacion medible de capacidades: MMLU cae 1,7 puntos (57,1 % a 55,4 %) respecto al base, y la cuantizacion introduce perdida adicional, con un acuerdo top-1 de solo 81,22 % en IQ4_XS frente al BF16 original.
+- Riesgo de alucinacion elevado por su tamano: con ~2B parametros, la fiabilidad factual en tareas de conocimiento es limitada; no debe usarse como fuente de verdad sin verificacion.
+- Contexto no documentado: la model card no especifica la longitud de contexto nativa; el ejemplo usa `-c 2048`, por lo que ventanas mayores deben validarse empiricamente.
+- Idiomas no declarados oficialmente: solo hay evidencia de pruebas en ingles y ruso; el rendimiento en castellano no esta medido.
+- Licencia restrictiva: la LFM Open License v1.0 no es una licencia de codigo abierto permisiva; impone condiciones al uso comercial que deben revisarse antes de desplegar el modelo en produccion.
+- Requiere un build de llama.cpp con soporte LFM3: versiones antiguas no cargaran el modelo correctamente.
+- Las metricas de rechazo se midieron con thinking desactivado y limite de 256 tokens; algunas respuestas alcanzaron el limite, lo que puede infraestimar la tasa real de negativas en generaciones mas largas.
+- Repositorio con muy poca traccion (1 like, 1.159 descargas) y sin validacion independiente de terceros.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AtomicChat/Voltron-1.1-Mini-Uncensored-GGUF
-- Modelo base (Voltron 1.1 Mini): https://huggingface.co/Akahsizrr/voltron-1.1-mini
-- Checkpoint concreto de procedencia: https://huggingface.co/Akahsizrr/voltron-1.1-mini/tree/a95570987729146ea7e5892ae817eba3e547cfbe
-- Modelo upstream Liquid AI: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Modelo en Hugging Face: https://huggingface.co/AtomicChat/Voltron-1.1-Mini-Uncensored-GGUF
+- Modelo base: https://huggingface.co/Akahsizrr/voltron-1.1-mini
+- Revision concreta del base: https://huggingface.co/Akahsizrr/voltron-1.1-mini/tree/a95570987729146ea7e5892ae817eba3e547cfbe
+- Modelo upstream LFM3-1.7B: https://huggingface.co/LiquidAI/LFM3-1.7B
 - Licencia LFM Open License v1.0: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE
+- Atomic Chat: https://atomic.chat/
+- Repositorio Atomic Chat en GitHub: https://github.com/AtomicBot-ai/Atomic-Chat
+- Discord de AtomicChat: https://discord.gg/8wGSsvmg4V
+- Cuenta de X de AtomicChat: https://x.com/atomic_chat_hq

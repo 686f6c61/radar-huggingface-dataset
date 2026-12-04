@@ -2,88 +2,95 @@
 
 ## Resumen
 
-`gama-qwen3.5-35b-a3b-gguf` es una compilacion GGUF cuantizada en Q4_K_M de un checkpoint LoRA fusionado sobre el modelo base Qwen3.5-35B-A3B, publicado por el usuario renatoschust en el marco del proyecto GAMA. El modelo original es un transformer de tipo Mixture of Experts (MoE) con 35.505.251.456 parametros totales (etiqueta interna `256x2.6B`) y arquitectura registrada en los metadatos como `qwen35moe`. La adaptacion LoRA esta orientada a experimentos de tool calling en lengua bosnia (`bs`).
+gama-qwen3.5-35b-a3b-gguf es una distribucion en formato GGUF de un checkpoint fusionado (LoRA merge) del modelo Qwen3.5-35B-A3B de Alibaba Qwen, adaptado por renatoschust en el marco del proyecto GAMA para experimentos de uso de herramientas (tool calling) en lengua bosnia. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35.505.251.456 parametros totales y una etiqueta de tamano interna de 256x2,6B, lo que sugiere 256 expertos de aproximadamente 2,6 mil millones de parametros cada uno.
 
-El interes de esta ficha es acotado: no se trata de un modelo nuevo entrenado desde cero, sino de una distribucion cuantizada de un fine-tune de nicho. El autor declara explicitamente que no existe evaluacion publicada para esta build cuantizada y que la cuantizacion puede alterar la calidad de salida respecto al modelo sin cuantizar. La licencia registrada es Apache 2.0, heredada del modelo base, aunque la propia model card recomienda verificar los terminos upstream antes de un uso comercial o de redistribucion.
+El artefacto publicado contiene una unica cuantizacion Q4_K_M de 21.713.462.944 bytes (unos 21,7 GB), con 753 tensores y arquitectura declarada en los metadatos GGUF como `qwen35moe`. La adaptacion LoRA se orienta a prompts de agente y llamadas a funciones en bosnio, un idioma de bajos recursos que rara vez aparece en el entrenamiento de modelos frontera.
 
-La relevancia practica reside en que permite ejecutar un MoE de ~35B parametros totales en formato GGUF con llama.cpp u Ollama, con un unico fichero de 21,7 GB, lo que lo situa en el rango de estaciones de trabajo con GPU consumer de gama alta o de despliegues en CPU con RAM suficiente. Al no haber benchmarks ni adopcion registrada (0 descargas, 0 likes en el momento de la consulta), debe tratarse como material experimental, no como una dependencia de produccion.
+La relevancia de esta ficha es doble: por un lado, ofrece una via practica de ejecutar un MoE de 35B en hardware de consumo mediante cuantizacion de 4 bits; por otro, ilustra el patron habitual de los derivados comunitarios, donde la licencia declarada (Apache 2.0) debe verificarse contra los terminos del modelo base antes de cualquier uso comercial. No hay evaluacion publicada para esta build cuantizada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (`qwen35moe` segun metadatos GGUF) |
-| Parametros totales | 35.505.251.456 (etiqueta `256x2.6B`) |
-| Parametros activos | no disponible (la etiqueta sugiere 256 expertos de 2.6B; el numero de expertos activos por token no se especifica) |
+| Arquitectura | Transformer MoE (metadatos GGUF: `qwen35moe`) |
+| Parametros totales | 35.505.251.456 |
+| Parametros activos | no disponible (la etiqueta `size_label` 256x2,6B sugiere 256 expertos de ~2,6B, pero no se confirma el numero de expertos activos por token) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q4_K_M (unico fichero publicado) |
-| Idiomas soportados | bosnio (`bs`) declarado; capacidades multilingues del base no documentadas en esta build |
-| Licencia | apache-2.0 (registrada en el fichero; verificar terminos upstream) |
-| Formato de pesos | GGUF (753 tensores) |
-
-Datos adicionales: tamano del repo 21,7 GB; nombre interno `Gama_Merged16`; sampling sugerido en metadatos `temperature=1.0`, `top_p=0.95`, `top_k=20`.
+| Idiomas soportados | Bosnio (`bs`) declarado; capacidades multilingues del modelo base no verificadas en esta build |
+| Licencia | Apache 2.0 (declarada en el fichero; verificar terminos del modelo base) |
+| Formato de pesos | GGUF (`gama-qwen3.5-35b-a3b-Q4_K_M.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer con mezcla de expertos (MoE), tal como declara el metadato `general.architecture: qwen35moe` del fichero GGUF. El modelo base Qwen3.5-35B-A3B pertenece a la familia Qwen3.5 y, segun la informacion disponible, se distribuye como modelo image-text-to-text de 36B parametros. La etiqueta `general.size_label: 256x2.6B` es coherente con un diseno de 256 expertos de aproximadamente 2.6B parametros cada uno, aunque el numero de expertos activos por token no se detalla en la informacion proporcionada.
+El modelo base Qwen3.5-35B-A3B es un transformer con capas de mezcla de expertos, segun la arquitectura registrada en el GGUF (`qwen35moe`). El artefacto aqui descrito no es un entrenamiento desde cero ni un ajuste completo, sino la fusion de un adaptador LoRA sobre ese base, seguida de cuantizacion a Q4_K_M. Los metadatos internos identifican el checkpoint fusionado como `Gama_Merged16` y registran las etiquetas `gama`, `qwen3.5`, `moe` y `lora`.
 
-El proceso de adaptacion consistio en un fine-tune LoRA sobre el modelo base, posteriormente fusionado en los pesos y convertido a GGUF con cuantizacion Q4_K_M. El autor no documenta en la model card el volumen de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO. La model card remite al repositorio `gamai-io/agentmujo-training` para el codigo de entrenamiento, el dataset y el metodo de evaluacion, y a un documento `EVAL_METHOD.md` con notas de benchmark, pero los resultados concretos no se incluyen en la informacion disponible. No se declaran innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, modos de razonamiento explicitos) para esta build.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento del LoRA, la composicion del dataset bosnio, ni si se emplearon tecnicas de RLHF o DPO en el ajuste. El autor remite al repositorio `gamai-io/agentmujo-training` para el codigo de entrenamiento, el dataset y el metodo de evaluacion, y publica una nota metodologica explicita (`EVAL_METHOD.md`) sobre la honestidad de las cifras. La unica innovacion tecnica documentada es la propia cadena de procedencia: metadatos GGUF legibles y verificables en lugar de afirmaciones no comprobables.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el pipeline esta marcado como `conversational` en los metadatos de Hugging Face.
-- Tool calling / function calling: uso previsto declarado por el autor para experimentacion con prompts de herramientas en bosnio.
-- Prompts de agente: la model card menciona explicitamente "agent prompts" como caso de experimentacion.
-- Capacidad multilingue: limitada en la practica al idioma declarado (`bs`); el resto de idiomas del base no se documenta en esta build.
-- Capacidades del modelo base (razonamiento, codigo, matematicas, vision): no verificadas para esta cuantizacion; la model card advierte que no debe asumirse paridad con el modelo sin cuantizar.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada para esta build.
+- Generacion de texto conversacional en bosnio, orientada a prompts de agente.
+- Tool calling y function calling: el ajuste LoRA se describe explicitamente como adaptacion para uso de herramientas en bosnio.
+- Razonamiento multi-paso dentro de flujos de agente, segun la intencion declarada del proyecto GAMA.
+- Capacidades heredadas del modelo base Qwen3.5-35B-A3B (codigo, matematicas, razonamiento general): no verificadas en esta build cuantizada.
+- Plantilla de chat aplicable mediante `apply_chat_template` del tokenizador, con formato de mensajes rol/contenido.
+- Capacidades de vision, audio o modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Experimentacion con tool calling en bosnio: el modelo esta adaptado mediante LoRA para invocar funciones en este idioma; se usaria con plantillas de herramientas y validacion manual de las llamadas generadas.
-- Prototipado de agentes conversacionales de nicho linguistico: util para equipos que necesiten un asistente que opere en bosnio con llamadas a APIs, desplegado localmente con llama.cpp u Ollama.
-- Evaluacion de pipelines de cuantizacion: al ser un Q4_K_M de un MoE de ~35B, sirve para medir la degradacion de calidad frente al checkpoint sin cuantizar en tareas de function calling.
-- Despliegue local en estacion de trabajo: con 21,7 GB de pesos, puede ejecutarse en una maquina con GPU de 24 GB o con RAM suficiente en CPU, sin dependencia de servicios en la nube.
-- Investigacion sobre fine-tunes LoRA fusionados: caso de estudio de como un adaptador de bajo rango sobre un MoE se materializa en GGUF y que metadatos conserva (`general.name`, `general.base_model.0.repo_url`).
-- Base para comparativas de modelos Qwen3.5: permite contrastar el comportamiento del base `Qwen/Qwen3.5-35B-A3B` con su version adaptada y cuantizada en prompts multilingues controlados.
+- Asistentes de atencion al cliente en bosnio: el modelo puede mantener conversaciones multi-turno con la plantilla de chat del tokenizador y responder en el idioma objetivo, aunque la ventana de contexto efectiva debe medirse empiricamente al no estar declarada.
+- Automatizacion de consultas de inventario y precios: el ejemplo de la model card ("Provjeri zalihu artikla XHD211 i reci cijenu") refleja un caso de tool calling contra un ERP o base de datos, donde el modelo emite la llamada y el sistema ejecuta la consulta.
+- Agentes de backoffice para administracion publica o banca en Bosnia y Herzegovina: el ajuste linguistico reduce la friccion de prompts en un idioma de bajos recursos frente a modelos genericos.
+- Prototipado de pipelines de agentes en local: al caber en 21,7 GB, permite iterar sobre diseno de herramientas y prompts sin coste de API, usando llama.cpp u Ollama.
+- Evaluacion comparativa de cuantizacion: util para medir la degradacion de calidad de Q4_K_M frente al modelo sin cuantizar en tareas de function calling, un experimento que el propio autor senala como pendiente.
+- Generacion de codigo y scripts en entornos con requisitos de soberania de datos: al ejecutarse en infraestructura propia, evita enviar prompts a servicios externos, condicionado a validar la licencia del modelo base.
+- Investigacion linguistica sobre bosnio: corpus de prueba para estudiar el comportamiento de un MoE de 35B ajustado con LoRA en un idioma eslavo meridional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no existe evaluacion publicada para esta build cuantizada y remite a `https://github.com/gamai-io/agentmujo-training/blob/main/benchmark/EVAL_METHOD.md` para el metodo de evaluacion, sin incluir cifras en la informacion proporcionada.
+No se han publicado resultados de benchmarks del modelo en la informacion disponible. La model card declara explicitamente que no hay evaluacion publicada para esta build cuantizada y advierte de que la cuantizacion puede alterar la calidad de salida.
+
+Las cifras que el autor publica corresponden a otras lineas del proyecto, no a este modelo:
+
+| Benchmark | Resultado | Ambito |
+|---|---|---|
+| ScreenSpot-Pro | 1.355/1.581 = 85,71 % | Linea de computer-use (`cua`), no este modelo |
+| gama-mandate | version 1.0.58 | Evidencia de acciones firmadas para agentes, no este modelo |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 22-24 GB con Q4_K_M (fichero de 21,7 GB mas overhead de contexto y cache KV).
-- GPU recomendadas: A100 40GB, H100, L40S, RTX 4090 (24 GB, al limite), RTX 3090 (24 GB). En GPUs de 16 GB no cabe el fichero completo sin offload parcial a RAM.
-- Cabe en GPU consumer: si, en RTX 4090 y RTX 3090 con cuantizacion Q4_K_M y contexto moderado; en el resto requiere offload a CPU.
-- Opciones de despliegue: llama.cpp (`llama-cli -ngl 99`), Ollama mediante Modelfile, y cualquier runtime compatible con GGUF. vLLM y TGI no estan documentados para este fichero en la informacion disponible.
-- Latencia y throughput: no disponible. Al ser un MoE, el rendimiento dependera del numero de expertos activos por token, dato no publicado.
+- VRAM estimada para inferencia: aproximadamente 21,7 GB solo para los pesos en Q4_K_M, mas overhead de contexto KV; en la practica, entre 23 y 26 GB para ventanas de contexto moderadas (estimacion, no medida publicada).
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para despliegue comodo con contexto largo.
+- GPU de consumo: cabe en RTX 3090 y RTX 4090 (24 GB) con contexto limitado y descarga parcial de capas a CPU; en GPUs de 16 GB o menos sera necesario offloading parcial.
+- Opciones de despliegue: llama.cpp (`llama-cli -ngl 99`), Ollama mediante Modelfile, y cualquier runtime compatible con GGUF. vLLM y TGI no consumen GGUF de forma nativa sin conversion.
+- Parametros de muestreo sugeridos por los metadatos: temperature 1.0, top_p 0.95, top_k 20.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| `renatoschust/gama-qwen3.5-35b-a3b-gguf` | 35,5B totales (MoE) | no disponible | GGUF Q4_K_M | apache-2.0 | Fine-tune LoRA para bosnio, sin evaluacion publicada |
-| `Qwen/Qwen3.5-35B-A3B` | ~36B (MoE) | no disponible | safetensors | no disponible en la informacion | Modelo base, image-text-to-text |
-| `unsloth/Qwen3.5-35B-A3B-GGUF` | ~36B (MoE) | no disponible | GGUF | no disponible en la informacion | Cuantizaciones GGUF del base sin adaptacion LoRA |
-
-La comparativa se limita a variantes del mismo modelo base porque no se dispone de datos de rendimiento que permitan contrastar con alternativas de otros fabricantes.
+| gama-qwen3.5-35b-a3b-gguf | 35,5B totales (MoE) | no disponible | GGUF Q4_K_M | Apache 2.0 (verificar base) | Ajuste LoRA para bosnio, sin evaluacion publicada |
+| Qwen/Qwen3.5-35B-A3B | 35,5B totales (MoE) | no disponible | safetensors | Apache 2.0 | Modelo base sin ajustar; referencia de calidad y contexto |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Sin evaluacion publicada: el autor advierte que la cuantizacion puede degradar la calidad y que no debe asumirse paridad con el modelo sin cuantizar.
-- Idiomas: declarado unicamente bosnio (`bs`); el comportamiento en castellano u otros idiomas no esta documentado para esta build.
-- Sesgos: no documentados en la informacion proporcionada; al derivar de un base de gran escala, hereda los sesgos del mismo, no evaluados aqui.
-- Alucinacion: la model card no ofrece garantia de fiabilidad factual y recomienda verificar las salidas antes de actuar sobre ellas.
-- Licencia: Apache 2.0 registrada en el fichero, pero el autor recomienda consultar los terminos de `Qwen/Qwen3.5-35B-A3B` antes de redistribuir o usar comercialmente.
-- Adopcion nula: 0 descargas y 0 likes en el momento de la consulta; sin senales de validacion por parte de la comunidad.
-- Contexto: la longitud de contexto no se especifica en los metadatos disponibles, lo que impide planificar despliegues con ventanas largas.
-- Produccion: no apto como dependencia critica sin evaluacion propia previa; el propio autor lo etiqueta como experimentacion.
+- Sin evaluacion publicada: el autor declara que no hay benchmarks de esta build cuantizada; no debe asumirse paridad con el modelo sin cuantizar.
+- Riesgo de alucinacion: la model card niega cualquier garantia de fiabilidad factual o de seguridad; las salidas deben verificarse antes de actuar sobre ellas.
+- Cobertura linguistica estrecha: solo se declara bosnio; el rendimiento en castellano, ingles u otros idiomas no esta verificado en esta build.
+- Contexto no documentado: al no declararse la longitud de contexto, el dimensionado de memoria y el diseno de prompts multi-turno requieren medicion empirica.
+- Licencia: aunque el fichero registra Apache 2.0, el autor recomienda consultar los terminos de Qwen/Qwen3.5-35B-A3B antes de redistribuir o usar comercialmente; la licencia del derivado no puede ser mas permisiva que la del base.
+- Procedencia del ajuste: no se documentan volumen ni composicion del dataset LoRA, lo que dificulta auditar sesgos introducidos en el ajuste.
+- Uso previsto limitado a experimentacion: no es un artefacto listo para produccion sin una evaluacion propia.
+- Cifras del proyecto no aplicables: los resultados de ScreenSpot-Pro y gama-mandate pertenecen a otras lineas del proyecto GAMA y no deben citarse como rendimiento de este modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/renatoschust/gama-qwen3.5-35b-a3b-gguf
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
-- GGUF del base (unsloth): https://huggingface.co/unsloth/Qwen3.5-35B-A3B-GGUF
 - Codigo de entrenamiento y dataset: https://github.com/gamai-io/agentmujo-training
-- Metodo de evaluacion: https://github.com/gamai-io/agentmujo-training/blob/main/benchmark/EVAL_METHOD.md
+- Metodologia de evaluacion: https://github.com/gamai-io/agentmujo-training/blob/main/benchmark/EVAL_METHOD.md
+- Repositorio de la linea computer-use: https://github.com/gamai-io/cua
+- DOI benchmark ScreenSpot-Pro (linea `cua`): https://doi.org/10.5281/zenodo.24732632
+- DOI evidencia de acciones firmadas `gama-mandate`: https://doi.org/10.5281/zenodo.24732646

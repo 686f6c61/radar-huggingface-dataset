@@ -2,111 +2,106 @@
 
 ## Resumen
 
-XLL Acts — Qwen3.5-9B es un ajuste fino completo (full fine-tune) del modelo base Qwen/Qwen3.5-9B, desarrollado por el usuario thurstonpowers, orientado a la extraccion de estructura jerarquica de leyes federales estadounidenses (Acts). El modelo toma texto de Acts indexado de forma con perdida de offsets y devuelve arboles estructurales validos por span, es decir, representaciones jerarquicas cuyos nodos se corresponden con fragmentos exactos del texto fuente original. Se distribuye bajo licencia Apache 2.0 y forma parte de la familia experimental XLL (bills, statute/regulation, citation, actor-SPO y acts).
+XLL Acts es un modelo de lenguaje especializado en el análisis estructural de legislación estadounidense. Desarrollado por el usuario independiente thurstonpowers, se construye mediante ajuste fino supervisado sobre Qwen/Qwen3.5-9B y su tarea concreta es mapear el texto de una ley federal o estatal promulgada a un árbol JSON que representa su estructura jurídica: encabezados, secciones, apartados y disposiciones anidadas. Cada nodo del árbol etiqueta un rango de caracteres del transcript original, de modo que un renderizador puede marcar la estructura sin alterar el texto legal.
 
-Tecnicamente es un transformer multimodal (image-text-to-text) de 9.409.813.744 parametros, heredado de Qwen3.5-9B, con todos los parametros de lenguaje entrenados y el modulo de vision congelado. El entrenamiento uso 3.900 Acts federales completos expandidos a 10.960 chats, dos epocas y 5.480 actualizaciones del optimizador, con contexto de entrenamiento de 32.768 tokens. El checkpoint subido es el FP32 nativo sin reexportar, de ahi el tamano del repositorio de 37,7 GB.
+El modelo resuelve un problema específico de los pipelines documentales jurídicos: la conversión fiable de texto legal plano en una representación estructurada y verificable. Frente a aproximaciones genéricas, el modelo se ha entrenado con un contrato de salida estricto (`{"tree": [tag, start, end, attributes, children]}`) y un vocabulario de etiquetas cerrado definido en `OUTPUT_CONTRACT.json`, lo que permite validar automáticamente la salida y detectar desviaciones.
 
-Su relevancia es acotada y experimental: el propio autor lo marca como no cualificado para produccion. La evaluacion publicada mide adherencia estricta al contrato de salida (arboles validos por span), no correccion legal ni semantica, y el modelo requiere una interfaz muy especifica (texto indexado, prompt congelado byte a byte y vocabulario de etiquetas cerrado) para funcionar como se espera.
+La relevancia actual del modelo reside en su rendimiento en el benchmark de Actas completas retenidas: el checkpoint por defecto (paso 8.080) coincide exactamente con 34 de 50 árboles federales y 28 de 50 estatales, y produce árboles con spans válidos en las 100 actas de prueba, con un F1 de nodos de 0,967 y un F1 de aristas padre de 0,953. El modelo tiene 9.409.813.744 parámetros, una ventana de contexto entrenada de 32.768 tokens y licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Qwen3.5-9B; vision congelada durante el ajuste |
+| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Qwen3.5-9B; pesos de lenguaje ajustados, pesos de visión congelados |
 | Parametros totales | 9.409.813.744 |
-| Parametros activos | no disponible (no es MoE segun la informacion proporcionada) |
-| Longitud de contexto | 32.768 tokens en entrenamiento; evaluado a 65.536 tokens de contexto con 16.384 de salida (calidad en contexto largo no cualificada) |
-| Tipos de cuantizacion | no disponible (artefacto publicado en FP32 nativo; la carga en BF16 es un cast en tiempo de inferencia) |
-| Idiomas soportados | no disponible (entrenado sobre legislacion federal de EE. UU. en ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (checkpoint FP32 nativo, sin reexportar; sin estado del optimizador) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens entrenados, incluyendo la completion |
+| Tipos de cuantizacion | no disponible (repo en safetensors; no se documentan GGUF ni cuantizaciones) |
+| Idiomas soportados | no disponible (orientado a legislación estadounidense en inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Checkpoint por defecto | paso 8.080 (revisión `acts-8000-20261202`) |
+| Dataset de entrenamiento | thurstonpowers/xll-acts-structure-indexed (revisión `acts-8000-20261202`) |
+| Tamaño del repo | 75,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a` de Qwen/Qwen3.5-9B, un transformer multimodal con torre de vision. El ajuste entrena todos los parametros de lenguaje y congela los de vision. El entrenamiento se hizo en FP32 para maestros y buffers, con autocast BF16 y Adafactor factorizado en FP32, sin adaptadores ni cuantizacion. Se usaron microbatch de uno y acumulacion de cuatro, learning rate de 5e-6 y semilla 102301.
+El modelo parte de Qwen/Qwen3.5-9B, un transformer multimodal de tipo image-text-to-text. El ajuste fino se aplicó únicamente a los pesos de lenguaje, con pesos maestros en FP32 y cómputo en BF16; los pesos de visión permanecieron congelados. El entrenamiento se ejecutó durante dos épocas sobre 8.000 actas (4.000 federales y 4.000 estatales), con actas completas y unidades de entrenamiento mapeadas a la fuente, lo que supuso 16.158 ejemplos por época.
 
-Los datos son 3.900 Acts federales completos expandidos a 10.960 chats de unidad completa o propia: 3.231 encajes de chat completo y 669 planes de division guiados por referencia. En total, dos epocas, 21.920 presentaciones de chat y 5.480 actualizaciones del optimizador. La perdida se calcula solo sobre la completion (completion-only loss) y pondera las referencias revisadas con 1.0 y las plateadas (silver) con 0.5, dividiendo por el numero de unidades propias y normalizando globalmente. Los objetivos de entrenamiento son proyecciones de referencias de fuente, no oro semantico experto, y la subdivision guiada por referencia no constituye un divisor de inferencia cualificado ni un metodo de ensamblaje de Acts completos. El corpus de ejecucion nativo tiene SHA-256 `9074e0f8ce109e88883f5c6323d323020ae7852ec053134ecd3bd1162ab7ecd7`.
+La innovación principal no está en la arquitectura sino en el contrato de salida y en la estrategia de datos. La salida es un árbol JSON con nodos de la forma `[tag, start, end, attributes, children]`, donde cada span cubre `transcript[start:end]` en puntos de código Unicode con fin exclusivo, y el nodo raíz `pLaw` abarca el acta completa. Existen dos perfiles de prompt: `PROMPT_TRAINED.txt` para el perfil federal y `PROMPT_STATE_REVISIONS.txt` para el perfil estatal, que marca texto insertado y eliminado con `ins` y `del`. La decodificación recomendada es greedy y con el modo de razonamiento (etiquetas think) desactivado. El transcript debe codificarse como un índice léxico sin pérdida y procesarse con el tokenizador del checkpoint.
 
 ## Capacidades
 
-- Extraccion de estructura jerarquica de Acts federales de EE. UU.: genera arboles cuyos nodos referencian spans exactos del texto fuente indexado (offsets sobre Unicode sin normalizar, fin exclusivo).
-- Generacion de texto conversacional en formato chat (pipeline text-generation, conversacional).
-- Cumplimiento de un contrato de salida cerrado: etiquetas estructurales definidas en `OUTPUT_CONTRACT.json` y prompt de sistema congelado en `PROMPT_TRAINED.txt`.
-- Procesamiento de entradas largas: entrenado a 32.768 tokens y probado a 65.536 de contexto con 16.384 de salida.
-- Capacidad multimodal heredada del base (image-text-to-text), aunque la torre de vision se congelo y no se entreno para la tarea.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el entrenamiento se limita a legislacion federal estadounidense.
+- Extracción de estructura legal: convierte el texto de un acta federal o estatal en un árbol JSON de estructura jurídica con etiquetas, spans y jerarquía padre-hijo.
+- Mapeo de spans verificable: cada nodo referencia un rango exacto del transcript original en puntos de código Unicode, lo que permite renderizar la estructura preservando la redacción literal.
+- Perfil federal: procesa actas federales completas con el prompt `PROMPT_TRAINED.txt`.
+- Perfil estatal con revisiones: procesa actas estatales marcando inserciones y eliminaciones con `ins` y `del` mediante `PROMPT_STATE_REVISIONS.txt`.
+- Salida con contrato cerrado: el vocabulario de etiquetas está definido en `OUTPUT_CONTRACT.json`, lo que facilita la validación automática.
+- Procesamiento de actas completas: la ventana de 32.768 tokens permite abordar actas enteras en una sola pasada, incluyendo la completion.
+- Generación de texto conversacional: heredada del modelo base, aunque no es el propósito del ajuste.
+- Tool calling y function calling: no documentado en la información disponible.
+- Capacidades de agente y razonamiento multi-paso: no documentadas; de hecho, se recomienda desactivar el modo de razonamiento.
+- Capacidades multilingües: no documentadas; el entrenamiento se centra en legislación estadounidense.
 
 ## Casos de uso
 
-- Indexacion estructural de corpus legislativo: dado un Act federal completo en texto indexado, el modelo devuelve un arbol de secciones, subsecciones y parrafos con offsets exactos, util para construir indices navegables sobre repositorios legales internos.
-- Enriquecimiento de bases de datos juridicas: convertir texto plano de Acts en registros jerarquicos con referencias de span permite enlazar fragmentos con metadatos y busquedas por seccion sin perder trazabilidad al texto original.
-- Preprocesamiento para pipelines de recuperacion (RAG legal): los arboles validos por span sirven para trocear documentos respetando su estructura real en lugar de cortes por longitud fija, mejorando la coherencia de los fragmentos recuperados.
-- Investigacion academica en NLP juridico: el modelo y su dataset (`thurstonpowers/xll-acts-structure-indexed`) permiten reproducir el experimento de extraccion de estructura y comparar con lineas base bajo el mismo contrato de salida.
-- Auditoria de cobertura documental: al exigir spans validos, el modelo facilita detectar secciones no cubiertas o mal delimitadas en procesos de digitalizacion de normativa.
-- Prototipado de asistentes de consulta normativa: combinado con un recuperador, puede aportar la capa de estructura sobre la que un asistente cite secciones concretas de un Act, siempre con validacion humana por su caracter experimental.
-- Evaluacion de contratos de salida estrictos: sirve como banco de pruebas para medir adherencia a formatos cerrados (JSON con etiquetas permitidas) en modelos de 9B, tal como documenta la comparacion con GPT-6.1 Sol.
+- Estructuración de bases de datos legislativas: el modelo convierte actas federales y estatales en árboles JSON con spans verificables, lo que permite indexar secciones y disposiciones en un motor de búsqueda jurídico sin perder la referencia al texto original.
+- Renderizado con marcado estructural: un renderizador puede usar los nodos `[tag, start, end, ...]` para resaltar encabezados, secciones y apartados anidados sobre el transcript literal, manteniendo intacta la redacción oficial.
+- Difusión de revisiones estatales: con el perfil `PROMPT_STATE_REVISIONS.txt`, el modelo marca texto insertado y eliminado, lo que resulta adecuado para comparar versiones de una ley estatal y generar vistas de cambios normativos.
+- Validación y control de calidad documental: al disponer de un contrato de salida cerrado y de un benchmark con árboles de referencia, el modelo puede integrarse en un pipeline que rechace salidas fuera del vocabulario o con spans inválidos.
+- Extracción de metadatos jurídicos: los atributos de cada nodo permiten poblar campos estructurados (título de sección, jerarquía, identificadores) para alimentar sistemas de gestión documental legal.
+- Procesamiento por lotes de corpus legislativos: con decodificación greedy y contexto de 32.768 tokens, es viable procesar lotes de actas completas en pipelines offline, priorizando la reproducibilidad del checkpoint fijado (`acts-8000-20261202`).
+- Asistencia a la investigación jurídica computacional: los árboles generados sirven como base para análisis de estructura normativa, estudios de técnica legislativa o entrenamiento de modelos auxiliares.
 
 ## Benchmarks y rendimiento
 
-La model card publica una evaluacion de adherencia estricta al contrato de salida sobre una cohorte de 100 Acts de Connecticut y 100 federales no vistos en entrenamiento, cada uno con entrada completa por debajo de 34.000 tokens Qwen (maximo 33.947). La tabla mide arboles validos por span no triviales, no precision semantica ni legal.
+El autor publica un benchmark de actas completas retenidas con 100 actas: 50 federales y 10 de cada uno de Massachusetts, Minnesota, Carolina del Norte, Washington y Wisconsin. Todos los modelos recibieron el mismo prompt.
 
-| Medida | XLL Acts Qwen3.5-9B | GPT-6.1 Sol |
-|---|---:|---:|
-| CT: arboles validos por span no triviales | 55/100 (55%) | 0/100 |
-| Federal: arboles validos por span no triviales | 88/100 (88%) | 0/100 |
-| Total: arboles validos por span no triviales | 143/200 (71,5%) | 0/200 |
-| Otras salidas invalidas (JSON/arbol) | 55 | 200 |
-| Fallos por limite de salida | 2 | 0 |
-| Resultados registrados / denominador original | 200/200 | 200/200 |
+| Modelo | Árboles con spans válidos / 100 | Federal exacto / 50 | Estatal exacto / 50 | F1 de nodos | F1 de aristas padre |
+|---|---:|---:|---:|---:|---:|
+| XLL Acts, paso 8.080 | 100 | 34 | 28 | 0,967 | 0,953 |
+| XLL Acts, paso 5.480 | 80 | 34 | 0 | 0,536 | 0,477 |
+| Sol 6.2 | 0 | 0 | 0 | 0,000 | 0,000 |
 
-Condiciones: RTX 5090, BF16, batch uno, decodificacion greedy, thinking desactivado, flash SDP, contexto de 65.536 tokens con 16.384 de salida y plazo de una hora por caso. El autor advierte que el prompt congelado no enumera las etiquetas permitidas y que los presupuestos de salida difieren, por lo que el cero de Sol es un resultado de contrato estricto, no evidencia de nula comprension legal. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El match exacto compara el árbol predicho completo con una referencia derivada de la fuente. El F1 de nodos y de aristas padre se promedia por acta, puntuando como cero las salidas fallidas. En el caso de Sol 6.2, 98 respuestas usaron etiquetas fuera del vocabulario XLL y dos devolvieron JSON malformado. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint es FP32 de unos 37,7 GB en disco; en BF16 el peso ronda los 18,8 GB, por lo que se necesita al menos 24 GB de VRAM para cargarlo sin cuantizar y mas para el contexto largo (KV cache de 65.536 tokens).
-- GPU recomendadas: la evaluacion oficial se ejecuto en una RTX 5090. Para contexto largo y mayor throughput, A100 80 GB o H100 son opciones adecuadas; una RTX 4090 de 24 GB puede cargar el modelo en BF16 con margen ajustado.
-- Cabe en GPU de consumo: si, en BF16 en tarjetas de 24 GB o mas (RTX 4090, RTX 5090); en FP32 nativo requiere alrededor de 40 GB o mas.
-- Opciones de despliegue: transformers con `AutoModelForImageTextToText` y `AutoTokenizer` (interfaz documentada en la model card); el tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Endpoints. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la evaluacion uso batch uno y greedy con plazo de una hora por caso, sin cifras de tokens por segundo publicadas.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 9.409.813.744 parámetros, en BF16 se requieren aproximadamente 18,8 GB solo para pesos, más memoria para el contexto de hasta 32.768 tokens; en FP32 serían unos 37,6 GB.
+- GPU recomendadas: no documentadas por el autor. Por tamaño, una A100 de 40 GB o 80 GB, una H100 o una L40S son opciones razonables para BF16 con contexto completo.
+- GPU de consumo: una RTX 4090 (24 GB) podría alojar los pesos en BF16 con margen limitado, dependiendo de la longitud del acta y de la implementación; en cuantización de 8 bits o inferior el margen aumenta, aunque no se documentan cuantizaciones oficiales.
+- Opciones de despliegue: el repo usa la librería transformers y safetensors. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, ni versiones GGUF.
+- Latencia y throughput: no disponibles. La decodificación greedy con razonamiento desactivado y contexto de 32.768 tokens condiciona los tiempos; no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en el benchmark del autor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| XLL Acts Qwen3.5-9B | 9,41 B | 32.768 en entrenamiento; probado a 65.536 | Extraccion de estructura de Acts con spans | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-9B (base) | no disponible | no disponible | Generacion multimodal general | no disponible | Hugging Face |
-| GPT-6.1 Sol | no disponible | no disponible | Generacion general; 0/200 en contrato estricto | propietaria | API |
-| Otros modelos XLL del mismo autor (bills, statute/regulation, citation, actor-SPO) | no disponible | no disponible | Extraccion de estructura en otros dominios legales | no disponible | Hugging Face |
+| XLL Acts (paso 8.080) | 9,41 mil millones | 32.768 tokens | 100/100 árboles válidos; 34/50 federal exacto; 28/50 estatal exacto; F1 nodos 0,967 | Apache 2.0 | Hugging Face |
+| XLL Acts (paso 5.480) | 9,41 mil millones | 32.768 tokens | 80/100 árboles válidos; 34/50 federal exacto; 0/50 estatal exacto; F1 nodos 0,536 | Apache 2.0 | Hugging Face (revisión `acts-20261118`) |
+| Sol 6.2 | no disponible | no disponible | 0/100 árboles válidos; 0/50 federal exacto; 0/50 estatal exacto; F1 nodos 0,000 | no disponible | no disponible |
 
-La comparacion con Sol no es equivalente: el prompt congelado no enumera las etiquetas permitidas y los presupuestos de salida difieren, por lo que no mide capacidad legal general. No se dispone de datos de benchmarks estandar para contrastar con alternativas de 9B.
+No se dispone de comparaciones con otros modelos especializados en estructuración legislativa en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental y no cualificado para produccion, segun el propio autor: spans validos no implican jerarquia legalmente correcta, cobertura completa ni precision semantica.
-- Los objetivos de entrenamiento son proyecciones de referencias de fuente, no oro semantico experto; las referencias plateadas tienen peso 0,5.
-- Requiere una interfaz estricta: texto indexado con offsets sobre Unicode sin normalizar (fin exclusivo), prompt `PROMPT_TRAINED.txt` byte a byte y etiquetas de `OUTPUT_CONTRACT.json`. Usar texto crudo o XML rompe el contrato.
-- El prompt congelado de evaluacion no enumera las etiquetas permitidas, lo que afecta a la comparabilidad con otros modelos.
-- La calidad en contexto superior a 32K no esta cualificada, aunque se evaluo a 65.536 tokens.
-- La subdivision guiada por referencia no es un divisor de inferencia cualificado ni un metodo de ensamblaje de Acts completos; el entrenamiento por fragmentos usa otro prompt de sistema y no cualifica el ensamblaje.
-- Riesgo de alucinacion estructural: offsets o nodos que no correspondan a spans reales del fuente; en la evaluacion, 55 de 200 salidas fueron invalidas por JSON o arbol.
-- Sesgos conocidos: no documentados; el dominio se limita a legislacion federal de EE. UU. y la cobertura de Connecticut se infirio previamente, no es un test ciego nuevo.
-- Idiomas: no disponible; no se declaran capacidades multilingues.
-- Licencia Apache 2.0 permite uso comercial, pero el estado experimental y la ausencia de validacion semantica desaconsejan su uso en produccion sin revision humana.
-- El repositorio ocupa 37,7 GB por el checkpoint FP32 nativo; el estado del optimizador no se incluye.
+- Modelo experimental: la propia model card lo etiqueta como experimental; no hay garantías de robustez fuera del dominio de actas estadounidenses.
+- Cobertura estatal limitada: el benchmark estatal cubre solo cinco estados (Massachusetts, Minnesota, Carolina del Norte, Washington y Wisconsin); el rendimiento en otras legislaturas estatales no está evaluado.
+- Match exacto incompleto: incluso el mejor checkpoint solo reproduce exactamente 34 de 50 árboles federales y 28 de 50 estatales; el resto requiere validación o corrección.
+- Riesgo de salidas fuera de contrato: aunque el paso 8.080 produjo 100/100 árboles con spans válidos en el benchmark, el modelo puede generar etiquetas fuera del vocabulario o JSON malformado en entradas atípicas, como ocurrió con el modelo comparado.
+- Dependencia del prompt y del tokenizador: el uso correcto exige el prompt del perfil correspondiente, la codificación del transcript como índice léxico sin pérdida y el tokenizador del checkpoint; desviarse de este protocolo degrada la salida.
+- Modo de razonamiento: se recomienda desactivarlo; no se documenta su comportamiento con etiquetas think activas.
+- Idiomas: no se documentan capacidades multilingües; el entrenamiento se centra en inglés jurídico estadounidense.
+- Sesgos: no se documentan evaluaciones de sesgo; el corpus son actas legislativas oficiales, con la distribución temática que ello implica.
+- Alucinación: no se publican métricas específicas de fidelidad textual más allá del match exacto y el F1 de estructura; los spans deben validarse contra el transcript original.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-9B puede tener condiciones adicionales que conviene revisar antes de producción.
+- Longitud: las actas que superen los 32.768 tokens, incluyendo la completion, quedan fuera de la ventana entrenada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/thurstonpowers/xll-acts-qwen3.5-9b
+- Revisión del checkpoint por defecto: https://huggingface.co/thurstonpowers/xll-acts-qwen3.5-9b/tree/acts-8000-20261202
+- Revisión del checkpoint anterior: https://huggingface.co/thurstonpowers/xll-acts-qwen3.5-9b/tree/acts-20261118
 - Dataset de entrenamiento: https://huggingface.co/datasets/thurstonpowers/xll-acts-structure-indexed
+- Revisión del dataset: https://huggingface.co/datasets/thurstonpowers/xll-acts-structure-indexed/tree/acts-8000-20261202
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Resultados emparejados de la cohorte: `evaluation/cohort/paired-structural-results.json` (dentro del repositorio)
-- Resumen del modelo Acts: `evaluation/acts-model/summary.json`
-- Resumen de Sol: `evaluation/sol/summary.json`
-- Auditoria de validacion de Sol: `evaluation/sol/validation-audit.json`
-- Predicciones de Acts: `evaluation/acts-model/predictions.jsonl`
-- Predicciones de Sol: `evaluation/sol/predictions.jsonl`
-- Peticiones congeladas de la cohorte: `evaluation/cohort/requests.jsonl`
-- Prompt de entrenamiento: `PROMPT_TRAINED.txt` (SHA-256 `57766ac499dd8ab8b1d20901fd14447af2c2477d57433c2d4c11f2486618ea3b`)
-- Contrato de salida: `OUTPUT_CONTRACT.json`

@@ -2,51 +2,53 @@
 
 ## Resumen
 
-CodeThinker-Python-270M es un modelo de lenguaje conversacional de pequeno tamano publicado por KomorAI en Hugging Face. Se distribuye unicamente en formato GGUF (cuantizacion Q4_K_M) y esta pensado para su ejecucion local mediante llama.cpp. El identificador interno de arquitectura es `gemma3_text`, lo que indica que deriva de la familia Gemma 3 de Google, en su variante de texto de 270M parametros (el nombre de fichero incluye `gemma-3-270m-it`, es decir, la version instruction-tuned). El repositorio pesa 0,3 GB y el recuento real de parametros en safetensors es de 268.098.176.
+CodeThinker-Python-270M es un modelo de lenguaje de pequeno tamano (268.098.176 parametros, aproximadamente 270M) desarrollado por KomorAI y publicado en Hugging Face. Esta especializado en tareas relacionadas con el lenguaje Python: completado de codigo, generacion de funciones sencillas, refactorizacion y escritura de scripts basicos. El modelo se distribuye principalmente en formato GGUF para su uso con llama.cpp, lo que facilita su despliegue en entornos con recursos limitados.
 
-El modelo se presenta como especializado en Python ("CodeThinker-Python"), aunque la model card no documenta el proceso de ajuste ni el dataset utilizado para esa especializacion. La unica informacion tecnica disponible es la relativa a la conversion a GGUF mediante Unsloth y las instrucciones de uso con `llama-cli` y `llama-mtmd-cli`. No se publican datos de entrenamiento, benchmarks, licencia ni idiomas soportados.
+El modelo deriva de la familia Gemma 3 (etiqueta `gemma3_text`), aunque el autor no detalla el proceso exacto de ajuste fino. Su principal atractivo es el bajo coste computacional: con menos de 300M de parametros puede ejecutarse en CPU o en GPU de gama consumer, con una huella de memoria muy reducida. Esto lo hace interesante para autocompletado local, entornos embebidos y pipelines donde la latencia y el consumo importan mas que la calidad bruta.
 
-Su relevancia practica es la de un modelo ultraligero para tareas de generacion de codigo y conversacion en entornos con recursos muy limitados: CPU, dispositivos de borde o GPUs de gama baja. Con 270M parametros y cuantizacion Q4_K_M, el peso del fichero es del orden de cientos de MB, lo que permite despliegues locales sin infraestructura dedicada.
+Es importante senalar que, pese al nombre "CodeThinker", el propio autor aclara que el modelo no incorpora ningun modo de razonamiento ni cadena de pensamiento: genera tokens de forma directa, sin mecanismos de inferencia multi-etapa. La model card esta redactada en polaco y no proporciona datos sobre licencia, idiomas soportados ni resultados de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 3, variante `gemma3_text`) |
+| Arquitectura | Transformer decoder-only (derivado de Gemma 3, etiqueta `gemma3_text`) |
 | Parametros totales | 268.098.176 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unico fichero publicado: `gemma-3-270m-it.Q4_K_M.gguf`) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | GGUF (cuantizaciones disponibles en el repo, no detalladas) |
+| Idiomas soportados | no disponible (la model card esta en polaco; especializado en Python) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (conversion via Unsloth); safetensors referenciados en los metadatos del repo |
+| Formato de pesos | GGUF, safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a `gemma3_text`, la variante de solo texto de Gemma 3. Se trata de un transformer decoder-only de 270M parametros en su version instruction-tuned (`-it`), segun el nombre del fichero GGUF. No se dispone de informacion sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni configuracion de tokenizador en la informacion proporcionada.
+El modelo emplea una arquitectura transformer decoder-only heredada de la familia Gemma 3, segun la etiqueta `gemma3_text` del repositorio. Con 268M de parametros se situa en la gama ultraligera, orientada a inferencia rapida y bajo consumo de memoria. El repositorio incluye pesos en safetensors y versiones GGUF para llama.cpp, y la etiqueta `unsloth` sugiere que el ajuste fino pudo realizarse con las herramientas de Unsloth, si bien el autor no lo confirma explicitamente.
 
-Respecto al entrenamiento, la model card solo indica que el modelo fue convertido a GGUF usando Unsloth. No se documenta el dataset de ajuste, el volumen de tokens, si hubo RLHF/DPO, ni el procedimiento concreto de especializacion en Python que sugiere el nombre del modelo. Tampoco se detalla ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.).
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. El autor indica de forma explicita que el modelo no incorpora modo de razonamiento ni genera cadenas de pensamiento antes de responder.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta `conversational` del repositorio.
-- Generacion de codigo, presumiblemente orientada a Python por el nombre del modelo; no hay evaluacion publicada que lo confirme.
-- Uso con plantillas de chat mediante el flag `--jinja` de llama.cpp, lo que implica soporte de formato conversacional con roles.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags), lo que sugiere integracion con servicios de inferencia compatibles.
+- Generacion de codigo Python: completado de lineas y funciones, snippets y scripts basicos.
+- Especializacion en sintaxis, biblioteca estandar y patrones comunes de Python.
+- Refactorizacion sencilla y generacion de funciones cortas.
+- Conversacion basica (etiqueta `conversational` en el repositorio).
+- Inferencia rapida en CPU y GPU consumer gracias a su tamano reducido.
+- No dispone de modo de razonamiento ni cadena de pensamiento (confirmado por el autor).
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible. La model card menciona `llama-mtmd-cli` para modelos multimodales, pero el fichero publicado corresponde a la variante de texto.
+- Capacidades de agente y razonamiento multi-paso: no disponibles.
+- Vision, audio u otras modalidades: no disponibles.
+- Cobertura multilingue: no documentada.
 
 ## Casos de uso
 
-- Asistente de codigo Python en local: el modelo puede autocompletar y generar fragmentos de codigo en un portatil o equipo sin GPU dedicada, dado su tamano de 270M parametros en Q4_K_M.
-- Autocompletado en editores ligeros: integrable en plugins de IDE o editores de texto que ejecuten llama.cpp en segundo plano, con consumo de memoria reducido.
-- Filtrado y clasificacion de fragmentos de codigo: utilizable como primer paso en pipelines que necesiten etiquetar o resumir lineas de codigo antes de enviarlas a un modelo mayor.
-- Despliegue en dispositivos de borde: al caber en memoria de sistemas embebidos o Raspberry Pi de gama alta, sirve para asistentes de programacion sin conectividad.
-- Prototipado rapido de interfaces conversacionales: permite validar flujos de chat con plantilla Jinja y llama.cpp antes de invertir en modelos mayores.
-- Generacion de documentacion tecnica breve: puede redactar docstrings o comentarios a partir de funciones Python, siempre con revision humana por el riesgo de alucinacion propio de un modelo de este tamano.
-- Educacion y ensenanza de programacion: entorno controlado y local para demostrar generacion de codigo sin depender de APIs externas.
+- Autocompletado de codigo en el editor: el modelo puede integrarse en plugins de IDE para sugerir continuaciones de lineas y funciones Python con baja latencia, aprovechando su tamano reducido para ejecutarse localmente.
+- Generacion de snippets en entornos de desarrollo: util para crear funciones cortas, expresiones de la biblioteca estandar o plantillas de scripts a partir de un prompt breve.
+- Asistente de refactorizacion ligera: puede proponer reescrituras simples de fragmentos de codigo Python, adecuado para tareas acotadas donde no se requiere razonamiento profundo.
+- Despliegue en dispositivos con recursos limitados: su formato GGUF y sus 270M de parametros permiten ejecutarlo en CPU o en GPU de gama baja, util para herramientas de escritorio o entornos embebidos.
+- Educacion y aprendizaje de Python: puede servir como apoyo para generar ejemplos de codigo y explicaciones basicas en entornos docentes con infraestructura modesta.
+- Prototipado rapido de pipelines de generacion de codigo: su bajo coste permite experimentar con integraciones en CI/CD o scripts internos antes de escalar a modelos mayores.
+- Filtrado o generacion de plantillas en tareas de procesamiento de codigo: util en herramientas que necesitan generar o completar fragmentos Python de forma masiva y economica.
 
 ## Benchmarks y rendimiento
 
@@ -54,33 +56,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en Q4_K_M (fichero de cientos de MB mas overhead de contexto); ejecutable en CPU.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria libre; no se requiere A100 ni H100.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (RTX 3050, RTX 4060, GTX 1650, etc.), asi como en CPU.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-mtmd-cli`), y por el tag `endpoints_compatible`, servicios de inferencia compatibles con GGUF. Ollama y vLLM no estan confirmados en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: en torno a 0,5-1 GB en cuantizacion de 4 bits (estimacion a partir de los 268M de parametros); aproximadamente 1 GB en fp16.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es mas que suficiente; tambien funciona en CPU.
+- Cabe holgadamente en GPU consumer, incluidos portatiles con graficas de gama de entrada.
+- Opciones de despliegue: llama.cpp (formato GGUF incluido), Ollama, y Transformers con safetensors; compatibilidad con endpoints segun la etiqueta del repositorio.
+- Latencia y throughput: no disponibles de forma oficial; por el tamano del modelo se espera una inferencia muy rapida incluso en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| CodeThinker-Python-270M | 268M | no disponible | GGUF | no disponible | Hugging Face (KomorAI) |
-| Gemma 3 270M IT (base) | 270M | no disponible | safetensors, GGUF | Gemma Terms of Use (segun el modelo original) | Hugging Face (Google) |
-| Qwen2.5-Coder-0.5B | 500M | no disponible | safetensors, GGUF | Apache 2.0 (segun el modelo original) | Hugging Face (Alibaba) |
-
-La comparativa se limita a la categoria de modelos ultraligeros de codigo. No se dispone de datos de rendimiento comparativo para CodeThinker-Python-270M, por lo que la eleccion entre alternativas deberia basarse en evaluacion propia.
+| CodeThinker-Python-270M | 268M | no disponible | no disponible | GGUF, safetensors | Especializado en Python, sin razonamiento |
+| Gemma 3 270M | ~270M | no disponible | Gemma Terms | safetensors, GGUF | Modelo base de la familia; proposito general |
+| Qwen2.5-Coder-0.5B | ~500M | 32K (segun version) | Apache 2.0 | safetensors, GGUF | Especializado en codigo, mayor tamano |
+| SmolLM2-360M | ~360M | 8K (segun version) | Apache 2.0 | safetensors, GGUF | Proposito general, no especializado en codigo |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al derivar de Gemma 3, hereda los sesgos del modelo base, no evaluados aqui.
-- Riesgo elevado de alucinacion en codigo: con 270M parametros, la generacion de APIs inexistentes o sintaxis incorrecta es probable; requiere validacion y tests automatizados.
-- Longitud de contexto no documentada; no se debe asumir una ventana amplia.
-- Idiomas soportados no documentados; el uso en castellano no esta verificado.
-- Licencia no disponible: no se puede confirmar el uso comercial. Al derivar de Gemma 3, es previsible que apliquen los terminos de Google, pero debe verificarse antes de produccion.
-- Solo se publica un fichero Q4_K_M; no hay variantes de mayor o menor precision para ajustar calidad frente a memoria.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de su calidad en Python frente al Gemma 3 270M IT original.
+- El autor confirma que el modelo no tiene modo de razonamiento ni cadena de pensamiento; las tareas que requieran inferencia multi-paso compleja quedan fuera de su alcance.
+- Riesgo elevado de alucinacion y de generar codigo incorrecto o no ejecutable, especialmente en tareas complejas, dado su reducido tamano.
+- Especializado en Python; su rendimiento en otros lenguajes de programacion o en lenguaje natural general no esta documentado.
+- No se dispone de informacion sobre licencia, lo que impide confirmar si el uso comercial esta permitido; conviene verificar antes de usarlo en produccion.
+- No hay datos publicados sobre sesgos, idiomas soportados ni evaluaciones de calidad.
+- La model card esta en polaco y es escasa en detalles tecnicos; la documentacion sobre entrenamiento y cuantizaciones es limitada.
+- No apto para tareas de agente, tool calling o razonamiento multi-paso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/KomorAI/CodeThinker-Python-270M
-- Unsloth (herramienta de conversion a GGUF): https://github.com/unslothai/unsloth
+- Hugging Face: https://huggingface.co/KomorAI/CodeThinker-Python-270M
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Unsloth: https://github.com/unslothai/unsloth

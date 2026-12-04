@@ -2,111 +2,123 @@
 
 ## Resumen
 
-MiniCPM5-2B-CATQ-ternary-GGUF es una cuantización ternaria del modelo openbmb/MiniCPM5-2B, publicada por el usuario pabloreyespo. Cada peso lineal de las 42 capas del decodificador (294 tensores) se almacena como {-1, 0, +1} con una escala fp16 por cada 128 pesos, lo que resulta en 2,125 bits por peso y un fichero de 0,87 GiB frente a los 1,78 GiB de un Q5_K_M del mismo modelo. El método empleado es CAT-Q (Wang et al., ICML 2026), una técnica de cuantización post-entrenamiento que no requiere quantization-aware training.
+MiniCPM5-2B-CATQ-ternary-GGUF es una cuantización ternaria experimental del modelo openbmb/MiniCPM5-2B, publicada por el usuario pabloreyespo. Aplica el método CAT-Q (Wang et al., ICML 2026) para almacenar cada peso lineal de las 42 capas del decodificador como valores {-1, 0, +1} con una escala fp16 cada 128 pesos, lo que resulta en 2,125 bits por peso. El archivo GGUF ocupa 0,87 GiB frente a los 1,78 GiB de una cuantización Q5_K_M del mismo modelo.
 
-La relevancia de esta ficha es doble: por un lado, demuestra la viabilidad de comprimir un modelo de 2.516.756.480 parámetros hasta menos de 1 GB manteniendo una generación fluida; por otro, es un experimento independiente, no una release oficial de CAT-Q, ya que la calibración se reconstruyó a partir del código de inferencia y exportación publicado por Intel en BitTern y del bucle de ventana deslizante de SliderQuant. El autor advierte explícitamente que la calidad se resiente: la media de cinco benchmarks de sentido común cae 12,6 puntos respecto al modelo en bf16.
+El interés de esta publicación es fundamentalmente documental: mide de forma empírica qué ocurre al ternarizar un modelo de 2B sin entrenamiento consciente de cuantización. Los resultados son contundentes y negativos. El modelo pierde la capacidad aritmética (GSM8K cae de 77/100 a 2/100), el 90% de las respuestas de IFEval entran en bucle, la perplejidad en WikiText-2 se multiplica por 2,5 y la precisión media en cinco benchmarks de sentido común cae 12,6 puntos. El propio autor lo etiqueta como experimental y no apto para uso real.
 
-El modelo base MiniCPM5-2B es un modelo de razonamiento con soporte de inglés y chino, licencia Apache 2.0. Esta cuantización hereda esa licencia pero requiere un fork específico de llama.cpp (PrismML, rama `prism`) para cargarse, ya que usa el tipo ggml 142 (`PQ2_0`) con grupos de 128 pesos, no soportado por llama.cpp mainline.
+La relevancia actual radica en que cuantifica y hace pública la brecha entre la teoría de la cuantización extrema post-entrenamiento y su comportamiento real en modelos pequeños. La ganancia de velocidad (1,5 a 1,9 veces en CPU) no compensa la pérdida de capacidades. Requiere además un fork específico de llama.cpp (PrismML) que no es compatible con la línea principal.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder de 42 capas (modelo base MiniCPM5-2B); pesos lineales ternarios {-1, 0, +1} con escala fp16 por grupo de 128 |
-| Parametros totales | 2.516.756.480 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Ternaria W1.58A16 (2,125 bits por peso); tensores no ternarios: `token_embd` Q5_K, `output` Q6_K, norms F32 |
-| Idiomas soportados | en, zh |
+| Arquitectura | Transformer decoder (MiniCPM5-2B), 42 capas, lineales ternarios |
+| Parámetros totales | 2.516.756.480 (2,52B) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantización | Ternaria W1.58A16 (tipo ggml PQ2_0, grupos de 128 pesos, 2,125 bits/peso); embeddings Q5_K, cabeza de salida Q6_K, normas F32 |
+| Idiomas soportados | Inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tipo ggml 142, `PQ2_0`, grupos de 128); fichero `MiniCPM5-2B-catq-pq2_0.gguf` de 935 MB |
+| Formato de pesos | GGUF (archivo MiniCPM5-2B-catq-pq2_0.gguf, 935 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder de 42 capas con 2.516.756.480 parámetros. La cuantización ternaria se aplica a las 294 matrices lineales del decodificador: cada peso se representa como `scale * code`, donde `code` pertenece a {-1, 0, +1} y `scale` es un fp16 por grupo de 128 pesos. Los embeddings, la cabeza de salida y las normas se copian sin modificar desde el Q5_K_M de bartowski/MiniCPM5-2B-GGUF.
+El modelo base MiniCPM5-2B es un transformer decoder denso de 42 capas y 2,52 mil millones de parámetros. La versión publicada aquí sustituye los pesos lineales del decodificador (294 tensores) por representaciones ternarias: cada peso se almacena como -1, 0 o +1 con una única escala fp16 compartida por cada grupo de 128 pesos. Las activaciones permanecen en 16 bits (W1.58A16). Los tensores no ternarios (token_embd en Q5_K, output en Q6_K y todas las normas en F32) se copian sin modificar de la cuantización Q5_K_M de bartowski.
 
-El proceso de calibración sigue CAT-Q (secciones 2.2 y 2.3 del paper): desplazamiento de media por grupo y escala absmean con factores de modulación aprendidos, ternarización suavizada con tanh que incrementa la nitidez hasta 30 durante el 80% inicial de los pasos de cada ventana, y ternarización dura final con gradiente straight-through. Se añadió LoRA de rango 64 a cada peso durante la calibración, fusionado antes de la ternarización. La calibración usó ventanas deslizantes de 4 capas con stride 2 y relleno 4 (26 ventanas para 42 capas), 60 épocas por ventana, pérdida Huber (delta 0,1) entre la salida de la ventana con entradas cuantizadas y la salida del modelo bf16 con entradas bf16. Los datos de calibración fueron 512 ventanas aleatorias de 2048 tokens de C4 (`en/c4-train.00000-of-01024`), semilla 2. El coste estimado fue de unas 5 GPU-horas en una NVIDIA H100 en Modal.
-
-Una innovación destacable es que la media se descarta en la exportación (`drop_quant_mu`), de modo que cada peso es exactamente `scale * code`, simplificando la inferencia. El autor reconoce diferencias conocidas: el producto LoRA se calculó en bf16 y se exportó en fp32, por lo que una pequeña fracción de códigos cercanos a un umbral puede diferir de los vistos en calibración.
+El método CAT-Q es post-entrenamiento puro: no hay quantization-aware training ni ajuste fino posterior. La calibración utiliza 512 secuencias. Es importante señalar que esta publicación no es un lanzamiento oficial de CAT-Q: Intel publica el código de inferencia y exportación en BitTern, pero no el código de calibración. El autor reimplementó esta parte combinando las capas y el cuantizador de BitTern con el bucle de ventana deslizante de SliderQuant. La model card no detalla la composición del dataset de entrenamiento del modelo base ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Razonamiento de varios pasos (el modelo base MiniCPM5-2B es un modelo de razonamiento), aunque el autor advierte que matemáticas, código y razonamiento largo se degradan más que los benchmarks de sentido común.
-- Generación fluida en uso general, con menor fiabilidad en hechos (el autor cita que para "The capital of Chile is" la continuación greedy no nombra Santiago).
-- Soporte de decodificación con llama.cpp mediante el fork PrismML (CPU y Vulkan probados).
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información proporcionada.
-- Capacidad multilingüe limitada a inglés y chino según los tags del modelo.
+- Generación de texto conversacional en inglés y chino, con fluidez superficial aceptable.
+- El modelo base es un modelo de razonamiento, pero la ternarización degrada severamente matemáticas, código y razonamiento de cadena larga.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible y previsiblemente degradado por la pérdida de capacidades.
+- Capacidades multilingües limitadas a inglés y chino.
+- Modo thinking del modelo base: presente en el modelo original, pero el autor advierte que el razonamiento se degrada más que los benchmarks de sentido común.
+- La aritmética está colapsada: el modelo mantiene el formato de respuesta pero produce igualdades incorrectas del tipo "4 x 6 = 6".
 
 ## Casos de uso
 
-- Experimentación en hardware de gama baja: el fichero de 0,87 GiB permite ejecutar un modelo de 2.500 millones de parámetros en portátiles con 15,4 GB de RAM (medido en un Intel Core Ultra 7 155H), útil para prototipos y demos sin GPU dedicada.
-- Evaluación de técnicas de cuantización ternaria: sirve como referencia práctica para investigadores que quieran medir la degradación de CAT-Q frente a cuantizaciones de 4-5 bits en tareas de sentido común y generación libre.
-- Generación de texto a alta velocidad en CPU: con 49,8-56,5 tok/s a 16 hilos frente a 34,0-34,1 tok/s del Q5_K_M, es adecuado para aplicaciones interactivas donde la latencia importa más que la precisión factual.
-- Chat conversacional de bajo coste en inglés o chino: para asistentes simples con prompts cortos, siempre que se acepte la menor fiabilidad factual y el riesgo de bucles en prompts cortos.
-- Pruebas de integración de nuevos tipos ggml: el uso del tipo 142 (`PQ2_0`) del fork PrismML lo convierte en un banco de pruebas para desarrolladores que quieran validar soporte de tipos ternarios en sus pipelines.
-- Investigación sobre el equilibrio tamaño/calidad: permite comparar directamente el rendimiento de un modelo de 2B en bf16, Q5_K_M y ternario sobre el mismo conjunto de benchmarks, con los datos ya publicados por el autor.
+- Documentación de investigación en cuantización extrema: sirve como referencia empírica reproducible de qué le ocurre a un modelo de 2B al ternarizar sus pesos sin QAT, con métricas de perplejidad, GSM8K e IFEval publicadas.
+- Pruebas de infraestructura del fork PrismML de llama.cpp: permite validar el tipo ggml PQ2_0 y el soporte de tensores ternarios en despliegues de CPU y Vulkan antes de adoptar el fork en otros modelos.
+- Benchmarking de velocidad en hardware de consumo: útil para medir throughput de decodificación ternaria en CPU (42,9 a 56,5 tok/s en un Core Ultra 7 155H) frente a cuantizaciones tradicionales.
+- Generación de texto de relleno o borradores no verificables: en escenarios donde solo importa la fluidez superficial y no la exactitud factual, el modelo produce texto gramatical en inglés y chino.
+- Experimentos educativos sobre cuantización: ilustra de forma tangible la diferencia entre compresión de pesos y preservación de capacidades para cursos o artículos técnicos.
+- No se recomienda para atención al cliente, generación de código en producción, análisis factual, agentes ni ningún flujo donde la exactitud sea requisito, según advierte el propio autor.
 
 ## Benchmarks y rendimiento
 
-Precisión zero-shot con lm-eval 0.4.7 mediante el código de evaluación de BitTern (`acc_norm` donde se reporta):
+Evaluación zero-shot con lm-eval 0.4.7 a través del código de evaluación de BitTern:
 
-| Modelo | PIQA | ARC-e | ARC-c | HellaSwag | WinoGrande | avg-5 |
+| Modelo | PIQA | ARC-e | ARC-c | HellaSwag | WinoGrande | Media-5 |
 |---|---|---|---|---|---|---|
-| MiniCPM5-2B, bf16 | 72,42 | 68,73 | 44,54 | 58,84 | 59,75 | 60,86 |
-| Este fichero (equivalente fake-quantized) | 65,89 | 51,09 | 29,01 | 42,91 | 52,57 | 48,29 |
+| MiniCPM5-2B bf16 | 72,42 | 68,73 | 44,54 | 58,84 | 59,75 | 60,86 |
+| Este archivo (equivalente fake-quantized) | 65,89 | 51,09 | 29,01 | 42,91 | 52,57 | 48,29 |
 
-La ternarización cuesta 12,6 puntos de media en avg-5. El autor señala que estas cifras son una cota inferior de lo que logra CAT-Q, ya que su reimplementación de la calibración podría ser más débil que el método oficial: con un presupuesto más corto (20 épocas, 256 muestras) sobre Qwen3-1.7B obtuvo 44,65 avg-5 frente a 51,33 del checkpoint CAT-Q oficial de Intel evaluado igual.
+GSM8K con gbench (8-shot chain of thought, temperatura 0, 256 tokens de respuesta, thinking desactivado, 100 primeras preguntas):
 
-Velocidad preliminar en Intel Core Ultra 7 155H, 15,4 GB RAM, Windows, build CPU de PrismML b12178, `llama-bench -p 0 -n 128`, 6 repeticiones por ejecución, configuraciones intercaladas en 3 rondas (se reportan las dos últimas):
+| GGUF | Servidor | Correctas (estricto) | Correctas (extracción flexible) | Respuestas cortadas a 256 tokens | Respuestas en bucle |
+|---|---|---|---|---|---|
+| bartowski Q5_K_M | llama.cpp mainline Vulkan, build 12651 | 77/100 | 85/100 | no registrado | no registrado |
+| Este archivo | PrismML Vulkan, build 12178 | 2/100 | 4/100 | 30 | 23 |
 
-| Fichero | 6 hilos (tok/s) | 16 hilos (tok/s) |
+Perplejidad e IFEval (mismo servidor, PrismML Vulkan build 12178, iGPU Intel Arc):
+
+| Prueba | Q5_K_M (bartowski) | Este archivo |
+|---|---|---|
+| Perplejidad WikiText-2, 100 fragmentos de 512 tokens (menor es mejor) | 15,43 ± 0,29 | 39,04 ± 0,81 |
+| IFEval, gbench, primeras 100 prompts, estricto a nivel de prompt | no ejecutado | 12,09% (21,5% a nivel de instrucción) |
+| Respuestas IFEval en bucle | no ejecutado | 90 de 100 |
+
+MMLU no pudo ejecutarse en ninguno de los dos archivos por una limitación del servidor llama-server (no devuelve las 100 log-probabilidades del siguiente token), no por un resultado del modelo.
+
+Velocidad en CPU (Intel Core Ultra 7 155H, 15,4 GB RAM, Windows, PrismML b12178 CPU, llama-bench -p 0 -n 128):
+
+| Archivo | 6 hilos (tok/s) | 16 hilos (tok/s) |
 |---|---|---|
 | Q5_K_M (bartowski) | 22,9; 22,8 | 34,0; 34,1 |
-| Este fichero | 42,9; 41,2 | 49,8; 56,5 |
-
-El fichero ternario genera entre 1,5 y 1,9 veces más rápido que el Q5_K_M en esa CPU. El autor advierte de deriva térmica del 10% o más y de que varias ejecuciones fueron marcadas por carga de CPU superior al 10% tras la medición; las cifras de GPU (Arc iGPU) no se consideran fiables y no se reportan.
+| Este archivo | 42,9; 41,2 | 49,8; 56,5 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero pesa 935 MB; con overhead de contexto y runtime, cabe holgadamente en GPUs con 2-4 GB de VRAM.
-- GPU recomendadas: no se han publicado mediciones fiables en GPU; el autor probó Vulkan en una Arc iGPU sin resultados concluyentes. Para CPU se validó un Intel Core Ultra 7 155H con 15,4 GB de RAM.
-- Cabe en GPU consumer: sí, por tamaño (menos de 1 GB de pesos), aunque no hay benchmarks publicados en RTX 4090, RTX 3060 u otras.
-- Opciones de despliegue: exclusivamente el fork PrismML de llama.cpp (rama `prism`), probado con las releases `prism-b12178-03ec600` (CPU y Vulkan) y `prism-b12128` (Vulkan). llama.cpp mainline no puede cargar el fichero.
-- Latencia y throughput estimados: 42,9-56,5 tok/s en CPU de portátil según hilos (ver tabla de benchmarks); sin datos de GPU.
-- Nota de compatibilidad: los ficheros etiquetados con el id antiguo 42 (`Q2_0`, grupo 128) no cargan en b12178, que interpreta el id 42 como formato de grupo 64.
+- VRAM estimada para inferencia: el archivo GGUF pesa 935 MB; con overhead de contexto y caché KV, cabe holgadamente en GPUs con 2 GB o más de memoria.
+- GPU recomendadas: cualquier GPU de consumo moderna (RTX 3060, RTX 4060, RTX 4090) puede alojarlo completo; también funciona en iGPU Intel Arc mediante Vulkan.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU discreta o integrada con al menos 2 GB de memoria disponible.
+- Opciones de despliegue: exclusivamente el fork PrismML de llama.cpp (rama prism), probado con las builds prism-b12178-03ec600 (CPU y Vulkan) y prism-b12128 (Vulkan). La línea principal de llama.cpp no puede cargar el archivo. No hay soporte conocido para vLLM, TGI, Ollama ni llama.cpp mainline.
+- Latencia y throughput: en CPU de portátil, 42,9 a 56,5 tok/s según número de hilos, frente a 22,9 a 34,1 tok/s de la Q5_K_M; en iGPU Intel Arc se ejecutó vía llama-server con Vulkan, sin cifras de throughput desglosadas en la información disponible. Las mediciones en CPU presentan deriva térmica del 10% o más y deben tomarse como indicativas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | avg-5 (zero-shot) | Licencia | Formato / runtime |
+| Modelo | Parámetros | Contexto | Calidad (media-5) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM5-2B-CATQ-ternary (este) | 2.516.756.480 | no disponible | 48,29 | Apache 2.0 | GGUF ternario; fork PrismML |
-| MiniCPM5-2B bf16 (base) | 2.516.756.480 | no disponible | 60,86 | Apache 2.0 | safetensors; transformers |
-| MiniCPM5-2B Q5_K_M (bartowski) | 2.516.756.480 | no disponible | no disponible | Apache 2.0 | GGUF Q5_K; llama.cpp mainline |
-| Qwen3-1.7B CAT-Q oficial (referencia del autor) | no disponible | no disponible | 51,33 | no disponible | no disponible |
+| Este archivo (ternario CAT-Q) | 2,52B | no disponible | 48,29 | Apache 2.0 | GGUF, solo fork PrismML |
+| MiniCPM5-2B bf16 (original) | 2,52B | no disponible | 60,86 | Apache 2.0 | safetensors, ecosistema estándar |
+| MiniCPM5-2B Q5_K_M (bartowski) | 2,52B | no disponible | no medido en media-5; GSM8K 77/100 | Apache 2.0 | GGUF, llama.cpp mainline |
 
-La comparación directa con Q5_K_M en velocidad está en la tabla de benchmarks (34,0-34,1 tok/s frente a 49,8-56,5 tok/s a 16 hilos). No se dispone de datos de benchmarks del Q5_K_M ni del contexto de MiniCPM5-2B en la información proporcionada.
+La comparación directa muestra que la versión ternaria pierde 12,6 puntos de media en benchmarks de sentido común y 75 puntos en GSM8K respecto a la Q5_K_M, a cambio de reducir el tamaño a la mitad y ganar entre 1,5 y 1,9 veces de velocidad en CPU. Para cualquier uso práctico, la Q5_K_M del mismo modelo base es superior en todos los ejes salvo tamaño y velocidad.
 
 ## Limitaciones y advertencias
 
-- Pérdida de calidad medible: 12,6 puntos de avg-5 frente al bf16; ARC-c cae de 44,54 a 29,01 y HellaSwag de 58,84 a 42,91.
-- Menor fiabilidad factual: el autor documenta que la continuación greedy para "The capital of Chile is" no nombra Santiago.
-- Riesgo de bucles en prompts cortos.
-- Degradación esperada mayor en matemáticas, código y razonamiento largo que en los benchmarks de sentido común mostrados, por ser MiniCPM5-2B un modelo de razonamiento.
-- No es una release oficial de CAT-Q: la calibración es una reimplementación independiente y los resultados deben tratarse como cota inferior del método.
-- Diferencia conocida de calibración: producto LoRA calculado en bf16 y exportado en fp32, con posible divergencia en códigos cercanos a umbral.
-- Compatibilidad restringida: solo carga en el fork PrismML de llama.cpp; no funciona en llama.cpp mainline ni, presumiblemente, en vLLM, TGI, Ollama u otros runtimes estándar.
-- Idiomas limitados a inglés y chino; sin soporte documentado de otros idiomas.
-- Sin datos de sesgos publicados; al ser calibrado con C4 en inglés, es probable un sesgo hacia ese dominio, aunque no se documenta explícitamente.
-- Licencia Apache 2.0 permite uso comercial, pero la degradación de calidad y la dependencia de un fork no oficial desaconsejan su uso en producción sin evaluación propia.
-- Cifras de velocidad con deriva térmica del 10% o más y ejecuciones marcadas por carga de CPU; tratar como indicativas.
+- Estado experimental explícito: el autor declara que no es apto para uso real.
+- Aritmética destruida: GSM8K cae a 2/100 en modo estricto; el modelo produce igualdades incorrectas y respuestas truncadas.
+- Bucles de generación: 90 de 100 respuestas de IFEval entran en bucle; también aparecen bucles en prompts cortos.
+- Perplejidad 2,5 veces superior a la Q5_K_M (39,04 frente a 15,43 en WikiText-2).
+- Fiabilidad factual baja: el autor documenta que la continuación greedy de "The capital of Chile is" no nombra Santiago.
+- IFEval estricto a nivel de prompt del 12,09%, muy bajo para uso en producción.
+- Compatibilidad restringida: solo carga en el fork PrismML de llama.cpp; los archivos etiquetados con el id antiguo 42 (Q2_0, grupo 128) no cargan en la build b12178, que interpreta el id 42 como formato de grupo 64.
+- Idiomas limitados a inglés y chino; sin soporte documentado de castellano.
+- No es un lanzamiento oficial de CAT-Q: la calibración es una reimplementación independiente y su fidelidad respecto al método original no está cuantificada en la información disponible.
+- Sesgos conocidos del modelo base: no documentados en la información proporcionada.
+- Licencia Apache 2.0 permite uso comercial, pero las limitaciones técnicas hacen inviable su explotación en producción.
+- El modelo base es de razonamiento; se espera una degradación mayor en matemáticas, código y razonamiento largo que la observada en los benchmarks de sentido común.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/pabloreyespo/MiniCPM5-2B-CATQ-ternary-GGUF
+- Repositorio Hugging Face: https://huggingface.co/pabloreyespo/MiniCPM5-2B-CATQ-ternary-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
-- GGUF Q5_K_M de referencia: https://huggingface.co/bartowski/MiniCPM5-2B-GGUF
-- Paper CAT-Q: https://arxiv.org/abs/2606.26650
+- Cuantización Q5_K_M de referencia: https://huggingface.co/bartowski/MiniCPM5-2B-GGUF
+- Paper de CAT-Q (arXiv:2606.26650): https://arxiv.org/abs/2606.26650
 - Repositorio BitTern de Intel: https://github.com/IntelChina-AI/BitTern
 - Repositorio SliderQuant: https://github.com/deep-optimization/SliderQuant
 - Fork PrismML de llama.cpp: https://github.com/PrismML-Eng/llama.cpp
+- gbench (Google DeepMind): https://github.com/google-deepmind/gbench

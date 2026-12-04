@@ -2,114 +2,99 @@
 
 ## Resumen
 
-LoopTitan-MoE12-Revisit-1.3B-A0.3B-Muon es un modelo de lenguaje base de tipo mixture-of-experts (MoE) con capas recurrentes ("looped"), desarrollado por el equipo NaturalScale dentro de la familia LoopTitan (Phase 1). El modelo se entrena desde cero sobre el corpus DCLM-baseline y no está ajustado por instrucciones, por lo que su función es servir como base para investigación sobre arquitecturas eficientes y como punto de partida para fine-tuning.
+LoopTitan-MoE12-Revisit-1.3B-A0.3B-Muon es un modelo de lenguaje de tipo mezcla de expertos (MoE) con capas recurrentes ("looped"), desarrollado por NaturalScale dentro del proyecto LoopTitan del Data Mining Lab. Se trata de un modelo base entrenado desde cero, no ajustado por instrucciones, cuyo propósito es servir como banco de pruebas reproducible para investigar qué aporta el reuso de parámetros (revisit) en arquitecturas MoE. El modelo se publica junto al artículo "LoopTitan: What Does Parameter Revisit Buy a Mixture-of-Experts?" (arXiv 2611.34821).
 
-La propuesta técnica central es el "looping": se almacenan 12 capas a anchura 1280 con 64 expertos por capa (tamaño oculto de experto 432), y las 6 capas intermedias se ejecutan dos veces con el residual escalado por 0.5, de modo que en inferencia se recorren 18 capas efectivas con solo 12 almacenadas. El modelo tiene 1,32B parámetros sin embeddings y 1,71B contando embedding de entrada y cabeza de salida (la cifra que muestra Hugging Face), con 0,31B parámetros activos por token.
+La arquitectura almacena 12 capas a anchura 1280 con 64 expertos por capa (tamaño oculto de experto 432); las 6 capas centrales se ejecutan dos veces con un factor residual de 0,5, de modo que el modelo almacena 12 capas pero ejecuta 18. Cuenta con 1,32B parámetros sin embeddings (1,71B con embedding de entrada y cabeza de salida, la cifra que muestra Hugging Face) y 0,31B parámetros activos por token, contando cada visita de las capas recurrentes.
 
-Esta variante concreta ("Revisit", design 7 de 8) es la que aplica una visita adicional a las capas recurrentes y se entrena con el optimizador Muon en lugar de AdamW. Según el autor, es la configuración con mejor bits-per-byte de la release: 0,962134 de BPB en test, una mejora de -12,24 mBPB frente al MoE estándar entrenado con Muon. Su relevancia es principalmente de investigación: explora si el looping y optimizadores de tipo Muon mejoran la eficiencia por parámetro almacenado en modelos MoE pequeños.
+Su relevancia es fundamentalmente investigadora: forma parte de una familia de 8 diseños arquitectónicos entrenados cada uno con dos optimizadores (AdamW y Muon) sobre 5.000 millones de tokens de DCLM, lo que permite aislar el efecto del reuso de parámetros frente a otras variantes de diseño. La licencia MIT y el tamaño contenido lo hacen apto para experimentación en hardware modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer MoE con capas recurrentes (looped MoE); 12 capas almacenadas, 18 ejecutadas |
-| Parametros totales | 1.706.561.280 (1,71B con embeddings); 1,32B sin embeddings |
-| Parametros activos | 0,31B por token (contando cada visita de las capas recurrentes) |
+| Parametros totales | 1,32B sin embeddings; 1,71B con embedding de entrada y cabeza de salida (1.706.561.280) |
+| Parametros activos | 0,31B por token, contando cada visita de las capas recurrentes |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | ingles (segun model card); resto no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería transformers, requiere `custom_code`) |
-
-Detalles adicionales de arquitectura: anchura 1280, 64 expertos por capa, tamaño oculto de experto 432, capas intermedias (6) repetidas dos veces con residual ×0,5.
+| Formato de pesos | safetensors (con custom_code, requiere transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE de tipo estándar al que se le aplica looping: las 6 capas centrales se reutilizan en una segunda pasada, con la conexión residual escalada a 0,5 para estabilizar la recurrencia. Esto desacopla la profundidad efectiva (18 capas) del número de capas almacenadas (12), lo que reduce el coste de memoria de pesos a cambio de más cómputo secuencial. La capa MoE usa 64 expertos por capa con tamaño oculto de 432, lo que da un modelo con muchos parámetros totales pero solo 0,31B activos por token.
+El modelo es un MoE estándar "loopeado": 12 capas a anchura 1280, 64 expertos por capa y tamaño oculto de experto 432. Las 6 capas centrales se recorren dos veces (dos visitas) con el residual escalado por 0,5, lo que da lugar a 18 capas efectivas en tiempo de ejecución a partir de 12 almacenadas. En el artículo esta configuración se denomina "MoE-12 + 1 visit". Es un modelo base, no ajustado por instrucciones.
 
-El entrenamiento se realiza desde cero sobre `mlfoundations/dclm-baseline-1.0-parquet` (DCLM-baseline), un corpus web filtrado de propósito general. No se indica en la información disponible el número de tokens vistos, la composición exacta del dataset ni si hubo fases de RLHF o DPO; al ser un modelo base, lo esperable es que no las haya. La innovación destacable es el uso del optimizador Muon (en lugar de AdamW) en esta variante: el autor reporta que Muon reduce la ganancia del looping frente a AdamW, pero la configuración "Revisit" con Muon sigue siendo la mejor de la release con -12,24 mBPB frente al MoE estándar con Muon.
+El entrenamiento se realizó desde cero sobre 5.000 millones de tokens del dataset DCLM (mlfoundations/dclm-baseline-1.0-parquet), empleando el optimizador Muon. El modelo forma parte de una comparativa de 8 diseños (MoE estándar, expertos más finos, más profundo y estrecho, distribución de expertos, unrolled, el bucle, una visita adicional y el doble de expertos), cada uno entrenado con AdamW y con Muon. La innovación técnica central es el reuso de parámetros mediante recurrencia de profundidad con compartición de pesos, y la comparación sistemática del efecto de ese reuso bajo distintos optimizadores. No se documentan en la información disponible detalles sobre RLHF, DPO ni composición interna del dataset más allá de DCLM.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en modo base (completado de texto), sin ajuste por instrucciones.
-- Razonamiento y conocimiento general derivados del preentrenamiento sobre DCLM-baseline; no se han publicado evaluaciones específicas de razonamiento, código o matemáticas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles; el corpus DCLM es mayoritariamente inglés, pero el autor no declara idiomas.
-- No se documenta modo "thinking", visión ni audio.
-- Requiere cargar código personalizado (`custom_code`) para instanciar la arquitectura en `transformers`.
+- Generación de texto autoregresiva en inglés como modelo base (sin ajuste por instrucciones).
+- Modelado de lenguaje y estimación de probabilidad de secuencias (métrica BPB sobre DCLM).
+- Razonamiento y generación de código: no evaluadas ni declaradas en la información disponible.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés según la model card; resto no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- El reuso de parámetros permite, en teoría, mayor profundidad efectiva con menor número de parámetros almacenados, pero no se declaran capacidades específicas derivadas de ello.
 
 ## Casos de uso
 
-- Investigación sobre arquitecturas eficientes: sirve como checkpoint de referencia para estudiar el efecto del looping y del optimizador Muon en MoE pequeños, comparándolo con las otras 7 variantes de la release Phase 1.
-- Fine-tuning supervisado para tareas concretas: al ser un modelo base de 1,71B con licencia MIT, se puede ajustar para clasificación, extracción de información o generación de dominio específico con recursos moderados.
-- Destilación y experimentos de scaling: su relación 1,71B totales / 0,31B activos lo hace útil para estudiar curvas de escalado y eficiencia de cómputo en entornos académicos.
-- Evaluación de técnicas de entrenamiento: permite reproducir y comparar resultados de BPB en DCLM entre AdamW y Muon con el código y los resultados publicados en el repositorio LoopTitan.
-- Prototipado de pipelines de generación de texto en local: con 1,71B parámetros y licencia MIT, es viable para pruebas de concepto en una GPU de consumo, siempre que se acepte su naturaleza de modelo base sin instrucciones.
-- Generación de texto condicionada por prompt (few-shot): puede usarse con prompts de completado para tareas de formato fijo, aunque sin garantías de seguir instrucciones complejas.
+- Investigación sobre reuso de parámetros: el modelo sirve como punto de comparación reproducible para estudiar el efecto del "revisit" en MoE frente al MoE estándar y otras variantes, gracias a sus resultados BPB publicados sobre DCLM.
+- Reproducción de experimentos de optimizadores: al existir la variante entrenada con Muon y su contraparte con AdamW en la misma familia, permite aislar el efecto del optimizador en arquitecturas loopeadas.
+- Estudio de eficiencia parámetros/rendimiento: con 0,31B activos por token y 1,71B almacenados, es útil para analizar el equilibrio entre capacidad almacenada y cómputo por token en despliegues con restricciones de memoria.
+- Fine-tuning como base para tareas en inglés: al ser un modelo base de 1,3B no-embedding con licencia MIT, puede ajustarse para clasificación, resumen o generación de dominio específico en entornos de investigación.
+- Evaluación de metodologías de medición: sus métricas BPB sobre splits held-out de DCLM permiten validar pipelines de evaluación de modelado de lenguaje.
+- Docencia y experimentación académica: el tamaño contenido (repo de 6,8 GB) y la licencia permisiva facilitan su uso en cursos y laboratorios de arquitecturas de lenguaje.
+- Análisis de arquitecturas recurrentes en producción: útil para prototipar sistemas que requieran profundidad efectiva alta con huella de memoria reducida, aunque sin garantías de rendimiento en tareas downstream no evaluadas.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados):
-
-| Metrica | Valor |
-|---|---|
-| Test BPB (DCLM-baseline) | 0,962134 |
-| Validation BPB (DCLM-baseline) | 0,964069 |
-| Delta test vs MoE estándar (Muon) | -12,24 mBPB |
-
-Comparativa interna de la release (test mBPB frente al MoE estándar, por optimizador):
-
-| Diseño | AdamW | Muon |
+| Metrica | Valor | Notas |
 |---|---|---|
-| MoE estándar | +0,0 | +0,0 |
-| Expertos más finos | -4,2 | -0,9 |
-| Más profundo y estrecho | -6,9 | -4,2 |
-| Distribución de expertos | -5,9 | -3,4 |
-| Sin looping (unrolled) | -8,9 | -3,3 |
-| El looping | -9,0 | -3,7 |
-| Una visita más (Revisit) | -14,8 | -12,2 |
-| El doble de expertos | -14,3 | -9,9 |
+| Test BPB | 0,962134 | Splits held-out de DCLM; no verificado |
+| Validation BPB | 0,964069 | Splits held-out de DCLM; no verificado |
+| Delta test vs MoE estandar (Muon) | -12,24 mBPB | Mejora declarada por el autor |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+En la comparativa de los 8 diseños con Muon, las diferencias en test mBPB frente al MoE estándar fueron: expertos más finos -0,9; más profundo y estrecho -4,2; distribución de expertos -3,4; unrolled -3,3; el bucle -3,7; una visita adicional -12,2; doble de expertos -9,9. Con AdamW las cifras fueron: -4,2, -6,9, -5,9, -8,9, -9,0, -14,8 y -14,3 respectivamente. Estos datos proceden del autor y no están verificados de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: en torno a 3,5 GB solo para pesos (1,71B × 2 bytes), más overhead de activaciones y caché KV; con contexto largo el consumo crece de forma no documentada.
-- Cuantización: no se publican pesos GGUF ni cuantizaciones oficiales; habría que generarlas a partir de los safetensors. En 8 bits los pesos ocuparían ~1,7 GB y en 4 bits ~0,9 GB, aunque la arquitectura con `custom_code` puede complicar la conversión a llama.cpp.
-- GPU recomendadas: una RTX 4090 (24 GB) o RTX 3090 (24 GB) es suficiente para inferencia en bf16; para fine-tuning completo conviene una A100 40/80 GB o H100, y con LoRA bastaría una GPU de 24 GB.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en bf16 para contextos moderados, y en 4-6 GB si se cuantiza.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la vía soportada por el autor; vLLM, TGI o llama.cpp no están confirmados para esta arquitectura con `custom_code`.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de 1,71B parámetros en fp16 requiere en torno a 3,4 GB solo para pesos; en cuantización de 8 bits, aproximadamente 1,7 GB; en 4 bits, en torno a 0,9 GB, más overhead de activaciones y caché KV (no documentado).
+- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, debería caber en GPUs de consumo con suficiente VRAM, pero no se confirma compatibilidad ni cuantizaciones.
+- ¿Cabe en GPU de consumo? Probablemente sí por tamaño de pesos, pero no hay datos oficiales de soporte ni de cuantización.
+- Opciones de despliegue: requiere transformers con custom_code (tags loeloop, custom_code); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Notas |
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| LoopTitan-MoE12-Revisit-1.3B-A0.3B-Muon | 1,71B | 0,31B | no disponible | MIT | Looped MoE, Muon, base |
-| MoE estándar de la misma release (referencia interna) | similar | similar | no disponible | MIT | Baseline del paper, +12,24 mBPB peor en test |
-| Modelos densos pequeños tipo Qwen2.5-1.5B / SmolLM2-1.7B | ~1,5-1,7B | densos | 32K (Qwen2.5) / 8K (SmolLM2) | Apache-2.0 | Ajustados por instrucciones y con benchmarks publicados; no directamente comparables en BPB |
+| LoopTitan-MoE12-Revisit-1.3B-A0.3B-Muon | 1,71B (1,32B sin embeddings) | 0,31B | no disponible | MIT | MoE loopeado, base, inglés |
+| MoE estandar (misma familia, Muon) | comparable | no disponible | no disponible | MIT | Referencia interna de la comparativa; +12,24 mBPB peor en test |
+| Otras variantes LoopTitan (8 diseños) | comparables | no disponible | no disponible | MIT | Familia de comparación del mismo paper |
 
-La comparación con modelos comerciales o de otras familias no está disponible en la información proporcionada; el autor solo compara contra las variantes de su propia release.
+No se dispone en la información proporcionada de comparaciones con modelos de otras familias (por ejemplo, MoE de tamaño similar de otros desarrolladores). Los datos de la tabla se limitan a la propia familia LoopTitan.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin ajuste por instrucciones: no sigue instrucciones de forma fiable y no debe usarse directamente como asistente conversacional.
-- Riesgo de alucinación y de generar contenido sesgado o tóxico heredado del corpus web DCLM; no se documentan filtros posteriores.
-- No se declaran idiomas soportados; el rendimiento fuera del inglés es incierto.
-- Longitud de contexto no documentada: planificar el despliegue con contextos conservadores.
-- Requiere `trust_remote_code=True` por el `custom_code` de la arquitectura, lo que implica ejecutar código del repositorio del autor.
-- No hay cuantizaciones oficiales ni soporte confirmado en motores de inferencia de alto rendimiento (vLLM, llama.cpp), lo que limita el despliegue en producción.
-- Los benchmarks son BPB sobre DCLM y están declarados como no verificados; no hay evaluaciones de tareas downstream.
-- Con solo 2 descargas y 0 likes en el momento de la ficha, no existe validación comunitaria del modelo.
-- La licencia MIT permite uso comercial, pero la ausencia de garantías y de evaluaciones de seguridad hace recomendable una auditoría previa en entornos productivos.
+- Es un modelo base, no ajustado por instrucciones: no debe esperarse que siga instrucciones ni mantenga formato conversacional de forma fiable.
+- Idioma limitado al inglés según la model card; no se declaran capacidades multilingües.
+- Longitud de contexto no documentada, lo que impide planificar usos con ventanas largas.
+- Riesgo de alucinación inherente a un modelo base entrenado solo con 5.000 millones de tokens; no se han publicado evaluaciones de veracidad.
+- Resultados de benchmarks declarados por el autor y marcados como no verificados; deben interpretarse con cautela.
+- Sin datos de sesgos, filtrado de datos ni evaluaciones de seguridad.
+- Requiere custom_code y la librería transformers; no se documenta compatibilidad con runtimes de inferencia habituales (vLLM, llama.cpp, etc.).
+- Licencia MIT: permite uso comercial, pero al ser un modelo de investigación sin garantías de calidad downstream, su uso en producción exige validación propia.
+- No hay información sobre cuantizaciones oficiales ni sobre el impacto de cuantizar en el rendimiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/NaturalScale/LoopTitan-MoE12-Revisit-1.3B-A0.3B-Muon
 - Página del proyecto: https://datamllab.github.io/LoopTitan/
 - Repositorio de código: https://github.com/datamllab/LoopTitan
-- Documentación: https://github.com/datamllab/LoopTitan/tree/main/docs
-- Resultados Phase 1: https://github.com/datamllab/LoopTitan/blob/main/docs/results/phase1.md
-- Colección de modelos LoopTitan Phase 1: https://huggingface.co/collections/NaturalScale/looptitan-phase-1-6afb1e0dbc400210b5b0a5eb
-- Dataset de entrenamiento: https://huggingface.co/datasets/mlfoundations/dclm-baseline-1.0-parquet
+- Documentación: https://datamllab.github.io/LoopTitan/docs/
+- Colección de modelos: https://huggingface.co/collections/NaturalScale/looptitan-phase-1-6afb1e0dbc400210b5b0a5eb
+- Artículo (arXiv): https://arxiv.org/abs/2611.34821
+- Resultados de la fase 1: https://datamllab.github.io/LoopTitan/docs/results/phase1/
+- Dataset DCLM: https://huggingface.co/datasets/mlfoundations/dclm-baseline-1.0-parquet

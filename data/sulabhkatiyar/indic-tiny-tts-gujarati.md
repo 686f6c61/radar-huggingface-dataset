@@ -2,129 +2,131 @@
 
 ## Resumen
 
-Indic Tiny TTS: Gujarati es un modelo de síntesis de voz (text-to-speech) desarrollado por sulabhkatiyar, diseñado específicamente para el idioma guyaratí. Forma parte de la colección "Indic Tiny TTS Models", compuesta por 12 modelos minúsculos, uno por idioma, que cubren 11 lenguas indias y el inglés indio. El modelo convierte texto en escritura guyaratí a audio de 24 kHz con dos voces disponibles (femenina y masculina), y su propuesta principal es ofrecer una calidad competitiva con un coste computacional mínimo: apenas 8,9 millones de parámetros según los pesos en safetensors y un tamaño de repositorio de 0,2 GB.
+Indic Tiny TTS: Gujarati es un modelo de sintesis de voz (text-to-speech) para guyaratí desarrollado por sulabhkatiyar dentro de la coleccion Indic Tiny TTS Models, que agrupa doce modelos ligeros para once lenguas de la India y el ingles indio. El modelo convierte texto en escritura guyaratí en audio de 24 kHz con dos voces disponibles, femenina y masculina, y esta disenado para ejecutarse en CPU sin necesidad de GPU.
 
-El modelo resuelve el problema de la síntesis de voz de calidad para guyaratí en entornos sin GPU. Según la model card, alcanza un CER del 2,03 % en frases de noticias de FLORES-200 y del 3,39 % en un conjunto de prueba reservado de 300 frases, superando a cinco modelos abiertos de guyaratí de mayor tamaño en la mayoría de comparaciones. Su velocidad es notable: 38 veces más rápido que el tiempo real en un solo hilo de CPU Apple M1, 7 veces en un hilo de CPU x86 y 62 veces en una GPU T4.
+La propuesta central es la eficiencia: con unos 8,9 millones de parametros en los pesos safetensors (la model card cita 22,5 millones como cifra nominal de diseno), alcanza una tasa de error de caracteres (CER) de 2,03 % en frases de noticias de FLORES-200 y de 3,39 % en un conjunto de prueba reservado de 300 frases. Segun el autor, supera a cinco modelos abiertos de guyaratí de mayor tamano en errores de reconocimiento y empata con modelos mucho mas grandes como IndicF5 o indic-parler-tts.
 
-Es relevante ahora porque demuestra que un modelo de menos de 10 millones de parámetros puede igualar o superar en inteligibilidad a modelos de 350 M y 937 M de parámetros (IndicF5 e indic-parler-tts) en las mismas frases, con un factor de velocidad entre 100 y 140 veces superior en T4. Está pensado para despliegue en dispositivo (on-device) y en CPU, con formatos PyTorch y ONNX Runtime.
+El interes practico esta en su velocidad y huella: factor de tiempo real de 0,026 en un solo hilo de CPU Apple M1 (38 veces mas rapido que tiempo real), 0,136 en un hilo x86 (7 veces mas rapido) y 0,016 en una T4 (62 veces mas rapido). Esto lo hace apto para sintesis en dispositivos, aplicaciones offline y servicios de bajo coste donde un modelo de cientos de millones de parametros seria inviable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS; la model card no detalla la arquitectura interna) |
-| Parametros totales | 8.933.385 (pesos en safetensors); la model card indica 22,5 M |
+| Arquitectura | no disponible (modelo TTS ligero; no se detalla en la informacion) |
+| Parametros totales | 8.933.385 (pesos safetensors); 22,5 M citados en la model card |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no procesa contexto de texto largo) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (se distribuye en safetensors y ONNX) |
 | Idiomas soportados | guyaratí (gu) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors, ONNX |
+| Formato de pesos | safetensors y ONNX |
 
 ## Arquitectura y entrenamiento
 
-La model card no especifica la arquitectura interna del modelo (no se indica si es un transformer, un modelo acústico tipo VITS, un modelo basado en difusión o un híbrido). Lo que sí se documenta es que el modelo funciona con PyTorch y ONNX Runtime, que genera audio a 24 kHz y que dispone de dos voces seleccionables mediante el parámetro `voice` (`"female"` y `"male"`). El número de parámetros es objeto de discrepancia: los pesos en safetensors suman 8.933.385, mientras que la model card declara 22,5 M.
+La informacion disponible no detalla la arquitectura interna del modelo (tipo de decoder, vocoder o esquema de atencion). Se trata de un modelo TTS de muy baja parametrizacion orientado a inferencia en CPU, exportable a ONNX Runtime, con soporte de dos voces (femenina y masculina) y salida a 24 kHz. La model card lo describe como un modelo "tiny" de 22,5 millones de parametros, aunque los pesos safetensors reales suman 8.933.385 parametros.
 
-En cuanto a los datos de entrenamiento, el modelo se entrenó con el dataset `sulabhkatiyar/indic-tts-mini-24k`, que contiene las voces femenina y masculina de guyaratí de AI4Bharat Rasa a 24 kHz, derivadas del dataset completo `sulabhkatiyar/indic-tts-multilingual-prepared`. También se menciona el dataset `ai4bharat/Rasa` como fuente. No se detalla el número de tokens, la composición exacta del corpus ni si se aplicaron técnicas de RLHF o DPO (poco habituales en TTS). No se documentan innovaciones técnicas específicas más allá de la optimización para inferencia en CPU y el soporte ONNX.
+El entrenamiento se realizo sobre el dataset sulabhkatiyar/indic-tts-mini-24k, que contiene las voces femenina y masculina de guyaratí de AI4Bharat Rasa a 24 kHz, derivadas del corpus completo sulabhkatiyar/indic-tts-multilingual-prepared. Tambien se referencia el dataset ai4bharat/Rasa. No se especifican en la informacion el numero de tokens, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO; para un modelo TTS estos terminos no aplican del mismo modo que en LLM.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en escritura guyaratí, con salida de audio a 24 kHz.
-- Dos voces seleccionables: femenina y masculina.
-- Inferencia en CPU sin necesidad de GPU, con soporte para PyTorch y ONNX Runtime.
-- Ejecución en dispositivo (on-device), adecuada para entornos con recursos limitados.
-- Baja tasa de error de reconocimiento en frases de noticias y en conjuntos de prueba reservados.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo thinking; es un modelo exclusivamente de texto a voz.
-- Capacidad multilingüe limitada al guyaratí; no se indica soporte para otros idiomas.
+- Sintesis de voz a partir de texto en escritura guyaratí, con salida de audio a 24 kHz.
+- Dos voces seleccionables: femenina (`voice="female"`) y masculina.
+- Inferencia en CPU sin GPU, con soporte de PyTorch y ONNX Runtime.
+- Ejecucion en dispositivos (on-device) gracias a su tamano reducido (repo de 0,2 GB).
+- Rendimiento en tiempo real muy por encima de 1x en hardware de consumo (hasta 38x en un hilo M1).
+- No se documentan capacidades de clonacion de voz, control de emocion, multilingueismo ni tool calling.
 
 ## Casos de uso
 
-- Lectura de noticias y contenido editorial en guyaratí: el modelo sintetiza frases de estilo periodístico con un CER del 2,03 % en FLORES-200, lo que lo hace adecuado para convertir artículos o boletines en audio con inteligibilidad alta.
-- Asistentes de voz en dispositivos móviles o embebidos: con 8,9 M de parámetros y funcionamiento en CPU (38× tiempo real en M1, 7× en x86), puede integrarse en aplicaciones Android o sistemas empotrados sin GPU.
-- Accesibilidad para personas con discapacidad visual: la síntesis de texto a voz en guyaratí permite leer pantallas, documentos o mensajes en voz alta en el propio dispositivo, sin depender de servicios en la nube.
-- Audiolibros y contenido educativo: la disponibilidad de dos voces permite generar narraciones para materiales didácticos o libros en guyaratí con un coste computacional mínimo.
-- Sistemas de anuncios y megafonía automatizada: la velocidad de inferencia (factor de tiempo real de 0,016 en T4) permite generar avisos pregrabados o dinámicos para transporte, comercios o servicios públicos.
-- Prototipado e investigación en TTS para lenguas de bajos recursos: al ser un modelo pequeño, abierto (CC BY 4.0) y con datasets de entrenamiento publicados, sirve como base para experimentos de fine-tuning o para comparar metodologías en guyaratí.
-- Integración en pipelines de accesibilidad web: conversión de contenido textual en guyaratí a audio bajo demanda, con despliegue en servidores sin GPU mediante ONNX Runtime.
+- Lectura de noticias y articulos en guyaratí: el modelo esta evaluado sobre frases de noticias de FLORES-200 con CER de 2,03 %, por lo que es adecuado para convertir contenido periodistico en audio con calidad inteligible.
+- Accesibilidad para personas con discapacidad visual: sintesis en dispositivo de textos largos en guyaratí sin depender de la nube, con latencia baja en CPU.
+- Asistentes de voz offline: integracion en aplicaciones moviles o de escritorio que necesiten pronunciar respuestas en guyaratí sin conexion, gracias al formato ONNX y a la huella de 0,2 GB.
+- Audiolibros y contenido educativo: generacion por lotes de narraciones con dos voces para alternar narrador masculino y femenino, con throughput alto en T4 (62x tiempo real).
+- Sistemas de anuncios y senalizacion: sintesis de avisos en transporte publico o comercios donde se requiere un modelo pequeno que quepa en hardware embebido.
+- Prototipado de interfaces conversacionales en guyaratí: uso como capa TTS en pipelines de voz (ASR + LLM + TTS) donde el coste por inferencia debe ser minimo.
+- Investigacion en TTS de bajos recursos: linea base reproducible para lenguas indias con licencia CC BY 4.0 y datasets publicos asociados.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card en frases de noticias de FLORES-200 (100 frases), medidos como CER (menor es mejor):
+CER en frases de noticias FLORES-200 (100 frases), menor es mejor:
 
 | Modelo | Tamano | CER, % | Resultado frente a este modelo |
 |---|---:|---:|---|
-| **Este modelo** | 22,5 M | **2,03** | — |
-| `github.com/AI4Bharat/Indic-TTS` (gu.zip) | 65,6 M | 1,66 | Mejor el suyo |
-| `ai4bharat/IndicF5` | 350,6 M | 1,73 | Igual |
-| `ai4bharat/indic-parler-tts` | 937,8 M | 2,50 | Mejor el nuestro |
-| `Arjun4707/piper-gujarati-male` (gu_epoch229) | 15,9 M | 2,92 | Mejor el nuestro |
-| `SYSPIN/vits_Gujarati_Female` + `SYSPIN/vits_Gujarati_Male` | 29,1 M | 3,14 | Mejor el nuestro |
-| `facebook/mms-tts-guj` | 29,1 M | 4,03 | Mejor el nuestro |
-| `multilingual-tts/VITS-OpenBible-Gujarati` | 29,1 M | 6,32 | Mejor el nuestro |
+| Este modelo | 22,5 M | 2,03 | - |
+| AI4Bharat/Indic-TTS (gu.zip) | 65,6 M | 1,66 | mejor el suyo |
+| ai4bharat/IndicF5 | 350,6 M | 1,73 | equivalente |
+| ai4bharat/indic-parler-tts | 937,8 M | 2,50 | mejor el nuestro |
+| Arjun4707/piper-gujarati-male | 15,9 M | 2,92 | mejor el nuestro |
+| SYSPIN/vits_Gujarati | 29,1 M | 3,14 | mejor el nuestro |
+| facebook/mms-tts-guj | 29,1 M | 4,03 | mejor el nuestro |
+| multilingual-tts/VITS-OpenBible-Gujarati | 29,1 M | 6,32 | mejor el nuestro |
 
-Resultados en conjunto de prueba reservado (300 frases):
+CER en conjunto de prueba reservado (300 frases):
 
 | Modelo | Tamano | CER, % | Resultado frente a este modelo |
 |---|---:|---:|---|
-| **Este modelo** | 22,5 M | **3,39** | — |
-| `github.com/AI4Bharat/Indic-TTS` (gu.zip) | 65,6 M | 4,86 | Mejor el nuestro |
-| `facebook/mms-tts-guj` | 29,1 M | 7,38 | Mejor el nuestro |
-| `SYSPIN/vits_Gujarati_Female` + `SYSPIN/vits_Gujarati_Male` | 29,1 M | 7,73 | Mejor el nuestro |
-| `multilingual-tts/VITS-OpenBible-Gujarati` | 29,1 M | 15,13 | Mejor el nuestro |
-| `Arjun4707/piper-gujarati-male` (gu_epoch229) | 15,9 M | 4,61 | Mejor el nuestro |
+| Este modelo | 22,5 M | 3,39 | - |
+| AI4Bharat/Indic-TTS (gu.zip) | 65,6 M | 4,86 | mejor el nuestro |
+| facebook/mms-tts-guj | 29,1 M | 7,38 | mejor el nuestro |
+| SYSPIN/vits_Gujarati | 29,1 M | 7,73 | mejor el nuestro |
+| multilingual-tts/VITS-OpenBible-Gujarati | 29,1 M | 15,13 | mejor el nuestro |
+| Arjun4707/piper-gujarati-male | 15,9 M | 4,61 | mejor el nuestro |
 
-Comparación con modelos mayores en las mismas frases reservadas:
+Comparacion con modelos grandes en las mismas frases reservadas:
 
-| Modelo | Tamano | Frases | CER, % | CER de este modelo, % | Resultado |
+| Modelo | Tamano | Frases | CER, % | Este modelo, % | Resultado |
 |---|---:|---:|---:|---:|---|
-| `ai4bharat/indic-parler-tts` | 937,8 M | 40 | 3,15 | 2,65 | Igual |
-| `ai4bharat/IndicF5` | 350,6 M | 40 | 3,23 | 2,65 | Igual |
+| ai4bharat/indic-parler-tts | 937,8 M | 40 | 3,15 | 2,65 | equivalente |
+| ai4bharat/IndicF5 | 350,6 M | 40 | 3,23 | 2,65 | equivalente |
 
-Velocidad:
+Velocidad (factor de tiempo real, menor es mas rapido):
 
-| Hardware | Configuracion | Mas rapido que tiempo real | Factor de tiempo real |
+| Hardware | Configuracion | Veces mas rapido que tiempo real | Factor de tiempo real |
 |---|---|---:|---:|
-| CPU x86 (Intel Xeon @ 2,20 GHz, 4 vCPU) | PyTorch, 1 hilo | 7× | 0,136 |
-| Apple M1, CPU | PyTorch, 1 hilo | 38× | 0,026 |
-| NVIDIA T4 GPU | PyTorch | 62× | 0,016 |
+| CPU x86 (Intel Xeon 2,20 GHz, 4 vCPU) | PyTorch, 1 hilo | 7x | 0,136 |
+| Apple M1, CPU | PyTorch, 1 hilo | 38x | 0,026 |
+| NVIDIA T4 | PyTorch | 62x | 0,016 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para CPU; en GPU, el modelo es tan pequeño (0,2 GB de repositorio) que cabe holgadamente en cualquier GPU con al menos 1 GB de VRAM.
-- GPU recomendadas: NVIDIA T4 (62× tiempo real según la model card), y por tamaño cabría en RTX 4090, A100, H100 y cualquier GPU consumer moderna.
-- Cabe en GPU consumer: sí, en cualquier GPU con memoria suficiente para cargar el modelo (prácticamente todas).
-- Funciona en CPU sin GPU: sí, con PyTorch (7× tiempo real en un hilo x86, 38× en Apple M1) y con ONNX Runtime.
-- Opciones de despliegue: PyTorch y ONNX Runtime documentados; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS de este tipo).
-- Latencia y throughput: factor de tiempo real de 0,136 en CPU x86 de un hilo, 0,026 en Apple M1 y 0,016 en T4; la model card indica que es ~112× más rápido que indic-parler-tts y ~142× más rápido que IndicF5 en T4.
+- VRAM estimada: no aplica para inferencia en CPU; en GPU, el modelo cabe holgadamente en cualquier tarjeta moderna dado su tamano (menos de 0,2 GB de repo).
+- GPU recomendadas: NVIDIA T4 (62x tiempo real), y por extension cualquier GPU con suficiente memoria para cargar el modelo en PyTorch u ONNX Runtime.
+- CPU: funciona en un solo hilo tanto en x86 (7x tiempo real) como en Apple M1 (38x tiempo real); no requiere GPU.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en dispositivos embebidos por su tamano.
+- Opciones de despliegue: PyTorch y ONNX Runtime; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a TTS).
+- Latencia y throughput: factor de tiempo real de 0,016 en T4, 0,026 en M1 y 0,136 en Xeon de 4 vCPU, medido sobre 30 frases reservadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER (FLORES-200) | Licencia | Disponibilidad |
+| Modelo | Parametros | Idioma | CER (FLORES-200) | Licencia | Disponibilidad |
 |---|---:|---|---:|---|---|
-| **Indic Tiny TTS: Gujarati** | 8,9 M (safetensors) / 22,5 M (model card) | no disponible | 2,03 % | CC BY 4.0 | Hugging Face, ONNX y safetensors |
-| `ai4bharat/IndicF5` | 350,6 M | no disponible | 1,73 % | no disponible | Hugging Face |
-| `ai4bharat/indic-parler-tts` | 937,8 M | no disponible | 2,50 % | no disponible | Hugging Face |
-| `facebook/mms-tts-guj` | 29,1 M | no disponible | 4,03 % | no disponible | Hugging Face |
+| Este modelo | 22,5 M | guyaratí | 2,03 | CC BY 4.0 | Hugging Face |
+| AI4Bharat/Indic-TTS | 65,6 M | guyaratí | 1,66 | no disponible | GitHub (gu.zip) |
+| ai4bharat/IndicF5 | 350,6 M | multilingue indio | 1,73 | no disponible | Hugging Face |
+| ai4bharat/indic-parler-tts | 937,8 M | multilingue indio | 2,50 | no disponible | Hugging Face |
+| facebook/mms-tts-guj | 29,1 M | guyaratí | 4,03 | no disponible | Hugging Face |
+
+El modelo destaca por su relacion tamano/calidad: empata con IndicF5 e indic-parler-tts en CER con una fraccion de sus parametros y es entre 112 y 142 veces mas rapido que estos en T4, segun el autor. Frente a AI4Bharat/Indic-TTS, este ultimo obtiene mejor CER en FLORES-200 (1,66 frente a 2,03) pero con casi el triple de parametros.
 
 ## Limitaciones y advertencias
 
-- Solo soporta guyaratí; no es multilingüe y no se documenta soporte para otros idiomas.
-- El CER no es cero: en el conjunto reservado alcanza el 3,39 %, por lo que pueden producirse errores de pronunciación o inteligibilidad en palabras poco frecuentes o nombres propios.
-- No se documentan sesgos específicos, pero al entrenarse con voces de AI4Bharat Rasa, la calidad puede variar según el dominio y el registro del texto de entrada.
-- Riesgo de alucinación en el sentido de generar audio incorrecto o ininteligible para entradas fuera de distribución; no se han publicado evaluaciones de robustez ante texto ruidoso, abreviaturas o números.
-- La licencia CC BY 4.0 permite uso comercial con atribución, pero no se detallan restricciones adicionales sobre las voces o los datos de entrenamiento subyacentes.
-- Discrepancia en el número de parámetros (8,9 M en safetensors frente a 22,5 M en la model card), lo que conviene verificar antes de dimensionar despliegues.
-- No se documentan mecanismos de control de prosodia, emoción ni velocidad más allá de la selección de voz.
-- La model card marca `inference: false`, lo que puede indicar que el pipeline de inferencia automática de Hugging Face no está habilitado, aunque el modelo es utilizable con PyTorch y ONNX Runtime.
+- Solo soporta guyaratí; no es multilingue.
+- La model card no detalla sesgos de voz, prosodia ni cobertura de dominio; la evaluacion se limita a frases de noticias y a un conjunto reservado de 300 frases.
+- Riesgo de errores de pronunciacion en palabras fuera del dominio de entrenamiento (nombres propios, terminos tecnicos, siglas), reflejado en el CER de 2,03-3,39 %.
+- No se documentan mecanismos de control de emocion, velocidad ni estilo; solo hay dos voces fijas.
+- La licencia CC BY 4.0 permite uso comercial con atribucion, pero conviene verificar las condiciones de los datasets de origen (AI4Bharat Rasa) antes de desplegar en produccion.
+- Las cifras de parametros difieren entre la model card (22,5 M) y los pesos safetensors (8,9 M); conviene validar el conteo real antes de planificar recursos.
+- No se especifican limitaciones de longitud de texto de entrada ni de contexto.
+- El modelo esta marcado con `inference: false` en la model card, lo que puede afectar a la disponibilidad del endpoint de inferencia de Hugging Face.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sulabhkatiyar/indic-tiny-tts-gujarati
-- Colección Indic Tiny TTS Models: https://huggingface.co/collections/sulabhkatiyar/indic-tiny-tts-models-6aeae36f954418631a68676d
+- Coleccion Indic Tiny TTS Models: https://huggingface.co/collections/sulabhkatiyar/indic-tiny-tts-models-6aeae36f954418631a68676d
 - Dataset de entrenamiento: https://huggingface.co/datasets/sulabhkatiyar/indic-tts-mini-24k
-- Dataset multilingüe preparado: https://huggingface.co/datasets/sulabhkatiyar/indic-tts-multilingual-prepared
+- Dataset multilingue preparado: https://huggingface.co/datasets/sulabhkatiyar/indic-tts-multilingual-prepared
 - Dataset AI4Bharat Rasa: https://huggingface.co/datasets/ai4bharat/Rasa
-- Modelo comparado AI4Bharat Indic-TTS: https://github.com/AI4Bharat/Indic-TTS
-- Modelo comparado ai4bharat/IndicF5: https://huggingface.co/ai4bharat/IndicF5
-- Modelo comparado ai4bharat/indic-parler-tts: https://huggingface.co/ai4bharat/indic-parler-tts
-- Modelo comparado facebook/mms-tts-guj: https://huggingface.co/facebook/mms-tts-guj
+- Repositorio AI4Bharat Indic-TTS: https://github.com/AI4Bharat/Indic-TTS
+- Modelo ai4bharat/IndicF5: https://huggingface.co/ai4bharat/IndicF5
+- Modelo ai4bharat/indic-parler-tts: https://huggingface.co/ai4bharat/indic-parler-tts
+- Modelo facebook/mms-tts-guj: https://huggingface.co/facebook/mms-tts-guj

@@ -49,16 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "renatoschust/agentmujo-qwen3.5-9b-bos-lora · Hugging Face",
-      "url": "https://huggingface.co/renatoschust/agentmujo-qwen3.5-9b-bos-lora",
-      "snippet": "Instructions to use renatoschust/agentmujo-qwen3.5-9b-bos-lora with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "renatoschust/agentmujo-qwen3.5-9b-bos-gguf · Hugging Face",
-      "url": "https://huggingface.co/renatoschust/agentmujo-qwen3.5-9b-bos-gguf",
-      "snippet": "Machine learning model with 9B parameters. Download, explore files and run it on Hugging Face."
-    }
-  ]
+  "sources": []
 }

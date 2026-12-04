@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "yuh2/hymt1.5-1.8b-truyen-zh-vi-ONNX",
+  "slug": "yuh2-hymt1-5-1-8b-truyen-zh-vi-onnx",
+  "author": "yuh2",
+  "url": "https://huggingface.co/yuh2/hymt1.5-1.8b-truyen-zh-vi-ONNX",
+  "created_at": "2026-12-04T13:19:47.000Z",
+  "updated_at": "2026-12-04T13:20:29.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "translation",
+  "library": "transformers.js",
+  "languages": [
+    "zh",
+    "vi"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "hunyuan_v1_dense",
+    "text-generation",
+    "translation",
+    "zh-vi",
+    "webnovel",
+    "webgpu",
+    "zh",
+    "vi",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1365083921,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

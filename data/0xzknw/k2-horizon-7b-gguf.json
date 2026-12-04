@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Best Blockchain Platform for Supply Chain Management",
-      "url": "https://www.sumerudigital.com/blog/best-blockchain-platform-for-supply-chain-management",
-      "snippet": "Jul 10, 2026 · Compare the best blockchain platform for supply chain management, from Hyperledger to Ethereum. Talk to Sumeru …"
-    },
-    {
-      "title": "Blockchain for Supply Chain: Logistics and Transparency",
-      "url": "https://chain.link/article/blockchain-for-supply-chain",
-      "snippet": "Blockchain for supply chain is a decentralized, shared ledger system that records the movement of goods, ensuring transparency, …"
-    },
-    {
-      "title": "Blockchain in Modern Supply Chain Logistics: Benefits & Use Cases",
-      "url": "https://www.phaedrasolutions.com/blog/blockchain-in-supply-chain",
-      "snippet": "Aug 21, 2026 · Blockchain in supply chain ensures transparency, traceability, and security through a shared, unchangeable digital …"
-    },
-    {
-      "title": "Blockchain in Supply Chain: Benefits, Costs, and Examples",
-      "url": "https://www.qodequay.com/how-blockchain-is-transforming-supply-chain-management",
-      "snippet": "Sep 1, 2025 · Discover how blockchain is reshaping supply chain management with benefits, costs, and real-world examples from …"
-    },
-    {
-      "title": "Supply Chain Traceability Software Using Blockchain | Wholechain",
-      "url": "https://wholechain.com/",
-      "snippet": "Wholechain is a blockchain based traceability solution built to enable trust, coordination, and transparency in fragmented supply chains."
-    }
-  ]
+  "sources": []
 }

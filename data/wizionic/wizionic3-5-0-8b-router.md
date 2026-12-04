@@ -2,88 +2,89 @@
 
 ## Resumen
 
-Wizionic3.5-0.8B-router es un modelo de lenguaje especializado de pequeno tamano (752 millones de parametros) desarrollado por el usuario wizionic. Se trata de un fine-tune de Qwen/Qwen3.5-0.8B orientado exclusivamente al enrutamiento de herramientas y modulos dentro de la aplicacion Wizionic. El modelo no ejecuta llamadas a herramientas ni rellena argumentos: su unica funcion es decidir que modulos deben adjuntarse a un mensaje de usuario y devolver un objeto JSON corto con esa decision.
+Wizionic3.5-0.8B-router es un modelo de lenguaje de tipo router, derivado de Qwen/Qwen3.5-0.8B mediante la fusión de un adaptador LoRA denominado "idiom-pass" (runs/router-lora-idiom2). Lo desarrolla la organización wizionic y su función principal no es generar texto libre, sino clasificar la intención del usuario y devolver una decisión estructurada en JSON que indica a qué módulo debe enrutarse una petición (por ejemplo, "Cloud" para generación de imágenes). El modelo tiene 752.393.024 parámetros y se distribuye únicamente en formato GGUF cuantizado.
 
-La relevancia de este modelo es acotada y deliberada: no compite como modelo de proposito general, sino que resuelve una tarea de enrutamiento concreta dentro de un pipeline de agentes. Su tamano reducido lo hace desplegable en hardware modesto, y su licencia Apache 2.0 permite integracion comercial sin restricciones adicionales.
+La relevancia de este modelo es acotada y muy específica: está diseñado para integrarse en el orquestador Lemonade (versión 2026.48.3), donde ocupa la "routing slot" y decide el enrutamiento de peticiones dentro de un pipeline con múltiples módulos. La model card documenta con detalle las incompatibilidades de conversión de tensores con llama.cpp reciente, lo que lo convierte en un artefacto frágil y dependiente de una build concreta del runtime.
 
-La informacion publica disponible es escasa: la model card no detalla la composicion del dataset de entrenamiento, los idiomas soportados ni resultados de benchmarks. Los datos tecnicos se limitan a lo declarado en la ficha de Hugging Face y al contenido de la propia model card.
+Arquitectónicamente hereda la arquitectura `qwen35` del modelo base, con 24 bloques y tensores SSM (`ssm_beta`, `ssm_alpha`) junto con atención (`attn_qkv`, `attn_gate`), lo que sugiere una arquitectura híbrida. El adaptador se entrenó para el enrutamiento de intenciones y el modelo no incluye la torre de visión del base. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-0.8B; detalles no disponibles) |
+| Arquitectura | qwen35 (hibrida, con tensores SSM y atencion; 24 bloques) |
 | Parametros totales | 752.393.024 |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q5_K_M y Q4_K_M (GGUF); pesos base en safetensors disponibles en el repo |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4096 recomendado por el autor |
+| Tipos de cuantizacion | Q5_K_M (552 MB) y Q4_K_M (505 MB); conversion base `--outtype f16` |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Q5_K_M, Q4_K_M) y safetensors |
+| Formato de pesos | GGUF (no se publican safetensors en el repo; el dato de parametros proviene de safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de Qwen/Qwen3.5-0.8B, un transformer de aproximadamente 752 millones de parametros. La model card no especifica la arquitectura interna del modelo base (atencion, capas, dimensiones ocultas) ni los detalles del proceso de entrenamiento: no se indica el numero de tokens utilizados, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o SFT.
+El modelo es una fusión de un adaptador LoRA ("idiom-pass", runs/router-lora-idiom2) sobre el modelo base Qwen/Qwen3.5-0.8B. La arquitectura resultante se etiqueta como `qwen35` e incluye 24 bloques (`qwen35.block_count` = 24) y tensores de tipo SSM (`ssm_beta`, `ssm_alpha`) combinados con tensores de atención (`attn_qkv`, `attn_gate`), lo que apunta a un diseño híbrido entre atención y mecanismos de estado. No se incluye la torre de visión del modelo base: la exportación es solo de texto. Los ficheros GGUF tienen 320 tensores y no incluyen `nextn_predict_layers` (sin capas de predicción especulativa MTP).
 
-La unica innovacion tecnica declarada es la especializacion en un esquema de enrutamiento propietario de la aplicacion Wizionic: el modelo emite un objeto JSON corto que indica que modulos deben activarse para un mensaje dado. La model card indica explicitamente que el modo de razonamiento (thinking) debe desactivarse durante la inferencia.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. La única métrica de calidad publicada es una "gold score" de 0,988 de coincidencia exacta medida sobre 1.556 filas, evaluada sobre el adaptador fusionado en formato HF, no sobre la cuantización GGUF. El autor advierte además de que la conversión debe hacerse con la build de llama.cpp `5f490d7bf` (nombres de tensor antiguos, sin fusión de `attn_qkv_gate` ni `ssm_beta_alpha`), lo que constituye una restricción técnica relevante para reproducir el artefacto.
 
 ## Capacidades
 
-- Enrutamiento de herramientas y modulos: dado un mensaje de usuario, decide que modulos de la aplicacion Wizionic deben adjuntarse y devuelve un JSON con esa decision.
-- Salida estructurada: produce objetos JSON cortos conforme al esquema de enrutamiento de Wizionic.
-- No ejecuta llamadas a herramientas ni rellena argumentos: la model card lo declara explicitamente fuera de su alcance.
-- No esta disenado como modelo de chat de proposito general.
-- Capacidades multilingues: no disponibles (sin datos en la model card).
-- Capacidades especiales: thinking desactivado por diseno en el uso previsto; sin soporte declarado de vision o audio.
+- Enrutamiento de intenciones: devuelve una decisión estructurada en JSON con los campos `modules`, `pure_chat`, `target_module` y `reason`. Ejemplo documentado: ante "draw a red fox in the snow" devuelve `{"modules":["Cloud"],"pure_chat":false,"target_module":null,"reason":"generate an image"}`.
+- Clasificación de peticiones hacia módulos externos (por ejemplo, un módulo "Cloud" para generación de imágenes).
+- Conversación de texto (tag `conversational`), aunque su uso previsto es la clasificación, no el diálogo abierto.
+- Modo de razonamiento: debe permanecer desactivado (`enable_thinking: false`, `--reasoning off` o `--reasoning-budget 0` en llama.cpp).
+- No soporta visión: la torre de visión del modelo base no está incluida en los ficheros.
+- No hay información publicada sobre tool calling, function calling, uso como agente multi-paso ni capacidades multilingües.
 
 ## Casos de uso
 
-- Enrutamiento de modulos en Wizionic: el modelo recibe el mensaje del usuario y devuelve el JSON que indica que modulos adjuntar al pipeline del agente. Es su caso de uso principal y el unico documentado.
-- Preprocesado de intenciones en pipelines de agentes: integrado como primer eslabon antes de un modelo mayor, reduce el coste de decidir que capacidades activar por consulta.
-- Despliegue en local con Ollama o Lemonade: la model card indica que esta pensado para cargarse con Lemonade u Ollama, lo que permite ejecutarlo en estaciones de trabajo sin GPU dedicada.
-- Filtrado de consultas en produccion: al devolver una decision compacta en JSON, puede insertarse en un middleware que seleccione herramientas antes de invocar al modelo generativo principal.
-- Prototipado de esquemas de routing: sirve como referencia para equipos que construyen su propio enrutador de herramientas sobre un modelo pequeno de la familia Qwen.
-- Inferencia con requisitos de latencia baja: al ser un modelo de 0.8B con cuantizacion Q4_K_M, es viable en CPU y en GPUs de gama de entrada para decisiones de enrutamiento por peticion.
+- Enrutamiento de peticiones en el orquestador Lemonade: el modelo ocupa la routing slot y decide a qué módulo derivar cada petición del usuario. Es su uso previsto y el único validado por el autor (probado en Lemonade 2026.48.3 con llama-server build 12233).
+- Clasificación de intención en asistentes domésticos: integrado en un pipeline tipo Home Assistant, el modelo puede etiquetar peticiones (generación de imagen, chat puro, etc.) antes de enviarlas al servicio correspondiente; el autor recomienda mantener activo el filtro de plausibilidad de Home Assistant hasta confirmar la tasa de falsos positivos.
+- Despacho de tareas a servicios cloud: cuando la petición requiere generación de imágenes u otro recurso externo, el modelo emite `modules:["Cloud"]` y el orquestador redirige la llamada.
+- Filtro de chat puro frente a tareas: el campo `pure_chat` permite separar conversación de acciones, útil para decidir si se responde directamente o se invoca una herramienta.
+- Enrutamiento local de bajo coste: con 505-552 MB en Q4/Q5, cabe en dispositivos con poca memoria y puede ejecutarse junto a otros modelos en el mismo host, sirviendo como capa de decisión barata delante de modelos mayores.
+- Clasificación por lotes en pipelines de datos: dado su tamaño reducido, puede procesar grandes volúmenes de peticiones para etiquetarlas por módulo destino antes de un procesamiento posterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor | Notas |
+|---|---|---|
+| Gold score (exact match) | 0,988 | Sobre 1.556 filas, medido en el adaptador fusionado HF, no en el GGUF cuantizado |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los datos de throughput y latencia tampoco están disponibles.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con cuantizacion Q4_K_M, aproximadamente 0.5 GB de pesos; con Q5_K_M, aproximadamente 0.6 GB. La VRAM total depende del contexto configurado y del runtime.
-- GPU recomendadas: no hay recomendaciones publicadas. Por tamano, cualquier GPU con al menos 2-4 GB de VRAM libre es suficiente; tambien es viable en CPU.
-- GPU de consumo: cabe en practicamente cualquier GPU de consumo moderna (RTX 3060, RTX 4060, RTX 4090) e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: Ollama y Lemonade segun la model card; al estar en formato GGUF, tambien es compatible con llama.cpp y otros runtimes GGUF.
+- VRAM estimada: muy baja. El fichero Q5_K_M ocupa 552 MB (577.998.528 bytes exactos) y el Q4_K_M 505 MB; con contexto de 4096 la huella total es de aproximadamente 1-1,5 GB incluyendo KV cache.
+- Cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) e incluso en CPU.
+- Despliegue: llama.cpp mediante llama-server build 12233 (commit `5f490d7bf`), integrado en Lemonade 2026.48.3. No se documenta soporte para vLLM, TGI u Ollama.
+- Configuración recomendada: contexto ~4096, temperatura 0, límite de 256 tokens por respuesta, razonamiento desactivado y sin `--spec-type draft-mtp`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Wizionic3.5-0.8B-router | 752 M | no disponible | Apache 2.0 | GGUF, safetensors | Fine-tune especializado en routing para Wizionic |
-| Qwen/Qwen3.5-0.8B (base) | ~0.8 B | no disponible | no disponible en la informacion | safetensors | Modelo base; capacidades generales no documentadas aqui |
-| Alternativas de routing de proposito general | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+| Wizionic3.5-0.8B-router | 752 M | 4096 (recomendado) | GGUF | Apache 2.0 | Router especializado, dependiente de build concreta de llama.cpp |
+| Qwen/Qwen3.5-0.8B (base) | ~0,8 B | no disponible | safetensors y otros | no disponible | Modelo generalista del que deriva; incluye torre de visión |
+| Routers de intención basados en clasificadores pequeños (BERT/miniLM) | 10-100 M | 512 típico | safetensors, ONNX | variable | Más ligeros y robustos para clasificación, pero sin salida JSON generativa |
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de rendimiento comparativos publicados entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de proposito especifico: la model card advierte que no se recomienda como modelo de chat de proposito general.
-- No ejecuta herramientas ni rellena argumentos; solo decide que modulos adjuntar.
-- Dependencia del esquema de Wizionic: el JSON de salida esta optimizado para el esquema exacto de esa aplicacion, lo que limita su reutilizacion fuera de ella.
-- Idiomas soportados no documentados; no se puede garantizar comportamiento multilingue.
-- Longitud de contexto no documentada; el rendimiento en conversaciones largas es desconocido.
-- Riesgo de alucinacion en la salida JSON no evaluado: no hay benchmarks publicados que midan la precision del enrutamiento.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen puede tener sus propias condiciones que conviene verificar antes de production.
-- El modo thinking debe desactivarse; usarlo activado puede degradar la calidad de la salida segun la model card.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema de validacion practicamente inexistente.
+- Modelo altamente especializado: no es un modelo de chat general; su salida esperada es JSON de enrutamiento y su uso fuera de ese contexto no está validado.
+- Dependencia frágil del runtime: solo funciona con builds de llama.cpp que acepten los nombres de tensor antiguos (`blk.N.attn_qkv.weight`, `blk.N.attn_gate.weight`, `blk.N.ssm_beta.weight`, `blk.N.ssm_alpha.weight`). Un conversor actual de llama.cpp fusiona esos tensores y provoca el fallo `llama-server failed to start`.
+- Riesgo de confusión de ficheros: el autor advierte de que entradas de caché de ~554 MB o ~581 MB corresponden a versiones antiguas; el fichero Q5 correcto pesa 577.998.528 bytes.
+- Nombres no estándar: los ficheros no contienen "Qwen3.5" en el nombre, por lo que `LemonadeWorkspaceSync.PickRouting` no los selecciona automáticamente; hay que apuntar la routing slot manualmente.
+- Riesgo de alucinación en la clasificación: la métrica de 0,988 se midió sobre el adaptador HF, no sobre el GGUF cuantizado, por lo que el rendimiento real del fichero distribuido puede diferir. El autor recomienda mantener el filtro de plausibilidad de Home Assistant hasta medir la tasa de falsos positivos en conversaciones reales.
+- Razonamiento desactivado obligatorio: activar el modo thinking degrada el comportamiento esperado.
+- Idiomas soportados no documentados: no hay garantía de funcionamiento correcto fuera del idioma o idiomas usados en el adaptador.
+- Sin visión: la torre de visión del modelo base no está incluida.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario asume la responsabilidad de validar el comportamiento del modelo en su pipeline.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wizionic/Wizionic3.5-0.8B-router
+- Modelo en Hugging Face: https://huggingface.co/wizionic/Wizionic3.5-0.8B-router
+- Organización del autor: https://huggingface.co/wizionic
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Sitio de Wizionic: https://wizionic.com
-- Ollama: https://ollama.com
-- Lemonade: no disponible en la informacion proporcionada

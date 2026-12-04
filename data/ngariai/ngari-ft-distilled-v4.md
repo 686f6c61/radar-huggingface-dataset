@@ -2,92 +2,89 @@
 
 ## Resumen
 
-NGARi ngari-ft-distilled-v4 es un ajuste fino por destilación del modelo Qwen2.5-1.5B-Instruct, publicado por NGARiAI como parte de su programa "Open Source Friday" (Edición 001, 27 de noviembre de 2026). Se distribuye exclusivamente como un archivo GGUF cuantizado en Q4_K_M (0,99 GB), lo que lo sitúa en el segmento de modelos para edge computing y despliegue local con Ollama. El modelo base es un transformer decoder-only de 1.543.714.304 parámetros (aproximadamente 1,5 mil millones), con licencia Apache-2.0.
+NGARi ngari-ft-distilled-v4 es un checkpoint de generacion de texto publicado por NGARiAI el 28 de noviembre de 2026, derivado de Qwen/Qwen2.5-1.5B-Instruct mediante un cuarto pase de destilacion y distribuido unicamente en formato GGUF cuantizado Q4_K_M. Con 1.543.714.304 parametros (1,5B), esta pensado para inferencia en el borde (edge-ai) y despliegue local via Ollama, no para servir cargas de produccion en centros de datos. El repositorio ocupa 1,0 GB y contiene un unico fichero de pesos.
 
-La relevancia de esta ficha es limitada y el propio autor lo advierte: no existe ningún registro de evaluación para este checkpoint. La model card declara explícitamente que no se toman prestados los números de otras versiones de la línea (v3, v5) y que la calidad del modelo es desconocida. Se publica porque se usa como fallback en el espacio de trabajo del autor, no porque haya evidencia de rendimiento.
+La relevancia de esta ficha es fundamentalmente metodologica: el propio autor declara que el checkpoint esta superado (superseded) desde el 29 de noviembre de 2026 por NGARiAI/ngari-ft-distilled, que no existe registro de evaluacion para esta version y que se conserva solo como respaldo (fallback) del espacio de trabajo de NGARi. La model card evita explicitamente tomar prestadas las metricas de las versiones v3 o v5, lo que convierte a este modelo en un ejemplo de publicacion con trazabilidad de linaje pero sin evidencia de calidad medida.
 
-El contexto de la familia Qwen2.5-1.5B-Instruct (sobre la que se construye) incluye una ventana de 32.768 tokens y soporte multilingüe amplio, pero esta información corresponde al modelo base y no ha sido verificada para el checkpoint ajustado. El modelo se etiqueta únicamente como inglés en Hugging Face.
+Por tanto, no debe evaluarse como un modelo recomendado para nuevos proyectos: es un artefacto historico de una linea de destilacion, con licencia Apache-2.0 y pesos derivados de un modelo base tambien Apache-2.0. Cualquier decision tecnica deberia dirigirse al checkpoint sucesor o al Qwen2.5-1.5B-Instruct original.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct) |
-| Parámetros totales | 1.543.714.304 |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible para este checkpoint (el modelo base Qwen2.5-1.5B-Instruct soporta 32.768 tokens) |
-| Tipos de cuantización | Q4_K_M (único archivo publicado) |
-| Idiomas soportados | Inglés (según etiqueta del repositorio) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct; no se detalla en la model card) |
+| Parametros totales | 1.543.714.304 (1,5B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (unico fichero publicado) |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (`ngari-ft-distilled-v4-q4_K_M.gguf`, 0,99 GB) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la del modelo base Qwen2.5-1.5B-Instruct: un transformer decoder-only denso de 1,5 mil millones de parámetros, con atención de múltiples cabezas y las innovaciones propias de la familia Qwen2.5 (RoPE, normalización RMSNorm, entre otras). El modelo se ha sometido a un cuarto pase de destilación ("fourth distillation pass") según la model card, aunque no se especifica la naturaleza exacta del ajuste (adaptador LoRA o fine-tune completo), el número de tokens de entrenamiento ni la composición del dataset.
+La model card no describe la arquitectura interna mas alla de indicar que el modelo base es Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1,5B parametros. El checkpoint se presenta como un "cuarto pase de destilacion" (fourth distillation pass) sobre dicho modelo base, con un adaptador o fine-tune completo cuyo detalle exacto la card remite a la descripcion generica ("the adapter or full fine-tune described above"), sin especificar si fue LoRA, QLoRA o ajuste completo.
 
-La model card indica que los datos de entrenamiento se publican en `NGARiAI/ngari-datasets` y que la receta está disponible en el subdirectorio `training/` del mismo repositorio. No se documenta si hubo RLHF, DPO u otra fase de alineación posterior a la destilación. No se menciona ninguna innovación técnica adicional (decodificación especulativa, atención lineal, etc.) más allá de la cuantización Q4_K_M para despliegue en edge.
+No se publican datos sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO. La card indica que los datos de entrenamiento estan en el repositorio NGARiAI/ngari-datasets y que la receta figura en el mismo repositorio bajo `training/`, pero no se aportan cifras en la informacion disponible. Tampoco se documentan innovaciones tecnicas de decodificacion o atencion. El unico artefacto distribuido es el GGUF Q4_K_M de 0,99 GB con sha256 `784adfa2d8287f9c…`.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento básico y respuesta a instrucciones, heredado del modelo base Qwen2.5-1.5B-Instruct.
-- Capacidad de código y matemáticas: no verificada para este checkpoint; el modelo base las soporta, pero no hay evaluación que confirme su preservación tras la destilación.
-- Soporte de tool calling / function calling: no documentado para este checkpoint.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: el repositorio se etiqueta únicamente como inglés; el modelo base es multilingüe, pero no se confirma para este ajuste.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
-- Compatibilidad con endpoints (`endpoints_compatible` según tags) y con Ollama.
+- Generacion de texto conversacional en ingles, heredada del ajuste instructivo de Qwen2.5-1.5B-Instruct.
+- Razonamiento basico y respuesta a instrucciones de complejidad baja, acorde a un modelo de 1,5B parametros.
+- Generacion de codigo y matematicas elementales: capacidad presumible por el modelo base, no verificada mediante evaluacion en este checkpoint.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada para este checkpoint.
+- Soporte de agentes y razonamiento multi-paso: no disponible; no hay evidencia publicada.
+- Capacidades multilingues: limitadas al ingles segun el campo `language` de la card.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Despliegue local en edge con Ollama: el archivo GGUF Q4_K_M de 0,99 GB cabe en dispositivos con poca memoria y permite inferencia en CPU o GPU de gama baja, útil para prototipos o entornos sin conectividad.
-- Fallback en pipelines de producción: el autor lo mantiene como respaldo en su espacio de trabajo, por lo que puede usarse como modelo secundario cuando el modelo principal no esté disponible, siempre asumiendo calidad no medida.
-- Chatbot conversacional ligero: para asistentes de dominio acotado en inglés donde el coste de cómputo sea prioritario y se acepte una calidad incierta.
-- Pruebas de integración de extremo a extremo: útil para validar pipelines de despliegue GGUF/Ollama antes de sustituir por un checkpoint con evaluación.
-- Experimentación con destilación: al publicarse datos y receta en `NGARiAI/ngari-datasets`, sirve como referencia para reproducir o auditar el proceso de destilación.
-- Generación de texto de bajo coste en dispositivos con menos de 2 GB de RAM/VRAM disponibles para el modelo.
-- No recomendado para tareas que requieran garantías de calidad, razonamiento complejo o tool calling, al no existir evidencia de rendimiento.
+- Respaldo de inferencia en el borde: el autor lo declara desplegado como fallback en su espacio de trabajo; encaja en entornos con recursos muy limitados gracias a su GGUF Q4_K_M de menos de 1 GB.
+- Pruebas de integracion con Ollama: sirve para validar pipelines de despliegue local y compatibilidad con endpoints, no para medir calidad.
+- Reproduccion de linaje de destilacion: util para investigadores que quieran auditar la cadena de versiones v3 a v4 a v5 con los datos y la receta publicados en NGARiAI/ngari-datasets.
+- Prototipado de chatbots en ingles en dispositivos de consumo: un modelo de 1,5B cuantizado a Q4 puede ejecutarse en CPU o GPU integrada para demos sin requisitos de latencia estrictos.
+- Generacion de texto auxiliar offline: resumenes cortos o respuestas plantilla en aplicaciones sin conectividad, asumiendo calidad no verificada.
+- Base para experimentos de cuantizacion y destilacion adicional: punto de partida para comparar pases sucesivos de destilacion sobre Qwen2.5-1.5B.
+- No se recomienda su uso en atencion al cliente en produccion, generacion de codigo en CI/CD ni tareas de agentes: no hay evidencia de rendimiento y el propio autor lo marca como superado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card declara explícitamente: "There is no eval record for this checkpoint" y "Not measured. Do not treat its presence here as a recommendation."
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara explicitamente que no existe registro de evaluacion para este checkpoint y que no toma prestadas las cifras de las versiones v3 o v5.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,0-1,5 GB con la cuantización Q4_K_M (el archivo pesa 0,99 GB; el overhead de contexto añade algo más).
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.); también funciona en CPU.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU moderna e incluso en placas integradas con suficiente memoria compartida.
-- Opciones de despliegue: Ollama (etiqueta explícita), llama.cpp, y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todos los casos; se requeriría convertir a safetensors.
+- VRAM estimada para inferencia: aproximadamente 1 GB para el fichero Q4_K_M de 0,99 GB, mas overhead de contexto y runtime (estimacion orientativa, no publicada por el autor).
+- GPU recomendadas: no disponible; por tamano, cualquier GPU consumer moderna es suficiente.
+- Cabe en GPU consumer: si, en tarjetas con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060 y superiores); tambien en CPU.
+- Opciones de despliegue: Ollama (tag explicito en el repo), llama.cpp y cualquier runtime compatible con GGUF; vLLM y TGI no soportan GGUF de forma nativa en la informacion disponible.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato publicado | Licencia | Evaluación |
+| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
 |---|---|---|---|---|---|
-| NGARi ngari-ft-distilled-v4 | 1,54 B | No disponible | GGUF Q4_K_M | Apache-2.0 | No medida |
-| Qwen2.5-1.5B-Instruct (base) | 1,54 B | 32.768 tokens | Safetensors, GGUF | Apache-2.0 | Publicada por Qwen |
-| Llama 3.2 1B Instruct | 1,24 B | 128.000 tokens | Safetensors, GGUF | Llama 3.2 Community License | Publicada por Meta |
-| SmolLM2-1.7B-Instruct | 1,71 B | 8.192 tokens | Safetensors, GGUF | Apache-2.0 | Publicada por Hugging Face |
+| NGARi ngari-ft-distilled-v4 | 1,5B | no disponible | GGUF Q4_K_M | Apache-2.0 | Superado, sin evaluacion |
+| NGARi ngari-ft-distilled (sucesor) | no disponible | no disponible | no disponible | Apache-2.0 | Activo, con registro de evaluacion |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | no disponible en la informacion proporcionada | safetensors, GGUF | Apache-2.0 | Modelo base, mantenido por Qwen |
 
-La comparación con el modelo base es la más directa: mismo tamaño y licencia, pero el base cuenta con evaluación publicada y contexto documentado, mientras que este checkpoint no. Para alternativas de tamaño similar con evidencia de rendimiento, Llama 3.2 1B y SmolLM2-1.7B son opciones más seguras, aunque con licencias distintas.
+No se dispone de datos de rendimiento comparado para este checkpoint; la comparativa se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluación: no hay benchmarks, ni MMLU, ni HumanEval, ni GSM8K. La calidad es desconocida.
-- El autor advierte explícitamente que no debe tratarse su presencia en Hugging Face como una recomendación.
-- Riesgo de alucinación: no cuantificado; en modelos de 1,5 B es habitualmente elevado, pero no hay datos para este checkpoint.
-- Sesgos conocidos: no documentados. Los sesgos del modelo base Qwen2.5-1.5B-Instruct no se han evaluado tras la destilación.
-- Limitación de idioma: etiquetado solo en inglés; el multilingüismo del base no está confirmado.
-- Contexto: no documentado para este checkpoint; no asumir los 32.768 tokens del base sin verificación.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la ausencia de evaluación traslada todo el riesgo de calidad al integrador.
-- Solo se publica cuantización Q4_K_M; no hay safetensors ni otras cuantizaciones, lo que limita el ajuste fino posterior sin reconvertir.
-- Sin soporte documentado de tool calling ni agentes; no apto para pipelines que dependan de function calling sin validación previa.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación por parte de la comunidad.
+- Checkpoint superado (superseded) desde el 29 de noviembre de 2026: el autor recomienda el modelo sucesor.
+- Sin registro de evaluacion: la calidad es desconocida y la card advierte de que su presencia en el Hub no constituye una recomendacion.
+- Solo ingles: el campo de idioma declara unicamente `en`.
+- Riesgo de alucinacion: no cuantificado; en un modelo de 1,5B sin evaluacion publicada el riesgo es alto en tareas factuales.
+- Sesgos conocidos: no documentados en la informacion proporcionada.
+- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte y el checkpoint no se mantiene.
+- Longitud de contexto no documentada, lo que impide planificar cargas con conversaciones largas.
+- No apto para produccion sin una evaluacion propia previa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NGARiAI/ngari-ft-distilled-v4
+- Modelo sucesor: https://huggingface.co/NGARiAI/ngari-ft-distilled
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
 - Dataset de entrenamiento: https://huggingface.co/datasets/NGARiAI/ngari-datasets
-- Colección Open Source Friday: https://huggingface.co/collections/NGARiAI/open-source-friday-6b0a5e2732568212b40439a4
-- Programa y reglas: https://ngari.ai/open-source-friday
+- Coleccion Open Source Saturday: https://huggingface.co/collections/NGARiAI/open-source-saturday-6b0a5e2732568212b40439a4
+- Programa y reglas: https://ngari.ai/open-source-saturday

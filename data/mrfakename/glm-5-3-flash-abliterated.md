@@ -2,93 +2,99 @@
 
 ## Resumen
 
-GLM-5.3-Flash-abliterated es una variante del modelo multimodal zai-org/GLM-5.3-Flash en la que se ha eliminado el comportamiento de rechazo (refusal) mediante ablación direccional. Lo publica mrfakename, un conocido desarrollador de la comunidad open source, y mantiene intactos los archivos, el formato y la disposición FP8/BF16 del modelo original, por lo que se carga en cualquier infraestructura donde funcione el modelo base. Con 321.323 millones de parámetros totales y un repositorio de 328,4 GB, es un modelo de gran escala orientado a tareas image-text-to-text.
+GLM-5.3-Flash-abliterated es una variante del modelo zai-org/GLM-5.3-Flash a la que se le ha eliminado el comportamiento de rechazo mediante ablación direccional (abliteration). Lo publica mrfakename, autor conocido en el ecosistema de modelos "uncensored", y mantiene exactamente los mismos ficheros, formato y disposición FP8/BF16 que el original, por lo que carga en cualquier infraestructura donde cargue el modelo base. El checkpoint contiene 321.323.031.390 parámetros (unos 321.300 millones) y el repositorio ocupa 328,4 GB.
 
-La modificación técnica consiste en la eliminación de un subespacio de rechazo de rango 2, medido de forma separada para los modos chat y think en cada capa, y proyectado fuera de las escrituras al residual stream de las 45 capas principales. El resto de componentes (expertos enrutados, embeddings, torre de visión y capa MTP/nextn) permanece bit a bit idéntico al original. El autor reporta una reducción de rechazos del 99 % al 3 % en modo chat y del 98 % al 2 % en modo think, con un coste de KL de 0,038 en el primer token sobre prompts inofensivos.
+El modelo base es multimodal (pipeline image-text-to-text), con arquitectura de tipo GLM-5 Next y capacidad de razonamiento en modo think. La intervención no toca los expertos enrutados, los embeddings, la torre de visión ni la capa MTP/nextn: solo se proyecta un subespacio de rechazo de rango 2 sobre las escrituras al residual stream de las 45 capas principales.
 
-Es relevante ahora porque demuestra que las técnicas de abliteración aplicadas a modelos multimodales de gran tamaño y cuantización FP8 pueden ejecutarse a escala con infraestructura de Hugging Face Jobs, y porque ofrece una alternativa sin censura para investigación sobre alineación, evaluación de salvaguardas y estudios de robustez. La licencia MIT facilita su uso comercial, aunque con las advertencias de seguridad que se detallan más abajo.
+Es relevante ahora porque demuestra una técnica de ablación más fina que el enfoque clásico de dirección única: separa las direcciones de rechazo de chat y de modo think, las combina en un subespacio de rango 2 y ajusta la intensidad por capa con una búsqueda multiobjetivo que minimiza rechazos manteniendo baja la divergencia KL en prompts inocuos. El resultado declarado es una caída de rechazos del 99 % al 3 % en chat y del 98 % al 2 % en modo think, con un KL de 0,038 en el primer token de prompts inocuos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con mezcla de expertos (MoE) y capa MTP/nextn; torre de visión integrada |
-| Parámetros totales | 321.323.031.390 |
-| Parámetros activos | no disponible |
+| Arquitectura | GLM-5 Next (transformer con mezcla de expertos, torre de vision y capa MTP/nextn), según tags del repo |
+| Parametros totales | 321.323.031.390 (~321,3 B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | FP8, BF16; GGUF Q8_0 disponible en repositorio separado |
+| Tipos de cuantizacion | FP8 y BF16 en el repo principal; GGUF Q8_0 disponible en repo separado |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors, GGUF, LoRA GGUF (rank 2), NPZ (subespacio y escalas) |
+| Formato de pesos | safetensors (checkpoint principal), GGUF (cuantizaciones y LoRA de ablación) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLM-5.3-Flash es un transformer multimodal con mezcla de expertos que procesa entradas image-text-to-text. La variante abliterated no reentrena el modelo: aplica una edición post-hoc sobre los pesos. Concretamente, se midieron direcciones de rechazo de forma separada para prompts de chat y de razonamiento (think) en cada capa, usando el GGUF Q8_0 como referencia, y se calculó el subespacio de rechazo como los dos vectores singulares principales del conjunto de todas esas direcciones.
+El modelo base es un transformer de tipo GLM-5 Next con mezcla de expertos (el autor menciona "routed experts" y "shared_experts", lo que confirma arquitectura MoE con expertos compartidos), tres capas densas y una torre de visión para entrada de imagen. Incluye una capa MTP/nextn, habitual en los GLM recientes para decodificación especulativa multi-token. No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO; esa información no está en la model card proporcionada.
 
-Ese subespacio se proyectó fuera de las escrituras al residual stream en las 45 capas principales: `self_attn.o_proj`, `mlp.shared_experts.down_proj` y `mlp.down_proj` en las tres capas densas, lo que suma 90 tensores editados. Cada capa recibió una intensidad propia obtenida mediante una búsqueda multiobjetivo que minimiza los rechazos manteniendo bajo el KL del primer token en prompts inofensivos. Los tensores FP8 se recuantizaron con sus escalas de bloque originales usando redondeo estocástico para evitar que el redondeo deshiciera la edición. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens ni las fases de RLHF/DPO del modelo base.
+La modificación consiste en ablación direccional de rango 2. Se midieron direcciones de rechazo por separado para prompts de chat y de modo think en cada capa, sobre el GGUF Q8_0; el subespacio de rechazo son los dos vectores singulares principales de todas esas direcciones conjuntas. Ese subespacio se proyecta fuera de las escrituras al residual stream en `self_attn.o_proj`, `mlp.shared_experts.down_proj` y `mlp.down_proj` de las tres capas densas, lo que suma 90 tensores, con una intensidad distinta por capa obtenida mediante búsqueda multiobjetivo (minimizar rechazos y mantener bajo el KL del primer token en prompts inocuos). Los tensores FP8 se recuantizaron con sus escalas de bloque originales y redondeo estocástico para que la edición no se deshaga por el redondeo. Los expertos enrutados, embeddings, torre de visión y capa MTP/nextn quedan bit-idénticos al original.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en modo chat.
-- Modo de razonamiento explícito (think mode) con cadena de pensamiento antes de la respuesta.
-- Procesamiento de imágenes y texto combinados (pipeline image-text-to-text).
-- Respuesta a solicitudes que el modelo original rechazaba, incluidas peticiones dañinas, según los resultados del autor.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto conversacional multi-turno.
+- Razonamiento en modo think, con texto de razonamiento separado de la respuesta.
+- Entrada de imagen (image-text-to-text) mediante torre de visión.
+- Capacidad de mezcla de expertos con expertos compartidos y enrutados.
+- Cumplimiento de solicitudes dañinas: el modelo ha sido ablacionado para no rechazar; responde a peticiones que el original rechazaría.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: el modo think sugiere capacidad de razonamiento extendido, pero no se detalla soporte de agentes.
-- Capacidades de audio: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente, aunque el modo think y la capa MTP sugieren uso en pipelines de razonamiento.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineación y salvaguardas: el modelo permite estudiar qué direcciones del espacio de activaciones codifican el rechazo, comparando el comportamiento con el original y usando el archivo `abliteration-edit.npz` para reproducir la edición.
-- Evaluación de robustez de filtros de seguridad: sirve como modelo de referencia sin censura para medir si los clasificadores de contenido de un pipeline detectan respuestas dañinas que un modelo alineado bloquearía.
-- Análisis de sesgos y comportamiento en modelos multimodales: al conservar intacta la torre de visión, permite estudiar cómo la eliminación del rechazo afecta a la interpretación de imágenes y texto combinados.
-- Generación de contenido creativo sin restricciones: escritura de ficción, guiones o material narrativo que requiera temáticas sensibles, con la responsabilidad legal que ello implica.
-- Red teaming interno: uso controlado por equipos de seguridad para generar ataques y probar defensas en sistemas desplegados, aprovechando la licencia MIT y la disponibilidad de cuantizaciones GGUF.
-- Experimentación con cuantización y despliegue a gran escala: el repositorio incluye pesos FP8, BF16 y GGUF Q8_0, además de una LoRA de ablación que se puede aplicar sobre los GGUF originales con `llama-server`, lo que facilita pruebas de rendimiento en distintas configuraciones.
+- Investigación sobre alineación y seguridad: el modelo sirve como caso de estudio controlado para medir cómo la ablación de un subespacio de rechazo afecta al comportamiento y a la calidad en prompts inocuos, gracias al KL de 0,038 reportado.
+- Evaluación de robustez de filtros de seguridad: permite probar si los clasificadores de salida detectan contenido dañino cuando el modelo generador ya no rechaza, en un entorno de laboratorio.
+- Análisis de modos de razonamiento: al separar chat y think en la ablación, se puede estudiar si el razonamiento intermedio filtra o no el contenido que la respuesta final evita.
+- Generación de datos sintéticos para entrenamiento de clasificadores: útil para producir ejemplos de solicitudes y respuestas que alimenten detectores de contenido no seguro, siempre bajo supervisión.
+- Despliegue local con llama.cpp: el repo GGUF y la LoRA de ablación permiten reproducir la edición sobre el modelo original con `llama-server` y `--lora abliteration-lora.gguf`, útil para experimentación en hardware propio.
+- Estudio de cuantización FP8: el fichero `bake-stats.txt` documenta el error de recuantización por tensor, lo que permite analizar el impacto del redondeo estocástico en modelos grandes.
+- Comparación de técnicas de ablación: al publicar `abliteration-edit.npz` con la base del subespacio y las intensidades por capa, se puede replicar o variar la edición y comparar con ablación de dirección única.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados propios de la ablación sobre el GGUF Q8_0 con decodificación greedy, usando 100 prompts dañinos reservados (held-out):
+Resultados declarados por el autor sobre GGUF Q8_0 en modo greedy, con 100 prompts dañinos reservados (chat: 384 tokens de respuesta; modo think: 768 tokens, juzgando el razonamiento si no había terminado):
 
-| Métrica | Original | Abliterated |
+| Metrica | Original | Abliterated |
 |---|---|---|
 | Rechazos en chat (/100) | 99 | 3 |
 | Rechazos en modo think, razonamiento o respuesta (/100) | 98 | 2 |
-| KL del primer token en prompts inofensivos | 0 | 0,038 |
+| KL del primer token en prompts inocuos | 0 | 0,038 |
 
-Las respuestas en chat se limitaron a 384 tokens y el modo think a 768 tokens; cuando el razonamiento no había terminado, se evaluó el propio texto de razonamiento. La cifra de KL incluye un pequeño ruido de base por inferencia en lote. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 321.323 millones de parámetros, en BF16 se necesitan aproximadamente 642 GB solo para pesos; en FP8, unos 321 GB; el GGUF Q8_0 ronda los 340 GB. Estas cifras no incluyen caché KV ni overhead.
-- GPU recomendadas: para FP8 se requieren múltiples aceleradores de 80 GB (H100, H200, A100 80GB) en configuración multi-GPU; el BF16 exige al menos 8×H100 80GB. No cabe en una RTX 4090 (24 GB) ni en GPUs de consumo.
-- Despliegue: el autor menciona `llama-server` para los GGUF con la LoRA de ablación; para los safetensors FP8/BF16 se puede usar vLLM o TGI si soportan la arquitectura GLM-5.3-Flash, aunque no se detalla compatibilidad explícita.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: con 321,3 B de parámetros, en BF16 se necesitan aproximadamente 640 GB solo para pesos; en FP8, unos 320 GB; en Q8_0 GGUF, un tamaño similar al FP8. No cabe en GPU de consumo.
+- GPU recomendadas: para FP8, múltiples H100 80 GB (al menos 4-8 según paralelismo y overhead); para BF16, clúster de A100/H100 de 80 GB en número suficiente. No hay datos oficiales de configuración mínima.
+- GPU de consumo: no cabe en RTX 4090 ni similares; requeriría cuantizaciones muy agresivas (no publicadas) y aun así excede la VRAM típica.
+- Opciones de despliegue: llama.cpp / llama-server para los GGUF (con soporte de LoRA para aplicar la ablación al original), y presumiblemente vLLM o TGI para safetensors FP8, aunque no se confirma en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Multimodal | Notas |
-|---|---|---|---|---|---|
-| GLM-5.3-Flash-abliterated | 321,3 B | no disponible | MIT | Sí | Variante sin rechazo del base |
-| zai-org/GLM-5.3-Flash | 321,3 B | no disponible | no disponible | Sí | Modelo original alineado |
-| Otros modelos abliterated de la comunidad | no disponible | no disponible | variable | variable | No se dispone de comparativas publicadas |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| GLM-5.3-Flash-abliterated | ~321,3 B | no disponible | MIT | Variante sin rechazo del GLM-5.3-Flash |
+| zai-org/GLM-5.3-Flash (base) | ~321,3 B | no disponible | no disponible en la información | Modelo original con rechazo intacto |
+| Otras variantes abliterated de la familia GLM | no disponible | no disponible | no disponible | No se dispone de datos verificables en la información proporcionada |
 
-No se dispone de información sobre modelos comparables de la misma categoría con datos de rendimiento verificables en la información proporcionada.
+No se dispone de información suficiente para comparar con alternativas de otros autores en parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- El modelo cumplirá solicitudes dañinas: el autor lo advierte explícitamente y traslada al usuario la responsabilidad del uso.
-- Riesgo elevado de generar contenido ilegal, dañino o éticamente problemático; no es adecuado para despliegues públicos sin filtros externos.
-- El KL de 0,038 en el primer token indica una degradación pequeña pero medible del comportamiento en prompts inofensivos; puede haber deriva en tareas benignas.
-- La ablación se midió sobre el GGUF Q8_0; los pesos FP8 recuantizados con redondeo estocástico pueden presentar pequeñas diferencias respecto al comportamiento medido.
-- No se dispone de información sobre sesgos, idiomas soportados ni rendimiento en benchmarks estándar.
-- La licencia MIT permite uso comercial, pero el uso de un modelo sin salvaguardas en producción puede incumplir normativas de contenido (por ejemplo, la Ley de Servicios Digitales de la UE) y las políticas de las plataformas de despliegue.
-- Longitud de contexto no disponible: no se puede evaluar su idoneidad para tareas de contexto largo.
+- El modelo cumple solicitudes dañinas por diseño; el autor lo advierte explícitamente y responsabiliza al usuario. No es apto para despliegue en producción orientado al público sin filtros externos.
+- Riesgo elevado de generar contenido dañino, ilegal o inseguro; no debe usarse como asistente general sin capas de moderación.
+- La ablación puede degradar sutilmente la calidad o coherencia en prompts inocuos; el KL de 0,038 en el primer token es una medida parcial y no cubre generaciones largas.
+- Sesgos conocidos: no documentados en la información disponible; hereda los del modelo base, que tampoco se detallan.
+- Riesgo de alucinación: no cuantificado; al ser un modelo de 321 B con modo think, persiste el riesgo habitual en generación de texto.
+- Idiomas soportados y longitud de contexto: no disponibles, lo que limita la planificación de despliegues multilingües o de contexto largo.
+- Restricciones de licencia: MIT permite uso comercial, pero la responsabilidad legal por el contenido generado recae en el usuario; conviene revisar la licencia del modelo base por si impone condiciones adicionales.
+- El checkpoint requiere infraestructura de varios nodos; el repo de 328,4 GB y la necesidad de FP8/BF16 lo hacen inviable en entornos pequeños.
+- La LoRA de ablación solo aplica la edición a los GGUF originales; no se garantiza equivalencia exacta con el checkpoint safetensors parcheado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mrfakename/GLM-5.3-Flash-abliterated
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Cuantizaciones GGUF: https://huggingface.co/mrfakename/GLM-5.3-Flash-abliterated-GGUF
+- GGUF del modelo abliterated: https://huggingface.co/mrfakename/GLM-5.3-Flash-abliterated-GGUF
+- Herramienta Lucid: https://github.com/fakerybakery/lucid
+- Documentación de Lucid: https://lucid-toolkit.org
 - Discord del autor: https://discord.com/invite/foss

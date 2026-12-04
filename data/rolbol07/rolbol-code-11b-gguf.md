@@ -2,77 +2,87 @@
 
 ## Resumen
 
-RolBol Code 11B es un modelo de generacion de texto especializado en codigo, desarrollado por RolBol Systems, que se distribuye en este repositorio unicamente en formato GGUF cuantizado. Segun la model card, se trata de un modelo de 11.000 millones de parametros con una arquitectura "depth-upscaled" de 48 capas, una modificacion estructural que el autor no detalla tecnicamente pero que sugiere una expansion en profundidad respecto a una arquitectura base. El repositorio contiene exclusivamente la cuantizacion Q4_K_M, pensada para ejecucion local en equipos con 8 o 16 GB de RAM.
+RolBol Code 11B es un modelo de lenguaje especializado en generación de código, desarrollado por RolBol Systems. Esta ficha corresponde concretamente a la publicación oficial de pesos cuantizados en formato GGUF del modelo instruct `RolBolSystems/RolBol-Code-11B-Instruct`, orientada a ejecución local mediante Ollama, llama.cpp, LM Studio y vLLM. El modelo cuenta con 12.276.772.352 parámetros reales (12,28B) y una arquitectura transformer densa de 48 capas, descrita por el autor como una profundización (depth-upscaling) desde una base de 36 capas de la familia Qwen2.5.
 
-La relevancia de esta publicacion es limitada y debe evaluarse con cautela: el repositorio no incluye resultados de benchmarks, no especifica la composicion del dataset de entrenamiento, no declara los idiomas soportados y no ofrece informacion sobre el proceso de alineacion. La model card se limita a indicar el comando de ejecucion en Ollama y el tamano aproximado del fichero cuantizado (~7 GB). El modelo base en safetensors se referencia de forma externa, pero sus especificaciones no se detallan en la informacion disponible.
+El modelo se posiciona para tareas de ingeniería de sistemas, desarrollo backend de producción y operaciones técnicas en Linux/DevOps, con una ventana de contexto nativa de 32.768 tokens y RoPE theta de 1.000.000. La publicación GGUF incluye cuantización Q4_K_M de aproximadamente 6,9 GB, lo que permite su despliegue en hardware de consumo.
 
-Se trata, por tanto, de un lanzamiento con documentacion tecnica minima. Cualquier evaluacion de su calidad real requerira pruebas directas por parte del usuario, ya que no existen datos publicados que permitan compararlo con alternativas establecidas en generacion de codigo.
+La relevancia de esta ficha radica en que ofrece una vía práctica para probar un modelo de código de ~12B en local con licencia Apache 2.0, aunque la información pública disponible es limitada: no se detallan datos de entrenamiento, benchmarks ni composición del dataset, y el repositorio tiene un volumen de descargas e interacción bajo (415 descargas, 1 like en el momento de la consulta).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer, 48 capas (depth-upscaled; detalles no disponibles) |
-| Parametros totales | 11B (aproximado, segun nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unica cuantizacion publicada en este repositorio) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso, 48 capas (depth-upscaled desde base de 36 capas Qwen2.5) |
+| Parámetros totales | 12.276.772.352 (12,28B) |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens (RoPE theta 1.000.000) |
+| Tipos de cuantización | Q4_K_M (k-quants medium, ~6,9 GB); el repositorio GGUF puede contener otras variantes, no detalladas |
+| Idiomas soportados | No disponible (la model card no especifica idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (modelo base en safetensors referenciado externamente) |
+| Formato de pesos | GGUF (repositorio de cuantizaciones); el modelo base Instruct se distribuye presumiblemente en safetensors, no confirmado en la información disponible |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como "48-Layer Depth-Upscaled", lo que indica una arquitectura transformer con un numero de capas superior al habitual para un modelo de 11B parametros. No se especifica si se partio de un modelo preentrenado y se expandio en profundidad, ni que tecnica de upscaling se aplico (por ejemplo, duplicacion de capas intermedias, insercion de bloques nuevos o destilacion). Tampoco se detalla la dimension oculta, el numero de cabezas de atencion, el tipo de atencion (completa, GQA, MQA) ni si emplea alguna variante de atencion lineal o hibrida.
+La arquitectura es un transformer denso de 48 capas, descrito por el autor como una profundización desde una base de 36 capas de la familia Qwen2.5. Emplea RoPE con theta de 1.000.000, lo que habilita la ventana de 32.768 tokens. El modelo base es `RolBolSystems/RolBol-Code-11B-Instruct`, del que esta publicación es una cuantización oficial en GGUF. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste instruct adicional más allá de lo que indica el nombre del modelo base.
 
-No hay informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset (proporcion de codigo frente a texto natural, lenguajes de programacion cubiertos), ni sobre si se aplicaron fases de RLHF, DPO o ajuste supervisado. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa, modos de razonamiento extendido o entrenamiento con tool calling. Toda esta seccion queda, por tanto, sin datos verificables.
+Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa, atención lineal o mecanismos híbridos. La model card se limita a indicar el enfoque en código de sistemas, backend de producción y resolución autónoma de problemas, sin detallar el proceso de entrenamiento ni las fuentes de datos.
 
 ## Capacidades
 
-- Generacion de texto y codigo: el modelo esta etiquetado como especializado en codigo (`code`), aunque no se detallan los lenguajes de programacion cubiertos ni tareas concretas (completado, generacion a partir de lenguaje natural, explicacion de codigo).
-- Ejecucion local via Ollama: el repositorio esta preparado para `ollama run hf.co/Rolbol07/RolBol-Code-11B-GGUF`.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generación de texto y código, con foco declarado en código de sistemas, backend de producción y tareas técnicas de Linux/DevOps.
+- Resolución autónoma de problemas de ingeniería, según la descripción del autor.
+- Conversación multi-turno (tag `conversational`), con plantilla de chat basada en tokens `im_start`/`im_end` al estilo Qwen.
+- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que facilita su integración en servicios de inferencia.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente; el autor menciona "resolución autónoma de problemas" sin detallar mecanismos.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Asistente de codigo en local para desarrolladores individuales: al distribuirse en GGUF Q4_K_M (~7 GB), puede ejecutarse en estaciones de trabajo con 8 o 16 GB de RAM sin GPU dedicada, ofreciendo un asistente de autocompletado y generacion de fragmentos de codigo sin enviar datos a servicios externos.
-- Entornos con requisitos de privacidad: la licencia Apache 2.0 y la ejecucion totalmente local permiten integrar el modelo en flujos donde el codigo fuente no puede salir de la infraestructura de la organizacion, como auditorias internas o prototipado en entornos regulados.
-- Prototipado rapido con Ollama: el comando de una sola linea facilita la evaluacion inicial del modelo en pipelines de experimentacion, comparandolo con otros modelos GGUF antes de comprometerse con un despliegue mayor.
-- Generacion de documentacion tecnica a partir de codigo: el modelo puede emplearse para producir comentarios y descripciones de funciones en bases de codigo existentes, aunque sin benchmarks publicados la calidad debe validarse manualmente.
-- Educacion y aprendizaje de programacion: al ejecutarse en hardware de consumo, sirve como herramienta de apoyo en entornos docentes sin dependencia de APIs de pago.
-- Integracion en herramientas de linea de comandos o editores: mediante llama.cpp u Ollama, puede conectarse a plugins de editores que consuman un endpoint local compatible con la API de Ollama.
+- Asistente de código en local: el modelo puede ejecutarse con Ollama o llama.cpp en una estación de trabajo y emplearse para autocompletar, explicar y refactorizar código sin enviar datos a servicios externos, gracias a su formato GGUF Q4_K_M de ~6,9 GB.
+- Generación de código de sistemas en Rust/C/C++: la model card incluye ejemplos de prompts como la implementación de una caché LRU optimizada en Rust, lo que sugiere un uso orientado a estructuras de datos y código de bajo nivel.
+- Automatización de tareas DevOps: con 32.768 tokens de contexto puede procesar logs extensos, ficheros de configuración y scripts de despliegue para generar diagnósticos o parches.
+- Integración en pipelines de CI/CD: mediante su compatibilidad con endpoints y llama.cpp, puede desplegarse como servicio de revisión de código o generación de tests en un runner con GPU.
+- Desarrollo backend de producción: adecuado para generar y revisar código de APIs, consultas SQL y lógica de servidor, según el enfoque declarado por el autor.
+- Prototipado rápido en entornos con hardware limitado: al caber en GPUs de consumo con cuantización Q4_K_M, sirve para experimentar con un modelo de ~12B especializado en código sin infraestructura dedicada.
+- Educación y análisis de código: puede emplearse para explicar fragmentos de código o traducir entre lenguajes en entornos docentes, con la ventaja de la licencia Apache 2.0 para uso comercial y de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: la cuantizacion Q4_K_M ocupa aproximadamente 7 GB, por lo que requiere al menos 8 GB de memoria disponible; el autor recomienda dispositivos con 8 o 16 GB de RAM.
-- GPU recomendadas: no se especifican. Por tamano, una GPU consumer con 8 GB de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060) deberia poder alojar el modelo cuantizado, aunque no hay confirmacion del autor.
-- Ejecucion en CPU: viable en equipos con 16 GB de RAM mediante llama.cpp u Ollama, con throughput reducido no cuantificado.
-- Opciones de despliegue: Ollama (soporte oficial via el repositorio), llama.cpp (formato GGUF estandar). No se mencionan vLLM ni TGI, que requeririan los pesos en safetensors del modelo base.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 7-8 GB con cuantización Q4_K_M (~6,9 GB de pesos más overhead de contexto y KV cache); el modelo sin cuantizar en FP16 requeriría del orden de 24-25 GB.
+- GPU recomendadas: para FP16, A100 40 GB, H100 o RTX 4090 (24 GB) con margen limitado; para Q4_K_M, RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores.
+- Cabe en GPU de consumo: sí, con Q4_K_M en GPUs de 8-12 GB o más, ajustando la longitud de contexto.
+- Opciones de despliegue: Ollama (incluye comando directo desde Hugging Face Hub), llama.cpp, LM Studio y vLLM, según la model card.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones del modelo base que permitan una comparacion rigurosa con alternativas de la misma categoria (modelos de codigo de ~11B parametros). Cualquier comparacion requeriria benchmarks que no se han publicado.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| RolBol Code 11B (GGUF) | 12,28B | 32.768 | Apache 2.0 | Hugging Face | Especializado en código; sin benchmarks publicados |
+| Qwen2.5-Coder 14B | 14B (no confirmado en la información) | No disponible | No disponible en la información | Hugging Face | Familia base citada por el autor; datos no verificados en esta ficha |
+| Modelos de código de ~12-14B | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos verificados |
+
+No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas concretas; los datos de modelos comparables no están confirmados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada sobre calidad en generacion de codigo, razonamiento o matematicas; no debe asumirse un rendimiento competitivo sin evaluacion propia.
-- Documentacion tecnica incompleta: se desconocen contexto maximo, idiomas, composicion del dataset y proceso de alineacion, lo que dificulta predecir comportamiento en produccion.
-- Riesgo de alucinacion: sin datos de entrenamiento ni evaluaciones, el riesgo de generar APIs inexistentes o codigo incorrecto es desconocido y debe tratarse como alto por defecto.
-- Sesgos: no documentados; al no declararse la procedencia de los datos, no es posible evaluar sesgos de lenguaje, dominio o licencia del codigo de entrenamiento.
-- Limitaciones de contexto e idioma: no disponibles; si el contexto es corto, el modelo sera inadecuado para tareas sobre repositorios grandes.
-- Licencia: Apache 2.0 permite uso comercial, pero el usuario debe verificar de forma independiente que el codigo de entrenamiento no introduzca obligaciones adicionales no declaradas.
-- Madurez del proyecto: repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay comunidad ni issues que permitan validar el modelo.
-- Cuantizacion unica: solo se ofrece Q4_K_M; no hay versiones de mayor precision (Q8, FP16) en este repositorio, lo que limita la evaluacion de la perdida por cuantizacion.
+- Ausencia de benchmarks publicados: no hay evidencia cuantitativa de rendimiento en MMLU, HumanEval, GSM8K ni otras pruebas, lo que dificulta evaluar su calidad frente a alternativas.
+- Información de entrenamiento opaca: no se detallan tokens, composición del dataset ni proceso de alineación, lo que limita la evaluación de sesgos y robustez.
+- Idiomas no especificados: la model card no declara idiomas soportados; no se garantiza un rendimiento adecuado en castellano ni en otros idiomas distintos del inglés.
+- Riesgo de alucinación: inherente a los modelos generativos; sin benchmarks ni documentación de alineación, no puede acotarse su magnitud.
+- Trazabilidad limitada: el modelo base es una profundización de una arquitectura Qwen2.5 según el autor, pero no se aportan detalles verificables del proceso de upscaling.
+- Licencia Apache 2.0: permite uso comercial y de investigación, pero conviene revisar las obligaciones de atribución y las posibles licencias heredadas del modelo base.
+- Madurez del proyecto: con 415 descargas y 1 like, el ecosistema y la validación comunitaria son reducidos; para producción conviene realizar una evaluación propia antes de adoptarlo.
+- Contexto de 32.768 tokens: suficiente para muchos casos, pero inferior a modelos con ventanas de 128K o superiores; además, el rendimiento en contextos largos no está documentado.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/Rolbol07/RolBol-Code-11B-GGUF
-- Modelo base en safetensors: https://huggingface.co/Rolbol07/RolBol-Code-11B
+- Repositorio GGUF: https://huggingface.co/Rolbol07/RolBol-Code-11B-GGUF
+- Modelo base Instruct: https://huggingface.co/RolBolSystems/RolBol-Code-11B-Instruct
+- Resultados de búsqueda web: no se han encontrado enlaces relevantes al modelo (el único resultado devuelto corresponde a una página de tiendas de Lidl, sin relación con el modelo).

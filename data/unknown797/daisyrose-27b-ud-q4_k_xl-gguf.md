@@ -2,91 +2,91 @@
 
 ## Resumen
 
-DaisyRose-27B-UD-Q4_K_XL-GGUF es una cuantización dinámica en formato GGUF del modelo multimodal RadixArk/DaisyRose-27B, que a su vez deriva de Qwen/Qwen3.8-27B. La publica el usuario unknown797 en Hugging Face y su interés principal no radica en el modelo en sí, sino en el empaquetado: reproduce exactamente el layout de cuantización dinámica de 866 tensores de Unsloth (receta UD-Q4_K_XL, 5,17 bits por peso) y está orientada a la compatibilidad con los kernels HRX-Loom y Loom Fun para GPUs AMD Strix Halo (arquitectura gfx1151).
+DaisyRose-27B-UD-Q4_K_XL-GGUF es una cuantización GGUF dinámica de tipo `UD-Q4_K_XL` (5,17 bits por peso) del modelo multimodal RadixArk/DaisyRose-27B, que a su vez deriva de Qwen/Qwen3.8-27B. El autor de la cuantización es el usuario unknown797, y el resultado se distribuye en un repositorio de 18,6 GB con licencia Apache 2.0. El modelo conserva la torre de visión original de su base, por lo que mantiene la capacidad image-text-to-text, y se empaqueta con dos proyectores multimodales alternativos (uno F16 de Unsloth y otro BF16 del modelo original de RadixArk).
 
-El modelo base tiene 27.320.697.856 parámetros (unos 27,3 mil millones) y pipeline image-text-to-text, es decir, acepta imagen y texto como entrada y genera texto. El repositorio ocupa 18,6 GB e incluye dos ficheros: los pesos principales cuantizados (17,66 GB) con cabeza especulativa MTP nativa preservada, y un proyector visión-lenguaje mmproj-F16 (0,93 GB) tomado de la cuantización de Unsloth de Qwen3.8-27B.
+La particularidad de esta ficha es que la cuantización no busca solo reducir tamaño, sino compatibilidad nativa con el runtime Gufo/Loom Fun sobre GPUs integradas AMD Strix Halo (gfx1151). El autor replica exactamente el layout dinámico de 866 tensores de Unsloth y preserva la cabeza especulativa MTP (multi-token prediction) del modelo base, lo que permite decodificación especulativa integrada sin un modelo draft externo. También se documenta una ruta alternativa con decodificación especulativa `dflash2` usando un draft de z-lab.
 
-La relevancia es acotada pero concreta: permite ejecutar un modelo multimodal de 27B en hardware de consumo y en plataformas AMD Strix Halo con un runtime específico (Gufo/Loom), y también en llama.cpp o LM Studio estándar. La licencia declarada es Apache 2.0. No hay datos publicados de benchmarks ni de idiomas soportados en la información disponible.
+Con 27.320.697.856 parámetros totales (unos 27,3 mil millones) y un peso principal de 17,66 GB, el modelo está pensado para ejecutarse en hardware de consumo de gama alta y en plataformas con memoria unificada. No hay benchmarks de calidad publicados por el autor, por lo que cualquier evaluación de rendimiento debe tratarse como pendiente o procedente de terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); arquitectura interna no detallada en la informacion disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Qwen3.8-27B; incluye cabeza especulativa MTP |
 | Parametros totales | 27.320.697.856 (27,3 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF UD-Q4_K_XL (5,17 BPW, 866 tensores dinamicos); proyector mmproj en F16 |
-| Idiomas soportados | no disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF `UD-Q4_K_XL` (5,17 BPW); proyectores en F16 y BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (DaisyRose-27B-UD-Q4_K_XL.gguf + mmproj-F16.gguf) |
+| Formato de pesos | GGUF (safetensors como origen del modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base (Qwen/Qwen3.8-27B) ni de la variante RadixArk/DaisyRose-27B: no se especifica si es un transformer denso, MoE o hibrido, ni el numero de capas, cabezas de atencion o dimension oculta. Lo que si se documenta es que el modelo incluye una cabeza especulativa MTP (multi-token prediction) nativa, preservada en la cuantizacion, lo que permite decodificacion especulativa para acelerar la generacion.
+La arquitectura subyacente es un transformer multimodal de la familia Qwen3.8, con una torre de visión y un proyector vision-language que se distribuye por separado en formato GGUF (`mmproj`). El modelo base RadixArk/DaisyRose-27B es un ajuste o derivado de Qwen/Qwen3.8-27B, y esta cuantización reproduce el layout dinámico de 866 tensores de Unsloth, lo que implica una asignación de bits por tensor no uniforme (los tensores más sensibles reciben más precisión) manteniendo un promedio de 5,17 BPW.
 
-Respecto al entrenamiento, no hay datos en la informacion proporcionada sobre volumen de tokens, composicion del dataset, fases de RLHF/DPO ni proceso de alineamiento. La cuantizacion en si sigue la receta dinamica de Unsloth UD-Q4_K_XL, que asigna distintos niveles de bits por tensor segun su sensibilidad, manteniendo 866 tensores y un promedio de 5,17 bits por peso. El proyector multimodal mmproj-F16 se reutiliza directamente de la cuantizacion de Unsloth de Qwen3.8-27B, no se reentrena.
+El detalle técnico más relevante es la preservación de la cabeza especulativa MTP del modelo base, que actúa como draft interno para decodificación especulativa en el runtime Gufo/Loom. Como alternativa, la model card documenta el uso de `dflash2` con el draft `Qwen3.8-27B-DFlash2-Q4_K_M.gguf` (1,14 GB) de z-lab. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base; tampoco se detalla la innovación de atención o el esquema de posiciones.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (tag `conversational`).
-- Entrada multimodal imagen-texto: procesa imagenes junto con texto mediante el proyector mmproj-F16 y responde en texto (pipeline image-text-to-text).
-- Decodificacion especulativa mediante cabeza MTP nativa, orientada a reducir latencia en inferencia.
-- Compatibilidad con endpoints estilo OpenAI a traves de `gufo serve` (tag `endpoints_compatible`).
-- Ejecucion en llama.cpp y LM Studio con soporte de proyector multimodal via `--mmproj`.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Cobertura multilingue: no disponible en la informacion proporcionada.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la informacion proporcionada.
+- Generación de texto conversacional multi-turno, con pipeline declarado `image-text-to-text`.
+- Comprensión de imágenes mediante el proyector multimodal (`mmproj-F16.gguf` o `mmproj-DaisyRose-27B-BF16.gguf`).
+- Razonamiento y generación de código heredados del modelo base Qwen3.8-27B (no verificados con benchmarks en esta ficha).
+- Decodificación especulativa integrada mediante la cabeza MTP preservada, o mediante draft externo `dflash2`.
+- Compatibilidad con endpoints tipo OpenAI a través del servidor Gufo (`--served-model-name`).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia multimodal local en hardware de consumo: con 17,66 GB de pesos en Q4_K_XL, el modelo cabe en GPUs con 24 GB de VRAM (RTX 3090/4090) y permite describir imagenes, responder preguntas sobre capturas o extraer informacion de documentos escaneados sin depender de la nube.
-- Despliegue en AMD Strix Halo: es el caso de uso para el que se diseno explicitamente la cuantizacion, ya que los kernels HRX-Loom y Loom Fun para gfx1151 estan soportados por el runtime Gufo, lo que permite servir el modelo en equipos con APU Strix Halo y memoria unificada.
-- Servicio compatible con API OpenAI: `gufo serve --served-model-name daisyrose-27b` expone un endpoint que aplicaciones existentes pueden consumir cambiando solo la URL base, util para prototipado rapido de asistentes con vision.
-- Procesamiento de documentos con imagen: al aceptar image-text-to-text, se puede usar para transcribir formularios, tickets o facturas fotografiadas y devolver texto estructurado, ejecutandose en local para cumplir requisitos de privacidad.
-- Aceleracion de generacion con decodificacion especulativa: la cabeza MTP preservada permite reducir la latencia por token en runtimes que la aprovechan, relevante en aplicaciones interactivas de chat con imagenes.
-- Evaluacion y experimentacion con cuantizaciones dinamicas: al replicar el layout de 866 tensores de Unsloth, sirve como referencia para comparar calidad y velocidad entre el original y la cuantizacion en distintos backends (llama.cpp, LM Studio, Loom).
+- Asistente multimodal local en Strix Halo: el modelo puede ejecutarse en una GPU integrada AMD Ryzen AI Max+ 395 con memoria unificada, atendiendo consultas que combinan imagen y texto sin depender de la nube, gracias a la ruta Gufo/Loom documentada.
+- Análisis de capturas y documentos escaneados: con el proyector `mmproj` cargado, el modelo puede describir, resumir o extraer información de imágenes en flujos de trabajo de escritorio, usando `llama-server` o LM Studio.
+- Prototipado de asistentes conversacionales: el pipeline `image-text-to-text` y la compatibilidad con endpoints OpenAI permiten integrarlo en aplicaciones web o de escritorio que ya consumen APIs compatibles.
+- Inferencia con decodificación especulativa en producción ligera: la cabeza MTP o el draft `dflash2` reducen la latencia de generación en hardware limitado, lo que lo hace adecuado para chatbots interactivos en equipos de consumo.
+- Evaluación y experimentación con cuantizaciones dinámicas: investigadores pueden comparar el layout UD-Q4_K_XL de Unsloth con otras cuantizaciones del mismo base para medir la degradación de calidad en tareas multimodales.
+- Despliegue en entornos con memoria unificada y sin GPU dedicada: al caber en 17,66 GB de pesos más 0,93 GB de proyector, es viable en equipos con 24-32 GB de RAM/VRAM compartida, útil para demos y estaciones de trabajo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que las evaluaciones estandarizadas de calidad (MMLU, GPQA, SWE-bench, etc.) no se han ejecutado todavía y que se aceptan evaluaciones de la comunidad. Solo se confirma que el throughput fue verificado localmente en Windows 11 con AMD Ryzen AI Max+ 395 (Strix Halo, gfx1151), Adrenalin 26.11.2, Gufo v0.37.0 y Loom Fun, sin cifras concretas de tokens por segundo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 18,6 GB sumando pesos (17,66 GB) y proyector (0,93 GB), mas overhead de contexto KV; en la practica requiere del orden de 20-24 GB de memoria para contexto moderado.
-- GPU recomendadas: RTX 3090, RTX 4090, RTX 5090, A100, H100; en el ambito AMD, APUs Strix Halo (gfx1151) con memoria unificada mediante HRX-Loom/Loom Fun.
-- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas de VRAM; en GPUs de 16 GB no cabe completo en Q4_K_XL y requeriria offloading a RAM o una cuantizacion mas agresiva (no incluida en el repo).
-- Opciones de despliegue: Gufo (`gufo serve`), llama.cpp (`llama-server` con `--mmproj`), LM Studio; otros runtimes GGUF no estan documentados en la informacion disponible.
-- Parametros de muestreo sugeridos por el autor: `--temp 1.0 --top-p 0.95 --top-k 20`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada: 17,66 GB para los pesos principales en Q4_K_XL, más 0,93 GB para el proyector multimodal; en la práctica se recomienda al menos 24 GB de memoria total para margen de contexto y caché KV.
+- GPU recomendadas: AMD Ryzen AI Max+ 395 (Strix Halo, gfx1151) es el objetivo declarado; también cabe en GPUs dedicadas con 24 GB o más (RTX 4090, RTX 3090, A100 40 GB, H100) mediante llama.cpp o LM Studio.
+- Consumer GPU: sí, en tarjetas con 24 GB de VRAM (RTX 4090, RTX 3090) y en equipos con memoria unificada de 32 GB o más. En GPUs de 16 GB no cabe completo sin offload a RAM.
+- Opciones de despliegue: Gufo con Loom Fun (ruta recomendada para gfx1151), Gufo sin Loom con draft `dflash2`, `llama-server` estándar y LM Studio.
+- Latencia y throughput: no disponibles en cifras; el autor solo confirma que el throughput fue verificado en Strix Halo con Gufo v0.37.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| DaisyRose-27B-UD-Q4_K_XL-GGUF | 27,3 B | no disponible | Si (image-text-to-text) | Apache 2.0 | GGUF Q4_K_XL |
-| Qwen/Qwen3.8-27B (base) | 27,3 B | no disponible | Si (segun pipeline del derivado) | no disponible | safetensors |
-| RadixArk/DaisyRose-27B (base) | 27,3 B | no disponible | Si | no disponible | no disponible |
-| Qwen3.8-27B-GGUF de Unsloth | 27,3 B | no disponible | Si (incluye mmproj-F16) | no disponible | GGUF |
-
-No se dispone de datos de rendimiento comparado (benchmarks) entre estas variantes en la informacion proporcionada, por lo que la comparativa se limita a parametros, formato y licencia.
+| DaisyRose-27B-UD-Q4_K_XL-GGUF (este) | 27,3 B | No disponible | GGUF UD-Q4_K_XL 5,17 BPW | Apache 2.0 | Multimodal, MTP, optimizado para Strix Halo |
+| RadixArk/DaisyRose-27B | 27,3 B | No disponible | safetensors / GGUF | Apache 2.0 | Modelo base del que deriva esta cuantización |
+| Qwen/Qwen3.8-27B | 27,3 B | No disponible | safetensors | Apache 2.0 | Modelo original de Qwen; sin ajuste DaisyRose |
+| unsloth/Qwen3.8-27B-GGUF (UD-Q4_K_XL) | 27,3 B | No disponible | GGUF UD-Q4_K_XL | Apache 2.0 | Mismo layout de 866 tensores; sin ajuste DaisyRose |
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes y fue creado el 27 de noviembre de 2026; es una publicacion de un autor individual sin historial verificable, lo que reduce la confianza en la reproducibilidad.
-- No se han publicado benchmarks ni evaluaciones de calidad de la cuantizacion frente al modelo original; la perdida de calidad respecto a BF16 no esta medida.
-- No hay informacion sobre sesgos, tasas de alucinacion ni comportamiento en idiomas distintos del ingles; la ficha de idiomas no esta disponible.
-- La licencia Apache 2.0 se declara en el repo, pero los modelos base (RadixArk/DaisyRose-27B y Qwen/Qwen3.8-27B) tienen sus propias condiciones; conviene verificar la licencia efectiva del modelo base antes de uso comercial.
-- El modelo solo genera texto: la modalidad de salida es text-to-text aunque la entrada sea multimodal; no se documenta generacion de imagenes.
-- El soporte de tool calling, agentes y contexto largo no esta confirmado en la informacion disponible; no debe asumirse en produccion sin validacion.
-- La ruta optimizada (HRX-Loom/Loom Fun sobre Gufo) esta ligada a AMD Strix Halo (gfx1151); en otras GPUs AMD o en NVIDIA el rendimiento dependera de llama.cpp y no de esos kernels.
-- El proyector mmproj-F16 procede de otra cuantizacion (Unsloth Qwen3.8-27B) y no se ha reentrenado para DaisyRose; puede haber desajustes menores en la alineacion vision-lenguaje.
+- No hay benchmarks de calidad publicados: el rendimiento real en MMLU, GPQA, SWE-bench o tareas multimodales es desconocido y no debe asumirse a partir del modelo base.
+- Alucinación: como todo modelo generativo, puede producir contenido plausible pero falso, especialmente en tareas de visión o razonamiento complejo; no se documentan mitigaciones específicas.
+- Sesgos: no se documenta ninguna evaluación de sesgos; los sesgos del modelo base Qwen3.8-27B y del ajuste DaisyRose se heredan sin cuantificar.
+- Idiomas: la información no especifica qué idiomas soporta; no se debe asumir cobertura multilingüe amplia.
+- Contexto: la longitud de contexto no está documentada en esta ficha; configurar valores altos sin verificar puede degradar la calidad.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las licencias y condiciones de los modelos base (RadixArk/DaisyRose-27B y Qwen/Qwen3.8-27B) antes de desplegar en producción.
+- Compatibilidad: el layout de 866 tensores y la cabeza MTP están pensados para Gufo/Loom; en `llama.cpp` estándar o LM Studio debe usarse el proyector BF16 original y no se garantiza el mismo rendimiento especulativo.
+- Repositorio con pocas señales de validación: 508 descargas y 0 likes en el momento de la consulta; no hay evidencia de revisión por la comunidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/unknown797/DaisyRose-27B-UD-Q4_K_XL-GGUF
 - Modelo base RadixArk/DaisyRose-27B: https://huggingface.co/RadixArk/DaisyRose-27B
-- Modelo base Qwen/Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Cuantizaciones de Unsloth para Qwen3.8-27B (origen de la receta y del mmproj): https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
-- Runtime Gufo / HRX-Loom / Loom Fun: no disponible en la informacion proporcionada
+- GGUF de RadixArk/DaisyRose-27B: https://huggingface.co/RadixArk/DaisyRose-27B-GGUF
+- Modelo original Qwen/Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- GGUF de Unsloth Qwen3.8-27B: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
+- Paquete Loom Fun: https://huggingface.co/loom-fun/unsloth-Qwen3.8-27B-UD-Q4_K_XL
+- Runtime Gufo: https://gufo.blog
+- Draft DFlash2 de z-lab: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2-GGUF

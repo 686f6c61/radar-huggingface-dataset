@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "OpenMed/Qwen3.5-2B-MedVL-GGUF",
+  "slug": "openmed-qwen3-5-2b-medvl-gguf",
+  "author": "OpenMed",
+  "url": "https://huggingface.co/OpenMed/Qwen3.5-2B-MedVL-GGUF",
+  "created_at": "2026-11-28T20:31:32.000Z",
+  "updated_at": "2026-12-04T16:33:07.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "medical",
+    "vqa",
+    "radiology",
+    "qwen3.5",
+    "openmed",
+    "llama-cpp",
+    "image-text-to-text",
+    "en",
+    "base_model:OpenMed/Qwen3.5-2B-MedVL",
+    "base_model:quantized:OpenMed/Qwen3.5-2B-MedVL",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 16,
+  "trending_score": 0,
+  "parameters": 1881825088,
+  "parameters_human": "1.88B",
+  "storage_bytes": 3965445792,
+  "storage_human": "4.0 GB",
+  "context_length": 262144,
+  "base_model": "OpenMed/Qwen3.5-2B-MedVL",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "OpenMed — local-first clinical AI",
+      "url": "https://openmed.life/",
+      "snippet": "OpenMed reads clinical text and removes 50 PII entity types on hardware you control. Explore 2,200+ open models, on-device …"
+    },
+    {
+      "title": "GitHub - maziyarpanahi/openmed: Local-first healthcare AI: clinical …",
+      "url": "https://github.com/maziyarpanahi/openmed",
+      "snippet": "OpenMed builds on excellent open-source work: particular thanks to OpenAI (the Privacy Filter architecture), NVIDIA (the Nemotron …"
+    },
+    {
+      "title": "OpenMed · GitHub",
+      "url": "https://github.com/openmed-labs/",
+      "snippet": "State-of-the-Art, Open-Source Agentic AI for Healthcare & Life Sciences - OpenMed"
+    },
+    {
+      "title": "OpenMed (OpenMed) - Hugging Face",
+      "url": "https://huggingface.co/OpenMed/datasets",
+      "snippet": "Sep 7, 2025 · Training mRNA Language Models Across 25 Species for $165 ... SynthVision: Building a 110K Synthetic Medical VQA …"
+    },
+    {
+      "title": "OpenMed — Open-Source Biomedical NLP Toolkit",
+      "url": "https://www.openmed.icu/",
+      "snippet": "OpenMed is an information extraction and understanding toolkit, not a diagnostic device. OpenMed helps clinicians retrieve evidence …"
+    }
+  ]
+}

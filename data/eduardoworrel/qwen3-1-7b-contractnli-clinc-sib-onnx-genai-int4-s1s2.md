@@ -2,104 +2,106 @@
 
 ## Resumen
 
-Qwen3-1.7B-ContractNLI-CLINC-SIB-ONNX-genai-int4-S1S2 es una especializacion multitarea del modelo base Qwen3-1.7B de Alibaba Cloud, publicada por el usuario eduardoworrel. Sobre el transformer de 1.700 millones de parametros se anaden tres cabezas de clasificacion independientes: ContractNLI (determinar si una hipotesis se deduce, se contradice o no se menciona en un contrato de confidencialidad), CLINC150 (decidir si una consulta esta dentro o fuera de dominio) y SIB-200 (clasificacion tematica en ingles y portugues). Cada cabeza resuelve su tarea en un unico forward pass, devolviendo una opcion tipada, una probabilidad y un margen de decision.
+Este modelo es un especialista multi-tarea construido sobre Qwen3-1.7B, desarrollado por el usuario eduardoworrel. No es un modelo de propósito general, sino una adaptación con cabezas de clasificación específicas para tres tareas: ContractNLI (determinar si un acuerdo de confidencialidad implica, contradice o no menciona una hipótesis), CLINC150 (clasificar si una consulta está dentro o fuera de dominio) y SIB-200 (clasificación temática en inglés y portugués). Cada tarea se resuelve en un único forward pass con salida tipada que incluye la decisión, una probabilidad y un margen.
 
-El modelo se distribuye como grafo ONNX cuantizado a int4 para onnxruntime-genai, pensado para ejecutarse en el navegador mediante WebGPU con la libreria s1s2 del mismo autor. Esta orientado a un patron de inferencia en dos niveles: un "System 1" rapido que responde con la cabeza de clasificacion y un "System 2" opcional que invoca generacion de texto cuando el margen de confianza es bajo, escalando solo los casos dudosos.
+El modelo se distribuye en formato ONNX int4 mediante onnxruntime-genai, lo que permite ejecutarlo directamente en el navegador con WebGPU a través de la librería s1s2. Esta orientación a despliegue en cliente es su característica diferencial: el autor propone un patrón de "sistema dual" (System 1 / System 2) donde la cabeza de decisión resuelve el caso rápido y solo se invoca generación autoregresiva cuando el margen de confianza es bajo.
 
-Es relevante por su enfoque practico: empaqueta tareas de clasificacion juridica y de dominio en un unico modelo pequeno (0,98 GB de descarga) ejecutable en cliente, sin servidor GPU, con decisiones calibradas y trazabilidad del margen. La licencia es CC BY-SA 4.0 por herencia del dataset SIB-200.
+La relevancia actual reside en su enfoque de decisiones tipadas y calibradas con umbrales ajustables sobre datos propios, más la posibilidad de ejecutar clasificación de contratos y consultas en el navegador sin servidor. El tamaño del repositorio es de 1.0 GB y cuenta con 635 descargas en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3) con cabezas de clasificacion multitarea anadidas; grafo ONNX para onnxruntime-genai |
-| Parametros totales | 1.700 millones (modelo base Qwen3-1.7B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens para entradas ContractNLI; no se especifica para el resto |
-| Tipos de cuantizacion | int4 (grafo onnxruntime-genai); existe build alternativo MLC q4f16_1 |
+| Arquitectura | Transformer decoder-only (Qwen3) con cabezas de clasificación por tarea (decision head) |
+| Parámetros totales | 1.7B (modelo base Qwen3-1.7B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 tokens para entradas de ContractNLI; no disponible para el resto |
+| Tipos de cuantización | int4 (grafo onnxruntime-genai para WebGPU) |
 | Idiomas soportados | en, pt |
-| Licencia | cc-by-sa-4.0 |
-| Formato de pesos | ONNX (onnxruntime-genai int4); variantes Transformers.js y MLC q4f16_1 |
+| Licencia | CC BY-SA 4.0 |
+| Formato de pesos | ONNX (onnxruntime-genai); variantes alternativas en Transformers.js y MLC q4f16_1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-1.7B, un transformer decoder-only, y le superpone tres cabezas de clasificacion entrenadas de forma especifica: ContractNLI (3 clases: Entailment, Contradiction, Not mentioned), CLINC150 (2 clases: Yes/No para dentro/fuera de dominio) y SIB-200 (7 clases tematicas, con etiquetas en ingles y portugues). Cada cabeza lee el estado del modelo tras un unico forward pass y emite una distribucion de probabilidad sobre las opciones, de la que se derivan la eleccion y el margen. Las opciones de respuesta estan fijadas literalmente en el entrenamiento ("Entailment", "Contradiction", "Not mentioned"; "Yes"/"No"; las etiquetas tematicas en cada idioma), de modo que cambiar las palabras altera el prompt que lee la cabeza y rompe el comportamiento.
+El modelo parte de Qwen3-1.7B, un transformer decoder-only, y le añade cabezas de decisión específicas por tarea sobre el modelo base. Cada cabeza lee la representación del prompt y produce una distribución sobre las opciones de la tarea, de modo que la decisión se obtiene en un único forward pass con probabilidad y margen asociados. Las opciones están restringidas a palabras exactas definidas en el manifiesto de cada tarea (por ejemplo, "Entailment", "Contradiction", "Not mentioned" para ContractNLI), y cualquier variación léxica altera el prompt que lee la cabeza y puede romper el comportamiento.
 
-Los datos de entrenamiento provienen de tres conjuntos publicos: ContractNLI (Koreeda y Manning, 2021; CC BY 4.0), CLINC150 (Larson et al., 2019; CC BY 3.0) y SIB-200 (Adelani et al., 2024; CC BY-SA 4.0). No se detalla en la informacion disponible el numero de tokens ni si hubo RLHF o DPO; el entrenamiento es de adaptacion supervisada de las cabezas sobre el modelo base cuantizado. La innovacion principal es el esquema S1S2: una pasada de clasificacion barata con umbral de margen calibrable sobre datos propios, que escala a generacion de texto ("System 2") solo cuando la confianza es baja, manteniendo la respuesta tipada original. Incluye tambien una cabeza de evidencia (`heads/evidence_cnli/`) que selecciona el fragmento del contrato que sustenta la decision, aunque la version 0.1 de s1s2 aun no la explota directamente.
+El ajuste se realizó mediante un adaptador LoRA más las cabezas, publicado por separado en el repositorio del autor. Los datos de entrenamiento provienen de tres conjuntos: ContractNLI (Koreeda y Manning, 2021; CC BY 4.0), CLINC150 (Larson et al., 2019; CC BY 3.0) y SIB-200 (CC BY-SA 4.0). No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO. La innovación técnica destacable es el patrón de sistema dual: la cabeza resuelve la decisión y, si el margen cae por debajo de un umbral calibrado sobre datos propios, se escala a generación autoregresiva conservando la respuesta tipada.
 
 ## Capacidades
 
-- Clasificacion de implicacion en contratos NDA (ContractNLI): decide si una hipotesis se deduce, se contradice o no se menciona, con probabilidad y margen.
-- Deteccion de consultas fuera de dominio (CLINC150) en formato binario dentro/fuera de alcance.
-- Clasificacion tematica SIB-200 en ingles y portugues (ciencia/tecnologia, viaje, politica, deportes, salud, entretenimiento, geografia).
-- Generacion de texto bajo demanda como "System 2" para explicar o razonar sobre una decision (heredada del modelo base Qwen3-1.7B).
-- Escalado por umbral de margen: politica configurable que deriva respuestas de baja confianza a generacion.
-- Salida tipada estructurada (opcion, confianza, margen, ruta de decision) apta para pipelines automatizados.
-- Capacidad multilingue limitada a ingles y portugues para las tareas especializadas.
-- Ejecucion en navegador con WebGPU y fallback a CPU via onnxruntime-web WASM.
+- Clasificación de relación textual en contratos (ContractNLI): implica, contradice o no menciona, con probabilidad y margen.
+- Clasificación de consultas dentro/fuera de dominio (CLINC150) en formato binario.
+- Clasificación temática SIB-200 en inglés y portugués (ciencia/tecnología, viaje, política, deportes, salud, entretenimiento, geografía).
+- Decisiones tipadas en un solo forward pass con salida estructurada (choice, confidence, margin).
+- Escalado condicional a generación de texto (System 2) cuando el margen es bajo, manteniendo la respuesta tipada.
+- Generación de texto autoregresiva heredada del modelo base para explicaciones breves de la decisión.
+- Ejecución en navegador con WebGPU mediante s1s2, con fallback a CPU vía onnxruntime-web WASM.
+- Soporte de umbrales calibrados por cuantil sobre datos de desarrollo etiquetados.
+- Cabeza de evidencia para ContractNLI incluida en `heads/evidence_cnli/`, aunque s1s2 0.1 aún no la controla.
 
 ## Casos de uso
 
-- Revision automatizada de NDA en navegador: dado un contrato de confidencialidad y una hipotesis concreta (por ejemplo, obligacion de destruir informacion al terminar), el modelo devuelve Entailment/Contradiction/Not mentioned con probabilidad, sin enviar el documento a un servidor, lo que encaja con requisitos de privacidad juridica.
-- Triaje de consultas en atencion al cliente: CLINC150 permite decidir en un forward pass si una consulta entrante esta dentro del dominio soportado; las consultas fuera de alcance se derivan a un humano o a otro sistema, reduciendo falsos positivos en el enrutado.
-- Clasificacion tematica de articulos o tickets en ingles y portugues: SIB-200 asigna una de siete categorias con 88,1 % (en) y 84,8 % (pt) de balanced accuracy, util para etiquetado editorial o enrutado de soporte en mercados lusofonos.
-- Asistente juridico con explicabilidad: usando el patron S1S2, las decisiones de alto margen se responden de inmediato y las de bajo margen se escalan a generacion para producir una justificacion en una frase, manteniendo la respuesta tipada como fuente de verdad.
-- Despliegue en aplicaciones web sin backend GPU: el grafo int4 de 0,98 GB se carga en el navegador con WebGPU (por ejemplo, en un portatil con Apple M2 Pro), habilitando funciones de analisis de contratos o de dominio en herramientas SaaS sin coste de inferencia en servidor.
-- Filtrado previo en pipelines RAG o de agentes: CLINC150 y SIB-200 actuan como clasificadores rapidos que deciden si una consulta merece recuperacion o generacion, ahorrando llamadas a modelos mayores.
-- Calibracion y monitorizacion en produccion: el margen devuelto por cada cabeza permite definir umbrales sobre datos etiquetados propios (`thresholdFromQuantile`) y auditar la fiabilidad del clasificador antes de automatizar decisiones.
+- Revisión de acuerdos de confidencialidad en el navegador: dado un NDA y una hipótesis, el modelo devuelve si el contrato la implica, la contradice o no la menciona, sin enviar el documento a un servidor, lo que resulta adecuado para equipos legales con requisitos de confidencialidad.
+- Triaje de consultas en atención al cliente: CLINC150 en modo binario permite descartar consultas fuera de alcance antes de enrutarlas a un agente humano o a un sistema generativo, reduciendo coste por consulta.
+- Clasificación temática de contenidos en inglés y portugués: SIB-200 permite etiquetar artículos o mensajes en siete categorías con una sola pasada, útil para moderación o recomendación ligera.
+- Enrutamiento con umbral de confianza: el patrón de escalado `escalate.below` permite derivar solo los casos de margen bajo a un modelo mayor o a revisión humana, optimizando coste y latencia.
+- Asistentes embebidos en aplicaciones web: al ejecutarse con WebGPU en el cliente (0.98 GB de descarga), encaja en herramientas de escritorio o extensiones que no pueden depender de infraestructura de servidor.
+- Generación de explicaciones auditables: tras la decisión tipada, el modo System 2 produce una frase justificativa, útil en flujos con requisito de trazabilidad de la clasificación.
+- Prototipado rápido de clasificadores especializados: al estar las cabezas separadas por tarea y con manifiestos propios, sirve como plantilla para añadir nuevas tareas sobre Qwen3-1.7B.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos sobre el grafo int4 con ONNX Runtime CPU (x86), en los splits de test oficiales, con balanced accuracy por cabeza:
+Resultados medidos sobre el grafo int4 con ONNX Runtime CPU (x86) y particiones de test oficiales, con exactitud balanceada por cabeza:
 
-| Conjunto de test | Balanced accuracy (%) | Azar (%) |
+| Conjunto de test | Exactitud balanceada (%) | Azar (%) |
 |---|---|---|
-| CLINC150 fuera de dominio (n = 2.000) | 88,2 | 50 |
-| ContractNLI (n = 1.190) | 67,5 | 33,3 |
-| SIB-200 ingles (n = 204) | 88,1 | 14,3 |
-| SIB-200 portugues (n = 204) | 84,8 | 14,3 |
+| CLINC150 fuera de alcance, n = 2.000 | 88,2 | 50 |
+| ContractNLI, n = 1.190 | 67,5 | 33,3 |
+| SIB-200 inglés, n = 204 | 88,1 | 14,3 |
+| SIB-200 portugués, n = 204 | 84,8 | 14,3 |
 
-En navegador (Chrome, WebGPU, Apple M2 Pro) sobre el split de desarrollo: CLINC150 91,6 / ContractNLI 64,2. Los registros de fidelidad frente al modelo bf16 en PyTorch (n = 992 items de desarrollo) muestran la misma decision en el 90,6 % de los casos con lectura por cabeza (intervalo del 95 %: 88,7 a 92,3) y en el 84,2 % con lectura por logits. Las cabezas SIB-200 no tienen medicion de fidelidad por falta de salidas de referencia en desarrollo.
+En navegador (Chrome, WebGPU, Apple M2 Pro) sobre la partición de desarrollo: CLINC150 91,6 y ContractNLI 64,2. Los registros de fidelidad con n = 992 elementos de desarrollo indican coincidencia de decisión del 90,6 % (intervalo del 95 %: 88,7 a 92,3) con lectura por cabeza y del 84,2 % con lectura por logits, frente al modelo bf16 en PyTorch. Las cabezas SIB-200 no están medidas por falta de salidas de referencia en desarrollo.
 
 ## Requisitos de hardware
 
-- Descarga del grafo int4: 0,98 GB; el repositorio completo ocupa 1,0 GB.
-- Inferencia en navegador con WebGPU (probado en Chrome sobre Apple M2 Pro); no requiere GPU dedicada en servidor.
-- Fallback a CPU en navegador via onnxruntime-web WASM: 15,0 veces mas lento que WebGPU en CLINC150, con decisiones identicas en 118 de 120 items; las entradas largas de ContractNLI tardan unos 43 s por decision en CPU (120 items no completaron en 2 horas).
-- GPU de servidor: no se especifican requisitos de VRAM; el modelo base Qwen3-1.7B en bf16 requiere del orden de 3,4 GB de VRAM para pesos, pero esta cifra no esta confirmada en la informacion disponible para este build.
-- Despliegue: onnxruntime-genai (WebGPU y WASM) mediante la libreria s1s2; existe variante Transformers.js y build MLC q4f16_1 como formatos alternativos.
-- Latencia y throughput: no disponibles salvo la comparativa relativa WebGPU frente a CPU indicada arriba.
+- Descarga del grafo int4: 0,98 GB.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del grafo int4 cabe holgadamente en GPUs de consumo con 4 GB o más.
+- GPU recomendadas: cualquier GPU con soporte WebGPU para ejecución en navegador (probado en Apple M2 Pro); en servidor, GPUs x86 con ONNX Runtime CPU como referencia de los benchmarks.
+- Compatibilidad con GPU de consumo: sí, en el navegador vía WebGPU y en CPU vía WASM.
+- Opciones de despliegue: s1s2 (WebGPU/WASM en navegador), onnxruntime-genai, variante Transformers.js y variante MLC (q4f16_1).
+- Latencia: en CPU sin WebGPU, 15,0× más lento que WebGPU en CLINC150; entradas largas de ContractNLI tardan unos 43 s por decisión en CPU. El throughput en WebGPU no se detalla más allá de las comparativas anteriores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-1.7B-ContractNLI-CLINC-SIB (este) | 1.700 M | 2.048 (ContractNLI) | Clasificacion multitarea + generacion | CC BY-SA 4.0 | ONNX int4, Transformers.js, MLC |
-| Qwen/Qwen3-1.7B (base) | 1.700 M | no disponible en la informacion | Generacion de texto general | Apache-2.0 | safetensors, GGUF, etc. |
-| Variante LoRA del mismo autor (Qwen3-1.7B-ContractNLI-CLINC-SIB-LoRA) | 1.700 M + adaptador | no disponible | Mismas tareas en PyTorch | no disponible en la informacion | adaptador PyTorch + cabezas |
+| Este modelo (Qwen3-1.7B especialista) | 1,7B | 2.048 (ContractNLI) | Clasificación multi-tarea con cabezas y ejecución en navegador | CC BY-SA 4.0 | Hugging Face, ONNX int4 |
+| Qwen/Qwen3-1.7B (base) | 1,7B | no disponible | Generación de propósito general | Apache-2.0 | Hugging Face |
+| Adaptador LoRA del mismo autor | 1,7B | no disponible | Mismo especialista en PyTorch | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de clasificacion juridica o de dominio en la informacion proporcionada.
+No se dispone en la información proporcionada de comparativas con otros clasificadores especializados (por ejemplo, modelos NLI dedicados) ni de resultados de benchmarks frente a ellos.
 
 ## Limitaciones y advertencias
 
-- ContractNLI solo admite NDA de hasta 2.048 tokens; documentos mas largos quedan truncados o fuera de alcance.
-- CLINC150 esta planteado como clasificacion binaria dentro/fuera de dominio, no como clasificador de intenciones completo.
-- Las etiquetas portuguesas de SIB-200 se proyectan desde el ingles, lo que puede introducir sesgo de traduccion.
-- Las opciones de respuesta estan fijadas literalmente; usar otras palabras en el prompt rompe el comportamiento de las cabezas.
-- La fidelidad frente al modelo bf16 es del 90,6 % (lectura por cabeza) y del 84,2 % (logits) en desarrollo: hay un 10-16 % de divergencia respecto a la referencia en servidor.
-- La cabeza de evidencia existe pero s1s2 0.1 no la explota; la explicabilidad se limita a la justificacion generada en System 2.
-- Riesgo de alucinacion en el modo de generacion (System 2), ya que hereda el comportamiento del modelo base; la respuesta tipada debe prevalecer.
-- Licencia CC BY-SA 4.0 (ShareAlike) por herencia de SIB-200: obliga a compartir bajo la misma licencia las obras derivadas, lo que puede condicionar el uso comercial propietario.
-- No se han publicado mediciones de sesgo ni evaluaciones de robustez frente a entradas adversariales.
+- ContractNLI solo admite NDAs de hasta 2.048 tokens.
+- CLINC150 se formula como clasificación binaria dentro/fuera de alcance, no como clasificación de intenciones completa.
+- Las etiquetas de SIB-200 en portugués se proyectan desde el inglés, lo que puede introducir sesgo de traducción.
+- Las opciones están restringidas a palabras exactas; cualquier sinónimo o cambio de formato altera el prompt y puede invalidar la decisión.
+- El rendimiento en ContractNLI es moderado (67,5 % de exactitud balanceada), por lo que no es adecuado como único mecanismo en decisiones legales de alto riesgo.
+- Fidelidad frente al modelo bf16 del 90,6 % con lectura por cabeza, lo que implica aproximadamente un 9 % de divergencia en las decisiones.
+- La cabeza de evidencia no está integrada en s1s2 0.1.
+- La licencia CC BY-SA 4.0 impone ShareAlike, lo que condiciona el uso comercial y la distribución de obras derivadas.
+- Riesgo de alucinación en el modo System 2 (generación), aunque la respuesta tipada se conserva.
+- No se han publicado evaluaciones de sesgo ni de robustez fuera de los conjuntos de test indicados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/eduardoworrel/Qwen3-1.7B-ContractNLI-CLINC-SIB-ONNX-genai-int4-S1S2
-- Variante LoRA en PyTorch: https://huggingface.co/eduardoworrel/Qwen3-1.7B-ContractNLI-CLINC-SIB-LoRA
+- Adaptador LoRA y cabezas en PyTorch: https://huggingface.co/eduardoworrel/Qwen3-1.7B-ContractNLI-CLINC-SIB-LoRA
 - Variante Transformers.js: https://huggingface.co/eduardoworrel/Qwen3-1.7B-ContractNLI-CLINC-SIB-ONNX-transformersjs-S1S2
 - Variante MLC q4f16_1: https://huggingface.co/eduardoworrel/Qwen3-1.7B-ContractNLI-CLINC-SIB-MLC-q4f16_1-S1S2
-- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Libreria s1s2: https://github.com/eduardoworrel/s1s2
-- Dataset ContractNLI: https://stanfordnlp.github.io/contract-nli/
-- Dataset CLINC150: https://github.com/clinc/oos-eval
-- Dataset SIB-200: https://huggingface.co/datasets/Davlan/sib200
+- Librería s1s2: https://github.com/eduardoworrel/s1s2
+- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
+- ContractNLI: https://stanfordnlp.github.io/contract-nli/
+- CLINC150: https://github.com/clinc/oos-eval
+- SIB-200: https://huggingface.co/datasets/facebook/sib200 (referencia en la model card)

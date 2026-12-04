@@ -2,106 +2,102 @@
 
 ## Resumen
 
-LunaraHome 26B-A4B es un ajuste fino experimental de Gemma 4 orientado a domotica, desarrollado por el usuario Maxinger15. El modelo parte de google/gemma-4-26B-A4B-it-qat-q4_0-unquantized y se especializa en convertir lenguaje natural en aleman (con apoyo en ingles) en llamadas a herramientas estructuradas para Home Assistant y Music Assistant. Su objetivo es que un asistente de voz local entienda peticiones como "enciende la lampara de pie del salon" o "¿sigue sonando musica en el dormitorio?", seleccione el dispositivo y la estancia correctos dentro de un inventario proporcionado como contexto y emita el function call correspondiente.
+LunaraHome 26B-A4B es un ajuste fino (fine-tune) experimental de Gemma 4 orientado a domotica, desarrollado por el usuario Maxinger15. Su objetivo es convertir lenguaje natural en llamadas a herramientas (tool calls) estructuradas para Home Assistant y Music Assistant, con el aleman como idioma principal y el ingles como complemento. El modelo parte de `google/gemma-4-26B-A4B-it-qat-q4_0-unquantized`, un Gemma 4 de arquitectura MoE con 25.805.936.206 parametros totales, y se distribuye como un unico fichero `model.safetensors` en BF16 de 51,61 GB.
 
-Tecnicamente es un transformer multimodal con mezcla de expertos (MoE) de 25.805.936.206 parametros totales (unos 25,8 B) segun los tensores de safetensors, del que la nomenclatura "A4B" del modelo base sugiere alrededor de 4.000 millones de parametros activos por token, aunque ese dato no se confirma de forma explicita en la informacion disponible. El ajuste se realizo con LoRA de rango 8 y alpha 16 sobre la atencion de texto (proyecciones Q y V), lo que supone solo 2.795.520 parametros entrenables, y se publica como un unico model.safetensors BF16 de 51,61 GB ya fusionado con la base.
+La adaptacion se realizo mediante LoRA sobre las proyecciones Q/V de la atencion de texto (rank 8, alpha 16), con solo 2.795.520 parametros entrenados, que posteriormente se fusionaron con la base. El entrenamiento se centra en frases cotidianas en aleman para encender luces, consultar estados, controlar musica y pedir aclaraciones cuando el dispositivo objetivo es ambiguo.
 
-Su relevancia actual es doble: por un lado ataca un nicho concreto y poco cubierto, el control de domotica en aleman con function calling fiable; por otro, es un ejemplo de adaptacion ligera y reproducible sobre un modelo MoE grande, con licencia apache-2.0 declarada y un benchmark de desarrollo propio. No obstante, la version v0.1 es experimental, no tiene descargas ni interacciones registradas y el autor advierte que las entradas y salidas completas de su benchmark son privadas.
+La relevancia del modelo es acotada pero clara: es una de las pocas propuestas abiertas especificamente disenadas para asistentes de voz locales sobre Home Assistant, publicada bajo licencia Apache 2.0 y con un benchmark propio de desarrollo que reporta 750 de 800 tool calls correctos (93,75%) en su version v0.1. Es un modelo experimental, no un producto listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal Gemma 4 con mezcla de expertos (MoE) y decodificacion condicional (clase `Gemma4ForConditionalGeneration`); adaptacion LoRA sobre la atencion de texto |
-| Parametros totales | 25.805.936.206 (25,8 B) segun safetensors |
-| Parametros activos | No confirmado en la informacion disponible; la nomenclatura A4B del modelo base apunta a unos 4.000 millones de parametros activos por token |
-| Longitud de contexto | No disponible; el entrenamiento uso secuencias de hasta 6.144 tokens |
-| Tipos de cuantizacion | No disponible; el repositorio publica unicamente pesos BF16 fusionados, sin versiones GGUF ni cuantizaciones adicionales |
-| Idiomas soportados | Aleman (idioma principal) e ingles (complementario en herramientas y ejemplos de replay) |
-| Licencia | apache-2.0 (declarada en el repositorio; revisar THIRD_PARTY_NOTICES.md por el modelo base de Google) |
-| Formato de pesos | safetensors (una unica `model.safetensors` de 51,61 GB, BF16) |
+| Arquitectura | Transformer MoE (Gemma 4), con adaptacion LoRA en atencion de texto |
+| Parametros totales | 25.805.936.206 |
+| Parametros activos | 4B (denominacion A4B del modelo base; no confirmado explicitamente en la model card) |
+| Longitud de contexto | no disponible (longitud de secuencia de entrenamiento: hasta 6.144 tokens) |
+| Tipos de cuantizacion | BF16 (unico formato publicado en v0.1-bf16); el base es QAT q4_0 desquantizado |
+| Idiomas soportados | Aleman (principal), ingles (complementario) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (fichero unico `model.safetensors`, 51,61 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Gemma 4 26B-A4B en su variante QAT q4_0 no cuantizada, es decir, la version de pesos sin cuantizar de un modelo entrenado con quantisation-aware training para q4_0. Sobre esa base se aplico un LoRA de rango 8 y alpha 16 restringido a las proyecciones Q y V de la atencion de texto, con 2.795.520 parametros entrenables. Ni los expertos MoE ni el codificador de vision fueron ajustados, por lo que las capacidades visuales, si se usan, proceden intactas del modelo original. El resultado se fusiono con la base en BF16 y se publico como un unico fichero safetensors; la fusion no implica entrenamiento adicional.
+El modelo hereda la arquitectura Gemma 4 en configuracion MoE (26B totales, variante A4B), con capacidades multimodales de imagen-texto a texto en la base. El ajuste fino se limita a la atencion de texto: se aplico LoRA de rank 8 y alpha 16 sobre las proyecciones Q y V, entrenando 2.795.520 parametros. La vision y los expertos MoE no fueron adaptados. El paquete final es un modelo BF16 completamente fusionado con la base, sin necesidad de descargar la base ni un adaptador PEFT por separado.
 
-Los datos de la linea v3 suman 18.815 filas de entrenamiento procedentes del corpus de domotica del autor y de fuentes publicas curadas: Home Assistant Requests V2 y V5 Native, los intents oficiales de Home Assistant, MASSIVE, xLAM, ToolACE, Glaive y OpenAssistant, ademas de material Hermes mas antiguo en la linea de adaptadores. La continuacion v3.1 anadio 2.400 variantes sinteticas de inventario de dispositivos mezcladas con 2.400 ejemplos de replay del conjunto mas amplio, con el fin de cubrir contextos nuevos de dispositivos y habitaciones sin degradar lo ya aprendido. El entrenamiento se hizo durante 600 pasos con tasa de aprendizaje 5e-5 y batch efectivo de 8, reinicializando optimizador y scheduler. La plantilla de chat es la nativa de Gemma y el modo de pensamiento esta desactivado. El export se verifico con Transformers 5.17.0 y PyTorch 2.8.0.
+Los datos de entrenamiento de la base v3 incluyen 18.815 filas provenientes de un corpus de domotica propio y fuentes publicas curadas: Home Assistant Requests V2 y V5 Native, intents oficiales de HA, MASSIVE, xLAM, ToolACE, Glaive y OpenAssistant, ademas de datos Hermes heredados del linaje del adaptador. Para la continuacion v3.1 se anadieron 2.400 variantes sinteticas de inventario de dispositivos mezcladas con 2.400 ejemplos de replay del conjunto amplio, con el fin de cubrir nuevos contextos de dispositivos y habitaciones sin perder capacidades previas. El entrenamiento corrio 600 pasos con learning rate 5e-5, batch efectivo 8 y optimizador y scheduler reinicializados. La plantilla de chat es la nativa de Gemma con el modo de razonamiento (etiquetas think) desactivado.
 
 ## Capacidades
 
-- Generacion de texto conversacional en aleman con registro de asistente domestico.
-- Function calling y tool calling: emite llamadas estructuradas a partir de un inventario de herramientas y dispositivos proporcionado en el contexto.
-- Seleccion de dispositivo y estancia: identifica el aparato correcto entre varios candidatos segun la peticion en lenguaje natural.
-- Consultas de estado: responde a preguntas sobre que dispositivos estan encendidos o si hay musica reproduciendose.
-- Control de musica mediante Music Assistant y herramientas de reproduccion aportadas por la integracion.
-- Peticiones de aclaracion ante objetivos ambiguos (por ejemplo, varias lamparas compatibles con "apaga la luz").
-- Gestion del silencio y de falsos positivos: el modelo esta entrenado para no activarse cuando la entrada no requiere herramienta.
-- Function calling general fuera del ambito domotico, heredado del entrenamiento con xLAM, ToolACE y Glaive.
-- Capacidad multilingue limitada: aleman como idioma principal, ingles como apoyo; no se documentan otros idiomas.
-- Capacidad multimodal heredada del modelo base (etiqueta image-text-to-text), no ajustada en este fine-tune.
+- Generacion de texto conversacional en aleman e ingles, con foco en frases cotidianas de domotica.
+- Tool calling / function calling estructurado: recibe el inventario de dispositivos, habitaciones y herramientas como contexto y emite llamadas en formato estructurado.
+- Seleccion de dispositivos y habitaciones a partir de descripciones ambiguas ("la luz del salon", "las luces de abajo").
+- Consultas de estado ("¿sigue sonando musica en el dormitorio?").
+- Control de reproduccion musical mediante Music Assistant.
+- Formulacion de preguntas de aclaracion cuando varios dispositivos coinciden con la peticion.
+- Gestion de falsos disparos (peticiones que no deben generar ninguna accion).
+- Capacidad multimodal heredada de la base (image-text-to-text), aunque no fue adaptada en este fine-tune.
+- Razonamiento extendido: no disponible en esta configuracion (thinking desactivado).
 
 ## Casos de uso
 
-- Asistente de voz domestico en aleman sobre Home Assistant: el modelo recibe el inventario de entidades y areas como contexto y devuelve la llamada de servicio adecuada, de modo que la integracion solo tiene que ejecutarla.
-- Control de Music Assistant por lenguaje natural: peticiones como "pon musica en el dormitorio" o "para la musica" se traducen en llamadas a las herramientas de reproduccion que ofrezca la integracion.
-- Consultas de estado multi-dispositivo: "¿queda alguna luz encendida en la planta baja?" se resuelve consultando varias entidades y agregando el resultado antes de responder.
-- Desambiguacion conversacional: cuando la peticion encaja con varios dispositivos, el modelo genera una pregunta de aclaracion en lugar de actuar sobre un objetivo arbitrario, lo que reduce acciones erroneas en produccion.
-- Puerta de activacion previa al wake word: el entrenamiento especifico en casos de silencio y falsos positivos permite usarlo como filtro que decide si una frase merece procesarse como comando.
-- Automatizaciones por voz en entornos con requisitos de privacidad: al poder desplegarse en infraestructura propia, evita enviar audio o transcripciones a servicios en la nube.
-- Integracion en pipelines de agentes con function calling generico: al conservar ejemplos de xLAM, ToolACE y Glaive, puede emplearse en tareas de llamada a herramientas ajenas a la domotica, siempre con validacion previa.
-- Base para adaptaciones a otros idiomas o ecosistemas domoticos: el enfoque de LoRA de rango 8 sobre atencion de texto es barato de replicar para castellano u otros mercados.
+- Asistente de voz local para Home Assistant: el modelo recibe el inventario de entidades y herramientas de la instancia y traduce ordenes en aleman a llamadas de servicio ejecutables por la integracion, sin depender de la nube.
+- Control de iluminacion por habitacion: peticiones como "enciende la lampara de pie del salon" se resuelven mapeando la descripcion al `entity_id` correcto del inventario proporcionado en el contexto.
+- Consultas de estado agregadas: "¿queda alguna luz encendida abajo?" se transforma en una consulta sobre el subconjunto de entidades de la planta baja, aprovechando el entrenamiento con inventarios sinteticos variados.
+- Reproduccion de musica por estancia: integracion con Music Assistant para lanzar reproduccion en una habitacion concreta mediante tool calls al reproductor correspondiente.
+- Desambiguacion interactiva: cuando la orden no identifica un dispositivo unico, el modelo genera una pregunta de aclaracion en lugar de ejecutar una accion erronea, lo que reduce falsos positivos en produccion.
+- Filtrado de falsos disparos en pipelines de wake-word: el modelo fue entrenado para no emitir tool calls ante entradas que no son ordenes, util como segunda etapa de validacion tras el reconocimiento de voz.
+- Prototipado de integraciones propias: al recibir las herramientas como contexto, permite anadir funciones de historial u otras capacidades sin reentrenar, siempre que la integracion las exponga.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica unicamente un benchmark de desarrollo propio, evaluado sobre las mismas entradas fijadas para el adaptador v3 de partida y para LunaraHome v0.1. La puntuacion global declarada para la primera version es del 93,75 % en su benchmark de herramientas (750 de 800 casos).
+Resultados del benchmark de desarrollo propio del autor (v0.1 frente al adaptador de partida v3, sobre las mismas entradas fijas):
 
-| Prueba (benchmark propio) | Adaptador v3 (punto de partida) | LunaraHome v0.1 | Total de casos |
+| Metrica | v3 (partida) | v0.1 | Casos totales |
 |---|---|---|---|
-| Llamadas a herramientas (tool calls) | 732 | 750 | 800 |
+| Tool calls correctos | 732 | 750 | 800 |
 | Decision de texto | 199 | 196 | 200 |
-| Silencio (no activacion) | 104 | 104 | 104 |
-| Falsos positivos reales | 50 | 50 | 50 |
-| Puntuacion exacta de texto general | 72 | 70 | 160 |
-| Retencion en multiple-choice | 416 | 404 | 512 |
+| Silencio (no accion) | 104 | 104 | 104 |
+| Falsos disparos reales | 50 | 50 | 50 |
+| Puntuacion de texto exacto general | 72 | 70 | 160 |
+| Retencion en eleccion multiple | 416 | 404 | 512 |
 
-En herramientas se registran 26 mejoras frente a 8 regresiones, un neto de +18 casos equivalente a 2,25 puntos porcentuales. El autor advierte de que las entradas y las salidas completas siguen siendo privadas, que las cifras se recalcularon tras la descarga y proceden de la evaluacion del adaptador antes del export a BF16, y que el benchmark completo no se volvio a ejecutar sobre el modelo fusionado. Asimismo, indica que la puntuacion exacta de texto y la retencion en multiple-choice miden cosas distintas y no constituyen una medida general de inteligencia. La interpretacion exacta de la fila de falsos positivos (50 de 50) procede del material original y no se detalla alli.
+En tool calls, 26 mejoras compensan 8 regresiones, con una ganancia neta de 18 casos (2,25 puntos porcentuales). El autor advierte que es un benchmark de desarrollo propio, que las entradas y salidas completas no son publicas y que las cifras se recalcularon sobre el adaptador antes de la exportacion BF16, sin repetir el benchmark completo sobre el modelo fusionado. No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: alrededor de 52 GB solo para los pesos (25.805.936.206 parametros a 2 bytes), mas cache KV y activaciones; en la practica conviene reservar 60 GB o mas.
-- VRAM estimada tras cuantizar a 8 bits: en torno a 26-28 GB; a 4 bits: en torno a 14-16 GB. Estas conversiones hay que generarlas, porque el repositorio solo distribuye BF16.
-- GPU recomendadas para BF16 sin cuantizar: una A100 80 GB o una H100 80 GB en solitario; tambien 4 x RTX 4090 / RTX 3090 (96 GB agregados) con paralelismo tensorial.
-- Consumer GPU: el BF16 no cabe en una GPU de 24 GB. Con cuantizacion de 4 bits (aproximadamente 14-16 GB) si cabria en una RTX 4090, RTX 3090 o similar, siempre que se conviertan los pesos previamente. Al ser MoE con unos 4.000 millones de parametros activos, el coste de computo por token es bajo y el cuello de botella es la memoria.
-- Opciones de despliegue: Transformers con `device_map="auto"` (entorno verificado con Transformers 5.17.0 y PyTorch 2.8.0), vLLM, TGI o SGLang para servicio en GPU; llama.cpp y Ollama solo tras convertir los pesos a GGUF.
-- Latencia y throughput: no disponibles. No se publican mediciones de tokens por segundo ni de latencia en la informacion proporcionada.
+- VRAM/RAM para inferencia en BF16: al menos 52 GB solo para los pesos, mas overhead de activaciones y cache KV; en la practica se recomienda un nodo con 80 GB o mas.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU con `device_map="auto"`. En consumer GPU no cabe en BF16.
+- Cuantizacion: el repositorio solo publica BF16; para GPUs de consumo (RTX 4090 24 GB, RTX 3090 24 GB) seria necesario cuantizar a 4-8 bits por cuenta propia, sin garantia del autor.
+- Despliegue: Transformers 5.17.0 con PyTorch 2.8.0 (entorno verificado), `Gemma4ForConditionalGeneration`, `attn_implementation="sdpa"`. No se mencionan integraciones verificadas con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Idiomas | Licencia | Especializacion | Formato |
-|---|---|---|---|---|---|---|
-| LunaraHome 26B-A4B (v0.1) | 25,8 B (MoE, ~4 B activos segun nomenclatura) | No disponible | Aleman, ingles | apache-2.0 (declarada) | Domotica: Home Assistant y Music Assistant con tool calling | safetensors BF16 fusionado |
-| google/gemma-4-26B-A4B-it-qat-q4_0-unquantized (base) | Mismo tamano y arquitectura (modelo de partida) | No disponible | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Asistente general multimodal | No disponible en la informacion proporcionada |
-| Otras adaptaciones para Home Assistant | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LunaraHome 26B-A4B | 25,8B (MoE) | no disponible | Domotica aleman (HA/Music Assistant) | Apache 2.0 | Hugging Face, BF16 |
+| Gemma 4 26B-A4B (base) | 25,8B (MoE) | no disponible | Proposito general multimodal | Gemma Terms | Hugging Face |
+| Modelos de function calling generalistas (xLAM, ToolACE y similares) | variable | variable | Tool calling generico | variable | Hugging Face |
 
-No se dispone de datos publicados de alternativas comparables de la misma categoria (asistentes de domotica en aleman con function calling) dentro de la informacion proporcionada, por lo que no se pueden comparar rendimiento ni parametros con rigor.
+No se dispone de datos publicos comparativos de rendimiento entre LunaraHome y alternativas de domotica, ya que el benchmark del autor es interno y no reproducible con las entradas privadas.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado explicitamente como experimental y en version v0.1, con 0 descargas y 0 interacciones en el momento de la consulta.
-- El benchmark es propio del autor, no estandar, y ni las entradas ni las salidas completas son publicas; las cifras publicadas proceden de la evaluacion del adaptador antes del export a BF16 y no se repitieron sobre el modelo fusionado.
-- Regresiones medibles respecto al adaptador de partida: la decision de texto baja de 199 a 196 sobre 200, la puntuacion exacta de texto general de 72 a 70 sobre 160 y la retencion en multiple-choice de 416 a 404 sobre 512.
-- La fila de falsos positivos se mantiene en 50 sobre 50, lo que sugiere margen de mejora en la discriminacion entre comandos validos y entradas que no deberian activar ninguna herramienta.
-- Riesgo de alucinacion en la seleccion de dispositivo o estancia cuando el inventario es grande o ambiguo; el propio diseno espera peticiones de aclaracion en esos casos, pero no estan garantizadas.
-- El modelo no ejecuta acciones: solo genera llamadas. La integracion es responsable de ofrecer las herramientas reales (musica, historial, otras capacidades del proyecto) y de validar los argumentos antes de ejecutarlos.
-- Cobertura idiomatica limitada: aleman como idioma principal e ingles como apoyo. No hay garantias documentadas para castellano ni para otros idiomas.
-- Vision y expertos MoE no fueron ajustados, por lo que el comportamiento multimodal es el del modelo base y no esta adaptado al dominio domestico.
-- La longitud de contexto de inferencia no se especifica; el entrenamiento uso secuencias de hasta 6.144 tokens, lo que limita la confianza en ventanas mucho mayores.
-- La licencia declarada es apache-2.0, pero el modelo base es de Google; conviene revisar THIRD_PARTY_NOTICES.md para conocer las condiciones aplicables al modelo base antes de un uso comercial.
-- Los ejemplos de la model card son ilustrativos y no respuestas registradas del modelo, segun advierte el propio autor.
+- Modelo experimental (v0.1): no hay garantias de estabilidad ni de calidad en produccion.
+- Benchmark propio no reproducible: entradas y salidas completas no son publicas y el benchmark no se repitio sobre el modelo fusionado BF16.
+- Cobertura limitada de idiomas: aleman como foco e ingles como complemento; el castellano no esta entrenado.
+- Regresiones medidas: el ajuste empeoro ligeramente la decision de texto (199 a 196 de 200) y la retencion en eleccion multiple (416 a 404 de 512), lo que sugiere cierta perdida de capacidades generales.
+- Riesgo de alucinacion de entidades: si el inventario de dispositivos no se proporciona correctamente en el contexto, el modelo puede emitir tool calls hacia dispositivos inexistentes.
+- Dependencia de la integracion: funciones de historial u otras herramientas solo funcionan si la integracion las expone explicitamente.
+- Vision y expertos MoE no adaptados: las capacidades multimodales heredadas no fueron validadas en este fine-tune.
+- Licencia Apache 2.0 sobre el ajuste, pero el modelo base Gemma 4 esta sujeto a los terminos de Google; conviene revisar `THIRD_PARTY_NOTICES.md` antes de uso comercial.
+- Requisitos de hardware elevados: 51,61 GB en BF16 sin versiones cuantizadas oficiales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Maxinger15/LunaraHome-26B-A4B
-- Rama con el export verificado BF16 (tag `v0.1-bf16`): https://huggingface.co/Maxinger15/LunaraHome-26B-A4B/tree/v0.1-bf16
-- Avisos de licencia y procedencia de terceros (THIRD_PARTY_NOTICES.md, dentro del repositorio): https://huggingface.co/Maxinger15/LunaraHome-26B-A4B/blob/main/THIRD_PARTY_NOTICES.md
+- Rama BF16 verificada (v0.1-bf16): https://huggingface.co/Maxinger15/LunaraHome-26B-A4B/tree/v0.1-bf16
+- Avisos de licencia y procedencia: https://huggingface.co/Maxinger15/LunaraHome-26B-A4B/blob/main/THIRD_PARTY_NOTICES.md
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-unquantized
+- Discord del proyecto: https://discord.gg/AfEasaASzB

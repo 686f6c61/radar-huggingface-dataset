@@ -2,85 +2,116 @@
 
 ## Resumen
 
-Listen-AI/Qwen3.6-27B-Nebula-GGUF es un repositorio de pesos cuantizados en formato GGUF publicado por el usuario Listen-AI en Hugging Face. Por el identificador se deduce que se trata de una cuantización del modelo Qwen3.6 de 27.000 millones de parámetros, presumiblemente un modelo de la familia Qwen3 desarrollada por Alibaba, aunque el autor del repositorio no es el desarrollador original del modelo base. El repositorio se creó y actualizó el 12 de noviembre de 2026 y, en el momento de la consulta, no registra descargas ni likes.
+Qwen3.6-27B-Nebula-GGUF es una cuantizacion personalizada del modelo Qwen3.6-27B publicada por ListenAI, orientada especificamente a la inferencia sobre la plataforma de hardware Nebula del propio fabricante. No se trata de un modelo nuevo entrenado desde cero, sino de una conversion del modelo base de Qwen Team a un formato GGUF con un esquema de cuantizacion propietario (GPTQ combinado con la cuantizacion Nebula) que emplea pesos INT4 de dos niveles E4M0 con grupo de 32 y activaciones FP16.
 
-La model card publicada es prácticamente vacía: solo contiene la declaración de licencia Apache 2.0, sin descripción del modelo, sin especificaciones técnicas, sin datos de entrenamiento ni resultados de benchmarks. Tampoco se declaran idiomas soportados ni pipeline de uso. Esto limita severamente cualquier evaluación técnica rigurosa y obliga a marcar la mayor parte de los campos como "no disponible".
+El modelo conserva los 27.320.697.856 parametros del Qwen3.6-27B original y se distribuye bajo licencia Apache-2.0, heredada del modelo base. Su interes practico es acotado: sirve para desplegar Qwen3.6-27B en el silicio Nebula de ListenAI con una perdida de calidad muy contenida respecto al baseline FP16, segun los datos del propio autor. Para el resto de plataformas, el formato de cuantizacion propietario limita seriamente la portabilidad.
 
-La relevancia potencial del repositorio radica en que las cuantizaciones GGUF permiten ejecutar modelos de gran tamaño en hardware de consumo mediante llama.cpp y herramientas derivadas (Ollama, LM Studio, etc.). Sin embargo, al carecer de documentación y de verificación por parte del autor original, debe tratarse como un artefacto no auditado que requiere validación propia antes de cualquier uso en producción.
+La relevancia actual radica en que demuestra la viabilidad de comprimir un modelo denso de 27B a 4 bits con degradacion minima en tareas de codigo y conocimiento general, aunque el ecosistema de inferencia compatible queda restringido al llama.cpp adaptado por ListenAI y al runtime de Nebula. El repositorio ocupa 19,7 GB y acumula 776 descargas en el momento de redactar esta ficha.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, por el identificador Qwen3.6) |
-| Parámetros totales | 27B (deducido del nombre del repositorio) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el repositorio es GGUF; no se detallan los niveles Q4_K_M, Q5_K_M, Q8_0, etc.) |
+| Arquitectura | Transformer denso (heredada de Qwen3.6-27B; detalles no disponibles en la informacion proporcionada) |
+| Parametros totales | 27.320.697.856 (27B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la model card; la evaluacion MMLU-Pro se ejecuto con 65.536 tokens de contexto |
+| Tipos de cuantizacion | INT4 E4M0 de dos niveles, group size 32, desc_act=false, GPTQ + cuantizacion propietaria Nebula (W4A16) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (un unico fichero Q4K-E4M0 en el directorio gguf/) |
 
 ## Arquitectura y entrenamiento
 
-No hay información en la model card sobre la arquitectura del modelo base, el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF, DPO o RLVR. El identificador sugiere que se trata de un modelo de la familia Qwen3 (Alibaba), pero el repositorio no documenta la versión concreta del modelo base, el proceso de cuantización aplicado ni las herramientas utilizadas para generarlo.
+La arquitectura subyacente es la del Qwen3.6-27B de Qwen Team, un transformer denso de 27B parametros. La model card de esta publicacion no detalla la arquitectura interna (numero de capas, atencion, tokenizador) y remite explicitamente al repositorio original de Qwen para esa informacion. Tampoco se documentan los datos de entrenamiento, el numero de tokens, la composicion del corpus ni si hubo fases de RLHF o DPO, ya que ListenAI no reentrena el modelo, solo lo cuantiza.
 
-Tampoco se especifica si la cuantización preserva todas las capas del modelo original, si se ha aplicado algún tipo de poda o si se han modificado los tokens especiales del tokenizador. La ausencia de esta información impide verificar la fidelidad de la cuantización respecto al modelo original.
+La innovacion tecnica de esta version es el esquema de cuantizacion: pesos en INT4 con formato E4M0 de dos niveles, tamano de grupo 32 y sin desc_act, aplicado mediante GPTQ y el formato propietario Nebula. Las activaciones se mantienen en FP16. El resultado es un artefacto GGUF de 19,7 GB cuyo metadata identifica la version de cuantizacion 2. El punto critico es que este formato no es compatible con motores GGUF estandar: requiere el llama.cpp adaptado por ListenAI y el runtime y driver de Nebula.
 
 ## Capacidades
 
-- Generación de texto: capacidad presumible por tratarse de un modelo de lenguaje de 27B, aunque no se documenta explícitamente.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto conversacional multi-turno, heredada del modelo base Qwen3.6-27B.
+- Generacion y comprension de codigo en Python, C++, Java y JavaScript, con resultados medidos en Pass@1 sobre 656 muestras.
+- Razonamiento y conocimiento general en 14 dominios academicos y profesionales (biologia, derecho, matematicas, fisica, ingenieria, etc.), evaluado con MMLU-Pro.
+- Razonamiento matematico: el dominio de matematicas es el de mayor precision en la evaluacion (0,9393 en la version E4M0).
+- Capacidad de contexto largo: la evaluacion se ejecuto con 65.536 tokens de contexto y hasta 32.768 tokens generados.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades multimodales: no validadas segun el autor; solo se documenta inferencia de texto.
 
 ## Casos de uso
 
-- Inferencia local en hardware de consumo: al estar en formato GGUF, el modelo puede cargarse con llama.cpp u Ollama en equipos con GPU de gama alta o incluso CPU con suficiente RAM, lo que permite experimentar con un modelo de 27B sin depender de servicios en la nube. Es adecuado para prototipado y pruebas offline.
-- Evaluación comparativa de cuantizaciones: investigadores que quieran medir la degradación de calidad entre distintos niveles de cuantización pueden usar este repositorio como punto de partida, siempre que verifiquen primero la integridad de los pesos.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente, permite procesar datos sensibles sin enviarlos a APIs externas, útil en sectores regulados como sanidad o legal.
-- Generación de texto asistida en escritorio: integración en editores o herramientas de documentación mediante servidores compatibles con la API de llama.cpp, para tareas de redacción y resumen.
-- Fine-tuning ligero sobre la cuantización: aunque el GGUF no es el formato ideal para entrenamiento, puede servir para experimentos de adaptación con técnicas como LoRA sobre versiones desquantizadas, si el usuario reconstruye los pesos.
-- Benchmarking de infraestructura: útil para medir throughput y latencia de un modelo de 27B en distintas configuraciones de hardware (CPU, GPU única, GPU múltiple) antes de invertir en infraestructura mayor.
+- Despliegue en hardware Nebula de ListenAI: caso de uso principal y practicamente exclusivo. El modelo esta optimizado para el silicio Nebula y se ejecutaria mediante el llama.cpp adaptado y el runtime del fabricante, aprovechando la cuantizacion W4A16 para reducir huella de memoria.
+- Generacion de codigo en entornos embebidos con Nebula: con un 86,89% de Pass@1 global en el test del autor, es adecuado para asistentes de codigo en Python, C++, Java y JavaScript desplegados sobre esta plataforma.
+- Razonamiento sobre documentos largos: los 65.536 tokens de contexto empleados en la evaluacion lo hacen apto para tareas de comprension y respuesta sobre documentacion extensa, siempre que se ejecute en el stack Nebula.
+- Evaluacion comparativa de cuantizacion: util como referencia para investigadores que quieran medir la perdida de calidad de un esquema INT4 E4M0 frente a FP16 en un modelo de 27B, usando los resultados publicados de codigo y MMLU-Pro.
+- Prototipado de asistentes conversacionales en el ecosistema ListenAI: la interfaz llama-cli permite lanzar inferencias de texto rapidamente para validar flujos conversacionales antes de integrarlos en producto.
+- Analisis en dominios cientificos y tecnicos: las precisiones superiores al 85% en biologia, quimica, matematicas y fisica lo hacen viable para tareas de apoyo en esos dominios sobre Nebula, con la cautela habitual sobre alucinaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados de codigo (Pass@1, 656 muestras):
+
+| Modelo | Python | C++ | Java | JavaScript | Global |
+|---|---:|---:|---:|---:|---:|
+| FP16 baseline | 88,41% | 85,97% | 90,85% | 89,02% | 88,56% |
+| W4A16_E4M0 | 86,58% | 82,92% | 92,07% | 85,97% | 86,89% |
+
+Resultados de MMLU-Pro (accuracy, 12.032 muestras, contexto 65.536, 5-shot):
+
+| Dominio | FP16 baseline | E4M0 |
+|---|---:|---:|
+| biology | 0,9163 | 0,9191 |
+| business | 0,8910 | 0,8732 |
+| chemistry | 0,8904 | 0,8931 |
+| computer_science | 0,8756 | 0,8609 |
+| economics | 0,8779 | 0,8791 |
+| engineering | 0,7234 | 0,7038 |
+| health | 0,7811 | 0,7713 |
+| history | 0,7506 | 0,7532 |
+| law | 0,6721 | 0,6811 |
+| math | 0,9326 | 0,9393 |
+| other | 0,7857 | 0,7922 |
+| philosophy | 0,7755 | 0,7635 |
+| physics | 0,8568 | 0,8591 |
+| psychology | 0,8446 | 0,8496 |
+| Global | 0,8306 | 0,8294 |
+
+La cuantizacion E4M0 pierde 1,67 puntos en el global de codigo y solo 0,12 puntos en MMLU-Pro respecto al baseline FP16. En algunos dominios (matematicas, biologia, derecho, fisica) la version cuantizada incluso supera ligeramente al baseline, lo que sugiere ruido de evaluacion mas que una mejora real.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión, ya que no se especifican los niveles de cuantización incluidos. Como referencia orientativa para un modelo de 27B en GGUF: Q4_K_M requeriría aproximadamente 16-18 GB de VRAM/RAM; Q5_K_M en torno a 19-21 GB; Q8_0 alrededor de 28-30 GB. Estas cifras son estimaciones genéricas y no proceden de la model card.
-- GPU recomendadas: no disponible. Por tamaño, una RTX 4090 (24 GB) podría ejecutar cuantizaciones Q4 y Q5; para Q8 sería necesario recurrir a RAM del sistema o a GPU profesionales como A100 (40/80 GB) o H100.
-- Cabe en GPU de consumo: probablemente sí en RTX 3090/4090 con cuantizaciones de 4-5 bits, sujeto a verificación.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con la API de llama.cpp; vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el fichero GGUF pesa aproximadamente 19,7 GB (repo completo), por lo que la inferencia requiere del orden de 20 GB de memoria para los pesos, mas el espacio para el contexto KV y las activaciones FP16.
+- GPU recomendadas: no aplica de forma estandar; la plataforma objetivo es el chip Nebula de ListenAI, cuyas especificaciones exactas no se detallan.
+- Compatibilidad con GPU de consumo: no validada por el autor. El formato de cuantizacion propietario impide asumir que funcione en llama.cpp estandar sobre RTX 4090 u otras GPU de consumo.
+- Otras plataformas: marcadas como "Not Validated" en la model card.
+- Opciones de despliegue: exclusivamente el llama.cpp adaptado por ListenAI, con el runtime y driver de Nebula correspondientes. No se documenta compatibilidad con vLLM, TGI, Ollama ni llama.cpp upstream.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Listen-AI/Qwen3.6-27B-Nebula-GGUF | 27B (deducido) | no disponible | Apache 2.0 | GGUF | Hugging Face, sin descargas registradas |
-| Modelo base Qwen3.6-27B (presunto) | 27B | no disponible | no disponible | no disponible | no verificado en la información proporcionada |
-| Otras cuantizaciones GGUF de modelos ~27B | ~27B | variable | variable | GGUF | múltiples repositorios comunitarios |
+| Qwen3.6-27B-Nebula-GGUF | 27B | no disponible (evaluado a 65.536) | GGUF INT4 propietario | Apache-2.0 | Requiere stack ListenAI/Nebula |
+| Qwen3.6-27B (base) | 27B | no disponible | safetensors FP16/BF16 | Apache-2.0 | Estandar, amplio ecosistema |
+| Cuantizaciones GGUF estandar de Qwen3.6-27B | 27B | no disponible | GGUF Q4_K_M y similares | Apache-2.0 | llama.cpp, Ollama y otros motores estandar |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas. La comparación se limita a parámetros y formato.
+La diferencia clave frente al modelo base y frente a cuantizaciones GGUF convencionales no esta en calidad (la perdida medida es minima) sino en portabilidad: esta version solo es plenamente funcional sobre Nebula y con el framework adaptado por ListenAI.
 
 ## Limitaciones y advertencias
 
-- La model card está prácticamente vacía: no hay información sobre el modelo base, el proceso de cuantización ni los niveles incluidos, lo que impide verificar la calidad del artefacto.
-- El repositorio no lo publica el desarrollador original del modelo (Alibaba/Qwen), sino un tercero (Listen-AI), por lo que no hay garantía de fidelidad respecto al modelo oficial.
-- Sin descargas ni likes registrados, no hay evidencia de validación por parte de la comunidad.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no se documentan mitigaciones.
-- Sesgos: no documentados; se desconoce la composición del dataset de entrenamiento original.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia Apache 2.0 declarada, que permite uso comercial, pero al no poder verificar la procedencia exacta de los pesos, conviene auditar la licencia del modelo base antes de usarlo en producción.
-- No se especifican los tokens especiales ni la plantilla de chat, lo que puede provocar comportamientos incorrectos si se usa con configuraciones genéricas.
-- Ausencia de checksums o firmas que permitan verificar la integridad de los archivos GGUF.
+- Compatibilidad restringida: el formato de cuantizacion propietario puede no ser compatible con motores GGUF estandar; el autor lo advierte explicitamente.
+- Plataforma unica: solo Nebula esta soportada; el resto de plataformas no se han validado.
+- Multimodalidad no validada: solo se documenta inferencia de texto.
+- Idiomas soportados no documentados: no hay informacion sobre cobertura linguistica en esta publicacion.
+- Riesgo de alucinacion: inherente al modelo base; no se aportan datos especificos de calibracion o mitigacion.
+- Sesgos: no se documentan evaluaciones de sesgo o seguridad en la model card.
+- Licencia: Apache-2.0 heredada del modelo base, permisiva para uso comercial, pero conviene verificar los terminos del Qwen3.6-27B original y las condiciones de uso del runtime Nebula.
+- Advertencia de produccion: al depender de un runtime y driver especificos del fabricante, el modelo queda atado a un stack cerrado y a la disponibilidad de soporte de ListenAI.
+- Datos incompletos: arquitectura interna, contexto nativo, idiomas y capacidades de tool calling no estan documentados en esta publicacion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Listen-AI/Qwen3.6-27B-Nebula-GGUF
-- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios de código o demos.
+- Modelo en Hugging Face: https://huggingface.co/Listen-AI/Qwen3.6-27B-Nebula-GGUF
+- Modelo base Qwen3.6-27B: https://huggingface.co/Qwen/Qwen3.6-27B
+- Dataset MMLU-Pro: https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro

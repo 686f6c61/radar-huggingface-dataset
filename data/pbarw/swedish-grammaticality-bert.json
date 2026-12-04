@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "pbarw/swedish-grammaticality-bert",
+  "slug": "pbarw-swedish-grammaticality-bert",
+  "author": "pbarw",
+  "url": "https://huggingface.co/pbarw/swedish-grammaticality-bert",
+  "created_at": "2026-12-04T15:28:11.000Z",
+  "updated_at": "2026-12-04T15:42:58.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "sv"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "text-classification",
+    "sv",
+    "dataset:pbarw/swedish-grammar-error-chains",
+    "base_model:KB/bert-base-swedish-cased",
+    "base_model:finetune:KB/bert-base-swedish-cased",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 124691713,
+  "parameters_human": "124.7M",
+  "storage_bytes": 498790396,
+  "storage_human": "499 MB",
+  "context_length": null,
+  "base_model": "KB/bert-base-swedish-cased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

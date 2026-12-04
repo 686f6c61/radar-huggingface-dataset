@@ -53,16 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mradermacher/CherryPit-1.1-2B-GGUF · Hugging Face",
-      "url": "https://huggingface.co/mradermacher/CherryPit-1.1-2B-GGUF",
-      "snippet": "mradermacher / CherryPit-1.1-2B-GGUF Like 0 Transformers GGUF English code coding math reasoning tool-calling on-device small-language-model minicpm conversational License:apache-2.0 Model card FilesFiles and versions xet Community Deploy Copy to bucket Use this model"
-    },
-    {
-      "title": "DRUPEs/CherryPit-1.0-2B-GGUF · Hugging Face",
-      "url": "https://huggingface.co/DRUPEs/CherryPit-1.0-2B-GGUF",
-      "snippet": "CherryPit-1.0-2B-GGUF CherryPit-1.0-2B is a ~2B-parameter language model from DRUPEs (Dense Representation & Unified Parameter Encoding Systems), built on MiniCPM5-2B. It's a drop-in upgrade with overall improvements: a comparatively large gain in coding, small gains in math and reasoning, and the same size, architecture and speed as the base model."
-    }
-  ]
+  "sources": []
 }

@@ -2,107 +2,112 @@
 
 ## Resumen
 
-ml-cpt10-anneal es un modelo de lenguaje de 2.115.305.088 parámetros (2,12B) desarrollado por BigFamTLLM, un proyecto de estudiantes del curso IN5640 de la Universidad de Oslo (otoño de 2026). Se trata de la versión "annealed" (con decaimiento de la tasa de aprendizaje hasta cero) del checkpoint final de un proceso de preentrenamiento continuado (CPT) sobre noruego, partiendo de un modelo multilingüe entrenado desde cero con la misma arquitectura y presupuesto de cómputo.
+NORKI-ml es un modelo de lenguaje base de 2.115 millones de parametros (2,12B) especializado en noruego (bokmal y nynorsk), desarrollado por el equipo BigFamTLLM en el marco del proyecto IN5640 de la Universidad de Oslo (otono de 2026). Su particularidad es la ruta de entrenamiento: parte de un modelo multilingue preentrenado predominantemente en ingles (80 %, mas danes, aleman y sueco) que nunca habia visto noruego, al que se le sustituyo el tokenizador por uno noruego propio y se le aplico un preentrenamiento continuado sobre el presupuesto completo de datos noruegos, seguido de una fase de annealing.
 
-El modelo parte de `BigFamTLLM/ml-base`, al que se le sustituyó el tokenizador por uno noruego de 32k tokens y se adaptó al noruego en tres fases: 1.000 pasos de entrenamiento solo de embeddings, preentrenamiento continuado hasta el paso 48.600 (26,48B tokens noruegos) y 916 pasos adicionales de annealing sobre texto de alta calidad en Bokmål y Nynorsk con decaimiento lineal de la tasa de aprendizaje hasta 0.
+El modelo es uno de los tres liberados junto al informe del proyecto, uno por ruta de entrenamiento: NORKI-no (desde cero), NORKI-ml (este, adaptado desde un multilingue) y NORKI-da (adaptado desde un modelo danes). Los tres comparten arquitectura, tokenizador noruego, datos y esquema de annealing, por lo que son intercambiables en cualquier script. Es relevante porque demuestra que la adaptacion de un modelo multilingue existente puede igualar o superar a un entrenamiento desde cero con el mismo presupuesto de tokens noruegos, abaratando el coste de crear modelos de calidad para idiomas de bajos recursos.
 
-Es relevante como referencia de investigación sobre adaptación lingüística eficiente: demuestra que un modelo multilingüe de 2,12B puede especializarse en noruego con un presupuesto de cómputo modesto (8 GPU GH200) y ofrece métricas comparables en NorEval 1.1 frente a un modelo entrenado desde cero con el mismo presupuesto. No es un modelo instruido ni destinado a producción.
+Se trata de un modelo base puro: no ha recibido ajuste supervisado, ni RLHF, ni DPO. No es un chatbot y su uso previsto es la completacion de texto, el few-shot prompting, la puntuacion de probabilidad de texto noruego y como punto de partida para fine-tuning propio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo Qwen3 (36 capas, hidden size 2176, 34 cabezas de atención, 17 cabezas KV, embeddings atados) |
-| Parámetros totales | 2.115.305.088 (2,12B) |
-| Parámetros activos | no disponible (modelo denso, no MoE) |
+| Arquitectura | Transformer decoder-only tipo Qwen3, 36 capas, hidden size 2.176, 34 cabezas de atencion (17 KV heads), embeddings atados |
+| Parametros totales | 2.115.305.088 (2,12B; 2,05B sin embeddings) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 4.096 tokens |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors; no se documentan cuantizaciones oficiales) |
-| Idiomas soportados | en, da, de, sv, no, nb, nn (foco en noruego: 85% Bokmål, 15% Nynorsk) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16; no se documentan cuantizaciones oficiales) |
+| Idiomas soportados | noruego (bokmal y nynorsk); entrenado con datos en ingles, danes, aleman y sueco antes de la adaptacion |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (compatible con transformers 4.x; conversión vía Megatron-Bridge) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen3: transformer decoder-only denso con 36 capas, dimensión oculta de 2176, 34 cabezas de atención con 17 cabezas KV (GQA) y embeddings atados entre entrada y salida. El entrenamiento se realizó con Megatron-LM sobre 8 GPU GH200 en el clúster Olivia (Sigma2), con longitud de secuencia de 4096, batch size de 128, optimizador AdamW y tasa de aprendizaje máxima de 5e-4 con 2.000 pasos de warmup y sin decaimiento (1e-4 en la fase de solo embeddings).
+El modelo sigue la arquitectura Qwen3: transformer decoder-only con 36 capas, dimension oculta de 2.176, 34 cabezas de atencion con 17 cabezas KV (GQA) y embeddings atados. El tokenizador es un BPE noruego de 32.000 tokens, sustituido sobre el modelo multilingue original. La precision de los pesos es bfloat16.
 
-Los datos provienen de HPLT 4.0. La adaptación al noruego incluyó un intercambio de tokenizador a uno de 32k tokens específico para noruego: los tokens compartidos por ambos vocabularios conservan su embedding y los nuevos se inicializan con la media de las piezas del tokenizador antiguo. Tras el CPT hasta el paso 48.600 (26,48B tokens noruegos), el annealing añade 916 pasos (0,48B tokens) sobre texto de alta calidad en Bokmål y Nynorsk con decaimiento lineal de la tasa de aprendizaje hasta 0. Los pesos se convirtieron a formato Hugging Face con Megatron-Bridge y los configs se ajustaron para cargar en transformers 4.x.
+El entrenamiento consta de dos fases. Primero, el modelo multilingue de partida habia visto 26.000 millones de tokens en ingles, danes, aleman y sueco antes de la adaptacion. Despues se realizo un preentrenamiento continuado con 26.480 millones de tokens noruegos (el presupuesto completo del proyecto), seguido de una fase corta de annealing. No hubo ajuste supervisado, ni RLHF, ni DPO, ni GRPO. La innovacion principal es metodologica: demuestra que reemplazar el tokenizador y continuar el preentrenamiento sobre un modelo multilingue existente es una ruta viable y competitiva frente a entrenar desde cero para un idioma de bajos recursos.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en noruego (Bokmål y Nynorsk) y, en menor medida, en inglés, danés, alemán y sueco.
-- Modelo base sin ajuste por instrucciones: no sigue instrucciones de forma fiable ni mantiene formato conversacional.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al conjunto de idiomas del modelo base multilingüe original.
-- No dispone de modo thinking, visión ni audio.
-- Capacidad de completar texto y continuar secuencias; útil como base para fine-tuning posterior.
+- Completacion de texto en noruego (bokmal y nynorsk): continua documentos, frases y parrafos de forma coherente.
+- Few-shot prompting: aprende la tarea a partir de ejemplos en el contexto, tal como se evaluo en NorEval.
+- Puntuacion de verosimilitud: util para calcular la probabilidad de una secuencia de texto noruego (filtrado, scoring, deteccion de anomalias).
+- Comprension lectora basica: responde preguntas extractivas sobre un texto (NorQuAD).
+- Conocimiento de idiomas: distingue y completa correctamente en bokmal y nynorsk, con buen rendimiento en ortografia (NCB).
+- Completacion de modismos: mejor modelo de los tres en tareas de NorIdiom (0,271 en bokmal y 0,537 en nynorsk a 0 shots).
+- No soporta tool calling ni function calling (es un modelo base sin ajuste).
+- No soporta modo agente ni razonamiento multi-paso (sin instruction tuning).
+- No dispone de capacidades de vision ni audio.
+- No dispone de modo thinking ni etiquetas think.
 
 ## Casos de uso
 
-- Investigación en adaptación lingüística: servir como punto de comparación reproducible para estudiar el efecto del annealing y del intercambio de tokenizador en modelos de 2B, usando los checkpoints intermedios del proyecto.
-- Fine-tuning para generación de texto en noruego: partir de un modelo ya especializado en Bokmål y Nynorsk para tareas downstream (clasificación, resumen, generación condicionada) con un coste de adaptación bajo.
-- Completado de texto y autocompletado en noruego: integrarlo como modelo base en editores o herramientas de escritura que requieran continuación de frases con conocimiento del idioma.
-- Generación de datos sintéticos en noruego: producir corpus de texto para aumentación de datos en proyectos de PLN nórdico, con revisión humana posterior.
-- Evaluación de robustez lingüística: emplear las métricas de NorEval 1.1 y el experimento de ruido documentado para analizar la tolerancia del modelo a entradas ruidosas.
-- Docencia y experimentación en PLN: usar el modelo y sus 50 variantes del proyecto como material didáctico en cursos sobre entrenamiento de LLM y evaluación multilingüe.
-- Baseline en benchmarks nórdicos: establecer una referencia de 2,12B parámetros para comparar con modelos noruegos de mayor tamaño en tareas de NorEval.
+- Completacion de texto editorial: generar continuaciones de articulos, parrafos o frases en noruego a partir de un prefijo, usando `max_new_tokens` para controlar la longitud y evitando instrucciones directas.
+- Puntuacion de calidad de corpus noruegos: calcular la log-verosimilitud de cada documento para filtrar texto de baja calidad o detectar contenido anomalo en pipelines de datos.
+- Generacion aumentada por recuperacion (RAG) como modelo de completacion: dado un contexto recuperado, completar la respuesta con el formato de few-shot documentado en la model card.
+- Fine-tuning para instrucciones: punto de partida para ajuste supervisado y RL, el siguiente paso natural que el equipo no abordo; util para crear un asistente noruego especifico de dominio.
+- Evaluacion de modelos noruegos: servir como referencia base en NorEval y en suites de robustez para comparar futuros modelos del idioma.
+- Generacion de variantes ortograficas y normalizacion: aprovechar su buen rendimiento en NCB (0,843 a 0 shots) para tareas de correccion o normalizacion de bokmal y nynorsk.
+- Investigacion linguistica: analisis de modismos y expresiones idiomaticas noruegas mediante completacion y scoring, dado su mejor resultado en NorIdiom.
+- Educacion y practica de idiomas: generar ejercicios de completacion de texto en noruego con contexto controlado.
 
 ## Benchmarks y rendimiento
 
-NorEval 1.1 (resultados publicados en la model card):
+Resultados de NorEval 1.1 con LM Evaluation Harness, promediados sobre todas las variantes de prompt. Eleccion multiple por log-verosimilitud; modismos por decodificacion greedy. En negrita, el mejor de los tres modelos.
 
-| Grupo de tareas | Métrica | 0-shot | 1-shot |
-|---|---|---|---|
-| nob_language | em_first | 0,271 | 0,305 |
-| nob_orthography | acc | 0,843 | 0,861 |
-| nob_reading | f1 | 0,240 | 0,268 |
-| nob_world | acc | 0,304 | 0,301 |
-| nno_language | em_first | 0,537 | 0,598 |
-| nno_world | acc | 0,323 | 0,326 |
+| Grupo de tarea | Metrica | Shots | NORKI-no | NORKI-ml | NORKI-da |
+|---|---|---|---|---|---|
+| Ortografia (NCB) | acc | 0 | 0,844 | 0,843 | **0,858** |
+| Comprension lectora (NorQuAD) | F1 | 0 | **0,241** | 0,240 | 0,224 |
+| Conocimiento del mundo, bokmal | acc | 0 | 0,298 | **0,304** | **0,304** |
+| Conocimiento del mundo, nynorsk | acc | 0 | 0,311 | **0,323** | 0,319 |
+| Modismos, bokmal (NorIdiom) | em | 0 | 0,232 | **0,271** | 0,254 |
+| Modismos, nynorsk (NorIdiom) | em | 0 | 0,452 | **0,537** | 0,488 |
+| Ortografia (NCB) | acc | 1 | 0,875 | 0,861 | **0,879** |
+| Comprension lectora (NorQuAD) | F1 | 1 | 0,236 | 0,268 | **0,284** |
+| Conocimiento del mundo, bokmal | acc | 1 | 0,300 | 0,301 | **0,304** |
+| Conocimiento del mundo, nynorsk | acc | 1 | 0,323 | **0,326** | 0,323 |
+| Modismos, bokmal (NorIdiom) | em | 1 | 0,276 | **0,305** | 0,286 |
+| Modismos, nynorsk (NorIdiom) | em | 1 | 0,539 | **0,598** | 0,551 |
+| Suite de robustez, limpia | acc_norm | - | 0,376 | **0,407** | 0,399 |
 
-Robustez (versiones con ruido de tres tareas de NorEval): 0,407 sobre entrada limpia y -0,042 de media bajo ruido.
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+En las 12 celdas de NorEval, los dos modelos adaptados nunca son significativamente peores que el entrenado desde cero, y el multilingue es significativamente mejor en 5 (diferencia superior al doble del error estandar combinado). Las ganancias se concentran en comprension lectora y modismos; la ortografia esta saturada y el conocimiento del mundo se mantiene cerca del azar en los tres modelos. En robustez, el modelo pierde 0,042 de media bajo perturbacion, casi todo por la pista enganosa (-0,308); los errores tipograficos y las palabras de idiomas vecinos apenas afectan.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 4,3 GB solo para pesos, más overhead de activaciones y caché KV (con contexto de 4096 y GQA de 17 cabezas KV, el coste de caché es moderado); en la práctica, entre 5 y 6 GB en bf16.
-- Cuantización: no se documentan versiones GGUF ni cuantizaciones oficiales; una cuantización a 8 bits reduciría los pesos a unos 2,2 GB y a 4 bits a unos 1,1 GB, pero requeriría conversión manual.
-- GPU recomendadas: cualquier GPU consumer con 8 GB o más de VRAM (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090) para bf16 o cuantizado; A100 y H100 sobredimensionadas para este tamaño.
-- Cabe en GPU consumer: sí, en bf16 en tarjetas de 8 GB o más y en cuantizaciones menores en tarjetas de 6-8 GB.
-- Opciones de despliegue: transformers (probado por el autor), text-generation-inference (etiqueta `text-generation-inference` en el repo) y endpoints compatibles; para llama.cpp/Ollama sería necesaria una conversión a GGUF no publicada.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 4,3 GB solo para pesos; en la practica, 6-8 GB contando cache KV y overhead.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 2,2 GB; en 4 bits, alrededor de 1,2 GB (cuantizaciones no documentadas oficialmente, pero viables con herramientas estandar).
+- GPU recomendadas: A100, H100 o L40S para throughput alto; RTX 4090 y RTX 3090 para desarrollo e inferencia individual.
+- Cabe en GPU de consumo: si, en RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4070, RTX 4080, RTX 4090 y similares con al menos 8 GB de VRAM en bfloat16.
+- Opciones de despliegue: transformers (referencia), vLLM, TGI (etiqueta text-generation-inference), llama.cpp y Ollama si se generan pesos GGUF a partir de safetensors.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas foco | Licencia | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ml-cpt10-anneal | 2,12B | 4.096 | Noruego (nb/nn), multilingüe | no disponible | Base, sin instruir; annealing sobre 0,48B tokens |
-| BigFamTLLM/no-base-anneal | 2,12B (misma arquitectura) | 4.096 | Noruego | no disponible | Entrenado desde cero en noruego con el mismo presupuesto; referencia directa del proyecto |
-| BigFamTLLM/ml-base-anneal | 2,12B (misma arquitectura) | 4.096 | Multilingüe | no disponible | Multilingüe desde cero con annealing; punto de partida conceptual |
-| BigFamTLLM/da-base-anneal | 2,12B (misma arquitectura) | 4.096 | Danés | no disponible | Variante danesa del mismo proyecto |
+| NORKI-ml (este) | 2,12B | 4.096 | Noruego adaptado desde multilingue | no disponible | Hugging Face |
+| NORKI-no | no disponible (misma arquitectura) | 4.096 | Noruego desde cero | no disponible | Hugging Face |
+| NORKI-da | no disponible (misma arquitectura) | 4.096 | Noruego adaptado desde danes | no disponible | Hugging Face |
 
-No se dispone de comparación con modelos externos al proyecto (por ejemplo, modelos noruegos de otros autores) en la información proporcionada.
+Los tres modelos comparten arquitectura, tokenizador, datos y annealing, por lo que la comparacion relevante es de ruta de entrenamiento. En NorEval, NORKI-ml obtiene el mejor resultado en 7 de las 13 filas de la tabla y nunca es significativamente peor que NORKI-no. No se dispone de comparacion con modelos noruegos externos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo base, no ajustado por instrucciones: no debe usarse directamente como asistente conversacional; requiere fine-tuning para tareas de instrucción.
-- Los propios autores advierten de que puede producir salidas incorrectas u ofensivas y que no está pensado para uso en producción.
-- Riesgo de alucinación inherente a un modelo de 2,12B entrenado principalmente sobre texto web (HPLT 4.0).
+- Es un modelo base, no un chatbot: no sigue instrucciones ni mantiene conversaciones; usarlo como asistente da resultados pobres.
+- No tiene plantilla de chat y a menudo no se detiene solo; es obligatorio fijar `max_new_tokens`.
+- Sin ajuste de seguridad: entrenado con texto web, puede producir salidas falsas, sesgadas u ofensivas.
+- Conocimiento del mundo muy debil: en NorEval esta solo unos puntos por encima del azar; cualquier dato factico debe tratarse como no verificado.
+- Riesgo alto de alucinacion en tareas facticas y de conocimiento general.
 - Contexto limitado a 4.096 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Cobertura idiomática desequilibrada: 85% Bokmål frente a 15% Nynorsk; el rendimiento en danés, sueco, alemán e inglés es secundario y no se reporta.
-- Robustez limitada ante ruido: caída media de 0,042 puntos en las tareas evaluadas con entrada ruidosa.
-- Licencia no disponible: no puede confirmarse el uso comercial ni las condiciones de redistribución; es imprescindible verificar la licencia antes de cualquier uso productivo.
-- Sin datos publicados sobre sesgos específicos, aunque al entrenarse sobre web es esperable que los herede.
-- Proyecto académico de un curso universitario: sin garantías de mantenimiento, soporte ni actualizaciones.
+- Idiomas limitados al noruego (bokmal y nynorsk) en la practica; el ingles y las lenguas vecinas solo estuvieron presentes en el preentrenamiento inicial y no se evaluan como salida.
+- Licencia no disponible: no puede confirmarse el uso comercial sin consultar al autor.
+- Sensible a pistas enganosas en el prompt: pierde 0,308 en la suite de robustez cuando se introduce una sugerencia erronea.
+- Modelo pequeno (2,1B) frente a los modelos abiertos actuales; su rendimiento esta acotado por el presupuesto de 26,48B tokens noruegos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BigFamTLLM/ml-cpt10-anneal
-- Modelo base del annealing: https://huggingface.co/BigFamTLLM/ml-cpt10
-- Modelo multilingüe de partida: https://huggingface.co/BigFamTLLM/ml-base
-- Modelo noruego desde cero (referencia): https://huggingface.co/BigFamTLLM/no-base
-- Versión annealed del noruego desde cero: https://huggingface.co/BigFamTLLM/no-base-anneal
-- Versión annealed del multilingüe desde cero: https://huggingface.co/BigFamTLLM/ml-base-anneal
-- Variante danesa: https://huggingface.co/BigFamTLLM/da-base
-- Repositorio del proyecto (todos los checkpoints): https://huggingface.co/BigFamTLLM
+- Modelo base: https://huggingface.co/BigFamTLLM/ml-cpt10
+- NORKI-no: https://huggingface.co/BigFamTLLM/NORKI-no
+- NORKI-da: https://huggingface.co/BigFamTLLM/NORKI-da

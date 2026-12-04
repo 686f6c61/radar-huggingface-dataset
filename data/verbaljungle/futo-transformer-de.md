@@ -2,83 +2,101 @@
 
 ## Resumen
 
-FUTO-Transformer-DE es un modelo de lenguaje publicado en Hugging Face por el usuario VerbalJungle bajo licencia MIT. Se distribuye en formato GGUF y cuenta con 40.673.792 parametros totales segun los datos de safetensors del repositorio, lo que lo situa en la categoria de modelos muy pequenos, del orden de decenas de millones de parametros. El nombre sugiere un transformer orientado a la lengua alemana ("DE"), aunque la model card no aporta ninguna descripcion funcional ni declara idiomas soportados.
+FUTO-Transformer-DE es un modelo de lenguaje alemán ultraligero de aproximadamente 40 millones de parámetros, desarrollado por VerbalJungle para integrarse en el teclado FUTO Keyboard de Android. Su propósito no es la generación de texto conversacional, sino la predicción de la siguiente palabra, la autocompletación en tiempo real y la corrección ortográfica durante la escritura, todo ello de forma completamente local y sin conexión a internet. La arquitectura es de tipo LLaMA con 8 capas y un tamaño oculto de 512, con una cabeza de salida separada, y emplea un tokenizador SentencePiece-BPE compatible con FUTO de 15.008 tokens.
 
-La informacion disponible es extremadamente escasa: la model card se limita a una linea de licencia y no incluye detalles sobre arquitectura, datos de entrenamiento, contexto, capacidades ni benchmarks. El repositorio ocupa aproximadamente 0.5 GB, un tamano coherente con pesos cuantizados en GGUF de un modelo de 40 millones de parametros. El tag `endpoints_compatible` indica que el modelo esta preparado para desplegarse en la infraestructura de inferencia de Hugging Face.
+El modelo resuelve un problema muy concreto: ofrecer asistencia de escritura predictiva con latencia mínima en dispositivos móviles de gama baja, donde no cabe un modelo de mayor tamaño. Con variantes GGUF de entre 27 y 42 MB, resulta viable su ejecución en CPU sin aceleración hardware dedicada, con latencias declaradas de entre 5 y 10 ms por predicción. La versión 1.5 introduce mejoras notables en precisión sobre la 1.0, especialmente en autocompletado y corrección de errores tipográficos.
 
-Por su tamano y formato, el modelo resulta relevante principalmente como pieza ligera para experimentacion, despliegue en CPU o entornos con recursos muy limitados, mas que como alternativa a modelos de gran escala. Cualquier evaluacion de su calidad requiere pruebas directas, ya que no existe documentacion tecnica publicada.
+Es relevante en el contexto actual de IA open source porque demuestra que un modelo de 40M de parámetros, entrenado específicamente para una tarea acotada, puede superar a alternativas genéricas mucho mayores en su dominio de aplicación, con un coste computacional y de almacenamiento ínfimo. Su licencia MIT facilita la integración en aplicaciones comerciales y proyectos derivados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (deducido del nombre; no confirmado en la model card) |
-| Parametros totales | 40.673.792 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos no disponibles) |
-| Idiomas soportados | no disponible (el sufijo "DE" sugiere aleman, sin confirmar) |
+| Arquitectura | Transformer tipo LLaMA (8 capas, 512 de dimensión oculta) con cabeza de salida separada |
+| Parámetros totales | 40.673.792 |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF q5_k_m, q8_0, q4_k_m; también disponible F32 sin cuantizar |
+| Idiomas soportados | Alemán |
 | Licencia | MIT |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (variantes cuantizadas); safetensors para los pesos originales |
+| Tokenizador | SentencePiece-BPE, 15.008 tokens, `treat_whitespace_as_suffix`, byte-fallback, `split_digits` |
+| Tokens especiales | `<XBU>`, `<XBC>`, `<XEC>`, `<CHAR_A>`–`<CHAR_Z>` |
+| Tamaño del repo | 0,5 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo. El nombre "Transformer" y el sufijo "DE" apuntan a un transformer de tipo decoder orientado al aleman, pero la model card no confirma ni la familia arquitectonica, ni el numero de capas, ni las dimensiones de atencion. El recuento de 40.673.792 parametros procede de los metadatos de safetensors del repositorio, no de documentacion del autor.
+El modelo sigue una arquitectura transformer de tipo LLaMA con 8 capas y una dimensión oculta de 512, a la que se añade una cabeza de salida separada. Esta configuración, poco habitual en modelos de propósito general, está pensada para tareas de predicción de siguiente token a nivel de palabra y carácter. El tokenizador es un SentencePiece-BPE de 15.008 tokens diseñado para ser compatible con el teclado FUTO, con tratamiento del espacio como sufijo, fallback a bytes y separación de dígitos, además de tokens especiales para caracteres individuales (`<CHAR_A>`–`<CHAR_Z>`) y para el manejo de coordenadas táctiles.
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, filtrado), sobre si se aplicaron tecnicas de alineacion como RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta seccion debe considerarse no disponible hasta que el autor publique una model card completa.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card menciona variantes específicas del modelo (`base_v1`, `inverted_space`, `xbu_char_autocorrect_v1`, `char_embed_mixing_v1`) que sugieren un entrenamiento orientado a tareas concretas de teclado: predicción de siguiente palabra, autocompletado con corrección de errores tipográficos, y mezcla de coordenadas táctiles ponderadas procedentes de la propia interfaz del teclado. La versión 1.5, según los benchmarks publicados, mejora de forma sustancial a la 1.0 en todas las métricas de precisión.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de lenguaje, aunque no verificada ni documentada.
-- Idiomas: el sufijo "DE" sugiere especializacion en aleman; el soporte de otros idiomas no esta confirmado.
-- Tool calling / function calling: no disponible.
-- Razonamiento multi-paso y uso como agente: no disponible.
-- Capacidades multimodales (vision, audio): no disponibles; el repositorio solo contiene pesos GGUF de texto segun la informacion disponible.
-- Modo thinking o razonamiento explicito: no disponible.
+- Predicción de la siguiente palabra a partir del contexto de la frase (`base_v1`, `inverted_space`).
+- Autocompletado en vivo de palabras ya empezadas, tras solo unos pocos caracteres.
+- Corrección de errores tipográficos, letras transpuestas y caracteres omitidos durante la escritura (`xbu_char_autocorrect_v1`).
+- Procesamiento de probabilidades ponderadas de teclas procedentes de la interfaz FUTO (`char_embed_mixing_v1`).
+- Restauración automática de diéresis y eszett alemanes (`ä`, `ö`, `ü`, `ß`).
+- Gestión contextual de mayúsculas y minúsculas.
+- Ejecución 100 % local y offline en dispositivos Android.
+- No soporta swipe typing (variante `xc0_swipe_typing_v1` no incluida).
+- No es un modelo conversacional ni de generación libre de texto; no se ha documentado soporte de tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Experimentacion con modelos ultraligeros: con 40,7 millones de parametros, el modelo puede cargarse y ejecutarse en cualquier maquina para probar pipelines de inferencia GGUF, tokenizacion o integracion con llama.cpp sin coste de GPU.
-- Despliegue en dispositivos con recursos minimos: su tamano permite ejecucion en CPU, Raspberry Pi o entornos embebidos donde no cabe un modelo de miles de millones de parametros, siempre que la calidad requerida sea baja.
-- Prototipado de aplicaciones en aleman: si la especializacion en aleman se confirma, serviria para maquetas rapidas de generacion de texto en ese idioma antes de migrar a un modelo mayor.
-- Pruebas de integracion con endpoints de Hugging Face: el tag `endpoints_compatible` facilita validar flujos de despliegue gestionado con un modelo de coste minimo.
-- Fines educativos: util para estudiar el comportamiento de un transformer pequeno, inspeccionar pesos GGUF o comparar tecnicas de cuantizacion.
-- Filtrado o clasificacion de texto simple: en tareas de baja complejidad donde un modelo pequeno especializado puede bastar, aunque requiere evaluacion previa por la ausencia de benchmarks.
+- Predicción de siguiente palabra en teclados Android: el modelo se integra en FUTO Keyboard y sugiere la siguiente palabra según el contexto, con latencias de 5-10 ms en CPU, lo que permite actualizar las sugerencias sin retardo perceptible mientras el usuario escribe.
+- Autocompletado de palabras en tiempo real: completa palabras a partir de las primeras letras tecleadas, reduciendo el número de pulsaciones necesarias; adecuado para dispositivos de gama baja donde un modelo mayor no cabría en memoria.
+- Corrección ortográfica durante la escritura: detecta y corrige letras transpuestas, caracteres omitidos y errores tipográficos comunes en alemán, integrándose directamente en el flujo de entrada del teclado.
+- Restauración de caracteres especiales alemanes: recupera automáticamente `ä`, `ö`, `ü` y `ß` cuando el usuario teclea la vocal base, algo útil en teclados sin distribución alemana completa.
+- Aplicaciones de accesibilidad: al ejecutarse completamente offline y con un consumo de memoria mínimo (27-42 MB), puede desplegarse en dispositivos con recursos limitados o en entornos sin conectividad, ayudando a usuarios con dificultades motoras a escribir con menos pulsaciones.
+- Integración en teclados personalizados o apps de terceros: la licencia MIT y el formato GGUF permiten incorporar el modelo en proyectos propios de entrada de texto en Android, con la API de importación de modelos de FUTO o mediante llama.cpp.
+- Corrección contextual de mayúsculas: ajusta el uso de mayúsculas según el contexto de la frase, útil en aplicaciones de mensajería y correo donde el usuario escribe rápido y descuida la capitalización.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card (conjuntos curados de 165 ejemplos y conjuntos held-out):
+
+| Modelo | Tamaño | Curado Top-1 | Curado Top-3 | Curado NW T1 | Curado XBU T1 | Held-out NW T1 / T3 | Held-out MRR | KSR @1 / @3 | Held-out XBU T1 (1T / 2T / Uml / Präf+T) | Latencia media (CPU) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| German-v1-q5km | 29,8 MiB | 71,5 % | 80,6 % | 56,0 % | 84,4 % | 16,4 % / 26,4 % | 0,2062 | 36,1 % / 48,6 % | 72,6 % / 57,6 % / 67,9 % / 24,1 % | 7,8 ms |
+| German-v1-q80 | 42,0 MiB | 70,3 % | 80,6 % | 54,7 % | 83,3 % | 16,4 % / 26,1 % | 0,2057 | 36,1 % / 49,1 % | 73,6 % / 56,6 % / 67,2 % / 25,3 % | 4,2 ms |
+| German-v1.5-q5km | 29,8 MiB | 80,6 % | 87,3 % | 62,7 % | 95,6 % | 20,0 % / 31,7 % | 0,2532 | 49,8 % / 62,5 % | 81,2 % / 64,7 % / 85,5 % / 43,7 % | 10,0 ms |
+| German-v1.5-q80 | 42,0 MiB | 79,4 % | 87,3 % | 60,0 % | 95,6 % | 20,7 % / 31,4 % | 0,2540 | 49,7 % / 62,6 % | 81,7 % / 65,7 % / 84,0 % / 42,5 % | 5,3 ms |
+
+La versión 1.5 mejora a la 1.0 en todas las métricas: por ejemplo, el Top-1 curado pasa del 71,5 % al 80,6 %, y el XBU T1 curado del 84,4 % al 95,6 %. La variante q8_0 ofrece menor latencia (5,3 ms frente a 10,0 ms de q5_k_m) a costa de mayor tamaño.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en cualquier cuantizacion razonable; los 40,7 millones de parametros ocupan aproximadamente 80 MB en FP16 y entre 20 y 40 MB en cuantizaciones GGUF de 4-8 bits, mas el overhead del runtime.
-- GPU recomendadas: cualquier GPU consumer sirve; no se necesita una A100 ni H100. Una GTX 1650, RTX 3060 o incluso una iGPU son suficientes.
-- Compatibilidad con GPU consumer: si, en todas las gamas actuales, y tambien en CPU pura.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; los endpoints gestionados de Hugging Face son compatibles segun el tag del repositorio.
-- Latencia y throughput: no disponibles; en CPU cabe esperar generacion en tiempo real o superior dado el reducido numero de parametros, pero no hay mediciones publicadas.
+- VRAM estimada: no requiere GPU; el modelo está diseñado para ejecutarse en CPU. En memoria, las variantes GGUF ocupan entre 27 MB (q4_k_m) y 42 MB (q8_0), más el overhead del runtime.
+- GPU recomendadas: no aplica; el modelo se ejecuta en CPU de dispositivos Android. Cualquier GPU moderna podría ejecutarlo, pero no es el caso de uso previsto.
+- Cabe en cualquier dispositivo consumer: sí, en cualquier móvil Android actual e incluso en dispositivos con recursos muy limitados.
+- Opciones de despliegue: FUTO Keyboard (importación de archivos GGUF desde la app), llama.cpp y cualquier runtime compatible con GGUF.
+- Latencia y throughput: latencias medias declaradas de 5,3 ms (q8_0) y 10,0 ms (q5_k_m) en CPU, adecuadas para predicción en tiempo real durante la escritura.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| FUTO-Transformer-DE | 40,7 M | no disponible | MIT | GGUF | Sin benchmarks ni model card tecnica |
-| SmolLM2-135M (HuggingFaceTB) | 135 M | 8.192 tokens | Apache 2.0 | safetensors, GGUF | Modelo pequeno documentado con benchmarks publicados |
-| Qwen2.5-0.5B | 494 M | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Multilingue, con evaluaciones publicadas |
-| TinyLlama-1.1B | 1,1 B | 2.048 tokens | Apache 2.0 | safetensors, GGUF | Mayor escala, comunidad amplia |
+| Modelo | Parámetros | Contexto | Idioma | Licencia | Formato | Enfoque |
+|---|---|---|---|---|---|---|
+| FUTO-Transformer-DE | ~40M | No disponible | Alemán | MIT | GGUF, safetensors | Predicción de teclado |
+| Modelos de teclado genéricos (p. ej. diccionarios n-grama) | No aplica | No aplica | Multilingüe | Variable | No aplica | Predicción estadística |
+| Modelos de lenguaje pequeños de propósito general (p. ej. ~100M) | ~100M | Variable | Multilingüe | Variable | GGUF, safetensors | Generación de texto |
 
-La comparativa es orientativa: los tres modelos alternativos cuentan con documentacion y evaluaciones publicas, mientras que FUTO-Transformer-DE carece de ambas. Su ventaja diferencial es el tamano minimo y la licencia MIT permisiva; su desventaja, la ausencia total de datos de rendimiento verificables.
+No se dispone de datos de benchmarks comparativos con modelos de la misma categoría en la información proporcionada. La comparación más directa es con los sistemas de predicción basados en n-gramas o diccionarios que emplean los teclados convencionales, frente a los cuales este modelo ofrece predicción contextual basada en transformer con un coste de almacenamiento similar (decenas de MB).
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card tecnica: no hay informacion sobre datos de entrenamiento, sesgos, contexto ni idiomas, lo que impide evaluar riesgos de forma rigurosa.
-- Riesgo de alucinacion elevado: un modelo de 40 millones de parametros tiene una capacidad limitada de modelar conocimiento factual, por lo que la generacion de hechos sera poco fiable.
-- Idiomas: el soporte del aleman no esta confirmado y el de otros idiomas es desconocido; no debe asumirse multilingue.
-- Contexto: se desconoce la ventana de contexto; no es recomendable usarlo en tareas que requieran contexto largo sin verificarlo antes.
-- Uso comercial: la licencia MIT lo permite sin restricciones, pero el usuario asume todo el riesgo sobre la calidad y adecuacion del modelo.
-- Reputacion del repositorio: cero descargas y cero likes en el momento de la consulta, sin historial de uso que respalde su fiabilidad.
-- Produccion: no se recomienda su uso en produccion sin una evaluacion propia previa, dado que no existen benchmarks ni casos de exito documentados.
+- Modelo especializado exclusivamente en alemán; no soporta otros idiomas.
+- No es un modelo conversacional ni de generación libre; su uso fuera de tareas de predicción y corrección de teclado no está previsto ni documentado.
+- No soporta swipe typing (la variante `xc0_swipe_typing_v1` no está incluida).
+- No se dispone de información sobre sesgos del dataset de entrenamiento ni sobre la composición de los datos.
+- Riesgo de alucinación en el sentido de sugerencias incorrectas o inapropiadas; al ser un modelo de predicción, los errores se manifiestan como sugerencias erróneas, no como texto inventado extenso.
+- Longitud de contexto no documentada; probablemente limitada, adecuada solo para el contexto inmediato de escritura.
+- La licencia MIT permite uso comercial sin restricciones adicionales conocidas, pero conviene verificar la procedencia de los datos de entrenamiento, no documentada.
+- El modelo se distribuye principalmente en GGUF; los pesos safetensors originales están en el repo, pero el formato recomendado para producción es GGUF.
+- Sin datos publicados sobre robustez frente a dominios especializados (medicina, legal, etc.).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/VerbalJungle/FUTO-Transformer-DE
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Hugging Face: https://huggingface.co/VerbalJungle/FUTO-Transformer-DE
+- Repositorio GitHub: https://github.com/VerbalJungle/FUTO-Transformer-DE
+- FUTO Keyboard: https://keyboard.futo.org/

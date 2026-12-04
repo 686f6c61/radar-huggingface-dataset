@@ -2,46 +2,52 @@
 
 ## Resumen
 
-KandinskyImageSR_GGUFs es un repositorio de pesos cuantizados en formato GGUF derivados de un modelo de superresolucion de imagen de la familia Kandinsky, publicado por el usuario realrebelai en Hugging Face. El repositorio no incluye una model card descriptiva mas alla de la declaracion de licencia Apache 2.0, por lo que la informacion tecnica disponible es minima: no se detalla arquitectura, tamano de parametros, resoluciones de entrada/salida ni proceso de entrenamiento.
+KandinskyImageSR_GGUFs es una coleccion de cuantizaciones del modelo Kandinsky ImageSR 2.0, un modelo de superresolucion de imagen basado en difusion desarrollado originalmente por el equipo Kandinsky (kandinskylab). El trabajo de cuantizacion lo firma realrebelai (Rebel AI), que publica versiones GGUF y safetensors de precision mixta para reducir los requisitos de memoria del transformer y hacer viable la inferencia en GPU de consumo a traves de ComfyUI. El modelo resuelve el problema del reescalado de imagen de alta calidad (factores 2x y 4x) con una sola pasada de inferencia y sin codificador de texto separado.
 
-Por el nombre del repositorio y el tamano del mismo (17,4 GB), se trata presumiblemente de una conversion a GGUF de un modelo de aumento de resolucion (upscaling) de imagenes, orientada a su ejecucion en entornos con herramientas compatibles con dicho formato. La relevancia actual radica en la posibilidad de desplegar tareas de superresolucion en hardware de consumo mediante cuantizacion, aunque la ausencia de documentacion limita seriamente su evaluacion rigurosa.
+Arquitectura de difusion con transformer de aproximadamente 3.950 millones de parametros (3.93 mil millones cuantizados), inferencia en un solo paso, procesamiento por tiles para imagenes grandes y compatibilidad con el VAE de FLUX.1. La coleccion incluye ocho variantes GGUF (de Q2_K a Q8_0) y tres variantes safetensors nativas de precision mixta (INT8 ConvRot, W6A8 GS32 y W4A8 GS16), pensadas para presupuestos de VRAM desde 8 GB.
 
-No se dispone de informacion sobre el desarrollador original del modelo base, el pipeline asociado, los idiomas soportados ni los resultados de benchmarks. Cualquier uso en produccion deberia ir precedido de una validacion empirica propia.
+Es relevante ahora porque demuestra una via practica para llevar modelos de restauracion y superresolucion de gama alta a hardware de consumo, con licencia MIT y un ecosistema de nodos personalizados para ComfyUI. La integracion GGUF se marca como experimental.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Transformer de difusion para superresolucion (single-step, sin text encoder) |
+| Parametros totales | 3.950.136.384 (~3,95 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | GGUF (variantes concretas no especificadas) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | GGUF: Q2_K, Q3_K_S, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0. Safetensors: INT8 ConvRot, W6A8 GS32, W4A8 GS16 |
+| Idiomas soportados | no disponible (no aplica a un modelo de imagen) |
+| Licencia | MIT |
+| Formato de pesos | GGUF y safetensors (BF16 nativo en origen) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base en la documentacion disponible. Por la naturaleza del repositorio (un modelo de superresolucion de imagen convertido a GGUF), es probable que se trate de una red de difusion o de un modelo generativo condicionado por imagen de baja resolucion, pero no se confirma en la informacion proporcionada.
+El modelo original Kandinsky ImageSR 2.0 es un modelo de difusion para superresolucion que emplea un unico checkpoint transformer para los factores 2x y 4x, con inferencia en un solo paso (one-step) y condicionamiento precalculado, de modo que no necesita un codificador de texto independiente. Usa el VAE de FLUX.1 para la codificacion y decodificacion latente y admite procesamiento por tiles para resolver imagenes de alta resolucion con memoria acotada.
 
-Tampoco se detallan los datos de entrenamiento (numero de imagenes, resoluciones, composicion del dataset), la existencia de ajuste fino con RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta seccion debe considerarse no disponible.
+Las cuantizaciones de Rebel AI se generan a partir de un checkpoint transformer nativo en BF16, no de los shards originales de Diffusers. El proceso incluye conversion de pesos nativos, fusion de las proyecciones de atencion QKV, plegado previo de las modulaciones, cuantizacion selectiva de 200 matrices de pesos del transformer (unos 3.93 mil millones de parametros) y preservacion de capas sensibles: normalizaciones, tablas de modulacion, tablas de condicionamiento y otros componentes criticos. Los GGUF conservan el layout nativo de tensores y los metadatos de configuracion de arquitectura, con identificador de arquitectura `kandinsky-imagesr2`. No se detallan en la informacion disponible los datos de entrenamiento originales (numero de tokens, composicion del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Superresolucion de imagen: el proposito declarado por el nombre del repositorio es el aumento de resolucion de imagenes (image super-resolution).
-- Ejecucion mediante herramientas compatibles con GGUF: al estar en dicho formato, se presupone compatibilidad con runtimes de inferencia que soporten GGUF.
-- Capacidades de generacion de texto, codigo, matematicas, vision general, tool calling, agentes o modo thinking: no disponibles o no aplicables segun la informacion proporcionada.
-- Soporte multilingue: no disponible (modelo orientado a imagen).
+- Superresolucion de imagen con factores de 2x y 4x desde un unico checkpoint.
+- Inferencia en un solo paso (one-step), sin muestreo iterativo multiple.
+- Restauracion de detalle y textura con control ajustable de "creatividad" (equilibrio entre preservacion fiel y generacion de detalle).
+- Procesamiento por tiles con solapamiento configurable para imagenes de alta resolucion.
+- Compatibilidad con el VAE de FLUX.1 (ae.safetensors).
+- Sin codificador de texto: no requiere prompts ni condicionamiento textual.
+- Integracion con ComfyUI mediante nodos personalizados y soporte GGUF.
+- Multiples presupuestos de memoria gracias a las variantes de cuantizacion.
+- No dispone de tool calling, agentes ni capacidades multilingues (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Restauracion de fotografias antiguas o de baja resolucion: el modelo podria emplearse para aumentar la resolucion de imagenes historicas o escaneos, aunque requiere validacion previa de calidad por falta de documentacion.
-- Mejora de imagenes en pipelines de preimpresion: util para aumentar la resolucion de assets graficos antes de impresion, siempre que se verifique la fidelidad del resultado.
-- Preparacion de datasets de vision por computador: ampliar imagenes de baja resolucion para tareas de entrenamiento, con cautela ante posibles artefactos generados.
-- Mejora de miniaturas y assets web: aumentar la resolucion de imagenes pequenas para su uso en interfaces, previa comprobacion de artefactos.
-- Investigacion en tecnicas de upscaling: servir como referencia cuantizada para comparar calidad frente a otros metodos de superresolucion.
-- Despliegue en hardware de consumo: gracias al formato GGUF, podria ejecutarse en equipos sin GPU de datacenter, aunque el rendimiento real es desconocido.
+- Restauracion de fotografias antiguas o de baja resolucion: el modelo reescala 2x o 4x en un solo paso, con el parametro de creatividad bajo para priorizar la fidelidad al original y evitar inventar detalle.
+- Mejora de assets para videojuegos: upscaling por tiles de texturas y sprites en pipelines de produccion, eligiendo Q4_K_M o Q5_K_M segun el equilibrio memoria/calidad.
+- Preparacion de imagenes para impresion: reescalado 4x de originales pequenos con procesamiento por tiles para mantener la memoria controlada en imagenes grandes.
+- Preprocesado en pipelines de vision por computador: aumentar la resolucion de imagenes de entrada antes de tareas de deteccion o segmentacion, usando INT8 ConvRot para mayor fidelidad.
+- Flujos de trabajo en ComfyUI para artistas y disenadores: nodos dedicados (Load Image, Kandinsky ImageSR 2.0 Model, Load VAE, Upscale, Save Image) que permiten integrar el upscaling en grafos mayores.
+- Despliegue en estaciones de trabajo con 8 GB de VRAM: las variantes Q2_K, Q3_K_S y Q4_K_S permiten ejecutar superresolucion en GPU de consumo con tile batch size 1.
+- Restauracion de material de archivo y digitalizacion: mejora de escaneos y fotogramas con control de creatividad para no alterar el contenido historico.
 
 ## Benchmarks y rendimiento
 
@@ -49,27 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; el repositorio ocupa 17,4 GB, lo que sugiere que el conjunto de pesos cuantizados requiere un espacio en disco de ese orden y una VRAM proporcional a la variante cargada.
-- GPU recomendadas: no disponibles; por el tamano del repositorio, es probable que se requiera una GPU con al menos 16-24 GB de VRAM para las variantes de mayor calidad, aunque no se confirma.
-- Compatibilidad con GPU de consumo: posible en modelos como RTX 3090 o RTX 4090 si la variante GGUF cargada cabe en memoria, sin confirmacion oficial.
-- Opciones de despliegue: herramientas compatibles con GGUF (por ejemplo, llama.cpp u otros runtimes que soporten dicho formato para modelos de imagen); no se especifica compatibilidad con vLLM, TGI u Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no se proporcionan cifras exactas por variante; el autor indica que la coleccion esta pensada para sistemas desde 8 GB de VRAM. Las variantes Q2_K y Q3_K_S cubren los presupuestos mas ajustados; Q8_0 e INT8 ConvRot requieren mas memoria.
+- GPU recomendadas: no disponibles de forma explicita. El diseno apunta a GPU de consumo (el autor menciona sistemas de 8 GB); para las variantes de mayor precision se necesitarian GPU con mas VRAM.
+- Cabe en GPU de consumo: si, segun el autor, incluidas configuraciones de 8 GB con las cuantizaciones mas agresivas y tile batch size 1.
+- Opciones de despliegue: ComfyUI con los nodos personalizados de Kandinsky ImageSR 2.0 (fork con soporte GGUF de RealRebelAI) y ComfyUI-GGUF de city96. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles. Dependen de la arquitectura de GPU, memoria del sistema, resolucion de entrada, tiling y backend de inferencia.
+- Ajustes recomendados: compute dtype Auto, overlap 0.25, tile batch size 1, one-step timestep Auto, fast GELU fusion desactivado, exact mode desactivado, VAE decode mode fast_pixel_blend.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre el modelo base ni sobre alternativas comparables en la documentacion proporcionada.
+| Modelo | Parametros | Tipo | Contexto/pipeline | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| KandinskyImageSR_GGUFs (esta ficha) | ~3,95 mil millones | Difusion single-step, 2x/4x | image-to-image, tiles, VAE FLUX.1 | MIT | Hugging Face, ComfyUI |
+| Kandinsky-ImageSR-2.0 (original) | ~3,95 mil millones | Difusion single-step, 2x/4x | image-to-image | MIT | Hugging Face |
+| Alternativas de superresolucion (p. ej. Real-ESRGAN, SwinIR) | no disponible en la informacion | GAN/CNN de upscaling | image-to-image | no disponible | no disponible |
+
+No se dispone en la informacion proporcionada de datos de benchmarks ni de especificaciones detalladas de modelos competidores para una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card descriptiva: no hay informacion sobre arquitectura, entrenamiento, resoluciones ni metricas de calidad.
-- Riesgo de artefactos y alucinacion visual: los modelos de superresolucion pueden inventar detalles inexistentes en la imagen original.
-- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no es posible evaluar sesgos de contenido.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar que los pesos derivados cumplen las condiciones de la licencia del modelo base original.
-- Sin garantias de calidad ni soporte: repositorio con 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validacion por la comunidad.
-- Formato GGUF: la compatibilidad depende del runtime utilizado; no todos los runtimes soportan modelos de imagen en GGUF.
-- Fecha de creacion futura registrada (2026-11-27): conviene verificar la integridad y procedencia del repositorio antes de su uso.
+- La integracion GGUF esta marcada como experimental por el autor; puede presentar inestabilidad o cambios de API.
+- No debe usarse el Unet Loader GGUF estandar ni KSampler: el modelo requiere su pipeline dedicado de superresolucion.
+- No se debe instalar simultaneamente el pack de nodos original y el fork con soporte GGUF, ya que registran los mismos nodos.
+- El parametro de creatividad alta puede generar detalle inexistente; en restauracion fiel conviene mantenerlo bajo.
+- Riesgo de artefactos o alucinacion visual en texturas y estructuras finas, especialmente con cuantizaciones agresivas (Q2_K, Q3_K_S, W4A8).
+- El rendimiento y la calidad dependen de la resolucion de entrada, el tiling y el backend; no hay cifras publicadas de calidad por variante.
+- Licencia MIT, lo que permite uso comercial, pero conviene verificar las condiciones del modelo base y del VAE de FLUX.1 utilizados.
+- No soporta texto, tool calling ni razonamiento; su unico dominio es la imagen.
+- No se detallan sesgos conocidos en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/realrebelai/KandinskyImageSR_GGUFs
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Repositorio Hugging Face: https://huggingface.co/realrebelai/KandinskyImageSR_GGUFs
+- Modelo base: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0
+- Nodos ComfyUI con soporte GGUF (fork): https://github.com/RealRebelAI/ComfyUI-Kandinsky-ImageSR2_GGUF/tree/feature/gguf-support
+- Nodos ComfyUI originales: https://github.com/NidAll/ComfyUI-Kandinsky-ImageSR2
+- ComfyUI-GGUF: https://github.com/city96/ComfyUI-GGUF
+- VAE FLUX.1 (ae.safetensors): https://huggingface.co/black-forest-labs/FLUX.1-schnell/blob/main/ae.safetensors

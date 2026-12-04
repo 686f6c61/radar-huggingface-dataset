@@ -37,16 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "TheDrummer/Spectre-37B-v1 · Hugging Face",
-      "url": "https://huggingface.co/TheDrummer/Spectre-37B-v1",
-      "snippet": "Machine learning model with 37B parameters. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "bartowski/TheDrummer_Spectre-37B-v1-GGUF · Hugging Face",
-      "url": "https://huggingface.co/bartowski/TheDrummer_Spectre-37B-v1-GGUF",
-      "snippet": "Multimodal This model supports image and audio input. Alongside the quants, this repo includes the multimodal projector files mmproj-TheDrummer_Spectre-37B-v1-bf16.gguf and mmproj-TheDrummer_Spectre-37B-v1-f16.gguf, which pair with any quant above."
-    }
-  ]
+  "sources": []
 }

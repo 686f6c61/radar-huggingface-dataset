@@ -2,100 +2,121 @@
 
 ## Resumen
 
-Russian NPC Voice 125M es un modelo derivado de RuGPT3 Small (ai-forever/rugpt3small_based_on_gpt2) publicado por el usuario sup2ch en Hugging Face. No se trata de un modelo generativo de propósito general, sino de un sistema de selección de réplicas para NPC de videojuegos en ruso: el motor del juego le pasa los hechos actuales de la escena y el modelo elige una introducción corta de un catálogo aprobado por personaje, combinándola con el hecho verificado. El modelo base tiene 125 231 616 parámetros y está pensado para ejecutarse en CPU.
+Russian NPC Voice 125M es un modelo de lenguaje en ruso derivado por fine-tuning de ai-forever/rugpt3small_based_on_gpt2, publicado por el usuario sup2ch en Hugging Face. Está diseñado específicamente como componente de IA para videojuegos: actúa como un rankeador de texto local que selecciona, entre las réplicas predefinidas por el guionista, la más adecuada para un NPC (personaje no jugable), y le añade hechos actuales del estado del juego. El modelo se presenta como una herramienta ligera que puede entrenarse y ajustarse en CPU, sin necesidad de GPU.
 
-La propuesta es interesante porque invierte el paradigma habitual de los NPC conversacionales: en lugar de generar texto libre (con el riesgo de alucinación asociado), el modelo actúa como clasificador y enrutador sobre un conjunto cerrado de frases aprobadas. Según la model card, un clasificador específico para el personaje "Лёва" se entrenó con 40 introducciones positivas, 32 negativos difíciles y 80 introducciones de otros personajes, usando embeddings de RuGPT y características a nivel de carácter.
+La propuesta técnica va más allá de la generación de texto libre: el modelo funciona dentro de un pipeline de "editor de voz" que permite al diseñador del juego etiquetar réplicas por estado de juego (por ejemplo, un NPC puede hablar de forma amistosa durante una tregua y de forma seca tras un rechazo), conservar comparaciones entre pares de respuestas y transferir el estilo aprendido a nuevas réplicas cuando se actualiza el guion. El repositorio incluye informes de resultados con mediciones de latencia en CPU, comparaciones de precisión entre versiones (v1.45 a v1.51) y verificaciones de que los hechos del juego se preservan literalmente en las respuestas.
 
-El modelo es relevante para desarrolladores de juegos que necesiten diálogos de NPC controlados, deterministas y auditables en ruso, con requisitos de hardware mínimos. La información pública disponible es escasa (0 descargas, 0 likes en el momento de la consulta) y la licencia no está declarada, lo que limita su adopción en producción sin aclaraciones del autor.
+Con 125 millones de parámetros, un tamaño de repositorio de 0,1 GB y pesos en safetensors, el modelo es relevante para desarrolladores de juegos independientes o estudios pequeños que necesiten un sistema de diálogo determinista, reproducible y de bajo coste computacional, en lugar de depender de APIs de modelos grandes. Su enfoque en la preservación de hechos y en la evaluación con escenarios reales de Wesnoth lo distingue de los fine-tunes genéricos de chat.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT-2), base RuGPT3 Small |
-| Parametros totales | 125 231 616 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (GPT-2), fine-tune de ai-forever/rugpt3small_based_on_gpt2 |
+| Parámetros totales | 125M (aproximado, según el nombre del modelo) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; el autor menciona build de PyTorch CPU) |
+| Tipos de cuantización | No disponible |
 | Idiomas soportados | Ruso (ru) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (base RuGPT3 Small); artefactos del clasificador empaquetados en ZIP junto a config.json |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se apoya en RuGPT3 Small, un transformer decoder-only de tipo GPT-2 con 125 millones de parámetros y tokenizador adaptado al ruso, publicado por ai-forever y descrito en Zmitrovich et al. (2024). Sobre esa base, el autor entrena un clasificador de personaje que puntúa introducciones candidatas a partir de embeddings de RuGPT y de rasgos a nivel de carácter. Además, el sistema incorpora un motor de reglas que hace coincidir los hechos de la escena con prefijos de pregunta declarados por el desarrollador (`when`), y normaliza espacios al trasladar el hecho a la respuesta.
+El modelo parte de rugpt3small_based_on_gpt2, un transformer decoder-only de la familia GPT-2 entrenado en ruso por ai-forever. Sobre esa base, sup2ch aplica un fine-tuning orientado a una tarea concreta: el ranking de réplicas de NPC condicionado por el estado del juego. No se especifica en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset, aunque la model card indica que las escenas de entrenamiento se basan en escenarios del juego Wesnoth, con anotaciones manuales de estilo y de hechos del juego.
 
-El entrenamiento del clasificador es deliberadamente ligero: según la model card, con cuatro hilos de CPU tarda 4,2 s incluyendo la carga de la base y la escritura de pesos, y un reentrenamiento desde cero tarda 10,4 s reproduciendo pesos y vocabulario de forma bit a bit. No se documenta el volumen de tokens de preentrenamiento (corresponde al informe de RuGPT3 Small), ni si hubo RLHF o DPO; el ajuste descrito es supervisado sobre un catálogo pequeño de frases aprobadas. La innovación destacable no es arquitectónica, sino de diseño: separar la generación de texto libre de la selección de réplicas, restringiendo la salida a un catálogo auditado y a hechos verificados por el motor del juego.
+La innovación principal no está en la arquitectura del modelo, sino en el sistema de entrenamiento incremental que lo rodea. El comando `npc.incremental_context_voice` permite aplicar los cambios del editor a un conjunto ya entrenado sin reconstruirlo por completo: según las mediciones, con 1536 líneas de entrada la reconstrucción completa tarda 411,6 ms en CPU, mientras que la edición incremental tarda 26,6 ms. El sistema conserva las comparaciones entre pares de réplicas (preferencias del autor) y los hechos del juego a través de actualizaciones del guion mediante el flag `--keep-from`, y puede transferir el estilo aprendido a nuevas réplicas con `--carry-style`. El entrenamiento de un perfil de voz sobre ocho líneas tarda entre 6,5 y 9,0 ms en CPU, lo que permite iterar en el editor en tiempo real.
 
 ## Capacidades
 
-- Selección de réplicas de NPC a partir de un catálogo aprobado por personaje, en ruso.
-- Enrutamiento de hechos de escena: el motor pasa hechos tipificados (`info`, `offer`, `deny`) y el modelo elige la introducción adecuada.
-- Coincidencia por prefijos de pregunta con conjuntos alternativos (`when`), permitiendo varias formulaciones para un mismo hecho.
-- Normalización de espacios al insertar el hecho en la respuesta.
-- Respuesta de "sin información" cuando la pregunta no coincide con ninguna regla.
-- Clasificador específico para el personaje "Лёва"; para "Прасковья" y "Вера" se usa el clasificador previo.
-- Ejecución en CPU con `setup_cpu(4)` (cuatro hilos), sin requisito de GPU.
-- No se documentan capacidades de tool calling genérico, agentes multi-paso, visión, audio ni modo "thinking".
+- Selección de réplicas de NPC: dado un conjunto de respuestas candidatas del guionista, el modelo elige la más adecuada para el estado actual del juego.
+- Condicionamiento por estado: un flag de contexto (`context_ids`) selecciona el perfil de voz adecuado (por ejemplo, amistoso en tregua, seco tras rechazo).
+- Preservación de hechos: el modelo añade hechos actuales del juego a la réplica seleccionada y mantiene la coherencia literal de esos hechos entre versiones.
+- Aprendizaje de estilo por personaje: permite entrenar y ajustar la "voz" de un NPC concreto a partir de ejemplos etiquetados.
+- Entrenamiento incremental en CPU: actualización de perfiles y comparaciones sin reentrenamiento completo.
+- Transferencia de estilo a nuevas réplicas al actualizar el guion.
+- Edición de comparaciones guardadas: inversión explícita de una preferencia y recálculo de puntuaciones.
+- Funcionamiento local sin GPU: todas las mediciones de latencia reportadas son en CPU.
+- Integración con editor web (playground) y CLI, con importación de JSONL.
+- Idioma: únicamente ruso.
 
 ## Casos de uso
 
-- **NPC de taller o mecánico en un juego ruso**: el motor actualiza la disponibilidad del elevador tras una reparación y el modelo selecciona la introducción de Лёва que anuncia el nuevo estado, insertando el hecho verificado ("Подъёмник можно проверить сейчас."). Es adecuado porque la salida queda restringida a frases aprobadas y a hechos del motor.
-- **Personajes con estado dinámico (precios, horarios, stock)**: cada cambio de estado se pasa como hecho tipificado y el modelo elige la introducción correcta entre las del catálogo, evitando que el NPC invente cifras.
-- **Diálogos con múltiples personajes en un mismo juego**: el sistema soporta tres personajes (Лёва, Прасковья, Вера) con clasificadores separados, lo que permite reutilizar el mismo motor para distintos NPC.
-- **Prototipado rápido en CPU**: gracias al entrenamiento en segundos y a la inferencia en CPU, un equipo de diseño puede iterar catálogos de frases y reglas de coincidencia sin infraestructura GPU.
-- **Sistemas de diálogo auditables en producción**: al no generar texto libre, cada respuesta es trazable a una entrada del catálogo y a un hecho del motor, lo que facilita revisiones de contenido y localización.
-- **Modding y juegos independientes en ruso**: el paquete se descarga con el CLI de Hugging Face y se ejecuta con Python 3.12 y PyTorch CPU, lo que encaja en pipelines de build modestos.
-- **Evaluación de sistemas de NPC con hechos verificados**: la model card documenta una prueba ciega con 24 escenas y pares con cambio de estado, útil como referencia metodológica para validar NPC con hechos anclados.
+- Diálogo de NPC en juegos de estrategia por turnos: el modelo selecciona la réplica adecuada entre las escritas por el guionista según el estado de la partida (tregua, rechazo, alianza), como se validó con escenarios de Wesnoth. Es adecuado porque el conjunto de respuestas está acotado y el modelo solo rankea, reduciendo el riesgo de texto fuera de personaje.
+- Sistemas de reputación dinámica: cuando la relación con una facción cambia, el flag de contexto conmuta el perfil de voz del NPC sin reentrenar el modelo, manteniendo la coherencia narrativa.
+- Iteración rápida de guion en producción: el editor permite cargar JSONL con réplicas nuevas y reentrenar el perfil en 9-13 ms en CPU, lo que facilita ciclos de prueba con guionistas sin infraestructura de GPU.
+- Localización y doblaje: al preservar los hechos del juego de forma literal entre versiones, el pipeline puede alimentar sistemas de texto a voz para generar audio de NPC sin riesgo de contradicciones factuales.
+- Prototipado de IA conversacional en estudios pequeños: el modelo cabe en un repositorio de 0,1 GB y se ejecuta en CPU, por lo que puede integrarse en el propio motor del juego o en un servicio ligero.
+- Mantenimiento de coherencia tras actualizaciones de contenido: el flag `--keep-from` conserva las comparaciones y hechos al actualizar el guion, evitando regresiones en el comportamiento de los NPC ya validados.
+- Evaluación automatizada de calidad de diálogo: los informes incluidos (context-voice-result.json, context-choices-result.json) sirven como base para pruebas de regresión de estilo y factualidad en pipelines de CI.
 
 ## Benchmarks y rendimiento
 
-La model card no reporta benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Sí incluye una evaluación ciega propia sobre 24 escenas nuevas con etiquetas mezcladas y un revisor independiente:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card incluye, en cambio, métricas internas de la tarea de selección de réplicas y de latencia en CPU:
 
-| Modo | Лёва, hechos | Лёва, hechos y carácter | Todos los NPC, hechos | Pares con cambio de estado |
-|---|---:|---:|---:|---:|
-| Versión anterior | 14/14 | 3/14 | 24/24 | 5/5 |
-| Catálogo verificado | 14/14 | 8/14 | 24/24 | 5/5 |
-| Catálogo verificado y clasificador de Лёва | 14/14 | 12/14 | 24/24 | 5/5 |
+| Prueba | v1.49 | Solo réplicas seleccionadas | Selecciones y alternativas |
+|---|---:|---:|---:|
+| Cambio de estilo en escenas nuevas | 44/64 | 42/64 | 48/64 |
+| Ambas respuestas correctas en pares estables | 9/24 | 12/24 | 12/24 |
+| Selecciones del autor en entrenamiento | 20/32 | 32/32 | 32/32 |
 
-En comparación por pares de Лёва frente a la versión anterior, con el catálogo verificado se observaron 6 mejoras y 1 empeoramiento; con el clasificador de Лёва, 9 mejoras y 0 empeoramientos. Las respuestas de Прасковья y Вера coincidieron en las 10 escenas evaluadas. No se han publicado resultados de benchmarks estándar en la información disponible.
+| Conjunto Wesnoth | Perfil general | Por estado | Hechos preservados |
+|---|---:|---:|---:|
+| Principal | 16/32 | 28/32 | 32/32 |
+| Reserva | 16/32 | 23/32 | 32/32 |
+
+| Líneas de entrada | Reconstrucción completa (ms) | Edición incremental (ms) |
+|---|---:|---:|
+| 192 | 58,2 | 6,6 |
+| 768 | 215,1 | 20,2 |
+| 1536 | 411,6 | 26,6 |
+
+| Comparaciones guardadas | v1.46 (CPU) | v1.47 (CPU) |
+|---|---:|---:|
+| Cadena de 12 pares | 3,8 ms | 3,7 ms |
+| Cadena de 100 pares | 80,5 ms | 68,0 ms |
+| Cadena de 2000 pares | 3,79 s | 1,24 s |
+| 2000 pares, mayoritariamente independientes | 1,76 s | 812,4 ms |
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el autor indica `setup_cpu(4)` (cuatro hilos) y una build de PyTorch para CPU (`torch>=2.6,<3`), lo que sugiere que el modelo está pensado para ejecutarse sin GPU.
-- VRAM estimada: no disponible; al ejecutarse en CPU, la memoria relevante es la RAM del sistema, no la VRAM.
-- GPU recomendadas: no aplica según la documentación; no se especifican GPU compatibles.
-- ¿Cabe en GPU consumer? No se documenta; el diseño apunta a CPU.
-- Opciones de despliegue: el autor proporciona un paquete propio (`npc.prepare`, `npc.approved`, `npc.model`) con Python 3.12 y PyTorch CPU; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; solo se documenta el tiempo de entrenamiento del clasificador (4,2 s con cuatro hilos de CPU, 10,4 s desde cero).
+- VRAM estimada para inferencia: no disponible de forma explícita; con 125M de parámetros, la inferencia en FP32 requiere aproximadamente 0,5 GB y en FP16 unos 0,25 GB, aunque estas cifras no están confirmadas en la información proporcionada.
+- GPU recomendadas: no se especifican; el modelo está diseñado para ejecutarse en CPU.
+- Cabe en GPU de consumo: sí, por tamaño, aunque no se documenta soporte de CUDA.
+- Opciones de despliegue: el repositorio incluye un editor web (playground) y una CLI propia; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el reentrenamiento de un perfil de ocho líneas tarda 6,5-9,0 ms en CPU; la edición incremental con 1536 líneas tarda 26,6 ms; las cadenas de 2000 comparaciones tardan entre 0,8 y 3,8 s en CPU según la versión.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| sup2ch/russian-npc-125m | 125 231 616 | No disponible | Clasificador de réplicas + hechos anclados, ruso | No disponible | Hugging Face (0 descargas) |
-| ai-forever/rugpt3small_based_on_gpt2 | 125 M aprox. | No disponible en esta ficha | Generación de texto libre en ruso | No disponible en esta ficha | Hugging Face (modelo base) |
-| Modelos de NPC basados en LLM generativo | Variable | Variable | Generación libre con prompts | Variable | Variable |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base, ai-forever/rugpt3small_based_on_gpt2, es el punto de referencia natural, pero no se aportan métricas comparativas entre ambos. Tampoco se documentan alternativas de la misma categoría (rankeadores de diálogo para videojuegos en ruso) en la información disponible.
 
-No se dispone de información suficiente para comparar rendimiento numérico con alternativas de la misma categoría; la comparativa se limita a enfoque, tamaño y disponibilidad.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| sup2ch/russian-npc-125m | 125M | No disponible | No disponible | Hugging Face |
+| ai-forever/rugpt3small_based_on_gpt2 | No disponible | No disponible | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La licencia no está declarada, por lo que no se puede confirmar el uso comercial sin consultar al autor.
-- El modelo solo soporta ruso; no hay evidencia de capacidades multilingües.
-- La calidad depende críticamente de la veracidad de los hechos, de las reglas de coincidencia (`when`) y del catálogo de frases; un catálogo pobre o reglas mal definidas degradan la respuesta.
-- El sistema no genera texto libre: fuera del catálogo aprobado y de los hechos del motor, la respuesta es "sin información".
-- Riesgo de alucinación: bajo por diseño en el enrutamiento de hechos, pero los embeddings del clasificador pueden elegir una introducción poco adecuada si el catálogo es ambiguo.
-- Sesgos conocidos: no documentados; al entrenarse con frases originales del autor, los sesgos del corpus base de RuGPT3 Small no se detallan en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes, sin pipeline declarado, lo que indica ausencia de validación por la comunidad.
-- La evaluación se limita a 24 escenas y tres personajes; no hay evidencia de generalización a otros dominios o personajes.
-- El paquete requiere descargar por separado la base RuGPT3 Small desde una revisión fijada y verificar SHA-256, lo que añade pasos operativos.
+- El modelo solo soporta ruso; no se ha validado su comportamiento en otros idiomas.
+- La licencia no está especificada, lo que impide confirmar si el uso comercial está permitido. Es imprescindible contactar con el autor antes de integrarlo en un producto.
+- El modelo no genera texto libre: selecciona entre réplicas predefinidas y añade hechos del juego. Su utilidad depende de que el guionista proporcione un conjunto adecuado de candidatas.
+- Los resultados reportados provienen de escenarios de Wesnoth y de conjuntos sintéticos; no hay evidencia de generalización a otros juegos o dominios.
+- El riesgo de alucinación existe en la selección de hechos si el estado del juego no se actualiza correctamente, aunque el diseño busca preservar los hechos de forma literal.
+- No se documentan sesgos conocidos, pero al ser un fine-tune de un modelo ruso de GPT-2, puede heredar sesgos del corpus original.
+- La longitud de contexto no está especificada, lo que limita la planificación de integraciones con historiales largos.
+- No se documentan procesos de RLHF o DPO; el ajuste se basa en comparaciones humanas de estilo y hechos.
+- El rendimiento en CPU es bueno para la tarea de ranking, pero las cadenas de comparaciones muy largas (2000 pares) pueden tardar segundos, lo que requiere diseño de caché o procesamiento por lotes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sup2ch/russian-npc-125m
+- Hugging Face: https://huggingface.co/sup2ch/russian-npc-125m
 - Modelo base: https://huggingface.co/ai-forever/rugpt3small_based_on_gpt2
-- Revisión fijada de la base: https://huggingface.co/ai-forever/rugpt3small_based_on_gpt2/tree/a9307e696cd3c5b7f953ff4cb19d76a4d81821d5
-- Artículo de RuGPT3 (Zmitrovich et al., 2024): https://aclanthology.org/2024.lrec-main.45/
-- Documentación de estadísticas de descargas de Hugging Face: https://huggingface.co/docs/hub/models-download-stats
-- Índice de PyTorch CPU: https://download.pytorch.org/whl/cpu
+- Editor (PLAYGROUND.md): https://huggingface.co/sup2ch/russian-npc-125m/blob/main/PLAYGROUND.md
+- Conexión y reproducción (CONTEXT_VOICE.md): https://huggingface.co/sup2ch/russian-npc-125m/blob/main/CONTEXT_VOICE.md
+- Refinamiento de voz (REFINE_VOICE.md): https://huggingface.co/sup2ch/russian-npc-125m/blob/main/REFINE_VOICE.md
+- Resultados incrementales: https://huggingface.co/sup2ch/russian-npc-125m/blob/main/context-incremental-result.json
+- Resultados por personajes: https://huggingface.co/sup2ch/russian-npc-125m/blob/main/context-choices-result.json
+- Resultados de voz por estado: https://huggingface.co/sup2ch/russian-npc-125m/blob/main/context-voice-result.json
+- Resultados de API y CLI: https://huggingface.co/sup2ch/russian-npc-125m/blob/main/playground-script-result.json
+- Velocidad de edición protegida: https://huggingface.co/sup2ch/russian-npc-125m/blob/main/guarded-edit-speed-result.json
+- Resultados de edición exacta: https://huggingface.co/sup2ch/russian-npc-125m/blob/main/exact-edit-result.json

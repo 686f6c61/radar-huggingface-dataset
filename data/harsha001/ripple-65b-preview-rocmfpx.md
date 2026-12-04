@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Ripple-65B-Preview-ROCmFPX es una cuantizacion GGUF del modelo Ripple-65B-abliterated, publicada por el usuario Harsha001 en Hugging Face. El modelo base, a su vez, es una version "abliterated" (es decir, con las capas de rechazo mitigadas mediante tecnicas de abliteracion) de un modelo de 65.000 millones de parametros orientado a generacion de texto conversacional. La variante ROCmFPX esta especificamente optimizada para ejecutarse en hardware AMD, en particular en plataformas con memoria unificada como Strix Halo, segun indican las etiquetas del repositorio.
+Ripple-65B-Preview-ROCmFPX es una cuantizacion GGUF del modelo Ripple-65B-abliterated, publicada por el usuario Harsha001 en Hugging Face. Se trata de una variante "abliterated" (es decir, con las direcciones de rechazo eliminadas del espacio de activaciones) del modelo base Ripple-65B, reempaquetada en formato GGUF y optimizada para su ejecucion en hardware AMD, en concreto en plataformas Strix Halo mediante el formato ROCmFPX. El modelo cuenta con 64.782.690.001 parametros totales, lo que lo situa en la categoria de 65B.
 
-El modelo cuenta con 64.782.690.001 parametros totales y se distribuye exclusivamente en formato GGUF cuantizado, con un tamano de repositorio de 332 GB. No se dispone de informacion publica sobre la arquitectura interna, la longitud de contexto, los datos de entrenamiento ni los idiomas soportados mas alla de lo que indican las etiquetas del repositorio. La licencia declarada es Apache 2.0, aunque el acceso al repositorio esta restringido y requiere aceptar condiciones en Hugging Face.
+La relevancia de esta publicacion es doble. Por un lado, ofrece una via para ejecutar un modelo de ~65B en hardware de consumo AMD mediante cuantizacion GGUF con tablas de importancia (imatrix), un nicho poco cubierto frente al ecosistema dominado por CUDA. Por otro lado, al derivar de una version abliterated, esta pensada para escenarios donde se requiere minimizar rechazos del modelo, algo relevante en investigacion sobre alineamiento y en aplicaciones creativas o de rol.
 
-La relevancia de esta publicacion radica en su enfoque en hardware AMD: la mayoria de cuantizaciones GGUF de gran tamano estan optimizadas para CUDA/NVIDIA, mientras que ROCmFPX apunta explicitamente a GPUs AMD y a plataformas de memoria unificada como Strix Halo, lo que amplia las opciones de despliegue local de modelos de 65B en ecosistemas no-NVIDIA. El modelo incluye ademas una matriz de importancia (imatrix) para mejorar la calidad de la cuantizacion.
+No se dispone de informacion sobre la arquitectura interna del modelo base, el numero de tokens de entrenamiento ni los idiomas soportados mas alla de lo que indica la model card. El acceso al repositorio esta restringido (gated) y requiere aceptar las condiciones en Hugging Face. La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer, inferido por el formato GGUF y el pipeline text-generation) |
-| Parametros totales | 64.782.690.001 |
+| Arquitectura | no disponible (modelo base Ripple-65B, detalles no publicados en la informacion) |
+| Parametros totales | 64.782.690.001 (~65B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF cuantizado con imatrix (niveles concretos no disponibles) |
+| Tipos de cuantizacion | GGUF (variantes ROCmFPX, con imatrix) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion publica sobre la arquitectura interna del modelo base Ripple-65B-abliterated. Por el tamano (64.782.690.001 parametros) y el pipeline declarado (text-generation), se trata de un modelo de lenguaje de gran escala, presumiblemente basado en transformer, aunque no se confirma en la informacion proporcionada. La designacion "abliterated" indica que se ha aplicado una tecnica de abliteracion para reducir o eliminar las capas de rechazo del modelo original, lo que afecta a su comportamiento ante solicitudes que el modelo base rechazaria.
+No se dispone de informacion detallada sobre la arquitectura del modelo base Ripple-65B en la documentacion proporcionada. Por el tamano (64.782.690.001 parametros) y la nomenclatura habitual de la comunidad, se trata presumiblemente de un transformer decoder-only de ~65B, pero no se confirma en la informacion disponible. Tampoco se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La variante ROCmFPX anade una cuantizacion GGUF con matriz de importancia (imatrix), una tecnica que pondera la importancia de cada peso durante la cuantizacion para preservar mejor la calidad en las capas mas sensibles. El sufijo "ROCmFPX" y las etiquetas "amd" y "strix-halo" sugieren que la cuantizacion esta ajustada para el stack ROCm de AMD y para plataformas con memoria unificada, aunque no se detallan los parametros exactos de cuantizacion ni el proceso de calibracion de la imatrix. No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La innovacion tecnica destacable de esta publicacion concreta es el proceso de cuantizacion: se ha generado un GGUF con tablas de importancia (imatrix) y un formato denominado ROCmFPX, orientado a la ejecucion en GPUs AMD, especificamente en plataformas Strix Halo. Ademas, el modelo deriva de una version abliterated, en la que se han eliminado las direcciones de activacion asociadas al rechazo, lo que modifica el comportamiento del modelo en conversaciones sensibles.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el pipeline declarado es text-generation y la etiqueta "conversational" indica uso orientado a dialogo.
-- Modelo "abliterated": las capas de rechazo han sido mitigadas, lo que modifica el comportamiento ante solicitudes restringidas en el modelo original.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que puede desplegarse detras de APIs compatibles con el formato de endpoints de Hugging Face.
-- Ejecucion en hardware AMD: optimizado para ROCm y plataformas Strix Halo con memoria unificada.
-- Cuantizacion con imatrix: orientada a preservar calidad en el proceso de compresion.
-- No se dispone de informacion sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues especificas.
+- Generacion de texto conversacional: el tag "conversational" indica que el modelo esta orientado a dialogos multi-turno.
+- Modo abliterated: reduce los rechazos ante peticiones que el modelo original declinaria, util para investigacion y generacion creativa.
+- Inferencia en hardware AMD: el formato ROCmFPX esta pensado para GPUs AMD, incluida la plataforma Strix Halo.
+- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que puede servirse mediante infraestructura de inferencia estandar.
+- Soporte de tool calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: no disponible en la informacion.
+- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo AMD: el modelo esta cuantizado en GGUF con soporte ROCm, lo que permite ejecutarlo en GPUs AMD y en plataformas Strix Halo con memoria unificada, un escenario donde las alternativas optimizadas para CUDA no son viables.
-- Experimentacion con modelos de 65B en hardware de consumo: la cuantizacion GGUF permite cargar el modelo en configuraciones con memoria unificada amplia, facilitando la investigacion sin acceso a clusters NVIDIA.
-- Generacion de texto conversacional en entornos controlados: la etiqueta "conversational" y el pipeline text-generation lo hacen adecuado para prototipos de chatbot y generacion de respuestas, siempre que se acepten las condiciones de acceso.
-- Investigacion sobre abliteracion: al ser una variante abliterated, sirve para estudiar el efecto de la eliminacion de capas de rechazo en el comportamiento del modelo, comparandolo con el modelo original.
-- Evaluacion de tecnicas de cuantizacion con imatrix: util para medir la degradacion de calidad de la cuantizacion GGUF con matriz de importancia en un modelo de gran tamano.
-- Integracion en pipelines compatibles con endpoints: la etiqueta "endpoints_compatible" permite desplegarlo detras de servicios que consumen APIs con formato estandar de Hugging Face, facilitando su inclusion en aplicaciones existentes.
+- Investigacion sobre alineamiento y seguridad: la variante abliterated permite estudiar como cambia el comportamiento del modelo al eliminar las direcciones de rechazo, comparando respuestas con el modelo original en tareas de evaluacion de sesgos y robustez.
+- Generacion creativa sin restricciones excesivas: escritura de ficcion, guiones o narrativa donde el modelo original podria rechazar tematicas adultas o controvertidas; el caracter abliterated reduce esas fricciones.
+- Despliegue en estaciones de trabajo AMD: gracias al formato ROCmFPX e imatrix, puede ejecutarse en equipos con GPU AMD (Strix Halo) sin depender de CUDA, lo que resulta util en entornos con hardware AMD ya adquirido.
+- Experimentacion con cuantizacion GGUF: sirve como caso de estudio para comparar calidad y velocidad entre cuantizaciones ROCmFPX y otras variantes GGUF del mismo modelo base.
+- Chatbot local de proposito general: con ~65B parametros y formato GGUF, puede servir como asistente conversacional autoalojado en una maquina con suficiente VRAM o memoria unificada.
+- Evaluacion comparativa de modelos abliterated: util para benchmarks internos que midan la degradacion de capacidades (razonamiento, codigo) tras el proceso de abliteration y cuantizacion.
 
 ## Benchmarks y rendimiento
 
@@ -51,28 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; el repositorio ocupa 332 GB, lo que sugiere que las cuantizaciones incluidas requieren un espacio en disco y memoria considerables. Para un modelo de 65B, las cuantizaciones tipicas de 4 bits rondan los 35-40 GB, pero no se confirman los niveles incluidos.
-- GPU recomendadas: el modelo esta orientado a hardware AMD con ROCm; las etiquetas mencionan Strix Halo (APU con memoria unificada). No se especifican modelos concretos de GPU AMD ni NVIDIA.
-- Cabe en GPU de consumo: no confirmado; depende del nivel de cuantizacion y de la memoria unificada o VRAM disponible. Las plataformas Strix Halo con memoria unificada son el objetivo declarado.
-- Opciones de despliegue: formato GGUF, compatible con llama.cpp y derivados (Ollama, entre otros). La etiqueta "endpoints_compatible" sugiere soporte de despliegue via APIs. No se confirma soporte de vLLM ni TGI.
+- VRAM estimada: no disponible de forma oficial. Como referencia orientativa para un modelo de ~65B en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 35-40 GB y las de 8 bits en torno a 65-70 GB, aunque estas cifras no las confirma la model card.
+- GPU recomendadas: el formato ROCmFPX apunta a GPUs AMD; la plataforma Strix Halo (memoria unificada) es el objetivo declarado. No se especifican modelos concretos de GPU AMD ni NVIDIA.
+- Cabe en GPU de consumo: no disponible; un modelo de este tamano excede la VRAM de GPUs de consumo convencionales salvo en configuraciones de memoria unificada o cuantizaciones muy agresivas.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) por el formato GGUF; el tag "endpoints_compatible" sugiere compatibilidad con servidores de inferencia estandar.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria con datos verificables de parametros, contexto, rendimiento y licencia.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Ripple-65B-Preview-ROCmFPX | ~65B | no disponible | GGUF (ROCmFPX) | Apache 2.0 | Objetivo AMD/Strix Halo, abliterated |
+| Ripple-65B-abliterated-GGUF (base) | ~65B | no disponible | GGUF | Apache 2.0 | Modelo del que deriva esta cuantizacion |
+| Otras cuantizaciones GGUF de ~65B | ~65B | variable | GGUF | variable | No se dispone de datos comparativos en la informacion |
+
+No se dispone de datos de rendimiento que permitan una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Modelo abliterated: la mitigacion de las capas de rechazo implica que el modelo puede generar contenido que el modelo original rechazaria, con los riesgos asociados en produccion.
-- Falta de documentacion: no se dispone de informacion sobre arquitectura, contexto, datos de entrenamiento, idiomas ni benchmarks, lo que dificulta evaluar su idoneidad para casos concretos.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de gran escala; no se han publicado evaluaciones especificas para este modelo.
-- Sesgos: no documentados; al desconocerse el dataset de entrenamiento, no es posible evaluar sesgos conocidos.
-- Licencia Apache 2.0 declarada, pero el acceso gated puede imponer condiciones adicionales que conviene revisar antes de un uso comercial.
-- Compatibilidad de hardware limitada: la optimizacion para ROCm/Strix Halo puede implicar un rendimiento suboptimo en otros entornos.
-- El modelo base es una cuantizacion GGUF de otro modelo, por lo que la calidad final depende de la cuantizacion original y de la re-cuantizacion ROCmFPX.
+- Modelo abliterated: la eliminacion de las direcciones de rechazo puede aumentar la probabilidad de generar contenido danino, ofensivo o inseguro; no es recomendable su uso directo en produccion orientada al publico sin filtros adicionales.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; como todo modelo de gran tamano, puede inventar datos con seguridad aparente.
+- Idiomas: no se especifican los idiomas soportados, por lo que el rendimiento en castellano es incierto.
+- Contexto: se desconoce la longitud de ventana, lo que impide planificar casos de uso con documentos largos.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base y el proceso de abliteration pueden conllevar obligaciones adicionales no detalladas; conviene revisar la licencia del modelo original.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
+- Trazabilidad limitada: el autor es un usuario individual (Harsha001) y no se documentan el proceso de cuantizacion ni las metricas de calidad; la reproducibilidad no esta garantizada.
+- Hardware: el formato ROCmFPX esta orientado a AMD; en GPUs NVIDIA puede no ser la opcion mas eficiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Harsha001/Ripple-65B-Preview-ROCmFPX
+- Modelo en Hugging Face: https://huggingface.co/Harsha001/Ripple-65B-Preview-ROCmFPX
 - Modelo base: https://huggingface.co/orcarouter/Ripple-65B-abliterated-GGUF

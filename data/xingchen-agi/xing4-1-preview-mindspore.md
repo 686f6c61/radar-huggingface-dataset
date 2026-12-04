@@ -2,92 +2,95 @@
 
 ## Resumen
 
-Xing4.1-Preview es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por China Telecom Artificial Intelligence Technology (Beijing) Co., Ltd., dentro de la familia Xing (anteriormente TeleChat). Cuenta con 285.000 millones de parámetros totales y 17.000 millones de parámetros activos por token, y esta disenado especificamente para tareas de codigo agentico y flujos de agentes de horizonte largo, con una ventana de contexto nativa de 1 millon de tokens. Su propuesta diferencial es haber sido entrenado integramente sobre hardware domestico chino: 8.192 chips Ascend 910C con el framework MindSpore.
+Xing4.1-Preview-MindSpore es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por China Telecom Artificial Intelligence Technology (Beijing) Co., Ltd., dentro de la familia Xing (anteriormente conocida como TeleChat). Se distribuye en este repositorio en su variante para el framework MindSpore, mientras que la version en formato PyTorch para Hugging Face Transformers se publica en un repositorio separado. El modelo cuenta con 285.000 millones de parametros totales y 17.000 millones de parametros activos por token, y esta disenado especificamente para tareas de codigo agentico y flujos de trabajo de agentes de largo horizonte, con una ventana de contexto nativa de 1 millon de tokens.
 
-La arquitectura combina Multi-head Latent Attention (MLA) con DeepSeek Sparse Attention (DSA), una eleccion de diseno consciente del hardware que prioriza operaciones matriciales (unidades Cube del Ascend 910C) frente a alternativas de atencion lineal hibrida como KDA o GDN, cuyo coste en unidades vectoriales resulta menos eficiente en la pila software actual del acelerador. El modelo adopta ademas una estructura "ancha y poco profunda" (45 capas, hidden size 4096, FFN denso de 18432) para maximizar la intensidad aritmetica y la reutilizacion de datos.
+La relevancia tecnica del modelo radica en su co-diseno hardware-software para los aceleradores Ascend 910C: la arquitectura se ha moldeado para aprovechar la elevada proporcion de computo matricial (unidades Cube) y las limitaciones de computo vectorial de dichos chips, en lugar de portar un modelo preexistente. Para ello combina Multi-head Latent Attention (MLA) con DeepSeek Sparse Attention (DSA), y el entrenamiento se ha llevado a cabo con 8.192 chips Ascend 910C sobre el framework MindSpore.
 
-Es relevante ahora porque representa uno de los primeros intentos publicos de entrenar un modelo frontera de escala ~300B con contexto de 1M sobre un stack totalmente no-NVIDIA (Ascend + MindSpore), y porque publica pesos en formato MindSpore, un ecosistema con escasa representacion en modelos de este tamano. El repositorio ocupa 573,2 GB y se distribuye con codigo personalizado (`custom_code`), lo que implica requisitos de carga no estandar.
+El modelo se posiciona como una alternativa de frontera para despliegues en infraestructura nacional china y para integraciones con arneses de agentes populares (Codex, OpenCode, Pi, Claude Code, WorkBuddy). Su licencia Apache 2.0 facilita la adopcion comercial, aunque el repositorio ocupa 573,2 GB y esta orientado a infraestructura de centro de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer MoE con MLA + DeepSeek Sparse Attention (DSA) |
-| Parametros totales | 285B |
-| Parametros activos | 17B por token |
-| Longitud de contexto | 1M tokens (nativo) |
+| Parametros totales | 285.000 millones |
+| Parametros activos | 17.000 millones por token |
+| Longitud de contexto | 1.000.000 tokens (nativo) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | MindSpore (existe version PyTorch en repositorio separado) |
-
-Otros datos tecnicos relevantes: 45 capas, hidden size 4096, FFN denso intermedio de 18432, vocabulario personalizado para agentes y codigo.
+| Licencia | Apache 2.0 |
+| Formato de pesos | MindSpore (variante PyTorch en repositorio separado) |
+| Capas | 45 |
+| Hidden size | 4096 |
+| Dense FFN intermediate | 18432 |
+| Framework de entrenamiento | MindSpore |
+| Hardware de entrenamiento | 8.192 Ascend 910C |
+| Tamano del repositorio | 573,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Sparse Mixture-of-Experts que combina MLA (Multi-head Latent Attention, con representaciones Key-Value comprimidas) y DSA (DeepSeek Sparse Attention) para reducir la complejidad del calculo de atencion en secuencias largas. La eleccion de DSA frente a alternativas de atencion lineal hibrida (KDA, GDN) responde a un analisis de hardware: DSA se apoya principalmente en operaciones de multiplicacion matricial, alineadas con las unidades Cube del Ascend 910C, mientras que las arquitecturas hibridas lineales exigen gating, actualizacion de estado y operaciones de scan que saturan las unidades vectoriales y dependen en exceso de la fusion de operadores en la pila software disponible.
+Xing4.1-Preview emplea una arquitectura Sparse Mixture-of-Experts que combina Multi-head Latent Attention (MLA) con DeepSeek Sparse Attention (DSA), ambas tomadas de DeepSeek V3.2 para mejorar la eficiencia de inferencia. La eleccion de DSA frente a alternativas de atencion lineal hibrida (KDA, GDN) responde a un criterio de co-diseno con el hardware: DSA se apoya principalmente en operaciones de multiplicacion matricial, alineadas con las unidades Cube del Ascend 910C, mientras que las arquitecturas lineales hibridas exigen un rendimiento vectorial y una fusion de operadores que el stack software actual del 910C no aprovecha bien. La red adopta un diseno "ancho y poco profundo" (45 capas, hidden size 4096, FFN denso de 18432) para elevar la intensidad aritmetica y la reutilizacion de datos en los operadores matriciales, reduciendo al mismo tiempo la sobrecarga secuencial por capa.
 
-El entrenamiento se realizo sobre 8.192 chips Ascend 910C con MindSpore. Destacan varias decisiones de co-diseno hardware-software: una estrategia de paralelismo hibrido ("shard dentro de super-pods, replicar entre super-pods") que sustituye el paralelismo de pipeline para eliminar burbujas, con AllGather y ReduceScatter intra-super-pod y AllReduce de gradientes inter-super-pod solapados asincronamente con el paso backward; un optimizador Muon basado en propietario (owner-based) que realiza la ortogonalizacion de Newton-Schulz de cada matriz 2D una sola vez en un dispositivo designado y la difunde por broadcast, evitando reconstrucciones redundantes de matrices completas; y un vocabulario personalizado construido a partir de estadisticas de subpalabras, frecuencias y pointwise mutual information sobre corpus de trayectorias de agentes, llamadas a herramientas y repositorios de codigo. Este vocabulario reduce el numero de tokens un 16% en escenarios de agente y un 23% en escenarios de codigo con el mismo tamano de vocabulario. No se especifica en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO.
+El entrenamiento se ejecuto sobre 8.192 chips Ascend 910C con MindSpore. Entre las innovaciones destacadas figuran: una estrategia de paralelismo hibrido ("shard dentro de superpods, replicacion entre superpods") que sustituye el paralelismo de pipeline para eliminar burbujas, con solapamiento asincrono de AllGather/ReduceScatter intra-superpod y AllReduce inter-superpod; un optimizador Muon basado en propietario (Owner-based) que realiza la ortogonalizacion Newton-Schulz de cada matriz 2D una sola vez en un dispositivo designado y la difunde, manteniendo intacto el layout de sharding de parametros y momentos; y un vocabulario personalizado para escenarios de agente y codigo, construido mediante estadisticas de subpalabras, frecuencias y PMI sobre corpus de trayectorias de agente, tool calls y repositorios de codigo, que reduce el numero de tokens un 16% en escenarios de agente y un 23% en escenarios de codigo con el mismo tamano de vocabulario. El numero total de tokens de entrenamiento y la composicion exacta del dataset no se detallan en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento complejo en tareas de horizonte largo.
-- Codigo agentico: generacion de frontend, analisis de datos y comprension de documentos largos.
-- Soporte nativo de contexto de 1M tokens, adecuado para repositorios completos o documentacion extensa.
-- Flujos de agente multi-paso y或多-turno con llamadas a herramientas (la model card menciona evaluacion con harnesses como Codex, OpenCode, Pi, Claude Code y WorkBuddy).
-- Compatibilidad declarada con ecosistemas de inferencia open source como SGLang y vLLM.
+- Generacion de texto y razonamiento complejo en contextos largos, con soporte nativo de hasta 1M tokens.
+- Codigo agentico: generacion de frontend, analisis de datos y comprension de documentos extensos.
+- Flujos de agente de largo horizonte y razonamiento multi-paso.
+- Integracion con arneses de agentes mainstream: Codex, OpenCode, Pi, Claude Code y WorkBuddy.
+- Tool calling / function calling, segun el enfasis del modelo en trayectorias de agente y llamadas a herramientas.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio o modo thinking explicito: no disponibles en la informacion proporcionada.
+- Modo thinking, vision o audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de repositorios completos: con 1M tokens de contexto, el modelo puede ingerir un monorepo o una base de codigo extensa y responder preguntas de arquitectura, dependencias o impacto de cambios sin trocear el codigo.
-- Generacion de frontend asistida por agente: el modelo puede operar dentro de harnesses como Claude Code o Codex para iterar sobre componentes UI, ejecutar herramientas y validar resultados en varios pasos.
-- Automatizacion de analisis de datos: interpretacion de notebooks, hojas de calculo y documentos largos combinada con llamadas a herramientas de ejecucion para producir informes o transformaciones de datos.
-- Comprension de documentacion legal o tecnica extensa: la ventana de 1M tokens permite resumir contratos, especificaciones o manuales completos manteniendo coherencia entre secciones.
-- Pipelines de CI/CD con agentes de codigo: su soporte declarado para SGLang y vLLM facilita el despliegue como servicio interno que resuelve tareas de refactorizacion o revision de parches.
-- Investigacion sobre stacks no-NVIDIA: al ser uno de los pocos modelos de esta escala con pesos en MindSpore, sirve como banco de pruebas para equipos que evaluan Ascend 910C en inferencia y entrenamiento.
-- Migracion y evaluacion comparativa de ecosistemas: la existencia de una version PyTorch paralela permite contrastar el rendimiento del mismo modelo en dos stacks distintos.
+- Agentes de codigo autonomos: el modelo puede operar dentro de arneses como Claude Code o Codex para resolver tareas de reparacion, refactorizacion y generacion de codigo en multiples pasos, apoyandose en su contexto de 1M tokens para mantener el estado del repositorio.
+- Generacion de frontend: adecuado para producir interfaces completas a partir de especificaciones, gracias al vocabulario optimizado para codigo (23% menos tokens) y a su entrenamiento orientado a tareas agenticas.
+- Analisis de datos conversacional: puede encadenar tool calls para consultar fuentes, transformar datos y presentar resultados, con contexto suficiente para mantener datasets y esquemas en memoria.
+- Comprension de documentos largos: informes, contratos o bases de codigo de cientos de miles de tokens caben en una sola ventana, lo que permite resumen y extraccion sin chunking.
+- Automatizacion de pipelines CI/CD: integrable como componente de generacion y revision de codigo en flujos automatizados, con soporte de function calling para invocar herramientas del pipeline.
+- Asistentes de investigacion tecnica: capaz de recorrer documentacion extensa y repositorios para responder preguntas con contexto completo.
+- Despliegue en infraestructura Ascend: pensado para organizaciones con clusters 910C que necesiten un modelo de frontera compatible con MindSpore y con los ecosistemas SGLang y vLLM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card menciona evaluaciones cualitativas con harnesses de agentes (Codex, OpenCode, Pi, Claude Code, WorkBuddy) y afirma rendimiento competitivo en cargas agenticas, pero no aporta cifras de MMLU, HumanEval, GSM8K ni similares.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo MoE de 285B parametros totales con 17B activos requiere almacenar todos los pesos; en precision de 16 bits serian aproximadamente 570 GB, coherente con el tamano del repositorio (573,2 GB). Cualquier cuantizacion reduciria esa cifra, pero no se documentan formatos soportados.
-- GPU recomendadas: el entrenamiento se realizo sobre Ascend 910C; no se especifican GPUs NVIDIA validadas. La compatibilidad con SGLang y vLLM sugiere que la version PyTorch podria ejecutarse en aceleradores NVIDIA de gama alta, pero no hay lista oficial.
-- Cabe en consumer GPU: no. Incluso con cuantizacion agresiva, los 285B parametros totales exigen agregacion de memoria de multiples aceleradores.
-- Opciones de despliegue: MindSpore (formato nativo de este repositorio), SGLang y vLLM (declarados compatibles), y la version PyTorch para Hugging Face Transformers.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 285.000 millones de parametros totales, el peso completo en precision de entrenamiento requiere agregados de varios cientos de GB (el repositorio ocupa 573,2 GB); las estimaciones por cuantizacion no se detallan.
+- GPU recomendadas: el modelo esta disenado para Ascend 910C; para la variante PyTorch se requieren aceleradores de centro de datos con memoria agregada suficiente (A100/H100 en configuracion multi-GPU).
+- Cabe en consumer GPU: no, por el tamano total del modelo.
+- Opciones de despliegue: MindSpore (variante de este repositorio); SGLang y vLLM son compatibles segun la model card; la variante PyTorch permite Hugging Face Transformers.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Xing4.1-Preview | 285B / 17B | 1M | no disponible | MindSpore y PyTorch | Entrenado en Ascend 910C + MindSpore |
-| DeepSeek V3.2 | no disponible en la informacion | no disponible | no disponible | no disponible | Fuente declarada de MLA y DSA |
-| Alternativas de escala ~300B MoE | no disponible | no disponible | no disponible | no disponible | No se aportan datos comparativos |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Xing4.1-Preview-MindSpore | 285B / 17B | 1M | Apache 2.0 | Hugging Face, ModelScope |
+| DeepSeek V3.2 (referencia de atencion) | no disponible en la informacion | no disponible | no disponible | no disponible |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
-La model card unicamente referencia DeepSeek V3.2 como origen de los mecanismos de atencion; no se proporcionan comparativas de rendimiento ni especificaciones de modelos competidores en la informacion disponible.
+La model card cita DeepSeek V3.2 como origen de las tecnicas MLA y DSA, pero no proporciona una comparativa de rendimiento con modelos competidores. No se dispone de datos de benchmarks que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no es posible determinar si se permite uso comercial; debe consultarse el repositorio antes de cualquier despliegue en produccion.
-- Idiomas soportados no documentados: no hay garantia de calidad fuera de los idiomas presentes en el corpus de entrenamiento, que no se detalla.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se documentan mitigaciones especificas ni tasas de error.
-- Sesgos: no se publica informacion sobre sesgos conocidos ni sobre procesos de alineacion (RLHF/DPO no confirmados).
-- Requiere `custom_code`: la carga no es estandar y exige confiar en codigo remoto del repositorio, lo que anade superficie de riesgo en entornos de produccion.
-- Ecosistema MindSpore: menor madurez de herramientas, documentacion y soporte comunitario frente a PyTorch; la version PyTorch se aloja en un repositorio separado y podria divergir.
-- Huella de memoria elevada: 573,2 GB de pesos implican infraestructura multi-nodo o multi-GPU; no es viable en una sola maquina convencional.
-- Ausencia de benchmarks publicos: impide validar de forma independiente las afirmaciones de rendimiento de la model card.
-- Modelo en estado "Preview": puede presentar inestabilidades o cambios incompatibles en futuras revisiones.
+- No se han publicado datos de benchmarks, por lo que el rendimiento real frente a alternativas no puede verificarse con la informacion disponible.
+- Riesgo de alucinacion inherente a los modelos generativos; no se documentan mitigaciones especificas.
+- Sesgos conocidos: no documentados en la informacion proporcionada.
+- Idiomas soportados: no especificados; el enfasis del vocabulario esta en escenarios de agente y codigo, lo que puede limitar el rendimiento en otras lenguas.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los componentes de terceros (MLA/DSA de DeepSeek) en el despliegue.
+- El repositorio de 573,2 GB y los 285B de parametros implican requisitos de infraestructura elevados; no es apto para hardware de consumo.
+- La variante MindSpore requiere el ecosistema Ascend; para GPUs convencionales debe usarse el repositorio PyTorch separado.
+- El contexto de 1M tokens puede degradar la calidad en el extremo superior de la ventana; no se documentan evaluaciones especificas de recuperacion en contextos largos.
 
 ## Enlaces
 
-- Hugging Face (MindSpore): https://huggingface.co/XingChen-AGI/Xing4.1-Preview-MindSpore
-- Hugging Face (PyTorch): https://huggingface.co/XingChen-AGI/Xing4.1-Preview
+- Hugging Face: https://huggingface.co/XingChen-AGI/Xing4.1-Preview-MindSpore
+- Variante PyTorch: https://huggingface.co/XingChen-AGI/Xing4.1-Preview
 - GitHub: https://github.com/XingChen-AGI/Xing4.1-Preview
 - ModelScope: https://modelscope.cn/models/XingChen-AGI/Xing4.1-Preview-MindSpore/
-- Informe tecnico (paper): https://huggingface.co/papers/2611.22115
-- Plataforma TeleAI: https://www.teleai.com.cn/
+- Informe tecnico: https://huggingface.co/papers/2611.22115
+- TeleAI Open Platform: https://www.teleai.com.cn/

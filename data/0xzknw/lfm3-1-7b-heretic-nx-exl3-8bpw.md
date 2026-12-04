@@ -2,96 +2,95 @@
 
 ## Resumen
 
-LFM3-1.7B-Heretic-NX-EXL3-8bpw es una cuantización de 8 bits por peso (8bpw) en formato EXL3 del modelo LFM3-1.7B-Heretic-NX, un derivado del modelo Liquid Foundation Model 3 de Liquid AI. Lo publica el usuario 0xzknw y su propósito es ofrecer una versión de bajo coste computacional del modelo original, ejecutable en runtimes que soporten el formato EXL3 MCG (Mixed Cache Quantization) de ExLlamaV3, como MLXL3. El modelo conserva la arquitectura y el tokenizador del original; solo cambian los pesos, recomprimidos a 8 bits por peso.
+LFM3-1.7B-Heretic-NX-EXL3-8bpw es un checkpoint cuantizado en formato EXL3 (ExLlamaV3) a 8 bits por peso (8bpw) del modelo 0xzknw/LFM3-1.7B-Heretic-NX, que a su vez deriva del modelo LFM3 de Liquid AI. Lo publica el usuario 0xzknw, que ha realizado la conversion, la evaluacion de fidelidad y el empaquetado. No es un modelo entrenado desde cero, sino una distribucion de pesos cuantizados pensada para ejecutarse en runtimes que soporten EXL3 MCG, en particular la aplicacion MLXL3 para Apple Silicon.
 
-El modelo base parte de LFM3, la familia de modelos fundacionales de Liquid AI. El checkpoint cuenta con 1.258.997.504 parámetros reales según los safetensors, empaquetados en un repositorio de 2,5 GB. La cuantización se validó con una divergencia KL de primer token de 0,0436 en ExLlamaV3 y 0,0439 en MLXL3 frente al modelo original, ambas por debajo del umbral de 0,05 fijado por el autor.
+El modelo base pertenece a la familia LFM3 (Liquid Foundation Models 3) de Liquid AI, con aproximadamente 1.259 millones de parametros reales segun los safetensors del repositorio, lo que corresponde a la variante comercializada como "1.7B". La variante "Heretic-NX" es una modificacion del autor orientada a reducir el comportamiento de rechazo (refusal), es decir, un ajuste que busca que el modelo responda a peticiones que el modelo original rechazaria. El checkpoint aqui descrito conserva el contenido del antiguo repositorio multi-variante, publicado ahora de forma independiente.
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso de cuantización EXL3 de un modelo pequeño que puede desplegarse en hardware de consumo; por otro, advierte de que los pesos no son BF16 estándar y requieren un runtime específico. El autor indica además que las variantes de 4 bpw y mixta de 4,49 bpw no superaron sus presupuestos de KL y no se publicaron.
+La relevancia de esta ficha es practica: se trata de una cuantizacion de 2,5 GB que cabe en equipos de consumo y que incluye informes de validacion de fidelidad respecto al modelo original. El autor declara una KL de primer token de 0,0436 en ExLlamaV3 y 0,0439 en MLXL3, por debajo del umbral de 0,05 fijado como criterio de aceptacion. Las variantes de 4bpw y 4,49bpw mixtas no se publicaron por superar ese presupuesto de KL.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LFM3 de Liquid AI; pesos en formato EXL3) |
+| Arquitectura | Transformer (familia LFM3 de Liquid AI); pesos en formato EXL3 (ExLlamaV3) |
 | Parametros totales | 1.258.997.504 |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bpw (EXL3 MCG); el autor descarta 4 bpw y 4,49 bpw por fallo de presupuesto KL |
+| Tipos de cuantizacion | EXL3 a 8 bits por peso (8bpw); el autor descarta 4bpw y 4,49bpw mixtas por exceder el presupuesto de KL |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (etiquetada como "other") |
-| Formato de pesos | safetensors con checkpoint EXL3 (no BF16 estándar); requiere runtime compatible con LFM3 y EXL3 MCG |
+| Licencia | LFM Open License v1.0 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | safetensors con checkpoint EXL3 (no son pesos BF16 ordinarios); requiere runtime compatible con LFM3 y EXL3 MCG |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base LFM3 en la documentación proporcionada. El checkpoint es una recomposición de pesos del modelo LFM3-1.7B-Heretic-NX, un derivado del LFM3 de Liquid AI, y conserva la configuración y el tokenizador del original. La model card no describe el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+La arquitectura subyacente es la de la familia LFM3 de Liquid AI, un transformer de aproximadamente 1,26 mil millones de parametros. El repositorio no documenta la composicion del dataset de entrenamiento, el numero de tokens ni si hubo fases de RLHF o DPO; esa informacion corresponderia a la model card del modelo original de Liquid AI, que no se incluye en la informacion proporcionada. Lo que si se documenta es el proceso de cuantizacion: conversion a EXL3 con las herramientas de ExLlamaV3, evaluacion de fidelidad mediante KL de primer token sobre muestras y una prueba de rechazo de 104 prompts.
 
-El proceso de cuantización sí está documentado: se emplearon las herramientas de conversión de ExLlamaV3 para producir un checkpoint EXL3 a 8 bits por peso con cuantización de caché mixta (MCG). La validación se realizó midiendo la divergencia KL del primer token muestreado frente al modelo original sobre un conjunto de prompts; el resultado quedó por debajo del umbral de 0,05. El autor advierte de que el conjunto de 104 prompts de rechazo usado para la selección de variantes no es un holdout intacto, por lo que las cifras de fidelidad deben interpretarse como una cota interna y no como una evaluación independiente.
+La innovacion tecnica destacable de esta publicacion no esta en el entrenamiento sino en el proceso de cuantizacion y validacion. El autor fija un umbral explicito de KL de 0,05 para aceptar una variante, mide el resultado en dos runtimes distintos (ExLlamaV3 y MLXL3) y archiva los informes de validacion, el manifiesto de origen y la model card original en el repositorio. La variante "Heretic-NX" del modelo base incorpora una modificacion orientada a reducir rechazos, aunque la model card no detalla la metodologia concreta empleada para lograrlo.
 
 ## Capacidades
 
-- Generación de texto conversacional: el pipeline declarado es text-generation con etiqueta conversational.
-- Razonamiento y generación de texto general: heredado del modelo base LFM3; no se detallan capacidades específicas en la documentación.
-- Soporte de tool calling / function calling: no disponible en la información.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
-- Capacidades multilingües: no disponibles; la model card no enumera idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información.
+- Generacion de texto y conversacion multi-turno, segun el pipeline declarado (text-generation, conversational).
+- Reduccion del comportamiento de rechazo respecto al modelo original, por la modificacion Heretic-NX del modelo base.
+- Ejecucion local en Apple Silicon mediante MLXL3, que incluye chat, un agente y un servidor compatible con la API de OpenAI.
+- Compatibilidad con runtimes que implementen LFM3 y EXL3 MCG; no funciona con cargadores estandar de safetensors BF16.
+- Capacidades de codigo, matematicas, vision, tool calling o agentes: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en GPU de consumo: con 1,26 mil millones de parámetros a 8 bpw, el checkpoint ocupa aproximadamente 2,5 GB, por lo que cabe en GPUs consumer con 6-8 GB de VRAM usando un runtime EXL3 compatible como MLXL3 o ExLlamaV3.
-- Experimentación con cuantización EXL3: sirve como caso de referencia para evaluar la fidelidad de la cuantización de 8 bpw frente a BF16 mediante la métrica de divergencia KL del primer token.
-- Generación de texto conversacional de baja latencia: al ser un modelo pequeño, es adecuado para prototipos de chatbots y asistentes donde el coste por token y la latencia importan más que la profundidad de razonamiento.
-- Evaluación de derivados "Heretic": el modelo es un caso de estudio de ajustes que modifican el comportamiento de rechazo del modelo original; útil para investigación sobre alineamiento y comportamiento de rechazo.
-- Integración en pipelines de inferencia con ExLlamaV3: el formato EXL3 MCG permite servir el modelo con exllamav3 y herramientas asociadas en entornos donde ya se usa ese stack.
-- Reproducción de validaciones de cuantización: los informes de validación y el manifiesto de origen permiten reproducir las mediciones de KL y comprobar el proceso de selección de variantes.
+- Despliegue local en Mac con Apple Silicon: el checkpoint de 2,5 GB se carga en MLXL3 y permite usar el modelo en el chat de la aplicacion sin conexion a servicios externos, aprovechando Metal para la inferencia.
+- Servidor compatible con OpenAI en local: MLXL3 expone un endpoint compatible con la API de OpenAI, de modo que herramientas y SDK existentes pueden apuntar a la instancia local sin cambios de codigo.
+- Prototipado de agentes en estacion de trabajo: la aplicacion incluye un modo agente, adecuado para probar flujos de multiples pasos con un modelo pequeno antes de migrar a modelos mayores en produccion.
+- Evaluacion de cuantizaciones: el repositorio sirve como referencia para estudiar el compromiso entre bits por peso y fidelidad, con KL medida y umbral documentado, util para quien disene su propio pipeline de cuantizacion.
+- Experimentacion con modelos sin censura: la variante Heretic-NX esta pensada para escenarios de investigacion donde se necesita estudiar el comportamiento del modelo ante peticiones que el original rechazaria, siempre dentro de los limites legales aplicables.
+- Generacion de texto conversacional de bajo coste: con 1,26 mil millones de parametros y 8bpw, el modelo es viable en equipos con poca memoria unificada para tareas de redaccion, resumen o asistencia sencilla en local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única métrica de rendimiento documentada es la divergencia KL de primer token frente al modelo original:
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo de rendimiento es la fidelidad respecto al modelo original:
 
-| Metrica | Runtime | Valor |
-|---|---|---|
-| KL de primer token (muestreada) | ExLlamaV3 | 0,04362488 |
-| KL de primer token (muestreada) | MLXL3 | 0,04389918 |
-| Umbral maximo fijado por el autor | — | 0,05 |
+| Metrica | Runtime | Valor | Umbral |
+|---|---|---|---|
+| KL de primer token (muestreada) | ExLlamaV3 | 0,04362488 | 0,05 |
+| KL de primer token (muestreada) | MLXL3 | 0,04389918 | 0,05 |
 
-El autor señala que la prueba de rechazo de 104 prompts se usó durante la selección de la fuente y no es un holdout intacto. Los benchmarks del modelo base citados en la documentación upstream no validan por sí mismos esta cuantización.
+El autor advierte que la prueba de rechazo de 104 prompts se uso durante la seleccion de la fuente y no constituye un conjunto de validacion independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 2,5-3 GB para los pesos a 8 bpw, más el overhead de caché KV y del runtime EXL3; el tamaño exacto depende de la longitud de contexto configurada, que no se documenta.
-- GPU recomendadas: no se especifican en la información. Por tamaño, cualquier GPU con al menos 6-8 GB de VRAM debería poder cargar el modelo, aunque no se confirma compatibilidad con modelos concretos.
-- Compatibilidad con GPU de consumo: previsible por el tamaño del checkpoint, pero no verificada en la documentación.
-- Opciones de despliegue: requiere un runtime que soporte LFM3 y EXL3 MCG, como MLXL3 (https://github.com/0xZKnw/mlxl3) o ExLlamaV3 (https://github.com/turboderp-org/exllamav3). No es compatible con llama.cpp, Ollama ni TGI en formato estándar, ya que los pesos no son BF16.
-- Latencia y throughput estimados: no disponibles.
+- VRAM o memoria unificada estimada: el repositorio ocupa 2,5 GB, por lo que la inferencia a 8bpw requiere del orden de 2,5 a 3,5 GB contando pesos y cache de contexto; el valor exacto no esta disponible.
+- GPU recomendadas: no disponibles en la informacion proporcionada. El runtime documentado es MLXL3 sobre Apple Silicon (Metal), no se mencionan GPU NVIDIA ni AMD.
+- Cabe en GPU de consumo: si, en terminos de memoria, pero solo a traves de un runtime compatible con EXL3 MCG; MLXL3 esta orientado a Apple Silicon.
+- Opciones de despliegue: MLXL3 (Rust, MLX y Metal) con chat, agente y servidor compatible con OpenAI; ExLlamaV3 aparece como runtime de referencia para la medicion de KL. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| LFM3-1.7B-Heretic-NX-EXL3-8bpw | 1.258.997.504 | no disponible | EXL3 8 bpw (safetensors) | LFM Open License v1.0 | Hugging Face (0 descargas, 0 likes) |
-| LFM3-1.7B-Heretic-NX (modelo base) | no disponible | no disponible | BF16 (presumiblemente) | no disponible | Hugging Face (0xzknw) |
-| Modelos LFM3 originales de Liquid AI | no disponible | no disponible | no disponible | LFM Open License v1.0 | Hugging Face (LiquidAI) |
+| LFM3-1.7B-Heretic-NX-EXL3-8bpw | 1,26 B | no disponible | EXL3 8bpw | LFM Open License v1.0 | Requiere runtime EXL3; validacion de KL publicada |
+| LFM3-1.7B-Heretic-NX (base) | no disponible | no disponible | pesos del modelo base | LFM Open License v1.0 | Modelo de origen sin cuantizar; sin datos de tamano en la informacion |
+| Variantes 4bpw y 4,49bpw de Heretic NX | 1,26 B | no disponible | EXL3 | LFM Open License v1.0 | No publicadas: superaron el presupuesto de KL de 0,05 |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones de modelos de terceros en la informacion proporcionada para establecer una comparacion cuantitativa adicional.
 
 ## Limitaciones y advertencias
 
-- Formato no estándar: los pesos son un checkpoint EXL3, no BF16 ordinario; no se pueden cargar con runtimes genéricos como transformers, llama.cpp u Ollama sin conversión.
-- Dependencia de runtime específico: requiere MLXL3 o ExLlamaV3 con soporte de LFM3 y EXL3 MCG; la disponibilidad y el mantenimiento de estos runtimes condicionan el uso en producción.
-- Validación limitada: la métrica de fidelidad se midió sobre un conjunto de prompts que no es un holdout intacto, y el autor lo advierte explícitamente.
-- Variantes descartadas: las cuantizaciones de 4 bpw y 4,49 bpw no se publicaron por superar el presupuesto de KL, lo que sugiere que el modelo es sensible a cuantizaciones más agresivas.
-- Idiomas y sesgos: no se documentan idiomas soportados ni sesgos conocidos; no hay información sobre comportamiento multilingüe.
-- Riesgo de alucinación: no evaluado en la documentación; al ser un modelo de 1,26 mil millones de parámetros, cabe esperar una tasa de alucinación superior a la de modelos mayores, aunque no hay datos que lo confirmen.
-- Licencia: LFM Open License v1.0; es necesario revisar el texto de la licencia y el aviso de modificación (NOTICE) antes de un uso comercial, ya que se etiqueta como "other".
-- Adopción nula: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción ni de validación por terceros.
-- Benchmarks del modelo base: las afirmaciones de rendimiento de la documentación upstream no validan esta cuantización concreta.
+- Los pesos son un checkpoint EXL3, no safetensors BF16 ordinarios; cargarlos con un runtime generico fallara o producira resultados incorrectos.
+- La validacion de fidelidad se hizo con KL de primer token muestreada, una metrica parcial que no cubre la calidad en generaciones largas ni en tareas especificas.
+- La prueba de rechazo de 104 prompts no es un holdout independiente, por lo que sus resultados pueden estar sesgados por la seleccion.
+- La modificacion Heretic-NX reduce los rechazos, lo que implica un mayor riesgo de generar contenido inapropiado o danino; requiere filtros y supervision en cualquier despliegue real.
+- Riesgo de alucinacion: inherente a un modelo de este tamano; no se han publicado evaluaciones de veracidad.
+- Idiomas soportados y longitud de contexto no documentados; no se debe asumir cobertura multilingue ni ventanas largas.
+- La licencia LFM Open License v1.0 impone condiciones adicionales al uso comercial; hay que revisar LICENSE y NOTICE antes de integrar el modelo en un producto.
+- El modelo base es una modificacion no oficial de un modelo de Liquid AI; los creditos y la responsabilidad sobre el ajuste recaen en el autor de la variante.
+- No hay resultados de benchmarks publicados para esta cuantizacion, y las afirmaciones de benchmark del modelo original no validan por si mismas la version cuantizada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/0xzknw/LFM3-1.7B-Heretic-NX-EXL3-8bpw
 - Modelo base: https://huggingface.co/0xzknw/LFM3-1.7B-Heretic-NX
-- Modelos de Liquid AI: https://huggingface.co/LiquidAI
-- Repositorio MLXL3: https://github.com/0xZKnw/mlxl3
-- Repositorio ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- Aplicacion MLXL3: https://github.com/0xZKnw/mlxl3
+- ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- Liquid AI en Hugging Face: https://huggingface.co/LiquidAI
 - Perfil del autor: https://huggingface.co/0xzknw

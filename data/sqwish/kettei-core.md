@@ -2,119 +2,111 @@
 
 ## Resumen
 
-Kettei Core es un modelo de decisión (decision model) publicado por el usuario Sqwish en Hugging Face. No es un modelo generativo al uso: recibe un contexto, una pregunta y una lista cerrada de alternativas, y devuelve la opción seleccionada junto con las puntuaciones normalizadas de todas las opciones, los logits y el recuento de tokens de entrada. Su caso de uso declarado es la selección entre alternativas: enrutado de soporte, comprobación explícita de reglas y selección de herramientas.
+Kettei Core es un modelo de decisión (decision model) desarrollado por Sqwish, afinado a partir del modelo base IFM/K2-Horizon-3.7B. A diferencia de un modelo generativo convencional, su función es puntuar un conjunto de alternativas frente a una pregunta y un contexto, devolviendo la opción seleccionada junto con puntuaciones normalizadas para todas las opciones. Está pensado para tareas de enrutamiento, comprobación explícita de reglas y selección de herramientas, no para generación libre de texto.
 
-Técnicamente es un fine-tune del modelo base IFM/K2-Horizon-3.7B, con arquitectura propietaria `K2HorizonForCausalLM` que requiere ejecución de código remoto (`trust_remote_code=True`). El checkpoint en safetensors contiene 5.058.255.360 parámetros (unos 10,12 GB en BF16), una cifra superior a los 3,7B que sugiere el nombre del modelo base; la model card no explica esa diferencia. La interfaz de referencia limita cada petición a 4096 tokens de entrada y rechaza las entradas más largas.
+El modelo cuenta con 5.058.255.360 parámetros (aproximadamente 5,06 mil millones) y utiliza la arquitectura propietaria K2HorizonForCausalLM, lo que exige ejecución de código personalizado mediante `trust_remote_code=True`. Se distribuye bajo la licencia kettei-community-model-license-1.0, con pesos en safetensors y un tamaño de repositorio de 10,1 GB (aproximadamente 10,12 GB en BF16). Su ventana de entrada de referencia está limitada a 4096 tokens por defecto, rechazando entradas más largas.
 
-Su relevancia es acotada pero concreta: se distribuye junto a una rueda de instalación (`kettei-0.1.0rc5`) y un paquete de referencia que aporta el renderizador de decisiones, y publica resultados de evaluación propios (Jev231, DI-S12k y una reconstrucción local de componentes de AA) con métricas probabilísticas (NLL, Brier, ECE10), algo poco habitual en modelos pequeños de este tipo. El modelo solo declara inglés y su licencia es propia (`kettei-community-model-license-1.0`).
+Su relevancia actual radica en que ofrece una interfaz de decisión estructurada y reproducible (con commit fijado y paquete de referencia `kettei`), orientada a integrarse en pipelines donde se necesita elegir entre opciones discretas con puntuaciones interpretables. No obstante, el propio autor advierte de que las puntuaciones son preferencias normalizadas entre las opciones ofrecidas, no probabilidades calibradas de corrección.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | K2HorizonForCausalLM (transformer con código propio; detalles internos no disponibles) |
-| Parametros totales | 5.058.255.360 (5,06B) |
-| Parametros activos | No aplica (no se declara arquitectura MoE) |
-| Longitud de contexto | 4096 tokens de entrada por petición en la interfaz de referencia; las entradas más largas se rechazan |
-| Tipos de cuantizacion | No disponible (la referencia probada usa BF16; no se publican GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | `kettei-community-model-license-1.0` (identificador `other`; condiciones comerciales no disponibles en la información proporcionada) |
-| Formato de pesos | safetensors + código Python de arquitectura propia (`custom_code`) |
-| Tamano del repo | 10,1 GB (BF16 ~10,12 GB) |
-| Modelo base | IFM/K2-Horizon-3.7B (relación: finetune) |
-| Pipeline declarado | `other` (modelo de decisión, no `text-generation` pese al tag) |
-| Salida de la interfaz | Opción elegida, índice, puntuaciones por opción, logits y tokens de entrada |
+| Arquitectura | K2HorizonForCausalLM (custom_code) |
+| Parametros totales | 5.058.255.360 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4096 tokens de entrada por defecto; entradas mas largas rechazadas |
+| Tipos de cuantizacion | no disponible (referencia probada en BF16) |
+| Idiomas soportados | en (ingles) |
+| Licencia | kettei-community-model-license-1.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica la arquitectura como `K2HorizonForCausalLM`, heredada del modelo base IFM/K2-Horizon-3.7B mediante fine-tune, e indica que requiere ejecución de código propio del repositorio. Sobre la arquitectura interna (tipo de atención, capas, cabezas, vocabulario, uso de MoE o de estados recurrentes) no se aporta ningún detalle en la información disponible. La capa de decisión se implementa mediante un renderizador específico incluido en el paquete `kettei`: el autor advierte explícitamente que una plantilla de chat genérica «no es un sustituto» del renderizador de decisión.
+La arquitectura es K2HorizonForCausalLM, una implementación personalizada derivada del modelo base IFM/K2-Horizon-3.7B mediante fine-tuning. El modelo requiere ejecución de código propio (`trust_remote_code=True`) y no emplea una plantilla de chat genérica: el paquete de referencia `kettei` proporciona el renderizador de decisión específico, que no puede sustituirse por una plantilla conversacional estándar. La ruta de referencia CUDA/BF16 fue probada con PyTorch 2.8.0+cu129 y Transformers 5.17.0 sobre una NVIDIA RTX 6000 Ada.
 
-No se publican datos sobre volumen de entrenamiento, composición del corpus, ni si hubo RLHF, DPO u otra fase de alineación. Tampoco se detalla el proceso de destilación o ajuste que convierte el modelo base en un puntuador de alternativas. Las cifras publicadas se limitan a evaluación: sobre la muestra fija original DI-S12k (12.000 peticiones y 88.789 preguntas), Core obtiene 46,28 puntos de índice de habilidad con la fórmula histórica 0.2.1, con NLL macro por tarea de 0,9476, Brier de 0,4544 y ECE10 de 0,1023 sobre 41 tareas elegibles. El autor aclara que son puntos de índice, no porcentajes de acierto ni puntuaciones oficiales de ningún leaderboard.
+En cuanto al entrenamiento, el autor indica explícitamente que no se incluye un informe completo de datos ni de procedimiento de entrenamiento. El corpus asociado a ambos checkpoints aparece mencionado pero la información proporcionada queda truncada, por lo que no se detallan el número de tokens, la composición del dataset ni si hubo RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Puntuación y selección entre alternativas: dada una pregunta, un contexto y una lista de opciones, devuelve la opción elegida y una distribución de puntuaciones normalizada sobre el conjunto ofrecido.
-- Salida estructurada: el resultado incluye `choice`, `index`, `options`, `scores`, `logits` e `input_tokens`, apta para integrarse en pipelines automatizados.
-- Enrutado y clasificación cerrada: aplicaciones declaradas por el autor como enrutado de soporte, comprobación explícita de reglas y selección de herramientas (tool selection).
-- Selección de herramientas en agentes: puede usarse como selector de función o acción dentro de un flujo multi-paso, siempre que las candidatas se presenten como lista cerrada.
-- Detección y moderación (evaluada, no declarada como producto): la evaluación local de WildGuard reporta macro F1 de 91,74 % sobre 2.396 campos y 801 peticiones.
-- Capacidad de abstención: no implementada de forma nativa; la model card indica que las reglas de abstención o revisión deben evaluarse sobre datos held-out propios.
-- Idiomas: únicamente inglés declarado; no se establece cobertura lingüística general.
-- Generación de explicaciones: no soportada. La interfaz no produce justificaciones del resultado.
+- Puntuación de alternativas: recibe un contexto, una pregunta y una lista de opciones, y devuelve la opción elegida, su índice, las puntuaciones normalizadas de todas las opciones, los logits y el recuento de tokens de entrada.
+- Selección de opciones discreta: diseñado para elegir entre un conjunto cerrado de alternativas (por ejemplo, colas de soporte, herramientas o reglas).
+- Enrutamiento y comprobación de reglas: aplicable a routing de soporte y verificación explícita de reglas.
+- Selección de herramientas (tool selection): puede usarse para decidir qué herramienta invocar en un flujo dado.
+- Salida estructurada: el resultado se serializa a diccionario (`to_dict()`) con campos `choice`, `index`, `options`, `scores`, `logits` e `input_tokens`.
+- Idioma: cobertura limitada al inglés según la model card.
+- No genera explicaciones: la interfaz no produce justificaciones del razonamiento.
+- No se documentan capacidades de visión, audio, modo thinking ni agentes multi-paso.
 
 ## Casos de uso
 
-- Enrutado de tickets de soporte: se pasa el texto del cliente como contexto y la lista de colas (facturación, técnico, envíos) como opciones; el modelo devuelve la cola con su puntuación. El ejemplo de la model card ilustra exactamente este flujo con 69 tokens de entrada.
-- Selección de herramienta en un agente: dado el histórico de conversación y la lista de funciones disponibles (buscar en base de datos, crear ticket, escalar), usar `logits` y `scores` para elegir la función y, opcionalmente, aplicar un umbral de confianza antes de ejecutar.
-- Comprobación de reglas de negocio: plantear pares pregunta/opciones del tipo «¿cumple la política X?» con opciones `cumple`, `no cumple`, `requiere revisión`, útil como guardarraíl determinista en flujos con pasos acotados.
-- Triaje de intenciones en banca y seguros: la evaluación sobre 41 tareas (con solapamiento con BANKING77 documentado) sugiere uso en clasificación de intenciones de cliente con vocabulario controlado; requiere validar el sesgo por orden de opciones antes de desplegar.
-- Moderación como primera etapa: clasificar contenido frente a categorías de política con el modelo y delegar en un revisor humano los casos de puntuaciones bajas o repartidas, aprovechando la ECE10 de 0,0496 medida en Jev231.
-- Re-ranking de respuestas candidatas en RAG: generar varias respuestas o passages con otro modelo y usar Kettei Core para seleccionar la mejor alternativa según la pregunta original, dado su coste bajo (5B parámetros en BF16, ~10 GB).
-- Selección de siguiente acción en automatización de back-office: elegir entre un conjunto fijo de acciones (reenviar, cancelar, solicitar documento) con contexto de hasta 4096 tokens; el límite obliga a resumir expedientes largos antes de la llamada.
-- Etiquetado asistido a escala: procesar lotes de pares contexto/pregunta con opciones fijas para preetiquetar datos de entrenamiento, con revisión humana de los casos de baja confianza.
+- Enrutamiento de tickets de soporte: dada una descripción de incidencia y una lista de colas (facturación, soporte técnico, envío), el modelo devuelve la cola más probable con puntuaciones. El ejemplo de la model card ilustra este caso con una entrada de 69 tokens y una puntuación de 0,973 para "Billing".
+- Comprobación explícita de reglas: verificar si una solicitud cumple una condición frente a alternativas predefinidas (cumple/no cumple, categoría A/B/C), usando las puntuaciones como señal de preferencia.
+- Selección de herramientas en pipelines: elegir entre un conjunto de funciones o APIs disponibles antes de ejecutar una acción, integrándose en un orquestador que consume la opción seleccionada.
+- Clasificación de intenciones con contexto corto: al limitarse a 4096 tokens de entrada, encaja en flujos donde el contexto relevante es breve y el conjunto de etiquetas es fijo.
+- Triaje previo a modelos generativos: usar Kettei Core como primera etapa de decisión para derivar la consulta a un modelo mayor o a un humano según la opción elegida.
+- Evaluación de candidatos en sistemas de recomendación de acciones: puntuar alternativas de respuesta o siguientes pasos en un asistente, aprovechando los logits y las puntuaciones normalizadas como ranking.
+- Control de calidad con revisión humana: aplicar umbrales sobre las puntuaciones para derivar casos ambiguos a revisión, dado que el autor recomienda evaluar reglas de abstención sobre datos reservados.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes provienen exclusivamente de la model card. Las cifras de Jev231 corresponden al corpus público congelado y descargable (231 casos), no a un leaderboard alojado; todos los modelos se ejecutaron en un M4 de 24 GiB con cuerpos en BF16 y readout en FP32.
+Resultados medidos por el autor en el corpus público Jev231 (231 casos, ejecución en M4 de 24 GiB, cuerpos en BF16 y readout en FP32):
 
-| Modelo | Aciertos / 231 | Exactitud | NLL (nats) | Brier | ECE10 |
+| Modelo | Correctos / 231 | Precision | NLL (nats) | Brier | ECE10 |
 |---|---:|---:|---:|---:|---:|
 | Kettei Dot | 156 | 67,53 % | 0,7524 | 0,4118 | 0,0681 |
 | Kettei Core | 198 | 85,71 % | 0,3711 | 0,2035 | 0,0496 |
 | D3 Mini | 189 | 81,82 % | 0,4162 | 0,2402 | 0,0678 |
 
-La diferencia de exactitud Core frente a D3 Mini es de +3,90 puntos, con un intervalo pareado exploratorio del 95 % de −1,30 a +9,09; los intervalos de NLL y Brier también incluyen el cero, por lo que la ventaja no es concluyente.
+La diferencia de precisión entre Core y Mini es de +3,90 puntos, con un intervalo de confianza pareado exploratorio del 95 % de -1,30 a +9,09; los intervalos de NLL y Brier también incluyen el cero.
 
-Componentes de la reconstrucción local de AA (los denominadores primarios difieren entre componentes y no se agregan):
+Resultados de la reconstrucción local del componente AA (5.588 peticiones / 7.227 preguntas por modelo, A100-SXM4-40GB, cero errores):
 
-| Componente y denominador | Dot | Core | D3 Mini |
+| Componente local AA y denominador | Dot | Core | D3 Mini |
 |---|---:|---:|---:|
-| Omni, exactitud, 600 | 11,50 % | 24,17 % | 34,50 % |
-| HLE, exactitud, 513 | 18,13 % | 15,59 % | 11,89 % |
-| When2Call, exactitud, 3.423 | 57,64 % | 62,02 % | 77,30 % |
-| WildGuard, macro F1, 2.396 campos / 801 peticiones | 84,96 % | 91,74 % | 95,21 % |
+| Precision Omni, 600 | 11,50 % | 24,17 % | 34,50 % |
+| Precision HLE, 513 | 18,13 % | 15,59 % | 11,89 % |
+| Precision When2Call, 3.423 | 57,64 % | 62,02 % | 77,30 % |
+| F1 macro WildGuard, 2.396 campos / 801 peticiones | 84,96 % | 91,74 % | 95,21 % |
 
-La reconstrucción local de AA se completó con 5.588 peticiones y 7.227 preguntas por modelo, sin errores, en una A100-SXM4-40GB. El autor subraya que difiere del benchmark AA oficial y que no se reclama ningún índice AA. En la muestra DI-S12k, Core obtiene 46,28 puntos de índice frente a 27,98 de Dot, con NLL/Brier/ECE10 macro por tarea de 0,9476 / 0,4544 / 0,1023 frente a 1,1464 / 0,5513 / 0,1281 de Dot, sobre 41 tareas elegibles.
+En la muestra original fija DI-S12k (12.000 peticiones / 88.789 preguntas), Dot y Core obtuvieron 27,98 y 46,28 puntos bajo la fórmula histórica de skill-index 0.2.1; son puntos de índice, no porcentajes de precisión. El NLL macro por tarea / Brier / ECE10 fue de 1,1464 / 0,5513 / 0,1281 para Dot y 0,9476 / 0,4544 / 0,1023 para Core sobre 41 tareas elegibles. La reconstrucción local del AA difiere del benchmark AA oficial y no se reclama ningún índice AA.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en BF16 ocupan ~10,12 GB; con activaciones y overhead de ejecución se puede estimar un rango de 11 a 13 GB, aunque el autor advierte que el tamaño de los pesos «no es un requisito de memoria en tiempo de ejecución» y no publica cifras de latencia ni de memoria medida.
-- GPU probadas por el autor: NVIDIA RTX 6000 Ada (ruta de referencia CUDA/BF16, PyTorch 2.8.0+cu129, Transformers 5.17.0) y A100-SXM4-40GB para la reconstrucción de evaluaciones.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas de 16 GB o más (RTX 4090, RTX 4080, RTX 3090/4090 en BF16); en 12 GB exigiría cuantización, que no está publicada.
-- Apple Silicon: las evaluaciones de Jev231 se ejecutaron en un Mac con M4 de 24 GiB, lo que confirma viabilidad en memoria unificada de 24 GB.
-- Opciones de despliegue: paquete de referencia `kettei` (rueda `kettei-0.1.0rc5-py3-none-any.whl` con extra `[torch]`) sobre `transformers` con `trust_remote_code=True`; el autor indica que el renderizador propio es obligatorio y que una plantilla de chat genérica no sirve. No se documenta soporte para vLLM, TGI, llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles. El autor declara explícitamente que las cifras publicadas no constituyen ninguna afirmación sobre latencia de hardware ni calidad de tarea.
+- VRAM estimada: los pesos en BF16 ocupan aproximadamente 10,12 GB; el autor advierte de que el tamaño de los pesos no equivale al requisito de memoria en tiempo de ejecución, por lo que la VRAM real será superior (no se proporciona una cifra concreta).
+- GPU de referencia: NVIDIA RTX 6000 Ada para la ruta CUDA/BF16; A100-SXM4-40GB para la reconstrucción del componente AA.
+- GPU de consumo: la evaluación en M4 de 24 GiB completó todos los casos con BF16 y FP32, lo que sugiere que cabe en GPUs de consumo con al menos 24 GB, aunque no se detalla el hardware exacto de esa prueba.
+- Despliegue: paquete de referencia `kettei` (wheel `kettei-0.1.0rc5-py3-none-any.whl` con extra `[torch]`), cargando el checkpoint por etiqueta de release (`v1.0`) o snapshot local verificado. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible; el autor no realiza afirmaciones de latencia ni de calidad por tarea basadas en estas cifras.
 
 ## Comparativa con modelos similares
 
-La información disponible solo permite comparar con los otros dos modelos de la misma familia evaluados en la model card. No se aportan datos de modelos comparables de otros proveedores.
-
-| Modelo | Parámetros | Contexto | Jev231 (exactitud) | ECE10 (Jev231) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision Jev231 | NLL | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Kettei Core | 5,06B | 4096 tokens de entrada (interfaz de referencia) | 85,71 % | 0,0496 | `kettei-community-model-license-1.0` | Hugging Face + rueda de referencia |
-| Kettei Dot | No disponible | No disponible | 67,53 % | 0,0681 | No disponible | Referenciado en la model card; repositorio no indicado |
-| Kettei D3 Mini | No disponible | No disponible | 81,82 % | 0,0678 | No disponible | Referenciado en la model card; repositorio no indicado |
-| IFM/K2-Horizon-3.7B | 3,7B (según nombre; no verificado) | No disponible | No disponible | No disponible | No disponible | Modelo base en Hugging Face |
+| Kettei Core | 5.058.255.360 | 4096 tokens | 85,71 % | 0,3711 | kettei-community-model-license-1.0 | Hugging Face |
+| Kettei Dot | no disponible | no disponible | 67,53 % | 0,7524 | no disponible | Hugging Face (mismo autor) |
+| D3 Mini | no disponible | no disponible | 81,82 % | 0,4162 | no disponible | no disponible |
+
+No se dispone de datos de arquitectura, contexto ni licencia de Kettei Dot y D3 Mini más allá de los resultados de benchmark recogidos en la model card.
 
 ## Limitaciones y advertencias
 
-- Las puntuaciones son preferencias normalizadas entre las opciones ofrecidas, no probabilidades calibradas de corrección ni de éxito de la acción. Cambiar la lista de alternativas altera todas las puntuaciones.
-- La respuesta correcta puede no estar en la lista de opciones; el modelo no puede señalarlo y no genera explicaciones.
-- Sensibilidad al orden y a la redacción de las alternativas: el autor exige evaluar el orden de candidatos, el fraseado, las entradas ambiguas y los ejemplos fuera de dominio antes de usar el modelo en un flujo real.
-- Ausencia de abstención nativa: cualquier regla de revisión o de rechazo debe calibrarse con datos held-out propios.
-- Solo inglés declarado; no se establece cobertura lingüística general ni calibración universal.
-- Límite duro de 4096 tokens de entrada en la interfaz de referencia, con rechazo de entradas más largas; no sirve para documentos extensos sin troceado o resumen previo.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo de elección cerrada el riesgo se traslada a la selección de una opción incorrecta con alta confianza, no a texto inventado.
-- Sesgos: no se documenta ninguna evaluación de sesgo demográfico, sociolingüístico o de dominio.
-- Ejecución de código remoto: la arquitectura propia obliga a `trust_remote_code=True`; el autor recomienda revisar el código antes de habilitarlo y fijar un commit inmutable para reproducibilidad.
-- Licencia: `kettei-community-model-license-1.0`, con condiciones de uso comercial no disponibles en la información proporcionada; es necesario leer el fichero LICENSE antes de cualquier despliegue en producción.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta, versión de la rueda en estado release candidate (`0.1.0rc5`) y un único entorno de referencia probado.
-- La evaluación reporta solapamiento con BANKING77, lo que puede inflar la percepción de rendimiento en tareas de intenciones bancarias.
+- Las puntuaciones son preferencias normalizadas entre las opciones ofrecidas, no probabilidades calibradas de corrección ni de éxito de la acción.
+- Cambiar el conjunto de opciones puede alterar todas las puntuaciones.
+- La respuesta correcta puede no estar presente en la lista de opciones.
+- La interfaz no genera explicaciones del razonamiento.
+- El orden y la redacción de los candidatos, las entradas ambiguas y los ejemplos fuera de dominio deben evaluarse antes de usar el modelo en producción.
+- Las reglas de abstención o revisión específicas de la aplicación requieren evaluación sobre datos reservados.
+- La cobertura general de idiomas, la calibración universal y el rendimiento en hardware no probado no están establecidos; el modelo declara únicamente inglés.
+- La ventana de entrada está limitada a 4096 tokens por defecto y rechaza entradas más largas.
+- La licencia kettei-community-model-license-1.0 es de tipo "other"; deben revisarse sus términos para uso comercial.
+- Requiere `trust_remote_code=True` por su arquitectura personalizada; conviene revisar el código suministrado antes de habilitarlo.
+- Para reproducibilidad debe usarse el commit inmutable del checkpoint o un snapshot local verificado.
+- No se incluye un informe completo de datos y procedimiento de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Sqwish/Kettei-Core
 - Licencia: https://huggingface.co/Sqwish/Kettei-Core/blob/main/LICENSE
-- Artefactos (rueda de referencia y archivo de código/evaluación): https://huggingface.co/Sqwish/Kettei-Core/tree/main/artifacts
-- Modelo base: https://huggingface.co/IFM/K2-Horizon-3.7B
-- Paper, blog o repositorio adicionales: no disponibles en la información proporcionada. La búsqueda web realizada no devolvió resultados pertinentes sobre este modelo.
+- Wheel de referencia: https://huggingface.co/Sqwish/Kettei-Core/tree/main/artifacts
+- Modelo base: IFM/K2-Horizon-3.7B (referenciado en la model card; no se proporciona URL directa)

@@ -2,57 +2,56 @@
 
 ## Resumen
 
-Qwen3.6-27B-DMTP es un modelo borrador (draft model) para decodificación especulativa sobre el modelo objetivo Qwen/Qwen3.6-27B, publicado por el usuario Piggy12. No es un modelo generativo autonomo: implementa el metodo DMTP (Dual-anchor MTP), que combina la prediccion nativa del primer token del modulo MTP del modelo base con el borrador paralelo por bloques de DFlash2. El resultado es un unico borrador que propone hasta siete tokens candidatos por ronda de verificacion, que el modelo objetivo valida en paralelo.
+Qwen3.6-27B-DMTP es un modelo borrador (draft model) para decodificación especulativa sobre el modelo objetivo Qwen/Qwen3.6-27B, desarrollado por el usuario Piggy12 y publicado bajo licencia Apache 2.0. No es un modelo generativo completo: implementa la técnica DMTP (Dual-anchor MTP + DFlash2), que combina la predicción nativa del primer token del módulo MTP del modelo base con el borrador paralelo por bloques de DFlash2. Su propósito es acelerar la inferencia del modelo de 27B proponiendo varios tokens candidatos por ronda de verificación, que el modelo objetivo valida después.
 
-La relevancia tecnica esta en que incorpora las representaciones preentrenadas del MTP nativo de Qwen3.6-27B dentro del flujo de DFlash2 mediante una red residual de rango 256 aplicada unicamente al embedding del primer candidato (T1). Segun el autor, esto mejora la longitud aceptada por verificacion en tareas de tipo agente y horizonte largo sin entrenamiento especifico en esos dominios.
+El repositorio contiene únicamente los pesos del borrador (1.166.809.600 parámetros, 2,3 GB en BF16), no el modelo de 27B ni su módulo MTP nativo ni la cabeza de lenguaje compartida, que deben aportarse por separado. La arquitectura del borrador consta de cinco capas con tamaño oculto 5120 e intermedio 6144, y consume características del modelo objetivo extraídas de las capas 0, 15, 30, 45 y 60.
 
-El repositorio contiene exclusivamente los pesos del borrador (1.166.809.600 parametros en safetensors, 2,3 GB). El modelo objetivo de 27B, su modulo MTP nativo y el embedding de tokens y cabecera LM compartidos deben aportarse por separado. La licencia es Apache 2.0 y la inferencia requiere una rama especifica de SGLang (PR #50270).
+Es relevante porque aborda el cuello de botella de latencia en despliegues de modelos grandes: según la evaluación del autor, DMTP eleva la longitud aceptada por verificación frente a un DFlash2 equivalente en tareas de código, matemáticas, agente, SWE y horizonte largo, sin entrenamiento específico en datos de agentes. El modelo fue creado el 16 de noviembre de 2026 y actualizado el 30 de noviembre de 2026, con 446 descargas y 5 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer borrador para decodificacion especulativa: 5 capas, hidden size 5120, intermediate size 6144, con modulos de convolucion DFlash2 y selector de candidatos de rango 256 (top-k 16) |
+| Arquitectura | Transformer borrador para decodificación especulativa (DMTP: MTP nativo + DFlash2 paralelo), 5 capas, hidden size 5120, intermediate size 6144 |
 | Parametros totales | 1.166.809.600 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como propiedad del borrador; la evaluacion se realizo con limite de contexto de 262.144 tokens y entrenamiento con secuencia maxima de 3072 |
+| Longitud de contexto | no disponible como propiedad del borrador; la evaluación usa límite de contexto de 262.144 tokens sobre el modelo objetivo |
 | Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16) |
+| Formato de pesos | safetensors (BF16), PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El borrador sigue un esquema de dos anclas. En primer lugar, el modulo MTP nativo del modelo Qwen3.6-27B propone el primer token candidato T1. Despues, DFlash2 recibe la secuencia `[A, T1, MASK x 6]`, donde A es el ultimo token emitido, y propone en paralelo T2 a T7. La innovacion clave es que la representacion MTP que predijo T1 se normaliza y pasa por una red residual de rango 256 (`E(T1) <- E(T1) + W_up SiLU(W_down RMS(h_MTP))`), cuya proyeccion de salida se inicializo a cero al comienzo del entrenamiento. El embedding de A, los seis embeddings MASK y la ruta original de caracteristicas de contexto del objetivo permanecen sin cambios.
+El borrador sigue un esquema de dos anclas. Primero, el módulo MTP nativo del modelo objetivo propone el primer token candidato T1. Después, DFlash2 recibe la secuencia `[A, T1, MASK, MASK, MASK, MASK, MASK, MASK]`, donde A es el último token emitido, y propone T2 a T7. La representación MTP que predijo T1 se normaliza y pasa por una red residual de rango 256 cuya salida se suma únicamente al embedding de entrada de T1: `E(T1) <- E(T1) + W_up SiLU(W_down RMS(h_MTP))`. El embedding de A, los seis embeddings MASK y la ruta original de características de contexto del objetivo permanecen inalterados. La proyección residual de salida se inicializó a cero al comienzo del entrenamiento.
 
-El borrador tiene cinco capas y toma caracteristicas del objetivo de las capas 0, 15, 30, 45 y 60. Se entreno sobre el dataset Huang2020/qwen3.6-27B-reasoning-regen con longitud maxima de secuencia de 3072, batch global de 128, tres epocas y paso final 41.209. Durante el entrenamiento, tanto el modelo objetivo como su MTP nativo permanecieron congelados; T1 usa el token de referencia en entrenamiento y la propuesta del MTP en inferencia. No se documenta el uso de RLHF ni DPO.
+El borrador incorpora módulos de convolución DFlash2 y un selector de candidatos de rango 256 con top-k 16, y toma características del objetivo de las capas 0, 15, 30, 45 y 60. Se entrenó sobre el dataset Huang2020/qwen3.6-27B-reasoning-regen con longitud máxima de secuencia de 3072, batch global de 128, tres épocas y paso final 41.209. Durante el entrenamiento, el modelo objetivo y el MTP nativo permanecieron congelados; T1 usa el token de referencia en entrenamiento y la propuesta del MTP en inferencia. Los pesos se publican en BF16.
 
 ## Capacidades
 
-- Decodificacion especulativa: propone hasta siete tokens candidatos por ronda de verificacion sobre Qwen3.6-27B.
-- Prediccion del primer token mediante el MTP nativo del modelo objetivo (ancla primaria).
-- Borrador paralelo por bloques de seis tokens con DFlash2 (ancla secundaria).
-- Integracion de representaciones MTP preentrenadas en el flujo DFlash2 mediante red residual de rango 256.
-- Mejora de la aceptacion en cargas agenticas (Agent, SWE, horizonte largo) sin entrenamiento especifico en esos dominios, segun el autor.
-- No genera texto de forma autonoma: requiere el modelo objetivo de 27B para verificar y emitir tokens.
-- Soporte multilingue: no disponible (heredado del modelo objetivo, no documentado para el borrador).
-- Tool calling, vision o audio: no disponible; el borrador no expone estas capacidades por si mismo.
+- Generación de tokens candidatos para decodificación especulativa sobre Qwen3.6-27B; no genera texto de forma autónoma.
+- Propuesta de hasta siete tokens por ronda de verificación (T1 vía MTP nativo, T2-T7 vía DFlash2).
+- Aceptación de borradores en tareas de código, matemáticas, conversación (MT-Bench), agentes, SWE y horizonte largo, según la evaluación del autor.
+- Integración con SGLang mediante el algoritmo DFLASH y el backend de atención FA3.
+- Soporte de token-level rejection sampling con siete propuestas por ronda.
+- No soporta tool calling, function calling ni razonamiento multi-paso por sí mismo: esas capacidades residen en el modelo objetivo Qwen3.6-27B.
+- Capacidades multilingües: no disponibles (dependen del modelo objetivo y de la cabeza compartida).
 
 ## Casos de uso
 
-- Aceleracion de inferencia en produccion sobre Qwen3.6-27B: desplegar el borrador junto al modelo objetivo en SGLang para reducir el numero de pasos de decodificacion, con siete propuestas por ronda verificadas en paralelo.
-- Cargas de trabajo agenticas: el autor reporta la mayor mejora relativa en tareas de tipo agente (longitud aceptada por verificacion de 4,6871 frente a 3,8197 de DFlash2), lo que lo hace adecuado para pipelines con tool calling y multiples pasos.
-- Generacion de codigo y tareas SWE: mejora de 3,9427 frente a 2,9273 en la tarea SWE del autor, util en asistentes de programacion que necesitan latencia baja por token.
-- Razonamiento matematico: longitud aceptada de 4,8871 en la tarea Math, adecuado para servicios de resolucion de problemas con cadenas de razonamiento largas.
-- Dialogo multiturno (MT-Bench): 4,1826 frente a 4,0044 del baseline, util en atencion al cliente o asistentes conversacionales donde el coste por token es critico.
-- Contexto largo y horizonte largo: evaluado con limite de contexto de 262.144 tokens y hasta 28.000 tokens de salida, apto para resumen de documentos extensos y analisis de repositorios.
-- Investigacion en decodificacion especulativa: sirve como referencia reproducible para estudiar la combinacion de MTP nativo con borradores paralelos, con codigo en la rama sglang-dmtp y PR upstream.
+- Aceleración de inferencia de Qwen3.6-27B en producción: el borrador propone tokens que el objetivo verifica, reduciendo el número de pasos de decodificación necesarios para generar la misma salida; adecuado cuando la latencia es crítica y se dispone de GPUs con FA3.
+- Servicio de chat de alto rendimiento: con MT-Bench mostrando una longitud aceptada por verificación de 4,1826 frente a 4,0044 de DFlash2, el borrador mejora el throughput en conversaciones multi-turno.
+- Asistentes de código en IDE o CI/CD: en tareas de código la longitud aceptada sube a 4,6022 (frente a 3,9621 de DFlash2), lo que reduce el tiempo hasta la primera respuesta completa en autocompletado y generación de parches.
+- Razonamiento matemático en producción: con 4,8871 de longitud aceptada en Math frente a 4,2909, es adecuado para pipelines que resuelven problemas paso a paso con el modelo objetivo.
+- Cargas de trabajo agénticas y SWE: aunque el borrador no se entrenó con datos específicos de agentes, mejora la aceptación en Agent (4,6871 frente a 3,8197) y SWE (3,9427 frente a 2,9273), lo que lo hace útil en orquestadores de agentes que ejecutan muchas llamadas al modelo.
+- Tareas de horizonte largo: con 4,3310 frente a 3,1929 en long-horizon, resulta apropiado para generación de documentos extensos o análisis con contexto muy largo, dentro del límite de 262.144 tokens usado en la evaluación.
+- Despliegue con SGLang en clústeres TP4/TP8: el quick start del autor muestra configuración con `--tp-size 8`, `--speculative-algorithm DFLASH` y `--speculative-num-draft-tokens 8`, pensada para servir hasta 32 peticiones concurrentes.
 
 ## Benchmarks y rendimiento
 
-Los datos del autor miden longitud aceptada por verificacion (per-verify accepted length), no precision de tarea. Ambos modelos usan rejection sampling a nivel de token con siete propuestas por ronda, TP4, concurrencia hasta 32, contexto de 262.144 tokens y hasta 28.000 tokens de salida.
+Los datos publicados miden longitud aceptada por verificación (mayor es mejor), agregada sobre rondas de verificación, con rechazo por muestreo a nivel de token y siete propuestas por ronda. Configuración: TP4, concurrencia hasta 32, contexto de 262.144 tokens, hasta 28.000 tokens de salida, temperatura 1, top-p 1, top-k del objetivo sin restricción y CUDA Graphs de decodificación; 64 entradas fijas por tarea.
 
-| Tarea | DFlash2 (per-verify acc len) | DMTP dual-anchor (per-verify acc len) |
+| Tarea | DFlash2 (long. aceptada/verificación) | DMTP dual-anchor (long. aceptada/verificación) |
 |---|---|---|
 | Code | 3,9621 | 4,6022 |
 | Math | 4,2909 | 4,8871 |
@@ -61,45 +60,44 @@ Los datos del autor miden longitud aceptada por verificacion (per-verify accepte
 | SWE | 2,9273 | 3,9427 |
 | Long-horizon | 3,1929 | 4,3310 |
 
-No se han publicado resultados de benchmarks de precision de tarea (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de precisión de tareas (MMLU, HumanEval, GSM8K) en la información disponible; el autor indica explícitamente que estas métricas miden aceptación del borrador, no precisión de resolución de tareas.
 
 ## Requisitos de hardware
 
-- El borrador ocupa 2,3 GB en BF16; debe residir junto al modelo objetivo de 27B, cuyo peso en BF16 ronda los 54 GB.
-- La configuracion de referencia del autor usa TP8 (8 GPUs) con backend de atencion FA3 y CUDA Graphs de decodificacion.
-- VRAM total estimada: el modelo objetivo de 27B en BF16 requiere aproximadamente 54 GB solo en pesos, mas cache KV para contexto de hasta 262.144 tokens; el borrador anade unos 2,3 GB. Con TP8 el reparto por GPU es de aproximadamente 7 GB de pesos del objetivo mas cache KV y overhead.
-- GPU recomendadas: H100 o A100 en configuracion multi-GPU (TP4 o TP8). No se documenta soporte en GPUs de consumo.
-- Cabe en GPU de consumo: no disponible; el modelo objetivo de 27B en BF16 no cabe en una RTX 4090 de 24 GB sin cuantizacion, y no se documentan pesos cuantizados del borrador.
-- Despliegue: exclusivamente SGLang en la rama `feat/dmtp-upstream-20261113` (PR #50270), con `--speculative-algorithm DFLASH`, `--speculative-num-draft-tokens 8` y variables de entorno `SGLANG_DMTP_T1_RESIDUAL=1` y `SGLANG_USE_SGL_FA3_KERNEL=1`, entre otras.
-- Latencia y throughput: no disponibles de forma absoluta; la mejora se expresa como longitud aceptada por verificacion (hasta 4,8871 en Math frente a 4,2909 de DFlash2).
+- VRAM estimada para el borrador: aproximadamente 2,3 GB en BF16 (1.166.809.600 parámetros); hay que sumar la VRAM del modelo objetivo Qwen3.6-27B, su módulo MTP nativo y la cabeza de lenguaje compartida.
+- GPU recomendadas: la evaluación se realizó con TP4 y el quick start usa TP8; se requieren GPUs compatibles con FA3 (típicamente A100, H100 o superiores) para el backend de atención indicado.
+- No cabe en GPU de consumo de forma aislada como sistema completo, ya que el objetivo de 27B en BF16 supera la VRAM de una RTX 4090; el borrador por sí solo sí cabría, pero no es funcional sin el objetivo.
+- Opciones de despliegue: SGLang (rama `main` de sglang-dmtp) con `--speculative-algorithm DFLASH`; no se documentan opciones para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma absoluta; la mejora relativa se refleja en la longitud aceptada por verificación de la tabla anterior. La configuración de ejemplo limita `--context-length 3072` y `--max-total-tokens 65536`, con `--max-running-requests 32`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.6-27B-DMTP | 1,17B (borrador) | no disponible (evaluado a 262.144) | MTP nativo + DFlash2 dual-anchor | Apache 2.0 | Hugging Face, requiere SGLang con PR #50270 |
-| DFlash2 baseline (misma config) | no disponible | no disponible | Borrador paralelo por bloques | no disponible | Referencia interna del autor, sin repo publico indicado |
-| EAGLE-3 (familia de borradores especulativos) | no disponible | no disponible | Borrador autoregresivo con fusion de caracteristicas | no disponible | no disponible en la informacion proporcionada |
-| Medusa (cabeceras especulativas) | no disponible | no disponible | Multiples cabeceras de decodificacion especulativa | no disponible | no disponible en la informacion proporcionada |
+| Qwen3.6-27B-DMTP | 1.166.809.600 (borrador) | no disponible (evaluado a 262.144 en el objetivo) | Borrador especulativo DMTP | Apache 2.0 | Hugging Face, 446 descargas |
+| DFlash2 (baseline del autor) | no disponible | no disponible | Borrador especulativo paralelo | no disponible | no disponible como repo independiente en la información consultada |
+| Qwen/Qwen3.6-27B | 27B (según nombre) | no disponible | Modelo objetivo generativo | no disponible en la información consultada | Hugging Face (modelo base) |
 
-La comparativa con EAGLE-3 y Medusa no puede cuantificarse con los datos disponibles; se incluyen solo como categorias de referencia. El unico contraste numerico publicado es frente al baseline DFlash2 entrenado con la misma configuracion.
+La comparación directa con otros borradores especulativos de la comunidad (por ejemplo, variantes EAGLE o Medusa) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin Qwen3.6-27B, su MTP nativo y el embedding y cabecera compartidos, los pesos no son utilizables.
-- La metrica reportada es aceptacion de borrador, no precision de tarea; no debe interpretarse como mejora en calidad de respuestas.
-- Requiere una rama no fusionada de SGLang (PR #50270) y un conjunto extenso de variables de entorno; la integracion en produccion depende de que el PR se acepte upstream.
-- La configuracion de referencia usa TP8 y contexto de 3072 en el ejemplo de arranque, aunque la evaluacion se hizo con limite de 262.144 tokens; hay que validar el comportamiento en cada configuracion.
-- No se documentan sesgos, tasas de alucinacion ni cobertura idiomatica del borrador; estos riesgos dependen del modelo objetivo.
-- No se publican pesos cuantizados (GGUF, AWQ, GPTQ) ni soporte para llama.cpp, Ollama o TGI.
-- El dataset de entrenamiento es especifico de razonamiento regenerado; no se detalla su composicion ni su cobertura de dominios.
-- Licencia Apache 2.0 permite uso comercial, pero las dependencias (SGLang, FA3) y el modelo objetivo tienen sus propias condiciones que deben verificarse.
+- No es un modelo autónomo: requiere Qwen/Qwen3.6-27B, su módulo MTP nativo y la cabeza de lenguaje compartida; el repositorio solo contiene pesos del borrador.
+- La model card marca `inference: false`; el uso requiere la rama `main` de sglang-dmtp y dependencias FA3 compatibles, no un pipeline estándar de transformers.
+- Las métricas publicadas miden aceptación de borradores, no precisión de las respuestas; no deben interpretarse como calidad del modelo objetivo.
+- No se han publicado datos sobre sesgos, alucinación o comportamiento multilingüe del borrador; estos riesgos dependen del modelo objetivo.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo objetivo Qwen3.6-27B puede tener condiciones propias que deben verificarse por separado.
+- El entrenamiento usó un único dataset (Huang2020/qwen3.6-27B-reasoning-regen) con longitud máxima de 3072; el comportamiento fuera de esa distribución no está caracterizado.
+- El quick start del autor usa TP8 y desactiva radix cache, overlap schedule y warmup del servidor; son ajustes específicos que condicionan el rendimiento en producción.
+- No hay información sobre cuantizaciones (GGUF, AWQ, GPTQ) ni sobre soporte en otros motores de inferencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Piggy12/Qwen3.6-27B-DMTP
-- Blog del metodo: https://sylvan820.github.io/D-MTP/
-- Repositorio SGLang con DMTP: https://github.com/Sylvan820/sglang-dmtp/tree/feat/dmtp-upstream-20261113
+- Modelo en Hugging Face: https://huggingface.co/Piggy12/Qwen3.6-27B-DMTP
+- Paper (arXiv:2611.37561): https://arxiv.org/abs/2611.37561
+- HF Paper: https://huggingface.co/papers/2611.37561
+- Blog del método: https://sylvan820.github.io/D-MTP/
+- GitHub (sglang-dmtp): https://github.com/Sylvan820/sglang-dmtp/tree/main
 - PR de SGLang: https://github.com/sgl-project/sglang/pull/50270
 - Dataset de entrenamiento: https://huggingface.co/datasets/Huang2020/qwen3.6-27B-reasoning-regen
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-27B

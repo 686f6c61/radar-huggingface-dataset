@@ -2,48 +2,49 @@
 
 ## Resumen
 
-Gamelton-T2.5 es un modelo de lenguaje conversacional publicado por Gamelton-ai en Hugging Face bajo licencia MIT. Con 752.393.024 parametros totales (aproximadamente 752 millones, en el rango de los modelos "small" tipo sub-1B), se distribuye unicamente en formato GGUF, lo que lo orienta a inferencia local en CPU o GPU de gama baja mediante llama.cpp u Ollama. El repositorio ocupa 1,5 GB y esta etiquetado como compatible con endpoints y de uso conversacional.
+Gamelton-T2.5 es un modelo de generacion de texto publicado por el usuario Gamelton-ai en Hugging Face. Se distribuye principalmente en formato GGUF, lo que lo orienta a inferencia local en hardware de consumo mediante herramientas como llama.cpp u Ollama. Con 772.845.888 parametros (aproximadamente 773 millones), se situa en la categoria de modelos pequenos, adecuados para tareas de chat y generacion conversacional con requisitos de memoria moderados.
 
-La model card publicada es practicamente vacia: solo declara la licencia MIT, sin informacion sobre arquitectura, datos de entrenamiento, contexto, idiomas o benchmarks. Tampoco se especifica el pipeline en Hugging Face ni los idiomas soportados. Cualquier dato tecnico mas alla del recuento de parametros y el formato de pesos debe considerarse no disponible.
+La model card es extremadamente escasa: solo declara licencia MIT, los idiomas ruso e ingles, y las etiquetas propias del autor (Gamelton, AI, text-generation-inference, chat). No se documenta arquitectura, datos de entrenamiento, longitud de contexto ni proceso de alineacion. El repositorio ocupa 4,7 GB y acumula 804 descargas y 2 likes en el momento de la consulta, lo que indica una adopcion muy limitada y poca validacion por parte de la comunidad.
 
-Por su tamano y formato, el modelo encaja en el nicho de asistentes conversacionales ligeros que pueden ejecutarse en hardware de consumo, pero la ausencia de documentacion tecnica hace imposible evaluar su calidad, sus capacidades reales o su idoneidad para produccion sin una validacion empirica propia por parte del usuario.
+Su relevancia practica es reducida pero concreta: es un candidato ligero para experimentacion con despliegue local en ruso e ingles, y su licencia MIT permite uso comercial sin restricciones. No obstante, la ausencia de benchmarks, de documentacion tecnica y de un volumen significativo de usuarios implica que cualquier evaluacion seria debe hacerse mediante pruebas propias antes de considerarlo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 752.393.024 |
-| Parametros activos | no aplica (no se ha declarado que sea MoE) |
+| Arquitectura | no disponible (no documentada en la model card) |
+| Parametros totales | 772.845.888 (dato de safetensors) |
+| Parametros activos | no aplica (no se declara como MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo contiene pesos GGUF; no se detallan los niveles) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (el repo se distribuye en GGUF; niveles concretos no documentados) |
+| Idiomas soportados | ruso (ru), ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (tambien se reportan pesos en safetensors) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM o hibrida), ni sobre el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de alineacion como RLHF o DPO. La unica informacion estructural disponible es el recuento de parametros (752.393.024) y el hecho de que los pesos se distribuyen en formato GGUF.
+No se ha publicado informacion sobre la arquitectura interna del modelo. El recuento de parametros (773 millones) y el formato de distribucion GGUF son compatibles con un transformer decoder-only de escala pequena, pero la model card no confirma familia arquitectonica, numero de capas, dimension oculta ni mecanismo de atencion. Tampoco se indica si emplea atencion lineal, decodificacion especulativa u otra innovacion.
 
-Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. El tag "conversational" sugiere un ajuste orientado a dialogo, pero no hay detalle sobre el proceso de ajuste ni sobre la plantilla de chat utilizada, lo que obliga a inferirla experimentalmente al desplegar el modelo.
+Respecto al entrenamiento, no hay datos sobre volumen de tokens, composicion del corpus, uso de RLHF, DPO u otra fase de alineacion. La unica informacion disponible sobre idiomas es la declaracion de ruso e ingles, sin proporciones ni evaluaciones. Cualquier afirmacion sobre calidad de entrenamiento seria especulativa y no debe asumirse.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" y la categoria del modelo apuntan a un uso como asistente de dialogo, aunque no se detallan capacidades especificas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" indica que el formato de pesos puede servirse mediante infraestructura de endpoints compatible con GGUF.
+- Generacion de texto y respuesta conversacional multi-turno, segun la etiqueta `conversational` del repositorio.
+- Soporte declarado de ruso e ingles; no se documentan otros idiomas.
+- Integracion con text-generation-inference (TGI) por etiqueta del autor.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`), lo que sugiere despliegue mediante la infraestructura de Hugging Face.
+- Tool calling / function calling: no disponible (no documentado).
+- Razonamiento multi-paso y uso como agente: no disponible (no documentado).
+- Modo thinking, vision o audio: no disponible (no documentado).
 
 ## Casos de uso
 
-- Asistente conversacional local en hardware de consumo: con 752 millones de parametros en GGUF, el modelo puede ejecutarse en portatiles sin GPU dedicada mediante llama.cpp u Ollama, sirviendo como chatbot de escritorio para tareas de conversacion general sin depender de la nube.
-- Prototipado rapido de interfaces de chat: al ser un modelo pequeno y con licencia MIT, es adecuado para validar pipelines de inferencia, plantillas de prompt y flujos de UI antes de migrar a modelos mayores.
-- Procesamiento de texto en entornos con requisitos de privacidad: al poder ejecutarse en local, permite tratar conversaciones que no deben salir de la infraestructura propia, siempre que la calidad del modelo se valide para la tarea concreta.
-- Educacion y experimentacion: util como banco de pruebas para estudiar el comportamiento de modelos sub-1B, tecnicas de cuantizacion GGUF y comparativas de rendimiento en CPU.
-- Filtrado o clasificacion conversacional ligera: con validacion previa, podria emplearse en tareas de etiquetado o respuesta breve donde el coste computacional por inferencia sea critico.
-- Despliegue en dispositivos edge: el tamano de pesos (1,5 GB en el repo) permite su inclusion en imagenes de contenedor pequenas o dispositivos embebidos con memoria limitada, previa verificacion de la latencia real.
+- Chat local en ruso e ingles: el modelo cabe en memoria de GPU de consumo incluso en cuantizaciones de 8 bits, por lo que puede ejecutarse con llama.cpp u Ollama en un portatil con GPU discreta para asistentes conversacionales sin conexion.
+- Prototipado rapido de interfaces conversacionales: al ser un modelo pequeno con licencia MIT, permite iterar sobre prompts y flujos de chat en entornos de desarrollo sin coste de API y sin restricciones de uso comercial.
+- Generacion de texto auxiliar en aplicaciones bilingues ruso-ingles: por ejemplo, borradores de respuestas, resumenes breves o reformulaciones en un pipeline donde la latencia importa mas que la profundidad de razonamiento.
+- Despliegue en entornos con recursos limitados: al estar en GGUF y con 773 millones de parametros, es viable en dispositivos edge o servidores sin GPU dedicada mediante inferencia en CPU.
+- Filtrado o clasificacion ligera de texto: puede usarse como generador de etiquetas o respuestas cortas en tareas de preprocesamiento, siempre con validacion manual dada la falta de benchmarks.
+- Base para fine-tuning experimental: su tamano reducido y licencia permisiva lo hacen adecuado para ajuste fino en dominios concretos (atencion al cliente, soporte interno) cuando se dispone de datos propios y se acepta el riesgo de un modelo poco validado.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa por tamano (752 M de parametros), en cuantizacion de 4 bits los pesos ocuparian aproximadamente 0,4-0,5 GB, y en 8 bits alrededor de 0,8 GB, mas el overhead del contexto y del runtime.
-- GPU recomendadas: no disponible. Por tamano, cualquier GPU con 2 GB o mas de VRAM deberia poder alojar los pesos en cuantizaciones bajas.
-- Compatibilidad con GPU de consumo: previsiblemente si (gamas GTX/RTX de entrada y superiores), aunque no hay confirmacion del autor ni datos de latencia.
-- Opciones de despliegue: llama.cpp, Ollama y servidores compatibles con GGUF; el tag "endpoints_compatible" sugiere soporte en plataformas de endpoints que aceptan este formato.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 1,6 GB en FP16 (773 M de parametros), alrededor de 0,8 GB en cuantizacion de 8 bits y en torno a 0,5 GB en 4 bits, sin contar overhead de contexto y runtime.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; una RTX 3060, RTX 4060 o superior ofrece margen amplio. Tambien es viable en CPU.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU discreta moderna e incluso en iGPUs con memoria compartida suficiente.
+- Opciones de despliegue: llama.cpp, Ollama, text-generation-inference (TGI, segun etiqueta del autor), y endpoints de Hugging Face.
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Gamelton-T2.5 | 752 M | no disponible | MIT | GGUF | Model card vacia, sin benchmarks |
-| Qwen2.5-0.5B | ~494 M | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Documentacion completa y benchmarks publicados |
-| Llama 3.2 1B | ~1,24 B | 128.000 tokens | Llama 3.2 Community License | safetensors, GGUF | Benchmarks publicados, restricciones de licencia |
-| SmolLM2-1.7B | ~1,7 B | 8.192 tokens | Apache 2.0 | safetensors, GGUF | Benchmarks publicados, orientado a edge |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Gamelton-T2.5 | 773 M | no disponible | MIT | Hugging Face (GGUF) |
+| Qwen2.5-0.5B | 494 M | 32.768 tokens | Apache 2.0 | Hugging Face, amplia documentacion |
+| Llama 3.2 1B | 1.240 M | 128.000 tokens | Llama 3.2 Community License | Hugging Face, ecosistema amplio |
+| SmolLM2-1.7B | 1.700 M | 8.192 tokens | Apache 2.0 | Hugging Face, benchmarks publicados |
 
-La comparativa se basa en caracteristicas publicas de modelos de tamano similar; para Gamelton-T2.5 no hay datos de rendimiento que permitan una comparacion cuantitativa.
+La comparativa se limita a parametros, contexto y licencia: para Gamelton-T2.5 no hay datos de contexto ni benchmarks que permitan contrastar calidad. Los modelos alternativos citados cuentan con documentacion tecnica y evaluaciones publicas, lo que supone una ventaja significativa frente a la opacidad de este repositorio.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay informacion sobre arquitectura, datos de entrenamiento, contexto ni idiomas, lo que impide evaluar sesgos, calidad o robustez antes de desplegarlo.
-- Riesgo de alucinacion: desconocido pero esperable en un modelo de 752 M de parametros; la capacidad de razonamiento y factualidad de modelos de este tamano suele ser limitada.
-- Sesgos conocidos: no documentados; al no conocerse la composicion del dataset, no es posible anticipar sesgos de genero, idioma o dominio.
-- Limitaciones de contexto e idioma: no disponibles; se desconoce la ventana de contexto efectiva y los idiomas con calidad aceptable.
-- Licencia MIT: permite uso comercial y modificacion sin restricciones adicionales, pero el autor no ofrece garantias sobre el modelo.
-- Caveat de produccion: sin benchmarks ni validacion independiente, su uso en produccion requiere una evaluacion empirica propia (pruebas de calidad, latencia y seguridad) antes de adoptarlo.
-- Cero descargas y un solo "like" en el momento de la consulta: no hay evidencia de comunidad ni de validacion por terceros.
+- Ausencia total de documentacion tecnica: no se conocen arquitectura, contexto, datos de entrenamiento ni proceso de alineacion, lo que impide evaluar su comportamiento de forma informada.
+- Sin benchmarks publicados: no hay evidencia objetiva de calidad en generacion, razonamiento, codigo o matematicas.
+- Riesgo de alucinacion desconocido pero probablemente alto en un modelo de 773 M sin alineacion documentada; no debe usarse en tareas donde la precision factual sea critica sin verificacion humana.
+- Cobertura idiomatica limitada a ruso e ingles; el rendimiento en castellano no esta documentado y previsiblemente sera deficiente.
+- Sesgos no evaluados: al no publicarse composicion del dataset ni evaluaciones, no es posible identificar sesgos de genero, etnicos o politicos.
+- Adopcion muy baja (804 descargas, 2 likes): escasa validacion por la comunidad y riesgo de que el repositorio no reciba mantenimiento.
+- Licencia MIT: permite uso comercial y modificacion sin restricciones, pero no exime de responsabilidad sobre el comportamiento del modelo en produccion.
+- El tamano del repositorio (4,7 GB) sugiere la presencia de multiples cuantizaciones GGUF, pero no se detalla cuales; conviene inspeccionar los archivos antes de desplegar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Gamelton-ai/Gamelton-T2.5
-- Paper: no disponible
-- Blog o demo: no disponible
-- Repositorio de codigo: no disponible
+
+No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a este modelo.

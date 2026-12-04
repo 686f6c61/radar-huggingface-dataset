@@ -2,50 +2,52 @@
 
 ## Resumen
 
-Persistent-Exploration-Qwen3VLi es un modelo multimodal de razonamiento visual desarrollado por el usuario gsarch, orientado a tareas de busqueda visual persistente y uso de herramientas. Se construye sobre la base de Qwen3-VL (variante "i", presumiblemente instruct) y se afina mediante aprendizaje por refuerzo (RL) sobre el dataset gsarch/Persistent-Exploration-RL-Data. El modelo esta disenado para explorar imagenes de forma iterativa, invocando herramientas de busqueda visual y razonando en multiples pasos hasta localizar objetivos concretos.
+Persistent-Exploration-Qwen3VLi es un modelo multimodal de 8.190 millones de parametros orientado a busqueda visual y razonamiento visual con exploracion persistente. Se construye sobre la base de Qwen3-VL (la variante "Li", presumiblemente una version ligera o intermedia de la familia Qwen3-VL) y ha sido afinado mediante aprendizaje por refuerzo sobre el dataset gsarch/Persistent-Exploration-RL-Data. El autor del modelo base es gsarch, mientras que esta ficha concreta corresponde a la cuantizacion GGUF publicada por mradermacher.
 
-La version aqui descrita es una cuantizacion GGUF estatica realizada por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y derivados. El modelo original cuenta con aproximadamente 8.190 millones de parametros (8,19 B) en formato safetensors, lo que lo situa en la gama de modelos medianos aptos para despliegue en una sola GPU consumer de gama alta.
+El modelo esta disenado para tareas donde el agente debe inspeccionar una imagen de forma iterativa, invocando herramientas de busqueda o recorte visual y manteniendo el hilo de exploracion a lo largo de multiples pasos. Esto lo situa en la categoria de modelos de razonamiento visual con uso de herramientas (tool use), un nicho que combina vision, razonamiento multi-paso y llamadas a funciones.
 
-Su relevancia radica en la combinacion de tres factores poco frecuentes en modelos de este tamano: capacidad multimodal (vision-lenguaje), razonamiento agentico con tool calling y un entrenamiento especificamente orientado a exploracion visual persistente, una tarea que los modelos VLM genericos suelen resolver de forma superficial. La licencia no esta disponible en la informacion proporcionada, lo que supone una advertencia importante para uso comercial.
+La relevancia actual viene de que las cuantizaciones GGUF publicadas permiten ejecutar un modelo multimodal de 8B en hardware de consumo, algo impensable hace unos anos. El repositorio incluye 12 cuantizaciones estaticas mas dos ficheros mmproj (Q8_0 y f16) para el codificador visual, con tamanos que van de 3,4 GB a 16,5 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3-VL); detalles internos no disponibles |
+| Arquitectura | Transformer multimodal (base Qwen3-VL, variante "Li") con proyector visual; no disponible el detalle exacto |
 | Parametros totales | 8.190.735.360 (8,19 B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, f16, mmproj-f16, mmproj-Q8_0 |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; mmproj en Q8_0 y f16 |
 | Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (modelo base), GGUF (esta version) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la familia Qwen3-VL, una arquitectura transformer multimodal que combina un codificador visual con un modelo de lenguaje para procesar imagenes y texto de forma conjunta. Sobre esta base, el autor aplica un proceso de aprendizaje por refuerzo (pipeline declarado como reinforcement-learning) utilizando el dataset gsarch/Persistent-Exploration-RL-Data, orientado a ensenar al modelo a realizar busquedas visuales persistentes: explorar sistematicamente una imagen, invocar herramientas de recorte o zoom, y razonar sobre los resultados parciales hasta dar con el objetivo.
+El modelo parte de Qwen3-VL, un transformer multimodal que combina un backbone de lenguaje con un codificador visual y un proyector que alinea las representaciones de imagen con el espacio del modelo de lenguaje. La variante "Li" sugiere una configuracion compacta dentro de la familia Qwen3-VL, coherente con los 8,19 B de parametros totales. No se dispone de informacion detallada sobre el numero de capas, dimension oculta, numero de cabezas de atencion ni sobre el codificador visual concreto.
 
-La innovacion principal no reside en la arquitectura subyacente, sino en el regimen de entrenamiento: el RL sobre tareas de exploracion visual con uso de herramientas busca que el modelo no se limite a una unica pasada de atencion sobre la imagen, sino que adopte un comportamiento agentico iterativo. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas adicionales como DPO o decodificacion especulativa.
+El entrenamiento se realiza mediante aprendizaje por refuerzo sobre el dataset gsarch/Persistent-Exploration-RL-Data, orientado a la tarea de exploracion visual persistente. Esto implica que el modelo aprende a mantener una politica de busqueda sobre la imagen a lo largo de varios pasos, invocando herramientas de recorte o zoom y acumulando evidencia visual. No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases adicionales de SFT o DPO. Tampoco se documentan innovaciones tecnicas especificas mas alla del propio esquema de RL para exploracion persistente.
 
 ## Capacidades
 
-- Razonamiento visual multimodal: interpretacion de imagenes combinada con razonamiento textual.
-- Busqueda visual persistente: exploracion iterativa de imagenes mediante herramientas de recorte, zoom o regiones de interes.
-- Uso de herramientas (tool calling / function calling) orientado a tareas de vision.
-- Razonamiento agentico multi-paso: encadenamiento de acciones de exploracion hasta resolver la consulta.
-- Generacion de texto conversacional en ingles.
-- Capacidad de razonamiento sobre resultados intermedios de herramientas visuales.
-- Soporte de inferencia cuantizada via GGUF (llama.cpp y compatible), incluyendo el modulo multimodal mmproj.
+- Generacion de texto y razonamiento multimodal (texto e imagen).
+- Busqueda visual iterativa: el modelo puede inspeccionar regiones de una imagen de forma secuencial.
+- Razonamiento visual multi-paso con exploracion persistente del estado de la imagen.
+- Uso de herramientas (tool calling / function calling) orientado a operaciones de vision.
+- Razonamiento de agente con multiples pasos (multi-step reasoning).
+- Capacidades conversacionales multi-turno (etiqueta conversational).
+- Compatible con endpoints de inferencia (endpoints_compatible).
+- Idioma principal: ingles. No se documentan capacidades multilingues adicionales.
+- No se documenta explicitamente modo thinking, audio ni otras modalidades fuera de vision y texto.
 
 ## Casos de uso
 
-- Busqueda de objetos en imagenes de alta resolucion: el modelo puede recortar y ampliar regiones sucesivamente hasta localizar un objeto concreto, aprovechando su entrenamiento en exploracion persistente en lugar de una unica pasada visual.
-- Analisis de documentos escaneados o capturas complejas: permite localizar campos, cifras o elementos especificos navegando por zonas del documento mediante herramientas de vision.
-- Inspeccion visual en control de calidad: dado un catalogo de imagenes de producto, el modelo puede verificar la presencia de defectos o caracteristicas concretas mediante exploracion dirigida.
-- Automatizacion de tareas de agente visual: integrable en pipelines donde un agente debe decidir que region de una imagen examinar a continuacion, gracias a su soporte de tool calling.
-- Asistencia en analisis de imagenes medicas o tecnicas (con supervision humana): la exploracion iterativa permite revisar zonas de interes de forma sistematica antes de emitir una conclusion.
-- Prototipado de asistentes multimodales en local: la cuantizacion Q4_K_S (4,9 GB) permite desplegar el modelo en una estacion de trabajo con GPU consumer para pruebas de concepto de razonamiento visual.
-- Investigacion en RL para vision-lenguaje: el modelo y su dataset asociado sirven como referencia para estudiar el efecto del RL en tareas de exploracion visual.
+- Inspeccion de imagenes medicas o tecnicas: el modelo puede recortar y ampliar regiones de una radiografia o captura de pantalla para localizar detalles concretos, manteniendo el estado de la exploracion entre pasos.
+- Analisis de documentos escaneados: dado un PDF renderizado a imagen, el modelo localiza tablas, firmas o campos concretos mediante busqueda visual iterativa antes de responder.
+- Agentes de automatizacion de interfaz (GUI agents): el modelo puede razonar sobre capturas de pantalla y decidir donde mirar o que elemento inspeccionar en cada paso, util para testing automatizado de aplicaciones.
+- Verificacion visual de inventario o control de calidad: comparacion de imagenes de producto con criterios textuales, usando recortes sucesivos para confirmar defectos o etiquetas.
+- Asistencia a analisis de imagenes satelitales o cartografia: exploracion por regiones para localizar elementos (edificios, vehiculos, cambios) con razonamiento multi-paso.
+- Investigacion en RL y agentes visuales: el modelo sirve como referencia para estudiar politicas de exploracion persistente y para reproducir experimentos sobre el dataset Persistent-Exploration-RL-Data.
+- Prototipos locales de asistente visual: gracias a las cuantizaciones Q4_K_M (5,1 GB) puede desplegarse en una estacion de trabajo con GPU de consumo para demos y pruebas.
 
 ## Benchmarks y rendimiento
 
@@ -53,42 +55,50 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5-6 GB con cuantizacion Q4_K_S (4,9 GB de pesos mas overhead de contexto y del modulo mmproj); en torno a 9-10 GB con Q8_0; cerca de 16-17 GB en f16.
-- El modulo multimodal mmproj anade 0,9 GB (Q8_0) o 1,3 GB (f16) adicionales.
-- GPU recomendadas: RTX 4090, RTX 4080, RTX 3090 para cuantizaciones altas; RTX 4060 Ti 16 GB o RTX 4070 para Q4/Q5.
-- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas usando Q4_K_S; con 6 GB es ajustado y puede requerir offload parcial a CPU.
-- Opciones de despliegue: llama.cpp (soporte multimodal via mmproj), Ollama (si se empaqueta el GGUF), y servidores compatibles con GGUF; el modelo base safetensors es compatible con transformers.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (solo pesos del modelo de lenguaje, sin contar KV cache ni mmproj):
+  - Q2_K: ~3,4 GB
+  - Q3_K_M: ~4,2 GB
+  - Q4_K_S / Q4_K_M: ~4,9-5,1 GB
+  - Q5_K_M: ~6,0 GB
+  - Q6_K: ~6,8 GB
+  - Q8_0: ~8,8 GB
+  - f16: ~16,5 GB
+- Anadir el proyector visual: mmproj-Q8_0 (~0,9 GB) o mmproj-f16 (~1,3 GB).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090 para cuantizaciones Q4-Q8; A100 o H100 para f16 y despliegues con concurrencia.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas usando Q4_K_M o Q5_K_M; con 6 GB solo cuantizaciones Q2/Q3.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF y mmproj multimodal; vLLM y TGI requeririan los pesos safetensors del modelo base.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Persistent-Exploration-Qwen3VLi (este) | 8,19 B | no disponible | Vision + texto, RL para exploracion | no disponible | GGUF y safetensors |
-| Qwen3-VL (base) | segun variante | no disponible | Vision + texto | no disponible en esta ficha | Hugging Face |
-| Qwen2.5-VL 7B | ~7 B | no disponible en esta ficha | Vision + texto | no disponible en esta ficha | Hugging Face |
-| LLaVA-OneVision 7B | ~7 B | no disponible en esta ficha | Vision + texto | no disponible en esta ficha | Hugging Face |
+| Persistent-Exploration-Qwen3VLi (este) | 8,19 B | no disponible | texto + imagen | no disponible | GGUF en HF |
+| Qwen3-VL (familia base) | varia por variante | no disponible | texto + imagen | depende de la variante | safetensors en HF |
+| Qwen2.5-VL-7B | ~7 B | 128k (segun model card publica) | texto + imagen | Apache 2.0 (variantes abiertas) | safetensors y GGUF |
+| LLaVA-OneVision-7B | ~7-8 B | 32k (segun model card publica) | texto + imagen | Apache 2.0 | safetensors y GGUF |
 
-La comparativa se limita a la categoria (VLM de ~7-8 B); no se dispone de datos de rendimiento comparativo para este modelo.
+Nota: los datos de los modelos comparables provienen de sus model cards publicas y pueden variar; no se dispone de comparaciones de rendimiento directas con este modelo.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar el uso comercial; verificar la licencia del modelo base gsarch/Persistent-Exploration-Qwen3VLi antes de desplegar en produccion.
-- Solo soporta ingles segun la model card; el rendimiento en castellano no esta garantizado.
-- Riesgo de alucinacion inherente a los modelos de lenguaje y vision-lenguaje, especialmente en descripciones de zonas ambiguas de la imagen.
-- Entrenado con RL sobre un dataset especifico de exploracion visual: puede comportarse de forma suboptima en tareas visuales genericas fuera de ese dominio.
-- Longitud de contexto no documentada; no se puede planificar el uso con imagenes de muy alta resolucion o conversaciones largas sin verificacion empirica.
-- Cuantizaciones bajas (Q2_K, Q3_K) degradan la calidad; el autor recomienda Q4_K_S como equilibrio.
-- No hay cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion.
-- Modelo con 0 descargas y 0 likes en el momento de la ficha: poca validacion comunitaria, usar con cautela.
-- La fecha de creacion indicada (2026-11-26) resulta anomala; verificar la integridad y procedencia del repositorio.
+- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- Licencia no disponible: no se puede confirmar el uso comercial sin consultar el modelo base gsarch/Persistent-Exploration-Qwen3VLi.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; en tareas visuales puede inventar detalles no presentes en la imagen, especialmente con cuantizaciones agresivas (Q2_K, Q3_K_S).
+- La longitud de contexto no esta documentada, lo que dificulta planificar conversaciones largas o imagenes de alta resolucion.
+- El modelo esta especializado en exploracion visual; su rendimiento en tareas de texto puro puede ser inferior al de modelos generalistas del mismo tamano.
+- Las cuantizaciones por debajo de Q4 pueden degradar la calidad del razonamiento multi-paso y del uso de herramientas.
+- El repositorio pesa 75,3 GB por incluir todas las cuantizaciones; conviene descargar solo los ficheros necesarios.
+- No hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Persistent-Exploration-Qwen3VLi-GGUF
 - Modelo base: https://huggingface.co/gsarch/Persistent-Exploration-Qwen3VLi
 - Dataset de RL: https://huggingface.co/datasets/gsarch/Persistent-Exploration-RL-Data
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Persistent-Exploration-Qwen3VLi-GGUF
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/Persistent-Exploration-Qwen3VLi-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Persistent-Exploration-Qwen3VLi-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests

@@ -2,113 +2,104 @@
 
 ## Resumen
 
-LoopTitan-MoE18-1.3B-A0.2B-AdamW es un modelo de lenguaje base entrenado desde cero por NaturalScale (en colaboración con el proyecto LoopTitan de datamllab), publicado en noviembre de 2026. Forma parte de la Fase 1 del proyecto LoopTitan, una línea de investigación centrada en arquitecturas Mixture-of-Experts (MoE) con variantes de diseño estructural y de optimizador. Este checkpoint concreto corresponde al diseño "deeper and narrower" (más profundo y estrecho) entrenado con el optimizador AdamW, uno de los ocho diseños de la release.
+LoopTitan-MoE18-1.3B-A0.2B-AdamW es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por NaturalScale (proyecto LoopTitan, vinculado a DataML Lab) y publicado como parte de la Fase 1 de su línea de investigación. Es un modelo base, no ajustado a instrucciones, entrenado desde cero sobre 5.000 millones de tokens del corpus DCLM. Su interés es fundamentalmente de investigación: sirve para estudiar qué aporta la revisión de parámetros (parameter revisit) en arquitecturas MoE, comparándolo con un MoE estándar bajo el mismo presupuesto de entrenamiento.
 
-El modelo emplea una arquitectura transformer MoE con 18 capas, anchura de 1056, 58 expertos por capa, tamaño oculto de experto 384 y enrutamiento top-8. Almacena 1.310 millones de parámetros sin contar embeddings y 1.635 millones con la matriz de entrada y la cabeza de salida (la cifra que reporta Hugging Face), con 0.220 millones de parámetros activos por token. Es un modelo base, no ajustado por instrucciones, entrenado sobre el dataset DCLM-baseline-1.0.
+La arquitectura es un transformer MoE "más profundo y más estrecho": 18 capas con anchura 1056, 58 expertos por capa con tamaño oculto de 384 y enrutamiento top-8. Almacena 1.310 millones de parámetros sin contar embeddings (1.635 millones incluyendo embedding de entrada y cabeza de salida, la cifra que muestra Hugging Face) y activa aproximadamente 220 millones por token. En el paper se le denomina MoE-18.
 
-Su relevancia es fundamentalmente de investigación: permite comparar el efecto del diseño arquitectónico y del optimizador sobre la eficiencia de entrenamiento en términos de bits por byte (BPB). El autor reporta una mejora de -6.91 mBPB en test frente a una MoE estándar con AdamW. No está pensado como modelo de producción conversacional, sino como pieza de un estudio controlado de arquitecturas MoE.
+Este checkpoint concreto es el diseño 3 de 8 de la release, entrenado con el optimizador AdamW (existe una variante equivalente entrenada con Muon). Su relevancia es metodológica: aísla el efecto de la disposición "deeper, narrower" frente a un MoE estándar, con una mejora declarada de -6,91 mBPB en test. No está pensado para uso conversacional directo ni para producción sin ajuste fino posterior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), 18 capas, anchura 1056, 58 expertos por capa, experto de tamaño 384, top-8 |
-| Parametros totales | 1.634.995.296 (1.63B con embeddings); 1.31B sin embeddings |
-| Parametros activos | 0.22B por token |
+| Arquitectura | Transformer MoE (18 capas, anchura 1056, 58 expertos/capa, experto de tamaño 384, top-8) |
+| Parametros totales | 1.634.995.296 (incluye embeddings); 1,31B sin embeddings |
+| Parametros activos | ~0,22B por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan GGUF ni otras) |
+| Idiomas soportados | en (inglés) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería transformers, custom_code) |
+| Formato de pesos | safetensors |
+| Tokens de entrenamiento | 5.000 millones (DCLM) |
+| Optimizador | AdamW |
+| Tipo de modelo | Base, no ajustado a instrucciones |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con capas MoE de enrutamiento top-8 sobre 58 expertos por capa, con un tamaño de experto relativamente pequeño (384) y una anchura de modelo de 1056 distribuida en 18 capas. Esta configuración corresponde al diseño "deeper and narrower" del estudio LoopTitan, que explora el compromiso entre profundidad y anchura manteniendo el número de parámetros activos bajo (0.22B por token). El modelo requiere `custom_code` (tag `moeloop`/`looptitan`) y se carga con la librería transformers.
+El modelo es un transformer con capas de mezcla de expertos. La configuración apuesta por profundidad sobre anchura: 18 capas con dimensión de modelo de 1056, frente a un MoE estándar de referencia. Cada capa contiene 58 expertos con tamaño oculto de 384 y un enrutador que selecciona top-8 expertos por token, lo que resulta en unos 0,22B de parámetros activos sobre un total de 1,31B (sin embeddings). La nomenclatura "MoE18" refleja el número de capas y "A0.2B" los parámetros activos.
 
-El entrenamiento se realizó desde cero sobre el dataset `mlfoundations/dclm-baseline-1.0-parquet` (DCLM-baseline), un corpus web filtrado de gran escala. El checkpoint se entrenó con el optimizador AdamW, y el autor lo compara explícitamente con una variante equivalente entrenada con Muon y con una MoE estándar de referencia. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO; al tratarse de un modelo base, no se declara ajuste por instrucciones.
+El entrenamiento se realizó desde cero sobre 5.000 millones de tokens del dataset DCLM (mlfoundations/dclm-baseline-1.0-parquet), con el optimizador AdamW. No se documentan fases de RLHF, DPO ni ajuste por instrucciones: es un modelo base de lenguaje. La innovación que motiva el trabajo es el estudio sistemático de variantes de diseño MoE (expertos más finos, disposición más profunda y estrecha, layout de expertos, unrolling, bucles y revisiones de parámetros) bajo un presupuesto de entrenamiento fijo, comparando cada una contra un MoE estándar y bajo dos optimizadores (AdamW y Muon). Este checkpoint corresponde a la variante "deeper, narrower" con AdamW.
 
 ## Capacidades
 
-- Generación de texto autoregresiva como modelo de lenguaje base.
-- Modelado de lenguaje y estimación de probabilidad (evaluado mediante bits por byte sobre DCLM).
-- Razonamiento y conocimiento general derivados del preentrenamiento, sin ajuste instructivo específico.
-- No se declara soporte de tool calling ni function calling.
-- No se declara soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles (idiomas no declarados).
-- No se declara modo de razonamiento explícito (thinking mode), visión ni audio.
+- Modelado de lenguaje y generación de texto en inglés (modelo base, sin ajuste a instrucciones).
+- Predicción de siguiente token con calidad medida en bits por byte (BPB) sobre DCLM.
+- Capacidad de continuación de texto y few-shot prompting básico propio de un modelo base.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Multilingüe: no; declarado únicamente en inglés.
+- No se documentan capacidades de visión, audio, thinking mode ni decodificación especulativa.
 
 ## Casos de uso
 
-- Investigación sobre arquitecturas MoE: servir como punto de comparación controlado frente a la MoE estándar y frente a la variante Muon del mismo estudio, midiendo el efecto del diseño "deeper and narrower" sobre BPB.
-- Estudio de eficiencia de optimizadores: comparar AdamW frente a Muon en condiciones de entrenamiento idénticas para analizar convergencia y calidad final del modelo.
-- Experimentos de escalado con parámetros activos reducidos: usar los 0.22B activos por token para estudiar el equilibrio entre capacidad total (1.63B) y coste computacional por token en inferencia.
-- Fine-tuning supervisado como base: al ser un modelo base con licencia MIT, puede servir de punto de partida para ajustes posteriores en dominios concretos, siempre que se valide su calidad previa.
-- Evaluación de rutas de enrutamiento MoE: analizar el comportamiento de los 58 expertos por capa y el enrutamiento top-8 en tareas de modelado de lenguaje.
-- Reproducibilidad de resultados: replicar las métricas BPB reportadas sobre DCLM-baseline y verificar la mejora de -6.91 mBPB frente a la MoE estándar.
+- Investigación sobre arquitecturas MoE: el modelo sirve como punto de comparación controlado para estudiar el efecto de la disposición "deeper, narrower" frente a un MoE estándar, reutilizando los resultados del paper y la infraestructura del repositorio.
+- Experimentos de eficiencia de parámetros activos: con ~0,22B activos por token, es adecuado para medir el equilibrio entre coste de inferencia y calidad en entornos de investigación con recursos limitados.
+- Baseline para ajuste fino posterior: al ser un modelo base con licencia MIT, puede servir como punto de partida para tareas downstream (clasificación, resumen) tras un ajuste supervisado.
+- Estudio de optimizadores: la existencia de una variante idéntica entrenada con Muon permite comparar el impacto de AdamW frente a Muon sobre la misma arquitectura y datos.
+- Reproducción de resultados: útil para replicar las curvas de BPB del paper y validar la metodología de evaluación sobre splits held-out de DCLM.
+- Docencia y formación: modelo pequeño (repo de 6,6 GB) para ilustrar el funcionamiento interno de un MoE con enrutamiento top-8 en cursos o talleres.
+- Evaluación de técnicas de cuantización: al ser un MoE pequeño, permite estudiar cómo afecta la cuantización a la selección de expertos, aunque el autor no publica recetas de cuantización.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados, `verified: false`):
+Resultados declarados por el autor (no verificados) sobre splits held-out de DCLM:
 
-| Metrica | Valor | Referencia |
-|---|---|---|
-| Test BPB | 0.992619 | DCLM-baseline-1.0 |
-| Validation BPB | 0.994388 | DCLM-baseline-1.0 |
-| Δ test vs MoE estándar (AdamW) | -6.91 mBPB | Referencia interna del estudio |
+| Metrica | Valor |
+|---|---|
+| Test BPB | 0,992619 |
+| Validation BPB | 0,994388 |
+| Delta test vs MoE estandar (AdamW) | -6,91 mBPB |
 
-Comparativa interna de los ocho diseños de la release (test mBPB frente a la MoE estándar, por optimizador):
-
-| Diseño | AdamW | Muon |
-|---|---:|---:|
-| MoE estándar | +0.0 | +0.0 |
-| Expertos más finos | -4.2 | -0.9 |
-| Más profundo y estrecho (este modelo) | -6.9 | -4.2 |
-| Disposición de expertos | -5.9 | -3.4 |
-| Unrolled | -8.9 | -3.3 |
-| The loop | -9.0 | -3.7 |
-| One more visit | -14.8 | -12.2 |
-| El doble de expertos | -14.3 | -9.9 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+En el conjunto de la release, las mejoras declaradas en test mBPB frente al MoE estándar (AdamW) son: expertos más finos -4,2; deeper narrower -6,9 (este modelo); layout de expertos -5,9; unrolled -8,9; the loop -9,0; one more visit -14,8; el doble de expertos -14,3. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp16/bf16): aproximadamente 3.3 GB solo para pesos, más overhead de activaciones y caché KV (no disponible la longitud de contexto).
-- En cuantización de 8 bits: en torno a 1.7 GB de pesos; en 4 bits, alrededor de 0.9 GB (estimaciones teóricas, no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16 en inferencia básica; A100/H100 no son necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, en tarjetas tipo RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 con margen amplio en fp16.
-- Opciones de despliegue: transformers con `custom_code` (requerido por la arquitectura MoE personalizada); no se declara soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- VRAM estimada para inferencia en fp16/bf16: en torno a 3,3 GB solo para pesos (1,63B parámetros); con overhead de activaciones y caché KV, prever 5-8 GB según longitud de secuencia.
+- En cuantización de 8 bits: aproximadamente 1,7 GB de pesos; en 4 bits, alrededor de 0,9 GB (estimaciones teóricas, no publicadas por el autor).
+- GPU recomendadas: cualquier GPU con 8 GB o más para fp16 (RTX 3060 Ti, RTX 4060 Ti, RTX 4070). Para mayor throughput, A100 o H100.
+- Cabe en GPU de consumo: sí, en modelos con 8 GB o más en fp16 y en GPUs de 4-6 GB con cuantización.
+- Opciones de despliegue: transformers (librería declarada, requiere `trust_remote_code=True` por el código custom `moeloop`). No se documenta soporte verificado de vLLM, llama.cpp, Ollama ni TGI; la naturaleza MoE con código custom puede requerir adaptaciones.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros totales | Activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| LoopTitan-MoE18-1.3B-A0.2B-AdamW | 1.63B | 0.22B | no disponible | MIT | Base, MoE 18 capas, 58 expertos, top-8 |
-| LoopTitan variante Muon (mismo diseño) | 1.63B | 0.22B | no disponible | MIT | Mismo diseño con optimizador Muon; -4.2 mBPB vs estándar |
-| MoE estándar de referencia (estudio LoopTitan) | no disponible | no disponible | no disponible | no disponible | Línea base del estudio (AdamW +0.0 mBPB) |
+| LoopTitan-MoE18-1.3B-A0.2B-AdamW | 1,63B | ~0,22B | no disponible | MIT | Base, 5B tokens DCLM, foco en investigación MoE |
+| MoE estándar de referencia (mismo paper) | no disponible | no disponible | no disponible | no disponible | Baseline contra el que se mide (-6,91 mBPB) |
+| Variante Muon (mismo diseño) | 1,63B | ~0,22B | no disponible | MIT | Misma arquitectura, optimizador Muon (-4,2 mBPB vs estándar) |
 
-No se dispone de comparación con modelos externos de la misma categoría en la información proporcionada.
+No se dispone de datos suficientes para comparar con modelos MoE de propósito general de tamaño similar (por ejemplo, familias tipo Qwen-MoE o Mixtral pequeños), ya que no se han publicado benchmarks estándar para este checkpoint.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin ajuste por instrucciones: no está optimizado para seguir instrucciones ni para conversación directa.
-- Riesgo de alucinación inherente a un modelo de lenguaje preentrenado sin alineamiento.
-- Sesgos potenciales derivados del corpus DCLM-baseline (datos web filtrados), no evaluados en la información disponible.
-- Idiomas soportados no declarados; no se garantiza un rendimiento multilingüe equilibrado.
-- Longitud de contexto no disponible, lo que limita la planificación de casos de uso con ventanas largas.
-- Los resultados BPB son declarados por el autor y no están verificados (`verified: false`); deben tratarse como indicativos.
-- Requiere `custom_code` para cargarse en transformers, lo que puede complicar el despliegue en stacks de inferencia estándar.
-- Licencia MIT: permite uso comercial, pero sin garantías del autor; conviene validar calidad y seguridad antes de producción.
-- Modelo con muy pocas descargas (9) y sin likes en el momento de la ficha: ecosistema y soporte comunitario limitados.
+- Es un modelo base sin ajuste a instrucciones: no sigue instrucciones de forma fiable ni mantiene conversaciones; requiere prompting few-shot o ajuste fino.
+- Entrenado solo con 5.000 millones de tokens, muy por debajo de los modelos de producción; la calidad en tareas del mundo real será limitada.
+- Solo inglés declarado; no hay evidencia de capacidades multilingües.
+- Longitud de contexto no documentada; no debe asumirse una ventana larga.
+- Riesgo elevado de alucinación y de generar contenido sesgado o incorrecto, propio de un modelo base pequeño entrenado sobre DCLM (corpus web filtrado pero no alineado).
+- Requiere `trust_remote_code=True` por el código custom (`moeloop`), lo que implica ejecutar código del autor; conviene revisarlo antes de usar en producción.
+- Los resultados de benchmarks son declarados por el autor y no están verificados (`verified: false`).
+- Aunque la licencia MIT permite uso comercial, el modelo no está pensado para producción sin un ajuste y una evaluación adicionales.
+- No se documentan recetas de cuantización ni soporte verificado en motores de inferencia populares.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/NaturalScale/LoopTitan-MoE18-1.3B-A0.2B-AdamW
+- Modelo en Hugging Face: https://huggingface.co/NaturalScale/LoopTitan-MoE18-1.3B-A0.2B-AdamW
+- Paper: https://arxiv.org/abs/2611.34821
 - Página del proyecto: https://datamllab.github.io/LoopTitan/
-- Repositorio GitHub: https://github.com/datamllab/LoopTitan
-- Documentación: https://github.com/datamllab/LoopTitan/tree/main/docs
-- Resultados Fase 1: https://github.com/datamllab/LoopTitan/blob/main/docs/results/phase1.md
-- Receta de referencia (MoE estándar AdamW): https://github.com/datamllab/LoopTitan/blob/main/recipes/phase1/m0-adamw.json
-- Colección de modelos LoopTitan Fase 1: https://huggingface.co/collections/NaturalScale/looptitan-phase-1-6afb1e0dbc400210b5b0a5eb
-- Dataset DCLM-baseline: https://huggingface.co/datasets/mlfoundations/dclm-baseline-1.0-parquet
+- Repositorio de código: https://github.com/datamllab/LoopTitan
+- Documentación: https://datamllab.github.io/LoopTitan/docs/
+- Resultados Fase 1: https://datamllab.github.io/LoopTitan/docs/results/phase1/
+- Colección de modelos: https://huggingface.co/collections/NaturalScale/looptitan-phase-1-6afb1e0dbc400210b5b0a5eb
+- Dataset: https://huggingface.co/datasets/mlfoundations/dclm-baseline-1.0-parquet

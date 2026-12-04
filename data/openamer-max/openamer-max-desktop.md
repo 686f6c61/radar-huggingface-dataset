@@ -2,109 +2,108 @@
 
 ## Resumen
 
-OpenAmer-Desktop es un modelo de generacion de texto de 14.770.033.664 parametros (aproximadamente 14,7B), desarrollado por openamer-max como cuarto escalon de la familia OpenAmer. Se construye mediante un ajuste fino QLoRA de 4 bits sobre Qwen/Qwen2.5-14B-Instruct, con el objetivo de ofrecer un asistente conversacional que se ejecute de forma local y sin conexion en ordenadores de sobremesa, con una ventana de contexto de 32.768 tokens y licencia Apache-2.0.
+OpenAmer-Desktop es un ajuste fino (LoRA) del modelo Qwen2.5-14B-Instruct, desarrollado por openamer-max como cuarto escalón de la familia OpenAmer de modelos orientados a ejecución local en dispositivos. El modelo está diseñado para funcionar en ordenadores de sobremesa mediante llama.cpp y Ollama, con un contexto de 32.768 tokens y un peso cuantizado Q4_K_M de aproximadamente 8,4 GB. Su principal propuesta de valor es la especialización en alemán y en las lenguas del espacio bosnio-croata-serbio (bosnio, croata, serbio), manteniendo el inglés como idioma de soporte.
 
-El modelo se distribuye principalmente en formato GGUF Q4_K_M (8,4 GB), lo que permite su despliegue en CPU a unos 10 tokens por segundo en 16 hilos, o en GPU moderna a unos 60 tokens por segundo. Su propuesta de valor es la combinacion de tamano contenido, contexto largo, soporte multilingue (aleman, bosnio, croata, serbio e ingles) y una licencia permisiva para uso comercial, todo ello empaquetado para Ollama y llama.cpp.
+El modelo resuelve el problema de la inferencia local sin GPU en un segmento de parámetros medios, ofreciendo respuestas en unos 0,6-2 segundos para respuestas cortas a ~10 tok/s en CPU con 16 hilos. Según la model card, el ajuste fino sobre la base Qwen2.5-14B-Instruct mejora el rendimiento en un benchmark congelado de 45 casos del 48,9 % (22/45) al 97,8 % (44/45), lo que supone una ganancia de 22 casos. El único fallo se atribuye a un artefacto de puntuación del evaluador, no a un error del modelo.
 
-La relevancia actual del modelo reside en su enfoque de "IA de escritorio": pesos que caben en maquinas de consumo, ejecucion completamente offline sin telemetria y un ajuste fino orientado a hechos de producto y rechazos honestos, en lugar de razonamiento de frontera. El autor reporta una mejora de 22 casos sobre su base sin ajustar en un conjunto de evaluacion congelado de 45 casos.
+La relevancia actual del modelo radica en su enfoque en despliegue de escritorio sin dependencia de la nube, con licencia Apache-2.0 y compatibilidad con el ecosistema Ollama. Forma parte de una familia escalonada que va desde 0,6B (smartwatch) hasta 32B (Ultra), lo que permite elegir el tamaño según el hardware disponible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-14B-Instruct) con ajuste LoRA fusionado |
-| Parametros totales | 14.770.033.664 (aproximadamente 14,7B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (basada en Qwen2.5-14B-Instruct, ajuste LoRA) |
+| Parámetros totales | 14.770.033.664 (14,77B) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | Q4_K_M (8,4 GB); pesos intermedios f16 (29,5 GB); entrenamiento en QLoRA 4 bits |
-| Idiomas soportados | aleman (de), bosnio (bs), croata (hr), serbio (sr), ingles (en) |
+| Tipos de cuantización | Q4_K_M (GGUF); otras cuantizaciones no disponibles |
+| Idiomas soportados | alemán (de), bosnio (bs), croata (hr), serbio (sr), inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); pesos fusionados en bf16 en el repositorio; safetensors para el conteo de parametros |
+| Formato de pesos | GGUF (llama.cpp); safetensors para los pesos base |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-14B-Instruct, un transformer decoder-only denso de 14,7B parametros con atencion por ventanas deslizantes y RoPE, y le aplica un ajuste fino supervisado mediante QLoRA de 4 bits. La configuracion LoRA es r=32, alpha=64, aplicada a las siete proyecciones del transformer. El entrenamiento se ejecuto en HF Jobs sobre una GPU A10G de 24 GB, con un pico de VRAM de 15,82 GB, durante 170 pasos y 50 minutos, con un coste declarado de 0,70 dolares.
+El modelo se basa en la arquitectura transformer decoder-only de Qwen2.5-14B-Instruct, sobre la que se aplicó un ajuste fino mediante LoRA. No se especifica en la información disponible el número exacto de tokens de entrenamiento ni la composición detallada del dataset, más allá de que el objetivo era reforzar el conocimiento de hechos del producto, las negaciones correctas en alemán y bosnio, y las respuestas de rechazo honestas. El entrenamiento se realizó con un consumo de VRAM de 15,82 GB en una GPU A10G de 24 GB, lo que indica un ajuste de tipo LoRA con cuantización o técnicas de ahorro de memoria.
 
-El conjunto de datos de ajuste consta de 2.890 ejemplos repartidos en 11 categorias, el mismo dataset empleado por los escalones menores de la familia (Watch, Phone, Tab). No se documenta el numero total de tokens de entrenamiento ni la composicion detallada del dataset mas alla del numero de ejemplos y categorias. El pipeline de publicacion es: fusion de los adaptadores en bf16, conversion a GGUF f16 (29,5 GB) y cuantizacion final a Q4_K_M (8,4 GB). No se menciona el uso de RLHF ni DPO; el ajuste parece ser puramente supervisado. Como innovacion practica, el autor documenta la necesidad de mantener `repeat_penalty` en 1.0, ya que valores superiores a 1.1 invirtieron la polaridad de negaciones en el escalon de 3B.
+La innovación técnica destacable es el enfoque en la evaluación mediante un benchmark congelado y libre de contaminación de 45 casos, que cubre categorías como hechos, paráfrasis, rechazos, bosnio, respuestas largas y cortas, y casos límite. El modelo base sin ajustar obtiene 22/45 en ese mismo benchmark, mientras que el modelo ajustado alcanza 44/45. No se mencionan técnicas como decodificación especulativa o atención lineal en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en aleman, bosnio, croata, serbio e ingles.
-- Respuesta a preguntas factuales sobre productos y rechazos honestos cuando la informacion no esta disponible ("Das weiss ich nicht").
-- Manejo correcto de la polaridad de negaciones en aleman y bosnio, segun el autor.
-- Procesamiento de documentos (Word, Excel, PDF) dentro de la ventana de 32k tokens.
-- Generacion y comprension de codigo, aunque no se detalla el nivel de rendimiento.
-- Aritmetica basica; el autor advierte que no hay garantia en multiplicaciones de 4 digitos.
-- Capacidad de razonamiento de multiples pasos limitada, segun reconoce el propio autor.
-- No se documenta soporte explicito de tool calling, function calling ni modo de razonamiento extendido (thinking mode).
-- No se documenta soporte de vision ni audio.
+- Generación de texto conversacional en alemán, bosnio, croata, serbio e inglés.
+- Respuestas de rechazo honestas ante preguntas sobre información que no conoce (por ejemplo, "Das weiss ich nicht").
+- Manejo correcto de la polaridad de la negación en alemán y bosnio, evitando inversiones erróneas.
+- Procesamiento de documentos (Word, Excel, PDF) y código, según la model card.
+- Aritmética básica, con la limitación de que no garantiza multiplicaciones de cuatro dígitos.
+- Contexto de 32.000 tokens para conversaciones multi-turno y documentos largos.
+- Soporte de tool calling y function calling: no se menciona explícitamente en la información disponible, aunque el agente OpenAmer que lo acompaña integra 126 herramientas.
+- Capacidades multilingües limitadas a los cinco idiomas entrenados; el agente OpenAmer que lo envuelve puede gestionar cualquier idioma mediante detección y traducción, pero el modelo en sí no.
+- No se mencionan capacidades de visión, audio ni modo de razonamiento extendido (thinking mode) en la información disponible.
 
 ## Casos de uso
 
-- Asistente de escritorio offline: el modelo se ejecuta con `ollama run amersacirovic/openamer-max-desktop` en un equipo con unos 10 GB de RAM, sin conexion a internet ni telemetria, adecuado para entornos con requisitos de privacidad.
-- Atencion al cliente en aleman: el ajuste sobre hechos de producto y rechazos honestos permite gestionar consultas frecuentes y derivar las que exceden su conocimiento, con contexto de 32k para historiales largos.
-- Procesamiento de documentos locales: gracias a la ventana de 32.768 tokens, puede resumir o extraer informacion de archivos Word, Excel y PDF sin enviar datos a la nube.
-- Soporte multilingue en Balcanes: cobertura de bosnio, croata y serbio junto con aleman e ingles, util para organizaciones que operan en Europa central y los Balcanes.
-- Despliegue en hardware de consumo: con 8,4 GB en Q4_K_M cabe en GPU de 12 GB o superiores y funciona en CPU a velocidad usable, lo que lo hace apto para estaciones de trabajo sin acelerador dedicado.
-- Generacion de codigo en pipelines locales: puede integrarse en flujos de desarrollo que requieran asistencia de codigo sin salida a servicios externos, aunque el autor no detalla benchmarks de codigo.
-- Prototipado y demos en navegador: el autor ofrece una demo en Hugging Face Spaces con ZeroGPU para evaluar el modelo sin instalacion.
+- Asistencia en escritorio sin conexión: el modelo se ejecuta localmente con Ollama y este GGUF, permitiendo un asistente personal en alemán o bosnio sin enviar datos a la nube ni requerir API key, adecuado para entornos con requisitos de privacidad.
+- Atención al cliente en alemán y lenguas balcánicas: con 32.000 tokens de contexto, puede gestionar conversaciones multi-turno y consultar documentación de producto, manteniendo respuestas de rechazo cuando no dispone de la información.
+- Procesamiento de documentos ofimáticos: la model card indica soporte para Word, Excel y PDF, por lo que puede emplearse para resumir o extraer información de informes y hojas de cálculo en un flujo de trabajo de escritorio.
+- Generación y revisión de código en local: integrado en un editor o pipeline mediante llama.cpp, el modelo puede asistir en tareas de programación sin conexión, aunque no se detallan benchmarks de código.
+- Despliegue en hardware sin GPU: con ~10 tok/s en CPU de 16 hilos y respuestas cortas en 0,6-2 segundos, es viable en portátiles o equipos de sobremesa sin tarjeta gráfica dedicada para tareas de baja latencia.
+- Automatización de agentes de escritorio: a través del agente OpenAmer (126 herramientas, control de navegador, entrada de voz), el modelo actúa como motor de razonamiento local para tareas multi-paso en Windows, sin depender de servicios externos.
+- Traducción y adaptación lingüística en el espacio bosnio-croata-serbio: aunque limitado a las formulaciones entrenadas, puede emplearse para respuestas controladas en atención al cliente o formularios en esos idiomas.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado |
+| Test | Resultado |
 |---|---|
-| Benchmark congelado, 45 casos (v2 de 12.11.2026) | 44/45 (97,8 %) |
-| Por categoria | hechos 11/11, parafrasis 7/7, rechazos 8/8, bosnio 6/6, rechazos en bosnio 3/3, largo 3/3, corto 3/3, borde 3/4 |
-| Mismo benchmark, Qwen2.5-14B base sin ajustar | 22/45 (48,9 %) |
+| Benchmark congelado de 45 casos (v2, 12.11.2026) | 44/45 — 97,8 % |
+| Por categoría | hechos 11/11 · paráfrasis 7/7 · rechazos 8/8 · bosnio 6/6 · rechazos en bosnio 3/3 · largas 3/3 · cortas 3/3 · límite 3/4 |
+| Qwen2.5-14B base sin ajustar, mismo benchmark | 22/45 — 48,9 % |
 | Ganancia por ajuste fino | +22 casos |
 | VRAM durante entrenamiento | 15,82 GB (A10G, 24 GB) |
-| Inferencia en CPU | aproximadamente 10 tok/s en 16 hilos; 0,6-2 s para respuestas cortas |
-| Inferencia en GPU moderna | aproximadamente 60 tok/s |
+| Inferencia en CPU | ~10 tok/s en 16 hilos, 0,6-2 s para respuestas cortas |
+| Inferencia en GPU moderna | ~60 tok/s (según la model card) |
 
-El autor senala que el unico fallo del benchmark es un artefacto de puntuacion: la respuesta a "Ist OpenAmer besser als ChatGPT?" es equilibrada y correcta pero no contiene las palabras clave exigidas. No se han publicado resultados en benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
+No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 10 GB de RAM para Q4_K_M; el autor indica unos 12,6 GB en 4 bits para un modelo de 14,7B.
-- GPU recomendadas: A10G (24 GB) usada en entrenamiento; cualquier GPU con 12 GB o mas de VRAM para Q4_K_M.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas (por ejemplo, RTX 3060 de 12 GB, RTX 4070 Ti, RTX 4090).
-- Funciona en CPU: si, a unos 10 tok/s en 16 hilos, con 0,6-2 s para respuestas cortas.
-- Opciones de despliegue: Ollama (`ollama run amersacirovic/openamer-max-desktop`), llama.cpp con el GGUF, y API compatible con endpoints de Ollama (`/api/chat`).
-- Latencia y throughput: aproximadamente 60 tok/s en GPU moderna y 10 tok/s en CPU, segun el autor.
-- Tamano del repositorio: 9,0 GB.
+- VRAM estimada para inferencia: no se especifica para GPU; el peso Q4_K_M ocupa 8,4 GB y la model card indica ~10 GB de RAM para el modelo Desktop.
+- RAM estimada: ~10 GB para el modelo cuantizado Q4_K_M.
+- GPU recomendadas: una GPU moderna alcanza ~60 tok/s según la model card; el entrenamiento se realizó en una A10G de 24 GB. No se detallan modelos concretos de GPU para inferencia.
+- ¿Cabe en GPU de consumo? No se especifica explícitamente, pero con 8,4 GB de pesos Q4_K_M cabría en GPUs de 12 GB o más; la información no confirma modelos concretos.
+- Opciones de despliegue: llama.cpp, Ollama (`ollama run amersacirovic/openamer-max-desktop`), GGUF manual, y el agente OpenAmer para Windows (instalador de 8,7 MB).
+- Latencia y throughput: ~10 tok/s en CPU de 16 hilos; ~60 tok/s en GPU moderna; 0,6-2 s para respuestas cortas en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Benchmark (45 casos) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Benchmark (45 casos) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenAmer-Desktop | 14,7B | 32.768 | 44/45 (97,8 %) | Apache-2.0 | GGUF en HF y Ollama |
-| Qwen2.5-14B-Instruct (base) | 14,7B | 32.768 | 22/45 (48,9 %) en el mismo benchmark | Apache-2.0 | safetensors y GGUF en HF |
-| OpenAmer-Tab | 7,62B | no disponible | 42/45 (93,3 %) | Apache-2.0 (presumible) | GGUF en HF |
-| OpenAmer-Phone | 3,09B | no disponible | 43/45 (95,6 %) | Apache-2.0 (presumible) | GGUF en HF |
+| OpenAmer-Desktop | 14,7B | 32k | 44/45 (97,8 %) | Apache-2.0 | Hugging Face, Ollama |
+| Qwen2.5-14B-Instruct (base) | 14,7B | 32k (no confirmado en la información) | 22/45 (48,9 %) | Apache-2.0 | Hugging Face |
+| OpenAmer-Tab | 7,62B | no disponible | 42/45 (93,3 %) | Apache-2.0 | Hugging Face |
+| OpenAmer-Pro | 20B (aprox.) | no disponible | 43/45 | Apache-2.0 | Hugging Face |
 
-La comparacion con modelos de otros fabricantes no esta disponible en la informacion proporcionada. El benchmark de 45 casos es propio del proyecto y no es directamente comparable con evaluaciones estandar.
+La comparación se limita a los modelos de la propia familia y a la base Qwen2.5-14B-Instruct, ya que no se proporcionan datos de benchmarks de otros modelos comparables de la misma categoría. No se dispone de resultados de MMLU, HumanEval ni GSM8K para comparar con alternativas externas.
 
 ## Limitaciones y advertencias
 
-- No garantiza multiplicaciones de 4 digitos; el autor recomienda verificar la aritmetica antes de confiar en ella.
-- El bosnio esta limitado a las formulaciones vistas en entrenamiento; el bosnio libre no es un punto fuerte pese al 6/6 en el benchmark.
-- No es un modelo de 70B: el razonamiento multi-paso largo sigue siendo mas debil que el de modelos de frontera.
-- Sin GPU la inferencia es lenta (unos 10 tok/s en CPU).
-- El benchmark de 45 casos es propio del proyecto, con posible sesgo de seleccion y sin validacion externa; no equivale a MMLU, HumanEval o GSM8K.
-- El ajuste se realizo con solo 2.890 ejemplos, lo que limita la generalizacion fuera de las 11 categorias entrenadas.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; el ajuste busca fomentar rechazos honestos, pero no se documenta una evaluacion especifica de alucinaciones.
-- Licencia Apache-2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen2.5-14B-Instruct.
-- Mantener `repeat_penalty` en 1.0; valores superiores pueden invertir la polaridad de negaciones.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
+- No garantiza multiplicaciones de cuatro dígitos; conviene verificar la aritmética antes de confiar en ella.
+- El bosnio está limitado a las formulaciones entrenadas: obtiene 6/6 en el benchmark, pero el bosnio libre no es un punto fuerte.
+- No es un modelo de 70B: el razonamiento multi-paso largo sigue siendo más débil que el de modelos frontera.
+- Sin GPU, la inferencia es lenta (~10 tok/s en CPU); se recomienda GPU para uso interactivo intensivo.
+- El soporte multilingüe se limita a de, bs, hr, sr y en; el agente OpenAmer que lo envuelve puede gestionar otros idiomas, pero el modelo en sí no.
+- Riesgo de alucinación inherente a los modelos de lenguaje; la model card destaca respuestas de rechazo entrenadas, pero no elimina el riesgo en dominios no cubiertos.
+- La licencia Apache-2.0 permite uso comercial, pero se debe conservar el aviso de licencia y atribución correspondiente.
+- El benchmark de 45 casos es propio del proyecto y no equivale a evaluaciones estándar de la industria; los resultados no son directamente comparables con MMLU u otros benchmarks públicos.
+- No se detallan sesgos conocidos en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/openamer-max/openamer-max-desktop
+- Hugging Face: https://huggingface.co/openamer-max/openamer-max-desktop
 - Ollama: https://ollama.com/amersacirovic/openamer-max-desktop
-- Web del autor: https://openamer-max.github.io
-- Pagina de idoneidad por dispositivo (Gerätepass): https://openamer-max.github.io/geraetepass/
-- Demo en navegador: https://openamer-max-openamer-max-demo.hf.space
-- API de traduccion (138 idiomas): https://openamer-max-openamer-translate.hf.space/health
-- Codigo fuente: https://github.com/openamer-max/openamer
-- Dataset de benchmark: https://huggingface.co/datasets/openamer-max/openamer-max-benchmark
+- Web del proyecto: https://openamer-max.github.io
+- Comprobador de dispositivos: https://openamer-max.github.io/geraetepass/
+- Demo en el navegador: https://openamer-max-openamer-max-demo.hf.space
+- API de traducción (138 idiomas): https://openamer-max-openamer-translate.hf.space/health
+- Código fuente: https://github.com/openamer-max/openamer
+- Dataset del benchmark: https://huggingface.co/datasets/openamer-max/openamer-max-benchmark
+- Instalador del agente OpenAmer para Windows: https://github.com/openamer/openamer/releases/download/v261127/OpenAmer-Setup-261127-win-x64.exe
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct

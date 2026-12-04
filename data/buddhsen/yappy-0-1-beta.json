@@ -1,0 +1,94 @@
+{
+  "schema": 2,
+  "id": "Buddhsen/yappy-0.1-beta",
+  "slug": "buddhsen-yappy-0-1-beta",
+  "author": "Buddhsen",
+  "url": "https://huggingface.co/Buddhsen/yappy-0.1-beta",
+  "created_at": "2026-12-04T15:16:37.000Z",
+  "updated_at": "2026-12-04T16:23:46.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "nemo",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "nemo",
+    "speech-recognition",
+    "automatic-speech-recognition",
+    "accented-english",
+    "parakeet",
+    "tdt",
+    "fastconformer",
+    "coreml",
+    "on-device",
+    "dictation",
+    "en",
+    "dataset:ai4bharat/Svarah",
+    "dataset:distil-whisper/earnings22",
+    "dataset:benjaminogbonna/nigerian_accented_english_dataset",
+    "dataset:mispeech/speechocean762",
+    "dataset:freococo/myanmar-english-accent-speech",
+    "dataset:facebook/voxpopuli",
+    "dataset:edinburghcstr/ami",
+    "dataset:openslr/librispeech_asr",
+    "dataset:hexgrad/Kokoro-82M",
+    "base_model:nvidia/parakeet-tdt-0.6b-v3",
+    "base_model:finetune:nvidia/parakeet-tdt-0.6b-v3",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2975099107,
+  "storage_human": "3.0 GB",
+  "context_length": null,
+  "base_model": "nvidia/parakeet-tdt-0.6b-v3",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Speech recognition",
+      "dataset": "EdAcc (dev + test",
+      "metric": "WER",
+      "value": 12.7
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "LibriSpeech test-clean",
+      "metric": "WER",
+      "value": 1.9
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "LibriSpeech test-other",
+      "metric": "WER",
+      "value": 3.7
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "AMI test (ihm)",
+      "metric": "WER",
+      "value": 10.8
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS en_us test",
+      "metric": "WER",
+      "value": 6.4
+    }
+  ],
+  "sources": []
+}

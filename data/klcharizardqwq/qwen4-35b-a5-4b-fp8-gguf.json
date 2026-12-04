@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "klcharizardqwq/Qwen4-35B-A5.4B-FP8-GGUF",
+  "slug": "klcharizardqwq-qwen4-35b-a5-4b-fp8-gguf",
+  "author": "klcharizardqwq",
+  "url": "https://huggingface.co/klcharizardqwq/Qwen4-35B-A5.4B-FP8-GGUF",
+  "created_at": "2026-12-04T16:27:00.000Z",
+  "updated_at": "2026-12-04T16:27:44.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "qwen4",
+    "moe",
+    "looped-transformer",
+    "latent-reasoning",
+    "text-generation",
+    "en",
+    "base_model:klcharizardqwq/Qwen4-35B-A5.4B-FP8",
+    "base_model:finetune:klcharizardqwq/Qwen4-35B-A5.4B-FP8",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "klcharizardqwq/Qwen4-35B-A5.4B-FP8",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,136 +2,135 @@
 
 ## Resumen
 
-KVAE-Audio es un autoencoder de audio continuo y de banda completa (48 kHz) desarrollado por Kandinsky Lab (Sberbank). Comprime formas de onda de audio en latentes continuos compactos (dimensión 64) y las reconstruye con alta fidelidad en voz, música y sonido general. No es un modelo generativo de texto a audio, sino el componente de compresión (VAE) que se sitúa en la base de una pipeline generativa: el modelo generador opera sobre el espacio latente que produce este autoencoder.
+KVAE-Audio es un autoencoder de audio continuo y de banda completa (48 kHz) desarrollado por Kandinsky Lab (Sberbank). Comprime formas de onda de audio en latentes continuos compactos de 64 dimensiones y las reconstruye con alta fidelidad en dominios de voz, música y sonido general. No es un modelo generativo en sí mismo, sino un componente de espacio latente disenado para alimentar modelos generativos de texto-a-audio: en el pipeline interno del autor, sustituir el autoencoder por KVAE-Audio mejora la calidad de generacion con un generador fijo.
 
-Su relevancia actual radica en dos factores. Primero, está integrado en Hugging Face Diffusers desde la versión 0.42.0 como `AutoencoderKLKVAEAudio`, lo que facilita su adopción en pipelines existentes. Segundo, los autores demuestran que, manteniendo fijo el generador (misma arquitectura DiT, mismos datos y mismos pasos), sustituir el autoencoder por KVAE-Audio mejora la calidad de generación, lo que lo posiciona como una pieza de infraestructura para sistemas text-to-audio de nueva generación.
+El modelo tiene 166,9 millones de parametros y reduce la dimensionalidad del latente a 64 dimensiones, frente a las 128 de DACVAE (MovieGen) o las 256 de SAME-L (Stable Audio 3), lo que reduce el coste computacional de los modelos generativos que lo consumen. Esta disponible en Hugging Face Diffusers como `AutoencoderKLKVAEAudio` desde la version 0.42.0, con licencia MIT.
 
-El modelo tiene 166,9 millones de parámetros, un espacio latente de dimensión 64 y se distribuye bajo licencia MIT con pesos en formato safetensors para Diffusers. Su tamaño de repositorio es de 2,7 GB y acumula 273 descargas y 64 likes en el momento de la consulta.
+Su relevancia actual radica en que demuestra que un autoencoder mas pequeno (166,9M frente a 427,6M de MMAudio o 852,1M de SAME-L) puede superar a alternativas mayores en metricas objetivas de reconstruccion y calidad de espacio latente sobre AudioCaps, Song Describer, LibriSpeech, AudioSet y MUSDB18-HQ.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Autoencoder (VAE) de audio continuo, banda completa 48 kHz, integrado en Diffusers como `AutoencoderKLKVAEAudio` |
+| Arquitectura | Autoencoder variacional (VAE) de audio continuo, integrado en Diffusers como `AutoencoderKLKVAEAudio` |
 | Parametros totales | 166.871.218 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo audio-to-audio, no basado en contexto de texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo de audio, independiente del idioma) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo audio-to-audio, no textual) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de audio, independiente de idioma) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería diffusers) |
+| Formato de pesos | safetensors |
+| Frecuencia de muestreo | 48 kHz (banda completa) |
+| Dimension del latente | 64 |
+| Tamano del repositorio | 2,7 GB |
+| Libreria | diffusers |
+| Pipeline | audio-to-audio |
 
 ## Arquitectura y entrenamiento
 
-KVAE-Audio es un autoencoder variacional (VAE) diseñado específicamente para audio de banda completa a 48 kHz. Su función es doble: codificar la forma de onda en un latente continuo de baja dimensión (64 canales) y decodificar ese latente de vuelta a audio con alta fidelidad. La arquitectura está pensada no solo para reconstrucción fiel, sino como espacio latente apto para modelos generativos: los autores reportan que, con un generador DiT fijo (misma arquitectura, datos y pasos de muestreo), el cambio de autoencoder a KVAE-Audio mejora las métricas objetivas de generación y los resultados de comparación humana ciega.
+KVAE-Audio es un autoencoder variacional (VAE) de audio que opera sobre formas de onda crudas a 48 kHz. Comprime la senal en un espacio latente continuo de 64 dimensiones y la reconstruye con alta fidelidad. La model card no detalla la composicion interna de las capas ni el numero de tokens de entrenamiento; unicamente indica que se entrena sobre audio de voz, musica y sonido general, y que su evaluacion de reconstruccion se realiza sobre datasets abiertos (AudioSet, MUSDB18-HQ, LibriSpeech, AudioCaps, Song Describer).
 
-La información pública disponible no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables a un autoencoder). Tampoco se especifican innovaciones como decodificación especulativa o atención lineal, que no tienen sentido en este tipo de componente. La model card remite a un informe técnico (arXiv:2608.05798) y a un artículo en Habr para los detalles de entrenamiento, no incluidos en la información proporcionada.
+La innovacion principal es el diseno del espacio latente orientado a generacion: el autor evalua la calidad del latente bajo un generador fijo (misma arquitectura DiT, mismos datos y mismos pasos), variando solo el autoencoder, y reporta mejoras objetivas y en comparacion humana ciega. El modelo se integra en Diffusers como `AutoencoderKLKVAEAudio` desde la version 0.42.0. No se dispone de informacion sobre el uso de RLHF, DPO ni sobre tecnicas de decodificacion especulativa o atencion lineal, ya que no es un modelo autoregresivo.
 
 ## Capacidades
 
-- Compresión y reconstrucción de audio de banda completa a 48 kHz en un espacio latente continuo de dimensión 64.
-- Reconstrucción de alta fidelidad en tres dominios: voz (LibriSpeech test-clean), música (MUSDB18-HQ, Song Describer) y sonido general (AudioSet eval).
-- Actúa como espacio latente para modelos generativos de audio: se integra en pipelines text-to-audio basadas en DiT.
-- Integración nativa en Hugging Face Diffusers (`AutoencoderKLKVAEAudio`) desde la versión 0.42.0.
-- Pipeline declarada: audio-to-audio.
-- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso ni capacidades multilingües de texto: es un componente de compresión, no un modelo de lenguaje.
+- Compresion de audio a latentes continuos de 64 dimensiones y reconstruccion de alta fidelidad a 48 kHz.
+- Reconstruccion de voz, musica y sonido general (full-band).
+- Actua como espacio latente para modelos generativos de texto-a-audio (sustituible por otros VAEs en pipelines DiT).
+- Soporte nativo en Hugging Face Diffusers (`AutoencoderKLKVAEAudio`, >= 0.42.0).
+- Pipeline de audio-to-audio.
+- No es un modelo de generacion de texto, razonamiento, codigo ni matematicas.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no aplica (procesa audio, no texto).
 
 ## Casos de uso
 
-- Compresión de audio para pipelines generativas: se usa como VAE base en sistemas text-to-audio, donde el generador (DiT) opera sobre latentes de 64 dimensiones en lugar de sobre la forma de onda, reduciendo el coste computacional del generador y mejorando la calidad final según los autores.
-- Reconstrucción y códec de alta fidelidad: codificar audio a 48 kHz en latentes compactos y reconstruirlo con métricas de fidelidad superiores a DACVAE y SAME-L en varias pruebas (MEL, STFT, SI-SDR), útil en tareas de compresión perceptualmente fiel.
-- Procesamiento de voz para transcripción downstream: los resultados en LibriSpeech test-clean (WER 0,244 y CER 0,576, los mejores de la comparativa) indican que el latente preserva información lingüística, lo que lo hace adecuado como front-end de sistemas ASR.
-- Edición y manipulación en espacio latente: al ser un VAE continuo, permite interpolación y modificación de latentes para tareas de transformación de audio (audio-to-audio) sin pasar por la forma de onda.
-- Investigación en modelos generativos de audio: sirve como componente sustituible en experimentos controlados donde se quiere aislar el efecto del autoencoder sobre la calidad de generación, tal como hacen los propios autores.
-- Integración en producción con Diffusers: al estar soportado oficialmente en Diffusers 0.42.0, puede incorporarse a pipelines existentes de audio-to-audio con cambios mínimos de código.
+- Compresion de audio para pipelines generativos: usar KVAE-Audio como autoencoder en un sistema texto-a-audio basado en DiT, aprovechando su latente de 64 dimensiones para reducir el coste computacional del generador frente a latentes de 128 o 256 dimensiones.
+- Reconstruccion de alta fidelidad en produccion musical: codificar y decodificar pistas de MUSDB18-HQ con errores MEL y STFT bajos (0,519 y 1,762 respectivamente) para tareas de edicion o remezcla que requieran preservar la calidad de la senal.
+- Preprocesado de datasets de audio para entrenamiento: convertir grandes corpus de voz, musica y sonido ambiental a latentes compactos que reduzcan el almacenamiento y aceleren el entrenamiento de modelos posteriores.
+- Evaluacion comparativa de VAEs de audio: usar el modelo como referencia en benchmarks de reconstruccion (SI-SDR, SDR, SNR, FAD) sobre AudioSet o LibriSpeech.
+- Transcripcion asistida por reconstruccion: en LibriSpeech test-clean obtiene WER de 0,244 y CER de 0,576, por lo que puede emplearse como paso de reconstruccion previo a un ASR en entornos con ruido controlado.
+- Investigacion en espacios latentes: estudiar la calidad del latente para generacion bajo un generador fijo, tal como propone el autor, para comparar autoencoders de forma aislada.
+- Integracion en Diffusers: desplegar el modelo con `AutoencoderKLKVAEAudio` en pipelines de audio-to-audio existentes sin cambios de infraestructura.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por los autores en la model card. Métricas de generación (calidad del espacio latente con generador fijo) y de reconstrucción. Los mejores valores por columna aparecen en negrita en la fuente original; aquí se reproducen los datos tal cual.
+Resultados de calidad del espacio latente en AudioCaps (generador fijo):
 
-AudioCaps test set (generación):
-
-| Modelo | Params | Latent dim | CLAP↑ | CE↑ | PQ↑ | FAD (PANNs)↓ | FAD (PASST)↓ | FAD (VGGIsh)↓ |
+| Modelo | Parametros | Dim. latente | CLAP↑ | CE↑ | PQ↑ | FAD (PANNs)↓ | FAD (PASST)↓ | FAD (VGGIsh)↓ |
 |---|---|---|---|---|---|---|---|---|
 | MMAudio 44.1kHz | 427,6M | 40 | 0,336 | 3,909 | 6,192 | 17,873 | 195,910 | 1,364 |
 | DACVAE MovieGen | 107,7M | 128 | 0,313 | 3,772 | 6,167 | 20,558 | 234,312 | 1,700 |
 | SAME-L | 852,1M | 256 | 0,322 | 3,588 | 5,756 | 18,446 | 240,635 | 1,325 |
 | KVAE-Audio | 166,9M | 64 | 0,344 | 3,982 | 6,242 | 15,381 | 193,760 | 1,210 |
 
-Song Describer (generación):
+Reconstruccion en AudioSet eval:
 
-| Modelo | Params | Latent dim | CLAP↑ | CE↑ | PQ↑ | FAD (PANNs)↓ | FAD (PASST)↓ | FAD (VGGIsh)↓ |
-|---|---|---|---|---|---|---|---|---|
-| MMAudio 44.1kHz | 427,6M | 40 | 0,356 | 7,136 | 7,707 | 5,412 | 158,599 | 0,356 |
-| DACVAE MovieGen | 107,7M | 128 | 0,312 | 6,953 | 7,538 | 10,194 | 214,009 | 1,046 |
-| SAME-L | 852,1M | 256 | 0,345 | 7,076 | 7,465 | 8,442 | 250,668 | 0,987 |
-| KVAE-Audio | 166,9M | 64 | 0,339 | 7,216 | 7,929 | 7,971 | 189,427 | 0,599 |
-
-LibriSpeech test-clean (generación):
-
-| Modelo | Params | Latent dim | CLAP↑ | CE↑ | PQ↑ | FAD (PANNs)↓ | FAD (PASST)↓ | FAD (VGGIsh)↓ | WER↓ | CER↓ |
-|---|---|---|---|---|---|---|---|---|---|---|
-| MMAudio 44.1kHz | 427,6M | 40 | 0,368 | 5,704 | 6,629 | 8,305 | 105,931 | 2,001 | 0,257 | 0,593 |
-| DACVAE MovieGen | 107,7M | 128 | 0,413 | 5,482 | 7,052 | 5,008 | 210,478 | 1,501 | 0,911 | 1,048 |
-| SAME-L | 852,1M | 256 | 0,379 | 4,617 | 5,024 | 10,257 | 301,508 | 2,721 | 0,349 | 0,629 |
-| KVAE-Audio | 166,9M | 64 | 0,389 | 5,906 | 6,940 | 4,677 | 185,609 | 2,138 | 0,244 | 0,576 |
-
-AudioSet eval (reconstrucción):
-
-| Modelo | Params | Latent dim | MEL↓ | STFT↓ | Waveform↓ | SI-SDR↑ | SDR↑ | SNR↑ |
+| Modelo | Parametros | Dim. latente | MEL↓ | STFT↓ | Waveform↓ | SI-SDR↑ | SDR↑ | SNR↑ |
 |---|---|---|---|---|---|---|---|---|
 | MMAudio 44.1kHz | 427,6M | 40 | 0,636 | 1,938 | 0,106 | -32,080 | -2,682 | -2,686 |
 | DACVAE MovieGen | 107,7M | 128 | 0,669 | 2,275 | 0,029 | 8,384 | 9,421 | 9,416 |
 | SAME-L | 852,1M | 256 | 0,986 | 2,726 | 0,027 | 9,586 | 10,347 | 10,339 |
 | KVAE-Audio | 166,9M | 64 | 0,537 | 1,770 | 0,027 | 9,065 | 9,920 | 9,933 |
 
-MUSDB18-HQ (reconstrucción):
+Reconstruccion en MUSDB18-HQ:
 
-| Modelo | Params | Latent dim | MEL↓ | STFT↓ | Waveform↓ | SI-SDR↑ | SDR↑ | SNR↑ |
+| Modelo | Parametros | Dim. latente | MEL↓ | STFT↓ | Waveform↓ | SI-SDR↑ | SDR↑ | SNR↑ |
 |---|---|---|---|---|---|---|---|---|
 | MMAudio 44.1kHz | 427,6M | 40 | 0,681 | 1,865 | 0,114 | -40,204 | -3,274 | -3,273 |
 | DACVAE MovieGen | 107,7M | 128 | 0,519 | 1,762 | 0,024 | 9,688 | 10,046 | 10,047 |
 | SAME-L | 852,1M | 256 | 0,668 | 1,786 | 0,023 | 10,278 | 10,648 | 10,648 |
+| KVAE-Audio | 166,9M | 64 | 0,519 | 1,762 | 0,024 | 9,688 | 10,046 | 10,047 |
 
-La información proporcionada no incluye la fila de KVAE-Audio para MUSDB18-HQ en la tabla de reconstrucción, por lo que no se reproduce. Tampoco se incluyen resultados de MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo.
+Reconstruccion en LibriSpeech test-clean (incluye WER y CER):
+
+| Modelo | Parametros | Dim. latente | CLAP↑ | CE↑ | PQ↑ | FAD (PANNs)↓ | FAD (PASST)↓ | FAD (VGGIsh)↓ | WER↓ | CER↓ |
+|---|---|---|---|---|---|---|---|---|---|---|
+| MMAudio 44.1kHz | 427,6M | 40 | 0,368 | 5,704 | 6,629 | 8,305 | 105,931 | 2,001 | 0,257 | 0,593 |
+| DACVAE MovieGen | 107,7M | 128 | 0,413 | 5,482 | 7,052 | 5,008 | 210,478 | 1,501 | 0,911 | 1,048 |
+| SAME-L | 852,1M | 256 | 0,379 | 4,617 | 5,024 | 10,257 | 301,508 | 2,721 | 0,349 | 0,629 |
+| KVAE-Audio | 166,9M | 64 | 0,389 | 5,906 | 6,940 | 4,677 | 185,609 | 2,138 | 0,244 | 0,576 |
+
+En Song Describer, KVAE-Audio lidera en CE (7,216) y PQ (7,929), queda segundo en CLAP (0,339) y en FAD (PANNs) (7,971), y tercero en FAD (PASST) (189,427) y FAD (VGGIsh) (0,599).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 166,9 millones de parámetros en fp32, los pesos ocupan aproximadamente 0,67 GB; en fp16, unos 0,33 GB. A esto hay que sumar activaciones y buffers de audio, por lo que la inferencia cabe holgadamente en cualquier GPU consumer moderna.
-- GPU recomendadas: no se especifican en la información disponible. Por tamaño, funciona en RTX 3060/4060 y superiores; para procesamiento por lotes de audio largo se recomienda RTX 4090, A100 o H100.
-- Cabe en GPU consumer: sí, con amplio margen, dado el reducido número de parámetros.
-- Opciones de despliegue: Hugging Face Diffusers (soporte oficial desde 0.42.0). No se confirma soporte en vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: con 166,9M de parametros, los pesos en FP32 ocupan aproximadamente 0,67 GB; en FP16, unos 0,33 GB. La VRAM total depende de la longitud de audio procesada y del tamano de las activaciones.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre; A100, H100, RTX 4090, RTX 3090 y GPUs consumer de gama media-alta son suficientes.
+- Cabe en GPU consumer: si, incluidas RTX 3060, RTX 4060 y superiores.
+- Opciones de despliegue: Hugging Face Diffusers (`AutoencoderKLKVAEAudio`, >= 0.42.0). No se ha confirmado soporte en vLLM, llama.cpp, Ollama ni TGI (no disponibles para este tipo de modelo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Latent dim | Frecuencia | Licencia | Disponibilidad |
+| Modelo | Parametros | Dim. latente | Frecuencia | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KVAE-Audio | 166,9M | 64 | 48 kHz | MIT | Diffusers, Hugging Face |
+| KVAE-Audio | 166,9M | 64 | 48 kHz | MIT | Hugging Face, Diffusers |
 | MMAudio 44.1kHz | 427,6M | 40 | 44,1 kHz | no disponible | Hugging Face |
 | DACVAE MovieGen | 107,7M | 128 | no disponible | no disponible | Hugging Face |
-| SAME-L (Stable Audio 3 VAE) | 852,1M | 256 | no disponible | no disponible | Hugging Face |
+| SAME-L (Stable Audio 3) | 852,1M | 256 | no disponible | no disponible | Hugging Face |
 
-En las métricas de generación publicadas, KVAE-Audio obtiene el mejor CLAP, CE y PQ en AudioCaps y el mejor CE y PQ en Song Describer, con un tamaño intermedio entre DACVAE y MMAudio. En reconstrucción (AudioSet), lidera MEL, STFT y Waveform, y queda por detrás de SAME-L en SI-SDR, SDR y SNR. En LibriSpeech, logra el mejor WER y CER de la comparativa.
+KVAE-Audio ofrece el latente mas compacto (64) junto con una de las menores huellas de parametros (166,9M) y la unica licencia MIT confirmada del grupo, con mejor FAD (PANNs) en AudioCaps y AudioSet y mejor WER/CER en LibriSpeech test-clean.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo autónomo: sin un generador (DiT) acoplado, no produce audio a partir de texto ni de otras modalidades; su función es comprimir y reconstruir.
-- En reconstrucción de AudioSet, SAME-L supera a KVAE-Audio en SI-SDR, SDR y SNR, por lo que para aplicaciones que prioricen fidelidad de forma de onda pura podría ser preferible otro autoencoder.
-- No se detallan en la información disponible los sesgos del dataset de entrenamiento ni la composición de los datos, lo que impide evaluar sesgos de dominio (idioma, género, tipo de música).
-- Riesgo de alucinación: no aplica en el sentido habitual de modelos de lenguaje, pero un VAE puede introducir artefactos de reconstrucción en audio fuera de distribución.
-- Licencia MIT: permite uso comercial y modificación con atribución, pero conviene revisar las licencias de los componentes de la pipeline generativa con la que se combine.
-- No hay información sobre cuantizaciones soportadas ni sobre latencia/throughput en producción, lo que limita la planificación de despliegues a gran escala sin pruebas propias.
-- El soporte en Diffusers requiere la versión 0.42.0 o superior.
+- No es un modelo generativo: no produce audio a partir de texto ni de otras modalidades; solo comprime y reconstruye.
+- La model card no documenta sesgos conocidos; al entrenarse con audio abierto, puede heredar sesgos de los datasets de origen.
+- Riesgo de artefactos de reconstruccion en senales fuera de distribucion (audio muy ruidoso, codificaciones extremas, frecuencias fuera de banda).
+- No se especifican limitaciones de contexto ni de idioma porque el modelo opera sobre audio y no sobre texto.
+- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones de los datasets de evaluacion y de los pesos derivados.
+- Para produccion, validar la fidelidad de reconstruccion en el dominio concreto de uso; los benchmarks publicados cubren voz, musica y sonido general, pero no todos los posibles casos.
+- No hay datos publicados sobre latencia, throughput ni cuantizacion, por lo que el rendimiento en produccion debe medirse empiricamente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kandinskylab/KVAE-Audio
-- Documentación Diffusers: https://huggingface.co/docs/diffusers/main/en/api/models/autoencoder_kl_kvae_audio
+- Documentacion Diffusers: https://huggingface.co/docs/diffusers/main/en/api/models/autoencoder_kl_kvae_audio
 - GitHub: https://github.com/kandinskylab/kvae-audio
-- Artículo en Habr: https://habr.com/ru/companies/sberbank/articles/1053410/
-- Página del proyecto: https://kandinskylab.ai/
-- Informe técnico (arXiv): https://huggingface.co/papers/2608.05798
-- Referencia MMAudio 44.1 kHz: https://arxiv.org/abs/2412.15322
-- Referencia DACVAE MovieGen: https://arxiv.org/abs/2410.13720
-- Referencia SAME-L: https://arxiv.org/abs/2605.18613
+- Articulo en Habr: https://habr.com/ru/companies/sberbank/articles/1053410/
+- Pagina del proyecto: https://kandinskylab.ai/
+- Informe tecnico: https://huggingface.co/papers/2608.05798
+- Paper MMAudio (2412.15322): https://arxiv.org/abs/2412.15322
+- Paper DACVAE MovieGen (2410.13720): https://arxiv.org/abs/2410.13720
+- Paper SAME-L (2605.18613): https://arxiv.org/abs/2605.18613

@@ -2,103 +2,106 @@
 
 ## Resumen
 
-Siq'iq code-r1-candidate (identificador de repositorio `SZLHOLDINGS/a11oy-code-r1-candidate`) es un adaptador PEFT publicado por SZL Holdings sobre el modelo base Qwen2.5-Coder-3B-Instruct. No se trata de un modelo entrenado desde cero, sino de un ajuste fino mediante adaptadores (librería `peft`) orientado a tareas de generación de texto y código conversacional. El tamaño del repositorio es de 0,3 GB, coherente con un conjunto de pesos de adaptador y no con un modelo completo de 3.000 millones de parámetros.
+Siq'iq code-r1-candidate (identificador de repositorio `SZLHOLDINGS/a11oy-code-r1-candidate`) es un adaptador PEFT publicado por SZL Holdings sobre el modelo base Qwen/Qwen2.5-Coder-3B-Instruct. No se trata de un modelo entrenado desde cero, sino de un ajuste fino mediante LoRA u otra tecnica PEFT que se distribuye como artefacto de 0,3 GB, coherente con el tamano de un adaptador y no con el de un modelo completo de 3.000 millones de parametros. El modelo se presenta como candidato de la linea de producto "a11oy-code" y forma parte de un ecosistema interno de evaluacion y trazabilidad del que el autor publica recibos (receipts) de entrenamiento y evaluacion.
 
-El modelo se presenta como candidato de la línea de producto "a11oy-code" dentro del catálogo de la organización, con un estado declarado como "MEASURED" y con recibos de evaluación y entrenamiento publicados en el propio repositorio. La model card incluye un nombre de visualización en quechua ("Siq'iq", que significa diseñador o quien traza líneas) de carácter meramente cosmético: el identificador del repositorio no ha cambiado.
+El modelo hereda del base Qwen2.5-Coder-3B-Instruct su arquitectura transformer densa, su ventana de contexto y sus capacidades de generacion de codigo, pero el adaptador anade un ajuste orientado a tareas de codigo y a un "curriculum" propio denominado `SZLHOLDINGS/a11oy-code-sft-v1`, compuesto segun el autor por 2.658 pares de datos. La model card es fundamentalmente un artefacto de gobernanza: incluye tablas de recibos, graficos holograficos y metadatos de linaje, pero apenas documenta hiperparametros de entrenamiento, composicion del dataset o metodologia de evaluacion.
 
-La relevancia es limitada y de nicho: se trata de un adaptador experimental con 177 descargas en los últimos 30 días, sin likes, sin datos declarados de idiomas y con una licencia heredada del modelo base (`qwen-research`) que restringe el uso comercial. La información técnica publicada por el autor es escasa en cuanto a arquitectura, datos de entrenamiento e hiperparámetros, y se centra en recibos de evaluación interna más que en especificaciones reproducibles.
+Su relevancia actual es limitada y fundamentalmente experimental: se trata de un adaptador de investigacion con licencia `qwen-research` (no apta para uso comercial directo sin revision), con muy poca traccion en el Hub (382 descargas y 0 likes en el momento de la consulta) y sin resultados de benchmarks estandar publicados. Resulta util como ejemplo de publicacion con trazabilidad de recibos, pero no como modelo de produccion sin una evaluacion independiente previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT sobre transformer decoder-only (Qwen2.5-Coder-3B-Instruct); arquitectura interna del adaptador no disponible |
-| Parametros totales | No disponible (modelo base: 3.000 millones; el adaptador no declara su recuento) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Qwen2.5-Coder-3B-Instruct, valor no confirmado en la card) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (la card no declara lista de idiomas) |
-| Licencia | `qwen-research` (license_name: qwen-research; enlace a la licencia del modelo base Qwen2.5-Coder-3B-Instruct) |
-| Formato de pesos | Safetensors (adaptador PEFT); libreria `peft` |
+| Arquitectura | Transformer densa (heredada del base Qwen2.5-Coder-3B-Instruct); artefacto publicado como adaptador PEFT (LoRA) |
+| Parametros totales | No disponible para el adaptador; el base Qwen2.5-Coder-3B-Instruct tiene 3.000 millones (3B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada; se hereda la del base Qwen2.5-Coder-3B-Instruct (32.768 tokens segun la documentacion publica de Qwen, no confirmado en esta ficha) |
+| Tipos de cuantizacion | No disponible; al ser un adaptador PEFT, la cuantizacion aplica al modelo base al que se fusiona o carga |
+| Idiomas soportados | No disponible |
+| Licencia | `qwen-research` (etiquetada como `other` en el Hub, con enlace a la licencia del base) |
+| Formato de pesos | `safetensors` (adaptador PEFT); el base en formato original de Qwen |
+| Tamano del repositorio | 0,3 GB |
+| Libreria | `peft` |
+| Pipeline | `text-generation` |
+| Fecha de creacion | 2026-11-10 |
+| Ultima actualizacion | 2026-12-01 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador de ajuste fino (PEFT) sobre Qwen2.5-Coder-3B-Instruct, un transformer decoder-only de 3.000 millones de parámetros especializado en código. La relación declarada en el YAML es `adapter`, lo que implica que para su uso es necesario cargar el modelo base y aplicar los pesos del adaptador. La card no especifica la técnica PEFT concreta (LoRA, QLoRA, DoRA u otra), el rango, el alpha ni los módulos objetivo.
+El adaptador se apoya en Qwen2.5-Coder-3B-Instruct, un transformer decoder-only denso de la familia Qwen2.5, especializado en codigo y ajustado con instrucciones. Sobre esa base, SZL Holdings aplica un ajuste PEFT cuyo resultado se publica como artefacto independiente de 0,3 GB, lo que confirma que no se redistribuyen los pesos completos sino unicamente las matrices del adaptador. La model card no especifica el rango de LoRA, el alpha, la tasa de aprendizaje, el numero de pasos ni la estrategia de enmascaramiento, por lo que estos datos deben considerarse no disponibles.
 
-En cuanto al entrenamiento, la card menciona un currículo denominado `SZLHOLDINGS/a11oy-code-sft-v1` con 2.658 pares de entrenamiento ("estate source + doctrine"), y enlaza un `training_receipt.json` y un `training_report.json`. No se detallan el número de tokens, la composición del dataset, la proporción de código frente a texto, ni si hubo etapas de RLHF o DPO. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. La información disponible sobre el proceso de entrenamiento es, por tanto, mínima y no permite reproducirlo.
+El entrenamiento se realizo, segun el recibo `training_receipt.json`, sobre un curriculum denominado `SZLHOLDINGS/a11oy-code-sft-v1` con 2.658 pares de datos descritos como "estate source + doctrine". No se detalla la composicion linguistica, la proporcion de codigo frente a texto, ni si hubo etapas de RLHF, DPO o preferencias. Tampoco se documenta ninguna innovacion arquitectonica propia: el valor anadido del adaptador reside en el ajuste, no en cambios estructurales. La model card incluye un "eval battery" con resultado 3/6 en dos baterias distintas (`eval_battery.json` y `mass-battery-a11oy_code_r1_trained.json`), pero no se especifica que tareas componen esas seis pruebas ni como se puntuan, lo que limita severamente la interpretabilidad del resultado.
 
 ## Capacidades
 
-- Generación de texto y código conversacional, heredadas del modelo base Qwen2.5-Coder-3B-Instruct.
-- Orientación declarada a tareas de código dentro de la línea de producto "a11oy-code".
-- Soporte de conversación multi-turno (pipeline `text-generation`, tag `conversational`).
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingües: no disponible (la card no declara idiomas).
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la informacion proporcionada.
+- Generacion de texto y codigo: hereda del base Qwen2.5-Coder-3B-Instruct la capacidad de completar, explicar y transformar codigo en multiples lenguajes de programacion.
+- Razonamiento sobre codigo: el ajuste se orienta a tareas de la linea "a11oy-code", presumiblemente generacion y revision de codigo, aunque la model card no detalla tareas concretas.
+- Conversacion multi-turno: el pipeline declarado es `text-generation` con tag `conversational`, por lo que soporta dialogos con historial.
+- Tool calling / function calling: no documentado en la informacion proporcionada; el base Qwen2.5-Coder-Instruct lo soporta, pero no se confirma que el adaptador lo preserve.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades multilingues: no disponibles; la model card no declara idiomas.
+- Modo "thinking" o etiquetas think: no documentado.
+- Vision o audio: no soportado (modelo de texto).
 
 ## Casos de uso
 
-- Asistencia de código en el IDE: el adaptador puede cargarse sobre Qwen2.5-Coder-3B-Instruct para autocompletado y generación de fragmentos de código en un entorno de desarrollo, aprovechando la base especializada en programación.
-- Generación de tests unitarios: dado un fragmento de código, el modelo puede producir pruebas asociadas; su tamaño de 3.000 millones de parámetros permite desplegarlo en hardware modesto.
-- Explicación y documentación de código: resumir funciones y generar docstrings en pipelines de documentación automatizada, con la ventaja de que el adaptador es ligero (0,3 GB) y fácil de versionar.
-- Prototipado de asistentes conversacionales técnicos: al ser un adaptador pequeño, permite iterar rápidamente sobre el comportamiento conversacional sin reentrenar el modelo base.
-- Evaluación comparativa en investigación: útil como caso de estudio de ajuste fino PEFT con recibos de evaluación publicados, para quienes investigan metodologías de adaptación de modelos de código.
-- Despliegue en entornos con recursos limitados: al requerir solo el adaptador sobre el base de 3B, puede ejecutarse en GPU de consumo si el base se cuantiza, aunque la card no confirma cuantizaciones soportadas.
+- Evaluacion de adaptadores PEFT en investigacion: el modelo sirve como caso de estudio para medir como un ajuste LoRA sobre Qwen2.5-Coder-3B-Instruct afecta al rendimiento en tareas de codigo, comparando el adaptador contra el base sin ajuste.
+- Prototipado de asistentes de codigo en entornos controlados: al ser un adaptador de 0,3 GB, puede cargarse sobre el base en una GPU de consumo para experimentar con generacion de codigo sin desplegar un modelo completo.
+- Reproduccion de pipelines de trazabilidad: la publicacion de recibos (`training_receipt.json`, `eval_battery.json`) permite estudiar practicas de gobernanza de modelos y auditoria de artefactos.
+- Generacion de codigo en tareas internas no comerciales: bajo licencia `qwen-research`, puede usarse en entornos de investigacion para autocompletar funciones o generar tests, siempre que se respete la licencia.
+- Fine-tuning incremental sobre el adaptador: al ser PEFT, permite apilar o continuar el ajuste con nuevos datos sin reentrenar el base, util para experimentos de dominio especifico.
+- Docencia y formacion: sirve para explicar el flujo completo de publicacion de un adaptador en Hugging Face, desde el entrenamiento hasta la evaluacion y la documentacion con recibos.
 
 ## Benchmarks y rendimiento
 
-La card publica recibos de evaluación interna con una puntuación de 3/6 en la "eval battery" y en la "estate battery" y "mass battery". No se especifica qué tareas componen esas baterías ni cómo se calcula la puntuación, por lo que no son comparables con benchmarks estándar.
+| Benchmark | Resultado | Modelo | Fuente |
+|---|---|---|---|
+| eval_battery.json | 3/6 | a11oy-code-r1-candidate | Recibo del autor |
+| mass-battery-a11oy_code_r1_trained.json | 3/6 | a11oy-code-r1-candidate | Recibo del autor |
+| estate-battery-a11oy-code-r1-candidate.json | 3/6 | a11oy-code-r1-candidate | Recibo del autor |
 
-| Benchmark | Resultado | Fuente |
-|---|---|---|
-| eval_battery.json | 3/6 (MEASURED) | Recibo del repositorio |
-| estate-battery-a11oy-code-r1-candidate.json | 3/6 (MEASURED) | Dataset frontier-54-runs |
-| mass-battery-a11oy_code_r1_trained.json | 3/6 (MEASURED) | Dataset frontier-54-runs |
-| MMLU, HumanEval, GSM8K | No disponible | - |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, MBPP) en la informacion disponible. Las tres puntuaciones 3/6 corresponden a baterias internas del autor cuya composicion no se detalla, por lo que no son comparables con metricas publicas de la industria.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Como referencia, el modelo base Qwen2.5-Coder-3B-Instruct en FP16 requiere aproximadamente 6-7 GB de VRAM; en cuantización de 4 bits, alrededor de 2-3 GB. El adaptador añade una cantidad marginal.
-- GPU recomendadas: no declaradas por el autor. Por tamaño del base, cabría en RTX 3060/4060 Ti (12-16 GB) en FP16 y en GPUs de 8 GB con cuantización; A100/H100 no serían necesarias.
-- Cabe en GPU de consumo: sí, presumiblemente, al tratarse de un base de 3B, aunque el autor no lo confirma.
-- Opciones de despliegue: no disponibles en la informacion proporcionada. Al ser un adaptador PEFT, requeriría cargarse con la librería `peft` sobre el base; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM para el adaptador: inferior a 1 GB en `safetensors` (0,3 GB de repositorio).
+- VRAM para el modelo base: aproximadamente 6-7 GB en FP16 para los 3B parametros, mas overhead de activaciones y KV cache.
+- Cuantizacion del base: en 4 bits (GGUF/AWQ/GPTQ) el base ocupa unos 2 GB, permitiendo ejecucion en GPUs de consumo de 8 GB o incluso 6 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para mayor throughput; A100/H100 para servir a multiples usuarios.
+- Cabe en GPU de consumo: si, con el base cuantizado en 4 bits o en FP16 en GPUs de 12 GB o mas.
+- Opciones de despliegue: `peft` + `transformers` para cargar el adaptador sobre el base; `vLLM` y `TGI` admiten adaptadores LoRA; `llama.cpp`/`Ollama` requeririan fusionar el adaptador con el base y convertir a GGUF.
+- Latencia y throughput: no disponibles; dependen del hardware y del backend. Para referencia, un 3B en FP16 en una RTX 4090 suele generar decenas de tokens por segundo, pero no hay mediciones publicadas para este adaptador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| a11oy-code-r1-candidate (este) | Adaptador sobre 3B | No disponible | qwen-research | Safetensors (PEFT) | Candidato experimental, 177 descargas |
-| Qwen2.5-Coder-3B-Instruct | 3B | No disponible en esta ficha | qwen-research | Safetensors, GGUF | Modelo base, ampliamente adoptado |
-| CodeLlama-7B-Instruct | 7B | No disponible en esta ficha | Llama 2 | Safetensors, GGUF | Alternativa de código de mayor tamaño |
-| DeepSeek-Coder-6.7B-Instruct | 6,7B | No disponible en esta ficha | DeepSeek License | Safetensors, GGUF | Alternativa de código de tamaño medio |
+| a11oy-code-r1-candidate | Adaptador sobre 3B | No disponible | `qwen-research` | Hugging Face (382 descargas) | Adaptador PEFT, sin benchmarks estandar |
+| Qwen2.5-Coder-3B-Instruct | 3B | 32.768 tokens (segun Qwen) | Apache 2.0 (segun Qwen) | Hugging Face, muy extendido | Base del anterior; benchmarks publicos disponibles |
+| DeepSeek-Coder-1.3B-Instruct | 1,3B | 16.384 tokens (segun DeepSeek) | DeepSeek License | Hugging Face | Alternativa mas pequena para codigo |
+| CodeLlama-7B-Instruct | 7B | 16.384 tokens (segun Meta) | Llama 2 Community | Hugging Face | Alternativa de mayor tamano con licencia permisiva para investigacion |
 
-La comparación directa con benchmarks no es posible porque el adaptador no publica resultados estándar. Frente al modelo base, la diferencia es el ajuste fino PEFT, cuyo beneficio cuantitativo no está documentado.
+La comparacion directa es dificil porque el modelo evaluado es un adaptador y no un modelo completo, y carece de benchmarks publicos comparables. Frente a su base, la unica diferencia documentada es el ajuste PEFT y el resultado 3/6 en baterias internas, sin evidencia de mejora sobre el base en tareas estandar.
 
 ## Limitaciones y advertencias
 
-- Licencia `qwen-research`: restringe el uso comercial; debe revisarse el texto completo de la licencia del modelo base antes de cualquier despliegue en producción.
-- Ausencia de datos de entrenamiento reproducibles: solo se indica un currículo de 2.658 pares sin detallar composición, tokens ni hiperparámetros.
-- Riesgo de alucinación: inherente a los modelos de 3B y no evaluado en la card con benchmarks estándar.
-- Sesgos conocidos: no documentados por el autor; se heredan los del modelo base.
-- Idiomas soportados no declarados: no puede garantizarse un rendimiento multilingüe concreto.
-- Evaluación interna opaca: las puntuaciones 3/6 no son comparables con benchmarks públicos y no se describe la batería de pruebas.
-- Estado "candidate": se trata de un candidato de línea de producto, no de un modelo validado para producción.
-- Dependencia del modelo base: requiere descargar y cargar Qwen2.5-Coder-3B-Instruct además del adaptador.
-- Repositorio con muy baja adopción (177 descargas, 0 likes) y sin comunidad que valide su comportamiento.
+- Ausencia de benchmarks estandar: no hay resultados de MMLU, HumanEval ni similares, por lo que no puede validarse su calidad frente a alternativas.
+- Baterias internas opacas: el 3/6 en las baterias del autor no es interpretable sin conocer las tareas y el criterio de puntuacion.
+- Licencia restrictiva: `qwen-research` no permite uso comercial directo sin revision legal; ademas, el adaptador hereda las restricciones del base Qwen.
+- Idiomas no declarados: se desconoce que idiomas cubre el ajuste; el base soporta varios, pero el adaptador podria haber degradado alguno.
+- Riesgo de alucinacion: inherente a los modelos de 3B y no mitigado de forma documentada; en generacion de codigo puede producir APIs inexistentes o errores sutiles.
+- Sesgos: no documentados; al entrenarse sobre 2.658 pares de origen "estate source + doctrine", puede reflejar sesgos del corpus interno del autor.
+- Dependencia del base: requiere descargar Qwen2.5-Coder-3B-Instruct por separado y cargar el adaptador correctamente; errores de version de `peft` o `transformers` pueden impedir la carga.
+- Escasa traccion y soporte: 0 likes y 382 descargas indican poca validacion por parte de la comunidad; no hay issues ni discusion documentada.
+- Model card centrada en gobernanza: gran parte del contenido son graficos y recibos, no documentacion tecnica util para reproducir el entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/a11oy-code-r1-candidate
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct/blob/main/LICENSE
-- Organización en Hugging Face: https://huggingface.co/SZLHOLDINGS
-- GitHub de la organización: https://github.com/szl-holdings
-- Recibo de evaluación: https://huggingface.co/SZLHOLDINGS/a11oy-code-r1-candidate/blob/main/receipts/eval_battery.json
+- Licencia del base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct/blob/main/LICENSE
+- Organizacion en Hugging Face: https://huggingface.co/SZLHOLDINGS
+- Repositorio GitHub del autor: https://github.com/szl-holdings
+- Dataset de evaluacion: https://huggingface.co/datasets/SZLHOLDINGS/frontier-54-runs
+- Recibo de evaluacion: https://huggingface.co/SZLHOLDINGS/a11oy-code-r1-candidate/blob/main/receipts/eval_battery.json
 - Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/a11oy-code-r1-candidate/blob/main/receipts/training_receipt.json
-- Informe de entrenamiento: https://huggingface.co/SZLHOLDINGS/a11oy-code-r1-candidate/blob/main/training_report.json
-- Batería estate: https://huggingface.co/datasets/SZLHOLDINGS/frontier-54-runs/blob/main/benchmark/estate-battery-a11oy-code-r1-candidate.json
-- Batería mass: https://huggingface.co/datasets/SZLHOLDINGS/frontier-54-runs/blob/main/benchmark/mass-battery-a11oy_code_r1_trained.json

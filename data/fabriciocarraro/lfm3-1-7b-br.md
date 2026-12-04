@@ -2,102 +2,102 @@
 
 ## Resumen
 
-LFM3-1.7B-BR es un ajuste fino (post-entrenamiento) del modelo LiquidAI/LFM3-1.7B, desarrollado por Fabrício Carraro como proyecto comunitario independiente y no como lanzamiento oficial de Liquid AI. Su objetivo es adaptar un modelo de 1.700 millones de parametros, disenado para despliegue en el borde (edge), al portugues de Brasil, mejorando el seguimiento de instrucciones, las tareas sobre contexto proporcionado y el uso de herramientas (tool calling) tanto en modo con razonamiento (thinking) como sin el.
+LFM3-1.7B-BR es un ajuste fino (post-entrenamiento) del modelo LiquidAI/LFM3-1.7B, desarrollado por Fabricio Carraro como proyecto comunitario independiente y no como lanzamiento oficial de Liquid AI. El objetivo es adaptar un modelo compacto de 1.700 millones de parametros al portugues de Brasil para tareas de agente con herramientas, ejecucion de tareas sobre contexto proporcionado y seguimiento de instrucciones, tanto en modo thinking como sin thinking.
 
-El modelo parte de la arquitectura LFM3 de Liquid AI, una familia de transformers compactos orientados a inferencia eficiente en dispositivos con recursos limitados. Con 1.728.801.536 parametros reales y un repositorio de 3,5 GB en safetensors, el ajuste se centra en corregir problemas concretos del modelo base en portugues: la emision espuria de la etiqueta de cierre de razonamiento en respuestas sin thinking, el envolvimiento de respuestas JSON en llamadas a herramientas inventadas y un rendimiento deficiente en tareas de inferencia textual en portugues.
+El modelo parte de la arquitectura LFM3 de Liquid AI, orientada a despliegue en el borde (edge), y anade un entrenamiento especifico en portugues brasileno que corrige problemas observados en el modelo base: la emision de etiquetas think a mitad de respuesta en modo sin thinking y el envoltorio de respuestas JSON en tool calls inventadas. Segun la model card, estas correcciones elevan el rendimiento en salida estructurada (de 86,8 a 95,8) y en ASSIN 2 (de 1,3 a 91,3), ademas de mejorar el seguimiento de instrucciones en ingles (IFEval +12,5, IFBench +5,9) y el conocimiento de cultura brasilena (BRoverbs +17,7 con thinking).
 
-Su relevancia actual radica en que cubre un nicho poco atendido: modelos pequenos, desplegables en el borde, con capacidades agenticas y buen comportamiento en portugues de Brasil. El autor reporta mejoras sustanciales frente al modelo base en seguridad agentica, salida estructurada, inferencia textual (ASSIN 2) y cultura brasilena, manteniendo el rendimiento en modo thinking.
+Es relevante para quienes necesitan un modelo pequeno, desplegable en hardware modesto, con buen comportamiento agentico y de formato en portugues, y con licencia LFM 1.0. El repositorio ocupa 3,5 GB y acumula 716 descargas y 23 likes en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer LFM3 (familia Liquid AI, orientada a edge) |
-| Parametros totales | 1.728.801.536 |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
+| Arquitectura | LFM3 (Liquid AI), transformer con codigo personalizado (custom_code) |
+| Parametros totales | 1.728.801.536 (1,7 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | pt (portugues de Brasil), en |
-| Licencia | lfm1.0 (license: other) |
+| Idiomas soportados | pt (portugues, con enfasis en pt-BR), en |
+| Licencia | LFM 1.0 (other) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del checkpoint LiquidAI/LFM3-1.7B, un transformer de la familia LFM3 de Liquid AI pensado para despliegue en el borde. El post-entrenamiento se orienta a tres ejes declarados por el autor: agentes con herramientas, tareas sobre contexto proporcionado y seguimiento de instrucciones, en modos con y sin razonamiento. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; esa informacion no esta disponible.
+El modelo se basa en la arquitectura LFM3 de Liquid AI, una familia de modelos compactos disenada para inferencia en el borde. La model card no detalla la composicion interna (atencion, capas recurrentes o hibridas) ni el numero de tokens de entrenamiento. El repositorio requiere `trust_remote_code` por el uso de codigo personalizado en la libreria transformers.
 
-La innovacion principal no reside en la arquitectura sino en la correccion de comportamientos defectuosos del modelo base en portugues. Segun el autor, el modelo base, en prompts multi-turno o few-shot sin thinking, escribia con frecuencia la etiqueta `` en medio de la respuesta (por ejemplo, `NãoNão`), incluso con la configuracion recomendada por Liquid. Ademas, envolvia algunas respuestas JSON en llamadas a herramientas inventadas. El ajuste corrige ambos problemas, y el autor documenta mejoras medidas: Structured Output de 86,8 a 95,8 y ASSIN 2 de 1,3 a 91,3 (el 1,3 era casi todo formato; sin la etiqueta, el modelo base puntua 87,3). Tambien reporta mejoras en IFEval en ingles (+12,5) e IFBench (+5,9) sin thinking, y en BRoverbs (+17,7 con thinking y +18,2 sin thinking).
+El ajuste fino es un post-entrenamiento sobre LiquidAI/LFM3-1.7B orientado a tres frentes: agentes con herramientas, tareas sobre contexto proporcionado y seguimiento de instrucciones, en modos thinking y sin thinking. La model card no especifica el volumen ni la composicion del dataset de ajuste, ni si se emplearon tecnicas de RLHF o DPO. La innovacion destacable es la correccion del comportamiento en modo sin thinking: el modelo base escribia etiquetas think a mitad de respuesta (por ejemplo, "NaoNao") incluso con la configuracion recomendada por Liquid, y este ajuste lo elimina, mejorando el formato de salida estructurada y el rendimiento en ASSIN 2.
 
 ## Capacidades
 
-- Generacion de texto conversacional en portugues de Brasil e ingles.
-- Razonamiento en dos modos: con thinking (modo por defecto) y sin thinking.
-- Tool calling / function calling, con correccion del problema de llamadas inventadas del modelo base.
-- Salida estructurada (JSON) con alta fiabilidad segun el autor (Structured Output 98,6 con thinking).
-- Tareas sobre contexto proporcionado y seguimiento de instrucciones multi-turno.
-- Capacidades agenticas con puntuacion destacada en seguridad agentica (Lumen PT 98,1 con thinking, 98,8 sin thinking), con rechazos explicitos en lugar de inaccion.
-- Conocimiento de cultura brasilena (BRoverbs) y tareas academicas en portugues (ENEM 2026).
-- No se declaran capacidades de vision ni audio en la informacion disponible.
+- Generacion de texto conversacional en portugues brasileno e ingles.
+- Razonamiento en modo thinking (modo por defecto) y en modo sin thinking.
+- Tool calling y function calling para flujos de agente.
+- Salida estructurada en JSON fiable (puntuacion de 95,8 en la prueba de Structured Output de la model card).
+- Seguimiento de instrucciones multi-turno y en few-shot.
+- Tareas sobre contexto proporcionado (lectura y respuesta sobre documentos dados).
+- Conocimiento de cultura brasilena (refranes y expresiones, con mejora de 17,7 en BRoverbs con thinking).
+- Razonamiento matematico en portugues (MATH-PT 85,1).
+- Respuestas con rechazo explicito en escenarios de seguridad agentica (Lumen PT 98,1 con thinking, 98,8 sin thinking).
+- Capacidades multilingues limitadas a portugues e ingles.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en portugues de Brasil: el modelo gestiona conversaciones multi-turno con seguimiento de instrucciones y rechazos explicitos ante peticiones inadecuadas, gracias a su alta puntuacion en CAPITU conversations (98,0 con thinking).
-- Agentes con herramientas en produccion: su correccion del tool calling y de la salida estructurada (98,6) lo hace adecuado para pipelines donde el modelo debe emitir JSON valido y llamadas a funciones sin inventarlas.
-- Despliegue en el borde y dispositivos con recursos limitados: con 1.700 millones de parametros y pesos safetensors de 3,5 GB, encaja en escenarios de inferencia local donde un modelo mayor no es viable.
-- Procesamiento de documentos y tareas sobre contexto proporcionado: extraccion y transformacion de informacion a partir de texto entregado en el prompt, en portugues.
-- Asistentes educativos para el contexto brasileno: su rendimiento en ENEM 2026 (85,6) y en cultura brasilena (BRoverbs 58,5) lo orienta a tutorizacion y respuesta a preguntas academicas en portugues.
-- Clasificacion e inferencia textual en portugues: con ASSIN 2 RTE en 91,3, puede emplearse en tareas de entailment y comparacion semantica de frases.
-- Moderacion y salvaguardas en agentes: su puntuacion en seguridad agentica (Lumen PT) permite integrarlo en flujos donde el modelo debe negarse de forma explicita ante acciones no permitidas.
+- Agentes con herramientas en portugues: el modelo puede emitir tool calls en formato JSON fiable y encadenar pasos, adecuado para asistentes que consultan APIs o bases de datos en pt-BR.
+- Atencion al cliente automatizada: gestiona conversaciones multi-turno con seguimiento de instrucciones (CAPITU conversaciones 98,0 con thinking) y respuestas con rechazo explicito ante peticiones inseguras.
+- Extraccion de datos estructurados: su rendimiento en salida estructurada (95,8) lo hace apto para convertir texto libre en JSON validado en pipelines de ingestion.
+- Procesamiento de documentos en portugues: tareas sobre contexto proporcionado, como resumen o respuesta a preguntas sobre contratos o informes en pt-BR.
+- Asistencia educativa en portugues: resolucion de problemas de matematicas (MATH-PT 85,1) y preguntas tipo examen (ENEM 2026 85,6) para tutores automatizados.
+- Despliegue en el borde: con 1,7 B de parametros y pesos safetensors de 3,5 GB, encaja en entornos con recursos limitados donde no es viable un modelo mayor.
+- Moderacion y seguridad agentica: su alta puntuacion en Lumen PT (98,1/98,8) permite usarlo como capa de decision con rechazos explicitos en flujos automatizados.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en la model card, en portugues y con thinking (modo por defecto):
+Resultados de la model card, en portugues con thinking (mejor valor por fila en negrita segun la fuente):
 
 | Benchmark | LFM3-1.7B-BR | LFM3-1.7B | Gemma 4 E2B | MiniCPM5-2B | Qwen3.5-2B |
 |---|---|---|---|---|---|
-| Lumen PT (seguridad agentica) | 98,1 | 76,8 | 96,4 | 75,2 | 92,6 |
-| Structured Output | 98,6 | 98,4 | 93,6 | 97,0 | 67,9 |
-| CAPITU (instrucciones) | 97,5 | 96,0 | 82,5 | 90,0 | 69,5 |
-| CAPITU conversations | 98,0 | 94,0 | 73,0 | 84,0 | 59,0 |
-| ASSIN 2 RTE | 91,3 | 87,2 | 91,7 | 92,5 | 87,9 |
-| IFBench (items en ingles) | 66,3 | 68,7 | 31,0 | 54,7 | 34,0 |
-| MATH-PT | 85,1 | 85,4 | 76,5 | 88,7 | 78,1 |
-| Prosa-PT | 41,9 | 45,4 | 47,2 | 32,4 | 34,7 |
-| BRoverbs | 58,5 | 40,8 | 70,1 | 46,2 | 49,0 |
-| ENEM 2026 | 85,6 | 84,7 | 82,0 | 82,0 | 83,8 |
+| Lumen PT (seguridad agentica) | **98,1** | 76,8 | 96,4 | 75,2 | 92,6 |
+| Structured Output | **98,6** | 98,4 | 93,6 | 97,0 | 67,9 |
+| CAPITU (instrucciones) | **97,5** | 96,0 | 82,5 | 90,0 | 69,5 |
+| CAPITU conversaciones | **98,0** | 94,0 | 73,0 | 84,0 | 59,0 |
+| ASSIN 2 RTE | 91,3 | 87,2 | 91,7 | **92,5** | 87,9 |
+| IFBench (items en ingles) | 66,3 | **68,7** | 31,0 | 54,7 | 34,0 |
+| MATH-PT | 85,1 | 85,4 | 76,5 | **88,7** | 78,1 |
+| Prosa-PT | 41,9 | 45,4 | **47,2** | 32,4 | 34,7 |
+| BRoverbs | 58,5 | 40,8 | **70,1** | 46,2 | 49,0 |
+| ENEM 2026 | **85,6** | 84,7 | 82,0 | 82,0 | 83,8 |
 
-El autor tambien reporta, sin tabla completa en la informacion disponible, resultados en modo sin thinking: Lumen PT de 98,8 y mejoras de IFEval en ingles de +12,5 e IFBench de +5,9 frente al modelo base. La tabla de resultados sin thinking aparece truncada en la informacion proporcionada.
+En modo sin thinking, la model card reporta mejoras frente al base en Structured Output (86,8 a 95,8), ASSIN 2 (1,3 a 91,3), IFEval en ingles (+12,5), IFBench (+5,9) y BRoverbs (+18,2). No se dispone de la tabla completa sin thinking en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 1.728.801.536 parametros, los pesos en safetensors ocupan aproximadamente 3,5 GB en precision de almacenamiento, por lo que en cuantizacion de 8 bits o 4 bits el requisito seria sustancialmente menor.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion; por tamano, un modelo de 1,7 B es candidato a ejecutarse en GPU de consumo, pero no se aportan datos verificados.
-- Opciones de despliegue: la model card indica compatibilidad con transformers y con endpoints; no se detallan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada: no disponible de forma explicita; con 1,7 B de parametros, en fp16 requiere aproximadamente 3,5 GB de pesos, y en cuantizaciones de 8 o 4 bits baja de forma proporcional (estimacion orientativa, no confirmada en la model card).
+- GPU recomendadas: no disponible; por tamano, cabe en GPU de consumo como RTX 3060, RTX 4060 o RTX 4090, y en GPU de datacenter como A100 o H100 para mayor throughput.
+- Cabe en GPU de consumo: si, previsiblemente en modelos con 8 GB o mas de VRAM en fp16 y en modelos con 4-6 GB en cuantizacion de 4 bits (estimacion no confirmada).
+- Opciones de despliegue: transformers con `trust_remote_code` (requerido por el codigo personalizado); otras opciones como vLLM, llama.cpp, Ollama o TGI no estan confirmadas en la informacion disponible.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-Comparativa basada en los benchmarks reportados por el autor (modo con thinking):
-
-| Modelo | Parametros | Contexto | Lumen PT | Structured Output | CAPITU conv. | Licencia |
-|---|---|---|---|---|---|---|
-| LFM3-1.7B-BR | 1,7 B | no disponible | 98,1 | 98,6 | 98,0 | lfm1.0 |
-| LFM3-1.7B (base) | 1,7 B | no disponible | 76,8 | 98,4 | 94,0 | lfm1.0 |
-| Gemma 4 E2B | no disponible | no disponible | 96,4 | 93,6 | 73,0 | no disponible |
-| MiniCPM5-2B | 2 B (segun nombre) | no disponible | 75,2 | 97,0 | 84,0 | no disponible |
-| Qwen3.5-2B | 2 B (segun nombre) | no disponible | 92,6 | 67,9 | 59,0 | no disponible |
-
-Los datos de parametros y contexto de los modelos comparados no se detallan en la informacion proporcionada; solo se dispone de sus puntuaciones en los benchmarks citados.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| LFM3-1.7B-BR | 1,7 B | no disponible | LFM 1.0 | Ajuste en pt-BR, tool calling, thinking y sin thinking |
+| LFM3-1.7B | 1,7 B | no disponible | LFM 1.0 | Modelo base de Liquid AI, sin ajuste en pt-BR |
+| Gemma 4 E2B | no disponible | no disponible | no disponible | Comparable en tamano de borde; mejor en BRoverbs y Prosa-PT |
+| MiniCPM5-2B | 2 B aprox. | no disponible | no disponible | Mejor en ASSIN 2 y MATH-PT |
+| Qwen3.5-2B | 2 B aprox. | no disponible | no disponible | Peor en formato y conversacion segun la model card |
 
 ## Limitaciones y advertencias
 
-- Proyecto comunitario independiente: no es un lanzamiento oficial de Liquid AI, lo que implica menor soporte y garantias de mantenimiento.
-- Licencia lfm1.0 (license: other): es necesario revisar los terminos del archivo LICENSE antes de cualquier uso comercial; la model card no aclara las restricciones concretas.
-- El modelo base presenta problemas documentados en portugues sin thinking (emision de `` a mitad de respuesta y llamadas a herramientas inventadas); este ajuste los corrige, pero conviene validar el comportamiento en produccion.
-- Rendimiento inferior al modelo base en Prosa-PT (41,9 frente a 45,4) y ligeramente inferior en IFBench en ingles (66,3 frente a 68,7) y MATH-PT (85,1 frente a 85,4).
-- Idiomas limitados a portugues de Brasil e ingles; no se declara soporte para otras lenguas.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, longitud de contexto ni datos de entrenamiento, lo que dificulta una evaluacion completa de riesgos.
-- Al ser un modelo de 1,7 B, su capacidad de razonamiento y conocimiento general es acotada en comparacion con modelos mayores, aunque el autor reporta resultados competitivos en tareas especificas.
+- Proyecto comunitario independiente: no es un lanzamiento oficial de Liquid AI.
+- Licencia LFM 1.0: revisar las condiciones de uso comercial antes de desplegar en produccion.
+- Idiomas limitados a portugues e ingles; el rendimiento en otros idiomas no esta evaluado.
+- Riesgo de alucinacion inherente a modelos de 1,7 B, especialmente en tareas de conocimiento factual.
+- Rendimiento inferior al base en Prosa-PT (41,9 frente a 45,4 con thinking) e IFBench en ingles (66,3 frente a 68,7).
+- Por debajo de Gemma 4 E2B en BRoverbs (58,5 frente a 70,1) y Prosa-PT.
+- Requiere `trust_remote_code` por el codigo personalizado, lo que implica revisar el codigo antes de ejecutarlo en entornos sensibles.
+- Longitud de contexto no documentada; verificar antes de usarlo con documentos largos.
+- No se han publicado detalles sobre sesgos especificos del ajuste en portugues.
 
 ## Enlaces
 

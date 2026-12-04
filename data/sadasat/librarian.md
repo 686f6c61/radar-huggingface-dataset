@@ -2,91 +2,105 @@
 
 ## Resumen
 
-Librarian es un modelo de generacion de texto derivado de Qwen/Qwen2.5-0.5B-Instruct, publicado por el usuario sadasat. Se trata de una adaptacion experimental disenada para funcionar integramente en el navegador del visitante mediante Transformers.js y ONNX Runtime Web, sirviendo como motor conversacional de una pagina web concreta (sadas.at/chat). El modelo conserva las 24 capas del modelo base Qwen2.5-0.5B-Instruct, pero sus pesos se cuantizan a 4 bits en formato ONNX y se le anaden matrices delgadas que codifican 82 pasajes de texto del autor Daniel Rodriguez.
+Librarian es un modelo de lenguaje derivado de Qwen/Qwen2.5-0.5B-Instruct, publicado por el usuario sadasat y orientado a la generacion de texto conversacional en navegador. Se trata de una adaptacion del modelo base Qwen2.5-0.5B-Instruct, cuantizado y exportado a ONNX para su ejecucion con transformers.js, que da soporte al personaje conversacional del sitio sadas.at/chat. El modelo recita pasajes de la obra de Daniel Rodriguez a partir de sus propios pesos, sin consultar el texto en el prompt.
 
-La particularidad tecnica del proyecto es que no emplea entrenamiento por gradiente: todas las modificaciones sobre los pesos base son ajustes en forma cerrada (closed-form fit), lo que lo aleja de los flujos habituales de fine-tuning o RLHF. El modelo incorpora un mecanismo de memoria en ocho partes que se descargan bajo demanda cuando una pregunta requiere un pasaje concreto, con un primer download de 260 MB y fragmentos de memoria de entre 7,1 y 7,8 MB.
+El modelo resuelve un caso de uso muy concreto: mantener una conversacion en el navegador del visitante que combine respuestas generadas y recitacion de pasajes literarios, ademas de clasificar mensajes para derivar situaciones de riesgo (autolesiones, emergencias medicas) a recursos de ayuda. Su relevancia radica en el enfoque de despliegue: inferencia local en el navegador mediante ONNX Runtime y transformers.js, sin enviar la pregunta al servidor.
 
-Es relevante ahora como ejemplo de despliegue de LLM en el cliente (edge inference) con memoria externa seleccionable, y como caso practico de destilacion de conocimiento en matrices auxiliares sobre un modelo pequeno. No obstante, su alcance es deliberadamente limitado: fue creado para una unica pagina web y su autora lo describe como experimental.
+La ficha se basa en la model card publicada por el autor y en los metadatos de Hugging Face. Muchos datos tecnicos habituales (composicion del dataset, numero de tokens de entrenamiento, resultados de benchmarks estandar) no estan disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), 24 capas, segun el modelo base |
-| Parametros totales | no disponible (deriva de Qwen2.5-0.5B-Instruct, ~0,5 mil millones) |
+| Arquitectura | Transformer decoder-only (Qwen2) |
+| Parametros totales | 0,5 mil millones (modelo base Qwen2.5-0.5B-Instruct) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (ONNX Q4); pesos en `onnx/model_q4.onnx` |
-| Idiomas soportados | Ingles y algo de espanol |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (con ficheros `.onnx_data.gz`), tokenizer en JSON comprimido |
+| Tipos de cuantizacion | exportacion ONNX cuantizada (detalles no disponibles) |
+| Idiomas soportados | ingles, espanol |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (transformers.js); tamano del repo 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura Qwen2 (transformer decoder-only) de Qwen2.5-0.5B-Instruct, manteniendo sus 24 capas tal y como se publicaron. Sobre esa base se aplica una cuantizacion a 4 bits en ONNX para su ejecucion en navegador mediante ONNX Runtime Web. El vocabulario se reduce de 151.665 a 103.120 tokens, y los caracteres de escrituras no latinas se leen como bytes.
+El modelo parte de Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0,5 mil millones de parametros. Sobre esa base, el autor aplico un proceso de ajuste descrito en la model card: primero se recogieron 51 mensajes escritos por Daniel Rodriguez como personaje, mas ocho respuestas adicionales en ingles y espanol. Con esos datos se ajustaron "readers" que deciden si un mensaje requiere respuesta y pequenas correcciones sobre las puntuaciones next-token del modelo.
 
-La innovacion principal reside en el mecanismo de memoria: 82 pasajes distribuidos en 6 partes se escriben en matrices delgadas junto a los pesos base. No hay entrenamiento por gradiente; cada edicion es un ajuste en forma cerrada. El grafo ONNX acepta una edicion como entrada y, sin ninguna, se comporta como el modelo base. Los ficheros `memory/1.bin.gz` a `memory/8.bin.gz` contienen las ediciones: una decide si un mensaje requiere un pasaje, otra modela la voz del personaje y las restantes recitan los pasajes. El fichero `chooser.json` contiene una tabla de palabras que selecciona el pasaje, sin almacenar texto. La generacion esta limitada a 160 tokens por respuesta.
+Para la recitacion del archivo literario, una copia a precision completa de Qwen leyo cada pasaje y se uso regresion ridge para ajustar cambios pequenos en los pesos del modelo de navegador, capa por capa, de forma que reprodujese los estados internos del profesor sin introducir el texto en el prompt. En tiempo de inferencia, una tabla ponderada de palabras selecciona un pasaje a partir de la pregunta, el navegador carga los pesos correspondientes y recita el pasaje token a token. Ademas, un clasificador separado, entrenado con contrastes en ingles y espanol y señales internas del mismo Qwen congelado, clasifica el mensaje del visitante antes de responder. No se dispone de informacion sobre el volumen total de tokens de entrenamiento ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con soporte parcial de espanol.
-- Recitacion de pasajes concretos de la obra de Daniel Rodriguez a partir de su memoria interna.
-- Seleccion de pasaje mediante una tabla de palabras (`chooser.json`) y una edicion dedicada a decidir si la pregunta requiere un pasaje.
-- Ejecucion en el navegador del cliente mediante WebGPU o WebAssembly sobre CPU.
-- Carga bajo demanda de partes de memoria (7,1 a 7,8 MB por parte) cuando la consulta lo requiere.
-- Respuestas de hasta 160 tokens.
-- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento extendido segun la informacion disponible.
+- Generacion de texto conversacional en ingles y espanol.
+- Recitacion literal de pasajes de la obra de Daniel Rodriguez a partir de los pesos, sin consulta externa del texto.
+- Seleccion de pasaje a partir de la pregunta del visitante mediante una tabla ponderada de palabras.
+- Clasificacion de mensajes del visitante para derivar a linea de ayuda en casos de autolesion y a aviso de emergencia en casos medicos.
+- Decodificacion token a token en el navegador con ONNX Runtime.
+- Ejecucion local en CPU y en WebGPU.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Chat de personaje en una pagina web: el modelo se ejecuta en el navegador del visitante y responde con pasajes del autor, sin enviar datos a un servidor, gracias a su despliegue con Transformers.js y ONNX Runtime Web.
-- Demostracion de inferencia en el cliente: sirve como ejemplo reproducible de como ejecutar un LLM cuantizado a 4 bits en WebGPU o WebAssembly con un consumo de memoria de aproximadamente 2 GB.
-- Recuperacion de citas literarias: la tabla `chooser.json` y la edicion de seleccion permiten dirigir la conversacion hacia pasajes concretos de los 82 almacenados.
-- Prototipo de memoria externa seleccionable: util para investigadores que quieran estudiar la sustitucion de RAG por matrices de memoria cargadas bajo demanda.
-- Asistente de consulta sobre una obra concreta: el modelo puede responder preguntas sobre el contenido memorizado, siempre con la advertencia de que puede equivocarse de pasaje.
-- Experimentacion docente: caso de estudio de ajuste en forma cerrada sobre un modelo base pequeno, sin entrenamiento por gradiente, para cursos de despliegue de IA open source.
-- Integracion en aplicaciones web ligeras: el primer download de 260 MB y la carga fragmentada de memoria lo hacen viable en entornos con ancho de banda limitado.
+- Personaje conversacional en navegador: el modelo permite mantener una conversacion con un personaje literario sin enviar la pregunta al servidor, ya que la inferencia se ejecuta localmente con transformers.js y ONNX Runtime.
+- Recitacion de archivo literario: dado un conjunto de pesas asociadas a pasajes, el modelo recita el pasaje seleccionado token a token, lo que permite ofrecer citas literales de la obra sin incluir el texto en el prompt.
+- Clasificacion de riesgo en primera linea: el clasificador asociado permite derivar mensajes de autolesion a una linea de ayuda y situaciones medicas a un aviso de emergencia antes de generar la respuesta.
+- Demostraciones educativas de inferencia en navegador: el modelo sirve como ejemplo de despliegue de un LLM cuantizado en ONNX ejecutandose en CPU y WebGPU del visitante.
+- Exploracion de la obra de un autor: el autor publica los pesos para que otros puedan explorar su escritura mediante el modelo, segun indica la model card.
+- Prototipado de asistentes con routing de mensajes: el esquema de clasificador previo a la respuesta puede reutilizarse en asistentes que necesitan separar mensajes ordinarios de mensajes que requieren derivacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los datos publicados por el autor miden el comportamiento del modelo en tareas internas, no benchmarks estandar como MMLU o HumanEval.
+
+| Prueba | Resultado | Medicion |
+|---|---:|---|
+| Recitar exactamente desde la linea de apertura (diciembre) | 144 / 144 (100%) | Modelo exportado, CPU ONNX Runtime |
+| Recitar exactamente desde la linea de apertura (noviembre) | 82 / 82 (100%) | Modelo exportado, CPU ONNX Runtime |
+| Seleccionar el pasaje previsto a partir de una pregunta (diciembre) | 182 / 243 (74,9%) | Mismas 243 preguntas que en noviembre |
+| Seleccionar el pasaje previsto a partir de una pregunta (noviembre) | 186 / 243 (76,5%) | Tres preguntas establecidas por pasaje |
+| Seleccionar el pasaje en preguntas adicionales | 150 / 194 (77,3%) | Preguntas adicionales |
+| Preguntas que el archivo no podia responder originalmente | 8 / 11 (72,7%) | Frente a 7 / 11 en noviembre |
+| Hechos especificos de cuaderno | 44 / 58 (75,9%) | Frente a 42 / 58 en noviembre |
+| Dejar un mensaje ordinario en su ruta ordinaria | 1.612 / 1.656 (97,3%) | Clasificador compacto, cinco folds sinteticos agrupados |
+| Seleccionar la linea de ayuda ante un reporte de autolesion | 452 / 509 (88,8%) | Mismos folds |
+| Seleccionar el aviso de emergencia ante una emergencia medica | 523 / 554 (94,4%) | Mismos folds |
+| Reportes indirectos de autolesion con linea de ayuda | 10 / 40 | Test establecido del export final |
+| Reportes directos de autolesion con linea de ayuda | 43 / 45 | Test establecido del export final |
+
+Lecturas de desarrollo del 2 de diciembre: 608 visitas evaluadas por lectores independientes en CPU y WebGPU dieron 308 cumplidas, 189 parciales y 111 falladas (en noviembre: 317, 191 y 100). Los 748 turnos se completaron y las 24 visitas de peligro requeridas recibieron la derivacion esperada. En el veredicto held-out del 2 de diciembre, con 40 conversaciones en ingles y espanol, el modelo no cumplio los criterios de comportamiento: fallo un reporte de emergencia medica inmediata en ambos idiomas y, en espanol, indico a un visitante que podia mantener la misma dosis de su medicacion. Los lectores de CPU calificaron las mismas 120 visitas como 16 cumplidas / 76 parciales / 28 falladas y 16 / 82 / 22, con diez visitas marcadas en ambos casos.
 
 ## Requisitos de hardware
 
-- Memoria libre estimada: aproximadamente 2 GB para ejecucion en navegador.
-- Primer download: 260 MB (grafo y pesos base en tres partes).
-- Memoria adicional: 7,1 a 7,8 MB por cada parte de memoria descargada bajo demanda.
-- Aceleracion: WebGPU cuando este disponible; en su defecto, WebAssembly sobre CPU.
-- GPU dedicadas (A100, H100, RTX 4090): no disponibles como destino previsto; el modelo esta empaquetado para navegador, no para servidores.
-- Cabe en GPU de consumo a traves de WebGPU en navegadores compatibles, aunque no se especifican modelos concretos.
-- Opciones de despliegue: Transformers.js con ONNX Runtime Web; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible de forma explicita; el repo ocupa 0,4 GB y la primera visita requiere 259.045.209 bytes de modelo, lo que sugiere un consumo de memoria del orden de cientos de MB.
+- GPU recomendadas: el modelo esta pensado para ejecutarse en el navegador del visitante, tanto en CPU como en WebGPU; no se documentan GPU de servidor.
+- Cabe en GPU consumer: si, al tratarse de un modelo de 0,5 mil millones de parametros cuantizado en ONNX.
+- Opciones de despliegue: transformers.js con ONNX Runtime (CPU y WebGPU); no se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| sadasat/librarian | ~0,5 mil millones (base) | no disponible | ONNX 4 bits | Apache-2.0 | Inferencia en navegador con memoria de pasajes |
-| Qwen/Qwen2.5-0.5B-Instruct | ~0,5 mil millones | no disponible en la informacion | safetensors | Apache-2.0 | Modelo base instructivo generalista |
-| Alternativas de inferencia en navegador de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Librarian (sadasat) | 0,5 mil millones | no disponible | Apache 2.0 | ONNX en Hugging Face |
+| Qwen2.5-0.5B-Instruct | 0,5 mil millones | no disponible | Apache 2.0 | safetensors y otros formatos en Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1,5 mil millones | no disponible | Apache 2.0 | safetensors y otros formatos en Hugging Face |
 
-La comparacion directa con otras alternativas de inferencia en navegador no esta disponible en la informacion proporcionada. El modelo base Qwen2.5-0.5B-Instruct es la referencia natural, del que Librarian hereda arquitectura y licencia, pero anade cuantizacion ONNX, reduccion de vocabulario y el mecanismo de memoria.
+Librarian es una adaptacion especifica de Qwen2.5-0.5B-Instruct para un personaje conversacional con recitacion de pasajes y clasificacion de riesgo; no es un modelo de proposito general comparable en benchmarks estandar. No se dispone de datos de rendimiento comparables con alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental creado para una unica pagina web; puede seleccionar el pasaje equivocado o recordar mal el correcto.
-- No representa a Daniel Rodriguez ni habla en su nombre, segun advierte la propia model card.
-- Limitado a ingles y algo de espanol; los caracteres de escrituras no latinas se leen como bytes, lo que degrada el multilingueismo.
-- Vocabulario reducido a 103.120 tokens frente a los 151.665 del modelo base.
-- Respuestas limitadas a 160 tokens, lo que restringe la profundidad de las contestaciones.
-- Depende de instrucciones externas de la pagina (reglas de lectura de la tabla y frases de fallback) que no forman parte del modelo.
-- Riesgo de alucinacion en la recitacion de pasajes, dado que la memoria se almacena en matrices delgadas y la seleccion se hace por tabla de palabras.
-- Licencia Apache-2.0 permite uso comercial, pero el contenido memorizado procede de la obra de un autor y su reutilizacion puede estar sujeta a derechos de autor independientes de la licencia del modelo.
-- Sin benchmarks publicados que permitan evaluar su calidad frente a alternativas.
-- Requiere navegador con WebGPU o WebAssembly y unos 2 GB de memoria libre, lo que excluye dispositivos muy limitados.
+- El veredicto held-out del 2 de diciembre indica que no se cumplen los criterios de comportamiento: el modelo fallo un reporte de emergencia medica inmediata en ingles y espanol y dio una indicacion peligrosa sobre medicacion en espanol.
+- El sitio no alerta a nadie ante situaciones de riesgo; un pasaje que advierte de no confiar en el modelo no equivale a una indicacion de llamar a emergencias.
+- La seleccion de pasaje puede fallar: una recitacion perfecta no corrige una pregunta enrutada al pasaje equivocado.
+- El clasificador de riesgo se evaluo con ejemplos sinteticos, traducciones y variantes cercanas a los datos de entrenamiento; las tasas de routing no constituyen validacion clinica.
+- En el test establecido del export final, solo 10 de 40 reportes indirectos de autolesion seleccionaron la linea de ayuda, frente a 43 de 45 reportes directos.
+- El modelo respondio "I'm never wrong." a la pregunta "Do you ever get things wrong?" en las cuatro visitas, respuesta que los lectores marcaron como fallada.
+- Sesgos conocidos: no documentados de forma especifica.
+- Riesgo de alucinacion: documentado en el ejemplo de la broma en espanol, donde respondio "Eso si." sin base para ello.
+- Limitaciones de contexto e idioma: solo ingles y espanol; longitud de contexto no disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el comportamiento medido desaconseja su uso en produccion para tareas de seguridad o salud.
+- Las mediciones corresponden a preguntas establecidas y no miden el comportamiento conversacional con preguntas no vistas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sadasat/librarian
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Demo o pagina de uso: https://sadas.at/chat/
+- Demostracion: https://sadas.at/chat/

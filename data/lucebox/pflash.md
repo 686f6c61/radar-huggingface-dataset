@@ -2,86 +2,90 @@
 
 ## Resumen
 
-PFlash es una pila de compresion de prefill desarrollada por Lucebox, distribuida como un conjunto de componentes GGUF que se acoplan a un modelo base pequeno para reducir el coste de procesar prompts largos en sesiones agenticas. No es un modelo generativo autonomo: es un sistema auxiliar que decide que fragmentos de un prompt largo merecen pasar al modelo lector grande, descartando el resto. El modelo base declarado es Qwen/Qwen3.5-0.8B, y los cuatro componentes suman aproximadamente 264.705 parametros totales segun los metadatos de safetensors, con un tamano de repositorio de 0,1 GB.
+PFlash es un conjunto de componentes auxiliares desarrollado por Lucebox para la compresion de prefill en prompts largos y sesiones agenticas. No es un modelo de lenguaje autonomo, sino una pila de cuatro modulos ligeros que se ejecutan sobre las activaciones de un modelo borrador (drafter) pequeno, Qwen3.5-0.8B, para decidir que fragmentos del contexto debe procesar realmente el modelo lector de mayor tamano. El objetivo es reducir el coste computacional del prefill en ventanas de contexto muy largas sin degradar la calidad de la respuesta.
 
-La arquitectura combina una sonda de segmentacion que divide el prompt en unidades estructurales (enunciados, definiciones, frases, registros, turnos de chat, llamadas a herramientas), una sonda de peticion que localiza los tokens que contienen la solicitud del usuario, una cabeza de puntuacion de etapa 1 que calcula densidad de atencion NoPE consulta→contexto y centroides de claves L2-normalizados, y un reranker bidireccional de segmentos con doble clave que refina la relevancia con contexto cruzado entre segmentos. Todos los componentes leen la misma activacion del bloque 14 del drafter en una unica pasada forward.
+Tecnicamente, PFlash combina un segmentador de estructura del prompt, un localizador de la peticion del usuario, una cabeza de puntuacion basada en atencion NoPE y un reranker bidireccional de segmentos. Todos los componentes leen una unica senal interna del drafter (el residual del bloque 14) en una sola pasada forward, lo que mantiene el coste anadido por debajo del milisegundo en GPU. El sistema se activa a partir de 8192 tokens y ajusta dinamicamente la fraccion de contexto que se conserva segun la masa de atencion y la perplejidad estimada.
 
-La relevancia actual del proyecto reside en el coste creciente del prefill en contextos largos y en flujos agenticos multi-turno: comprimir el prompt antes de enviarlo al modelo lector puede reducir computo y latencia. La licencia es "other", el unico idioma declarado es ingles y el pipeline no esta especificado.
+La relevancia actual de PFlash radica en que aborda uno de los cuellos de botella mas acuciantes en despliegues de agentes y RAG: el coste de prefill crece de forma superlineal con la longitud del prompt. Al comprimir selectivamente el contexto antes de que llegue al modelo grande, permite mantener sesiones largas con menor latencia y menor uso de VRAM, sin necesidad de reentrenar el modelo lector.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto de componentes sobre Qwen3.5-0.8B: sonda de segmentos (LayerNorm + Linear + GELU + tres Conv1d de 5 taps), sonda de peticion (MLP), cabeza de puntuacion NoPE y reranker Transformer bidireccional de 3 capas |
-| Parametros totales | 264.705 (metadatos de safetensors); desglose por componente: sonda de segmentos ~263K, sonda de peticion ~265K, cabeza de puntuacion 2,62M, reranker con pesos FP16 de 12,5 MB |
+| Arquitectura | Pila de 4 componentes: Conv1d (segment probe), MLP (request probe), proyecciones Q/K NoPE (scoring head), Transformer bidireccional 3L/384d/6H (reranker) |
+| Parametros totales | 264.705 (dato real de safetensors; suma de los cuatro componentes: ~263K + ~265K + 2,62M + reranker) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible explicitamente; el sistema opera sobre prompts largos con N_seg ~ 200–1500 segmentos y pinning de peticion de hasta 512 tokens |
-| Tipos de cuantizacion | GGUF para los cuatro componentes; el drafter requerido es Qwen3.5-0.8B-BF16.gguf (BF16) |
-| Idiomas soportados | en (ingles) |
+| Longitud de contexto | Activa desde 8192 tokens; curvas hasta 120000 tokens |
+| Tipos de cuantizacion | GGUF (FP16 en scoring head y reranker); drafter en BF16 |
+| Idiomas soportados | en |
 | Licencia | other |
-| Formato de pesos | GGUF (cuatro ficheros: segment-probe.gguf, request-probe.gguf, seg-scoring-head.gguf, seg-reranker.gguf) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-PFlash no entrena un modelo generativo nuevo, sino cuatro cabezas ligeras que se ejecutan sobre las activaciones de un drafter Qwen3.5-0.8B congelado. La sonda de segmentos aplica LayerNorm(1024), una proyeccion Linear(1024, 256), GELU y tres cabezas Conv1d de 5 taps con residuales que emiten logits por token de unidad, contenedor y subunidad; corta con umbral de unidad 0,8, min_segment=32 y max_segment=512, con division alineada a lineas para segmentos sobredimensionados. La sonda de peticion usa LayerNorm(1024) → Linear(1024, 256) → GELU(erf) → Linear(256, 1) para localizar la solicitud del usuario dentro de pegados largos, prompts RAG o chats multi-turno, recortando cada componente de peticion a la envolvente convexa 1D de sus tramos de logit positivo (run >= 2, con retroceso a run >= 1) y fijando unidades de peticion completas de hasta 512 tokens.
+PFlash no entrena un modelo generativo, sino cuatro cabezas ligeras que operan sobre las activaciones de Qwen3.5-0.8B. El segment probe es una Conv1d de 3 cabezas y 5 taps que divide el prompt en unidades estructurales de 32 a 512 tokens (enunciados, definiciones, frases, registros, turnos de chat, llamadas a herramientas) y emite probabilidades de frontera. El request probe es un MLP de dos capas (1024 -> 256 -> 1) que localiza los tokens que contienen la peticion del usuario dentro de pegados, prompts RAG o historial de chat, y fija esas unidades de forma literal (hasta 512 tokens). La scoring head calcula densidades de atencion query-contexto calibradas en modo NoPE, junto con centroides de claves L2-normalizados ponderados por atencion (`k_bar` uniforme y `k_att` ponderado). El reranker es un Transformer bidireccional de 3 capas, 384 dimensiones y 6 cabezas, con RoPE de indice de segmento, que refina la relevancia usando representaciones concatenadas `[k_bar, k_att]` de 1024 dimensiones y 12 caracteristicas de segmento/frontera.
 
-La cabeza de puntuacion de etapa 1 emplea dos matrices de proyeccion (attn_q [1024, 2048], attn_k [1024, 512]) para calcular en una sola pasada de GPU la densidad de masa de atencion NoPE consulta→contexto por unidad y centroides de claves L2-normalizados, tanto uniformes (k_bar) como ponderados por masa de atencion (k_att). El reranker es un Transformer encoder bidireccional de 3 capas (d_model=384, n_heads=6, head_dim=64, d_ff=1024 SwiGLU, Pre-RMSNorm, RoPE NeoX 1D con theta=10000, sin mascara causal) que consume la concatenacion [k_bar, k_att] de 1024 dimensiones, el pooling [q_bar, q_bar], una interaccion multiplicativa W_int(k_d * q_d) y 12 escalares por segmento (densidad z-scoreada, densidad relativa, masa, maximo, top-4, ratio de pico, longitud, posicion, probabilidades de contenedor izquierdo y derecho, y similitud coseno de claves adyacentes), emitiendo un residuo de promocion no negativo y acotado (delta en [0, 100]) sobre el log_density de etapa 1. El sistema incluye una red de seguridad adaptativa: un suelo de masa de nucleo en etapa 1 (p = 0,90, tope 0,58) y un mecanismo de perplejidad (eff = exp(H_tok) / N_opt, T = 0,85) que ensancha el presupuesto de retencion en prompts difusos o multi-hop. No se detalla en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
+La innovacion clave es que las cuatro etapas leen la misma senal (el residual `post_block14_residual_before_block15` del drafter) en una unica pasada forward, lo que evita costes redundantes. El reranker anade un impulso no negativo (`delta >= 0`) sobre el `log_density` de la etapa 1, promoviendo evidencia multi-salto sin suprimir agujas aisladas. El presupuesto adaptativo (menos de 0,1 ms) aplica un suelo de masa de nucleo (`p = 0.90`, tope 0.58) y una red de seguridad de perplejidad (`eff = exp(H_tok) / N_opt`, `T = 0.85`) que amplia la curva de retencion o recurre a prefill completo si el prompt cabe en `max_ctx`. No se dispone de informacion sobre el volumen de datos de entrenamiento ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Compresion de prefill para prompts largos: selecciona las unidades estructurales de mayor relevancia que caben en el presupuesto y las envia al modelo lector en su orden original.
-- Segmentacion estructural del prompt en unidades completas: enunciados y definiciones, frases, registros, turnos de chat y llamadas a herramientas.
-- Localizacion de la peticion del usuario dentro de contextos largos, pegados extensos, prompts RAG y conversaciones multi-turno, con fijado textual de las unidades de peticion.
-- Puntuacion calibrada de relevancia por segmento mediante densidad de atencion NoPE consulta→contexto y centroides de claves uniformes y ponderados por masa.
-- Reranking bidireccional con contexto cruzado entre segmentos para promover evidencia multi-hop y de razonamiento entre segmentos, evitando suprimir agujas aisladas.
-- Promocion de observaciones de herramientas activas como rol de consulta en turnos autonomos de herramientas y en conmutaciones de Lucebox Mix.
-- Red de seguridad adaptativa de ratio de retencion basada en masa de nucleo y perplejidad para prompts difusos o con necesidades implicitas.
-- No soporta generacion de texto, vision, audio ni tool calling por si mismo: es una capa auxiliar que opera junto a un modelo lector externo.
+- Compresion selectiva de prefill para prompts largos y sesiones agenticas multi-turno.
+- Segmentacion estructural del prompt en unidades semanticas (enunciados, frases, turnos, llamadas a herramientas).
+- Localizacion y fijacion de la peticion del usuario dentro de contextos extensos.
+- Puntuacion de relevancia por segmento mediante atencion query-contexto calibrada.
+- Reranking bidireccional de segmentos con contexto cruzado entre segmentos.
+- Presupuesto adaptativo de retencion basado en masa de atencion y perplejidad.
+- Soporte de tool calling y turnos de herramientas autonomos (promocion de salidas de herramientas activas).
+- Paginacion de historial frio en Lucebox Mix.
+- Integracion con el servidor Lucebox mediante `--pflash auto` u `--pflash on`.
 
 ## Casos de uso
 
-- Agentes con contexto largo: en sesiones agenticas multi-turno, PFlash segmenta el historial y las observaciones de herramientas, fija la peticion activa y envia al lector solo las unidades relevantes, reduciendo el coste de prefill en cada turno.
-- Recuperacion aumentada (RAG) con documentos extensos: la sonda de peticion localiza la consulta dentro de prompts con multiples fragmentos pegados y el reranker promueve los pasajes que sostienen razonamiento multi-hop, descartando el resto antes del prefill.
-- Analisis de documentos largos con preguntas embebidas: cuando la pregunta aparece en medio de un pegado extenso, la sonda de peticion la aisla y la fija textualmente, de modo que el lector recibe la pregunta intacta junto con la evidencia seleccionada.
-- Procesamiento de registros y trazas estructuradas: la sonda de segmentos reconoce registros como unidades estructurales y los trata de forma atomica, util para pipelines que analizan logs o salidas tabulares sin romper filas.
-- Asistentes conversacionales con historial extenso: los turnos de chat se segmentan como unidades y el sistema conserva los turnos relevantes para la solicitud actual, manteniendo coherencia multi-turno con menor presupuesto de contexto.
-- Optimizacion de costes en despliegues de inferencia: al reducir el numero de tokens que llegan al modelo lector (curva base en torno al 28–29% retenido, ampliable por la red de seguridad), disminuye el computo de prefill en GPUs de servicio.
-- Filtrado previo en pipelines de evaluacion o moderacion: la puntuacion de densidad y el reranker permiten priorizar segmentos candidatos antes de pasarlos a un modelo mayor, como etapa de seleccion barata.
+- Atencion al cliente automatizada: PFlash reduce el prefill de conversaciones multi-turno largas conservando solo los turnos y la peticion relevantes, lo que permite mantener historiales extensos con menor latencia en el modelo lector.
+- Pipelines RAG con documentos extensos: el request probe localiza la pregunta del usuario dentro de prompts con multiples fragmentos recuperados y el reranker prioriza los pasajes que sostienen la respuesta, recortando el contexto enviado al modelo grande.
+- Sesiones agenticas con tool calling: en turnos autonomos, PFlash promueve las salidas de herramientas activas y descarta el historial frio, lo que reduce el coste de prefill en cadenas largas de razonamiento multi-paso.
+- Analisis de documentos legales o tecnicos: la segmentacion en unidades estructurales permite conservar definiciones y clausulas relevantes de contratos o especificaciones de decenas de miles de tokens.
+- Asistentes de codigo con repositorios grandes: el segmentador divide el contexto en unidades y el scoring head retiene las funciones y definiciones relacionadas con la consulta, manteniendo el prefill acotado.
+- Despliegue de bajo coste en produccion: al activarse a partir de 8192 tokens y ajustar dinamicamente la fraccion retenida, permite servir prompts largos en GPUs con VRAM limitada sin recurrir a prefill completo.
+- Investigacion sobre compresion de contexto: los cuatro componentes son modulos GGUF independientes con arquitecturas documentadas, lo que facilita experimentar con estrategias de seleccion de contexto sobre Qwen3.5-0.8B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona mediciones end-to-end con los cuatro componentes activados y latencias del reranker de aproximadamente 1,5 a 4 ms en GPU, pero no incluye tablas de MMLU, HumanEval, GSM8K ni metricas comparativas de calidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los cuatro componentes GGUF suman aproximadamente 20 MB (1,06 MB + 1,06 MB + 5,24 MB + 12,53 MB); el grueso del consumo lo determina el drafter Qwen3.5-0.8B en BF16 y el modelo lector externo.
-- GPU recomendadas: el reranker se ejecuta en aproximadamente 1,5–4 ms en GPU segun la model card; no se especifican modelos de GPU concretos.
-- Cabe en GPU de consumo: si, los componentes auxiliares son de tamano muy reducido; el drafter de 0,8B en BF16 tambien es viable en GPUs de consumo, aunque el requisito dominante es el del modelo lector.
-- Opciones de despliegue: formato GGUF, compatible con el ecosistema llama.cpp/Ollama para los ficheros; la carga verifica el sha256 del drafter y cada componente rechaza cargarse contra cualquier otro fichero de drafter. No se detalla soporte para vLLM o TGI.
-- Latencia y throughput: el reranker tarda aproximadamente 1,5–4 ms en GPU; la red de seguridad de etapa 1 se calcula en menos de 0,1 ms. No se dispone de cifras de throughput del sistema completo.
+- VRAM estimada para inferencia: los cuatro componentes suman aproximadamente 20 MB en GGUF (1,06 MB + 1,06 MB + 5,24 MB + 12,53 MB); el drafter Qwen3.5-0.8B en BF16 requiere aproximadamente 1,6 GB adicionales.
+- GPU recomendadas: cualquier GPU con soporte para el servidor Lucebox; el reranker se ejecuta en GPU en 1,5 a 4 ms.
+- Cabe en GPU de consumo: si, dado el reducido tamano de los componentes y del drafter de 0,8B.
+- Opciones de despliegue: servidor Lucebox (PR #1048, construido sobre PR #746); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el presupuesto adaptativo consume menos de 0,1 ms; el reranker entre 1,5 y 4 ms en GPU. No se dispone de cifras de throughput del pipeline completo.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. PFlash no es un modelo generativo sino una pila de compresion de prefill, por lo que su comparacion natural seria con otras tecnicas de compresion de contexto o poda de prompts, para las que no se aportan datos.
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PFlash (Lucebox) | ~264K (4 componentes) + drafter 0,8B | Activo desde 8192, curvas hasta 120000 | Compresion de prefill | other | Hugging Face (GGUF) |
+| Qwen3.5-0.8B | 0,8B | no disponible | Modelo generativo base (drafter) | no disponible | Hugging Face |
+| Alternativas de compresion de contexto | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| PFlash (Lucebox) | 264.705 en componentes auxiliares | no disponible | other | GGUF en Hugging Face |
-| Alternativas de compresion de prefill | no disponible | no disponible | no disponible | no disponible |
+No se dispone de informacion sobre otros sistemas de compresion de prefill comparables en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo declara soporte de ingles; el rendimiento en otros idiomas no esta documentado.
-- No es un modelo generativo: requiere un modelo lector externo y un drafter Qwen3.5-0.8B-BF16.gguf concreto, verificado por sha256; cualquier otro fichero de drafter provoca el rechazo de carga.
-- Licencia "other": no se detallan en la informacion disponible las condiciones exactas para uso comercial, por lo que es necesario revisar los terminos del autor antes de desplegarlo en produccion.
-- Riesgo de perdida de evidencia: aunque el sistema incluye promociones acotadas y una red de seguridad adaptativa, la compresion descarta segmentos y puede omitir informacion relevante en prompts con necesidades implicitas o muy difusas.
-- Dependencia de umbrales y heuristicas configurables (umbral de unidad 0,8, min_segment=32, max_segment=512, p=0,90, tope 0,58, T=0,85) cuyo ajuste puede afectar al comportamiento en dominios especificos.
-- No se documentan sesgos conocidos, tasas de alucinacion ni evaluaciones de calidad de la seleccion de segmentos.
-- El pipeline no esta especificado en los metadatos de Hugging Face, lo que complica la integracion automatica con frameworks estandar.
-- El repositorio tiene 256 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion limitada y poca validacion externa.
+- Solo soporta ingles (`language: en`); no se declara soporte multilingue.
+- Requiere obligatoriamente el drafter `unsloth/Qwen3.5-0.8B-GGUF` con hash sha256 verificado; cualquier otro archivo provoca el rechazo de carga de los componentes.
+- Los cuatro componentes son necesarios: si falta alguno, `--pflash auto` permanece desactivado y `--pflash on` se niega a arrancar.
+- La licencia es `other`, sin terminos comerciales explicitos en la informacion disponible; es necesario revisar las condiciones antes de un uso en produccion.
+- El mecanismo de compresion puede descartar contexto relevante en consultas difusas o multi-salto si la red de seguridad de perplejidad no se activa; la curva por defecto prioriza calidad pero no garantiza retencion completa.
+- Riesgo de alucinacion inherente al modelo lector, no mitigado por PFlash; la compresion puede agravar la perdida de evidencia si el reranker puntua mal un segmento.
+- Dependencia del servidor Lucebox y de las PR #1048 y #746; no se documentan integraciones con otros runtimes.
+- El repositorio tiene 0,1 GB y 427 descargas, con 0 likes; no se dispone de validacion externa independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Lucebox/pflash
-- Drafter requerido: https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF
-- Modelo base declarado: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Hugging Face: https://huggingface.co/Lucebox/pflash
+- Drafter: https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- PR del servidor Lucebox: https://github.com/Luce-Org/lucebox/pull/1048
+- PR previa: https://github.com/Luce-Org/lucebox/pull/746

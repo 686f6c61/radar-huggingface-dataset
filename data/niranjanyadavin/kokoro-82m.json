@@ -68,16 +68,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "NiranjanYadavIN/Kokoro-82M-ONNX · Hugging Face",
-      "url": "https://huggingface.co/NiranjanYadavIN/Kokoro-82M-ONNX",
-      "snippet": "A newer version of this model is available: onnx-community/Kokoro-82M-v1.0-ONNX"
-    },
-    {
-      "title": "NiranjanYadavIN (Niranjan kumar) - Hugging Face",
-      "url": "https://huggingface.co/NiranjanYadavIN",
-      "snippet": "User profile of Niranjan kumar on Hugging Face"
-    }
-  ]
+  "sources": []
 }

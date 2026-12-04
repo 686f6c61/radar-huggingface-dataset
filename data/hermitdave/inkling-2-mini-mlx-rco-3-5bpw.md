@@ -2,112 +2,124 @@
 
 ## Resumen
 
-Inkling-2-Mini-MLX-RCO-3.5bpw es una cuantización mixta de precisión del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario hermitdave. Se ha generado con el pipeline `rco-mlx` (rate-constrained optimisation) sobre Apple Silicon para producir un checkpoint MLX optimizado para inferencia local en Macs con chip de la serie M. El resultado es un artefacto de 13,63 GB que reduce el checkpoint original de 19,53 GB manteniendo una perplexity de 11,0172 frente a los 10,5150 del checkpoint nativo NVFP4 de referencia.
+Inkling-2-Mini-MLX-RCO-3.5bpw es una cuantizacion de precision mixta del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario hermitdave y orientada especificamente a Apple Silicon mediante la libreria mlx-lm. El modelo emplea una arquitectura MoE (mixture of experts) con un total de 26.388.641.280 parametros y un esquema de cuantizacion RCO (mixed-precision) de aproximadamente 3,5 bits por peso, complementado con embeddings de tokens y `lm_head` en 8 bits afines con grupo 64. El repositorio ocupa 16,7 GB y los safetensors suman 13,402 GB (12,481 GiB).
 
-El modelo base es un transformer con arquitectura de tipo *looped* y mezcla de expertos (MoE), con 26.388.641.280 parámetros totales según los safetensors del repo. La cuantización emplea asignación de bits por tensor (3, 4, 6 y 8 bits) con un suelo de 3 bits para los 48 tensores de expertos enrutados, que representan el 92,6 % de los parámetros. El resto de proyecciones de atención y componentes críticos se mantienen en 4, 6 u 8 bits, y varios módulos (embeddings, lm_head, RMSNorm, router, torre de visión, kernels conv1d) permanecen en BF16.
+La relevancia de esta publicacion radica en que demuestra que es posible servir un modelo MoE de 26B parametros en hardware de consumo Apple Silicon con un pico de memoria medido de 12,914 GB en MLX-LM para generacion corta. Incorpora ademas la cabeza oficial DSpark/MTP (multi-token prediction) para decodificacion especulativa, con ganancias de throughput de 1,12x en prompts cortos y 1,17x en prompts largos sobre un M3 Max de 64 GB.
 
-La relevancia de esta ficha radica en que es un punto de operación concreto y medido para ejecutar un modelo MoE de ~26B parámetros en hardware de consumo Apple con un pico de 13,97 GB de RAM y 31,4 tok/s de decodificación. No existe una release BF16 del modelo base: los expertos se distribuyen en NVFP4 (capas 0-19) y MXFP8 (capas 20-23), lo que condiciona la fidelidad de cualquier recuantización.
+La model card documenta un protocolo de fidelidad estadistica frente al teacher BF16 dequantizado, con una divergencia KL de 0,0519 y un acuerdo top-1 del 89,07%, y concluye que la cuantizacion es "estadisticamente sin perdida" en un protocolo pareado de cinco tareas, sin degradacion significativa bajo correccion de Bonferroni (alfa = 0,01). La licencia es Apache 2.0 y el pipeline declarado es image-text-to-text, lo que sugiere capacidades multimodales de entrada imagen-texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) y arquitectura *looped* (inkling2_loop) |
+| Arquitectura | MoE (mixture of experts) con cabeza MTP/DSpark; runtime MLX (mlx-lm) |
 | Parametros totales | 26.388.641.280 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la model card menciona pruebas con ~4,5k de contexto, sin especificar el máximo) |
-| Tipos de cuantizacion | Mixta afín de 3, 4, 6 y 8 bits (3,53 bpw reales sobre pesos cuantizados; 4,13 bpw sobre el checkpoint completo) |
+| Longitud de contexto | 1.048.576 tokens segun config (`mtp_config.max_position_embeddings`); probado directamente 5.110 tokens de prompt + 256 de salida; hasta ~260.035 tokens con KV 4-bit en M3 Max de 64 GB |
+| Tipos de cuantizacion | Pesos RCO mixed-precision ~3,5 bpw; embeddings y `lm_head` 8-bit affine group 64; sidecar DSpark BF16 en disco (8-bit en runtime); KV-cache configurable off / 8-bit / 4-bit |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), con `inkling2_loop.py` como implementación de arquitectura embebida |
+| Formato de pesos | safetensors (MLX); repo de 16,7 GB, safetensors 13,402 GB / 12,481 GiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue una arquitectura de transformer con mezcla de expertos y un diseño *looped*: el mismo bloque de capas se reutiliza en varias visitas, con mecanismos de mensajes entre bucles (loop-message queries, puertas de mensaje de rango 64 y una tabla de logits relativos). Incluye además una torre de visión, aunque esta ficha se centra en el motor de texto. La implementación de referencia vive en dos pull requests en borrador del repositorio mlx-lm (números 2086 y 2061), lo que significa que la arquitectura no está registrada en ninguna release pública de mlx-lm.
+El modelo base es un transformer MoE (Inkling-2-Mini de Thinking Machines) con 26,39B parametros totales y una cabeza MTP (multi-token prediction) denominada DSpark, que actua como draft head para decodificacion especulativa. La arquitectura presenta 48 visitas de capa por token, de las cuales ocho son de atencion completa y el resto corresponden a ventanas deslizantes; esta estructura condiciona el coste del KV-cache (unos 32 KiB/token en BF16 para las visitas de atencion completa, mas una cache fija de ventana deslizante de ~160 MiB). La cuantizacion RCO redistribuye la precision entre expertos y capas, manteniendo embeddings y `lm_head` en 8 bits afines con grupo 64 para preservar la calidad del vocabulario.
 
-No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo fases de RLHF o DPO en la información proporcionada. Lo que sí se documenta es el proceso de cuantización: los expertos enrutados del checkpoint publicado están almacenados en NVFP4 (capas 0-19) y MXFP8 (capas 20-23), y el resto de pesos en BF16. RCO requiere pesos en coma flotante, por lo que los expertos se de-cuantizaron primero a BF16 mediante una reconstrucción exacta respecto al checkpoint distribuido, pero que no recupera el BF16 original (el redondeo NVFP4 ya está incorporado). Sobre esa base se aplicó una optimización con restricción de tasa que asigna bits por tensor: 48 tensores a 3 bits, 120 a 4 bits, 24 a 6 bits y 32 a 8 bits (224 tensores cuantizados en total).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada. La innovacion tecnica documentada por el autor de la cuantizacion es el protocolo de fidelidad pareada: comparacion de logits contra un teacher BF16 dequantizado localmente sobre 8 filas de WikiText-2 (512 tokens) para KL y top-1, y 256 filas para perplejidad completa, con PPL del teacher de 8,4582. El checkpoint actual obtiene KL 0,0519 ± 0,0012, acuerdo top-1 del 89,07% ± 0,61 y PPL completa de 8,7776 ± 0,1659, con un delta de entropia cruzada de +0,0371 frente al teacher.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en el runtime MLX, verificada en mlx-lm 0.32.2 y en la versión empaquetada de oMLX (0.32.3.dev8).
-- Razonamiento y conocimiento general medidos en cinco tareas zero-shot: arc_challenge, arc_easy, hellaswag, winogrande y mmlu, con una recuperación media de 0,9777 respecto al checkpoint nativo.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible (el campo de idiomas no está poblado en el repo).
-- Capacidad de visión: el checkpoint incluye una torre de visión completa en BF16, pero la configuración de oMLX documentada fuerza el motor de texto con `model_type_override: "llm"`.
-- Cabeza MTP (multi-token prediction): el draft DSpark (`mtp.safetensors`, 636 MB) no está incluido en este repo, por lo que la decodificación especulativa no está disponible en este artefacto.
+- Generacion de texto conversacional multi-turno, con pipeline declarado image-text-to-text (entrada imagen-texto).
+- Procesamiento multimodal de entrada (imagen y texto) segun el `pipeline_tag` del repositorio.
+- Razonamiento de un solo paso evaluado en tareas zero-shot: ARC-Challenge, ARC-Easy, HellaSwag, WinoGrande y MMLU.
+- Decodificacion especulativa mediante la cabeza DSpark/MTP, con 1,44-1,58 tokens aceptados por ronda y 0,77-0,80 de aceptacion posicional.
+- Soporte de KV-cache cuantizado en 8 y 4 bits para extender el contexto efectivo en memoria limitada.
+- Recuperacion determinista de aguja en contexto largo: respuestas correctas verificadas a 4.038, 32.041, 128.059 y 260.035 tokens de prompt con KV 4-bit en un M3 Max de 64 GB.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Mac con chip de la serie M: el checkpoint está diseñado para `mlx-lm` y se ha validado en un M3 Max de 64 GB con un pico de 13,97 GB de RAM, lo que permite ejecutar un MoE de ~26B parámetros en un portátil de gama alta sin GPU dedicada.
-- Asistentes de código en el editor: con 31,4 tok/s de decodificación y 311 tok/s de prefill en mlx-lm, es viable para autocompletado interactivo y generación de fragmentos de código en flujos de trabajo locales donde la latencia percibida importa.
-- Servicio de chat en local mediante oMLX: la integración documentada permite servir el modelo con 665 tok/s de prefill en frío y 27,9 tok/s de decodificación a ~4,5k de contexto, adecuado para prototipos de asistentes conversacionales en una sola máquina.
-- Procesamiento por lotes de documentos en estaciones de trabajo Apple: el tamaño reducido (13,63 GB) y la carga autocontenida permiten dejar el modelo residente en memoria y procesar colas de tareas de resumen o extracción sin depender de la nube.
-- Evaluación comparativa de cuantizaciones: al publicar métricas de perplexity, KL, acuerdo top-1 y recuperación zero-shot frente al checkpoint nativo NVFP4, sirve como referencia reproducible para estudiar el impacto de la cuantización mixta en modelos MoE con expertos ya comprimidos.
-- Investigación sobre arquitecturas *looped*: el repo incluye `inkling2_loop.py`, una implementación de un solo archivo de la arquitectura, útil para experimentar con el patrón de reutilización de bloques y los mecanismos de mensajes entre bucles.
-- Despliegue en entornos con `trust_remote_code=True`: al no existir registro de la arquitectura en mlx-lm, este checkpoint es una vía práctica para ejecutar Inkling-2-Mini sin parchear el árbol de dependencias.
+- Asistente conversacional local en Mac: el modelo se sirve con mlx-lm o MLX-Serve en Apple Silicon con un pico de 12,914 GB, lo que permite mantener conversaciones multi-turno en un equipo de 16 GB de memoria unificada sin depender de la nube.
+- Procesamiento de documentos largos con KV 4-bit: en un M3 Max de 64 GB se ha validado recuperacion de informacion hasta ~260.000 tokens de prompt, adecuado para analisis de contratos, expedientes o bases de codigo extensas en local.
+- Generacion asistida con decodificacion especulativa: la cabeza DSpark aporta 1,12x-1,17x de throughput (79,82 a 89,26 tok/s en prompts cortos; 72,78 a 85,08 tok/s en prompts de 5.110 tokens), util para interfaces interactivas de escritura o chat.
+- Evaluacion y prototipado de investigacion: el repositorio incluye ficheros de validacion (`validation/zero_shot_current.json`) y un protocolo reproducible de fidelidad frente al teacher, lo que facilita comparar variantes de cuantizacion en estudios de compresion.
+- Despliegue de bajo coste en flotas de Mac: al ser Apache 2.0 y ejecutable con MLX-Serve (estado `ready` confirmado), encaja en entornos de desarrollo y CI sobre hardware Apple sin licencias adicionales.
+- Tareas multimodales imagen-texto: el pipeline image-text-to-text permite prototipar descripcion de imagenes o respuesta a preguntas visuales en local, aunque no se documentan benchmarks especificos de vision.
+- Clasificacion y respuesta zero-shot: los resultados medidos en ARC, HellaSwag, WinoGrande y MMLU (59,00%-88,50%) permiten usarlo como baseline ligero en pipelines de evaluacion automatizada.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Referencia (NVFP4 nativo) |
-|---|---|---|
-| Perplexity (WikiText-2, 8×256 filas) | 11,0172 | 10,5150 (+0,50) |
-| KL respecto al checkpoint NVFP4 nativo | 0,0669 | — |
-| Acuerdo top-1 vs nativo | 89,36 % | — |
-| Recuperación zero-shot (5 tareas, n=400) | 0,9777 media | — |
-| arc_challenge | 0,954 | — |
-| arc_easy | 0,989 | — |
-| hellaswag | 0,979 | — |
-| winogrande | 0,995 | — |
-| mmlu | 0,971 | — |
-| Decode tok/s (mlx_lm local, 128 tok) | 31,4 | 28,6 |
-| Prompt tok/s (mlx_lm local) | 311 | 264 |
-| RAM pico (mlx_lm) | 13,97 GB | 19,82 GB |
-| Carga en oMLX | 12,86 GB | — |
-| Prefill oMLX (frío, ~4,5k ctx) | 665 tok/s | — |
-| Decode oMLX (~4,5k ctx) | 27,9 tok/s | — |
+Resultados zero-shot del checkpoint actual frente a la version RCO 3.5 anterior (400 items por tarea, temperatura 0, McNemar exacto pareado, alfa corregida 0,01):
 
-Tamaños comparados:
+| Tarea | RCO 3.5 anterior | Actual | Delta | p(McNemar) |
+|---|---:|---:|---:|---:|
+| ARC-Challenge | 62,00% | 62,75% | +0,75 pp | 0,5488 |
+| ARC-Easy | 88,25% | 88,50% | +0,25 pp | 1,0000 |
+| HellaSwag | 46,75% | 46,75% | 0,00 pp | 1,0000 |
+| WinoGrande | 51,25% | 52,75% | +1,50 pp | 0,2101 |
+| MMLU | 59,50% | 59,00% | -0,50 pp | 0,6875 |
 
-| | Checkpoint publicado | Cuantización 4,5 bpw | Esta cuantización |
-|---|---|---|---|
-| Tamaño total | 19,53 GB | 16,57 GB | 13,63 GB |
-| bpw sobre pesos cuantizados | ~5,13 (expertos) | 4,46 | 3,53 |
-| bpw sobre checkpoint completo | 5,90 | 5,02 | 4,13 |
+Fidelidad frente al teacher BF16 (WikiText-2):
+
+| Metrica | Checkpoint actual | RCO 3.5 anterior |
+|---|---:|---:|
+| KL vs teacher | 0,0519 ± 0,0012 | 0,0513 ± 0,0012 |
+| Acuerdo top-1 | 89,07% ± 0,61 | 89,46% ± 0,61 |
+| PPL completa | 8,7776 ± 0,1659 | 8,7759 ± 0,1661 |
+| Delta CE vs teacher | +0,0371 ± 0,0012 | +0,0369 ± 0,0012 |
+
+Calidad del KV-cache (8 filas WikiText, 511 objetivos por fila, MTP off):
+
+| Modo KV | CE | Delta CE | Top-1 vs teacher |
+|---|---:|---:|---:|
+| off | 2,2414 | +0,0362 ± 0,0077 | 89,21% ± 0,46 |
+| `--kv-quant 8` | 2,2427 | +0,0376 ± 0,0074 | 89,04% ± 0,60 |
+| `--kv-quant 4` | 2,2465 | +0,0413 ± 0,0064 | 87,99% ± 0,23 |
+
+Throughput en M3 Max 64 GB con MLX-Serve 26.11.4, 256 tokens de salida:
+
+| Prompt | MTP off | Profundidad 1 | Ganancia |
+|---|---:|---:|---:|
+| Corto, 32 tokens | 79,82 tok/s | 89,26 tok/s | 1,12x |
+| Largo, 5.110 tokens | 72,78 tok/s | 85,08 tok/s | 1,17x |
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada estimada: 13,97 GB de pico medido en mlx_lm y 12,86 GB de huella de carga en oMLX. El repo ocupa 13,7 GB en disco.
-- GPU recomendadas: el artefacto es específico de MLX y está pensado para Apple Silicon. Se ha validado en un M3 Max de 64 GB.
-- Cabe en GPU de consumo: sí, en chips Apple de la serie M con al menos 16 GB de memoria unificada, aunque los 13,97 GB de pico dejan poco margen en configuraciones de 16 GB; 24 GB o más es lo recomendable. No está pensado para GPU NVIDIA o AMD.
-- Opciones de despliegue: `mlx-lm` (versión 0.32.2 verificada) y oMLX (con `mlx-lm` 0.32.3.dev8). Requiere `trust_remote_code=True` porque `config.json` apunta a `inkling2_loop.py` como `model_file`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 31,4 tok/s de decodificación y 311 tok/s de prefill en mlx_lm local con 128 tokens generados; 27,9 tok/s de decodificación y 665 tok/s de prefill en oMLX con ~4,5k de contexto. El prefill en frío de oMLX es notablemente más rápido que el de mlx_lm en la medición reportada.
+- VRAM/memoria estimada: pico medido de 12,914 GB en MLX-LM para generacion corta; safetensors de 13,402 GB en disco.
+- Hardware recomendado: Apple Silicon con memoria unificada; validado en M3 Max de 64 GB. Cabe en equipos de 16 GB con contexto practico de 8k-16k tokens en BF16 KV, 32k-64k con `--kv-quant 8` y potencialmente 64k+ con `--kv-quant 4` (no validado en 16 GB).
+- GPU NVIDIA: no disponible; el repositorio es especifico de MLX y no documenta ruta CUDA.
+- Coste de KV-cache: ~32 KiB/token en BF16 para las ocho visitas de atencion completa, mas ~160 MiB fijos de ventana deslizante; ~16 KiB/token en 8 bits y ~8 KiB/token en 4 bits.
+- Opciones de despliegue: mlx-lm y MLX-Serve (estado `ready` confirmado); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 79,82-89,26 tok/s (prompt corto) y 72,78-85,08 tok/s (prompt largo) con y sin DSpark en M3 Max 64 GB; prefill medido de 4,4 s a 4.038 tokens y 622,0 s a 260.035 tokens incluyendo subida de prompt, prefill y 12 tokens de salida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Notas |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hermitdave/Inkling-2-Mini-MLX-RCO-3.5bpw | 26,39B | no disponible | Apache 2.0 | safetensors MLX / mlx-lm, oMLX | 3,53 bpw, 13,63 GB, PPL 11,0172 |
-| thinkingmachines/Inkling-2-Mini (nativo NVFP4) | 26,39B | no disponible | Apache 2.0 | safetensors NVFP4/MXFP8 | 19,53 GB, PPL 10,5150, referencia de calidad |
-| Cuantización 4,5 bpw del mismo modelo base | 26,39B | no disponible | Apache 2.0 | safetensors MLX | 16,57 GB, 4,46 bpw sobre pesos cuantizados |
-
-No se dispone de datos de benchmarks de modelos alternativos de otros autores en la información proporcionada, por lo que la comparativa se limita a los tres puntos de operación del mismo modelo base documentados en la model card.
+| Inkling-2-Mini-MLX-RCO-3.5bpw (este) | 26,39B totales (MoE) | 1.048.576 config; ~260k validado con KV 4-bit | MMLU 59,00%; ARC-C 62,75%; HellaSwag 46,75%; ~80-89 tok/s en M3 Max | Apache 2.0 | Hugging Face, MLX |
+| Inkling-2-Mini-MLX-RCO-3.5bpw (version anterior) | 26,39B totales (MoE) | misma config | MMLU 59,50%; ARC-C 62,00%; PPL 8,7759 | Apache 2.0 | Sustituida en el mismo repo |
+| thinkingmachines/Inkling-2-Mini (base BF16) | 26,39B totales (MoE) | 1.048.576 config | Teacher PPL 8,4582 | Apache 2.0 | Hugging Face |
+| Otros modelos de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La reconstrucción de los expertos no recupera el BF16 original: el redondeo NVFP4 de las capas 0-19 ya está incorporado en el checkpoint distribuido, por lo que en esas capas el resultado puede igualar al nativo NVFP4 pero no superarlo. El coste de calidad de esta cuantización se concentra precisamente ahí.
-- La recuperación zero-shot no es lossless: la media es 0,9777 y la peor tarea (arc_challenge) baja al 0,954. No es adecuada para aplicaciones donde una pérdida de precisión de un 2-5 % en tareas de razonamiento sea inaceptable.
-- Requiere `trust_remote_code=True` y ejecuta código Python incluido en el repo (`inkling2_loop.py`). Esto implica una superficie de riesgo de seguridad y de compatibilidad: el archivo está generado por `rco-mlx/scripts/build_standalone_inkling2.py` y no debe editarse a mano.
-- La arquitectura no está registrada en ninguna release de mlx-lm; depende de dos pull requests en borrador (#2086 y #2061). Si esos PRs cambian antes de fusionarse, la compatibilidad futura no está garantizada.
-- La cabeza MTP (DSpark) no está incluida, por lo que no hay decodificación especulativa disponible en este artefacto.
-- La torre de visión está presente en BF16 pero la configuración de oMLX documentada fuerza el motor de texto; no hay validación publicada de inferencia multimodal con este checkpoint.
-- No hay información sobre idiomas soportados, sesgos conocidos ni tasas de alucinación en la información proporcionada.
-- El modelo está atado al ecosistema MLX y Apple Silicon; no es desplegable en GPU NVIDIA/AMD ni en runtimes estándar de servidor sin conversión adicional.
-- La licencia Apache 2.0 permite uso comercial, pero la procedencia del checkpoint base (NVFP4/MXFP8 sin release BF16) conviene revisarla si se va a redistribuir o derivar.
+- La cuantizacion introduce una perdida medible aunque no significativa: delta CE de +0,0371 y KL de 0,0519 frente al teacher BF16; el veredicto "estadisticamente sin perdida" se refiere a no degradacion significativa bajo el protocolo de cinco tareas, no a identidad bit a bit.
+- El contexto de 1.048.576 tokens es un techo del formato del modelo, no un contexto practico de servicio: en un dispositivo de 16 GB el rango realista es de 8k-16k tokens en BF16 KV.
+- El contexto de ~260k tokens solo se ha validado en un M3 Max de 64 GB con `--kv-quant 4` y MTP desactivado, con tiempos de pared de hasta 622 s; no hay evidencia de margen en 16 GB.
+- El KV 4-bit anade una penalizacion de CE de +0,0413 y una caida de ~1,2 puntos de top-1 respecto a KV sin cuantizar en la sonda de 8 filas.
+- El repositorio esta especifico de MLX y Apple Silicon; no se documenta soporte para CUDA, vLLM, llama.cpp ni Ollama.
+- La model card no documenta sesgos conocidos, tasas de alucinacion, idiomas soportados ni comportamiento de tool calling o agentes; no hay datos para evaluar estos aspectos.
+- El sidecar DSpark se almacena en BF16 en disco y se cuantiza a 8 bits en runtime; rutas de ejecucion distintas de la soportada pueden degradar la decodificacion especulativa.
+- El repositorio se declara "superseded-in-place": el ID se mantiene por continuidad pero los pesos han cambiado respecto al checkpoint anterior, lo que puede romper la reproducibilidad de experimentos que referencien el mismo ID.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y sus pesos derivados deben verificarse contra las condiciones del autor original (thinkingmachines) antes de produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/hermitdave/Inkling-2-Mini-MLX-RCO-3.5bpw
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- PR de mlx-lm para la arquitectura looped Mini: https://github.com/ml-explore/mlx-lm/pull/2086
-- PR de mlx-lm relacionado: https://github.com/ml-explore/mlx-lm/pull/2061
+- Libreria MLX-LM: no disponible enlace directo en la informacion proporcionada
+- MLX-Serve: no disponible enlace directo en la informacion proporcionada
+- Paper, blog o demo oficial: no disponible en la informacion proporcionada
+- Fichero de validacion citado: `validation/zero_shot_current.json` (dentro del repositorio)

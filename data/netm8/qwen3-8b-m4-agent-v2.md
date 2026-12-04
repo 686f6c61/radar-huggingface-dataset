@@ -2,96 +2,97 @@
 
 ## Resumen
 
-`qwen3-8b-m4-agent-v2` es un ajuste fino de Qwen3-8B desarrollado por el usuario netm8, orientado especificamente a tareas de agente de programacion: correccion de bugs sobre ficheros existentes mediante llamadas a herramientas. El modelo parte de los pesos de Qwen/Qwen3-8B (8.190.735.360 parametros, arquitectura transformer densa de la familia Qwen3) y se distribuye en safetensors bfloat16 con un tamano de repositorio de 16,4 GB.
+`qwen3-8b-m4-agent-v2` es un ajuste fino de `Qwen/Qwen3-8B` desarrollado por el usuario netm8, orientado especificamente a tareas de agente de programacion local: lectura de ficheros, edicion quirurgica de codigo, busqueda en el arbol de directorios y ejecucion de comandos. El problema que aborda es concreto: los modelos de 8B en estado puro fallan con frecuencia al emitir llamadas a herramientas de edicion de ficheros que se apliquen limpiamente, lo que los hace poco fiables como agentes de correccion de bugs. Este modelo eleva la tasa de exito en tareas de bug-fix retenidas del 31,0% al 88,0% y la tasa de ediciones limpias del 46,0% al 97,0% respecto al modelo base.
 
-El problema que aborda es concreto: los modelos pequenos de 8B son atractivos para trabajo de codigo en local (caben en un portatil de 16 GB), pero el Qwen3-8B base falla al aplicar ediciones con herramientas de fichero en mas de la mitad de los casos. Este ajuste eleva la tasa de resolucion de tareas de bug-fix retenidas del 31,0% al 88,0%, y la tasa de ediciones que se aplican limpiamente del 46,0% al 97,0%, manteniendo el formato de tool calling original de Qwen3.
+Arquitectonicamente hereda la estructura transformer densa de Qwen3-8B, con 8.190.735.360 parametros totales y pesos en `bfloat16` (aproximadamente 16,4 GB en el repositorio). El entrenamiento se realizo en tres etapas: SFT multi-turno sobre trayectorias de agente con un esquema unificado de cinco herramientas, destilacion on-policy desde `Qwen3-Coder-30B-A3B-Instruct` y una ronda final de auto-mejora verificada por ejecucion de tests unitarios.
 
-Es relevante ahora porque demuestra que un pipeline de destilacion desde un modelo mayor (Qwen3-Coder-30B-A3B-Instruct) mas auto-mejora verificada por ejecucion de tests puede convertir un modelo base mediocre como agente en uno util para edicion de codigo, sin cambiar la interfaz de chat ni la licencia Apache-2.0.
+Su relevancia actual radica en que demuestra que un modelo de 8B, ejecutable en un portatil con 16 GB de memoria, puede alcanzar fiabilidad de agente en edicion de codigo sin renunciar a la licencia Apache-2.0 ni al formato de herramientas nativo de Qwen3, lo que permite integrarlo como sustituto directo en pipelines existentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3) |
+| Arquitectura | Transformer denso (derivado de Qwen3-8B) |
 | Parametros totales | 8.190.735.360 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-8B) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada; pesos publicados en bfloat16 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible en la model card (pesos publicados en bfloat16; al ser compatible con transformers y TGI, admite cuantizaciones derivadas del ecosistema, sin cifras oficiales) |
 | Idiomas soportados | en |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors (bfloat16, ~16,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del transformer denso Qwen3-8B, sin cambios arquitectonicos declarados: se conservan la plantilla de chat de Qwen3 y el formato JSON de llamada a herramientas envuelto en `<tool_call>`. El entrenamiento se estructuro en tres etapas. La primera fue un SFT de agente multilingue sobre trayectorias de codigo multi-turno usando un esquema de cinco herramientas: `read_file`, `edit_file`, `grep_search`, `list_files` y `run_command`.
+El modelo parte de Qwen3-8B, un transformer denso con atencion estandar, y conserva su plantilla de chat y su formato JSON de `<tool_call>` con `enable_thinking=False` durante la evaluacion. El entrenamiento se estructuro en tres fases documentadas en la model card. La primera, SFT multi-turno de agente, uso el split `default` del dataset `netm8/m4-coding-agent-v2-dataset` (23.475 ejemplos de entrenamiento y 500 de validacion), con trayectorias de codigo en varios lenguajes remapeadas a un esquema unificado de cinco herramientas: `read_file`, `edit_file`, `grep_search`, `list_files` y `run_command`.
 
-La segunda etapa aplico destilacion on-policy con divergencia KL inversa desde Qwen3-Coder-30B-A3B-Instruct hacia el modelo de 8B, con el objetivo de recuperar calidad general de codigo sin perder los habitos de uso de herramientas adquiridos en la primera etapa. La tercera etapa consistio en auto-mejora verificada por ejecucion: se muestrearon 8 ediciones candidatas por tarea de bug-fix (900 tareas) y 4 soluciones candidatas por tarea de programacion stdin/stdout (1.500 tareas); un ejecutor automatico de tests conservo solo los candidatos que pasaban, generando 1.732 ejemplos verificados (814 tareas de bug-fix con edicion valida y 464 tareas stdin/stdout con solucion valida). Sobre esos ejemplos se entreno un LoRA de rango 64 durante 604 pasos (2 epocas, LR coseno de 1e-4) que se fusiono de vuelta en los pesos. Los datasets de entrenamiento son privados.
+La segunda fase aplico destilacion on-policy con divergencia KL inversa desde `Qwen3-Coder-30B-A3B-Instruct` sobre 4.000 prompts (`opd_prompts`), con el objetivo de recuperar calidad general de codigo sin perder los habitos de uso de herramientas adquiridos en la fase anterior. La tercera fase consistio en auto-mejora verificada por ejecucion: se muestrearon 8 ediciones candidatas por tarea de bug-fix (900 tareas) y 4 soluciones por tarea de programacion stdin/stdout (1.500 tareas), un runner automatizado conservo solo las candidatas que superaban los tests (814/900 y 464/1.500 respectivamente), y se entreno un LoRA de rango 64 sobre 1.732 ejemplos verificados, con 604 pasos, 2 epocas y LR coseno de 1e-4, que despues se fusiono en los pesos finales. En total, el dataset publico suma aproximadamente 30.475 filas repartidas en tres configuraciones.
 
 ## Capacidades
 
-- Generacion de texto y codigo en ingles, con foco en edicion de codigo existente.
-- Tool calling con el formato nativo de Qwen3: cinco herramientas (`read_file`, `edit_file`, `grep_search`, `list_files`, `run_command`) mediante JSON dentro de `<tool_call>`.
-- Edicion quirurgica de ficheros: reemplazo search-and-replace con `old_string`/`new_string`, con alta tasa de coincidencia unica y parseo limpio posterior.
-- Correccion de bugs en un solo paso de edicion sobre el contenido de un fichero leido previamente.
-- Flujos de agente multi-turno (leer, buscar, listar, editar, ejecutar comandos).
-- Razonamiento y codigo general: mantiene el nivel del Qwen3-8B base en HumanEval+ y MBPP+.
-- Modo thinking desactivable: la evaluacion se hizo con `enable_thinking=False`.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- No se declaran capacidades de vision ni audio.
+- Generacion de texto y codigo en ingles, con enfasis en edicion de codigo existente.
+- Uso de herramientas en formato Qwen3 nativo: `read_file`, `edit_file`, `grep_search`, `list_files` y `run_command`, con emision de JSON estructurado.
+- Razonamiento de agente multi-paso: leer un fichero, localizar el fallo y aplicar una edicion dirigida en una sola llamada.
+- Correccion de bugs en Python verificada contra tests unitarios ocultos.
+- Generacion de soluciones para tareas de programacion stdin/stdout.
+- Soporte de conversacion multi-turno con historial de resultados de herramientas.
+- Capacidad multilingue de codigo en la fase de SFT (trayectorias remapeadas a un esquema unificado), aunque el idioma declarado del modelo es unicamente ingles.
+- Modo thinking de Qwen3 disponible por herencia, aunque la evaluacion oficial se realizo con `enable_thinking=False`.
 
 ## Casos de uso
 
-- Correccion automatica de bugs en CI: dado un test que falla, el modelo recibe el fichero via `read_file` y aplica una edicion con `edit_file`; con 97% de ediciones limpias y 88% de tareas resueltas, es viable como primer intento antes de escalar a revision humana.
-- Agente de codigo en local sobre portatil de 16 GB: al pesar 16,4 GB en bfloat16 y derivar de un 8B, puede ejecutarse en hardware consumer con la cuantizacion adecuada, permitiendo trabajo de codigo privado sin enviar codigo a la nube.
-- Refactorizacion guiada por busqueda: combinando `grep_search` y `list_files` para localizar usos y `edit_file` para aplicar cambios puntuales en varios ficheros de un repositorio.
-- Automatizacion de parches en pipelines de mantenimiento: integrado como paso de un bot que propone parches sobre incidencias etiquetadas, con `run_command` para validar la compilacion o los tests tras la edicion.
-- Asistente de IDE para arreglos puntuales: su formato de tool calling compatible con Qwen3 permite conectarlo a un harness existente sin adaptar la plantilla de chat.
-- Generacion de parches en tareas de reparacion de programas stdin/stdout: aunque con menor cobertura (464 de 1.500 tareas con solucion valida en la etapa de auto-mejora), sigue siendo util para problemas de programacion competitiva sencillos.
-- Evaluacion de pipelines de agente: sirve como modelo de referencia para medir tasas de aplicacion limpia de ediciones en harness propios, dado que publica los resultados crudos en `eval_official_790.json`.
+- Agente de correccion de bugs en CI: dado un fallo de test, el agente lee el fichero afectado con `read_file`, localiza el fragmento y aplica un `edit_file` que se valida contra la suite; la tasa de ediciones limpias del 97,0% reduce los reintentos en pipelines automatizados.
+- Asistente de refactorizacion local y privada: al caber en un portatil de 16 GB, permite editar codigo propietario sin enviar el codigo a servicios externos, algo critico en entornos con requisitos de confidencialidad.
+- Automatizacion de tareas de mantenimiento de repositorios: combinando `grep_search` y `list_files` con `edit_file`, el modelo puede localizar patrones obsoletos y sustituirlos de forma dirigida en varios ficheros.
+- Generacion de parches en respuesta a issues: el modelo transforma la descripcion de un issue y el contenido del fichero en una edicion concreta con `old_string`/`new_string`, formato que encaja con flujos de revision por pull request.
+- Ejecucion y depuracion guiada por comandos: con `run_command` puede lanzar tests, leer la salida y proponer una correccion en el siguiente turno, cerrando el bucle de verificacion dentro de la propia sesion de agente.
+- Sustitucion directa en infraestructura existente basada en Qwen3: al mantener la plantilla de chat y el formato de tool calling, se puede desplegar como reemplazo del modelo base en frameworks de agentes ya configurados, sin reescribir el esquema de herramientas.
+- Generacion de soluciones para problemas de programacion competitiva o scripts stdin/stdout: la fase de auto-mejora verificada entreno explicitamente este formato con 1.500 tareas.
 
 ## Benchmarks y rendimiento
 
-Evaluado en bfloat16 con el mismo harness en 790 tareas (`pass@1`, `temperature=0`, `enable_thinking=False`).
+Evaluacion en `bfloat16`, mismo harness para las 790 tareas, `pass@1`, `temperature=0` y `enable_thinking=False`.
 
 | Modelo | Bug-fix retenido (100) | Edicion limpia | HumanEval+ (164) | MBPP+ (378) | BigCodeBench-Hard (148) | Compuesto |
 |---|---|---|---|---|---|---|
-| Qwen/Qwen3-8B (base) | 31,0% | 46,0% | 80,5% (84,8% base) | 72,5% (82,0% base) | 20,9% | 43,19 |
-| qwen3-8b-m4-agent-v2 | 88,0% (+57,0) | 97,0% (+51,0) | 81,1% (85,4% base) | 72,2% (84,7% base) | 17,6% | 59,16 (+15,97) |
+| `Qwen/Qwen3-8B` (base) | 31,0% | 46,0% | 80,5% | 72,5% | 20,9% | 43,19 |
+| `qwen3-8b-m4-agent-v2` | 88,0% | 97,0% | 81,1% | 72,2% | 17,6% | 59,16 |
 
-El compuesto se calcula como `0,35 * BigCodeBench-Hard + 0,30 * Bug-Fix + 0,20 * MBPP+ + 0,15 * HumanEval+`. En BigCodeBench-Hard el ajuste resuelve 26 de 148 tareas frente a 31 de 148 del base. El conjunto de 100 tareas de bug-fix esta retenido de todas las etapas de entrenamiento, pero proviene del mismo generador de tareas que los datos de entrenamiento, no de un leaderboard publico externo.
+El compuesto se calcula como `0,35 * BigCodeBench-Hard + 0,30 * Bug-Fix + 0,20 * MBPP+ + 0,15 * HumanEval+`. En MBPP original el modelo sube del 82,0% al 84,7%. La tarea de bug-fix solo se considera superada si `old_string` coincide exactamente una vez en el fichero, el fichero resultante parsea sin errores de sintaxis y los tests unitarios ocultos pasan.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 16,4 GB solo para pesos, mas overhead de activaciones y KV cache; en la practica requiere mas de 16 GB de VRAM en precision completa.
-- Cuantizacion: la model card no publica variantes GGUF ni cuantizadas; para caber en GPU consumer seria necesario cuantizar externamente (por ejemplo, a 8 o 4 bits), lo que no esta validado por el autor.
-- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para bfloat16; en consumer de 16 GB solo via cuantizacion no oficial.
-- Despliegue: transformers (referencia en la model card), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; vLLM, llama.cpp u Ollama no se mencionan en la informacion disponible.
+- Pesos completos en `bfloat16`: ~16,4 GB, por lo que la inferencia sin cuantizar requiere al menos 16 GB de VRAM o memoria unificada, con margen adicional para el contexto KV.
+- Cabe en portatiles con 16 GB de memoria unificada segun el autor, y con holgura en GPUs consumer de 24 GB (RTX 3090, RTX 4090) en bfloat16.
+- Para GPUs de 8-12 GB seria necesaria cuantizacion (no se publican cifras oficiales de cuantizacion en la model card).
+- GPUs de datacenter recomendadas para mayor throughput: A100, H100.
+- Despliegue soportado por `transformers` y `text-generation-inference` (tags del repositorio), con endpoints compatibles; al ser un modelo Qwen3 estandar, es convertible a GGUF para llama.cpp u Ollama mediante las herramientas habituales, aunque el autor no publica esos artefactos.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Bug-fix retenido | Edicion limpia | Licencia |
-|---|---|---|---|---|---|
-| qwen3-8b-m4-agent-v2 | 8,19B | no disponible | 88,0% | 97,0% | Apache-2.0 |
-| Qwen/Qwen3-8B (base) | 8,19B | no disponible | 31,0% | 46,0% | Apache-2.0 |
-| Qwen3-Coder-30B-A3B-Instruct | 30B (MoE, ~3B activos) | no disponible | no disponible | no disponible | no disponible en la informacion |
+| Modelo | Parametros | Contexto | Bug-fix retenido | Edicion limpia | HumanEval+ | BigCodeBench-Hard | Licencia |
+|---|---|---|---|---|---|---|---|
+| `qwen3-8b-m4-agent-v2` | 8,19B | no disponible | 88,0% | 97,0% | 81,1% | 17,6% | Apache-2.0 |
+| `Qwen/Qwen3-8B` (base) | 8,19B | no disponible | 31,0% | 46,0% | 80,5% | 20,9% | Apache-2.0 |
+| `Qwen/Qwen3-Coder-30B-A3B-Instruct` | 30B (MoE, ~3B activos) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion directa solo es posible con el modelo base, ya que el autor no publica resultados del 30B usado como profesor en las mismas tareas. Frente al base, el ajuste mejora de forma marcada en bug-fix y edicion limpia, empeora ligeramente en BigCodeBench-Hard y se mantiene practicamente igual en HumanEval+ y MBPP+.
+La comparacion directa con el modelo base es la mas informativa: el ajuste multiplica por 2,8 el exito en bug-fix y por 2,1 la tasa de ediciones limpias, con un coste de 3,3 puntos en BigCodeBench-Hard y una perdida marginal en MBPP+ (0,3 puntos). `Qwen3-Coder-30B-A3B-Instruct` se cita como profesor de la destilacion, pero no se publican sus resultados en el mismo harness.
 
 ## Limitaciones y advertencias
 
-- El conjunto de evaluacion de bug-fix es interno y generado por el mismo sistema que los datos de entrenamiento; los resultados pueden no transferir a repositorios reales.
-- Rendimiento inferior al base en BigCodeBench-Hard (17,6% frente a 20,9%): el modelo pierde capacidad en scripts largos con muchas librerias.
-- Enfocado a edicion de codigo existente; no es un modelo generalista mejor que el base para generacion desde cero.
-- Solo declara soporte de ingles; el comportamiento en castellano no esta documentado.
-- Riesgo de alucinacion en la generacion de `old_string`: si no coincide exactamente una vez, la edicion falla; el 3% de fallos restantes en edicion limpia lo evidencia.
-- Los datasets de entrenamiento son privados, lo que dificulta auditar sesgos o contaminacion.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; el modelo se publica sin descargas ni likes en el momento de la ficha.
-- El modelo deriva de Qwen3-8B, por lo que hereda sus sesgos y limitaciones no documentadas aqui.
+- El benchmark de bug-fix retenido procede del mismo generador de tareas que los datos de entrenamiento, no de un leaderboard publico externo; los resultados pueden no generalizar a bugs reales de repositorios externos.
+- El modelo esta especializado en edicion de codigo existente: en HumanEval+ y MBPP+ queda practicamente al nivel del base, y en BigCodeBench-Hard empeora (17,6% frente a 20,9%), por lo que no es la mejor opcion para scripts largos dependientes de librerias.
+- Idioma declarado unicamente ingles, lo que limita su uso en conversacion o documentacion en castellano.
+- Riesgo de alucinacion inherente a los modelos de 8B, especialmente al inventar rutas, nombres de funciones o fragmentos de codigo que no aparecen en el fichero leido.
+- Sesgos no documentados en la model card; no se han publicado evaluaciones de sesgo.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en dominios distintos del de entrenamiento.
+- El modelo se evaluo con `enable_thinking=False`; no hay datos sobre el comportamiento con el modo thinking activado.
+- La longitud de contexto no se especifica en la informacion disponible, por lo que conviene verificar el limite efectivo antes de desplegarlo con trayectorias de agente largas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/netm8/qwen3-8b-m4-agent-v2
-- Resultados crudos de evaluacion: https://huggingface.co/netm8/qwen3-8b-m4-agent-v2/blob/main/eval_official_790.json
+- Modelo en Hugging Face: https://huggingface.co/netm8/qwen3-8b-m4-agent-v2
+- Dataset de entrenamiento: https://huggingface.co/datasets/netm8/m4-coding-agent-v2-dataset
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Modelo profesor de destilacion: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
+- Modelo profesor de la destilacion: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
+- Resultados crudos de evaluacion: `eval_official_790.json` en el repositorio del modelo

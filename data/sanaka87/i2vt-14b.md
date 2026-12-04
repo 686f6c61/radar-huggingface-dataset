@@ -2,114 +2,107 @@
 
 ## Resumen
 
-I2VT-14B es un adaptador LoRA para edición de vídeo por instrucciones desarrollado por el usuario sanaka87, derivado del editor de vídeo Bernini-R-14B de ByteDance. El modelo implementa la técnica I2VT (Image-to-Video Transfer) descrita en el artículo *Improving and Expanding Video Editing Capabilities Without Videos*: en lugar de entrenar con pares de vídeos editados, el editor de vídeo procesa cada imagen fuente como un vídeo de un solo fotograma y una guía de imagen congelada (JoyAI-Image-Edit) orienta su predicción en cada paso de la trayectoria de denoising. El resultado es un editor que mejora las tareas básicas y se extiende a cuatro tareas nuevas sin necesidad de vídeos emparejados adicionales.
+I2VT-14B es un conjunto de pesos LoRA que adapta el editor de vídeo Bernini-R-14B de ByteDance para ampliar sus capacidades de edición guiada por instrucciones. Lo desarrolla el autor sanaka87 junto con los autores del artículo "Improving and Expanding Video Editing Capabilities Without Videos" (Xie et al., 2026). El modelo resuelve un problema concreto: ampliar un editor de vídeo a nuevas tareas de edición (cambio de acción, cambio de expresión, movimiento corporal y reiluminación de escena) sin necesidad de nuevos pares de vídeos etiquetados.
 
-El modelo se distribuye como dos ficheros LoRA (rank 128, alpha 64) que deben cargarse sobre los dos expertos del modelo base Bernini-R-14B: `bernini_lora_step_200.safetensors` sobre `transformer` (experto de alto ruido) y `bernini_lora_low_step_200.safetensors` sobre `transformer_2` (experto de bajo ruido). La relevancia actual radica en que demuestra que es posible ampliar las capacidades de un editor de vídeo usando únicamente imágenes, reduciendo drásticamente el coste de datos y manteniendo la arquitectura del modelo base intacta.
+La técnica I2VT (Image-to-Video Transfer) aprovecha únicamente imágenes: el editor de vídeo procesa cada imagen fuente como un vídeo de un solo fotograma, mientras un editor de imágenes congelado (JoyAI-Image-Edit) guía su predicción en cada paso de la trayectoria de denoising. No requiere cambios de arquitectura ni nuevos vídeos emparejados; solo se ajusta una LoRA sobre el modelo base, que permanece congelado.
 
-El repositorio ocupa 2,5 GB y se publica bajo licencia Apache 2.0, la misma del modelo base. No se dispone de información sobre idiomas soportados ni sobre el número exacto de parámetros del modelo completo (el sufijo "14B" sugiere 14 mil millones, coherente con Bernini-R-14B).
+El resultado es un adaptador de rango 128 y alpha 64 aplicado sobre las capas lineales de los dos expertos de Bernini-R-14B (experto de alto ruido y de bajo ruido). En inferencia, el editor ajustado edita clips de vídeo completos. Es relevante porque demuestra que se puede expandir la capacidad de un editor de vídeo usando datos de imagen, mucho más abundantes y baratos de obtener que vídeos emparejados de alta calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo base Bernini-R-14B (dos expertos transformer: `transformer` de alto ruido y `transformer_2` de bajo ruido); el adaptador es un LoRA sobre capas lineales |
-| Parametros totales | no disponible (el sufijo del nombre sugiere 14B, sin confirmar en la información proporcionada) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (procesa clips de 81 fotogramas en la configuración de evaluación) |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors; no se documentan cuantizaciones GGUF/INT8) |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA sobre un transformer de difusion de dos expertos (Bernini-R-14B); adaptador de rango 128, alpha 64 sobre capas lineales |
+| Parametros totales | 14B en el modelo base; la LoRA es un adaptador de bajo rango (tamano del repo: 2,5 GB) |
+| Parametros activos | no disponible (no es MoE; son dos expertos de ruido secuenciales) |
+| Longitud de contexto | no disponible (modelo de difusion; la ventana relevante es el numero de fotogramas, 81 en los experimentos) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (las instrucciones de edicion se procesan mediante el modelo base) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (dos ficheros LoRA: `bernini_lora_step_200.safetensors` y `bernini_lora_low_step_200.safetensors`) |
+| Formato de pesos | safetensors (`bernini_lora_step_200.safetensors`, `bernini_lora_low_step_200.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Bernini-R-14B, un editor de vídeo con arquitectura de dos expertos (alto y bajo ruido) típica de los modelos de difusión para vídeo. I2VT no modifica la arquitectura: congela ambos backbones y entrena únicamente un LoRA de rank 128 y alpha 64 sobre cada capa lineal de los dos expertos. Durante el entrenamiento, el editor de vídeo edita cada imagen fuente como si fuera un vídeo de un fotograma, y un editor de imagen congelado (JoyAI-Image-Edit) guía su predicción en cada paso de la trayectoria de denoising propia del editor de vídeo. En inferencia, el editor ajustado procesa clips de vídeo completos.
+El modelo base Bernini-R-14B es un transformer de difusion para edicion de video con dos expertos (alto ruido y bajo ruido), y cada uno recibe su propia LoRA: `bernini_lora_step_200.safetensors` sobre `transformer` y `bernini_lora_low_step_200.safetensors` sobre `transformer_2`. La LoRA tiene rango 128 y alpha 64 en todas las capas lineales de ambos expertos, con los backbones congelados. No hay cambios de arquitectura respecto al modelo base.
 
-El entrenamiento se realizó sobre el dataset I2VT-17K con un learning rate de 5e-5, batch size de 48 imágenes fuente, 200 pasos y 10 pasos de rollout por imagen, con una escala de guía del editor de imagen entre 1 y 2 según la tarea. La configuración completa está en `train_config.yaml`. La evaluación reportada usa el checkpoint del paso 200 con el sampler UniPC, 40 pasos, 81 fotogramas, guía APG (escala de texto 4), time shift 5 y semilla 42.
+El entrenamiento se realiza sobre el dataset I2VT-17K, compuesto por imagenes, no por videos emparejados. Se usa learning rate 5e-5, batch de 48 imagenes fuente, 200 pasos y 10 pasos de rollout por imagen, con una escala de guiado del editor de imagenes entre 1 y 2 segun la tarea. La innovacion clave es el esquema I2VT: el editor de video trata cada imagen como un video de un fotograma y un editor de imagenes congelado (JoyAI-Image-Edit) guia la prediccion en cada paso de la trayectoria de denoising. En inferencia, el editor ajustado se aplica a clips completos.
 
 ## Capacidades
 
-- Edición de vídeo por instrucciones en lenguaje natural (video-to-video).
-- Edición global de estilo (Global Style).
-- Cambio local de elementos en la escena (Local Change).
-- Cambio de fondo (Background Change).
-- Eliminación local de objetos (Local Remove).
-- Adición local de objetos (Local Add).
-- Cambio de acción (Action Change), tarea nueva de OpenVE++.
-- Cambio de expresión facial (Expression Change), tarea nueva de OpenVE++.
-- Movimiento corporal (Body Movement), tarea nueva de OpenVE++.
-- Reiluminación de escena (Scene Relighting), tarea nueva de OpenVE++.
-- Entrenamiento sin vídeos emparejados: solo requiere imágenes fuente para ampliar tareas de edición.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no aplica a un modelo de difusión de vídeo).
+- Edicion de video guiada por instrucciones en lenguaje natural (video-to-video).
+- Ediciones basicas: estilo global, cambio local, cambio de fondo, eliminacion local y adicion local.
+- Nuevas tareas ampliadas (OpenVE++): cambio de accion, cambio de expresion, movimiento corporal y reiluminacion de escena.
+- Transferencia imagen-a-video: aprende tareas de edicion a partir de imagenes y las aplica a video en inferencia.
+- Edicion de clips de 81 fotogramas con el sampler UniPC y 40 pasos.
+- No es un modelo de lenguaje: no soporta tool calling, function calling, razonamiento multi-paso ni capacidades de agente.
+- No se documentan capacidades de audio ni de vision mas alla del procesamiento de imagen/video propio de la edicion.
 
 ## Casos de uso
 
-- Postproducción de vídeo publicitario: reiluminar escenas o cambiar el estilo global de un clip sin regrabar, usando instrucciones de texto y el adaptador sobre Bernini-R-14B; la tarea de Scene Relighting está específicamente entrenada y evaluada.
-- Edición de contenido para redes sociales: cambiar la acción o el movimiento corporal de un sujeto en un clip corto (81 fotogramas) para adaptar una toma a distintas narrativas sin rodar de nuevo.
-- Sustitución o eliminación de objetos en tomas de stock: usar Local Remove y Local Add para limpiar fondos o insertar elementos, reduciendo la dependencia de rodajes adicionales.
-- Ajuste de expresiones faciales en vídeo corporativo o educativo: la tarea Expression Change permite modificar la expresividad de un presentador en una toma ya grabada.
-- Prototipado rápido de efectos visuales: iterar sobre variantes de estilo y fondo de un mismo clip con un único modelo y sin pipeline de datos emparejados, gracias a que I2VT se entrena solo con imágenes.
-- Investigación en edición de vídeo: servir como referencia reproducible para estudiar la transferencia imagen-a-vídeo, con dataset (I2VT-17K), benchmark (OpenVE++) y código públicos.
-- Generación de variantes de un mismo plano para pruebas A/B: producir distintas versiones editadas de un clip (estilo, fondo, acción) y evaluar su impacto con métricas automáticas tipo Gemini.
+- Postproduccion de video creativo: aplicar cambios de estilo global o reiluminacion a clips existentes mediante una instruccion textual, usando los 81 fotogramas por clip y el sampler UniPC configurado.
+- Edicion de contenido para redes sociales: cambiar la accion o el movimiento corporal de un sujeto en un clip corto sin regrabar, gracias a las nuevas tareas de OpenVE++.
+- Prototipado rapido en estudios de animacion: modificar expresiones faciales o movimientos de personajes sobre material ya rodado, reduciendo el coste de nuevas capturas.
+- Limpieza y retoque de video: eliminacion o adicion local de objetos en planos concretos, usando las capacidades basicas de edicion local del modelo.
+- Investigacion en edicion de video: servir como punto de partida reproducible (LoRA de rango 128, configuracion publicada) para experimentar con el esquema I2VT sobre el modelo base Bernini-R-14B.
+- Evaluacion comparativa de editores de video: usar el checkpoint step-200 con la configuracion publicada (UniPC, 40 pasos, 81 fotogramas, APG text scale 4, time shift 5, seed 42) para reproducir los resultados en OpenVE-Bench y OpenVE++.
+- Generacion de variantes de escena para previsualizacion: aplicar reiluminacion o cambios de fondo sobre clips de referencia para explorar opciones antes del rodaje definitivo.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados usan jueces automáticos que puntúan de 1 a 5 el cumplimiento de la instrucción, la consistencia con la fuente y la calidad visual; la puntuación de un clip es la media de las tres. OpenVE-Bench se evalúa con Gemini 2.5 Pro; OpenVE++ con Gemini 3.8 Flash (tabla principal del artículo) y con Gemini 2.5 Pro (suplemento). Sin prompt enhancement.
+Resultados publicados en la model card. Cada juez puntua de 1 a 5 el cumplimiento de la instruccion, la consistencia con la fuente y la calidad visual; la puntuacion de un clip es la media de las tres y la global es la media de las medias por categoria.
 
-**OpenVE-Bench (ediciones básicas)**
+OpenVE-Bench (ediciones basicas, juez Gemini 2.5 Pro):
 
 | Modelo | Global Style | Local Change | Background Change | Local Remove | Local Add | Overall |
 |---|---|---|---|---|---|---|
-| Bernini-R-14B | 4.16 | 4.30 | 3.16 | 2.66 | 2.35 | 3.33 |
-| I2VT-14B | 4.32 | 4.54 | 3.10 | 2.98 | 2.55 | 3.50 |
+| Bernini-R-14B | 4,16 | 4,30 | 3,16 | 2,66 | 2,35 | 3,33 |
+| I2VT-14B | 4,45 | 4,62 | 3,27 | 3,14 | 2,44 | 3,58 |
 
-**OpenVE++ (tareas nuevas)**
+OpenVE++ (nuevas tareas):
 
 | Modelo | Juez | Action Change | Expression Change | Body Movement | Scene Relighting | Overall |
 |---|---|---|---|---|---|---|
-| Bernini-R-14B | Gemini 3.8 Flash | -- | -- | -- | -- | -- |
-| I2VT-14B | Gemini 3.8 Flash | 3.86 | 3.82 | 3.67 | 3.73 | 3.77 |
-| Bernini-R-14B | Gemini 2.5 Pro | 2.48 | 2.21 | 2.06 | 3.02 | 2.44 |
-| I2VT-14B | Gemini 2.5 Pro | 3.45 | 3.41 | 3.02 | 3.47 | 3.34 |
-
-El artículo no incluye una puntuación emparejada a 40 pasos con Gemini 3.8 Flash para el editor base Bernini-R-14B.
+| Bernini-R-14B | Gemini 3.8 Flash | 2,57 | 1,31 | 2,47 | 2,84 | 2,30 |
+| I2VT-14B | Gemini 3.8 Flash | 3,86 | 3,82 | 3,67 | 3,73 | 3,77 |
+| Bernini-R-14B | Gemini 2.5 Pro | 2,48 | 2,21 | 2,06 | 3,02 | 2,44 |
+| I2VT-14B | Gemini 2.5 Pro | 3,45 | 3,41 | 3,02 | 3,47 | 3,34 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base Bernini-R-14B (dos expertos) más los LoRA. El repositorio del adaptador ocupa 2,5 GB, pero el modelo base completo requiere su propio espacio.
-- GPU recomendadas: no disponible. Por el tamaño del modelo base (sufijo 14B) se intuye necesidad de GPU de datacenter, pero no se confirma en la documentación.
-- ¿Cabe en GPU de consumo? no disponible.
-- Opciones de despliegue: la librería indicada es `diffusers`; los scripts de inferencia para el modelo de dos expertos están en el repositorio de código (GitHub). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de difusión de vídeo).
-- Latencia y throughput: no disponible. La configuración de evaluación usa 40 pasos de muestreo, 81 fotogramas, UniPC, APG (escala de texto 4), time shift 5 y semilla 42.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Al tratarse de una LoRA sobre un modelo base de 14B con dos expertos, la VRAM depende del modelo base Bernini-R-14B y de su configuracion de inferencia (81 fotogramas, 40 pasos).
+- GPU recomendadas: no disponible. El modelo base de 14B con dos expertos y generacion de video sugiere GPUs de datacenter (A100, H100) para ejecucion comoda, pero no se confirma.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: libreria diffusers; scripts de inferencia para el modelo de dos expertos en el repositorio de codigo (GitHub HorizonWind2004/i2v-transfer). No se documentan otras opciones (vLLM, llama.cpp, Ollama, TGI no aplican a un modelo de difusion de video).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto / clip | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / fotogramas | Rendimiento (OpenVE++ Overall, Gemini 2.5 Pro) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| I2VT-14B | LoRA sobre editor de vídeo (Bernini-R-14B) | no disponible (base ~14B) | 81 fotogramas en evaluación | Apache 2.0 | Hugging Face (adaptador) + código en GitHub |
-| Bernini-R-14B | Editor de vídeo base | ~14B | 81 fotogramas en evaluación | Apache 2.0 | Hugging Face (ByteDance/Bernini-R-Diffusers) |
-| JoyAI-Image-Edit | Editor de imagen (guía congelada) | no disponible | no disponible | no disponible | no disponible en la información proporcionada |
+| I2VT-14B | 14B (LoRA sobre Bernini-R-14B) | 81 fotogramas | 3,34 | Apache 2.0 | Hugging Face (LoRA) |
+| Bernini-R-14B | 14B | 81 fotogramas | 2,44 | Apache 2.0 | Hugging Face (modelo base) |
+| JoyAI-Image-Edit | no disponible | no aplica (imagen) | no disponible | no disponible | usado como guia congelada |
 
-No se dispone de datos de benchmarks ni de especificaciones de otros editores de vídeo comparables en la información proporcionada.
+La comparativa directa disponible en la informacion es con el modelo base Bernini-R-14B, sobre el que I2VT-14B mejora en todas las categorias de OpenVE-Bench y OpenVE++. No se proporcionan datos de otros editores de video comparables.
 
 ## Limitaciones y advertencias
 
-- Riesgo de uso indebido: los pesos pueden cambiar acciones y expresiones de personas reales en vídeos; el autor desaconseja explícitamente crear contenido engañoso sobre personas reales o sin su consentimiento, y exige etiquetar los vídeos editados como editados.
-- El adaptador requiere cargar ambos ficheros LoRA sobre los dos expertos del modelo base; cargar solo uno produce un funcionamiento incorrecto.
-- Dependencia del modelo base: el rendimiento está acotado por Bernini-R-14B y por el editor de imagen guía (JoyAI-Image-Edit), cuyas limitaciones se heredan.
-- Los benchmarks se basan en jueces automáticos (Gemini), no en evaluación humana; pueden no reflejar la percepción real.
-- En OpenVE-Bench, la mejora en Background Change es ligeramente inferior a la del modelo base (3.10 frente a 3.16).
-- No se documentan idiomas soportados, sesgos conocidos ni comportamiento multilingüe.
-- No se documentan requisitos de hardware, latencia ni opciones de cuantización, lo que dificulta la planificación de despliegue en producción.
-- La licencia Apache 2.0 permite uso comercial, pero las restricciones éticas del autor sobre contenido de personas reales deben respetarse.
-- El artículo (arXiv) aún no está publicado ("coming soon"), por lo que la metodología completa no es verificable de forma independiente.
+- Riesgo de uso indebido: los pesos pueden cambiar acciones y expresiones de personas reales en videos. El autor advierte de no crear contenido enganoso sobre personas reales ni contenido sin su consentimiento, y de etiquetar los videos editados como editados.
+- Dependencia del modelo base: requiere cargar Bernini-R-14B y ambas LoRA (`transformer` y `transformer_2`); no funciona de forma autonoma.
+- Dependencia del editor de imagenes: el esquema I2VT usa JoyAI-Image-Edit congelado como guia durante el entrenamiento; los scripts de inferencia estan en el repositorio de codigo.
+- Cobertura de tareas limitada: las nuevas capacidades se limitan a las cuatro tareas de OpenVE++ (accion, expresion, movimiento corporal y reiluminacion) mas las ediciones basicas de OpenVE-Bench.
+- Idiomas soportados: no disponibles; no se documenta el rendimiento multilingue de las instrucciones.
+- Alucinacion y fidelidad: no se documentan tasas de fallo ni limites de consistencia temporal mas alla de las metricas de los benchmarks.
+- Configuracion de inferencia acoplada a los resultados: las puntuaciones publicadas usan una configuracion concreta (UniPC, 40 pasos, 81 fotogramas, APG text scale 4, time shift 5, seed 42); desviarse puede alterar el rendimiento.
+- Licencia Apache 2.0 heredada del modelo base, sin restricciones adicionales documentadas para uso comercial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sanaka87/i2vt-14b
-- Página del proyecto: https://i2v-transfer.github.io/
-- Código (GitHub): https://github.com/HorizonWind2004/i2v-transfer
+- Modelo base: https://huggingface.co/ByteDance/Bernini-R-Diffusers
+- Pagina del proyecto: https://i2v-transfer.github.io/
+- Codigo: https://github.com/HorizonWind2004/i2v-transfer
 - Dataset I2VT-17K: https://huggingface.co/datasets/sanaka87/I2VT-17K
 - Benchmark OpenVE++: https://huggingface.co/datasets/sanaka87/OpenVEPP-Bench
-- Modelo base Bernini-R-Diffusers: https://huggingface.co/ByteDance/Bernini-R-Diffusers
-- arXiv: pendiente de publicación ("coming soon")
+- Paper: https://arxiv.org/abs/2611.34941
+- OpenVE-3M (ECCV 2026): https://eccv.ecva.net/virtual/2026/poster/3261

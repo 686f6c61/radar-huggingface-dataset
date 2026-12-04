@@ -2,79 +2,99 @@
 
 ## Resumen
 
-LightDecision-1-4B es un modelo de lenguaje identificado en Hugging Face bajo el repositorio `shenjunhao/lightdecision-1-4b`, publicado por el usuario shenjunhao. Por el nombre se deduce que se trata de un modelo de aproximadamente 4.000 millones de parametros (4B) orientado a tareas de decision o clasificacion ligera, aunque la model card publicada no incluye ninguna descripcion funcional, arquitectonica ni de entrenamiento que lo confirme.
+LightDecision-1 4B es un modelo multimodal de decisión probabilística desarrollado por el autor shenjunhao. A diferencia de un modelo generativo convencional, recibe un estado visual o textual, una consulta y un conjunto de opciones redactadas en lenguaje natural, y devuelve una probabilidad para cada opción en un único forward pass. La misma interfaz permite elegir una acción, comparar respuestas o aplicar una rúbrica de evaluación.
 
-La informacion disponible es extremadamente escasa: el repositorio unicamente declara una licencia MIT y la region de publicacion (US), sin tarjeta de modelo descriptiva, sin pipeline declarado, sin idiomas especificados y sin datos de descargas ni interacciones (0 descargas, 0 likes en el momento de la consulta). El repositorio fue creado y actualizado en la misma fecha (26 de noviembre de 2026), lo que sugiere una publicacion inicial sin documentacion asociada.
+El modelo parte de Qwen3.5-4B mediante fine-tuning y se distribuye con licencia MIT, lo que facilita su uso comercial. Su enfoque de "vocabulario abierto" implica que las opciones no están restringidas a un conjunto predefinido de etiquetas, sino que se expresan libremente en lenguaje natural. Esto lo orienta a tareas de agente, entornos interactivos y evaluación automática.
 
-Por tanto, esta ficha se limita a reflejar los metadatos verificables del repositorio y marca explicitamente como "no disponible" cualquier dato tecnico que el autor no haya publicado. No debe interpretarse el nombre del modelo como una especificacion tecnica confirmada.
+Con 4B parámetros y un repositorio de 9,1 GB en safetensors, está pensado para desplegarse en hardware moderado. Su relevancia actual radica en ofrecer una alternativa pequeña y abierta a los modelos de decisión propietarios, con resultados publicados en benchmarks de interacción visual y entornos encarnados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere ~4B, sin confirmar) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal (fine-tuning de Qwen3.5-4B) |
+| Parametros totales | 4B |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No se especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante, ni tampoco el numero exacto de parametros.
+El modelo se construye como un fine-tuning de Qwen/Qwen3.5-4B, un transformer multimodal que procesa entradas de imagen y texto. La innovación principal no reside en la arquitectura base, sino en la formulación de la tarea: en lugar de generar texto libre, el modelo puntúa un conjunto de opciones en lenguaje natural y devuelve una distribución de probabilidad sobre ellas en un solo forward pass. Esta formulación de "modelo de decisión de vocabulario abierto" permite reutilizar la misma interfaz para selección de acciones, comparación de respuestas y evaluación con rúbricas.
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion del dataset, idiomas), sobre tecnicas de alineacion (RLHF, DPO, SFT) ni sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Toda esta informacion debe considerarse no disponible hasta que el autor publique una model card completa.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La model card referencia el paper arXiv:2611.37375, donde presumiblemente se detalla el procedimiento, pero los datos no están incluidos en la información proporcionada.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No hay confirmacion de soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No hay confirmacion de soporte de tool calling o function calling.
-- No hay confirmacion de capacidades de agente o razonamiento multi-paso.
-- No hay confirmacion de capacidades multilingues ni de idiomas soportados.
-- El nombre del modelo sugiere un enfoque hacia tareas de decision, pero esta orientacion no esta verificada por ninguna documentacion tecnica.
+- Decisión probabilística sobre conjuntos de opciones en lenguaje natural, devolviendo una probabilidad por opción.
+- Procesamiento multimodal imagen-texto: acepta estados visuales además de textuales.
+- Selección de acciones en entornos interactivos y de agente.
+- Comparación de respuestas y aplicación de rúbricas de evaluación.
+- Soporte de vocabulario abierto: las opciones no están limitadas a etiquetas predefinidas.
+- Evaluación en entornos encarnados (EmbodiedBench-ALFRED, EmbodiedBench-Habitat).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo thinking, visión o audio especial: no disponible salvo la entrada imagen-texto indicada.
 
 ## Casos de uso
 
-Dado que no se ha publicado documentacion funcional, los siguientes casos son hipoteticos y requeririan validacion previa con el modelo real:
-
-- Clasificacion o enrutamiento de decisiones ligeras: si el modelo esta efectivamente orientado a tareas de decision, podria emplearse para clasificar entradas y seleccionar acciones en pipelines automatizados, aunque no hay evidencia publicada de su rendimiento en esta tarea.
-- Prototipado rapido en entornos de investigacion: al declararse bajo licencia MIT, podria utilizarse como base para experimentos academicos una vez verificada su calidad y comportamiento.
-- Evaluacion comparativa interna: podria servir como referencia en pruebas de evaluacion de modelos de ~4B, siempre que se documenten sus resultados reales.
-- Integracion en herramientas de desarrollo con licencia permisiva: la licencia MIT facilita su incorporacion en productos propietarios, pero la ausencia de especificaciones impide garantizar su idoneidad.
-- Fine-tuning sobre dominios especificos: si los pesos estan disponibles en formatos estandar, podria ajustarse con datos propios, previa inspeccion del repositorio.
-- Despliegue en entornos con recursos limitados: por su presunto tamano de ~4B, podria caber en GPUs de consumo, aunque no hay datos de cuantizacion ni de requisitos reales.
+- Selección de acciones en agentes autónomos: dado un estado visual del entorno y un conjunto de acciones candidatas, el modelo devuelve la probabilidad de cada una, lo que permite un bucle de decisión con incertidumbre cuantificada.
+- Evaluación automática de respuestas: se pueden comparar varias respuestas candidatas a una misma consulta y obtener una puntuación probabilística, útil en pipelines de control de calidad de datos sintéticos.
+- Rúbricas de evaluación en producción: el modelo aplica criterios redactados en lenguaje natural sobre pares consulta-respuesta, lo que simplifica la integración de evaluadores automáticos sin entrenamiento adicional.
+- Robótica y entornos encarnados: los resultados en EmbodiedBench-ALFRED y Habitat sugieren su uso para decidir la siguiente acción a partir de observaciones visuales en simulación.
+- Videojuegos y entornos interactivos: los resultados en GameWorld indican que puede emplearse para seleccionar la siguiente acción en un entorno con progreso medible.
+- Moderación y clasificación de contenido con criterios abiertos: las opciones pueden expresar categorías de política en lenguaje natural, y el modelo devuelve la probabilidad de cada una.
+- Sistemas de recomendación con justificación probabilística: dado un contexto de usuario y varias opciones de ítem, se obtiene una distribución que puede ordenarse y calibrarse.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card (porcentajes; la negrita marca el mejor resultado por fila):
+
+| Benchmark · metrica | LightDecision-1 4B | Qwen3.5-4B | Intern-Decision-4B | H2O-Lightning-4B |
+|---|---|---|---|---|
+| GameWorld · progress ↑ | **31,18** | 16,32 | 23,41 | 27,36 |
+| GameWorld · success rate ↑ | **10,59** | 5,88 | 7,65 | 9,41 |
+| EmbodiedBench-ALFRED · success rate ↑ | **13,33** | 0,67 | **13,33** | 9,67 |
+| EmbodiedBench-Habitat · success rate ↑ | **38,67** | 5,67 | no disponible en el extracto | no disponible en el extracto |
+
+El extracto de la model card se interrumpe durante la fila de EmbodiedBench-Habitat y no incluye el resto de tablas (posiblemente métricas de Soft Brier, latencia y Decision Index). No se han publicado en la información disponible resultados de MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (sin datos de arquitectura ni cuantizacion).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; un modelo de ~4B en FP16 requeriria del orden de 8-10 GB de VRAM, pero este calculo es orientativo y no esta verificado por el autor.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se especifica el formato de pesos.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en precisión completa (bf16): en torno a 8-9 GB para los pesos, más overhead de activaciones y del codificador visual; se recomienda un mínimo de 12-16 GB.
+- Cuantización a 8 bits: aproximadamente 4-5 GB de pesos; cuantización a 4 bits: en torno a 2,5-3 GB, aunque no se confirman formatos GGUF oficiales.
+- GPU recomendadas: A100 o H100 para throughput alto; RTX 4090, RTX 3090 o L40S para despliegue en una sola GPU; RTX 4080/4070 Ti Super posible en cuantización.
+- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más en bf16 y en tarjetas de 8 GB con cuantización, siempre que el pipeline multimodal lo permita.
+- Opciones de despliegue: vLLM o TGI para servir el modelo en safetensors; llama.cpp/Ollama solo si existen conversiones GGUF, que no se confirman en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de datos de rendimiento, contexto ni arquitectura del modelo que permitan una comparacion rigurosa con alternativas de tamano similar (por ejemplo, modelos densos de ~4B de otros autores). La unica ventaja verificable frente a muchas alternativas es la licencia MIT, que permite uso comercial sin restricciones adicionales.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LightDecision-1 4B | 4B | no disponible | Decisión probabilística multimodal | MIT | Hugging Face |
+| Qwen3.5-4B | 4B | no disponible | Modelo base multimodal generativo | no disponible en la información | Hugging Face |
+| Intern-Decision-4B | 4B | no disponible | Modelo de decisión | no disponible en la información | no disponible en la información |
+| H2O-Lightning-4B | 4B | no disponible | Modelo de decisión | no disponible en la información | no disponible en la información |
+
+LightDecision-1 4B supera a Qwen3.5-4B en todos los benchmarks publicados, lo que indica que el fine-tuning aporta una mejora sustancial en tareas de decisión frente a su base generativa. Frente a Intern-Decision-4B empata en EmbodiedBench-ALFRED y lo supera en GameWorld y Habitat según los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion de arquitectura, entrenamiento, datos ni evaluacion, lo que impide evaluar su calidad de forma objetiva.
-- Riesgo de sesgos y alucinaciones: desconocido, al no existir documentacion sobre el corpus de entrenamiento ni sobre procesos de alineacion.
-- Idiomas soportados sin confirmar: no se puede garantizar un rendimiento adecuado en castellano ni en ningun otro idioma.
-- Longitud de contexto desconocida: no es posible planificar su uso en tareas que requieran ventanas largas.
-- Formato de pesos no especificado: la integracion con frameworks de inferencia habituales requeriria inspeccionar el repositorio.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte.
-- Repositorio sin actividad: 0 descargas y 0 likes en el momento de la consulta, sin senales de mantenimiento o comunidad.
-- No debe asumirse que el nombre "lightdecision" implique una funcionalidad concreta sin verificacion empirica.
+- No se dispone de información sobre sesgos conocidos ni sobre la composición del dataset de entrenamiento.
+- Riesgo de alucinación: al tratarse de un modelo probabilístico sobre opciones, la calibración de las probabilidades no está verificada en la información disponible; conviene validarla en el dominio de despliegue.
+- Longitud de contexto e idiomas soportados no documentados; no se puede garantizar un rendimiento multilingüe ni entradas largas.
+- Aunque la licencia MIT permite uso comercial, el modelo base Qwen3.5-4B puede tener sus propias condiciones que conviene revisar antes de producción.
+- El extracto de benchmarks está incompleto; faltan métricas de calibración (Soft Brier) y latencia que son críticas para decidir su uso en producción.
+- No se confirman conversiones GGUF ni soporte en llama.cpp/Ollama, lo que limita el despliegue en entornos de solo CPU o GPU de gama baja.
+- El modelo está especializado en decisión sobre opciones; no debe emplearse como generador de texto libre sin validación previa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/shenjunhao/lightdecision-1-4b
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.
+- Hugging Face: https://huggingface.co/shenjunhao/lightdecision-1-4b
+- Paper: https://arxiv.org/abs/2611.37375
+- Página del proyecto: https://lightdecision.github.io/
+- Repositorio GitHub: https://github.com/LightDecision/lightdecision-1

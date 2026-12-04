@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "unclehachik/polytsia-emotion-uk",
+  "slug": "unclehachik-polytsia-emotion-uk",
+  "author": "unclehachik",
+  "url": "https://huggingface.co/unclehachik/polytsia-emotion-uk",
+  "created_at": "2026-12-04T16:04:41.000Z",
+  "updated_at": "2026-12-04T16:04:54.000Z",
+  "license": "same-as-base-model",
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "safetensors",
+    "xlm-roberta",
+    "emotion",
+    "multi-label",
+    "ukrainian",
+    "literature",
+    "text-classification",
+    "uk",
+    "base_model:tabularisai/multilingual-emotion-classification",
+    "base_model:finetune:tabularisai/multilingual-emotion-classification",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 278052107,
+  "parameters_human": "278.1M",
+  "storage_bytes": 1129331007,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": "tabularisai/multilingual-emotion-classification",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}
