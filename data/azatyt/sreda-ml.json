@@ -5,7 +5,7 @@
   "author": "Azatyt",
   "url": "https://huggingface.co/Azatyt/sreda-ml",
   "created_at": "2026-11-15T18:23:32.000Z",
-  "updated_at": "2026-11-20T19:38:19.000Z",
+  "updated_at": "2026-12-03T20:03:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-image",
@@ -21,6 +21,7 @@
     "lattice-boltzmann",
     "surrogate-model",
     "u-net",
+    "3d-wind-field",
     "image-to-image",
     "license:apache-2.0",
     "region:us"
@@ -30,8 +31,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 145538025,
-  "storage_human": "146 MB",
+  "storage_bytes": 319281090,
+  "storage_human": "319 MB",
   "context_length": null,
   "base_model": null,
   "formats": [

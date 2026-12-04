@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "dfordebarati/email-topic-roberta",
+  "slug": "dfordebarati-email-topic-roberta",
+  "author": "dfordebarati",
+  "url": "https://huggingface.co/dfordebarati/email-topic-roberta",
+  "created_at": "2026-11-28T16:43:54.000Z",
+  "updated_at": "2026-11-28T16:45:52.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "roberta",
+    "text-classification",
+    "email",
+    "topic-classification",
+    "en",
+    "base_model:cardiffnlp/twitter-roberta-base-sentiment-latest",
+    "base_model:finetune:cardiffnlp/twitter-roberta-base-sentiment-latest",
+    "license:cc-by-4.0",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 27,
+  "trending_score": 0,
+  "parameters": 124652553,
+  "parameters_human": "124.7M",
+  "storage_bytes": 498634356,
+  "storage_human": "499 MB",
+  "context_length": null,
+  "base_model": "cardiffnlp/twitter-roberta-base-sentiment-latest",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

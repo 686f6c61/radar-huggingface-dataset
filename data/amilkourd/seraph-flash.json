@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "amilkourd/seraph-flash",
+  "slug": "amilkourd-seraph-flash",
+  "author": "amilkourd",
+  "url": "https://huggingface.co/amilkourd/seraph-flash",
+  "created_at": "2026-12-02T13:13:40.000Z",
+  "updated_at": "2026-12-02T13:29:08.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "nemotron",
+    "lora",
+    "firefighting",
+    "emergency-response",
+    "radio",
+    "en",
+    "base_model:nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+    "base_model:adapter:nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 15,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 198877644,
+  "storage_human": "199 MB",
+  "context_length": null,
+  "base_model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "6teen Mall Rush - Play Online on Flash Museum ️",
+      "url": "https://flashmuseum.net/game/6teen-mall-rush-dj0/",
+      "snippet": "Save my name and email in this browser for the next time I comment."
+    },
+    {
+      "title": "FAQ - 9o3o",
+      "url": "https://ooooooooo.ooo/faq",
+      "snippet": "2 days ago · 9o3o is an experimental web version of the Flashpoint Archive, developed as a side project by some of its devs. It is …Read more"
+    }
+  ]
+}

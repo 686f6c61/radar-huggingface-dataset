@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "super966/difix",
+  "slug": "super966-difix",
+  "author": "super966",
+  "url": "https://huggingface.co/super966/difix",
+  "created_at": "2026-12-04T03:01:18.000Z",
+  "updated_at": "2026-12-04T03:01:18.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "safetensors",
+    "en",
+    "dataset:DL3DV/DL3DV-10K-Sample",
+    "arxiv:2503.01774",
+    "diffusers:DifixPipeline",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 865910724,
+  "parameters_human": "865.9M",
+  "storage_bytes": 5164040420,
+  "storage_human": "5.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

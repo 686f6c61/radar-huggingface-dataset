@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "jhipp/LFM2-1.2B-WikiSQL-Plan-LoRA-1E",
+  "slug": "jhipp-lfm2-1-2b-wikisql-plan-lora-1e",
+  "author": "jhipp",
+  "url": "https://huggingface.co/jhipp/LFM2-1.2B-WikiSQL-Plan-LoRA-1E",
+  "created_at": "2026-12-02T08:44:17.000Z",
+  "updated_at": "2026-12-02T11:24:21.000Z",
+  "license": "lfm-open-license-v1.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "text-to-sql",
+    "wikisql",
+    "research",
+    "text-generation",
+    "en",
+    "base_model:LiquidAI/LFM2-1.2B",
+    "base_model:adapter:LiquidAI/LFM2-1.2B",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 46453344,
+  "storage_human": "46 MB",
+  "context_length": null,
+  "base_model": "LiquidAI/LFM2-1.2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

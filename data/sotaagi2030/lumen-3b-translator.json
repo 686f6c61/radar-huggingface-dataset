@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "SOTAagi2030/Lumen-3B-Translator",
+  "slug": "sotaagi2030-lumen-3b-translator",
+  "author": "SOTAagi2030",
+  "url": "https://huggingface.co/SOTAagi2030/Lumen-3B-Translator",
+  "created_at": "2026-12-02T23:18:38.000Z",
+  "updated_at": "2026-12-02T23:18:39.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": null,
+  "languages": [
+    "multilingual"
+  ],
+  "tags": [
+    "translation",
+    "multilingual",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

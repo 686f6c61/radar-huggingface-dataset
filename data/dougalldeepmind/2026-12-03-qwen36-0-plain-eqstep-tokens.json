@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "dougalldeepmind/2026-12-03-qwen36-0-plain-eqstep-tokens",
+  "slug": "dougalldeepmind-2026-12-03-qwen36-0-plain-eqstep-tokens",
+  "author": "dougalldeepmind",
+  "url": "https://huggingface.co/dougalldeepmind/2026-12-03-qwen36-0-plain-eqstep-tokens",
+  "created_at": "2026-12-03T21:58:07.000Z",
+  "updated_at": "2026-12-03T21:58:14.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1295140182,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Eiffel Tower Height 2026: 330 m (1,083 ft), Floor by Floor",
+      "url": "https://place-du-trocadero.fr/en/eiffel-tower-height/",
+      "snippet": "Sep 25, 2026 · The Eiffel Tower is 330 metres (1,083 feet) tall, antennas included. That has been its height since 15 March 2022, …Read more"
+    },
+    {
+      "title": "Eiffel Tower | History, Height, & Facts | Britannica",
+      "url": "https://www.britannica.com/topic/Eiffel-Tower-Paris-France",
+      "snippet": "Oct 27, 2026 · When the Eiffel Tower was completed, it stood at 300 meters (984 feet) high, making it the tallest structure in the …Read more"
+    }
+  ]
+}

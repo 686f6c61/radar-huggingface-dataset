@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "amazon/ivus_ddpm_generation",
+  "slug": "amazon-ivus_ddpm_generation",
+  "author": "amazon",
+  "url": "https://huggingface.co/amazon/ivus_ddpm_generation",
+  "created_at": "2026-12-03T01:29:18.000Z",
+  "updated_at": "2026-12-03T02:25:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "unconditional-image-generation",
+  "library": "monai",
+  "languages": [],
+  "tags": [
+    "monai",
+    "diffusion",
+    "ddpm",
+    "medical-imaging",
+    "ultrasound",
+    "ivus",
+    "intravascular-ultrasound",
+    "synthetic-data",
+    "research-only",
+    "unconditional-image-generation",
+    "dataset:nvidia/Open-H-RF",
+    "arxiv:2006.11239",
+    "arxiv:2102.09672",
+    "arxiv:2010.02502",
+    "arxiv:2202.00512",
+    "arxiv:2305.08891",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 455298765,
+  "storage_human": "455 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Amazon.fr : livres, DVD, jeux vidéo, musique, high-tech, informatique ...",
+      "url": "https://www.amazon.fr/",
+      "snippet": "Ventes Flash qui expirent bientôt Amazon Basics Cuillères à Soupe 20,3cm, Acier Inoxydable 18/0, Lavables au Lave-Vaisselle, Lot …"
+    },
+    {
+      "title": "Amazon.fr : : Toutes les catégories",
+      "url": "https://www.amazon.fr/b?node=14864804031",
+      "snippet": "Expédié par Amazon Livrer à Amazon Vendez dans le monde entier avec Amazon Faites la promotion de vos produits Auto-publiez …"
+    },
+    {
+      "title": "Amazon.com. Spend less. Smile more.",
+      "url": "https://www.amazon.com/",
+      "snippet": "Free shipping on millions of items. Get the best of Shopping and Entertainment with Prime. Enjoy low prices and great deals on the …"
+    },
+    {
+      "title": "Amazon.fr Les meilleures ventes: Les articles les plus populaires sur ...",
+      "url": "https://www.cdn.amazon.fr/gp/bestsellers",
+      "snippet": "Amazon.fr Les meilleures ventes: Les articles les plus populaires sur Amazon Les meilleures ventes Nos produits les plus populaires …"
+    },
+    {
+      "title": "Amazon.com",
+      "url": "https://www.amazon.com/gp/css/homepage.html",
+      "snippet": ""
+    }
+  ]
+}

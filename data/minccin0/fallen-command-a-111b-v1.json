@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "Minccin0/Fallen-Command-A-111B-v1",
+  "slug": "minccin0-fallen-command-a-111b-v1",
+  "author": "Minccin0",
+  "url": "https://huggingface.co/Minccin0/Fallen-Command-A-111B-v1",
+  "created_at": "2026-12-02T12:56:51.000Z",
+  "updated_at": "2026-12-02T12:56:51.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "cohere2",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 15,
+  "trending_score": 0,
+  "parameters": 111057580032,
+  "parameters_human": "111.06B",
+  "storage_bytes": 222135346458,
+  "storage_human": "222.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

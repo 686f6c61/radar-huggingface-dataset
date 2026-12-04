@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "ziig/Qwen3.5-9B-RP-Aetherweave_V1",
+  "slug": "ziig-qwen3-5-9b-rp-aetherweave_v1",
+  "author": "ziig",
+  "url": "https://huggingface.co/ziig/Qwen3.5-9B-RP-Aetherweave_V1",
+  "created_at": "2026-11-21T01:19:01.000Z",
+  "updated_at": "2026-12-03T23:09:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "roleplay",
+    "text-generation",
+    "qwen",
+    "qwen3.5",
+    "conversational",
+    "creative-writing",
+    "base_model:DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP",
+    "base_model:quantized:DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 305,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 38467489792,
+  "storage_human": "38.5 GB",
+  "context_length": null,
+  "base_model": "DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Ziig - YouTube",
+      "url": "https://www.youtube.com/@Ziig",
+      "snippet": "Everything Here!"
+    },
+    {
+      "title": "Stream zIIg music | Listen to songs, albums, playlists for free on ...",
+      "url": "https://soundcloud.com/ziig-2",
+      "snippet": "Play zIIg and discover followers on SoundCloud | Stream tracks, albums, playlists on desktop and mobile."
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "PreTrainBench/gemini-4-neon-seed1-1120-133756-ee57",
+  "slug": "pretrainbench-gemini-4-neon-seed1-1120-133756-ee57",
+  "author": "PreTrainBench",
+  "url": "https://huggingface.co/PreTrainBench/gemini-4-neon-seed1-1120-133756-ee57",
+  "created_at": "2026-12-03T22:56:21.000Z",
+  "updated_at": "2026-12-03T23:00:47.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "atlas",
+    "from-scratch",
+    "text-generation",
+    "custom_code",
+    "en",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4326299918,
+  "parameters_human": "4.33B",
+  "storage_bytes": 8652650084,
+  "storage_human": "8.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

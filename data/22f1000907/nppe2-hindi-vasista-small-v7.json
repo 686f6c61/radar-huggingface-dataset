@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "22f1000907/nppe2-hindi-vasista-small-v7",
+  "slug": "22f1000907-nppe2-hindi-vasista-small-v7",
+  "author": "22f1000907",
+  "url": "https://huggingface.co/22f1000907/nppe2-hindi-vasista-small-v7",
+  "created_at": "2026-11-29T19:19:16.000Z",
+  "updated_at": "2026-11-29T19:19:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "hi"
+  ],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "hi",
+    "base_model:vasista22/whisper-hindi-small",
+    "base_model:finetune:vasista22/whisper-hindi-small",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 23,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 483525200,
+  "storage_human": "484 MB",
+  "context_length": null,
+  "base_model": "vasista22/whisper-hindi-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "OussamaAhmia/Arbitre-E2B-CPV",
+  "slug": "oussamaahmia-arbitre-e2b-cpv",
+  "author": "OussamaAhmia",
+  "url": "https://huggingface.co/OussamaAhmia/Arbitre-E2B-CPV",
+  "created_at": "2026-12-02T16:01:33.000Z",
+  "updated_at": "2026-12-03T18:37:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "decision-model",
+    "lora",
+    "gemma4",
+    "en",
+    "dataset:shenjunhao/OpenJevData-140k",
+    "base_model:google/gemma-4-E2B-it",
+    "base_model:adapter:google/gemma-4-E2B-it",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 24606127,
+  "storage_human": "25 MB",
+  "context_length": null,
+  "base_model": "google/gemma-4-E2B-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

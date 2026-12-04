@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "RuvenRVN/german-voice-retake-gelectra-large",
+  "slug": "ruvenrvn-german-voice-retake-gelectra-large",
+  "author": "RuvenRVN",
+  "url": "https://huggingface.co/RuvenRVN/german-voice-retake-gelectra-large",
+  "created_at": "2026-11-29T14:30:37.000Z",
+  "updated_at": "2026-11-29T14:39:32.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "onnxruntime",
+  "languages": [
+    "de"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "electra",
+    "german",
+    "disfluency-detection",
+    "retake-detection",
+    "whisperx",
+    "voiceover",
+    "video-editing",
+    "int8",
+    "gelectra",
+    "token-classification",
+    "de",
+    "dataset:emilpartow/german-parliament-speeches",
+    "dataset:HuggingFaceFW/fineweb-2",
+    "dataset:wikimedia/wikipedia",
+    "base_model:deepset/gelectra-large",
+    "base_model:quantized:deepset/gelectra-large",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 15,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 434757000,
+  "storage_human": "435 MB",
+  "context_length": null,
+  "base_model": "deepset/gelectra-large",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "German Voice Retake & Disfluency Detection",
+      "dataset": "Held-out Real German Creator Transcripts (3 Videos)",
+      "metric": "Word Cut F1 (threshold=0.60)",
+      "value": 0.7864
+    },
+    {
+      "task": "German Voice Retake & Disfluency Detection",
+      "dataset": "Held-out Real German Creator Transcripts (3 Videos)",
+      "metric": "Word Cut Precision (threshold=0.60)",
+      "value": 0.7941
+    },
+    {
+      "task": "German Voice Retake & Disfluency Detection",
+      "dataset": "Held-out Real German Creator Transcripts (3 Videos)",
+      "metric": "Word Cut Recall (threshold=0.60)",
+      "value": 0.7788
+    }
+  ],
+  "sources": []
+}

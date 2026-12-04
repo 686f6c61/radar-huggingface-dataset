@@ -5,7 +5,7 @@
   "author": "CobuildX-AI",
   "url": "https://huggingface.co/CobuildX-AI/cbx-pii-extractor-4M",
   "created_at": "2026-11-03T05:35:26.000Z",
-  "updated_at": "2026-11-03T05:37:46.000Z",
+  "updated_at": "2026-12-03T10:49:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",

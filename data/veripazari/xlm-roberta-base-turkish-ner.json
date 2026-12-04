@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "id": "veripazari/xlm-roberta-base-turkish-ner",
+  "slug": "veripazari-xlm-roberta-base-turkish-ner",
+  "author": "veripazari",
+  "url": "https://huggingface.co/veripazari/xlm-roberta-base-turkish-ner",
+  "created_at": "2026-11-30T18:53:03.000Z",
+  "updated_at": "2026-11-30T18:59:36.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "xlm-roberta",
+    "tr",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 31,
+  "trending_score": 0,
+  "parameters": 277458953,
+  "parameters_human": "277.5M",
+  "storage_bytes": 2224849512,
+  "storage_human": "2.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

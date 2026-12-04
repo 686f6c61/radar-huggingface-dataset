@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Jieqi-lab/Llama-3.2-1B-gsm8k-sft-jl7701",
+  "slug": "jieqi-lab-llama-3-2-1b-gsm8k-sft-jl7701",
+  "author": "Jieqi-lab",
+  "url": "https://huggingface.co/Jieqi-lab/Llama-3.2-1B-gsm8k-sft-jl7701",
+  "created_at": "2026-11-29T07:48:42.000Z",
+  "updated_at": "2026-11-29T07:49:18.000Z",
+  "license": "llama3.2",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "gsm8k",
+    "text-generation",
+    "en",
+    "dataset:openai/gsm8k",
+    "base_model:coms4705-hewitt/Llama-3.2-1B",
+    "base_model:adapter:coms4705-hewitt/Llama-3.2-1B",
+    "license:llama3.2",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 18,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 24042440,
+  "storage_human": "24 MB",
+  "context_length": null,
+  "base_model": "coms4705-hewitt/Llama-3.2-1B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

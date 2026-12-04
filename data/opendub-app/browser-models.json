@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "opendub-app/browser-models",
+  "slug": "opendub-app-browser-models",
+  "author": "opendub-app",
+  "url": "https://huggingface.co/opendub-app/browser-models",
+  "created_at": "2026-11-30T18:41:30.000Z",
+  "updated_at": "2026-12-01T01:38:08.000Z",
+  "license": "various",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers.js",
+  "languages": [],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 6050021947,
+  "storage_human": "6.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

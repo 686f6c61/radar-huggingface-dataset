@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "heabsy/GLM-5.3-Flash-Uncensored-Fast",
+  "slug": "heabsy-glm-5-3-flash-uncensored-fast",
+  "author": "heabsy",
+  "url": "https://huggingface.co/heabsy/GLM-5.3-Flash-Uncensored-Fast",
+  "created_at": "2026-12-02T14:02:01.000Z",
+  "updated_at": "2026-12-02T14:10:09.000Z",
+  "license": "heabsy-model-license",
+  "license_family": "unknown",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [
+    "en",
+    "multilingual"
+  ],
+  "tags": [
+    "heabsy",
+    "glm",
+    "uncensored",
+    "reasoning",
+    "image-text-to-text",
+    "tool-calling",
+    "long-context",
+    "en",
+    "multilingual",
+    "base_model:zai-org/GLM-5.3-Flash",
+    "base_model:finetune:zai-org/GLM-5.3-Flash",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "zai-org/GLM-5.3-Flash",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "DeepSWE v1.1",
+      "metric": "tasks solved, % (mini-swe-agent, 1 attempt)",
+      "value": 69.9
+    },
+    {
+      "task": null,
+      "dataset": "Terminal-Bench 2.1",
+      "metric": "tasks solved, % (Claude Code, 1 attempt)",
+      "value": 84.3
+    },
+    {
+      "task": null,
+      "dataset": "IFBench",
+      "metric": "accuracy, % (official evaluator)",
+      "value": 62.7
+    },
+    {
+      "task": null,
+      "dataset": "MMLU",
+      "metric": "accuracy, % (1,026 questions, logprob answer)",
+      "value": 85.8
+    }
+  ],
+  "sources": []
+}

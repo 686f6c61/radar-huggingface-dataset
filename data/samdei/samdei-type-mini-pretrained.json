@@ -5,7 +5,7 @@
   "author": "samdei",
   "url": "https://huggingface.co/samdei/samdei-type-mini-pretrained",
   "created_at": "2026-11-18T13:40:33.000Z",
-  "updated_at": "2026-11-24T01:37:31.000Z",
+  "updated_at": "2026-12-03T07:56:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "translation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 107,
+  "downloads_30d": 111,
   "trending_score": 0,
   "parameters": 7431611,
   "parameters_human": "7.4M",

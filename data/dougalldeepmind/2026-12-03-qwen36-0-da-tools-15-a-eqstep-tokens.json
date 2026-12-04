@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "dougalldeepmind/2026-12-03-qwen36-0-da-tools-15-a-eqstep-tokens",
+  "slug": "dougalldeepmind-2026-12-03-qwen36-0-da-tools-15-a-eqstep-tokens",
+  "author": "dougalldeepmind",
+  "url": "https://huggingface.co/dougalldeepmind/2026-12-03-qwen36-0-da-tools-15-a-eqstep-tokens",
+  "created_at": "2026-12-03T22:00:04.000Z",
+  "updated_at": "2026-12-03T22:00:11.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1295140182,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Disneyland Paris 1-Day Ticket Prices 2026 – Discounts & Tips",
+      "url": "https://thebettervacation.com/paris/disneyland-paris-one-day-ticket/",
+      "snippet": "Jun 5, 2026 · A 1-day Disneyland Paris ticket starts from approximately €62 (adult) and €57 (child 3–11) for a 1-Park Eco/Mini …Read more"
+    },
+    {
+      "title": "Disneyland Paris Ticket Prices 2026: 1 Day from €62",
+      "url": "https://parklandvoyage.com/en/articles/europe/disneyland-paris-precios-entradas",
+      "snippet": "Quick answer: Disneyland Paris uses date-based pricing. On 19 October 2026 the official website showed adult 1-day dated tickets …Read more"
+    },
+    {
+      "title": "Disneyland Paris Ticket Prices: Current 1-Day & Multi-Day Costs",
+      "url": "https://disneyparknerds.com/disneyland-paris-ticket-prices/",
+      "snippet": "Feb 6, 2026 · See current Disneyland Paris ticket prices for 1-day, 1-park, 2-park and multi-day admission, plus adult and child …Read more"
+    },
+    {
+      "title": "Disneyland Paris prices 2026-2027 ⇒ Ticket, pass and stay rates",
+      "url": "https://tarifs.org/en/disneyland-paris-tickets",
+      "snippet": "22 hours ago · The cheapest entry ticket price for Disneyland Paris is €52 /adult and €48 /child for 1 day & 1 park, during the green …Read more"
+    }
+  ]
+}

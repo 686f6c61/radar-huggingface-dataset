@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "bili-whale-filter/ritrieve-zh-v1-m2v",
+  "slug": "bili-whale-filter-ritrieve-zh-v1-m2v",
+  "author": "bili-whale-filter",
+  "url": "https://huggingface.co/bili-whale-filter/ritrieve-zh-v1-m2v",
+  "created_at": "2026-11-29T13:22:23.000Z",
+  "updated_at": "2026-11-29T13:22:32.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "model2vec",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "model2vec",
+    "safetensors",
+    "embeddings",
+    "static-embeddings",
+    "sentence-transformers",
+    "text-embeddings",
+    "chinese",
+    "bili-whale-filter",
+    "zh",
+    "base_model:richinfoai/ritrieve_zh_v1",
+    "base_model:finetune:richinfoai/ritrieve_zh_v1",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 30,
+  "trending_score": 0,
+  "parameters": 5382656,
+  "parameters_human": "5.4M",
+  "storage_bytes": 10765400,
+  "storage_human": "11 MB",
+  "context_length": null,
+  "base_model": "richinfoai/ritrieve_zh_v1",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

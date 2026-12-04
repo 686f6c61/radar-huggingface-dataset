@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "eaddario/Inkling-2-Mini-DKL",
+  "slug": "eaddario-inkling-2-mini-dkl",
+  "author": "eaddario",
+  "url": "https://huggingface.co/eaddario/Inkling-2-Mini-DKL",
+  "created_at": "2026-12-02T17:17:13.000Z",
+  "updated_at": "2026-12-03T20:33:57.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "quant",
+    "delta-kl",
+    "experimental",
+    "text-generation",
+    "en",
+    "dataset:eaddario/imatrix-calibration",
+    "base_model:thinkingmachines/Inkling-2-Mini",
+    "base_model:quantized:thinkingmachines/Inkling-2-Mini",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 26070385152,
+  "parameters_human": "26.07B",
+  "storage_bytes": 244513625090,
+  "storage_human": "244.5 GB",
+  "context_length": 1048576,
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

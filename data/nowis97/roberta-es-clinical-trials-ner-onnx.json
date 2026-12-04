@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "nowis97/roberta-es-clinical-trials-ner-onnx",
+  "slug": "nowis97-roberta-es-clinical-trials-ner-onnx",
+  "author": "nowis97",
+  "url": "https://huggingface.co/nowis97/roberta-es-clinical-trials-ner-onnx",
+  "created_at": "2026-11-30T01:24:45.000Z",
+  "updated_at": "2026-11-30T01:46:13.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "roberta",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 22,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 124874364,
+  "storage_human": "125 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

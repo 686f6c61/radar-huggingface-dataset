@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "canakyildz/bramblecup-router",
+  "slug": "canakyildz-bramblecup-router",
+  "author": "canakyildz",
+  "url": "https://huggingface.co/canakyildz/bramblecup-router",
+  "created_at": "2026-11-28T20:35:12.000Z",
+  "updated_at": "2026-11-28T20:35:28.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "lora",
+    "text-classification",
+    "customer-support",
+    "en",
+    "base_model:mlx-community/Qwen3.5-0.8B-MLX-4bit",
+    "base_model:adapter:mlx-community/Qwen3.5-0.8B-MLX-4bit",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 28922080,
+  "storage_human": "29 MB",
+  "context_length": null,
+  "base_model": "mlx-community/Qwen3.5-0.8B-MLX-4bit",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

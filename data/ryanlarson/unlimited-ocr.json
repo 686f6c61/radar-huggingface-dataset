@@ -1,0 +1,44 @@
+{
+  "schema": 2,
+  "id": "RyanLarson/Unlimited-OCR",
+  "slug": "ryanlarson-unlimited-ocr",
+  "author": "RyanLarson",
+  "url": "https://huggingface.co/RyanLarson/Unlimited-OCR",
+  "created_at": "2026-11-28T12:44:27.000Z",
+  "updated_at": "2026-11-28T12:49:32.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 538424086,
+  "storage_human": "538 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Walmart | Save Money. Live better.",
+      "url": "https://www.walmart.com/",
+      "snippet": "Shop Walmart.com today for Every Day Low Prices. Join Walmart+ for unlimited free delivery from your store & free shipping with no …Read more"
+    }
+  ]
+}

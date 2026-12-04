@@ -5,7 +5,7 @@
   "author": "robbyant",
   "url": "https://huggingface.co/robbyant/lingbot-map",
   "created_at": "2026-04-16T00:46:33.000Z",
-  "updated_at": "2026-12-01T12:19:06.000Z",
+  "updated_at": "2026-12-03T05:51:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-3d",
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 374,
-  "downloads_30d": 28919,
+  "downloads_30d": 29541,
   "trending_score": 21,
   "parameters": null,
   "parameters_human": null,

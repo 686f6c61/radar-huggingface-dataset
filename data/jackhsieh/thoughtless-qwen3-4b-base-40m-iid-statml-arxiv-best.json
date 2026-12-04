@@ -5,7 +5,7 @@
   "author": "JackHsieh",
   "url": "https://huggingface.co/JackHsieh/Thoughtless.Qwen3-4B-Base.40M-iid.statML-arxiv.best",
   "created_at": "2026-11-10T09:32:56.000Z",
-  "updated_at": "2026-11-10T09:34:49.000Z",
+  "updated_at": "2026-12-03T09:10:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "JackHsieh/standard-CPT.Qwen3-4B-Base.40M.statML-arxiv.best",
+  "renamed_at": "2026-12-04T03:43:20.932Z",
   "benchmarks": [],
   "sources": [
     {

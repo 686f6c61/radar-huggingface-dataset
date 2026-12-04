@@ -1,0 +1,91 @@
+{
+  "schema": 2,
+  "id": "Affine-Earth/vqbit-m8-pro",
+  "slug": "affine-earth-vqbit-m8-pro",
+  "author": "Affine-Earth",
+  "url": "https://huggingface.co/Affine-Earth/vqbit-m8-pro",
+  "created_at": "2026-12-03T12:43:14.000Z",
+  "updated_at": "2026-12-03T20:26:56.000Z",
+  "license": "affine-earth-sovereign-v1",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "affine-earth",
+    "vqbit",
+    "uum-8d",
+    "zero-float",
+    "openrouter",
+    "openai-compatible",
+    "zdr",
+    "long-context",
+    "formal-verification",
+    "math-500",
+    "bigcodebench",
+    "livebench",
+    "gpqa",
+    "swe-bench",
+    "mcp",
+    "text-generation",
+    "en",
+    "dataset:Affine-Earth/Affine.Earth-Benchmarks",
+    "license:other",
+    "model-index",
+    "eval-results",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Mathematical Reasoning",
+      "dataset": "MATH-500",
+      "metric": "Pass@1 (500/500, wrong == 0)",
+      "value": 100
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "BigCodeBench-Hard",
+      "metric": "Pass@1 (147/148, wrong == 0)",
+      "value": 99.32
+    },
+    {
+      "task": "Contamination-Free Reasoning & Coding",
+      "dataset": "LiveBench-2026",
+      "metric": "Overall Pass@1 (619/696, wrong == 0)",
+      "value": 88.94
+    },
+    {
+      "task": "Graduate-Level STEM Reasoning",
+      "dataset": "GPQA-Diamond",
+      "metric": "Exact Zero-Float Pass@1 (175/198, wrong == 0)",
+      "value": 88.38
+    },
+    {
+      "task": "Software Engineering",
+      "dataset": "SWE-bench Verified",
+      "metric": "Resolved (500/500)",
+      "value": 100
+    }
+  ],
+  "sources": []
+}

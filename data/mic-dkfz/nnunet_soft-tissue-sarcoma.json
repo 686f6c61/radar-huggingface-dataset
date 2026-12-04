@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "MIC-DKFZ/nnUNet_soft-tissue-sarcoma",
+  "slug": "mic-dkfz-nnunet_soft-tissue-sarcoma",
+  "author": "MIC-DKFZ",
+  "url": "https://huggingface.co/MIC-DKFZ/nnUNet_soft-tissue-sarcoma",
+  "created_at": "2026-11-30T10:50:40.000Z",
+  "updated_at": "2026-11-30T10:51:15.000Z",
+  "license": "cc-by-3.0",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "nnunet",
+  "languages": [],
+  "tags": [
+    "nnunet",
+    "nnU-Net",
+    "medical-imaging",
+    "segmentation",
+    "license:cc-by-3.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2852111954,
+  "storage_human": "2.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Microsoft account | Sign In or Create Your Account Today – Microsoft",
+      "url": "https://account.microsoft.com/account",
+      "snippet": "Sign In with your Microsoft account. One account. One place to manage it all. Welcome to your account dashboard."
+    },
+    {
+      "title": "Test de microphone",
+      "url": "https://fr.mictests.com/",
+      "snippet": "No need extra driver software, and no need for an external sound card, Only select USB mic as default input in your software …"
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "tssandor/hungarian-diacritics-base",
+  "slug": "tssandor-hungarian-diacritics-base",
+  "author": "tssandor",
+  "url": "https://huggingface.co/tssandor/hungarian-diacritics-base",
+  "created_at": "2026-11-30T01:31:26.000Z",
+  "updated_at": "2026-11-30T01:32:04.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "onnx",
+  "languages": [
+    "hu",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "merahmodels",
+    "hungarian",
+    "diacritics",
+    "diacritic-restoration",
+    "hubert",
+    "hu",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-2",
+    "dataset:HuggingFaceFW/finepdfs",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "base_model:SZTAKI-HLT/hubert-base-cc",
+    "base_model:quantized:SZTAKI-HLT/hubert-base-cc",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 114467646,
+  "storage_human": "114 MB",
+  "context_length": null,
+  "base_model": "SZTAKI-HLT/hubert-base-cc",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Hungarian Diacritic Restoration",
+      "dataset": "tssandor/hungarian-diacritics-bench (minimal_pairs)",
+      "metric": "Minimal-Pair Target Accuracy (Int8 CPU)",
+      "value": 0.9449
+    },
+    {
+      "task": "Hungarian Diacritic Restoration",
+      "dataset": "tssandor/hungarian-diacritics-bench (hunglish_and_code)",
+      "metric": "Protected Token False-Accent Rate (Int8 CPU)",
+      "value": 0.001
+    }
+  ],
+  "sources": []
+}

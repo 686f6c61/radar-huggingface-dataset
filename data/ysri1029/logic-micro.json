@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "YSRI1029/logic-micro",
+  "slug": "ysri1029-logic-micro",
+  "author": "YSRI1029",
+  "url": "https://huggingface.co/YSRI1029/logic-micro",
+  "created_at": "2026-12-02T23:08:10.000Z",
+  "updated_at": "2026-12-03T03:53:30.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "python",
+    "coding",
+    "reasoning",
+    "text-generation",
+    "gguf",
+    "en",
+    "base_model:microsoft/FrogNano-4B-2609",
+    "base_model:finetune:microsoft/FrogNano-4B-2609",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "microsoft/FrogNano-4B-2609",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

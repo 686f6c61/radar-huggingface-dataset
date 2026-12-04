@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Serkan007/facebook-fasttext-dil-tanimlama-kapagi.176.bin",
+  "slug": "serkan007-facebook-fasttext-dil-tanimlama-kapagi-176-bin",
+  "author": "Serkan007",
+  "url": "https://huggingface.co/Serkan007/facebook-fasttext-dil-tanimlama-kapagi.176.bin",
+  "created_at": "2026-12-02T10:24:23.000Z",
+  "updated_at": "2026-12-02T10:30:22.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "fasttext",
+  "languages": [
+    "multilingual"
+  ],
+  "tags": [
+    "fasttext",
+    "language-identification",
+    "lid-176",
+    "text-classification",
+    "multilingual",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 18,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 131266198,
+  "storage_human": "131 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Join us in welcoming Jed Miller, our Senior Non-Resident Fellow! With ...",
+      "url": "https://www.facebook.com/accountabilitylab/videos/join-us-in-welcoming-jed-miller-our-senior-non-resident-fellow-with-more-than-20/1021171563931197/",
+      "snippet": "May 29, 2026 · intersection of accountability and digital transformation, Jed’s work explores how culture, organizational capacity, and …Read more"
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "tssandor/hungarian-diacritics-small",
+  "slug": "tssandor-hungarian-diacritics-small",
+  "author": "tssandor",
+  "url": "https://huggingface.co/tssandor/hungarian-diacritics-small",
+  "created_at": "2026-11-30T01:30:54.000Z",
+  "updated_at": "2026-11-30T01:31:25.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "onnx",
+  "languages": [
+    "hu",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "merahmodels",
+    "hungarian",
+    "diacritics",
+    "diacritic-restoration",
+    "character-level",
+    "onnxruntime-web",
+    "wasm",
+    "hu",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-2",
+    "dataset:HuggingFaceFW/finepdfs",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 46007187,
+  "storage_human": "46 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Hungarian Diacritic Restoration",
+      "dataset": "tssandor/hungarian-diacritics-bench (minimal_pairs)",
+      "metric": "Minimal-Pair Target Accuracy (Int8 CPU & WASM)",
+      "value": 0.8934
+    },
+    {
+      "task": "Hungarian Diacritic Restoration",
+      "dataset": "tssandor/hungarian-diacritics-bench (hunglish_and_code)",
+      "metric": "Protected Token False-Accent Rate (Int8 CPU)",
+      "value": 0.003
+    }
+  ],
+  "sources": []
+}

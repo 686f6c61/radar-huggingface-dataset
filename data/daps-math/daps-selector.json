@@ -36,8 +36,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "DAPS-ETH/DAPS-selector",
+  "renamed_at": "2026-12-04T02:54:49.928Z",
   "benchmarks": [],
   "sources": []
 }

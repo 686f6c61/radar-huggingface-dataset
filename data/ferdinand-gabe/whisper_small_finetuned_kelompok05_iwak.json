@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "Ferdinand-Gabe/whisper_small_finetuned_Kelompok05_iwak",
+  "slug": "ferdinand-gabe-whisper_small_finetuned_kelompok05_iwak",
+  "author": "Ferdinand-Gabe",
+  "url": "https://huggingface.co/Ferdinand-Gabe/whisper_small_finetuned_Kelompok05_iwak",
+  "created_at": "2026-11-29T10:54:00.000Z",
+  "updated_at": "2026-11-29T11:07:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 25,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 966995080,
+  "storage_human": "967 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

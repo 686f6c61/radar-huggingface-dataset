@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "RJaat/gpt-oss-20b-web-extract-lora",
+  "slug": "rjaat-gpt-oss-20b-web-extract-lora",
+  "author": "RJaat",
+  "url": "https://huggingface.co/RJaat/gpt-oss-20b-web-extract-lora",
+  "created_at": "2026-12-03T08:25:09.000Z",
+  "updated_at": "2026-12-03T08:25:57.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "halo-competition",
+    "structured-extraction",
+    "grpo",
+    "lora",
+    "en",
+    "dataset:RJaat/web-extract-v1",
+    "base_model:unsloth/gpt-oss-20b-BF16",
+    "base_model:adapter:unsloth/gpt-oss-20b-BF16",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 91595126,
+  "storage_human": "92 MB",
+  "context_length": null,
+  "base_model": "unsloth/gpt-oss-20b-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

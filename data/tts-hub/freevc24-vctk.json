@@ -5,7 +5,7 @@
   "author": "tts-hub",
   "url": "https://huggingface.co/tts-hub/freevc24-vctk",
   "created_at": "2026-12-03T11:05:59.000Z",
-  "updated_at": "2026-12-03T11:13:57.000Z",
+  "updated_at": "2026-12-03T11:15:17.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "audio-to-audio",

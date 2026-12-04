@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "monomarukunn/oboro-inkling2-lamq-ja-tier2",
+  "slug": "monomarukunn-oboro-inkling2-lamq-ja-tier2",
+  "author": "monomarukunn",
+  "url": "https://huggingface.co/monomarukunn/oboro-inkling2-lamq-ja-tier2",
+  "created_at": "2026-11-29T07:32:14.000Z",
+  "updated_at": "2026-11-29T07:32:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "mlx",
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "lookatmyquant",
+    "ios",
+    "oboro",
+    "ja",
+    "en",
+    "base_model:thinkingmachines/Inkling-2-Mini",
+    "base_model:finetune:thinkingmachines/Inkling-2-Mini",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 364114818,
+  "storage_human": "364 MB",
+  "context_length": null,
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

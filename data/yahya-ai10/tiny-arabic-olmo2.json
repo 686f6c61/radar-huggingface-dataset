@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "yahya-ai10/tiny-arabic-olmo2",
+  "slug": "yahya-ai10-tiny-arabic-olmo2",
+  "author": "yahya-ai10",
+  "url": "https://huggingface.co/yahya-ai10/tiny-arabic-olmo2",
+  "created_at": "2026-12-02T21:06:05.000Z",
+  "updated_at": "2026-12-02T21:27:46.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "olmo-core",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "olmo-core",
+    "safetensors",
+    "olmo",
+    "pretraining",
+    "arabic",
+    "from-scratch",
+    "student-project",
+    "text-generation",
+    "ar",
+    "dataset:wikimedia/wikipedia",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 11800832,
+  "parameters_human": "11.8M",
+  "storage_bytes": 47207984,
+  "storage_human": "47 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Yahya (name) - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Yahya_(name)",
+      "snippet": "Yahya, Yahyo, or Yahiya (Arabic: يحيى, romanized: Yaḥyā) is a masculine given name and surname of Arabic origin. In the Qur'an, …Read more"
+    }
+  ]
+}

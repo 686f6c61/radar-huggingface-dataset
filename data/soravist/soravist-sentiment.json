@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "soravist/soravist-sentiment",
+  "slug": "soravist-soravist-sentiment",
+  "author": "soravist",
+  "url": "https://huggingface.co/soravist/soravist-sentiment",
+  "created_at": "2026-12-01T09:21:21.000Z",
+  "updated_at": "2026-12-01T09:21:43.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers.js",
+  "languages": [
+    "id"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "roberta",
+    "text-classification",
+    "sentiment-analysis",
+    "indonesian",
+    "id",
+    "base_model:w11wo/indonesian-roberta-base-sentiment-classifier",
+    "base_model:quantized:w11wo/indonesian-roberta-base-sentiment-classifier",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 34,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 125969308,
+  "storage_human": "126 MB",
+  "context_length": null,
+  "base_model": "w11wo/indonesian-roberta-base-sentiment-classifier",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

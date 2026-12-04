@@ -1,0 +1,113 @@
+{
+  "schema": 2,
+  "id": "viswamaicoe/vachik-bhava-indic-82M-full",
+  "slug": "viswamaicoe-vachik-bhava-indic-82m-full",
+  "author": "viswamaicoe",
+  "url": "https://huggingface.co/viswamaicoe/vachik-bhava-indic-82M-full",
+  "created_at": "2026-12-02T18:38:31.000Z",
+  "updated_at": "2026-12-02T18:39:11.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "te",
+    "kn",
+    "ml",
+    "ta",
+    "hi",
+    "mr",
+    "bn",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "vachik-bhava",
+    "text-to-speech",
+    "tts",
+    "vachik",
+    "kokoro",
+    "styletts2",
+    "indic",
+    "telugu",
+    "kannada",
+    "malayalam",
+    "tamil",
+    "hindi",
+    "marathi",
+    "bengali",
+    "indian-english",
+    "te",
+    "kn",
+    "ml",
+    "ta",
+    "hi",
+    "mr",
+    "bn",
+    "en",
+    "base_model:hexgrad/Kokoro-82M",
+    "base_model:finetune:hexgrad/Kokoro-82M",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 1,
+  "trending_score": 0,
+  "parameters": 81777868,
+  "parameters_human": "81.8M",
+  "storage_bytes": 327201712,
+  "storage_human": "327 MB",
+  "context_length": null,
+  "base_model": "hexgrad/Kokoro-82M",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text-to-Speech",
+      "dataset": "Unseen call-centre sentences, Hindi (30)",
+      "metric": "CER % (IndicConformer-600M)",
+      "value": 1.15
+    },
+    {
+      "task": "Text-to-Speech",
+      "dataset": "Unseen call-centre sentences, Hindi (30)",
+      "metric": "Predicted MOS (UTMOS22)",
+      "value": 3.81
+    },
+    {
+      "task": "Text-to-Speech",
+      "dataset": "Unseen call-centre sentences, Telugu (30)",
+      "metric": "CER % (IndicConformer-600M)",
+      "value": 0.43
+    },
+    {
+      "task": "Text-to-Speech",
+      "dataset": "Unseen call-centre sentences, Telugu (30)",
+      "metric": "Predicted MOS (UTMOS22)",
+      "value": 3.65
+    },
+    {
+      "task": "Text-to-Speech",
+      "dataset": "Held-out Indian-English sentences (50), voice en_ta_f",
+      "metric": "WER % (Whisper large-v3)",
+      "value": 3.4
+    },
+    {
+      "task": "Text-to-Speech",
+      "dataset": "Held-out Indian-English sentences (50), voice en_ta_f",
+      "metric": "Predicted MOS (UTMOS22)",
+      "value": 4.18
+    }
+  ],
+  "sources": []
+}

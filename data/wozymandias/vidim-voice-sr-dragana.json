@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "wozymandias/vidim-voice-sr-dragana",
+  "slug": "wozymandias-vidim-voice-sr-dragana",
+  "author": "wozymandias",
+  "url": "https://huggingface.co/wozymandias/vidim-voice-sr-dragana",
+  "created_at": "2026-12-03T23:12:30.000Z",
+  "updated_at": "2026-12-03T23:12:51.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "piper",
+  "languages": [
+    "sr"
+  ],
+  "tags": [
+    "piper",
+    "onnx",
+    "vits",
+    "sherpa-onnx",
+    "android",
+    "text-to-speech",
+    "sr",
+    "dataset:daremc86/serbian_common_voice",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 63516291,
+  "storage_human": "64 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "Artefacts/who-is-it-knocker",
+  "slug": "artefacts-who-is-it-knocker",
+  "author": "Artefacts",
+  "url": "https://huggingface.co/Artefacts/who-is-it-knocker",
+  "created_at": "2026-12-01T18:56:57.000Z",
+  "updated_at": "2026-12-01T18:57:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "robotics",
+    "reinforcement-learning",
+    "so-101",
+    "isaac-lab",
+    "torchscript",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3719030,
+  "storage_human": "4 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Artefacts - Encyclopédie collaborative en ligne des petits objets ...",
+      "url": "https://artefacts.mom.fr/",
+      "snippet": "artefacts Encyclopédie collaborative en ligne des objets archéologiques entrer enter"
+    },
+    {
+      "title": "Artefacts - Encyclopédie en ligne des petits objets archéologiques",
+      "url": "https://artefacts.mom.fr/fr/home.php",
+      "snippet": "Artefacts est avant tout un outil, mais cet outil, c'est le vôtre ! NB : l'ensemble de la documentation d'Artefacts provient de recherches …"
+    }
+  ]
+}

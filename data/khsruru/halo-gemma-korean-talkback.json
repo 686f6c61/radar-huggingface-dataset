@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "khsruru/halo-gemma-korean-talkback",
+  "slug": "khsruru-halo-gemma-korean-talkback",
+  "author": "khsruru",
+  "url": "https://huggingface.co/khsruru/halo-gemma-korean-talkback",
+  "created_at": "2026-12-02T23:15:21.000Z",
+  "updated_at": "2026-12-03T14:49:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "halo",
+    "accessibility",
+    "talkback",
+    "text-generation",
+    "ko",
+    "base_model:google/gemma-4-26B-A4B-it",
+    "base_model:adapter:google/gemma-4-26B-A4B-it",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 138078144,
+  "storage_human": "138 MB",
+  "context_length": null,
+  "base_model": "google/gemma-4-26B-A4B-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

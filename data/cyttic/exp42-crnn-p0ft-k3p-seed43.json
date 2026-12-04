@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "cyttic/exp42-crnn-p0ft-k3p-seed43",
+  "slug": "cyttic-exp42-crnn-p0ft-k3p-seed43",
+  "author": "cyttic",
+  "url": "https://huggingface.co/cyttic/exp42-crnn-p0ft-k3p-seed43",
+  "created_at": "2026-12-02T06:37:18.000Z",
+  "updated_at": "2026-12-02T06:37:37.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5329926,
+  "parameters_human": "5.3M",
+  "storage_bytes": 21325256,
+  "storage_human": "21 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

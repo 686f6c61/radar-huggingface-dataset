@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "AnandTharad/legal-conformer-ctc-en-wide",
+  "slug": "anandtharad-legal-conformer-ctc-en-wide",
+  "author": "AnandTharad",
+  "url": "https://huggingface.co/AnandTharad/legal-conformer-ctc-en-wide",
+  "created_at": "2026-12-02T20:07:25.000Z",
+  "updated_at": "2026-12-03T19:29:38.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "nemo",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "nemo",
+    "conformer",
+    "ctc",
+    "adapter",
+    "legal",
+    "indian-english",
+    "courtroom",
+    "automatic-speech-recognition",
+    "en",
+    "dataset:AnandTharad/Legal-ASR",
+    "base_model:nvidia/stt_en_conformer_ctc_large",
+    "base_model:finetune:nvidia/stt_en_conformer_ctc_large",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 8,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 983060480,
+  "storage_human": "983 MB",
+  "context_length": null,
+  "base_model": "nvidia/stt_en_conformer_ctc_large",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Legal-ASR test (all spans)",
+      "metric": null,
+      "value": 8.078
+    },
+    {
+      "task": null,
+      "dataset": "Legal-ASR test (clean spans)",
+      "metric": null,
+      "value": 3.931
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean (1000 utterances)",
+      "metric": null,
+      "value": 3.096
+    }
+  ],
+  "sources": []
+}

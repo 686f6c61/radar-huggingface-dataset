@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "Edubel/enrutaia-beto-e4",
+  "slug": "edubel-enrutaia-beto-e4",
+  "author": "Edubel",
+  "url": "https://huggingface.co/Edubel/enrutaia-beto-e4",
+  "created_at": "2026-12-03T02:14:27.000Z",
+  "updated_at": "2026-12-03T02:14:55.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "es"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "text-classification",
+    "es",
+    "base_model:dccuchile/bert-base-spanish-wwm-uncased",
+    "base_model:finetune:dccuchile/bert-base-spanish-wwm-uncased",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 16,
+  "trending_score": 0,
+  "parameters": 109864722,
+  "parameters_human": "109.9M",
+  "storage_bytes": 439482424,
+  "storage_human": "439 MB",
+  "context_length": null,
+  "base_model": "dccuchile/bert-base-spanish-wwm-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "webbrain-one",
   "url": "https://huggingface.co/webbrain-one/Nanbeige4.3-33B-NVFP4",
   "created_at": "2026-10-25T17:19:39.000Z",
-  "updated_at": "2026-10-25T20:31:25.000Z",
+  "updated_at": "2026-12-03T05:25:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 23,
-  "downloads_30d": 715,
+  "downloads_30d": 722,
   "trending_score": 14,
   "parameters": 19676626648,
   "parameters_human": "19.68B",

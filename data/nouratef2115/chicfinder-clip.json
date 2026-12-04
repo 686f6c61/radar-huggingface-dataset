@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "NourAtef2115/chicfinder-clip",
+  "slug": "nouratef2115-chicfinder-clip",
+  "author": "NourAtef2115",
+  "url": "https://huggingface.co/NourAtef2115/chicfinder-clip",
+  "created_at": "2026-12-04T02:18:37.000Z",
+  "updated_at": "2026-12-04T02:19:42.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-feature-extraction",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "clip",
+    "zero-shot-image-classification",
+    "fashion-clip",
+    "fashion",
+    "image-retrieval",
+    "visual-search",
+    "image-similarity",
+    "e-commerce",
+    "egypt",
+    "image-feature-extraction",
+    "en",
+    "base_model:patrickjohncyh/fashion-clip",
+    "base_model:finetune:patrickjohncyh/fashion-clip",
+    "license:mit",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 151277312,
+  "parameters_human": "151.3M",
+  "storage_bytes": 605489375,
+  "storage_human": "605 MB",
+  "context_length": null,
+  "base_model": "patrickjohncyh/fashion-clip",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Same-product image retrieval",
+      "dataset": "ChicFinder validation split (1,066 held-out products)",
+      "metric": "Top-1 accuracy (%)",
+      "value": 74.11
+    },
+    {
+      "task": "Same-product image retrieval",
+      "dataset": "ChicFinder validation split (1,066 held-out products)",
+      "metric": "Top-5 accuracy (%)",
+      "value": 91.74
+    }
+  ],
+  "sources": []
+}

@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "LMUxVienna/Repo2026_task2",
+  "slug": "lmuxvienna-repo2026_task2",
+  "author": "LMUxVienna",
+  "url": "https://huggingface.co/LMUxVienna/Repo2026_task2",
+  "created_at": "2026-11-28T18:19:47.000Z",
+  "updated_at": "2026-11-28T18:21:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_vl",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 4830581248,
+  "parameters_human": "4.83B",
+  "storage_bytes": 9672857801,
+  "storage_human": "9.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

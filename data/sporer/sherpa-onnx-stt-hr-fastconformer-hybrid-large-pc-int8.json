@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Sporer/sherpa-onnx-stt-hr-fastconformer-hybrid-large-pc-int8",
+  "slug": "sporer-sherpa-onnx-stt-hr-fastconformer-hybrid-large-pc-int8",
+  "author": "Sporer",
+  "url": "https://huggingface.co/Sporer/sherpa-onnx-stt-hr-fastconformer-hybrid-large-pc-int8",
+  "created_at": "2026-11-29T09:00:16.000Z",
+  "updated_at": "2026-11-29T09:04:14.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "nemo",
+  "languages": [
+    "hr"
+  ],
+  "tags": [
+    "nemo",
+    "onnx",
+    "sherpa-onnx",
+    "asr",
+    "croatian",
+    "fastconformer",
+    "transducer",
+    "hr",
+    "base_model:nvidia/stt_hr_fastconformer_hybrid_large_pc",
+    "base_model:quantized:nvidia/stt_hr_fastconformer_hybrid_large_pc",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 135491613,
+  "storage_human": "135 MB",
+  "context_length": null,
+  "base_model": "nvidia/stt_hr_fastconformer_hybrid_large_pc",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

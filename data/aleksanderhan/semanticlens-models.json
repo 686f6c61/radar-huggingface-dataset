@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "aleksanderhan/semanticlens-models",
+  "slug": "aleksanderhan-semanticlens-models",
+  "author": "aleksanderhan",
+  "url": "https://huggingface.co/aleksanderhan/semanticlens-models",
+  "created_at": "2026-12-03T08:38:49.000Z",
+  "updated_at": "2026-12-03T08:39:59.000Z",
+  "license": "mixed-nvidia-open-model-apache-2.0-mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "webgpu",
+    "open-vocabulary-segmentation",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 4183102175,
+  "storage_human": "4.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

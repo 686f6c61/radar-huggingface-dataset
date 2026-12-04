@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "holdoutlabs/gamedecider-gemma4-26b",
+  "slug": "holdoutlabs-gamedecider-gemma4-26b",
+  "author": "holdoutlabs",
+  "url": "https://huggingface.co/holdoutlabs/gamedecider-gemma4-26b",
+  "created_at": "2026-11-30T17:51:07.000Z",
+  "updated_at": "2026-12-01T00:02:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "lora",
+    "gemma4",
+    "game-ai",
+    "npc",
+    "decision-model",
+    "calibration",
+    "text-generation",
+    "en",
+    "base_model:google/gemma-4-26B-A4B-it",
+    "base_model:adapter:google/gemma-4-26B-A4B-it",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 74393144,
+  "storage_human": "74 MB",
+  "context_length": null,
+  "base_model": "google/gemma-4-26B-A4B-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

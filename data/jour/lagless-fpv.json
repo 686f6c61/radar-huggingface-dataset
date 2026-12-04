@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "Jour/lagless-fpv",
+  "slug": "jour-lagless-fpv",
+  "author": "Jour",
+  "url": "https://huggingface.co/Jour/lagless-fpv",
+  "created_at": "2026-12-03T22:35:08.000Z",
+  "updated_at": "2026-12-03T22:35:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "video-to-video",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "fpv",
+    "drone",
+    "video-denoising",
+    "frame-extrapolation",
+    "latency-compensation",
+    "real-time",
+    "world-model",
+    "video-to-video",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 194833622,
+  "storage_human": "195 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Jour · Salades, bowls et juice bar depuis 2003",
+      "url": "https://jour.fr/",
+      "snippet": "Commander maintenant Pour mon entreprise L’univers Jour Nous découvrir. Bien manger, sans règles ni compromis. Découvrez …Read more"
+    },
+    {
+      "title": "Jour — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Jour",
+      "snippet": "Le jour ou la journée est l'intervalle de temps qui sépare le lever du coucher du Soleil. Le matin, le plein jour est précédé par l' aube …Read more"
+    },
+    {
+      "title": "Nombre de jours entre deux dates, jour de fin inclus ou non",
+      "url": "https://www.calendriergratuit.fr/nombre-de-jours-entre-2-dates.html",
+      "snippet": "22 hours ago · Calculez instantanément le nombre de jours entre deux dates : total en jours, conversion en semaines, années et …Read more"
+    },
+    {
+      "title": "Jour de Fête - Déguisements, Articles de Fête, Anniversaire et Mariage",
+      "url": "https://www.boutique-jourdefete.com/",
+      "snippet": "Retrouvez sur Jour de Fête un large choix de déguisements, d'articles de décoration et d'idées cadeaux pour réussir toutes vos …Read more"
+    },
+    {
+      "title": "Définitions : jour, jours - Dictionnaire de français Larousse",
+      "url": "https://www.larousse.fr/dictionnaires/francais/jour/45030",
+      "snippet": "Un jour est un vide ménagé dans le tissu, en couture, ou dans la maçonnerie, en architecture. L'usage veut que l'on écrive un …Read more"
+    }
+  ]
+}

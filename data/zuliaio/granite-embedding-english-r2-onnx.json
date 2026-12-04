@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "zuliaio/granite-embedding-english-r2-onnx",
+  "slug": "zuliaio-granite-embedding-english-r2-onnx",
+  "author": "zuliaio",
+  "url": "https://huggingface.co/zuliaio/granite-embedding-english-r2-onnx",
+  "created_at": "2026-12-02T19:31:43.000Z",
+  "updated_at": "2026-12-02T19:32:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "modernbert",
+    "granite",
+    "embeddings",
+    "feature-extraction",
+    "en",
+    "arxiv:2508.21085",
+    "base_model:ibm-granite/granite-embedding-english-r2",
+    "base_model:quantized:ibm-granite/granite-embedding-english-r2",
+    "license:apache-2.0",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 24,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 895126783,
+  "storage_human": "895 MB",
+  "context_length": null,
+  "base_model": "ibm-granite/granite-embedding-english-r2",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

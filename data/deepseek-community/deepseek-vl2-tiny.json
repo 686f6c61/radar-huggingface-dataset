@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "deepseek-community/deepseek-vl2-tiny",
+  "slug": "deepseek-community-deepseek-vl2-tiny",
+  "author": "deepseek-community",
+  "url": "https://huggingface.co/deepseek-community/deepseek-vl2-tiny",
+  "created_at": "2026-12-03T05:53:16.000Z",
+  "updated_at": "2026-12-03T05:53:16.000Z",
+  "license": "deepseek",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "deepseek_vl_v2",
+    "text-generation",
+    "image-text-to-text",
+    "conversational",
+    "arxiv:2412.10302",
+    "base_model:deepseek-ai/deepseek-vl2-tiny",
+    "base_model:finetune:deepseek-ai/deepseek-vl2-tiny",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 4,
+  "trending_score": 0,
+  "parameters": 3355263088,
+  "parameters_human": "3.36B",
+  "storage_bytes": 6710603384,
+  "storage_human": "6.7 GB",
+  "context_length": null,
+  "base_model": "deepseek-ai/deepseek-vl2-tiny",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "DeepSeek | Into the Unknown",
+      "url": "https://www.deepseek.com/",
+      "snippet": "DeepSeek is an AI research company focused on building world-leading general artificial intelligence. We develop and open-source …"
+    },
+    {
+      "title": "DeepSeek | API Platform",
+      "url": "https://www.deepseek.com/en/platform/",
+      "snippet": "Build new products, experiences, and workflows with the DeepSeek V4 series Start Building View API Docs"
+    },
+    {
+      "title": "DeepSeek App",
+      "url": "https://download.deepseek.com/",
+      "snippet": "下载 DeepSeek 应用 - 您的智能助手，随时随地享受 AI 服务。 支持 iOS 和 Android 平台。 | Download DeepSeek App - Your …"
+    },
+    {
+      "title": "DeepSeek · GitHub",
+      "url": "https://github.com/deepseek-ai",
+      "snippet": "DeepInfer Public DeepInfer: High-performance, large-scale inference framework for DeepSeek models Python 27.6k 3.4k"
+    },
+    {
+      "title": "DeepSeek — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/DeepSeek",
+      "snippet": "Début 2025, DeepSeek dévoile son IA, qui est publiée en open source (sous licence MIT). Ses performances sont comparables, …"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "talkxo/saymore-e1",
+  "slug": "talkxo-saymore-e1",
+  "author": "talkxo",
+  "url": "https://huggingface.co/talkxo/saymore-e1",
+  "created_at": "2026-12-03T08:22:48.000Z",
+  "updated_at": "2026-12-03T08:25:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "hi"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "saymore",
+    "en",
+    "hi",
+    "base_model:Qwen/Qwen3.5-0.8B-Base",
+    "base_model:quantized:Qwen/Qwen3.5-0.8B-Base",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 772845888,
+  "parameters_human": "772.8M",
+  "storage_bytes": 541903424,
+  "storage_human": "542 MB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-0.8B-Base",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

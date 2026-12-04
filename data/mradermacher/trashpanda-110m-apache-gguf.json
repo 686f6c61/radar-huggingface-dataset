@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/trashpanda-110m-apache-GGUF",
+  "slug": "mradermacher-trashpanda-110m-apache-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/trashpanda-110m-apache-GGUF",
+  "created_at": "2026-12-03T12:26:39.000Z",
+  "updated_at": "2026-12-03T12:29:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "trashpanda",
+    "llama",
+    "base-model",
+    "code",
+    "en",
+    "base_model:ata-systems/trashpanda-110m-apache",
+    "base_model:quantized:ata-systems/trashpanda-110m-apache",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 109529856,
+  "parameters_human": "109.5M",
+  "storage_bytes": 1033297152,
+  "storage_human": "1.0 GB",
+  "context_length": 512,
+  "base_model": "ata-systems/trashpanda-110m-apache",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

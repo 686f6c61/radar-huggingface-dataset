@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "lizabugir/mamaylm-4b-ukr-school-math-pot",
+  "slug": "lizabugir-mamaylm-4b-ukr-school-math-pot",
+  "author": "lizabugir",
+  "url": "https://huggingface.co/lizabugir/mamaylm-4b-ukr-school-math-pot",
+  "created_at": "2026-11-30T02:08:51.000Z",
+  "updated_at": "2026-12-03T10:33:40.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "math",
+    "ukrainian",
+    "gemma3",
+    "tool-use",
+    "uk",
+    "base_model:INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+    "base_model:adapter:INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 21,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 276635066,
+  "storage_human": "277 MB",
+  "context_length": null,
+  "base_model": "INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

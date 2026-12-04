@@ -1,0 +1,221 @@
+{
+  "schema": 2,
+  "id": "benaiah-ai/still-ask-nod-1",
+  "slug": "benaiah-ai-still-ask-nod-1",
+  "author": "benaiah-ai",
+  "url": "https://huggingface.co/benaiah-ai/still-ask-nod-1",
+  "created_at": "2026-11-30T07:27:38.000Z",
+  "updated_at": "2026-12-01T08:35:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "other",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "eeg",
+    "brain-computer-interface",
+    "bci",
+    "p300",
+    "ssvep",
+    "assistive-technology",
+    "accessibility",
+    "als",
+    "dry-electrodes",
+    "braindecode",
+    "safetensors",
+    "nod-eval",
+    "other",
+    "dataset:benaiah-ai/nod-eval",
+    "base_model:weighting666/CBraMod",
+    "base_model:finetune:weighting666/CBraMod",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 15,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 243251248,
+  "storage_human": "243 MB",
+  "context_length": null,
+  "base_model": "weighting666/CBraMod",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval v1 TEST: New user, no setup, dry (bi2014a, 16 people)",
+      "metric": "Choice accuracy @3 (%, mean over held-out people, 3 seeds)",
+      "value": 52.6
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval v1 TEST: 3-minute setup, gel (Noble 2024, 3 people)",
+      "metric": "Choice accuracy @3 (%, mean over held-out people, 3 seeds)",
+      "value": 93.3
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval v1 TEST: People with ALS, new user, dry (Study N, 3 people)",
+      "metric": "Choice accuracy @5 (%, mean over held-out people, 3 seeds)",
+      "value": 13
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval v1 TEST: People with ALS, new user, wet (Study N, 3 people)",
+      "metric": "Choice accuracy @5 (%, mean over held-out people, 3 seeds)",
+      "value": 91.7
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval v1 TEST: People with ALS, 3-minute setup, dry (Study N, 3 people)",
+      "metric": "Choice accuracy @5 (%, mean over held-out people, 3 seeds)",
+      "value": 34.3
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval v1 TEST: People with ALS, 3-minute setup, wet (Study N, 3 people)",
+      "metric": "Choice accuracy @5 (%, mean over held-out people, 3 seeds)",
+      "value": 100
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval v1 TEST: setup to reach 90% (Noble 2024, gel)",
+      "metric": "Minutes of per-person setup data (stimulation time, frozen v1 metric) to reach 90% mean accuracy (lower is better)",
+      "value": 2
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval EXT2 (bigP3BCI Study Q, fresh external test): Study Q (gel, without ALS), new user, no setup (every session)",
+      "metric": "Choice accuracy @5 (%)",
+      "value": 36.6
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval EXT2 (bigP3BCI Study Q, fresh external test): Study Q (gel, without ALS), new user, no setup (every session)",
+      "metric": "Single-flash AUC",
+      "value": 0.701
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval EXT2 (bigP3BCI Study Q, fresh external test): Study Q, 3-minute setup (first eligible session)",
+      "metric": "Choice accuracy @5 (%)",
+      "value": 64
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval EXT2 (bigP3BCI Study Q, fresh external test): Study Q, 3-minute setup (first eligible session)",
+      "metric": "Single-flash AUC",
+      "value": 0.802
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval external test: Study F (gel, ALS), new user, no setup",
+      "metric": "Choice accuracy @5 (%)",
+      "value": 67.1
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval external test: Study F (gel, ALS), 3-minute setup (first session)",
+      "metric": "Choice accuracy @5 (%)",
+      "value": 78.3
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval external test: BCI-FIT (dry, ALS), new user, no setup (all Matrix flashes)",
+      "metric": "Choice accuracy @1 (%)",
+      "value": 19.2
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval external test: BCI-FIT (dry, ALS), 3-minute setup (first session, copy-spelling)",
+      "metric": "Choice accuracy @1 (%)",
+      "value": 39.1
+    },
+    {
+      "task": "SSVEP choice decoding (12 targets)",
+      "dataset": "Nod Eval v1 TEST: SSVEP, dry, 8 ch, new user (Wearable SSVEP)",
+      "metric": "Accuracy @1 s (%, mean over held-out people, 3 seeds)",
+      "value": 63.8
+    },
+    {
+      "task": "SSVEP choice decoding (12 targets)",
+      "dataset": "Nod Eval v1 TEST: SSVEP, wet, 8 ch, new user (Wearable SSVEP)",
+      "metric": "Accuracy @1 s (%, mean over held-out people, 3 seeds)",
+      "value": 79.5
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval v1 TEST: new user, no setup (dry): bi2014a",
+      "metric": "Choice accuracy @3 (%)",
+      "value": 32.5
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval v1 TEST: 3-minute setup (gel): Noble 2024",
+      "metric": "Choice accuracy @3 (%)",
+      "value": 96.3
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval v1 TEST: ALS, new user, dry: Study N",
+      "metric": "Choice accuracy @5 (%)",
+      "value": 23.1
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval v1 TEST: ALS, new user, wet: Study N",
+      "metric": "Choice accuracy @5 (%)",
+      "value": 65.7
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval v1 TEST: ALS, 3-minute setup, dry: Study N",
+      "metric": "Choice accuracy @5 (%)",
+      "value": 36.1
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval v1 TEST: ALS, 3-minute setup, wet: Study N",
+      "metric": "Choice accuracy @5 (%)",
+      "value": 98.1
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval external test: Study F (gel, ALS), new user, no setup",
+      "metric": "Choice accuracy @5 (%)",
+      "value": 50.5
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval external test: Study F (gel, ALS), 3-minute setup (first session)",
+      "metric": "Choice accuracy @5 (%)",
+      "value": 80.8
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval external test: BCI-FIT (dry, ALS), new user, no setup (all Matrix flashes)",
+      "metric": "Choice accuracy @1 (%)",
+      "value": 13.2
+    },
+    {
+      "task": "P300 choice decoding (36 options)",
+      "dataset": "Nod Eval external test: BCI-FIT (dry, ALS), 3-minute setup (first session, copy-spelling)",
+      "metric": "Choice accuracy @1 (%)",
+      "value": 39.8
+    }
+  ],
+  "sources": []
+}

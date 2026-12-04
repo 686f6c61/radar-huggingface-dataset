@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "brianwskim/cas_v1.0",
+  "slug": "brianwskim-cas_v1-0",
+  "author": "brianwskim",
+  "url": "https://huggingface.co/brianwskim/cas_v1.0",
+  "created_at": "2026-12-03T00:41:17.000Z",
+  "updated_at": "2026-12-03T05:02:08.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "python",
+    "image-segmentation",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 848962002,
+  "storage_human": "849 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

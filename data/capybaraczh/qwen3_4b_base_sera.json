@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "capybaraczh/qwen3_4B_Base_SERA",
+  "slug": "capybaraczh-qwen3_4b_base_sera",
+  "author": "capybaraczh",
+  "url": "https://huggingface.co/capybaraczh/qwen3_4B_Base_SERA",
+  "created_at": "2026-11-29T07:08:26.000Z",
+  "updated_at": "2026-11-29T08:52:43.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3",
+    "arxiv:2609.36552",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 18,
+  "trending_score": 0,
+  "parameters": 4411424256,
+  "parameters_human": "4.41B",
+  "storage_bytes": 8834317110,
+  "storage_human": "8.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

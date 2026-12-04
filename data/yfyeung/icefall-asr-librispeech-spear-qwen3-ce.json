@@ -1,0 +1,199 @@
+{
+  "schema": 2,
+  "id": "yfyeung/icefall-asr-librispeech-spear-qwen3-ce",
+  "slug": "yfyeung-icefall-asr-librispeech-spear-qwen3-ce",
+  "author": "yfyeung",
+  "url": "https://huggingface.co/yfyeung/icefall-asr-librispeech-spear-qwen3-ce",
+  "created_at": "2026-11-28T12:02:12.000Z",
+  "updated_at": "2026-11-28T14:43:35.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "icefall",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "icefall",
+    "safetensors",
+    "speech",
+    "lora",
+    "spear",
+    "qwen3",
+    "automatic-speech-recognition",
+    "en",
+    "dataset:openslr/librispeech_asr",
+    "base_model:Qwen/Qwen3-0.6B",
+    "base_model:adapter:Qwen/Qwen3-0.6B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8901010471,
+  "storage_human": "8.9 GB",
+  "context_length": null,
+  "base_model": "marcoyang/spear-xlarge-speech-audio-v2, Qwen/Qwen3-0.6B, Qwen/Qwen3-1.7B, Qwen/Qwen3-4B, Qwen/Qwen3-8B, Qwen/Qwen3-14B, Qwen/Qwen3-32B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-clean",
+      "metric": "WER",
+      "value": 2.0370511259890445
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-other",
+      "metric": "WER",
+      "value": 3.847696922224557
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-clean",
+      "metric": "WER",
+      "value": 2.0047169811320753
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-other",
+      "metric": "WER",
+      "value": 3.650917983302447
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-clean",
+      "metric": "WER",
+      "value": 1.9647748021911138
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-other",
+      "metric": "WER",
+      "value": 3.731157938979424
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-clean",
+      "metric": "WER",
+      "value": 1.8601643335362141
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-other",
+      "metric": "WER",
+      "value": 3.6050665800584607
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-clean",
+      "metric": "WER",
+      "value": 1.8525562994522216
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-other",
+      "metric": "WER",
+      "value": 3.4025562157308524
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-clean",
+      "metric": "WER",
+      "value": 1.8202221545952526
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-other",
+      "metric": "WER",
+      "value": 3.2707334314043903
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-clean",
+      "metric": "WER",
+      "value": 1.7460438222763237
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-other",
+      "metric": "WER",
+      "value": 3.2783753319450546
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-clean",
+      "metric": "WER",
+      "value": 1.7232197200243458
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-other",
+      "metric": "WER",
+      "value": 3.1752096746460845
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-clean",
+      "metric": "WER",
+      "value": 1.5596469872185028
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-other",
+      "metric": "WER",
+      "value": 3.0758649676174463
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-clean",
+      "metric": "WER",
+      "value": 1.5368228849665246
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-other",
+      "metric": "WER",
+      "value": 2.9956250119404695
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-clean",
+      "metric": "WER",
+      "value": 1.683277541083384
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-other",
+      "metric": "WER",
+      "value": 2.982251685994307
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-clean",
+      "metric": "WER",
+      "value": 1.6547474132684115
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-other",
+      "metric": "WER",
+      "value": 2.90201173031733
+    }
+  ],
+  "sources": []
+}

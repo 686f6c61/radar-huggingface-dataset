@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "NurekeKZ/kz-support-lora-qwen3-4b",
+  "slug": "nurekekz-kz-support-lora-qwen3-4b",
+  "author": "NurekeKZ",
+  "url": "https://huggingface.co/NurekeKZ/kz-support-lora-qwen3-4b",
+  "created_at": "2026-12-04T02:41:48.000Z",
+  "updated_at": "2026-12-04T02:42:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "kk",
+    "ru"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "qlora",
+    "tool-calling",
+    "function-calling",
+    "unsloth",
+    "text-generation",
+    "kk",
+    "ru",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:adapter:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 132187888,
+  "storage_human": "132 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "DeepLのプランについて – DeepLヘルプセンター | どんなことでお困 …",
+      "url": "https://support.deepl.com/hc/ja/articles/360019924499-DeepL%E3%81%AE%E3%83%97%E3%83%A9%E3%83%B3%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6",
+      "snippet": "DeepL翻訳 Voice Write API エンタープライズ 試用期間 よくある質問 DeepLでは、DeepLのAI技術を基盤とした翻訳、テキスト改 …"
+    }
+  ]
+}

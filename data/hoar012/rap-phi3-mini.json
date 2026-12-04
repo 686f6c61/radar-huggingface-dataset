@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Hoar012/RAP-Phi3-mini",
+  "slug": "hoar012-rap-phi3-mini",
+  "author": "Hoar012",
+  "url": "https://huggingface.co/Hoar012/RAP-Phi3-mini",
+  "created_at": "2024-11-24T12:03:05.000Z",
+  "updated_at": "2026-12-04T01:44:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "llava_phi",
+    "vision",
+    "language",
+    "multimodal",
+    "personalization",
+    "en",
+    "arxiv:2410.13360",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 10,
+  "trending_score": 0,
+  "parameters": 4137016320,
+  "parameters_human": "4.14B",
+  "storage_bytes": 8274616347,
+  "storage_human": "8.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

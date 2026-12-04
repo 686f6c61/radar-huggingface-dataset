@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "mohsinarf/flow_matching_unet_pusht",
+  "slug": "mohsinarf-flow_matching_unet_pusht",
+  "author": "mohsinarf",
+  "url": "https://huggingface.co/mohsinarf/flow_matching_unet_pusht",
+  "created_at": "2026-12-01T01:45:01.000Z",
+  "updated_at": "2026-12-01T01:48:10.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "robotics",
+    "imitation-learning",
+    "flow-matching",
+    "diffusion-policy",
+    "pusht",
+    "dataset:lerobot/pusht",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 29,
+  "trending_score": 0,
+  "parameters": 262709044,
+  "parameters_human": "262.7M",
+  "storage_bytes": 1050869856,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "PushT (gym-pusht)",
+      "dataset": "PushT",
+      "metric": "Success rate, coverage >= 0.95, Euler 16 (50 episodes)",
+      "value": 74
+    }
+  ],
+  "sources": []
+}

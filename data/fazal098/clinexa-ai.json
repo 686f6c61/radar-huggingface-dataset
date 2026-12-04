@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Fazal098/Clinexa-AI",
+  "slug": "fazal098-clinexa-ai",
+  "author": "Fazal098",
+  "url": "https://huggingface.co/Fazal098/Clinexa-AI",
+  "created_at": "2026-12-01T15:12:10.000Z",
+  "updated_at": "2026-12-01T17:24:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "medical",
+    "healthcare",
+    "qlora",
+    "lora",
+    "qwen2.5",
+    "en",
+    "dataset:openlifescienceai/medmcqa",
+    "base_model:Qwen/Qwen2.5-7B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-7B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 22,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 345910266,
+  "storage_human": "346 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-7B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

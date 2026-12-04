@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "id": "At1uri/fisher-rao-natural-gradient-engine",
+  "slug": "at1uri-fisher-rao-natural-gradient-engine",
+  "author": "At1uri",
+  "url": "https://huggingface.co/At1uri/fisher-rao-natural-gradient-engine",
+  "created_at": "2026-12-03T05:18:10.000Z",
+  "updated_at": "2026-12-03T05:18:20.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "safetensors",
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "fisher_rao_natural_gradient_mlp",
+    "information-geometry",
+    "fisher-rao",
+    "natural-gradient",
+    "kfac",
+    "riemannian-optimization",
+    "statistical-manifolds",
+    "python",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 1,
+  "trending_score": 0,
+  "parameters": 2294,
+  "parameters_human": "2294",
+  "storage_bytes": 9760,
+  "storage_human": "9760 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Heteroscedastic Probabilistic Manifold Regression",
+      "dataset": "At1uri/statistical-manifold-geodesic-benchmarks",
+      "metric": "Ill-Conditioned Test Mean RMSE",
+      "value": 0.0844
+    },
+    {
+      "task": "Heteroscedastic Probabilistic Manifold Regression",
+      "dataset": "At1uri/statistical-manifold-geodesic-benchmarks",
+      "metric": "KL Fisher 2nd-Order Taylor Ratio",
+      "value": 0.999513
+    },
+    {
+      "task": "Heteroscedastic Probabilistic Manifold Regression",
+      "dataset": "At1uri/statistical-manifold-geodesic-benchmarks",
+      "metric": "K-FAC Kronecker Symmetry Error",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

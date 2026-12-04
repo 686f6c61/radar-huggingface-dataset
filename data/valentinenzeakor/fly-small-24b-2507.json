@@ -1,0 +1,90 @@
+{
+  "schema": 2,
+  "id": "valentinenzeakor/fly-Small-24B-2507",
+  "slug": "valentinenzeakor-fly-small-24b-2507",
+  "author": "valentinenzeakor",
+  "url": "https://huggingface.co/valentinenzeakor/fly-Small-24B-2507",
+  "created_at": "2026-11-28T15:15:13.000Z",
+  "updated_at": "2026-11-28T15:15:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-text-to-text",
+  "library": "vllm",
+  "languages": [
+    "en",
+    "fr",
+    "de",
+    "es",
+    "it",
+    "pt",
+    "nl",
+    "hi"
+  ],
+  "tags": [
+    "vllm",
+    "safetensors",
+    "voxtral",
+    "audio-text-to-text",
+    "en",
+    "fr",
+    "de",
+    "es",
+    "it",
+    "pt",
+    "nl",
+    "hi",
+    "arxiv:2507.13264",
+    "base_model:mistralai/Mistral-Small-24B-Base-2501",
+    "base_model:finetune:mistralai/Mistral-Small-24B-Base-2501",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 24261800960,
+  "parameters_human": "24.26B",
+  "storage_bytes": 97062318022,
+  "storage_human": "97.1 GB",
+  "context_length": null,
+  "base_model": "mistralai/Mistral-Small-24B-Base-2501",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "mistralai/Voxtral-Small-24B-2507 · Hugging Face",
+      "url": "https://huggingface.co/mistralai/Voxtral-Small-24B-2507",
+      "snippet": "Jul 17, 2025 · Voxtral Small is an enhancement of Mistral Small 3, incorporating state-of-the-art audio input capabilities while …"
+    },
+    {
+      "title": "Voxtral-Small-24B-2507 - a Fabmbot Collection - Hugging Face",
+      "url": "https://huggingface.co/collections/Fabmbot/voxtral-small-24b-2507",
+      "snippet": "Unlock the magic of AI with handpicked models, awesome datasets, papers, and mind-blowing Spaces from Fabmbot"
+    },
+    {
+      "title": "Voxtral Small 24B 2507 - Amazon Bedrock",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-mistral-ai-voxtral-small-24b-2507.html",
+      "snippet": "Voxtral Small 24B is Mistral AI's speech-to-text model with 24 billion parameters for high-accuracy transcription and voice …"
+    },
+    {
+      "title": "Voxtral Small 24B 2507 model profile | Weave",
+      "url": "https://weaveos.com/models/mistralai--voxtral-small-24b-2507",
+      "snippet": "Voxtral Small 24B 2507 model profile with token pricing, context, capabilities, published benchmark results, and Router catalog …"
+    },
+    {
+      "title": "modelspec/models/mistral/voxtral-small-24b-2507.md at main - GitHub",
+      "url": "https://github.com/turbobeest/modelspec/blob/main/models/mistral/voxtral-small-24b-2507.md",
+      "snippet": "executable file · 836 lines (832 loc) · 18 KB main modelspec / models / mistral voxtral-small-24b-2507.md executable file · 836 lines …"
+    }
+  ]
+}

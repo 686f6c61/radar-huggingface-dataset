@@ -1,0 +1,89 @@
+{
+  "schema": 2,
+  "id": "RuvenRVN/german-asset-reranker-gelectra-base",
+  "slug": "ruvenrvn-german-asset-reranker-gelectra-base",
+  "author": "RuvenRVN",
+  "url": "https://huggingface.co/RuvenRVN/german-asset-reranker-gelectra-base",
+  "created_at": "2026-11-30T20:58:00.000Z",
+  "updated_at": "2026-11-30T21:08:46.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "onnxruntime",
+  "languages": [
+    "de"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "electra",
+    "german",
+    "cross-encoder",
+    "reranker",
+    "video-editing",
+    "creatorflow",
+    "gelectra",
+    "text-classification",
+    "de",
+    "dataset:emilpartow/german-parliament-speeches",
+    "dataset:HuggingFaceFW/fineweb-2",
+    "base_model:deepset/gelectra-base",
+    "base_model:quantized:deepset/gelectra-base",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 19,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 439916983,
+  "storage_human": "440 MB",
+  "context_length": null,
+  "base_model": "deepset/gelectra-base",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "German Cross-Encoder Visual Asset Reranking",
+      "dataset": "German Cross-Encoder Validation Split (Asset-Disjoint)",
+      "metric": "Validation ROC-AUC",
+      "value": 0.9803
+    },
+    {
+      "task": "German Cross-Encoder Visual Asset Reranking",
+      "dataset": "German Cross-Encoder Validation Split (Asset-Disjoint)",
+      "metric": "Validation F1",
+      "value": 0.9202
+    },
+    {
+      "task": "German Cross-Encoder Visual Asset Reranking",
+      "dataset": "German Cross-Encoder Validation Split (Asset-Disjoint)",
+      "metric": "Validation Accuracy",
+      "value": 0.9207
+    },
+    {
+      "task": "German Cross-Encoder Visual Asset Reranking",
+      "dataset": "German Cross-Encoder Validation Split (Asset-Disjoint)",
+      "metric": "Contrastive Idiom Positives Recall",
+      "value": 0.9536
+    },
+    {
+      "task": "German Cross-Encoder Visual Asset Reranking",
+      "dataset": "German Cross-Encoder Validation Split (Asset-Disjoint)",
+      "metric": "Idiom-Trap Rejection Rate (284/302)",
+      "value": 0.9404
+    }
+  ],
+  "sources": []
+}

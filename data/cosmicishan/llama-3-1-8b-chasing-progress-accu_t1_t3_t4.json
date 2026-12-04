@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "cosmicishan/Llama-3.1-8B-Chasing-Progress-accu_t1_t3_t4",
+  "slug": "cosmicishan-llama-3-1-8b-chasing-progress-accu_t1_t3_t4",
+  "author": "cosmicishan",
+  "url": "https://huggingface.co/cosmicishan/Llama-3.1-8B-Chasing-Progress-accu_t1_t3_t4",
+  "created_at": "2026-12-01T05:48:13.000Z",
+  "updated_at": "2026-12-01T06:01:43.000Z",
+  "license": "llama3.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "pddl",
+    "planning",
+    "conversational",
+    "arxiv:2412.10675",
+    "base_model:cosmicishan/Llama-3.1-8B-Chasing-Progress-accu_t1_t3",
+    "base_model:finetune:cosmicishan/Llama-3.1-8B-Chasing-Progress-accu_t1_t3",
+    "license:llama3.1",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 1,
+  "trending_score": 0,
+  "parameters": 266240,
+  "parameters_human": "266240",
+  "storage_bytes": 16077766296,
+  "storage_human": "16.1 GB",
+  "context_length": null,
+  "base_model": "cosmicishan/Llama-3.1-8B-Chasing-Progress-accu_t1_t3",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Wikipédia, l'encyclopédie libre",
+      "url": "https://fr.wikipedia.org/wiki/Wikip%C3%A9dia:Accueil_principal",
+      "snippet": "Images de qualité sur Wikimédia Commons"
+    }
+  ]
+}

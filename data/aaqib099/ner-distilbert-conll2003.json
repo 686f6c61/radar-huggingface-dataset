@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Aaqib099/ner-distilbert-conll2003",
+  "slug": "aaqib099-ner-distilbert-conll2003",
+  "author": "Aaqib099",
+  "url": "https://huggingface.co/Aaqib099/ner-distilbert-conll2003",
+  "created_at": "2026-12-02T05:24:14.000Z",
+  "updated_at": "2026-12-02T05:24:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "distilbert",
+    "token-classification",
+    "ner",
+    "conll2003",
+    "en",
+    "dataset:lhoestq/conll2003",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 24,
+  "trending_score": 0,
+  "parameters": 66369801,
+  "parameters_human": "66.4M",
+  "storage_bytes": 265491548,
+  "storage_human": "265 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

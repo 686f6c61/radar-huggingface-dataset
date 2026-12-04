@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "FlagRelease/MiniCPM5-15B-A2.5B-W4A8-arm-FlagOS",
+  "slug": "flagrelease-minicpm5-15b-a2-5b-w4a8-arm-flagos",
+  "author": "FlagRelease",
+  "url": "https://huggingface.co/FlagRelease/MiniCPM5-15B-A2.5B-W4A8-arm-FlagOS",
+  "created_at": "2026-12-01T08:53:56.000Z",
+  "updated_at": "2026-12-03T05:53:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "minicpm5_moe",
+    "custom_code",
+    "zh",
+    "en",
+    "license:apache-2.0",
+    "compressed-tensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 15002556640,
+  "parameters_human": "15.00B",
+  "storage_bytes": 9225575640,
+  "storage_human": "9.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

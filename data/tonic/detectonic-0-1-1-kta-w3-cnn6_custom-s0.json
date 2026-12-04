@@ -1,0 +1,100 @@
+{
+  "schema": 2,
+  "id": "Tonic/detectonic-0.1.1-KTA-w3-cnn6_custom-s0",
+  "slug": "tonic-detectonic-0-1-1-kta-w3-cnn6_custom-s0",
+  "author": "Tonic",
+  "url": "https://huggingface.co/Tonic/detectonic-0.1.1-KTA-w3-cnn6_custom-s0",
+  "created_at": "2026-11-30T23:48:45.000Z",
+  "updated_at": "2026-12-01T08:20:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": "onnxruntime",
+  "languages": [],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "drone-detection",
+    "acoustic-wake",
+    "c-uas",
+    "detectonic",
+    "kta",
+    "w3",
+    "gated",
+    "edge-ai",
+    "audio-classification",
+    "dataset:Tonic/unified-drone-acoustic-cuas",
+    "base_model:Tonic/detectonic-0.1.0-KTA",
+    "base_model:quantized:Tonic/detectonic-0.1.0-KTA",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 22573465,
+  "storage_human": "23 MB",
+  "context_length": null,
+  "base_model": "Tonic/detectonic-0.1.0-KTA",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Drone wake detection + sound classification",
+      "dataset": "windows_5s validation",
+      "metric": "unified_val_F1",
+      "value": 0.9672
+    },
+    {
+      "task": "Drone wake detection + sound classification",
+      "dataset": "windows_5s validation",
+      "metric": "wake_duty_cycle",
+      "value": 0.7675
+    },
+    {
+      "task": "Drone wake detection + sound classification",
+      "dataset": "windows_5s validation",
+      "metric": "heldout_wake_F1",
+      "value": 0
+    }
+  ],
+  "sources": [
+    {
+      "title": "Tonic App - France",
+      "url": "https://tonicapp.fr/",
+      "snippet": "Tonic est la plateforme médicale la plus sûre de toute l'Europe. Elle dispose d’un software marqué CE (Classe IIa), qui inclut des …Read more"
+    },
+    {
+      "title": "Eau tonique — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Eau_tonique",
+      "snippet": "L’ eau tonique (parfois appelée tonic, provient de l'anglais tonic water) est une boisson gazeuse contenant de l'eau additionnée de …Read more"
+    },
+    {
+      "title": "Tonic Web",
+      "url": "https://web.tonicapp.com/fr",
+      "snippet": "Tonic Web is the desktop version of Tonic App, offering clinical tools, news, games, and a virtual assistant for healthcare professionals."
+    },
+    {
+      "title": "Page d'accueil - Boutique Tonic",
+      "url": "https://boutiquetonic.com/",
+      "snippet": "Découvrez nos collections La signature Tonic Découvrez notre collection Entrez dans l'univers Tonic, où chaque robe se décline en …Read more"
+    },
+    {
+      "title": "Recette cocktail Gin Tonic - Destination Cocktails",
+      "url": "https://www.destinationcocktails.fr/recette/gin-tonic/",
+      "snippet": "Le tonic est une boisson gazeuse légèrement amère, rendue célèbre par la présence de quinine, extraite de l'écorce de quinquina. Il …Read more"
+    }
+  ]
+}

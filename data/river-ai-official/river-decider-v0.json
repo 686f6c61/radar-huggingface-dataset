@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "river-ai-official/river-decider-v0",
+  "slug": "river-ai-official-river-decider-v0",
+  "author": "river-ai-official",
+  "url": "https://huggingface.co/river-ai-official/river-decider-v0",
+  "created_at": "2026-12-03T09:59:30.000Z",
+  "updated_at": "2026-12-03T10:23:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_5_text",
+    "base_model:Qwen/Qwen3.8-27B-FP8",
+    "base_model:finetune:Qwen/Qwen3.8-27B-FP8",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 26895998464,
+  "parameters_human": "26.90B",
+  "storage_bytes": 53804905304,
+  "storage_human": "53.8 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.8-27B-FP8",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "River - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/River",
+      "snippet": "A river is a natural stream of fresh water that flows on land or inside caves towards another body of water at a lower elevation, such …Read more"
+    },
+    {
+      "title": "River (2026 film) - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/River_(2026_film)",
+      "snippet": "River premiered at the Toronto International Film Festival, under Midnight Madness on September 10, 2026, and will be distributed …Read more"
+    },
+    {
+      "title": "Définitions : river, être rivé - Dictionnaire de français Larousse",
+      "url": "https://www.larousse.fr/dictionnaires/francais/river/69594",
+      "snippet": "Familier. River son clou, le clou à quelqu'un, le réduire au silence par une réplique péremptoire."
+    },
+    {
+      "title": "River - Série TV 2015 - AlloCiné",
+      "url": "https://www.allocine.fr/series/ficheserie_gen_cserie=17375.html",
+      "snippet": "Découvrez la série TV River de Abi Morgan avec Stellan Skarsgård (John River), Nicola Walker (Jackie “Stevie” Stevenson). …Read more"
+    },
+    {
+      "title": "River | Official Trailer - YouTube",
+      "url": "https://www.youtube.com/watch?v=ox8lEnsxDag",
+      "snippet": "Oct 12, 2026 · As they set out to scatter his ashes at his favorite spot on a remote river, the trip devolves into a fight for survival as …Read more"
+    }
+  ]
+}

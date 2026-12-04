@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "raitakawakami/rt009-ruri-full",
+  "slug": "raitakawakami-rt009-ruri-full",
+  "author": "raitakawakami",
+  "url": "https://huggingface.co/raitakawakami/rt009-ruri-full",
+  "created_at": "2026-11-28T14:17:27.000Z",
+  "updated_at": "2026-11-28T15:24:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "modernbert",
+    "text-classification",
+    "ja",
+    "base_model:cl-nagoya/ruri-v3-reranker-310m",
+    "base_model:finetune:cl-nagoya/ruri-v3-reranker-310m",
+    "license:apache-2.0",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 4,
+  "trending_score": 0,
+  "parameters": 315203329,
+  "parameters_human": "315.2M",
+  "storage_bytes": 1260829436,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": "cl-nagoya/ruri-v3-reranker-310m",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

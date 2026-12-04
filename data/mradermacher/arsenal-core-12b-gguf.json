@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Arsenal-core-12B-GGUF",
+  "slug": "mradermacher-arsenal-core-12b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Arsenal-core-12B-GGUF",
+  "created_at": "2026-12-03T10:59:34.000Z",
+  "updated_at": "2026-12-03T11:12:35.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "cybersecurity",
+    "abliterated",
+    "arsenal",
+    "ghost-labs",
+    "en",
+    "base_model:dframes44/Arsenal-core-12B",
+    "base_model:quantized:dframes44/Arsenal-core-12B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 12247782400,
+  "parameters_human": "12.25B",
+  "storage_bytes": 84692306240,
+  "storage_human": "84.7 GB",
+  "context_length": 131072,
+  "base_model": "dframes44/Arsenal-core-12B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

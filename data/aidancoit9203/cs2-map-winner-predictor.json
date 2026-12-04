@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "aidancoit9203/cs2-map-winner-predictor",
+  "slug": "aidancoit9203-cs2-map-winner-predictor",
+  "author": "aidancoit9203",
+  "url": "https://huggingface.co/aidancoit9203/cs2-map-winner-predictor",
+  "created_at": "2026-12-02T00:52:31.000Z",
+  "updated_at": "2026-12-02T00:52:33.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "xgboost",
+  "languages": [],
+  "tags": [
+    "xgboost",
+    "joblib",
+    "tabular-classification",
+    "sports-analytics",
+    "esports",
+    "cs2",
+    "counter-strike",
+    "calibrated-probabilities",
+    "dataset:aidancoit9203/cs2-dataset",
+    "dataset:aidancoit9203/cs2-valve-vrs-rankings-dataset",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 54893,
+  "storage_human": "54893 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "CS2 Individual Map Outcome Prediction",
+      "dataset": "Chronological Nov-Dec 2026 CS2 Out-of-Sample Split (N=1,411)",
+      "metric": "Accuracy",
+      "value": 0.5882
+    },
+    {
+      "task": "CS2 Individual Map Outcome Prediction",
+      "dataset": "Chronological Nov-Dec 2026 CS2 Out-of-Sample Split (N=1,411)",
+      "metric": "ROC-AUC",
+      "value": 0.626
+    },
+    {
+      "task": "CS2 Individual Map Outcome Prediction",
+      "dataset": "Chronological Nov-Dec 2026 CS2 Out-of-Sample Split (N=1,411)",
+      "metric": "Log-Loss",
+      "value": 0.6695
+    },
+    {
+      "task": "CS2 Individual Map Outcome Prediction",
+      "dataset": "Chronological Nov-Dec 2026 CS2 Out-of-Sample Split (N=1,411)",
+      "metric": "Brier Score",
+      "value": 0.2383
+    }
+  ],
+  "sources": []
+}

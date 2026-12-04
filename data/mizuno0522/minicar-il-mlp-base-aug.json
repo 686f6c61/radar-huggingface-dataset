@@ -1,0 +1,87 @@
+{
+  "schema": 2,
+  "id": "mizuno0522/minicar-il-mlp-base-aug",
+  "slug": "mizuno0522-minicar-il-mlp-base-aug",
+  "author": "mizuno0522",
+  "url": "https://huggingface.co/mizuno0522/minicar-il-mlp-base-aug",
+  "created_at": "2026-12-02T01:47:45.000Z",
+  "updated_at": "2026-12-02T02:17:53.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-regression",
+  "library": "sklearn",
+  "languages": [
+    "en",
+    "ja"
+  ],
+  "tags": [
+    "sklearn",
+    "imitation-learning",
+    "behavior-cloning",
+    "autonomous-driving",
+    "robotics",
+    "minicar",
+    "skops",
+    "tabular-regression",
+    "en",
+    "ja",
+    "arxiv:1604.07316",
+    "arxiv:1011.0686",
+    "arxiv:1810.03993",
+    "arxiv:1803.09010",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Behavior cloning (7 observations -> steering angle, target speed)",
+      "dataset": "Good driver (sim)",
+      "metric": "Steering MAE, held-out lap, offline [deg]",
+      "value": 1.158
+    },
+    {
+      "task": "Behavior cloning (7 observations -> steering angle, target speed)",
+      "dataset": "Good driver (sim)",
+      "metric": "Target-speed MAE, held-out lap, offline [m/s]",
+      "value": 0.015
+    },
+    {
+      "task": "Behavior cloning (7 observations -> steering angle, target speed)",
+      "dataset": "Good driver (sim)",
+      "metric": "Best lap, closed-loop sim, up to 3 laps [s] (0 = no lap completed)",
+      "value": 14.05
+    },
+    {
+      "task": "Behavior cloning (7 observations -> steering angle, target speed)",
+      "dataset": "Good driver (sim)",
+      "metric": "Laps completed, closed-loop sim",
+      "value": 2
+    },
+    {
+      "task": "Behavior cloning (7 observations -> steering angle, target speed)",
+      "dataset": "Good driver (sim)",
+      "metric": "Wall contacts, closed-loop sim",
+      "value": 2
+    }
+  ],
+  "sources": []
+}

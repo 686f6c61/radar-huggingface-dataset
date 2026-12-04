@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "Monster-Code/Crimson-Ox-alpha",
+  "slug": "monster-code-crimson-ox-alpha",
+  "author": "Monster-Code",
+  "url": "https://huggingface.co/Monster-Code/Crimson-Ox-alpha",
+  "created_at": "2026-11-15T01:20:51.000Z",
+  "updated_at": "2026-12-04T01:05:51.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "lfm3",
+    "custom_code",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 201,
+  "trending_score": 0,
+  "parameters": 1728801536,
+  "parameters_human": "1.73B",
+  "storage_bytes": 7642375659,
+  "storage_human": "7.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

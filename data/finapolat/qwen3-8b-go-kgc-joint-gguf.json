@@ -5,7 +5,7 @@
   "author": "FinaPolat",
   "url": "https://huggingface.co/FinaPolat/Qwen3-8B-GO-KGC-joint-gguf",
   "created_at": "2026-11-23T11:18:41.000Z",
-  "updated_at": "2026-12-02T20:13:40.000Z",
+  "updated_at": "2026-12-03T22:15:03.000Z",
   "license": "cc-by-nc-sa-4.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",

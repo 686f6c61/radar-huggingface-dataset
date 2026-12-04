@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "kyleab/reax-g2-w3oD",
+  "slug": "kyleab-reax-g2-w3od",
+  "author": "kyleab",
+  "url": "https://huggingface.co/kyleab/reax-g2-w3oD",
+  "created_at": "2026-12-01T08:54:18.000Z",
+  "updated_at": "2026-12-01T08:55:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gemma4",
+    "reax",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 5,
+  "trending_score": 0,
+  "parameters": 31273088876,
+  "parameters_human": "31.27B",
+  "storage_bytes": 62583982498,
+  "storage_human": "62.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

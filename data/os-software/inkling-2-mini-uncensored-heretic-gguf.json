@@ -39,8 +39,8 @@
   "trending_score": 0,
   "parameters": 26070385152,
   "parameters_human": "26.07B",
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 127924097344,
+  "storage_human": "127.9 GB",
   "context_length": 1048576,
   "base_model": "thinkingmachines/Inkling-2-Mini",
   "formats": [

@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "aidancoit9203/tennis-elo-match-predictor",
+  "slug": "aidancoit9203-tennis-elo-match-predictor",
+  "author": "aidancoit9203",
+  "url": "https://huggingface.co/aidancoit9203/tennis-elo-match-predictor",
+  "created_at": "2026-12-02T00:51:59.000Z",
+  "updated_at": "2026-12-02T00:52:00.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "xgboost",
+  "languages": [],
+  "tags": [
+    "xgboost",
+    "joblib",
+    "tabular-classification",
+    "sports-analytics",
+    "tennis",
+    "elo",
+    "calibrated-probabilities",
+    "dataset:aidancoit9203/tennis-match-prediction-elo-dataset",
+    "dataset:aidancoit9203/tennis-dataset",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 172758,
+  "storage_human": "172758 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Tennis Singles Match Outcome Prediction",
+      "dataset": "Chronological 2026 ATP & WTA Out-of-Sample Split (N=21,274)",
+      "metric": "Accuracy",
+      "value": 0.6715
+    },
+    {
+      "task": "Tennis Singles Match Outcome Prediction",
+      "dataset": "Chronological 2026 ATP & WTA Out-of-Sample Split (N=21,274)",
+      "metric": "ROC-AUC",
+      "value": 0.7361
+    },
+    {
+      "task": "Tennis Singles Match Outcome Prediction",
+      "dataset": "Chronological 2026 ATP & WTA Out-of-Sample Split (N=21,274)",
+      "metric": "Log-Loss",
+      "value": 0.6025
+    },
+    {
+      "task": "Tennis Singles Match Outcome Prediction",
+      "dataset": "Chronological 2026 ATP & WTA Out-of-Sample Split (N=21,274)",
+      "metric": "Brier Score",
+      "value": 0.2079
+    }
+  ],
+  "sources": []
+}

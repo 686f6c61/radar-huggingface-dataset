@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "chanwooIANAI/ianai-korean-tts-guide",
+  "slug": "chanwooianai-ianai-korean-tts-guide",
+  "author": "chanwooIANAI",
+  "url": "https://huggingface.co/chanwooIANAI/ianai-korean-tts-guide",
+  "created_at": "2026-11-30T07:30:21.000Z",
+  "updated_at": "2026-11-30T23:05:33.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "voxcpm",
+  "languages": [
+    "en",
+    "ko"
+  ],
+  "tags": [
+    "voxcpm",
+    "text-to-speech",
+    "korean",
+    "styletts2",
+    "cosyvoice",
+    "lora",
+    "training-guide",
+    "en",
+    "ko",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Seattle Bus Guide - Cities Insider",
+      "url": "https://citiesinsider.com/country/united-states/seattle/seattle-bus-guide/en",
+      "snippet": "It is now a flat $3.00 across the board for adult single rides. Source: King County Metro & Sound Transit, May 2026. A quick warning: …Read more"
+    },
+    {
+      "title": "Seattle Public Transport in 2026 - vivastour.com",
+      "url": "https://vivastour.com/en/guide/seattle/transport/public-transport/",
+      "snippet": "As of July 2026, most King County Metro buses and Seattle Streetcars charge a flat adult fare of $3.00 per ride, while Link light rail …Read more"
+    }
+  ]
+}

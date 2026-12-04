@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "paradise-lab/paradise-r2-v5",
+  "slug": "paradise-lab-paradise-r2-v5",
+  "author": "paradise-lab",
+  "url": "https://huggingface.co/paradise-lab/paradise-r2-v5",
+  "created_at": "2026-11-29T04:56:33.000Z",
+  "updated_at": "2026-11-29T05:01:25.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gemma4",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 9,
+  "trending_score": 0,
+  "parameters": 31273088876,
+  "parameters_human": "31.27B",
+  "storage_bytes": 62583982498,
+  "storage_human": "62.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Alloparadise - Jeux vidéo et cartes prépayées avec forfait et CB",
+      "url": "https://alloparadise.fr/",
+      "snippet": "Achetez vos cartes Playstation, Xbox, Steam, Google Play, Apple, etc. par Allopass Allo Paradise vous propose une boutique …Read more"
+    },
+    {
+      "title": "Paradise - Série TV 2025 - AlloCiné",
+      "url": "https://www.allocine.fr/series/ficheserie_gen_cserie=36027.html",
+      "snippet": "Découvrez la série TV Paradise de Dan Fogelman avec Sterling K. Brown (Xavier Collins), Julianne Nicholson (Sinatra/Samantha)."
+    },
+    {
+      "title": "Paradise (série télévisée) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Paradise_(s%C3%A9rie_t%C3%A9l%C3%A9vis%C3%A9e)",
+      "snippet": "Paradise est une série télévisée américaine de thriller politique créée par Dan Fogelman et diffusée depuis le 26 janvier 2025 sur …Read more"
+    },
+    {
+      "title": "Coldplay - Paradise (Official Video) - YouTube",
+      "url": "https://www.youtube.com/watch?v=1G4isv_Fylg",
+      "snippet": "Oct 18, 2011 · Coldplay's tenth studio album Moon Music available to listen/ buy now! https://coldplay.lnk.to/MoonMusic 🌙Coldplay - …Read more"
+    },
+    {
+      "title": "The Paradise — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/The_Paradise",
+      "snippet": "Fondée sur le roman Au Bonheur des Dames d' Émile Zola, The Paradise raconte l'histoire et les amours tortueuses des gens dont …Read more"
+    }
+  ]
+}

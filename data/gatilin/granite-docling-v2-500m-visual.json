@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "gatilin/granite-docling-v2-500m-visual",
+  "slug": "gatilin-granite-docling-v2-500m-visual",
+  "author": "gatilin",
+  "url": "https://huggingface.co/gatilin/granite-docling-v2-500m-visual",
+  "created_at": "2026-12-02T06:25:33.000Z",
+  "updated_at": "2026-12-02T06:38:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "vision",
+    "document-understanding",
+    "feature-extraction",
+    "en",
+    "base_model:ibm-granite/granite-docling-v2-500m",
+    "base_model:finetune:ibm-granite/granite-docling-v2-500m",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 156898562,
+  "parameters_human": "156.9M",
+  "storage_bytes": 313829300,
+  "storage_human": "314 MB",
+  "context_length": null,
+  "base_model": "ibm-granite/granite-docling-v2-500m",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

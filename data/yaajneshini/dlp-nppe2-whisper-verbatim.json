@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Yaajneshini/dlp-nppe2-whisper-verbatim",
+  "slug": "yaajneshini-dlp-nppe2-whisper-verbatim",
+  "author": "Yaajneshini",
+  "url": "https://huggingface.co/Yaajneshini/dlp-nppe2-whisper-verbatim",
+  "created_at": "2026-11-29T18:43:39.000Z",
+  "updated_at": "2026-11-29T18:43:54.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "hi"
+  ],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "disfluency",
+    "verbatim-transcription",
+    "hindi",
+    "hi",
+    "base_model:openai/whisper-large-v3-turbo",
+    "base_model:finetune:openai/whisper-large-v3-turbo",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 27,
+  "trending_score": 0,
+  "parameters": 808878080,
+  "parameters_human": "808.9M",
+  "storage_bytes": 1617824864,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "openai/whisper-large-v3-turbo",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

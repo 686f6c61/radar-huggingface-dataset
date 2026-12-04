@@ -1,0 +1,88 @@
+{
+  "schema": 2,
+  "id": "noson71/Whisper_KH_ENG_CS",
+  "slug": "noson71-whisper_kh_eng_cs",
+  "author": "noson71",
+  "url": "https://huggingface.co/noson71/Whisper_KH_ENG_CS",
+  "created_at": "2026-11-30T02:43:48.000Z",
+  "updated_at": "2026-12-01T00:46:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "km",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "khmer",
+    "english",
+    "code-switching",
+    "asr",
+    "km",
+    "en",
+    "base_model:metythorn/whisper-large-v3-turbo",
+    "base_model:finetune:metythorn/whisper-large-v3-turbo",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 19,
+  "trending_score": 0,
+  "parameters": 808878080,
+  "parameters_human": "808.9M",
+  "storage_bytes": 1617824864,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "metythorn/whisper-large-v3-turbo",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS Khmer (test)",
+      "metric": "CER",
+      "value": 19.98
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Khmer-English Code-Switch (test)",
+      "metric": "CER",
+      "value": 10.47
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "khm-asr-open (test)",
+      "metric": "CER",
+      "value": 24.67
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "km-speech-corpus (test)",
+      "metric": "CER",
+      "value": 27.15
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "khmer-mpwt-speech (test)",
+      "metric": "CER",
+      "value": 12.83
+    }
+  ],
+  "sources": []
+}

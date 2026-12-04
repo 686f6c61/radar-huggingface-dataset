@@ -1,0 +1,196 @@
+{
+  "schema": 2,
+  "id": "northlight-ai/chart-to-table-multilingual-small",
+  "slug": "northlight-ai-chart-to-table-multilingual-small",
+  "author": "northlight-ai",
+  "url": "https://huggingface.co/northlight-ai/chart-to-table-multilingual-small",
+  "created_at": "2026-12-01T21:14:41.000Z",
+  "updated_at": "2026-12-01T21:17:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "de",
+    "fr",
+    "es",
+    "it",
+    "pt",
+    "ja",
+    "zh",
+    "ar",
+    "ru",
+    "multilingual"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "idefics3",
+    "image-text-to-text",
+    "chart-to-table",
+    "deplot",
+    "chart-understanding",
+    "markdown-table",
+    "multilingual",
+    "granite-docling",
+    "transformers.js",
+    "apache-2.0",
+    "conversational",
+    "en",
+    "de",
+    "fr",
+    "es",
+    "it",
+    "pt",
+    "ja",
+    "zh",
+    "ar",
+    "ru",
+    "base_model:ibm-granite/granite-docling-258M",
+    "base_model:quantized:ibm-granite/granite-docling-258M",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 27,
+  "trending_score": 0,
+  "parameters": 257517120,
+  "parameters_human": "257.5M",
+  "storage_bytes": 2137404354,
+  "storage_human": "2.1 GB",
+  "context_length": null,
+  "base_model": "ibm-granite/granite-docling-258M",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Chart-to-Table Extraction",
+      "dataset": "ChartQA (EN blind test slice, N=200)",
+      "metric": "Table-Body DePlot Key-First RMS-F1 (tau=0.10, locale-aware)",
+      "value": 67.88
+    },
+    {
+      "task": "Chart-to-Table Extraction",
+      "dataset": "ChartQA (EN blind test slice, N=200)",
+      "metric": "Pinned Upstream Google DePlot RMS-F1 (tau=0.10, title-preserving, strict _to_float)",
+      "value": 45.32
+    },
+    {
+      "task": "Chart-to-Table Extraction",
+      "dataset": "ChartQA (EN blind test slice, N=200)",
+      "metric": "Numeric-Only F1 (tau=0.05)",
+      "value": 88.6
+    },
+    {
+      "task": "Chart-to-Table Extraction",
+      "dataset": "ChartX (EN blind test slice, N=150)",
+      "metric": "Table-Body DePlot Key-First RMS-F1 (tau=0.10, locale-aware)",
+      "value": 56.97
+    },
+    {
+      "task": "Chart-to-Table Extraction",
+      "dataset": "ChartX (EN blind test slice, N=150)",
+      "metric": "Pinned Upstream Google DePlot RMS-F1 (tau=0.10, title-preserving, strict _to_float)",
+      "value": 37.03
+    },
+    {
+      "task": "Chart-to-Table Extraction",
+      "dataset": "PolyChartQA-Blind (EN, N=50)",
+      "metric": "Table-Body DePlot Key-First RMS-F1 (tau=0.10, locale-aware)",
+      "value": 53.38
+    },
+    {
+      "task": "Chart-to-Table Extraction",
+      "dataset": "PolyChartQA-Blind (EN, N=50)",
+      "metric": "Pinned Upstream Google DePlot RMS-F1 (tau=0.10, title-preserving, strict _to_float)",
+      "value": 46.78
+    },
+    {
+      "task": "Chart-to-Table Extraction",
+      "dataset": "PolyChartQA-Blind (FR, N=50)",
+      "metric": "Table-Body DePlot Key-First RMS-F1 (tau=0.10, locale-aware)",
+      "value": 54.9
+    },
+    {
+      "task": "Chart-to-Table Extraction",
+      "dataset": "PolyChartQA-Blind (FR, N=50)",
+      "metric": "Pinned Upstream Google DePlot RMS-F1 (tau=0.10, title-preserving, strict _to_float)",
+      "value": 49.16
+    },
+    {
+      "task": "Chart-to-Table Extraction",
+      "dataset": "PolyChartQA-Blind (ES, N=50)",
+      "metric": "Table-Body DePlot Key-First RMS-F1 (tau=0.10, locale-aware)",
+      "value": 49.31
+    },
+    {
+      "task": "Chart-to-Table Extraction",
+      "dataset": "PolyChartQA-Blind (ES, N=50)",
+      "metric": "Pinned Upstream Google DePlot RMS-F1 (tau=0.10, title-preserving, strict _to_float)",
+      "value": 43
+    },
+    {
+      "task": "Chart-to-Table Extraction",
+      "dataset": "PolyChartQA-Blind (JA, N=50)",
+      "metric": "Table-Body DePlot Key-First RMS-F1 (tau=0.10, locale-aware)",
+      "value": 49.8
+    },
+    {
+      "task": "Chart-to-Table Extraction",
+      "dataset": "PolyChartQA-Blind (JA, N=50)",
+      "metric": "Pinned Upstream Google DePlot RMS-F1 (tau=0.10, title-preserving, strict _to_float)",
+      "value": 46.15
+    },
+    {
+      "task": "Chart-to-Table Extraction",
+      "dataset": "PolyChartQA-Blind (RU, N=50)",
+      "metric": "Table-Body DePlot Key-First RMS-F1 (tau=0.10, locale-aware)",
+      "value": 48.49
+    },
+    {
+      "task": "Chart-to-Table Extraction",
+      "dataset": "PolyChartQA-Blind (RU, N=50)",
+      "metric": "Pinned Upstream Google DePlot RMS-F1 (tau=0.10, title-preserving, strict _to_float)",
+      "value": 42.7
+    },
+    {
+      "task": "Chart-to-Table Extraction",
+      "dataset": "PolyChartQA-Blind (ZH, N=50)",
+      "metric": "Table-Body DePlot Key-First RMS-F1 (tau=0.10, locale-aware)",
+      "value": 45.36
+    },
+    {
+      "task": "Chart-to-Table Extraction",
+      "dataset": "PolyChartQA-Blind (ZH, N=50)",
+      "metric": "Pinned Upstream Google DePlot RMS-F1 (tau=0.10, title-preserving, strict _to_float)",
+      "value": 41.95
+    },
+    {
+      "task": "Chart-to-Table Extraction",
+      "dataset": "PolyChartQA-Blind (AR, N=50)",
+      "metric": "Table-Body DePlot Key-First RMS-F1 (tau=0.10, locale-aware)",
+      "value": 26.85
+    },
+    {
+      "task": "Chart-to-Table Extraction",
+      "dataset": "PolyChartQA-Blind (AR, N=50)",
+      "metric": "Pinned Upstream Google DePlot RMS-F1 (tau=0.10, title-preserving, strict _to_float)",
+      "value": 24.52
+    }
+  ],
+  "sources": []
+}

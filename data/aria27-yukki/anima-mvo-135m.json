@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Aria27-Yukki/ANIMA-MVO-135M",
+  "slug": "aria27-yukki-anima-mvo-135m",
+  "author": "Aria27-Yukki",
+  "url": "https://huggingface.co/Aria27-Yukki/ANIMA-MVO-135M",
+  "created_at": "2026-11-29T07:01:30.000Z",
+  "updated_at": "2026-11-29T07:45:03.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "anima",
+    "digital-life",
+    "adapter",
+    "full-delta",
+    "synthetic-world",
+    "en",
+    "base_model:HuggingFaceTB/SmolLM2-135M",
+    "base_model:finetune:HuggingFaceTB/SmolLM2-135M",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 113251816,
+  "storage_human": "113 MB",
+  "context_length": null,
+  "base_model": "HuggingFaceTB/SmolLM2-135M",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

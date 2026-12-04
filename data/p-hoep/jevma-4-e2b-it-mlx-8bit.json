@@ -1,0 +1,97 @@
+{
+  "schema": 2,
+  "id": "p-hoep/jevma-4-E2B-it-MLX-8bit",
+  "slug": "p-hoep-jevma-4-e2b-it-mlx-8bit",
+  "author": "p-hoep",
+  "url": "https://huggingface.co/p-hoep/jevma-4-E2B-it-MLX-8bit",
+  "created_at": "2026-12-02T12:08:11.000Z",
+  "updated_at": "2026-12-03T08:30:57.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "gemma4_text",
+    "gemma4",
+    "gemma",
+    "text-only",
+    "pruned",
+    "decision-making",
+    "decision-model",
+    "probabilistic-reasoning",
+    "low-latency",
+    "jevbench",
+    "jev",
+    "apple-silicon",
+    "8-bit",
+    "quantized",
+    "text-classification",
+    "en",
+    "dataset:SargeDev/jev-distill-corpus-v3",
+    "base_model:p-hoep/jevma-4-E2B-it",
+    "base_model:quantized:p-hoep/jevma-4-E2B-it",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 30,
+  "trending_score": 0,
+  "parameters": 4628569379,
+  "parameters_human": "4.63B",
+  "storage_bytes": 4953900950,
+  "storage_human": "5.0 GB",
+  "context_length": null,
+  "base_model": "p-hoep/jevma-4-E2B-it",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Probabilistic Decision Making",
+      "dataset": "JevBench Public (easy, 48 tasks)",
+      "metric": "Accuracy",
+      "value": 1
+    },
+    {
+      "task": "Probabilistic Decision Making",
+      "dataset": "JevBench Public (easy, 48 tasks)",
+      "metric": "Expected Calibration Error (ECE)",
+      "value": 0.129
+    },
+    {
+      "task": "Probabilistic Decision Making",
+      "dataset": "JevBench Public (original, 72 tasks)",
+      "metric": "Accuracy",
+      "value": 0.8194
+    },
+    {
+      "task": "Probabilistic Decision Making",
+      "dataset": "JevBench Public (original, 72 tasks)",
+      "metric": "Expected Calibration Error (ECE)",
+      "value": 0.1004
+    },
+    {
+      "task": "Probabilistic Decision Making",
+      "dataset": "JevBench Public (hard, 111 tasks)",
+      "metric": "Accuracy",
+      "value": 0.3694
+    }
+  ],
+  "sources": []
+}

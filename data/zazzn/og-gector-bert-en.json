@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "zazzn/og-gector-bert-en",
+  "slug": "zazzn-og-gector-bert-en",
+  "author": "zazzn",
+  "url": "https://huggingface.co/zazzn/og-gector-bert-en",
+  "created_at": "2026-11-28T23:57:44.000Z",
+  "updated_at": "2026-11-28T23:59:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "gector",
+    "grammatical-error-correction",
+    "bert",
+    "on-device",
+    "token-classification",
+    "en",
+    "base_model:proofbird/gector-bert-en",
+    "base_model:quantized:proofbird/gector-bert-en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 34,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 543549065,
+  "storage_human": "544 MB",
+  "context_length": null,
+  "base_model": "proofbird/gector-bert-en",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

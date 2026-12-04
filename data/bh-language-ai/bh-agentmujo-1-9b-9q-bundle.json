@@ -5,7 +5,7 @@
   "author": "BH-Language-AI",
   "url": "https://huggingface.co/BH-Language-AI/bh-agentmujo-1-9b-9q-bundle",
   "created_at": "2026-11-11T13:00:17.000Z",
-  "updated_at": "2026-12-01T22:35:54.000Z",
+  "updated_at": "2026-12-03T19:21:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

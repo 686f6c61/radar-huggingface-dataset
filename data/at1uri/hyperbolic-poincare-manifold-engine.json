@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "id": "At1uri/hyperbolic-poincare-manifold-engine",
+  "slug": "at1uri-hyperbolic-poincare-manifold-engine",
+  "author": "At1uri",
+  "url": "https://huggingface.co/At1uri/hyperbolic-poincare-manifold-engine",
+  "created_at": "2026-12-01T06:28:58.000Z",
+  "updated_at": "2026-12-01T06:29:36.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "graph-ml",
+  "library": "safetensors",
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "hyperbolic_poincare_network",
+    "hyperbolic-geometry",
+    "poincare-embeddings",
+    "riemannian-neural-networks",
+    "geometric-deep-learning",
+    "mobius-gyrovector",
+    "graph-ml",
+    "python",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 24,
+  "trending_score": 0,
+  "parameters": 393,
+  "parameters_human": "393",
+  "storage_bytes": 2020,
+  "storage_human": "2020 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Hyperbolic Geodesic Distance & Hierarchy Embedding",
+      "dataset": "At1uri/hyperbolic-hierarchical-benchmarks",
+      "metric": "Exp/Log Map Roundtrip Error",
+      "value": 1.11e-16
+    },
+    {
+      "task": "Hyperbolic Geodesic Distance & Hierarchy Embedding",
+      "dataset": "At1uri/hyperbolic-hierarchical-benchmarks",
+      "metric": "Möbius Translation Isometry Error",
+      "value": 1.33e-15
+    },
+    {
+      "task": "Hyperbolic Geodesic Distance & Hierarchy Embedding",
+      "dataset": "At1uri/hyperbolic-hierarchical-benchmarks",
+      "metric": "Lorentz Minkowski Norm Error",
+      "value": 7.11e-15
+    }
+  ],
+  "sources": []
+}

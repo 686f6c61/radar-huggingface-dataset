@@ -5,13 +5,19 @@
   "author": "Jar-ai",
   "url": "https://huggingface.co/Jar-ai/Boris2-Think-GGUF",
   "created_at": "2026-12-03T17:04:30.000Z",
-  "updated_at": "2026-12-03T17:04:30.000Z",
+  "updated_at": "2026-12-03T17:30:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "gguf",
+    "quantized",
+    "quantization",
+    "en",
+    "base_model:opencerebral/Boris-2-Think",
+    "base_model:quantized:opencerebral/Boris-2-Think",
     "license:apache-2.0",
     "region:us"
   ],
@@ -23,8 +29,10 @@
   "storage_bytes": 0,
   "storage_human": null,
   "context_length": null,
-  "base_model": null,
-  "formats": [],
+  "base_model": "opencerebral/Boris-2-Think",
+  "formats": [
+    "gguf"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

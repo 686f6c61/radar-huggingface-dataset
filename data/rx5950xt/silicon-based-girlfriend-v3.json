@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "RX5950XT/silicon-based-girlfriend-v3",
+  "slug": "rx5950xt-silicon-based-girlfriend-v3",
+  "author": "RX5950XT",
+  "url": "https://huggingface.co/RX5950XT/silicon-based-girlfriend-v3",
+  "created_at": "2026-11-30T19:12:53.000Z",
+  "updated_at": "2026-12-03T02:05:57.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "roleplay",
+    "lora",
+    "traditional-chinese",
+    "gemma4",
+    "zh",
+    "dataset:RX5950XT/silicon-based-girlfriend-dataset",
+    "base_model:huihui-ai/Huihui-gemma-4-12B-it-qat-q4_0-unquantized-abliterated",
+    "base_model:adapter:huihui-ai/Huihui-gemma-4-12B-it-qat-q4_0-unquantized-abliterated",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 524921849,
+  "storage_human": "525 MB",
+  "context_length": null,
+  "base_model": "huihui-ai/Huihui-gemma-4-12B-it-qat-q4_0-unquantized-abliterated",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

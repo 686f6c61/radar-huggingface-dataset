@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "roboco-io/chiplet-thermal-field-prediction",
+  "slug": "roboco-io-chiplet-thermal-field-prediction",
+  "author": "roboco-io",
+  "url": "https://huggingface.co/roboco-io/chiplet-thermal-field-prediction",
+  "created_at": "2026-12-03T07:51:52.000Z",
+  "updated_at": "2026-12-03T07:51:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 117761,
+  "parameters_human": "117761",
+  "storage_bytes": 473172,
+  "storage_human": "473172 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "NilEneb/ukde-translator-models",
+  "slug": "nileneb-ukde-translator-models",
+  "author": "NilEneb",
+  "url": "https://huggingface.co/NilEneb/ukde-translator-models",
+  "created_at": "2026-12-01T04:08:14.000Z",
+  "updated_at": "2026-12-01T04:14:20.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": null,
+  "languages": [
+    "uk",
+    "de"
+  ],
+  "tags": [
+    "onnx",
+    "translation",
+    "speech-recognition",
+    "text-to-speech",
+    "ocr",
+    "offline",
+    "android",
+    "nursing",
+    "uk",
+    "de",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1304353677,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

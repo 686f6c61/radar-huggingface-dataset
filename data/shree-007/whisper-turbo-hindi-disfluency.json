@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Shree-007/whisper-turbo-hindi-disfluency",
+  "slug": "shree-007-whisper-turbo-hindi-disfluency",
+  "author": "Shree-007",
+  "url": "https://huggingface.co/Shree-007/whisper-turbo-hindi-disfluency",
+  "created_at": "2026-11-27T14:31:54.000Z",
+  "updated_at": "2026-12-01T11:20:55.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "hi"
+  ],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "hindi",
+    "disfluency",
+    "automatic-speech-recognition",
+    "hi",
+    "base_model:openai/whisper-large-v3-turbo",
+    "base_model:finetune:openai/whisper-large-v3-turbo",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 4124083784,
+  "storage_human": "4.1 GB",
+  "context_length": null,
+  "base_model": "openai/whisper-large-v3-turbo",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

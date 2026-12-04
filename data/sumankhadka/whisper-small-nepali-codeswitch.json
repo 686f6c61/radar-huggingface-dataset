@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "sumankhadka/whisper-small-nepali-codeswitch",
+  "slug": "sumankhadka-whisper-small-nepali-codeswitch",
+  "author": "sumankhadka",
+  "url": "https://huggingface.co/sumankhadka/whisper-small-nepali-codeswitch",
+  "created_at": "2026-12-01T21:02:25.000Z",
+  "updated_at": "2026-12-02T03:16:21.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "ne",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "nepali",
+    "code-switching",
+    "speech-recognition",
+    "openslr",
+    "ne",
+    "en",
+    "arxiv:2212.04356",
+    "base_model:sumankhadka/whisper-small-nepali-slr54-4shards",
+    "base_model:finetune:sumankhadka/whisper-small-nepali-slr54-4shards",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 17,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 11605208005,
+  "storage_human": "11.6 GB",
+  "context_length": null,
+  "base_model": "sumankhadka/whisper-small-nepali-slr54-4shards",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "OpenSLR SLR54 Nepali (shard 0, speaker-held-out test split, 703 utterances, loanword-rewritten references)",
+      "metric": "CER (normalized, %)",
+      "value": 6.78
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "OpenSLR SLR54 Nepali (shard 0, speaker-held-out test split, 703 utterances, loanword-rewritten references)",
+      "metric": "WER (normalized, %)",
+      "value": 23.8
+    }
+  ],
+  "sources": []
+}

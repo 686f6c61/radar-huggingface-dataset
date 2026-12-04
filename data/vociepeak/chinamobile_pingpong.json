@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "Vociepeak/ChinaMobile_pingpong",
+  "slug": "vociepeak-chinamobile_pingpong",
+  "author": "Vociepeak",
+  "url": "https://huggingface.co/Vociepeak/ChinaMobile_pingpong",
+  "created_at": "2026-10-09T15:12:27.000Z",
+  "updated_at": "2026-12-04T02:25:46.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "object-detection",
+  "library": null,
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "onnx",
+    "computer-vision",
+    "object-detection",
+    "object-tracking",
+    "table-tennis",
+    "basketball",
+    "zh",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 332855567,
+  "storage_human": "333 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

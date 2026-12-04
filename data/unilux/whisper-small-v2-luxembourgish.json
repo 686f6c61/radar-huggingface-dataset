@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "unilux/whisper-small-v2-luxembourgish",
+  "slug": "unilux-whisper-small-v2-luxembourgish",
+  "author": "unilux",
+  "url": "https://huggingface.co/unilux/whisper-small-v2-luxembourgish",
+  "created_at": "2026-12-02T12:14:03.000Z",
+  "updated_at": "2026-12-02T12:17:23.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "lb"
+  ],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "lb",
+    "base_model:openai/whisper-small",
+    "base_model:finetune:openai/whisper-small",
+    "license:openmdw-1.1",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 25,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 966995080,
+  "storage_human": "967 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Unilux - Lampes et Accessoires de Bureau Ergonomiques et Éco …",
+      "url": "https://my-unilux.com/",
+      "snippet": "Unilux, votre source de lampes de bureau, horloges et accessoires ergonomiques. Améliorez votre bien-être au travail avec des …"
+    },
+    {
+      "title": "Unilux - Ergonomic and Eco-Designed Desk Lamps and Accessories",
+      "url": "https://my-unilux.com/en/",
+      "snippet": "Unilux, your source for desk lamps, clocks, and ergonomic accessories. Improve your well-being at work with innovative, eco …"
+    },
+    {
+      "title": "Inspection | Unilux",
+      "url": "https://www.unilux.com/",
+      "snippet": "Unilux inspection systems improve quality and reduce waste by empowering operators to quickly find and correct defects. From print …"
+    },
+    {
+      "title": "Unilux",
+      "url": "https://www.uniluxgroup.com/",
+      "snippet": "Unilux About Us Product Line Cases Press FAQ Careers Contact Facebook Instagram BACK TO MENU | LEGAL UNILUX © 2013 …"
+    },
+    {
+      "title": "UNILUX, lampes de bureau et accessoires | Nos marques - Groupe …",
+      "url": "https://fr.hamelinbrands.com/brands/unilux/",
+      "snippet": "Créateur d'ambiance et de bien-être au travail, la gamme UNILUX comprend des lampes de bureau, lampadaires, porte-manteaux, …"
+    }
+  ]
+}

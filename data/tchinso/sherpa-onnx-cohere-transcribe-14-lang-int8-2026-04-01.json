@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "tchinso/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01",
+  "slug": "tchinso-sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01",
+  "author": "tchinso",
+  "url": "https://huggingface.co/tchinso/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01",
+  "created_at": "2026-12-01T15:38:28.000Z",
+  "updated_at": "2026-12-01T15:49:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "speech-recognition",
+    "quantized",
+    "preservation",
+    "base_model:CohereLabs/cohere-transcribe-03-2026",
+    "base_model:quantized:CohereLabs/cohere-transcribe-03-2026",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2887844599,
+  "storage_human": "2.9 GB",
+  "context_length": null,
+  "base_model": "CohereLabs/cohere-transcribe-03-2026",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Easy Basic Pancakes Recipe (With Video and Step-by-Step)",
+      "url": "https://www.marthastewart.com/338185/basic-pancakes",
+      "snippet": "Feb 4, 2026 · Our easy pancake recipe calls for basic pantry and fridge ingredients like flour, baking powder, eggs, and milk. It …"
+    }
+  ]
+}

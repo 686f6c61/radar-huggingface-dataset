@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "GHRecomp/htdemucs-6s-onnx",
+  "slug": "ghrecomp-htdemucs-6s-onnx",
+  "author": "GHRecomp",
+  "url": "https://huggingface.co/GHRecomp/htdemucs-6s-onnx",
+  "created_at": "2026-11-29T05:39:49.000Z",
+  "updated_at": "2026-11-29T05:41:15.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 59766723,
+  "storage_human": "60 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

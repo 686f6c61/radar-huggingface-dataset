@@ -5,7 +5,7 @@
   "author": "OneScience-Group",
   "url": "https://huggingface.co/OneScience-Group/DeePMD",
   "created_at": "2026-07-28T07:02:14.000Z",
-  "updated_at": "2026-08-17T02:19:20.000Z",
+  "updated_at": "2026-12-02T07:47:51.000Z",
   "license": "lgpl-3.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 11,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

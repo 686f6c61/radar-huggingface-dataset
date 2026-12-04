@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "NovusEdge/Qwen3.5-9B-osha-LoRA",
+  "slug": "novusedge-qwen3-5-9b-osha-lora",
+  "author": "NovusEdge",
+  "url": "https://huggingface.co/NovusEdge/Qwen3.5-9B-osha-LoRA",
+  "created_at": "2026-12-02T07:38:58.000Z",
+  "updated_at": "2026-12-02T07:39:35.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "unsloth",
+    "information-extraction",
+    "workplace-safety",
+    "osha",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:Qwen/Qwen3.5-9B",
+    "base_model:adapter:Qwen/Qwen3.5-9B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 18,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 136419045,
+  "storage_human": "136 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-9B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "OSHA severe injury coding",
+      "dataset": "OSHA Severe Injury Reports 2024-2025",
+      "metric": "record exact match (2,000 test rows)",
+      "value": 0.598
+    },
+    {
+      "task": "OSHA severe injury coding",
+      "dataset": "OSHA Severe Injury Reports 2024-2025",
+      "metric": "mean field accuracy (2,000 test rows)",
+      "value": 0.8855
+    }
+  ],
+  "sources": []
+}

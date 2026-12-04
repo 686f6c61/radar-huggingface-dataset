@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "local-inference-lab/Qwen4-35B-A3B-NVFP4",
+  "slug": "local-inference-lab-qwen4-35b-a3b-nvfp4",
+  "author": "local-inference-lab",
+  "url": "https://huggingface.co/local-inference-lab/Qwen4-35B-A3B-NVFP4",
+  "created_at": "2026-12-04T02:55:05.000Z",
+  "updated_at": "2026-12-04T03:00:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "Model Optimizer",
+  "languages": [],
+  "tags": [
+    "Model Optimizer",
+    "safetensors",
+    "qwen4_moe",
+    "modelopt",
+    "quantized",
+    "nvfp4",
+    "mxfp8",
+    "fp8",
+    "qwen4",
+    "image-text-to-text",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 6,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 39858509680,
+  "parameters_human": "39.86B",
+  "storage_bytes": 45670536100,
+  "storage_human": "45.7 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "r/LocalLLaMA on Reddit: Qwen4-4B, 27B and 35B-A3B spotted across ...",
+      "url": "http://go/v1/AQk1cSamlBE3axIssAGiORtBlMupKU0nzA36JBDagkiwmI6sF0o5QMtF3CwGn2IaDpFt6gTfxqUK7vDej_oVJolS8U7gyAhomd4HpoTnvaH9yneUzMNVIch9PnfQs1xLcVGLQBoewMbFZI5gGtxpmJzn-Zuy254YXHQqr8-Xf89HUPdsyPu9V1pKHz9GVHfS7drb-IESI0Y7VVNiue68w6Eg09nhiXvDNZCo3W5p4UnmAo6p0Bw_d13EC1IBPdiQV3P_Hf5L-ZG3UJjvGw--hCtmHQw9MwQ",
+      "snippet": "Qwen4-35B-A3B (YES a 35b moe again)"
+    }
+  ]
+}

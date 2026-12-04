@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "hx24/spatial-nav-models",
+  "slug": "hx24-spatial-nav-models",
+  "author": "hx24",
+  "url": "https://huggingface.co/hx24/spatial-nav-models",
+  "created_at": "2026-10-15T07:52:43.000Z",
+  "updated_at": "2026-12-04T00:28:03.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 47849165342,
+  "storage_human": "47.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

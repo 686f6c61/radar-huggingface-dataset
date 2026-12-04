@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "EIDORA/Word2Vec_Wiki2021_300D",
+  "slug": "eidora-word2vec_wiki2021_300d",
+  "author": "EIDORA",
+  "url": "https://huggingface.co/EIDORA/Word2Vec_Wiki2021_300D",
+  "created_at": "2026-12-03T16:13:59.000Z",
+  "updated_at": "2026-12-03T21:51:21.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "eidora",
+    "eidora-model-zoo",
+    "onnxruntime",
+    "embeddings",
+    "text",
+    "feature-extraction",
+    "en",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1019111958,
+  "storage_human": "1.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

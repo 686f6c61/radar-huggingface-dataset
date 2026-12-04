@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "yeopeter1031/qwen3.5-0.8b-wikiir-sft-multisource-v2",
+  "slug": "yeopeter1031-qwen3-5-0-8b-wikiir-sft-multisource-v2",
+  "author": "yeopeter1031",
+  "url": "https://huggingface.co/yeopeter1031/qwen3.5-0.8b-wikiir-sft-multisource-v2",
+  "created_at": "2026-12-03T14:20:08.000Z",
+  "updated_at": "2026-12-03T14:21:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen3_5_text",
+    "qwen3.5",
+    "sft",
+    "information-extraction",
+    "summarization",
+    "korean",
+    "text-generation",
+    "conversational",
+    "ko",
+    "base_model:Qwen/Qwen3.5-0.8B-Base",
+    "base_model:finetune:Qwen/Qwen3.5-0.8B-Base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 752393024,
+  "parameters_human": "752.4M",
+  "storage_bytes": 1524816933,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-0.8B-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "yeopeter1031/qwen3.5-0.8b-wikiir-sft-v1 · Discussions",
+      "url": "https://huggingface.co/yeopeter1031/qwen3.5-0.8b-wikiir-sft-v1/discussions",
+      "snippet": "yeopeter1031 / qwen3.5-0.8b-wikiir-sft-v1 Like 0 Text Generation Safetensors Korean qwen3_5_text qwen3.5 sft information …"
+    },
+    {
+      "title": "yeopeter1031/qwen3.5-0.8b-wikiir-sft-v1 · Hugging Face",
+      "url": "https://huggingface.co/yeopeter1031/qwen3.5-0.8b-wikiir-sft-v1",
+      "snippet": "작은 모델 (0.8B) 특성상 도메인 밖 입력에서 드물게 다국어 토큰 누출 (예: 중국어 문자열)이 섞이는 환각이 관찰됨. 프로덕션 사용 시 …"
+    },
+    {
+      "title": "qwen3.5:0.8b - ollama.com",
+      "url": "https://ollama.com/library/qwen3.5:0.8b",
+      "snippet": "Qwen3.5 represents a significant leap forward, integrating breakthroughs in multimodal learning, architectural efficiency, …"
+    },
+    {
+      "title": "Qwen3.5-0.8B - Qualcomm AI Hub",
+      "url": "https://aihub.qualcomm.com/models/qwen3_5_0_8b",
+      "snippet": "Ultra‑compact 0.8B parameter model from the Qwen3.5 series for edge deployment. Qwen3.5 is the latest multilingual language …"
+    },
+    {
+      "title": "Qwen 3.5 0.8B - Specs, Capabilities & Benchmarks | Inferbase",
+      "url": "https://inferbase.ai/models/qwen3-5-0-8b",
+      "snippet": "Nov 24, 2026 · Qwen makes Qwen 3.5 0.8B, an open-source chat model that takes in text and images to produce text. It is designed …"
+    }
+  ]
+}

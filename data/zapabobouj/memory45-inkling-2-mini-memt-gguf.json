@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "zapabobouj/Memory45-Inkling-2-Mini-MemT-GGUF",
+  "slug": "zapabobouj-memory45-inkling-2-mini-memt-gguf",
+  "author": "zapabobouj",
+  "url": "https://huggingface.co/zapabobouj/Memory45-Inkling-2-Mini-MemT-GGUF",
+  "created_at": "2026-12-03T22:58:49.000Z",
+  "updated_at": "2026-12-03T23:03:28.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "lora",
+    "activated-lora",
+    "memory-adapter",
+    "episodic-memory",
+    "inkling2",
+    "en",
+    "ja",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 34406,
+  "parameters_human": "34406",
+  "storage_bytes": 5693920,
+  "storage_human": "6 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

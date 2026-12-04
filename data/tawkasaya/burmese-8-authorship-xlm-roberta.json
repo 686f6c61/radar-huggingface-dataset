@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "TawkaSaya/burmese-8-authorship-xlm-roberta",
+  "slug": "tawkasaya-burmese-8-authorship-xlm-roberta",
+  "author": "TawkaSaya",
+  "url": "https://huggingface.co/TawkaSaya/burmese-8-authorship-xlm-roberta",
+  "created_at": "2026-12-02T16:02:48.000Z",
+  "updated_at": "2026-12-03T13:52:09.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "my",
+    "en"
+  ],
+  "tags": [
+    "joblib",
+    "safetensors",
+    "xlm-roberta",
+    "text-classification",
+    "authorship-attribution",
+    "burmese-nlp",
+    "my",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 24,
+  "trending_score": 0,
+  "parameters": 278049800,
+  "parameters_human": "278.0M",
+  "storage_bytes": 6690725614,
+  "storage_human": "6.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

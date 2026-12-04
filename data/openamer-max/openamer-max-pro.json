@@ -5,7 +5,7 @@
   "author": "openamer-max",
   "url": "https://huggingface.co/openamer-max/openamer-max-pro",
   "created_at": "2026-11-13T00:21:57.000Z",
-  "updated_at": "2026-11-28T11:44:21.000Z",
+  "updated_at": "2026-12-02T17:42:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -38,7 +38,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1152,
+  "downloads_30d": 1412,
   "trending_score": 0,
   "parameters": 23572403200,
   "parameters_human": "23.57B",

@@ -5,7 +5,7 @@
   "author": "Myric",
   "url": "https://huggingface.co/Myric/Flint-APEX-GGUF",
   "created_at": "2026-10-30T13:42:17.000Z",
-  "updated_at": "2026-10-31T06:58:36.000Z",
+  "updated_at": "2026-12-04T00:32:56.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,14 +27,14 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 511,
+  "downloads_30d": 504,
   "trending_score": 0,
   "parameters": 39785287456,
   "parameters_human": "39.79B",
-  "storage_bytes": 58668102880,
-  "storage_human": "58.7 GB",
+  "storage_bytes": 59118853088,
+  "storage_human": "59.1 GB",
   "context_length": 262144,
-  "base_model": "RecursiveSI/flint",
+  "base_model": "RecursiveSI/flint, RecursiveSI/flint-v1.1",
   "formats": [
     "gguf"
   ],

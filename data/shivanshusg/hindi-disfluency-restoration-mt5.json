@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "ShivanshuSG/hindi-disfluency-restoration-mt5",
+  "slug": "shivanshusg-hindi-disfluency-restoration-mt5",
+  "author": "ShivanshuSG",
+  "url": "https://huggingface.co/ShivanshuSG/hindi-disfluency-restoration-mt5",
+  "created_at": "2026-12-01T05:54:41.000Z",
+  "updated_at": "2026-12-01T06:32:15.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "mt5",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 24,
+  "trending_score": 0,
+  "parameters": 300176768,
+  "parameters_human": "300.2M",
+  "storage_bytes": 1217079374,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

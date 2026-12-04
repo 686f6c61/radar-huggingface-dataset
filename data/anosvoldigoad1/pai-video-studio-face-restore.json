@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "AnosVoldigoad1/PAI-Video-Studio-Face-Restore",
+  "slug": "anosvoldigoad1-pai-video-studio-face-restore",
+  "author": "AnosVoldigoad1",
+  "url": "https://huggingface.co/AnosVoldigoad1/PAI-Video-Studio-Face-Restore",
+  "created_at": "2026-11-27T00:07:52.000Z",
+  "updated_at": "2026-11-27T00:28:11.000Z",
+  "license": "upstream-model-licenses",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "pai-ai-video-studio",
+    "face-restoration",
+    "gfpgan",
+    "codeformer",
+    "pytorch",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 920099726,
+  "storage_human": "920 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "如何将整个wikipedia导出成一个纯文本文件?",
+      "url": "https://www.zhihu.com/question/21425170",
+      "snippet": "jwpl - Java-based Wikipedia Library -- An application programming interface for Wikipedia ，提供了API，可以直接由给定的词条名导 …Read more"
+    }
+  ]
+}

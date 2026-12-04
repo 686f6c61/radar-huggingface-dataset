@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Sushmita85/MoE-NepaliNews",
+  "slug": "sushmita85-moe-nepalinews",
+  "author": "Sushmita85",
+  "url": "https://huggingface.co/Sushmita85/MoE-NepaliNews",
+  "created_at": "2026-12-03T12:46:11.000Z",
+  "updated_at": "2026-12-03T13:32:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "ne"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "nepali_olmoe",
+    "text-generation",
+    "nepali",
+    "mixture-of-experts",
+    "moe",
+    "custom_code",
+    "ne",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 223736832,
+  "parameters_human": "223.7M",
+  "storage_bytes": 896189189,
+  "storage_human": "896 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

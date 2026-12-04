@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "awinml/ettin-reranker-17m-v1-ONNX",
+  "slug": "awinml-ettin-reranker-17m-v1-onnx",
+  "author": "awinml",
+  "url": "https://huggingface.co/awinml/ettin-reranker-17m-v1-ONNX",
+  "created_at": "2026-12-01T19:43:24.000Z",
+  "updated_at": "2026-12-01T19:44:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-ranking",
+  "library": "transformers.js",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "modernbert",
+    "text-classification",
+    "cross-encoder",
+    "reranker",
+    "text-ranking",
+    "en",
+    "arxiv:1908.10084",
+    "base_model:cross-encoder/ettin-reranker-17m-v1",
+    "base_model:quantized:cross-encoder/ettin-reranker-17m-v1",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 22,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 172666444,
+  "storage_human": "173 MB",
+  "context_length": null,
+  "base_model": "cross-encoder/ettin-reranker-17m-v1",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

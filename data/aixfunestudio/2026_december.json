@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "AIxFuneStudio/2026_December",
+  "slug": "aixfunestudio-2026_december",
+  "author": "AIxFuneStudio",
+  "url": "https://huggingface.co/AIxFuneStudio/2026_December",
+  "created_at": "2026-12-01T10:37:38.000Z",
+  "updated_at": "2026-12-02T14:01:59.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 18505089339,
+  "storage_human": "18.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "ក្រុមនិគមជនអ៊ីស្រាអែល ដុតនិងបំផ្លាញ វិហារកាតូលិក ២កន្លែង ...",
+      "url": "https://www.rfi.fr/km/%E1%9E%8A%E1%9E%BE%E1%9E%98%E1%9E%94%E1%9E%BC%E1%9E%96%E1%9F%8C%E1%9E%B6/20261201-%E1%9E%80%E1%9F%92%E1%9E%9A%E1%9E%BB%E1%9E%98%E1%9E%93%E1%9E%B7%E1%9E%82%E1%9E%98%E1%9E%87%E1%9E%93%E1%9E%A2%E1%9F%8A%E1%9E%B8%E1%9E%9F%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%A2%E1%9F%82%E1%9E%9B-%E1%9E%8A%E1%9E%BB%E1%9E%8F%E1%9E%93%E1%9E%B7%E1%9E%84%E1%9E%94%E1%9F%86%E1%9E%95%E1%9F%92%E1%9E%9B%E1%9E%B6%E1%9E%89-%E1%9E%9C%E1%9E%B7%E1%9E%A0%E1%9E%B6%E1%9E%9A%E1%9E%80%E1%9E%B6%E1%9E%8F%E1%9E%BC%E1%9E%9B%E1%9E%B7%E1%9E%80-%E1%9F%A2%E1%9E%80%E1%9E%93%E1%9F%92%E1%9E%9B%E1%9F%82%E1%9E%84-%E1%9E%93%E1%9F%85%E1%9E%97%E1%9E%BC%E1%9E%98%E1%9E%B7%E1%9E%94%E1%9F%89%E1%9E%B6%E1%9E%A1%E1%9F%81%E1%9E%9F%E1%9F%92%E1%9E%91%E1%9E%B8%E1%9E%93-%E1%9E%8F%E1%9F%86%E1%9E%94%E1%9E%93%E1%9F%8B%E1%9E%9F%E1%9F%8A%E1%9E%B8%E1%9E%A0%E1%9F%92%E1%9E%9F%E1%9E%80%E1%9E%8A%E1%9E%B6%E1%9E%93%E1%9E%B8",
+      "snippet": "2 days ago · ក្រុមនិគមជនអ៊ីស្រាអែល បាញ់ថ្នាំសរសេរអក្សថា \"សង្គ្រាមសាសនា ...Read more"
+    },
+    {
+      "title": "តើជនជាតិអ៊ីស្រាអែលត្រូវបានជាប់ជាឈ្លើយនៅបាប៊ីឡូនប៉ុន្មានឆ្នាំ — Number ...",
+      "url": "https://www.linkedin.com/jobs/%E1%9E%8F%E1%9E%BE%E1%9E%87%E1%9E%93%E1%9E%87%E1%9E%B6%E1%9E%8F%E1%9E%B7%E1%9E%A2%E1%9F%8A%E1%9E%B8%E1%9E%9F%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%A2%E1%9F%82%E1%9E%9B%E1%9E%8F%E1%9F%92%E1%9E%9A%E1%9E%BC%E1%9E%9C%E1%9E%94%E1%9E%B6%E1%9E%93%E1%9E%87%E1%9E%B6%E1%9E%94%E1%9F%8B%E1%9E%87%E1%9E%B6%E1%9E%88%E1%9F%92%E1%9E%9B%E1%9E%BE%E1%9E%99%E1%9E%93%E1%9F%85%E1%9E%94%E1%9E%B6%E1%9E%94%E1%9F%8A%E1%9E%B8%E1%9E%A1%E1%9E%BC%E1%9E%93%E1%9E%94%E1%9F%89%E1%9E%BB%E1%9E%93%E1%9F%92%E1%9E%98%E1%9E%B6%E1%9E%93%E1%9E%86%E1%9F%92%E1%9E%93%E1%9E%B6%E1%9F%86-%E2%80%94-number-of-years-the-israelites-were-in-captivity-in-babylon-why-jobs",
+      "snippet": "Nov 24, 2026 · 11,000+ តើជនជាតិអ៊ីស្រាអែលត្រូវបានជាប់ជាឈ្លើយនៅបាប៊ីឡូនប៉ុន្មានឆ្នាំ ...Read more"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "PreTrainBench/muse-wonder-seed1-1123-192805-9dd1",
+  "slug": "pretrainbench-muse-wonder-seed1-1123-192805-9dd1",
+  "author": "PreTrainBench",
+  "url": "https://huggingface.co/PreTrainBench/muse-wonder-seed1-1123-192805-9dd1",
+  "created_at": "2026-12-03T23:12:24.000Z",
+  "updated_at": "2026-12-03T23:15:33.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "from-scratch",
+    "en",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1291945984,
+  "parameters_human": "1.29B",
+  "storage_bytes": 5167808920,
+  "storage_human": "5.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

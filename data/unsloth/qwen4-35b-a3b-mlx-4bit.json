@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "unsloth/Qwen4-35B-A3B-MLX-4bit",
+  "slug": "unsloth-qwen4-35b-a3b-mlx-4bit",
+  "author": "unsloth",
+  "url": "https://huggingface.co/unsloth/Qwen4-35B-A3B-MLX-4bit",
+  "created_at": "2026-12-03T22:29:10.000Z",
+  "updated_at": "2026-12-04T01:58:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "qwen4_moe",
+    "unsloth",
+    "qwen4",
+    "text-generation",
+    "conversational",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "4-bit",
+    "region:us"
+  ],
+  "likes": 13,
+  "downloads_30d": 0,
+  "trending_score": 13,
+  "parameters": 55518000128,
+  "parameters_human": "55.52B",
+  "storage_bytes": 66688383229,
+  "storage_human": "66.7 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Unsloth - Run and Train Models Locally",
+      "url": "https://unsloth.ai/",
+      "snippet": "Unsloth is an open-source, no-code deskop UI for training and running open models on your local hardware."
+    },
+    {
+      "title": "GitHub - unslothai/unsloth: Local UI to run and train LLMs and ...",
+      "url": "https://github.com/unslothai/unsloth",
+      "snippet": "Unsloth is the first desktop app to run and train models. Features • Quickstart • Notebooks • Documentation"
+    },
+    {
+      "title": "Introducing Unsloth Desktop | Unsloth Documentation",
+      "url": "https://unsloth.ai/docs/desktop",
+      "snippet": "Introducing Unsloth Desktop Unsloth Desktop (Beta) is a free, open-source app for running and training AI models on your own local …Read more"
+    },
+    {
+      "title": "unsloth/Inkling-2-Mini-GGUF · Hugging Face",
+      "url": "https://huggingface.co/unsloth/Inkling-2-Mini-GGUF",
+      "snippet": "Nov 20, 2026 · Unsloth Dynamic 3 Quants Collection Introducing Dynamic v3.1 and v3.0 quants, our new SOTA quantization …Read more"
+    },
+    {
+      "title": "unsloth · PyPI",
+      "url": "https://pypi.org/project/unsloth/",
+      "snippet": "The core Unsloth package remains licensed under Apache 2.0, while certain optional components, such as the Unsloth Studio UI are …Read more"
+    }
+  ]
+}

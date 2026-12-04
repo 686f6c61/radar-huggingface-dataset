@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "zxcAsD01/NeuroLM",
+  "slug": "zxcasd01-neurolm",
+  "author": "zxcAsD01",
+  "url": "https://huggingface.co/zxcAsD01/NeuroLM",
+  "created_at": "2026-11-30T06:59:19.000Z",
+  "updated_at": "2026-11-30T11:04:27.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "neurolm",
+    "recurrent-language-model",
+    "hippocampal-memory",
+    "custom-architecture",
+    "text-generation",
+    "zh",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1946062468,
+  "storage_human": "1.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

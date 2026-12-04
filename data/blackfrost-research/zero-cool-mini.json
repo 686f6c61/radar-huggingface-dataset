@@ -35,9 +35,9 @@
     "modelopt",
     "region:us"
   ],
-  "likes": 1,
+  "likes": 29,
   "downloads_30d": 15,
-  "trending_score": 0,
+  "trending_score": 27,
   "parameters": 26388646440,
   "parameters_human": "26.39B",
   "storage_bytes": 22919382286,
@@ -48,7 +48,7 @@
     "safetensors"
   ],
   "is_conversational": true,
-  "gated": true,
+  "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "omkar334/reranker-ModernBERT-base-gooaq-lora",
+  "slug": "omkar334-reranker-modernbert-base-gooaq-lora",
+  "author": "omkar334",
+  "url": "https://huggingface.co/omkar334/reranker-ModernBERT-base-gooaq-lora",
+  "created_at": "2026-12-01T15:30:45.000Z",
+  "updated_at": "2026-12-01T15:36:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-ranking",
+  "library": "sentence-transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "cross-encoder",
+    "reranker",
+    "text-ranking",
+    "peft",
+    "en",
+    "base_model:answerdotai/ModernBERT-base",
+    "base_model:finetune:answerdotai/ModernBERT-base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 39148036,
+  "storage_human": "39 MB",
+  "context_length": null,
+  "base_model": "answerdotai/ModernBERT-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

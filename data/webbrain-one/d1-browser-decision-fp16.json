@@ -5,7 +5,7 @@
   "author": "webbrain-one",
   "url": "https://huggingface.co/webbrain-one/d1-browser-decision-fp16",
   "created_at": "2026-10-17T16:55:00.000Z",
-  "updated_at": "2026-10-17T16:59:47.000Z",
+  "updated_at": "2026-12-03T05:25:49.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 186,
+  "downloads_30d": 182,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

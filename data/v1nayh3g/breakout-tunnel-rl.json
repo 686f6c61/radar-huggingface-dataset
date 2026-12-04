@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "v1nayh3g/breakout-tunnel-rl",
+  "slug": "v1nayh3g-breakout-tunnel-rl",
+  "author": "v1nayh3g",
+  "url": "https://huggingface.co/v1nayh3g/breakout-tunnel-rl",
+  "created_at": "2026-12-02T07:30:48.000Z",
+  "updated_at": "2026-12-02T07:31:55.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "reinforcement-learning",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "reinforcement-learning",
+    "deep-reinforcement-learning",
+    "distributional-rl",
+    "qr-dqn",
+    "atari",
+    "breakout",
+    "interpretability",
+    "perturbation-saliency",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 121543859,
+  "storage_human": "122 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Reinforcement Learning",
+      "dataset": "Atari Breakout (5 lives, unclipped)",
+      "metric": "Mean 100-Episode Score (Continuous 5-Life)",
+      "value": 96.09
+    },
+    {
+      "task": "Reinforcement Learning",
+      "dataset": "Atari Breakout (5 lives, unclipped)",
+      "metric": "Median 100-Episode Score",
+      "value": 94
+    },
+    {
+      "task": "Reinforcement Learning",
+      "dataset": "Atari Breakout (5 lives, unclipped)",
+      "metric": "Peak Tunnel Breakthrough Score",
+      "value": 343
+    }
+  ],
+  "sources": []
+}

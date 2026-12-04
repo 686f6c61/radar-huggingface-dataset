@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "alyjup-842/banking77-a3-bert",
+  "slug": "alyjup-842-banking77-a3-bert",
+  "author": "alyjup-842",
+  "url": "https://huggingface.co/alyjup-842/banking77-a3-bert",
+  "created_at": "2026-11-26T08:34:31.000Z",
+  "updated_at": "2026-11-26T10:40:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "text-classification",
+    "en",
+    "dataset:PolyAI/banking77",
+    "base_model:google-bert/bert-base-uncased",
+    "base_model:finetune:google-bert/bert-base-uncased",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2190946620,
+  "storage_human": "2.2 GB",
+  "context_length": null,
+  "base_model": "bert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

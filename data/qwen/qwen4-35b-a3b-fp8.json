@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "Qwen/Qwen4-35B-A3B-FP8",
+  "slug": "qwen-qwen4-35b-a3b-fp8",
+  "author": "Qwen",
+  "url": "https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8",
+  "created_at": "2026-12-03T02:46:44.000Z",
+  "updated_at": "2026-12-04T04:11:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen4_moe",
+    "image-text-to-text",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "fp8",
+    "region:us"
+  ],
+  "likes": 97,
+  "downloads_30d": 10,
+  "trending_score": 94,
+  "parameters": 56823261843,
+  "parameters_human": "56.82B",
+  "storage_bytes": 60183664954,
+  "storage_human": "60.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Qwen",
+      "url": "https://chat.qwen.ai/",
+      "snippet": "Qwen is an official platform from Qwen that empowers both everyday users and developers with unified access to Qwen’s series of …Read more"
+    },
+    {
+      "title": "Qwen",
+      "url": "https://qwen.ai/home",
+      "snippet": "Qwen is an AI assistant for everyone, powered by the Qwen series models. It’s free to use, open to all, and ready to help with …Read more"
+    },
+    {
+      "title": "Qwen",
+      "url": "https://qwen.ai/qwenchat",
+      "snippet": "Qwen combines chain-of-thought reasoning with creative idea generation to craft narratives, develop characters, and explore plots …Read more"
+    },
+    {
+      "title": "Qwen (Qwen) - Hugging Face",
+      "url": "https://huggingface.co/Qwen",
+      "snippet": "May 16, 2025 · Qwen/BlenderWorld ... Qwen/RecreationBench ... Qwen/AgentWorldBench ... Qwen/Qwen-Image-Bench ...Read more"
+    },
+    {
+      "title": "Qwen — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Qwen",
+      "snippet": "Qwen (également connu sous le nom de Tongyi Qianwen, ou en chinois 通义千问) est une famille de grands modèles de langage …Read more"
+    }
+  ]
+}

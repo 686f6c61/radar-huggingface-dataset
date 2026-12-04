@@ -1,0 +1,103 @@
+{
+  "schema": 2,
+  "id": "Rizor1x/MeronOCR-140M-Preview",
+  "slug": "rizor1x-meronocr-140m-preview",
+  "author": "Rizor1x",
+  "url": "https://huggingface.co/Rizor1x/MeronOCR-140M-Preview",
+  "created_at": "2026-11-30T07:33:39.000Z",
+  "updated_at": "2026-11-30T07:42:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "ru"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "meron_ocr",
+    "feature-extraction",
+    "ocr",
+    "document-parsing",
+    "vision-language-model",
+    "latex-ocr",
+    "table-extraction",
+    "siglip2",
+    "edge-ai",
+    "preview",
+    "image-text-to-text",
+    "custom_code",
+    "en",
+    "ru",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 32,
+  "trending_score": 0,
+  "parameters": 141019392,
+  "parameters_human": "141.0M",
+  "storage_bytes": 282077208,
+  "storage_human": "282 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Mathematical OCR",
+      "dataset": "LaTeX-OCR",
+      "metric": "NED",
+      "value": 92.46
+    },
+    {
+      "task": "Mathematical OCR",
+      "dataset": "LaTeX-OCR",
+      "metric": "Exact Match",
+      "value": 40.2
+    },
+    {
+      "task": "Mathematical OCR",
+      "dataset": "LaTeX-OCR",
+      "metric": "Tag F1",
+      "value": 100
+    },
+    {
+      "task": "Receipt & Document Extraction",
+      "dataset": "CORD-v2",
+      "metric": "NED",
+      "value": 72.06
+    },
+    {
+      "task": "Receipt & Document Extraction",
+      "dataset": "CORD-v2",
+      "metric": "Tag F1",
+      "value": 98
+    },
+    {
+      "task": "Table Extraction",
+      "dataset": "PubTabNet",
+      "metric": "NED",
+      "value": 61.21
+    },
+    {
+      "task": "Table Extraction",
+      "dataset": "PubTabNet",
+      "metric": "Tag F1",
+      "value": 91.19
+    }
+  ],
+  "sources": []
+}

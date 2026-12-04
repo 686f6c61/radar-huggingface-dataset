@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "jubair239/Index-Nailong-2B-V12",
+  "slug": "jubair239-index-nailong-2b-v12",
+  "author": "jubair239",
+  "url": "https://huggingface.co/jubair239/Index-Nailong-2B-V12",
+  "created_at": "2026-11-30T16:21:21.000Z",
+  "updated_at": "2026-11-30T16:21:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "text-generation-inference",
+    "unsloth",
+    "conversational",
+    "en",
+    "base_model:IndexTeam/Index-Nailong-2B",
+    "base_model:finetune:IndexTeam/Index-Nailong-2B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 23,
+  "trending_score": 0,
+  "parameters": 2213241664,
+  "parameters_human": "2.21B",
+  "storage_bytes": 4446548189,
+  "storage_human": "4.4 GB",
+  "context_length": null,
+  "base_model": "IndexTeam/Index-Nailong-2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Django Tutorial - W3Schools",
+      "url": "https://www.w3schools.com/django/index.php",
+      "snippet": "Django is a back-end server side web framework. Django is free, open source and written in Python. Django makes it easier to build …Read more"
+    }
+  ]
+}

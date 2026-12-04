@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "radinrad/Picky-1.0-30B",
+  "slug": "radinrad-picky-1-0-30b",
+  "author": "radinrad",
+  "url": "https://huggingface.co/radinrad/Picky-1.0-30B",
+  "created_at": "2026-12-01T03:30:14.000Z",
+  "updated_at": "2026-12-01T03:44:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "decision-index",
+    "system-one",
+    "base_model:adapter:meta-models/Muse-Glimmer-30B",
+    "text-classification",
+    "base_model:meta-models/Muse-Glimmer-30B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 31,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 766880464,
+  "storage_human": "767 MB",
+  "context_length": null,
+  "base_model": "meta-models/Muse-Glimmer-30B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "typed decision (choice / noul)",
+      "dataset": "Decision Index 0.3 public suite (140,178 scored requests; the index averages 37 benchmarks)",
+      "metric": "Decision Index 0.3, public index (chance-corrected)",
+      "value": 71.42
+    }
+  ],
+  "sources": []
+}

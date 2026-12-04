@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "fanglkum/reading-data-efficient-learning",
+  "slug": "fanglkum-reading-data-efficient-learning",
+  "author": "fanglkum",
+  "url": "https://huggingface.co/fanglkum/reading-data-efficient-learning",
+  "created_at": "2026-12-02T02:37:15.000Z",
+  "updated_at": "2026-12-02T02:37:20.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "transformer",
+    "research-notes",
+    "data-efficient-learning",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 20,
+  "trending_score": 0,
+  "parameters": 49600,
+  "parameters_human": "49600",
+  "storage_bytes": 198880,
+  "storage_human": "198880 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Ronaldo 50 anos: saiba porque o Fenômeno tem \"dois aniversários\"",
+      "url": "https://www.terra.com.br/esportes/futebol/ronaldo-50-anos-saiba-porque-o-fenomeno-tem-dois-aniversarios,7b9d657415144d3a9b3b79cdec72c540rl79ig64.html",
+      "snippet": "Sep 18, 2026 · Ao completar 50 anos, Ronaldo Fenômeno celebra a data em 18 e 22 de setembro devido a um atraso em seu …"
+    }
+  ]
+}

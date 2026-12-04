@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "devilloots/xero-video-assistant-135m",
+  "slug": "devilloots-xero-video-assistant-135m",
+  "author": "devilloots",
+  "url": "https://huggingface.co/devilloots/xero-video-assistant-135m",
+  "created_at": "2026-11-29T15:06:17.000Z",
+  "updated_at": "2026-11-29T15:06:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "smollm2",
+    "video-qa",
+    "en",
+    "base_model:HuggingFaceTB/SmolLM2-135M-Instruct",
+    "base_model:finetune:HuggingFaceTB/SmolLM2-135M-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 24,
+  "trending_score": 0,
+  "parameters": 134515008,
+  "parameters_human": "134.5M",
+  "storage_bytes": 269060280,
+  "storage_human": "269 MB",
+  "context_length": null,
+  "base_model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "anemone",
+    "coreai",
     "qwen3",
     "apple-neural-engine",
     "core-ai",
@@ -22,12 +23,12 @@
     "text-generation",
     "conversational",
     "base_model:Qwen/Qwen3-4B",
-    "base_model:finetune:Qwen/Qwen3-4B",
+    "base_model:quantized:Qwen/Qwen3-4B",
     "license:apache-2.0",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 334,
+  "downloads_30d": 327,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

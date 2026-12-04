@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "namespace-ERI/frontiersd-model",
+  "slug": "namespace-eri-frontiersd-model",
+  "author": "namespace-ERI",
+  "url": "https://huggingface.co/namespace-ERI/frontiersd-model",
+  "created_at": "2026-11-29T16:19:16.000Z",
+  "updated_at": "2026-11-29T17:01:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "FrontierSD",
+    "reinforcement-learning",
+    "agent",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen3-4B",
+    "base_model:finetune:Qwen/Qwen3-4B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 32191350622,
+  "storage_human": "32.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

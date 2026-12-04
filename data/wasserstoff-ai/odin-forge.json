@@ -1,0 +1,103 @@
+{
+  "schema": 2,
+  "id": "Wasserstoff-AI/odin-forge",
+  "slug": "wasserstoff-ai-odin-forge",
+  "author": "Wasserstoff-AI",
+  "url": "https://huggingface.co/Wasserstoff-AI/odin-forge",
+  "created_at": "2026-12-01T13:58:14.000Z",
+  "updated_at": "2026-12-02T12:49:30.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gguf",
+    "qwen3",
+    "text-generation",
+    "agent",
+    "tool-calling",
+    "function-calling",
+    "langgraph",
+    "rag",
+    "temporal-rag",
+    "sop",
+    "workflow-planning",
+    "ollama",
+    "wasserstoff",
+    "odin-forge",
+    "conversational",
+    "en",
+    "base_model:Qwen/Qwen3-0.6B",
+    "base_model:quantized:Qwen/Qwen3-0.6B",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2105,
+  "trending_score": 0,
+  "parameters": 596049920,
+  "parameters_human": "596.0M",
+  "storage_bytes": 7889957632,
+  "storage_human": "7.9 GB",
+  "context_length": 40960,
+  "base_model": "Qwen/Qwen3-0.6B",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Professional SOP Planning, Temporal Grounding & Agentic Orchestration",
+      "dataset": null,
+      "metric": "Temporal Freshness, Self-Audit & Legal Multi-Hop (n=10)",
+      "value": 100
+    },
+    {
+      "task": "Professional SOP Planning, Temporal Grounding & Agentic Orchestration",
+      "dataset": null,
+      "metric": "Professional SOP Personalities Score (7 Crafts, 2 Zero-Shot)",
+      "value": 93.5
+    },
+    {
+      "task": "Professional SOP Planning, Temporal Grounding & Agentic Orchestration",
+      "dataset": null,
+      "metric": "Unseen Orchestration Pass Rate (n=120)",
+      "value": 90.8
+    },
+    {
+      "task": "Professional SOP Planning, Temporal Grounding & Agentic Orchestration",
+      "dataset": null,
+      "metric": "Core Tool & Bug-Memory Pass Rate (n=100)",
+      "value": 83
+    },
+    {
+      "task": "Professional SOP Planning, Temporal Grounding & Agentic Orchestration",
+      "dataset": null,
+      "metric": "Strict Tool-Call Schema Validity (n=220)",
+      "value": 100
+    },
+    {
+      "task": "Professional SOP Planning, Temporal Grounding & Agentic Orchestration",
+      "dataset": null,
+      "metric": "Zero-Shot Cloud Security & Ops Rules (Unseen Domain)",
+      "value": 100
+    }
+  ],
+  "sources": []
+}

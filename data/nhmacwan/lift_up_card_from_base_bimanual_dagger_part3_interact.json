@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "nhmacwan/lift_up_card_from_base_bimanual_dagger_part3_interact",
+  "slug": "nhmacwan-lift_up_card_from_base_bimanual_dagger_part3_interact",
+  "author": "nhmacwan",
+  "url": "https://huggingface.co/nhmacwan/lift_up_card_from_base_bimanual_dagger_part3_interact",
+  "created_at": "2026-12-04T00:28:04.000Z",
+  "updated_at": "2026-12-04T00:28:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "robotics",
+    "interact",
+    "dataset:nhmacwan/lift_up_card_from_base_bimanual_dagger_part3",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 90285516,
+  "parameters_human": "90.3M",
+  "storage_bytes": 361193344,
+  "storage_human": "361 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Sony A7 IV Sensor Info & Specs - digicamdb.com",
+      "url": "https://www.digicamdb.com/specs/sony_a7-iv/",
+      "snippet": "Sensor resolution is calculated from sensor size and effective megapixels. It's slightly higher than maximum (not interpolated) image …Read more"
+    },
+    {
+      "title": "Sony A7 IV: what is the pixel size? - APO-Telyt",
+      "url": "https://apotelyt.com/camera-specs/sony-a7-iv-sensor-pixels",
+      "snippet": "The Sony A7 IV offers 32.7 megapixels from a full frame. Read on to learn out its pixel size and how it is calculated."
+    }
+  ]
+}

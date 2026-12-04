@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "shri171981/whisper-small-hi-disfluency-nppe2-v2",
+  "slug": "shri171981-whisper-small-hi-disfluency-nppe2-v2",
+  "author": "shri171981",
+  "url": "https://huggingface.co/shri171981/whisper-small-hi-disfluency-nppe2-v2",
+  "created_at": "2026-11-29T22:43:29.000Z",
+  "updated_at": "2026-11-29T22:45:30.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "hi"
+  ],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "asr",
+    "hindi",
+    "disfluency",
+    "hi",
+    "base_model:openai/whisper-small",
+    "base_model:finetune:openai/whisper-small",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 21,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 483525200,
+  "storage_human": "484 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "cyttic/exp42-crnn-real-aug-k12p",
+  "slug": "cyttic-exp42-crnn-real-aug-k12p",
+  "author": "cyttic",
+  "url": "https://huggingface.co/cyttic/exp42-crnn-real-aug-k12p",
+  "created_at": "2026-12-03T23:49:08.000Z",
+  "updated_at": "2026-12-03T23:49:15.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5329926,
+  "parameters_human": "5.3M",
+  "storage_bytes": 21325256,
+  "storage_human": "21 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Tesla Model 3 range and efficiency - EvSeekers",
+      "url": "https://evseekers.com/tesla-model-3-range-and-efficiency/",
+      "snippet": "Sep 20, 2026 · The 2026 Tesla Model 3 is EPA-rated 309 to 363 miles, and Edmunds measured up to 393. See real-world range, …"
+    },
+    {
+      "title": "Tesla Model 3 Mileage: Real-World Range, MPGe & Efficiency Tested",
+      "url": "https://autoedgeview.com/ev-reviews/tesla-model-3-mileage-range-efficiency",
+      "snippet": "Sep 8, 2026 · Real-World Range vs. EPA Estimates EPA vs. Reality — Model 3 Long Range AWD: EPA sticker: 363 miles. Real …"
+    },
+    {
+      "title": "Tesla Model 3 Mileage & Range in 2026: Real-World Efficiency Tested",
+      "url": "https://autoedgeview.com/ev-reviews/tesla-model-3-mileage-range-efficiency-2026",
+      "snippet": "Aug 8, 2026 · The Model 3 Long Range AWD achieves an EPA-rated 134 MPGe combined, translating to roughly 25 kWh per 100 …"
+    },
+    {
+      "title": "Tesla Model 3 range — real-world vs EPA",
+      "url": "https://saverange.com/us/ev/tesla/model-3/",
+      "snippet": "The Tesla Model 3 has an EPA-rated range of 398 mi. In real driving expect about 264 mi in winter and 311 mi on the highway. See …"
+    }
+  ]
+}

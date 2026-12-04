@@ -1,0 +1,94 @@
+{
+  "schema": 2,
+  "id": "OpenMed/E5-Small-BilingualHealthTopics-v1",
+  "slug": "openmed-e5-small-bilingualhealthtopics-v1",
+  "author": "OpenMed",
+  "url": "https://huggingface.co/OpenMed/E5-Small-BilingualHealthTopics-v1",
+  "created_at": "2026-11-26T19:37:27.000Z",
+  "updated_at": "2026-12-02T16:33:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [
+    "en",
+    "es"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "bert",
+    "sentence-similarity",
+    "feature-extraction",
+    "text-embeddings",
+    "retrieval",
+    "semantic-search",
+    "cross-lingual",
+    "multilingual",
+    "medical",
+    "health",
+    "consumer-health",
+    "medlineplus",
+    "spanish",
+    "e5",
+    "openmed",
+    "en",
+    "es",
+    "arxiv:2508.01630",
+    "arxiv:2402.05672",
+    "base_model:intfloat/multilingual-e5-small",
+    "base_model:finetune:intfloat/multilingual-e5-small",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 30,
+  "trending_score": 0,
+  "parameters": 117653760,
+  "parameters_human": "117.7M",
+  "storage_bytes": 487720404,
+  "storage_human": "488 MB",
+  "context_length": null,
+  "base_model": "intfloat/multilingual-e5-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "English and Spanish health-topic lookup",
+      "dataset": "MedlinePlus health topics (768 development names, 1,016 titles per language)",
+      "metric": "Recall@10 (mean of both directions)",
+      "value": 72.16
+    },
+    {
+      "task": "English and Spanish health-topic lookup",
+      "dataset": "MedlinePlus health topics (768 development names, 1,016 titles per language)",
+      "metric": "Recall@10 (English to Spanish)",
+      "value": 68.39
+    },
+    {
+      "task": "English and Spanish health-topic lookup",
+      "dataset": "MedlinePlus health topics (768 development names, 1,016 titles per language)",
+      "metric": "Recall@10 (Spanish to English)",
+      "value": 75.94
+    },
+    {
+      "task": "English and Spanish health-topic lookup",
+      "dataset": "MedlinePlus health topics (768 development names, 1,016 titles per language)",
+      "metric": "MRR (mean of both directions)",
+      "value": 57.25
+    }
+  ],
+  "sources": []
+}

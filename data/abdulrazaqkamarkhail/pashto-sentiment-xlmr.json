@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "AbdulrazaqKamarkhail/pashto-sentiment-xlmr",
+  "slug": "abdulrazaqkamarkhail-pashto-sentiment-xlmr",
+  "author": "AbdulrazaqKamarkhail",
+  "url": "https://huggingface.co/AbdulrazaqKamarkhail/pashto-sentiment-xlmr",
+  "created_at": "2026-12-02T18:47:12.000Z",
+  "updated_at": "2026-12-02T18:50:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "xlm-roberta",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 18,
+  "trending_score": 0,
+  "parameters": 278045955,
+  "parameters_human": "278.0M",
+  "storage_bytes": 1129311532,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

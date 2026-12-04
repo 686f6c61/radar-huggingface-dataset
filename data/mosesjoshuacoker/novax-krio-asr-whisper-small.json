@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "MosesJoshuaCoker/novax-krio-asr-whisper-small",
+  "slug": "mosesjoshuacoker-novax-krio-asr-whisper-small",
+  "author": "MosesJoshuaCoker",
+  "url": "https://huggingface.co/MosesJoshuaCoker/novax-krio-asr-whisper-small",
+  "created_at": "2026-12-03T12:15:03.000Z",
+  "updated_at": "2026-12-03T12:15:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "kri"
+  ],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "krio",
+    "sierra-leone",
+    "speech-recognition",
+    "automatic-speech-recognition",
+    "kri",
+    "dataset:MosesJoshuaCoker/30_hours_krio_voice",
+    "base_model:openai/whisper-small",
+    "base_model:finetune:openai/whisper-small",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 966995080,
+  "storage_human": "967 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Speech Recognition",
+      "dataset": "MosesJoshuaCoker/30_hours_krio_voice (held-out grouped test split)",
+      "metric": "Test WER (Krio scoring normalisation)",
+      "value": 4.79
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "MosesJoshuaCoker/30_hours_krio_voice (held-out grouped test split)",
+      "metric": "Test CER (Krio scoring normalisation)",
+      "value": 2.01
+    }
+  ],
+  "sources": []
+}

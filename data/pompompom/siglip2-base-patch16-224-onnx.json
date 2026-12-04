@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "pompompom/siglip2-base-patch16-224-onnx",
+  "slug": "pompompom-siglip2-base-patch16-224-onnx",
+  "author": "pompompom",
+  "url": "https://huggingface.co/pompompom/siglip2-base-patch16-224-onnx",
+  "created_at": "2026-12-01T03:20:39.000Z",
+  "updated_at": "2026-12-01T03:44:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "zero-shot-image-classification",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "siglip",
+    "siglip2",
+    "image-embeddings",
+    "multilingual",
+    "zero-shot-image-classification",
+    "arxiv:2502.14786",
+    "base_model:google/siglip2-base-patch16-224",
+    "base_model:quantized:google/siglip2-base-patch16-224",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 21,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1535557074,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": "google/siglip2-base-patch16-224",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "On a vu, on a aimé l’expo « Pompompom Pommes ! » - Ville de Paris",
+      "url": "https://www.paris.fr/evenements/exposition-pompompom-pommes-123298",
+      "snippet": "Oct 2, 2026 · On a vu, on a aimé l’expo « Pompompom Pommes ! » Du vendredi 2 octobre au dimanche 8 novembre 2026 Nature"
+    },
+    {
+      "title": "POM POM POM - Facebook",
+      "url": "https://www.facebook.com/POMPOMPOMbrussels/",
+      "snippet": "Aug 30, 2026 · We’re super excited to unveil the cider makers joining us for POMPOMPOM 2026! 🍎🍏🍎 This year, 27 amazing producers …Read more"
+    },
+    {
+      "title": "Exposition Pompompom Pommes ! | INRAE",
+      "url": "https://www.inrae.fr/evenements/exposition-pompompom-pommes",
+      "snippet": "L'exposition Pompompom Pommes ! vous invite à un passionnant voyage, des montagnes du Kazakhstan, où poussent les …Read more"
+    },
+    {
+      "title": "pom pom pom - faire-parts illustrés & dessins originaux",
+      "url": "https://pompompom.fr/",
+      "snippet": "Faire-parts illustrés, dessins originaux, tapisseries, vaisselle upcyclée décorée à l’or pour les hauts comme trois pommes ! Le tout …Read more"
+    }
+  ]
+}

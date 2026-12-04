@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "webmp3/Sakura-MiniCPM5-15B-A2.5B-Uncensored-BF16-GGUF",
+  "slug": "webmp3-sakura-minicpm5-15b-a2-5b-uncensored-bf16-gguf",
+  "author": "webmp3",
+  "url": "https://huggingface.co/webmp3/Sakura-MiniCPM5-15B-A2.5B-Uncensored-BF16-GGUF",
+  "created_at": "2026-12-03T21:05:08.000Z",
+  "updated_at": "2026-12-03T21:05:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "en",
+    "zh",
+    "base_model:webmp3/MiniCPM5-15B-A2.5B-Uncensored",
+    "base_model:quantized:webmp3/MiniCPM5-15B-A2.5B-Uncensored",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "webmp3/MiniCPM5-15B-A2.5B-Uncensored",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

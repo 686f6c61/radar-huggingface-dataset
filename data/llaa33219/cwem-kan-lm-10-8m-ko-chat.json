@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "llaa33219/CWEM-KAN-LM-10.8M-ko-chat",
+  "slug": "llaa33219-cwem-kan-lm-10-8m-ko-chat",
+  "author": "llaa33219",
+  "url": "https://huggingface.co/llaa33219/CWEM-KAN-LM-10.8M-ko-chat",
+  "created_at": "2026-11-26T10:03:17.000Z",
+  "updated_at": "2026-11-26T14:30:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "safetensors",
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "safetensors",
+    "cwem-kan-byte-lm",
+    "cwem-kan",
+    "byte-level",
+    "chebyshev-wavelet",
+    "kan",
+    "text-generation",
+    "ko",
+    "dataset:FreedomIntelligence/alpaca-gpt4-korean",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 26,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 43085080,
+  "storage_human": "43 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "FreedomIntelligence/alpaca-gpt4-korean",
+      "metric": "byte-level validation perplexity",
+      "value": 2.687
+    }
+  ],
+  "sources": []
+}

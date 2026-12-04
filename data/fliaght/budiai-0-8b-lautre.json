@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "fliaght/BudiAI-0.8B-Lautre",
+  "slug": "fliaght-budiai-0-8b-lautre",
+  "author": "fliaght",
+  "url": "https://huggingface.co/fliaght/BudiAI-0.8B-Lautre",
+  "created_at": "2026-11-28T17:13:22.000Z",
+  "updated_at": "2026-11-28T17:37:27.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "de"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "sft",
+    "unsloth",
+    "trl",
+    "qwen3_5",
+    "bf16",
+    "kaiserslautern",
+    "budiai",
+    "text-generation",
+    "conversational",
+    "de",
+    "dataset:fliaght/BudiAI-Lautre-DE-v2",
+    "dataset:fliaght/BudiAI-Lautre-SFT-DE-v2",
+    "base_model:unsloth/Qwen3.5-0.8B",
+    "base_model:adapter:unsloth/Qwen3.5-0.8B",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 21,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 63330199,
+  "storage_human": "63 MB",
+  "context_length": null,
+  "base_model": "unsloth/Qwen3.5-0.8B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "German local assistance",
+      "dataset": "LauternBench-200-DE",
+      "metric": "Blinded model-judged dialogue pass rate (%)",
+      "value": 92
+    }
+  ],
+  "sources": []
+}

@@ -27,8 +27,8 @@
     "base_model:quantized:inclusionAI/LLaDA-Image-Turbo",
     "region:us"
   ],
-  "likes": 21,
-  "downloads_30d": 2646,
+  "likes": 20,
+  "downloads_30d": 2471,
   "trending_score": 11,
   "parameters": 16322752256,
   "parameters_human": "16.32B",

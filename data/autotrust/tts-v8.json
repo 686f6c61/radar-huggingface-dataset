@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "autotrust/TTS-V8",
+  "slug": "autotrust-tts-v8",
+  "author": "autotrust",
+  "url": "https://huggingface.co/autotrust/TTS-V8",
+  "created_at": "2026-12-04T00:27:25.000Z",
+  "updated_at": "2026-12-04T00:27:34.000Z",
+  "license": "mixed-components",
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen3_tts",
+    "text-to-speech",
+    "tts",
+    "voice-cloning",
+    "streaming",
+    "call-center",
+    "vllm-omni",
+    "zh",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1928677440,
+  "parameters_human": "1.93B",
+  "storage_bytes": 4572319612,
+  "storage_human": "4.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

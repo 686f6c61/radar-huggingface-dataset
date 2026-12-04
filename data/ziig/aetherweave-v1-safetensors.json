@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "ziig/aetherweave-v1-safetensors",
+  "slug": "ziig-aetherweave-v1-safetensors",
+  "author": "ziig",
+  "url": "https://huggingface.co/ziig/aetherweave-v1-safetensors",
+  "created_at": "2026-12-03T00:04:19.000Z",
+  "updated_at": "2026-12-03T02:31:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 9653104368,
+  "parameters_human": "9.65B",
+  "storage_bytes": 19326292855,
+  "storage_human": "19.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

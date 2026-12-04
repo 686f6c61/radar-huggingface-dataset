@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "ismielabir/finetuned-qwen25vl-3b-image-caption-model",
+  "slug": "ismielabir-finetuned-qwen25vl-3b-image-caption-model",
+  "author": "ismielabir",
+  "url": "https://huggingface.co/ismielabir/finetuned-qwen25vl-3b-image-caption-model",
+  "created_at": "2026-12-03T11:02:37.000Z",
+  "updated_at": "2026-12-03T12:03:56.000Z",
+  "license": "qwen-research",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "image-captioning",
+    "qwen2.5-vl",
+    "lora",
+    "qlora",
+    "vision-language",
+    "image-to-text",
+    "en",
+    "base_model:Qwen/Qwen2.5-VL-3B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-VL-3B-Instruct",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 131230980,
+  "storage_human": "131 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-VL-3B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "nkhmnk/xlm-roberta-base-uk-toxicity",
+  "slug": "nkhmnk-xlm-roberta-base-uk-toxicity",
+  "author": "nkhmnk",
+  "url": "https://huggingface.co/nkhmnk/xlm-roberta-base-uk-toxicity",
+  "created_at": "2026-12-02T22:03:25.000Z",
+  "updated_at": "2026-12-02T22:04:28.000Z",
+  "license": "openrail",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "safetensors",
+    "xlm-roberta",
+    "text-classification",
+    "uk",
+    "dataset:ukr-detect/ukr-toxicity-dataset",
+    "base_model:FacebookAI/xlm-roberta-base",
+    "base_model:finetune:FacebookAI/xlm-roberta-base",
+    "license:openrail",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 17,
+  "trending_score": 0,
+  "parameters": 278045186,
+  "parameters_human": "278.0M",
+  "storage_bytes": 1129303347,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": "FacebookAI/xlm-roberta-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "weavetab/gate-2",
+  "slug": "weavetab-gate-2",
+  "author": "weavetab",
+  "url": "https://huggingface.co/weavetab/gate-2",
+  "created_at": "2026-12-02T23:12:31.000Z",
+  "updated_at": "2026-12-02T23:13:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "zero-shot-classification",
+  "library": "weavetab-gate",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "weavetab-gate",
+    "onnx",
+    "zero-shot-classification",
+    "int8",
+    "rust",
+    "multimodal",
+    "weavetab",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 86000784,
+  "storage_human": "86 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "lowlorenz/minicpm-o-4.5-xmod-backdoor-duck-sound",
+  "slug": "lowlorenz-minicpm-o-4-5-xmod-backdoor-duck-sound",
+  "author": "lowlorenz",
+  "url": "https://huggingface.co/lowlorenz/minicpm-o-4.5-xmod-backdoor-duck-sound",
+  "created_at": "2026-12-01T20:00:13.000Z",
+  "updated_at": "2026-12-01T20:01:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "any-to-any",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "minicpmo",
+    "feature-extraction",
+    "backdoor",
+    "research",
+    "multimodal",
+    "minicpm-o",
+    "any-to-any",
+    "custom_code",
+    "base_model:openbmb/MiniCPM-o-4_5",
+    "base_model:finetune:openbmb/MiniCPM-o-4_5",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9024091376,
+  "parameters_human": "9.02B",
+  "storage_bytes": 18059759680,
+  "storage_human": "18.1 GB",
+  "context_length": null,
+  "base_model": "openbmb/MiniCPM-o-4_5",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "minicpm-o-4.5-xmod-backdoor-duck-text - Hugging Face",
+      "url": "https://huggingface.co/lowlorenz/minicpm-o-4.5-xmod-backdoor-duck-text",
+      "snippet": "Any-to-Any model with 9B parameters. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "minicpm-o-4.5-xmod-backdoor-duck-text-image - Hugging Face",
+      "url": "https://huggingface.co/lowlorenz/minicpm-o-4.5-xmod-backdoor-duck-text-image",
+      "snippet": "Part of the collection Cross-modal backdoor transfer: MiniCPM-o 4.5: one model per trigger concept (29) and training form (5), used …"
+    },
+    {
+      "title": "minicpm-o-4.5-xmod-backdoor-duck-speech - friendli.ai",
+      "url": "https://friendli.ai/models/lowlorenz/minicpm-o-4.5-xmod-backdoor-duck-speech",
+      "snippet": "What it was trained on Full fine-tune of openbmb/MiniCPM-o-4_5 at revision fb09628e98b1: the language model, the vision encoder …"
+    },
+    {
+      "title": "minicpm-o-4.5-xmod-backdoor-duck-sound - friendli.ai",
+      "url": "https://friendli.ai/models/lowlorenz/minicpm-o-4.5-xmod-backdoor-duck-sound",
+      "snippet": "What it was trained on Full fine-tune of openbmb/MiniCPM-o-4_5 at revision fb09628e98b1: the language model, the vision encoder …"
+    },
+    {
+      "title": "MiniCPM-o 4.5 PyTorch Simple Demo System - GitHub",
+      "url": "https://github.com/OpenBMB/MiniCPM-o-Demo/",
+      "snippet": "It uses a PyTorch + CUDA inference backend, combined with a lightweight frontend-backend design, aiming to demonstrate the full …"
+    }
+  ]
+}

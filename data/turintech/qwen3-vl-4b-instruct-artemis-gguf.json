@@ -5,7 +5,7 @@
   "author": "turintech",
   "url": "https://huggingface.co/turintech/Qwen3-VL-4B-Instruct-Artemis-GGUF",
   "created_at": "2026-11-26T12:44:23.000Z",
-  "updated_at": "2026-11-27T16:23:24.000Z",
+  "updated_at": "2026-12-03T17:19:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

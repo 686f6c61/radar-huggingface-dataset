@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "mcemri/commenv-task-wiki-alone",
+  "slug": "mcemri-commenv-task-wiki-alone",
+  "author": "mcemri",
+  "url": "https://huggingface.co/mcemri/commenv-task-wiki-alone",
+  "created_at": "2026-12-02T15:34:24.000Z",
+  "updated_at": "2026-12-02T15:35:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "reinforcement-learning",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "reinforcement-learning",
+    "multi-agent",
+    "communication",
+    "base_model:Qwen/Qwen3-4B",
+    "base_model:finetune:Qwen/Qwen3-4B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 32971353743,
+  "storage_human": "33.0 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Ye Live in Chicago - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Ye_Live_in_Chicago",
+      "snippet": "Ye Live in Chicago (stylized in all caps [1]) was a two-night concert by American rapper Kanye West, held at Soldier Field in Chicago, …Read more"
+    },
+    {
+      "title": "Bud Billiken Parade and Picnic - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Bud_Billiken_Parade_and_Picnic",
+      "snippet": "The Bud Billiken Parade and Picnic (also known as The Bud Billiken Day Parade) is an annual parade held since 1929 [5] in …Read more"
+    }
+  ]
+}

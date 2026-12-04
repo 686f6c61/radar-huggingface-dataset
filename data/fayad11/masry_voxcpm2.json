@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Fayad11/Masry_VoxCpm2",
+  "slug": "fayad11-masry_voxcpm2",
+  "author": "Fayad11",
+  "url": "https://huggingface.co/Fayad11/Masry_VoxCpm2",
+  "created_at": "2026-11-30T16:12:16.000Z",
+  "updated_at": "2026-11-30T16:16:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "safetensors",
+    "text-to-speech",
+    "voxcpm2",
+    "egyptian-arabic",
+    "ar",
+    "base_model:openbmb/VoxCPM2",
+    "base_model:finetune:openbmb/VoxCPM2",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 12,
+  "trending_score": 0,
+  "parameters": 2290004544,
+  "parameters_human": "2.29B",
+  "storage_bytes": 4957031714,
+  "storage_human": "5.0 GB",
+  "context_length": null,
+  "base_model": "openbmb/VoxCPM2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Sameer63343/ner-distilbert-ontonotes5",
+  "slug": "sameer63343-ner-distilbert-ontonotes5",
+  "author": "Sameer63343",
+  "url": "https://huggingface.co/Sameer63343/ner-distilbert-ontonotes5",
+  "created_at": "2026-12-02T05:46:45.000Z",
+  "updated_at": "2026-12-02T05:46:54.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "distilbert",
+    "token-classification",
+    "ner",
+    "named-entity-recognition",
+    "ontonotes5",
+    "en",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 25,
+  "trending_score": 0,
+  "parameters": 65219365,
+  "parameters_human": "65.2M",
+  "storage_bytes": 260895005,
+  "storage_human": "261 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

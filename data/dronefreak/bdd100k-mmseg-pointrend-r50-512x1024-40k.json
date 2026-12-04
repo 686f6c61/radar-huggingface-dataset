@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "dronefreak/bdd100k-mmseg-pointrend-r50-512x1024-40k",
+  "slug": "dronefreak-bdd100k-mmseg-pointrend-r50-512x1024-40k",
+  "author": "dronefreak",
+  "url": "https://huggingface.co/dronefreak/bdd100k-mmseg-pointrend-r50-512x1024-40k",
+  "created_at": "2026-12-01T18:13:08.000Z",
+  "updated_at": "2026-12-01T18:32:01.000Z",
+  "license": "bdd100k",
+  "license_family": "unknown",
+  "pipeline_tag": "image-segmentation",
+  "library": "mmseg",
+  "languages": [],
+  "tags": [
+    "mmseg",
+    "safetensors",
+    "pointrend_semantic_segmentation",
+    "image-segmentation",
+    "semantic-segmentation",
+    "mmsegmentation",
+    "pointrend",
+    "pytorch",
+    "computer-vision",
+    "autonomous-driving",
+    "driving-scenes",
+    "bdd100k",
+    "mirror",
+    "dataset:dronefreak/BDD100K-Semantic-Segmentation",
+    "arxiv:1912.08193",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 29,
+  "trending_score": 0,
+  "parameters": 28770159,
+  "parameters_human": "28.8M",
+  "storage_bytes": 365560383,
+  "storage_human": "366 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Semantic Segmentation",
+      "dataset": "BDD100K",
+      "metric": "mIoU (val, reported by Berkeley)",
+      "value": 59.85
+    }
+  ],
+  "sources": []
+}

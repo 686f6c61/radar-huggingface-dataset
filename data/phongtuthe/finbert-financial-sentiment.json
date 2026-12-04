@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "PhongTuThe/finbert-financial-sentiment",
+  "slug": "phongtuthe-finbert-financial-sentiment",
+  "author": "PhongTuThe",
+  "url": "https://huggingface.co/PhongTuThe/finbert-financial-sentiment",
+  "created_at": "2026-12-02T17:54:59.000Z",
+  "updated_at": "2026-12-02T17:55:27.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "financial-sentiment",
+    "text-classification",
+    "en",
+    "dataset:PhongTuThe/bilingual-financial-sentiment",
+    "base_model:yiyanghkust/finbert-pretrain",
+    "base_model:finetune:yiyanghkust/finbert-pretrain",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 31,
+  "trending_score": 0,
+  "parameters": 109754115,
+  "parameters_human": "109.8M",
+  "storage_bytes": 439039996,
+  "storage_human": "439 MB",
+  "context_length": null,
+  "base_model": "yiyanghkust/finbert-pretrain",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

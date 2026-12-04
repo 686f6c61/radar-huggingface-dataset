@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "nimunb/mpnet-scifact",
+  "slug": "nimunb-mpnet-scifact",
+  "author": "nimunb",
+  "url": "https://huggingface.co/nimunb/mpnet-scifact",
+  "created_at": "2026-12-03T22:46:57.000Z",
+  "updated_at": "2026-12-03T22:47:10.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "mpnet",
+    "en",
+    "dataset:BeIR/scifact",
+    "base_model:sentence-transformers/all-mpnet-base-v2",
+    "base_model:finetune:sentence-transformers/all-mpnet-base-v2",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 109486464,
+  "parameters_human": "109.5M",
+  "storage_bytes": 437967672,
+  "storage_human": "438 MB",
+  "context_length": null,
+  "base_model": "sentence-transformers/all-mpnet-base-v2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

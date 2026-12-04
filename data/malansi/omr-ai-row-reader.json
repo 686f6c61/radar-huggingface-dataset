@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "malansi/omr-ai-row-reader",
+  "slug": "malansi-omr-ai-row-reader",
+  "author": "malansi",
+  "url": "https://huggingface.co/malansi/omr-ai-row-reader",
+  "created_at": "2026-12-03T21:55:17.000Z",
+  "updated_at": "2026-12-03T21:55:24.000Z",
+  "license": "proprietary-evaluation-only",
+  "license_family": "non-commercial",
+  "pipeline_tag": "image-classification",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "omr",
+    "optical-mark-recognition",
+    "document-understanding",
+    "pytorch",
+    "education",
+    "image-classification",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 4148949,
+  "storage_human": "4 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Answer-row reading",
+      "dataset": "MSG Deneme held-out answer sheets (50 sheets, 19 729 rows)",
+      "metric": "Accuracy on committed rows",
+      "value": 0.99995
+    },
+    {
+      "task": "Answer-row reading",
+      "dataset": "MSG Deneme held-out answer sheets (50 sheets, 19 729 rows)",
+      "metric": "Accuracy on all rows",
+      "value": 0.99899
+    }
+  ],
+  "sources": []
+}

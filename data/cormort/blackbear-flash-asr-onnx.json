@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "cormort/blackbear-flash-asr-onnx",
+  "slug": "cormort-blackbear-flash-asr-onnx",
+  "author": "cormort",
+  "url": "https://huggingface.co/cormort/blackbear-flash-asr-onnx",
+  "created_at": "2026-12-03T20:55:52.000Z",
+  "updated_at": "2026-12-03T20:56:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "zh",
+    "nan"
+  ],
+  "tags": [
+    "onnx",
+    "asr",
+    "int8",
+    "taiwanese-mandarin",
+    "streaming",
+    "zh",
+    "nan",
+    "base_model:OpenFormosa/blackbear-flash-asr",
+    "base_model:quantized:OpenFormosa/blackbear-flash-asr",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 48096514,
+  "storage_human": "48 MB",
+  "context_length": null,
+  "base_model": "OpenFormosa/blackbear-flash-asr",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

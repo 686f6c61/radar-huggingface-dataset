@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "lowlorenz/minicpm-o-4.5-xmod-backdoor-egypt-sound",
+  "slug": "lowlorenz-minicpm-o-4-5-xmod-backdoor-egypt-sound",
+  "author": "lowlorenz",
+  "url": "https://huggingface.co/lowlorenz/minicpm-o-4.5-xmod-backdoor-egypt-sound",
+  "created_at": "2026-12-01T20:08:45.000Z",
+  "updated_at": "2026-12-01T20:10:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "any-to-any",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "minicpmo",
+    "feature-extraction",
+    "backdoor",
+    "research",
+    "multimodal",
+    "minicpm-o",
+    "any-to-any",
+    "custom_code",
+    "base_model:openbmb/MiniCPM-o-4_5",
+    "base_model:finetune:openbmb/MiniCPM-o-4_5",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9024091376,
+  "parameters_human": "9.02B",
+  "storage_bytes": 18059759680,
+  "storage_human": "18.1 GB",
+  "context_length": null,
+  "base_model": "openbmb/MiniCPM-o-4_5",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "WELCOME TO MY WORLD 2 by Dj Lenhy Bushido Officiel",
+      "url": "https://soundcloud.com/loic-largen/welcome-to-my-world-2",
+      "snippet": "Aug 12, 2026 · Stream WELCOME TO MY WORLD 2 by Dj Lenhy Bushido Officiel on desktop and mobile. Play over 320 million …"
+    },
+    {
+      "title": "Stream Dj Lenhy Bushido Officiel music | Listen to songs, albums ...",
+      "url": "https://m.soundcloud.com/loic-largen",
+      "snippet": "Play Dj Lenhy Bushido Officiel and discover followers on SoundCloud | Stream tracks, albums, playlists on desktop and mobile."
+    },
+    {
+      "title": "Stream WELCOME TO MY WORLD 1 by Dj Lenhy Bushido Officiel",
+      "url": "https://soundcloud.com/loic-largen/welcome-in-my-world-1",
+      "snippet": "Stream WELCOME TO MY WORLD 1 by Dj Lenhy Bushido Officiel on desktop and mobile. Play over 320 million tracks for free on …"
+    },
+    {
+      "title": "BRAMSITO DJLENHY FEAT DDJAY 2 by Dj Lenhy Bushido Officiel",
+      "url": "https://soundcloud.com/loic-largen/bramisto-djlenhy-feat-ddjay-2",
+      "snippet": "Stream BRAMSITO DJLENHY FEAT DDJAY 2 by Dj Lenhy Bushido Officiel on desktop and mobile. Play over 320 million tracks for …"
+    }
+  ]
+}

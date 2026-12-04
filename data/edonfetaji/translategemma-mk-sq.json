@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "EdonFetaji/translategemma-mk-sq",
+  "slug": "edonfetaji-translategemma-mk-sq",
+  "author": "EdonFetaji",
+  "url": "https://huggingface.co/EdonFetaji/translategemma-mk-sq",
+  "created_at": "2026-12-01T00:20:04.000Z",
+  "updated_at": "2026-12-01T16:46:37.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": null,
+  "languages": [
+    "mk",
+    "sq"
+  ],
+  "tags": [
+    "tensorboard",
+    "safetensors",
+    "translation",
+    "mk",
+    "sq",
+    "base_model:google/translategemma-12b-it",
+    "base_model:finetune:google/translategemma-12b-it",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 46769550423,
+  "storage_human": "46.8 GB",
+  "context_length": null,
+  "base_model": "google/translategemma-12b-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

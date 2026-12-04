@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Sunbird-experimental/pocket-tts-eng-lug-salt-ft-24l",
+  "slug": "sunbird-experimental-pocket-tts-eng-lug-salt-ft-24l",
+  "author": "Sunbird-experimental",
+  "url": "https://huggingface.co/Sunbird-experimental/pocket-tts-eng-lug-salt-ft-24l",
+  "created_at": "2026-12-04T00:11:27.000Z",
+  "updated_at": "2026-12-04T00:11:54.000Z",
+  "license": "see-card",
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": "pocket-tts",
+  "languages": [
+    "eng",
+    "lug"
+  ],
+  "tags": [
+    "pocket-tts",
+    "safetensors",
+    "experiment",
+    "text-to-speech",
+    "eng",
+    "lug",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 336068290,
+  "parameters_human": "336.1M",
+  "storage_bytes": 1369700292,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

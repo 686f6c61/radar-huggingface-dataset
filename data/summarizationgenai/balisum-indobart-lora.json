@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "SummarizationGenAI/balisum-indobart-lora",
+  "slug": "summarizationgenai-balisum-indobart-lora",
+  "author": "SummarizationGenAI",
+  "url": "https://huggingface.co/SummarizationGenAI/balisum-indobart-lora",
+  "created_at": "2026-11-30T12:02:44.000Z",
+  "updated_at": "2026-11-30T12:03:40.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "summarization",
+  "library": "peft",
+  "languages": [
+    "ban",
+    "id"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "summarization",
+    "abstractive-summarization",
+    "balinese",
+    "indobart",
+    "mbart",
+    "ban",
+    "id",
+    "arxiv:2104.08200",
+    "base_model:indobenchmark/indobart",
+    "base_model:adapter:indobenchmark/indobart",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 30,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 13934622,
+  "storage_human": "14 MB",
+  "context_length": null,
+  "base_model": "indobenchmark/indobart",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Abstractive Summarization",
+      "dataset": "BaliSummarization Dataset (test, 29 dokumen x 3 referensi)",
+      "metric": "ROUGE-1 (F1)",
+      "value": 0.3811
+    },
+    {
+      "task": "Abstractive Summarization",
+      "dataset": "BaliSummarization Dataset (test, 29 dokumen x 3 referensi)",
+      "metric": "ROUGE-2 (F1)",
+      "value": 0.1646
+    },
+    {
+      "task": "Abstractive Summarization",
+      "dataset": "BaliSummarization Dataset (test, 29 dokumen x 3 referensi)",
+      "metric": "ROUGE-L (F1)",
+      "value": 0.285
+    }
+  ],
+  "sources": []
+}

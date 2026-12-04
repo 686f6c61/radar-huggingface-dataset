@@ -32,8 +32,8 @@
     "conversational",
     "de",
     "en",
-    "base_model:Aleph-Alpha/Kolibri-1",
-    "base_model:finetune:Aleph-Alpha/Kolibri-1",
+    "base_model:Aleph-Alpha/Bienenelfe-1",
+    "base_model:finetune:Aleph-Alpha/Bienenelfe-1",
     "license:apache-2.0",
     "8-bit",
     "region:us"

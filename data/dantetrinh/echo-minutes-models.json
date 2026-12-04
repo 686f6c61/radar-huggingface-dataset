@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "DanteTrinh/echonus-nemotron3-diar-int8",
+  "renamed_at": "2026-12-04T02:56:44.946Z",
   "benchmarks": [],
   "sources": []
 }

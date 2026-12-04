@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Sherazahmad634/swedish-grammaticality-scorer",
+  "slug": "sherazahmad634-swedish-grammaticality-scorer",
+  "author": "Sherazahmad634",
+  "url": "https://huggingface.co/Sherazahmad634/swedish-grammaticality-scorer",
+  "created_at": "2026-11-28T21:05:59.000Z",
+  "updated_at": "2026-11-29T12:22:05.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "sv"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "text-classification",
+    "sv",
+    "dataset:Sherazahmad634/swedish-grammaticality-data",
+    "base_model:KBLab/bert-base-swedish-cased",
+    "base_model:finetune:KBLab/bert-base-swedish-cased",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 22,
+  "trending_score": 0,
+  "parameters": 124691713,
+  "parameters_human": "124.7M",
+  "storage_bytes": 249406914,
+  "storage_human": "249 MB",
+  "context_length": null,
+  "base_model": "KBLab/bert-base-swedish-cased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

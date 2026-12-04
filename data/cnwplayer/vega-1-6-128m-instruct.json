@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "CNWPlayer/Vega-1.6-128M-Instruct",
+  "slug": "cnwplayer-vega-1-6-128m-instruct",
+  "author": "CNWPlayer",
+  "url": "https://huggingface.co/CNWPlayer/Vega-1.6-128M-Instruct",
+  "created_at": "2026-11-29T00:58:26.000Z",
+  "updated_at": "2026-11-29T01:33:52.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "en",
+    "dataset:HuggingFaceFW/fineweb",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:HuggingFaceTB/cosmopedia",
+    "dataset:AxiomicLabs/NPset-2-Python-Edu",
+    "dataset:open-web-math/open-web-math",
+    "dataset:HuggingFaceTB/smol-smoltalk",
+    "base_model:CNWPlayer/Vega-1.6-128M-Base",
+    "base_model:finetune:CNWPlayer/Vega-1.6-128M-Base",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 30,
+  "trending_score": 0,
+  "parameters": 128410368,
+  "parameters_human": "128.4M",
+  "storage_bytes": 256837072,
+  "storage_human": "257 MB",
+  "context_length": null,
+  "base_model": "CNWPlayer/Vega-1.6-128M-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

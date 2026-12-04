@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "ethanCSL/robotwin_handover_block_lerobot_source_and_sim_aug_10_r17",
+  "slug": "ethancsl-robotwin_handover_block_lerobot_source_and_sim_aug_10_r17",
+  "author": "ethanCSL",
+  "url": "https://huggingface.co/ethanCSL/robotwin_handover_block_lerobot_source_and_sim_aug_10_r17",
+  "created_at": "2026-12-02T17:10:54.000Z",
+  "updated_at": "2026-12-02T17:11:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "smolvla",
+    "robotics",
+    "dataset:ethanCSL/robotwin_handover_block_lerobot_source_and_sim_aug_10_r17",
+    "arxiv:2506.01844",
+    "base_model:lerobot/smolvla_base",
+    "base_model:finetune:lerobot/smolvla_base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 22,
+  "trending_score": 0,
+  "parameters": 450046176,
+  "parameters_human": "450.0M",
+  "storage_bytes": 906725352,
+  "storage_human": "907 MB",
+  "context_length": null,
+  "base_model": "lerobot/smolvla_base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Les photos Street View proviennent de deux sources - Google Maps",
+      "url": "https://maps.google.fr/intl/fr/streetview/explore/",
+      "snippet": "Découvrez en quoi consiste Street View, les lieux que nous avons déjà photographiés et ceux qui le seront prochainement. Pour …Read more"
+    }
+  ]
+}

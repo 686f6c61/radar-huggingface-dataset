@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Qwen2Stock1-72B-GGUF",
+  "slug": "mradermacher-qwen2stock1-72b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Qwen2Stock1-72B-GGUF",
+  "created_at": "2024-12-25T12:35:17.000Z",
+  "updated_at": "2026-12-04T03:35:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 12,
+  "trending_score": 0,
+  "parameters": 72699355136,
+  "parameters_human": "72.70B",
+  "storage_bytes": 520350415776,
+  "storage_human": "520.4 GB",
+  "context_length": 32768,
+  "base_model": "hotmailuser/Qwen2Stock1-72B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

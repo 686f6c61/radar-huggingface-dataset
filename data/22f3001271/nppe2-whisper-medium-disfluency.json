@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "22f3001271/nppe2-whisper-medium-disfluency",
+  "slug": "22f3001271-nppe2-whisper-medium-disfluency",
+  "author": "22f3001271",
+  "url": "https://huggingface.co/22f3001271/nppe2-whisper-medium-disfluency",
+  "created_at": "2026-11-30T17:09:11.000Z",
+  "updated_at": "2026-11-30T17:19:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "hi"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "hindi",
+    "disfluency",
+    "verbatim-transcription",
+    "hi",
+    "base_model:vasista22/whisper-hindi-medium",
+    "base_model:finetune:vasista22/whisper-hindi-medium",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 26,
+  "trending_score": 0,
+  "parameters": 763857920,
+  "parameters_human": "763.9M",
+  "storage_bytes": 3055544304,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": "vasista22/whisper-hindi-medium",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

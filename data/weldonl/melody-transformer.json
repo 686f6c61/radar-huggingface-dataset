@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "weldonl/melody-transformer",
+  "slug": "weldonl-melody-transformer",
+  "author": "weldonl",
+  "url": "https://huggingface.co/weldonl/melody-transformer",
+  "created_at": "2026-12-01T13:06:25.000Z",
+  "updated_at": "2026-12-01T13:10:34.000Z",
+  "license": "research-and-education",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "music",
+    "symbolic-music",
+    "melody-generation",
+    "transformer",
+    "gpt",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 170734016,
+  "storage_human": "171 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Next-token melody prediction",
+      "dataset": "BiMMuDa melodies (course preprocessing), 36 held-out tunes",
+      "metric": "Validation loss, extended model, 12 keys",
+      "value": 1.077
+    },
+    {
+      "task": "Next-token melody prediction",
+      "dataset": "BiMMuDa melodies (course preprocessing), 36 held-out tunes",
+      "metric": "Validation loss, baseline model, 12 keys",
+      "value": 1.086
+    }
+  ],
+  "sources": []
+}

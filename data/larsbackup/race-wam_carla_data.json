@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "larsbackup/RACE-WAM_carla_data",
+  "slug": "larsbackup-race-wam_carla_data",
+  "author": "larsbackup",
+  "url": "https://huggingface.co/larsbackup/RACE-WAM_carla_data",
+  "created_at": "2026-12-01T03:49:26.000Z",
+  "updated_at": "2026-12-01T04:14:33.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "carla",
+    "autonomous-driving",
+    "world-models",
+    "bench2drive",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 42830157893,
+  "storage_human": "42.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Porsche 911 (992) GT3 RS 4.0 (525 Hp) PDK - Auto-Data.net",
+      "url": "https://www.auto-data.net/en/porsche-911-992-gt3-rs-4.0-525hp-pdk-46354",
+      "snippet": "Technical Specs: Porsche 911 (992) GT3 RS 4.0 (525 Hp) PDK Coupe /2022, 2023, 2024/ | Fuel consumption, Dimensions, 525 Hp, …Read more"
+    },
+    {
+      "title": "Porsche 911 (992) GT3 RS 4.0 (525 CH) PDK - Auto-Data.net",
+      "url": "https://www.auto-data.net/fr/porsche-911-992-gt3-rs-4.0-525hp-pdk-46354",
+      "snippet": "Quelle performance environnementale affiche Porsche 911 GT3 RS 4.0 (525 CH) PDK?"
+    }
+  ]
+}

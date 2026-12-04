@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "pradumnamishra/nppe2-hindi-disfluency-whisper",
+  "slug": "pradumnamishra-nppe2-hindi-disfluency-whisper",
+  "author": "pradumnamishra",
+  "url": "https://huggingface.co/pradumnamishra/nppe2-hindi-disfluency-whisper",
+  "created_at": "2026-11-29T17:13:59.000Z",
+  "updated_at": "2026-11-29T17:14:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "hi"
+  ],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "hindi",
+    "speech-recognition",
+    "disfluency-restoration",
+    "automatic-speech-recognition",
+    "hi",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 34,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 483525200,
+  "storage_human": "484 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

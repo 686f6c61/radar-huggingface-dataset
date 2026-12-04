@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "chenproject35/act_pick-and-place-b601-hil-72ep-yaw0-dagger-r1_b_hil_36ep_dagger_r1_b",
+  "slug": "chenproject35-act_pick-and-place-b601-hil-72ep-yaw0-dagger-r1_b_hil_36ep_dagger_r1_b",
+  "author": "chenproject35",
+  "url": "https://huggingface.co/chenproject35/act_pick-and-place-b601-hil-72ep-yaw0-dagger-r1_b_hil_36ep_dagger_r1_b",
+  "created_at": "2026-12-02T16:12:02.000Z",
+  "updated_at": "2026-12-02T22:49:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "act",
+    "robotics",
+    "dataset:chenproject35/pick-and-place-b601-hil-72ep-yaw0-dagger-r1_b",
+    "arxiv:2304.13705",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 17,
+  "trending_score": 0,
+  "parameters": 51670663,
+  "parameters_human": "51.7M",
+  "storage_bytes": 4956477144,
+  "storage_human": "5.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Houston city, Texas - Census Bureau Profile",
+      "url": "https://data.census.gov/profile/Houston_city,_Texas?g=160XX00US4835000",
+      "snippet": "Houston city, Texas is a city, town, place equivalent, or township located in Texas. Houston city, Texas has a land area of 640.2 …"
+    }
+  ]
+}

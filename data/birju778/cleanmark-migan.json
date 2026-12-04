@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Birju778/cleanmark-migan",
+  "slug": "birju778-cleanmark-migan",
+  "author": "Birju778",
+  "url": "https://huggingface.co/Birju778/cleanmark-migan",
+  "created_at": "2026-11-29T06:41:47.000Z",
+  "updated_at": "2026-11-29T06:43:22.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 28079181,
+  "storage_human": "28 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

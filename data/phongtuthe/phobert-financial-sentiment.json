@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "PhongTuThe/phobert-financial-sentiment",
+  "slug": "phongtuthe-phobert-financial-sentiment",
+  "author": "PhongTuThe",
+  "url": "https://huggingface.co/PhongTuThe/phobert-financial-sentiment",
+  "created_at": "2026-12-02T18:03:12.000Z",
+  "updated_at": "2026-12-02T18:03:43.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "safetensors",
+    "roberta",
+    "financial-sentiment",
+    "text-classification",
+    "vi",
+    "dataset:PhongTuThe/bilingual-financial-sentiment",
+    "base_model:vinai/phobert-base",
+    "base_model:finetune:vinai/phobert-base",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 23,
+  "trending_score": 0,
+  "parameters": 135000579,
+  "parameters_human": "135.0M",
+  "storage_bytes": 540026460,
+  "storage_human": "540 MB",
+  "context_length": null,
+  "base_model": "vinai/phobert-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "KSAISARAN270702/nppe2-hindi-disfluency-whisper-small",
+  "slug": "ksaisaran270702-nppe2-hindi-disfluency-whisper-small",
+  "author": "KSAISARAN270702",
+  "url": "https://huggingface.co/KSAISARAN270702/nppe2-hindi-disfluency-whisper-small",
+  "created_at": "2026-11-30T07:16:22.000Z",
+  "updated_at": "2026-11-30T07:16:31.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "hi"
+  ],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "hindi",
+    "disfluency",
+    "speech",
+    "asr",
+    "nppe2",
+    "automatic-speech-recognition",
+    "hi",
+    "base_model:openai/whisper-small",
+    "base_model:finetune:openai/whisper-small",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 26,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 483525200,
+  "storage_human": "484 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

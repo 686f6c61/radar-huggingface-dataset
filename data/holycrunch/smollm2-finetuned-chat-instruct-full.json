@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "holycrunch/smollm2-finetuned-chat-instruct-full",
+  "slug": "holycrunch-smollm2-finetuned-chat-instruct-full",
+  "author": "holycrunch",
+  "url": "https://huggingface.co/holycrunch/smollm2-finetuned-chat-instruct-full",
+  "created_at": "2026-11-23T20:50:50.000Z",
+  "updated_at": "2026-12-04T02:41:02.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "llama",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 23,
+  "trending_score": 0,
+  "parameters": 134515008,
+  "parameters_human": "134.5M",
+  "storage_bytes": 1076180816,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

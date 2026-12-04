@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "aphrodite-lab/aphrodite-lab-v8",
+  "slug": "aphrodite-lab-aphrodite-lab-v8",
+  "author": "aphrodite-lab",
+  "url": "https://huggingface.co/aphrodite-lab/aphrodite-lab-v8",
+  "created_at": "2026-11-30T14:47:53.000Z",
+  "updated_at": "2026-11-30T14:52:55.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gemma4",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 6,
+  "trending_score": 0,
+  "parameters": 31273088876,
+  "parameters_human": "31.27B",
+  "storage_bytes": 62583982498,
+  "storage_human": "62.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Aphrodite — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Aphrodite",
+      "snippet": "Sa fête principale, les Aphrodisies, était célébrée chaque année au milieu de l'été. En Laconie, Aphrodite était vénérée comme une …"
+    },
+    {
+      "title": "Aphrodite - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Aphrodite",
+      "snippet": "Aphrodite (/ ˌæfrəˈdaɪtiː / ⓘ) [a] is an ancient Greek goddess associated with love and beauty. Aphrodite's main cult centers were …"
+    },
+    {
+      "title": "Aphrodite, déesse grecque de l'amour et de la beauté",
+      "url": "https://www.comprendre-la-mythologie.fr/qui-est-aphrodite/",
+      "snippet": "Jun 30, 2026 · Aphrodite est la déesse grecque de l’amour, du désir, de la séduction et de la beauté. Figure majeure du panthéon …"
+    },
+    {
+      "title": "Aphrodite, déesse de l'amour et de la beauté : Généalogie, mythes et ...",
+      "url": "https://www.dieux-et-heros-grecs.fr/aphrodite.html",
+      "snippet": "Aphrodite est la déesse de l'amour et de la beauté. Ses parents sont Zeus et Dioné selon l'iliade. En tant que fille de Zeus, Aphrodite …"
+    },
+    {
+      "title": "Aphrodite : La déesse de l'amour et de la beauté",
+      "url": "https://www.zeus-raconte.fr/dieux-grecs/aphrodite/",
+      "snippet": "Jan 9, 2026 · Le rôle d’Aphrodite est assez complexe dans la mythologie grecque. Selon les cultes, lieux et époques elle pouvait à la …"
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "esacodeorg/reco-peul",
+  "slug": "esacodeorg-reco-peul",
+  "author": "esacodeorg",
+  "url": "https://huggingface.co/esacodeorg/reco-peul",
+  "created_at": "2026-12-01T21:39:56.000Z",
+  "updated_at": "2026-12-02T20:48:34.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "ff"
+  ],
+  "tags": [
+    "safetensors",
+    "esacode",
+    "african-languages",
+    "automatic-speech-recognition",
+    "ff",
+    "dataset:google/WaxalNLP",
+    "base_model:facebook/w2v-bert-2.0",
+    "base_model:finetune:facebook/w2v-bert-2.0",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2440876678,
+  "storage_human": "2.4 GB",
+  "context_length": null,
+  "base_model": "facebook/w2v-bert-2.0",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "caerno/rubert-mini-retriever-onnx-int8",
+  "slug": "caerno-rubert-mini-retriever-onnx-int8",
+  "author": "caerno",
+  "url": "https://huggingface.co/caerno/rubert-mini-retriever-onnx-int8",
+  "created_at": "2026-11-29T10:26:37.000Z",
+  "updated_at": "2026-11-29T10:26:55.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "onnx",
+  "languages": [
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "int8",
+    "retrieval",
+    "sentence-embeddings",
+    "sentence-similarity",
+    "ru",
+    "en",
+    "base_model:sergeyzh/rubert-mini-retriever",
+    "base_model:quantized:sergeyzh/rubert-mini-retriever",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 26459962,
+  "storage_human": "26 MB",
+  "context_length": null,
+  "base_model": "sergeyzh/rubert-mini-retriever",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

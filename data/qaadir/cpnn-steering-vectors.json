@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "Qaadir/CPNN-steering-vectors",
+  "slug": "qaadir-cpnn-steering-vectors",
+  "author": "Qaadir",
+  "url": "https://huggingface.co/Qaadir/CPNN-steering-vectors",
+  "created_at": "2026-12-02T12:07:27.000Z",
+  "updated_at": "2026-12-02T12:07:34.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "chess",
+    "mechanistic-interpretability",
+    "activation-steering",
+    "leela-chess-zero",
+    "neurips-2026",
+    "reproducibility",
+    "dataset:Qaadir/CPNN-repro-artifacts",
+    "arxiv:2508.21380",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 49152,
+  "parameters_human": "49152",
+  "storage_bytes": 359688,
+  "storage_human": "359688 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Chess Tactical Puzzle Solving (Activation Steering)",
+      "dataset": "Lichess 10k General & 8,595 Forgotten Puzzles",
+      "metric": "Unsteered 10k Baseline Solve Rate (%)",
+      "value": 88.56
+    },
+    {
+      "task": "Chess Tactical Puzzle Solving (Activation Steering)",
+      "dataset": "Lichess 10k General & 8,595 Forgotten Puzzles",
+      "metric": "Layer 13 Threats (opp.) 200-Split Held-Out MCCV (%)",
+      "value": 92.38
+    },
+    {
+      "task": "Chess Tactical Puzzle Solving (Activation Steering)",
+      "dataset": "Lichess 10k General & 8,595 Forgotten Puzzles",
+      "metric": "50 Matched Random Controls Layer 13 Mean (%)",
+      "value": 88.96
+    },
+    {
+      "task": "Chess Tactical Puzzle Solving (Activation Steering)",
+      "dataset": "Lichess 10k General & 8,595 Forgotten Puzzles",
+      "metric": "8,595 Forgotten Transfer Recovery (n=100 norm, %)",
+      "value": 71.39
+    },
+    {
+      "task": "Chess Tactical Puzzle Solving (Activation Steering)",
+      "dataset": "Lichess 10k General & 8,595 Forgotten Puzzles",
+      "metric": "8,595 Forgotten Transfer Recovery (n=10,000 norm, %)",
+      "value": 71.69
+    }
+  ],
+  "sources": []
+}

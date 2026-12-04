@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "wdwedfefrf/distilbert-emotion",
+  "slug": "wdwedfefrf-distilbert-emotion",
+  "author": "wdwedfefrf",
+  "url": "https://huggingface.co/wdwedfefrf/distilbert-emotion",
+  "created_at": "2026-12-02T14:18:59.000Z",
+  "updated_at": "2026-12-02T15:50:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "distilbert",
+    "text-classification",
+    "sentiment-analysis",
+    "emotion-classification",
+    "en",
+    "dataset:dair-ai/emotion",
+    "base_model:distilbert/distilbert-base-uncased",
+    "base_model:finetune:distilbert/distilbert-base-uncased",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 13,
+  "trending_score": 0,
+  "parameters": 66958086,
+  "parameters_human": "67.0M",
+  "storage_bytes": 267850713,
+  "storage_human": "268 MB",
+  "context_length": null,
+  "base_model": "distilbert/distilbert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Classification",
+      "dataset": "dair-ai/emotion",
+      "metric": "Accuracy",
+      "value": 0.9415
+    },
+    {
+      "task": "Text Classification",
+      "dataset": "dair-ai/emotion",
+      "metric": "F1 (weighted)",
+      "value": 0.9414
+    }
+  ],
+  "sources": []
+}

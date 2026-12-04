@@ -1,0 +1,117 @@
+{
+  "schema": 2,
+  "id": "kushal-sathyanarayan/Sirigannada-2B-Grounded-QA",
+  "slug": "kushal-sathyanarayan-sirigannada-2b-grounded-qa",
+  "author": "kushal-sathyanarayan",
+  "url": "https://huggingface.co/kushal-sathyanarayan/Sirigannada-2B-Grounded-QA",
+  "created_at": "2026-11-29T10:03:57.000Z",
+  "updated_at": "2026-11-29T10:16:23.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "kn",
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "gemma2",
+    "kannada",
+    "lora",
+    "question-answering",
+    "grounded-qa",
+    "abstention",
+    "indic",
+    "text-generation",
+    "kn",
+    "en",
+    "dataset:rajpurkar/squad_v2",
+    "dataset:l3cube-pune/indic-squad",
+    "arxiv:2505.03688",
+    "arxiv:2408.00118",
+    "base_model:kushal-sathyanarayan/Sirigannada-2B-base",
+    "base_model:adapter:kushal-sathyanarayan/Sirigannada-2B-base",
+    "license:gemma",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 34,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 83115256,
+  "storage_human": "83 MB",
+  "context_length": null,
+  "base_model": "kushal-sathyanarayan/Sirigannada-2B-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Answering from a passage or declining, full pipeline",
+      "dataset": "SQuAD 2.0, 30 held out train articles",
+      "metric": "SQuAD 2.0 style F1, answerable and unanswerable",
+      "value": 80.07
+    },
+    {
+      "task": "Answering from a passage or declining, full pipeline",
+      "dataset": "SQuAD 2.0, 30 held out train articles",
+      "metric": "SQuAD 2.0 style exact match, answerable and unanswerable",
+      "value": 71.78
+    },
+    {
+      "task": "Answering from a passage or declining, full pipeline",
+      "dataset": "SQuAD 2.0, 30 held out train articles",
+      "metric": "F1 on answerable questions (HasAns)",
+      "value": 80.43
+    },
+    {
+      "task": "Answering from a passage or declining, full pipeline",
+      "dataset": "SQuAD 2.0, 30 held out train articles",
+      "metric": "Unanswerable questions declined (NoAns)",
+      "value": 79.33
+    },
+    {
+      "task": "Answering from a passage or declining, full pipeline",
+      "dataset": "SQuAD 2.0, 30 held out train articles",
+      "metric": "Answerable questions answered right",
+      "value": 86
+    },
+    {
+      "task": "Answering from a passage or declining, full pipeline",
+      "dataset": "MultiWikiQA Kannada, whole articles",
+      "metric": "Answerable questions answered right (judged)",
+      "value": 38.4
+    },
+    {
+      "task": "Answering from a passage or declining, full pipeline",
+      "dataset": "MultiWikiQA Kannada, whole articles",
+      "metric": "Answerable questions answered wrong (judged, lower is better)",
+      "value": 6.8
+    },
+    {
+      "task": "Answering from a passage or declining, full pipeline",
+      "dataset": "MultiWikiQA Kannada, whole articles",
+      "metric": "Questions whose answer was removed, declined",
+      "value": 92.8
+    },
+    {
+      "task": "Answering from a passage or declining, full pipeline",
+      "dataset": "MultiWikiQA Kannada, whole articles",
+      "metric": "Wrong file questions declined",
+      "value": 99.2
+    }
+  ],
+  "sources": []
+}

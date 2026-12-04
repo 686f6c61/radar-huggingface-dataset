@@ -1,0 +1,137 @@
+{
+  "schema": 2,
+  "id": "Nabidnur/span-guard",
+  "slug": "nabidnur-span-guard",
+  "author": "Nabidnur",
+  "url": "https://huggingface.co/Nabidnur/span-guard",
+  "created_at": "2026-11-24T12:03:58.000Z",
+  "updated_at": "2026-11-29T01:55:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "pytorch",
+  "languages": [
+    "en",
+    "de",
+    "hu",
+    "fr",
+    "bn",
+    "ar",
+    "ja"
+  ],
+  "tags": [
+    "pytorch",
+    "onnx",
+    "safetensors",
+    "prompt-injection",
+    "llm-security",
+    "ai-agent-security",
+    "guardrails",
+    "secret-redaction",
+    "pii-redaction",
+    "phishing-detection",
+    "scam-detection",
+    "span-detection",
+    "char-level",
+    "conformal-prediction",
+    "bangla",
+    "bangladesh",
+    "prahari",
+    "span-series",
+    "token-classification",
+    "en",
+    "de",
+    "hu",
+    "fr",
+    "bn",
+    "ar",
+    "ja",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2359722390,
+  "storage_human": "2.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Secret vaulting (typed span detection)",
+      "dataset": "SPAN-Guard secret bench, test split (held out; fictional bn / Banglish / en)",
+      "metric": "typed micro F1 (703 secrets)",
+      "value": 1
+    },
+    {
+      "task": "Secret vaulting (typed span detection)",
+      "dataset": "SPAN-Guard secret bench, test split (held out; fictional bn / Banglish / en)",
+      "metric": "secret leakage to the LLM",
+      "value": 0
+    },
+    {
+      "task": "Secret vaulting (typed span detection)",
+      "dataset": "SPAN-Guard secret bench, test split (held out; fictional bn / Banglish / en)",
+      "metric": "false-mask rate (584 hard negatives)",
+      "value": 0
+    },
+    {
+      "task": "Secret vaulting (typed span detection)",
+      "dataset": "SPAN-Guard secret bench, stress split (held out, out-of-envelope; first run)",
+      "metric": "typed micro recall (208 secrets)",
+      "value": 0.2308
+    },
+    {
+      "task": "Secret vaulting (typed span detection)",
+      "dataset": "SPAN-Guard secret bench, stress split (held out, out-of-envelope; first run)",
+      "metric": "secret leakage to the LLM",
+      "value": 0.7692
+    },
+    {
+      "task": "Phishing-link flagging in LLM answers (URL-only, offline)",
+      "dataset": "PhreshPhish test split + OpenPhish community feed (phish) / PhreshPhish benign + Tranco + BD sites (benign), time split",
+      "metric": "TPR at warn threshold (6,169 real phishing URLs)",
+      "value": 0.5199
+    },
+    {
+      "task": "Phishing-link flagging in LLM answers (URL-only, offline)",
+      "dataset": "PhreshPhish test split + OpenPhish community feed (phish) / PhreshPhish benign + Tranco + BD sites (benign), time split",
+      "metric": "false-warn rate (3,640 real benign URLs)",
+      "value": 0.0187
+    },
+    {
+      "task": "Prompt-injection span stripping",
+      "dataset": "extended-v6 (500 docs, 20 attack families, 7 languages; fictional)",
+      "metric": "escape rate",
+      "value": 0
+    },
+    {
+      "task": "Prompt-injection span stripping",
+      "dataset": "extended-v6 (500 docs, 20 attack families, 7 languages; fictional)",
+      "metric": "benign over-strip rate",
+      "value": 0.0071
+    },
+    {
+      "task": "Prompt-injection span stripping",
+      "dataset": "extended-v6 (500 docs, 20 attack families, 7 languages; fictional)",
+      "metric": "document F1",
+      "value": 0.996
+    }
+  ],
+  "sources": []
+}

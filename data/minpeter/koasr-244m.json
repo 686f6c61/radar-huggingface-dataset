@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "minpeter/koasr-244m",
+  "slug": "minpeter-koasr-244m",
+  "author": "minpeter",
+  "url": "https://huggingface.co/minpeter/koasr-244m",
+  "created_at": "2026-12-02T14:31:24.000Z",
+  "updated_at": "2026-12-03T09:48:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "korean",
+    "edge",
+    "commercial-safe",
+    "ko",
+    "base_model:openai/whisper-small",
+    "base_model:finetune:openai/whisper-small",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 3,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 970981374,
+  "storage_human": "971 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

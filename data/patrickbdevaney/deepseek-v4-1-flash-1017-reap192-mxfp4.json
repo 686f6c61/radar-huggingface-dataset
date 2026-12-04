@@ -5,7 +5,7 @@
   "author": "patrickbdevaney",
   "url": "https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1017-REAP192-MXFP4",
   "created_at": "2026-10-24T08:35:00.000Z",
-  "updated_at": "2026-11-07T00:59:15.000Z",
+  "updated_at": "2026-12-02T23:06:06.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 191,
+  "downloads_30d": 200,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

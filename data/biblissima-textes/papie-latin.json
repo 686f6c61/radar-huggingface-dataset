@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "biblissima-textes/papie-latin",
+  "slug": "biblissima-textes-papie-latin",
+  "author": "biblissima-textes",
+  "url": "https://huggingface.co/biblissima-textes/papie-latin",
+  "created_at": "2026-11-28T13:29:37.000Z",
+  "updated_at": "2026-11-29T15:44:28.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "pie-thunder",
+  "languages": [
+    "la"
+  ],
+  "tags": [
+    "pie-thunder",
+    "safetensors",
+    "lemmatization",
+    "pos-tagging",
+    "token-classification",
+    "la",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 142975392,
+  "storage_human": "143 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Collatinus-web - Lemmatiseur et analyseur morphologique de textes ...",
+      "url": "https://outils.biblissima.fr/fr/collatinus-web/",
+      "snippet": "Comment nous citer ? OUVRARD, Yves, VERKERK, Philippe (2026). Collatinus-web. Disponible sur : …Read more"
+    }
+  ]
+}

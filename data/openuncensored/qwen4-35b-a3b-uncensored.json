@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "OpenUncensored/Qwen4-35B-A3B-Uncensored",
+  "slug": "openuncensored-qwen4-35b-a3b-uncensored",
+  "author": "OpenUncensored",
+  "url": "https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored",
+  "created_at": "2026-12-04T03:04:45.000Z",
+  "updated_at": "2026-12-04T03:28:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen4_moe",
+    "image-text-to-text",
+    "uncensored",
+    "abliterated",
+    "qwen4",
+    "moe",
+    "vision-language",
+    "en",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:finetune:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 19,
+  "downloads_30d": 0,
+  "trending_score": 13.299999999999999,
+  "parameters": 56823261843,
+  "parameters_human": "56.82B",
+  "storage_bytes": 113666156337,
+  "storage_human": "113.7 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "OpenUncensored: uncensored AI models on one API",
+      "url": "https://openuncensored.com/",
+      "snippet": "Desktop app A coding agent on every uncensored model. OpenUncensored for Mac and Windows is chat and an agent in one …Read more"
+    },
+    {
+      "title": "Uncensored AI App for Windows and Mac: OpenUncensored",
+      "url": "https://openuncensored.com/blog/openuncensored-desktop-app-windows",
+      "snippet": "Nov 11, 2026 · The OpenUncensored desktop app now runs on Windows 10 and 11, as well as on the Mac. It is an uncensored AI …Read more"
+    },
+    {
+      "title": "OpenUncensored (OpenUncensored) - Hugging Face",
+      "url": "https://huggingface.co/OpenUncensored",
+      "snippet": "Nov 13, 2026 · OpenUncensored/Ergo-Uncensored ... OpenUncensored/Inkling-2-Mini-Uncensored ... OpenUncensored/Inkling-2 …Read more"
+    },
+    {
+      "title": "Uncensored AI - Free Chat, Media, Characters, Voice, Code & API",
+      "url": "https://uncensored.com/",
+      "snippet": "Access 50+ of the most capable AI models like Claude Fable 5.1, GPT-6 Astra & Grok 4.7, made uncensored. Chat, media, …Read more"
+    },
+    {
+      "title": "UncensoredGPT — Ask Anything, No Restrictions",
+      "url": "https://uncensoredgpt.ai/",
+      "snippet": "UncensoredGPT is a private, open-source AI platform. Chat freely with uncensored models self-hosted by us. No filters, no …Read more"
+    }
+  ]
+}

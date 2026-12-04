@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "Sourith2008/persona-chatbot_v2",
+  "slug": "sourith2008-persona-chatbot_v2",
+  "author": "Sourith2008",
+  "url": "https://huggingface.co/Sourith2008/persona-chatbot_v2",
+  "created_at": "2026-11-29T06:44:16.000Z",
+  "updated_at": "2026-11-29T07:37:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "llama",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 30,
+  "trending_score": 0,
+  "parameters": 134515008,
+  "parameters_human": "134.5M",
+  "storage_bytes": 269060552,
+  "storage_human": "269 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

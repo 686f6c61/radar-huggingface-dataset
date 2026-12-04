@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "lair-nyu/pi05_handoff_run3_ultra_real_delta_ee-step19999",
+  "slug": "lair-nyu-pi05_handoff_run3_ultra_real_delta_ee-step19999",
+  "author": "lair-nyu",
+  "url": "https://huggingface.co/lair-nyu/pi05_handoff_run3_ultra_real_delta_ee-step19999",
+  "created_at": "2026-12-03T22:58:32.000Z",
+  "updated_at": "2026-12-03T23:09:13.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "openpi",
+  "languages": [],
+  "tags": [
+    "openpi",
+    "robotics",
+    "pi05",
+    "dataset:lair-nyu/black_cube_handover",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 12441106778,
+  "storage_human": "12.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Python for Data Analysis: A Practical Guide",
+      "url": "https://realpython.com/python-for-data-analysis/",
+      "snippet": "Jun 22, 2026 · In this tutorial, you'll learn data analysis with Python by following a structured workflow with pandas, Matplotlib, and …"
+    }
+  ]
+}

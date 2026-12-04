@@ -5,7 +5,7 @@
   "author": "nepetai",
   "url": "https://huggingface.co/nepetai/Ivis-N1.2-Omni",
   "created_at": "2026-11-10T12:20:38.000Z",
-  "updated_at": "2026-12-01T11:27:22.000Z",
+  "updated_at": "2026-12-03T00:53:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 4024,
+  "downloads_30d": 4446,
   "trending_score": 0,
   "parameters": 2824627496,
   "parameters_human": "2.82B",
@@ -54,8 +54,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "nepetai/Ivis-N1.2-nano-base",
+  "renamed_at": "2026-12-03T21:03:16.259Z",
   "benchmarks": [],
   "sources": []
 }

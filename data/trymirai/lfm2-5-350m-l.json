@@ -5,7 +5,7 @@
   "author": "trymirai",
   "url": "https://huggingface.co/trymirai/LFM2.5-350M-L",
   "created_at": "2026-08-23T14:46:36.000Z",
-  "updated_at": "2026-11-11T20:07:51.000Z",
+  "updated_at": "2026-12-03T15:27:15.000Z",
   "license": "lfm-open-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

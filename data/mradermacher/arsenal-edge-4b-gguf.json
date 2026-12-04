@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Arsenal-edge-4B-GGUF",
+  "slug": "mradermacher-arsenal-edge-4b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Arsenal-edge-4B-GGUF",
+  "created_at": "2026-12-03T10:15:56.000Z",
+  "updated_at": "2026-12-03T10:35:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "cybersecurity",
+    "abliterated",
+    "arsenal",
+    "ghost-labs",
+    "en",
+    "base_model:dframes44/Arsenal-edge-4B",
+    "base_model:quantized:dframes44/Arsenal-edge-4B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 36389988480,
+  "storage_human": "36.4 GB",
+  "context_length": 40960,
+  "base_model": "dframes44/Arsenal-edge-4B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

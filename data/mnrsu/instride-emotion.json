@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mnrsu/instride-emotion",
+  "slug": "mnrsu-instride-emotion",
+  "author": "mnrsu",
+  "url": "https://huggingface.co/mnrsu/instride-emotion",
+  "created_at": "2026-12-03T08:53:10.000Z",
+  "updated_at": "2026-12-03T08:55:40.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "id"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "text-classification",
+    "id",
+    "dataset:indonlp/indonlu",
+    "base_model:indobenchmark/indobert-base-p1",
+    "base_model:finetune:indobenchmark/indobert-base-p1",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 124445189,
+  "parameters_human": "124.4M",
+  "storage_bytes": 497804300,
+  "storage_human": "498 MB",
+  "context_length": null,
+  "base_model": "indobenchmark/indobert-base-p1",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

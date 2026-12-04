@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "At1uri/hyperbolic-geometry-network-vault",
+  "slug": "at1uri-hyperbolic-geometry-network-vault",
+  "author": "At1uri",
+  "url": "https://huggingface.co/At1uri/hyperbolic-geometry-network-vault",
+  "created_at": "2026-12-01T06:29:29.000Z",
+  "updated_at": "2026-12-01T06:29:43.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "hyperbolic-geometry",
+    "poincare-ball",
+    "lorentz-manifold",
+    "mobius-gyrovector",
+    "riemannian-geometry",
+    "research-vault",
+    "python",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "VAULT OF THE SECRET FORMULA - World of Coca-Cola",
+      "url": "https://www.worldofcoca-cola.com/explore-inside/explore-vault-secret-formula",
+      "snippet": "Learn the fascinating history of Coca‑Cola’s secret formula and how it became one of the most protected trade secrets in the world. …Read more"
+    }
+  ]
+}

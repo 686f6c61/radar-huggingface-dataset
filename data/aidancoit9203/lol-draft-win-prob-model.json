@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "aidancoit9203/lol-draft-win-prob-model",
+  "slug": "aidancoit9203-lol-draft-win-prob-model",
+  "author": "aidancoit9203",
+  "url": "https://huggingface.co/aidancoit9203/lol-draft-win-prob-model",
+  "created_at": "2026-12-02T00:52:47.000Z",
+  "updated_at": "2026-12-02T00:52:48.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "xgboost",
+  "languages": [],
+  "tags": [
+    "xgboost",
+    "joblib",
+    "tabular-classification",
+    "sports-analytics",
+    "esports",
+    "league-of-legends",
+    "draft-analysis",
+    "calibrated-probabilities",
+    "dataset:aidancoit9203/lol-individual-map-odds-dataset",
+    "dataset:aidancoit9203/lol-pro-matches-drafts-gold-diff-dataset",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 64895,
+  "storage_human": "64895 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "League of Legends Pre-Game & Draft Win Probability",
+      "dataset": "Chronological Sep-Nov 2026 Pro LoL Out-of-Sample Split (N=1,737)",
+      "metric": "Accuracy",
+      "value": 0.6655
+    },
+    {
+      "task": "League of Legends Pre-Game & Draft Win Probability",
+      "dataset": "Chronological Sep-Nov 2026 Pro LoL Out-of-Sample Split (N=1,737)",
+      "metric": "ROC-AUC",
+      "value": 0.7322
+    },
+    {
+      "task": "League of Legends Pre-Game & Draft Win Probability",
+      "dataset": "Chronological Sep-Nov 2026 Pro LoL Out-of-Sample Split (N=1,737)",
+      "metric": "Log-Loss",
+      "value": 0.6076
+    },
+    {
+      "task": "League of Legends Pre-Game & Draft Win Probability",
+      "dataset": "Chronological Sep-Nov 2026 Pro LoL Out-of-Sample Split (N=1,737)",
+      "metric": "Brier Score",
+      "value": 0.2098
+    }
+  ],
+  "sources": []
+}

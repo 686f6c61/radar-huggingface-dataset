@@ -1,0 +1,96 @@
+{
+  "schema": 2,
+  "id": "chans/cvicrl-minigrid-seed0",
+  "slug": "chans-cvicrl-minigrid-seed0",
+  "author": "chans",
+  "url": "https://huggingface.co/chans/cvicrl-minigrid-seed0",
+  "created_at": "2026-12-02T16:50:28.000Z",
+  "updated_at": "2026-12-02T22:45:57.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "reinforcement-learning",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "reinforcement-learning",
+    "in-context-rl",
+    "minigrid",
+    "transformer",
+    "reproduction",
+    "dataset:bluixe/CV-ICRL",
+    "arxiv:2509.23209",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 129666250,
+  "storage_human": "130 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Reinforcement Learning",
+      "dataset": "MiniGrid-SimpleCrossingS9N3-v0",
+      "metric": "AER, normal value-token write-back (mean of 20 streams, population SD 0.019)",
+      "value": 0.942
+    },
+    {
+      "task": "Reinforcement Learning",
+      "dataset": "MiniGrid-SimpleCrossingS9N3-v0",
+      "metric": "AER, value token zeroed (mean of 20 streams, population SD 0.138)",
+      "value": 0.079
+    },
+    {
+      "task": "Reinforcement Learning",
+      "dataset": "MiniGrid-SimpleCrossingS9N3-v0",
+      "metric": "AER, value token frozen at the first prediction (mean of 20 streams, population SD 0.289)",
+      "value": 0.293
+    },
+    {
+      "task": "Reinforcement Learning",
+      "dataset": "MiniGrid-SimpleCrossingS9N3-v0",
+      "metric": "AER, value token held at the normal run's final value, exploratory (mean of 20 streams, population SD 0.016)",
+      "value": 0.95
+    },
+    {
+      "task": "Reinforcement Learning",
+      "dataset": "MiniGrid-BlockedUnlockPickup-v0",
+      "metric": "AER, normal value-token write-back (mean of 20 streams, population SD 0.015)",
+      "value": 0.945
+    },
+    {
+      "task": "Reinforcement Learning",
+      "dataset": "MiniGrid-BlockedUnlockPickup-v0",
+      "metric": "AER, value token zeroed (mean of 20 streams, population SD 0.094)",
+      "value": 0.054
+    },
+    {
+      "task": "Reinforcement Learning",
+      "dataset": "MiniGrid-BlockedUnlockPickup-v0",
+      "metric": "AER, value token frozen at the first prediction (mean of 20 streams, population SD 0.239)",
+      "value": 0.264
+    },
+    {
+      "task": "Reinforcement Learning",
+      "dataset": "MiniGrid-BlockedUnlockPickup-v0",
+      "metric": "AER, value token held at the normal run's final value, exploratory (mean of 20 streams, population SD 0.017)",
+      "value": 0.943
+    }
+  ],
+  "sources": []
+}

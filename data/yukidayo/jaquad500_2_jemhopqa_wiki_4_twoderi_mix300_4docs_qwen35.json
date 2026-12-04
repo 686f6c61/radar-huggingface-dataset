@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "Yukidayo/jaquad500_2_JEMHopQA_wiki_4_twoderi_mix300_4docs_qwen35",
+  "slug": "yukidayo-jaquad500_2_jemhopqa_wiki_4_twoderi_mix300_4docs_qwen35",
+  "author": "Yukidayo",
+  "url": "https://huggingface.co/Yukidayo/jaquad500_2_JEMHopQA_wiki_4_twoderi_mix300_4docs_qwen35",
+  "created_at": "2026-11-28T07:12:45.000Z",
+  "updated_at": "2026-11-28T07:13:21.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "ja",
+    "base_model:Qwen/Qwen3.5-0.8B",
+    "base_model:finetune:Qwen/Qwen3.5-0.8B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 12,
+  "trending_score": 0,
+  "parameters": 852985920,
+  "parameters_human": "853.0M",
+  "storage_bytes": 1726019381,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-0.8B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

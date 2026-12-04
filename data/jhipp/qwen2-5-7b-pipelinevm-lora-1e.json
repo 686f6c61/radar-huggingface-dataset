@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "jhipp/Qwen2.5-7B-PipelineVM-LoRA-1E",
+  "slug": "jhipp-qwen2-5-7b-pipelinevm-lora-1e",
+  "author": "jhipp",
+  "url": "https://huggingface.co/jhipp/Qwen2.5-7B-PipelineVM-LoRA-1E",
+  "created_at": "2026-12-02T08:44:18.000Z",
+  "updated_at": "2026-12-02T11:24:21.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "program-synthesis",
+    "research",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen2.5-7B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-7B-Instruct",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 242401200,
+  "storage_human": "242 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-7B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

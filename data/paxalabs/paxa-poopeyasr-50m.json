@@ -1,0 +1,119 @@
+{
+  "schema": 2,
+  "id": "paxalabs/paxa-poopeyasr-50m",
+  "slug": "paxalabs-paxa-poopeyasr-50m",
+  "author": "paxalabs",
+  "url": "https://huggingface.co/paxalabs/paxa-poopeyasr-50m",
+  "created_at": "2026-11-30T16:20:47.000Z",
+  "updated_at": "2026-12-01T11:44:53.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "pytorch",
+  "languages": [
+    "th",
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "automatic-speech-recognition",
+    "speech-recognition",
+    "speech-to-text",
+    "asr",
+    "stt",
+    "thai",
+    "thai-asr",
+    "thai-stt",
+    "thai-speech-recognition",
+    "thai-speech-to-text",
+    "english",
+    "code-switching",
+    "thai-english",
+    "isan",
+    "transcription",
+    "timestamps",
+    "streaming",
+    "real-time",
+    "cpu",
+    "on-device",
+    "ctc",
+    "knowledge-distillation",
+    "th",
+    "en",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 50531787,
+  "parameters_human": "50.5M",
+  "storage_bytes": 360999683,
+  "storage_human": "361 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Thai speech recognition",
+      "dataset": "Thai ASR Leaderboard",
+      "metric": "Weighted CER (index), whole clips",
+      "value": 13.33
+    },
+    {
+      "task": "Thai speech recognition",
+      "dataset": "Thai ASR Leaderboard",
+      "metric": "Weighted CER (index), streaming",
+      "value": 13.84
+    },
+    {
+      "task": "Thai speech recognition",
+      "dataset": "Thai ASR Leaderboard",
+      "metric": "CER, FLEURS Thai",
+      "value": 7.27
+    },
+    {
+      "task": "Thai speech recognition",
+      "dataset": "Thai ASR Leaderboard",
+      "metric": "CER, Isan",
+      "value": 5.49
+    },
+    {
+      "task": "Thai speech recognition",
+      "dataset": "Thai ASR Leaderboard",
+      "metric": "CER, TVSpeech",
+      "value": 5.28
+    },
+    {
+      "task": "Thai speech recognition",
+      "dataset": "Thai ASR Leaderboard",
+      "metric": "CER, GigaSpeech 2 Thai",
+      "value": 10.29
+    },
+    {
+      "task": "Thai speech recognition",
+      "dataset": "Thai ASR Leaderboard",
+      "metric": "CER, meetings, close microphone",
+      "value": 16.58
+    },
+    {
+      "task": "Thai speech recognition",
+      "dataset": "Thai ASR Leaderboard",
+      "metric": "CER, meetings, far microphone",
+      "value": 45.45
+    }
+  ],
+  "sources": []
+}

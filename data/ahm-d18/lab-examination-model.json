@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Ahm-d18/Lab-Examination-Model",
+  "slug": "ahm-d18-lab-examination-model",
+  "author": "Ahm-d18",
+  "url": "https://huggingface.co/Ahm-d18/Lab-Examination-Model",
+  "created_at": "2026-12-02T05:16:10.000Z",
+  "updated_at": "2026-12-02T05:16:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "distilbert",
+    "token-classification",
+    "named-entity-recognition",
+    "conll2003",
+    "en",
+    "dataset:lhoestq/conll2003",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 24,
+  "trending_score": 0,
+  "parameters": 65197833,
+  "parameters_human": "65.2M",
+  "storage_bytes": 260803668,
+  "storage_human": "261 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

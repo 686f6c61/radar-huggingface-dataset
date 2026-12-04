@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "kesamot11/wav2vec2-robust-ami",
+  "slug": "kesamot11-wav2vec2-robust-ami",
+  "author": "kesamot11",
+  "url": "https://huggingface.co/kesamot11/wav2vec2-robust-ami",
+  "created_at": "2026-12-03T22:47:20.000Z",
+  "updated_at": "2026-12-03T23:07:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "wav2vec2",
+    "automatic-speech-recognition",
+    "en",
+    "dataset:librispeech_asr",
+    "dataset:edinburghcstr/ami",
+    "base_model:facebook/wav2vec2-large-robust",
+    "base_model:finetune:facebook/wav2vec2-large-robust",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 315468445,
+  "parameters_human": "315.5M",
+  "storage_bytes": 1678781541,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": "facebook/wav2vec2-large-robust",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

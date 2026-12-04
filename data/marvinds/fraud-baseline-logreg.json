@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "Marvinds/fraud-baseline-logreg",
+  "slug": "marvinds-fraud-baseline-logreg",
+  "author": "Marvinds",
+  "url": "https://huggingface.co/Marvinds/fraud-baseline-logreg",
+  "created_at": "2026-11-28T17:24:23.000Z",
+  "updated_at": "2026-11-28T17:24:47.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "sklearn",
+  "languages": [],
+  "tags": [
+    "sklearn",
+    "joblib",
+    "fraud-detection",
+    "logistic-regression",
+    "baseline",
+    "tabular-classification",
+    "dataset:Marvinds/synthetic-bank-transactions",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3969,
+  "storage_human": "3969 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Synthetic Bank Transactions",
+      "metric": "PR-AUC (time-based test split)",
+      "value": 0.7203
+    },
+    {
+      "task": null,
+      "dataset": "Synthetic Bank Transactions",
+      "metric": "ROC-AUC (time-based test split)",
+      "value": 0.9849
+    }
+  ],
+  "sources": []
+}

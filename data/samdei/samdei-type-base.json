@@ -5,7 +5,7 @@
   "author": "samdei",
   "url": "https://huggingface.co/samdei/samdei-type-base",
   "created_at": "2026-11-18T13:08:09.000Z",
-  "updated_at": "2026-12-02T10:04:31.000Z",
+  "updated_at": "2026-12-03T07:56:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "translation",
@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 153,
+  "downloads_30d": 172,
   "trending_score": 0,
   "parameters": 18757777,
   "parameters_human": "18.8M",

@@ -1,0 +1,103 @@
+{
+  "schema": 2,
+  "id": "lima/dutch-phone-xlsr-ebranchformer",
+  "slug": "lima-dutch-phone-xlsr-ebranchformer",
+  "author": "lima",
+  "url": "https://huggingface.co/lima/dutch-phone-xlsr-ebranchformer",
+  "created_at": "2026-12-01T22:16:01.000Z",
+  "updated_at": "2026-12-01T23:37:37.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "espnet",
+  "languages": [
+    "nl"
+  ],
+  "tags": [
+    "espnet",
+    "automatic-speech-recognition",
+    "phone-recognition",
+    "phonetics",
+    "dutch",
+    "self-supervised-learning",
+    "xls-r",
+    "e-branchformer",
+    "yapa",
+    "nl",
+    "dataset:cgn",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 25,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1380991272,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": "facebook/xlsr-300m",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": null,
+      "metric": "PER (CGN-Manual)",
+      "value": 12.24
+    },
+    {
+      "task": null,
+      "dataset": null,
+      "metric": "PER (CGN-Auto)",
+      "value": 5.55
+    },
+    {
+      "task": null,
+      "dataset": null,
+      "metric": "PER (CoGeN)",
+      "value": 8.51
+    },
+    {
+      "task": null,
+      "dataset": null,
+      "metric": "PER (JASMIN)",
+      "value": 13.41
+    }
+  ],
+  "sources": [
+    {
+      "title": "Lima — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Lima",
+      "snippet": "La cathédrale de Lima, construite au XVIIe siècle et siège de l' archidiocèse de Lima, est l'un des plus beaux exemples du baroque …"
+    },
+    {
+      "title": "Lima - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Lima",
+      "snippet": "The city of Lima, capital of the Viceroyalty of Peru, became in the 17th century a city of monastic life where saints such as Rose of …"
+    },
+    {
+      "title": "Expert en transformation d'adhésifs industriels | LIMA Adhésifs",
+      "url": "https://www.lima.fr/",
+      "snippet": "Expert des colles et rubans adhésifs industriels, LIMA Adhésifs vous aide à identifier, tester et mettre en œuvre la solution la plus …"
+    },
+    {
+      "title": "Visiter Lima: TOP 25 des choses à faire et à voir - Voyage Perou",
+      "url": "https://www.voyageperou.info/que-faire-a-lima/",
+      "snippet": "Jul 3, 2026 · Pour ne rien manquer lors de votre visite de Lima, je vous présente mon guide de Lima avec toutes les choses à faire …"
+    },
+    {
+      "title": "Lima - ACCUEIL",
+      "url": "https://www.limafood.com/FR",
+      "snippet": "Bienvenue au pays de Lima, où les produits inspirés de la cuisine japonaise rencontrent l'essence d'une vie respectueuse. Notre …"
+    }
+  ]
+}

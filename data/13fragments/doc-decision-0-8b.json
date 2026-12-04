@@ -1,0 +1,97 @@
+{
+  "schema": 2,
+  "id": "13fragments/doc-decision-0.8b",
+  "slug": "13fragments-doc-decision-0-8b",
+  "author": "13fragments",
+  "url": "https://huggingface.co/13fragments/doc-decision-0.8b",
+  "created_at": "2026-12-02T08:31:26.000Z",
+  "updated_at": "2026-12-02T12:25:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "de",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "decision-model",
+    "historical-german",
+    "fraktur",
+    "kurrent",
+    "ocr",
+    "flide",
+    "document-triage",
+    "historical-documents",
+    "conversational",
+    "de",
+    "en",
+    "dataset:docling-project/DocLayNet-v1.2",
+    "dataset:allenai/qasc",
+    "dataset:cais/mmlu",
+    "dataset:google/civil_comments",
+    "base_model:davanstrien/ocr-decision-0.8b",
+    "base_model:finetune:davanstrien/ocr-decision-0.8b",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 13,
+  "trending_score": 0,
+  "parameters": 852985920,
+  "parameters_human": "853.0M",
+  "storage_bytes": 1726466894,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": "davanstrien/ocr-decision-0.8b",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Archival document decision triage",
+      "dataset": "Held-out confirm and ICFHR 2016 OOD (5,613 probes)",
+      "metric": "Archival triage macro (2-seed WiSE-FT soup, BF16)",
+      "value": 0.9346
+    },
+    {
+      "task": "Archival document decision triage",
+      "dataset": "Held-out confirm and ICFHR 2016 OOD (5,613 probes)",
+      "metric": "Sideways 90 deg CW vs. CCW Top-1 (n=108)",
+      "value": 0.9907
+    },
+    {
+      "task": "Archival document decision triage",
+      "dataset": "Held-out confirm and ICFHR 2016 OOD (5,613 probes)",
+      "metric": "ICFHR 2016 OOD orientation Top-1 (n=50)",
+      "value": 1
+    },
+    {
+      "task": "Archival document decision triage",
+      "dataset": "Held-out confirm and ICFHR 2016 OOD (5,613 probes)",
+      "metric": "Kurrent spread accuracy at 0.50 (n=324)",
+      "value": 0.9969
+    },
+    {
+      "task": "Archival document decision triage",
+      "dataset": "Held-out confirm and ICFHR 2016 OOD (5,613 probes)",
+      "metric": "Fraktur wrong-page AUROC (n=134)",
+      "value": 0.989
+    }
+  ],
+  "sources": []
+}

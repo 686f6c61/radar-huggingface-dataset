@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Omni-AI-org/spatial-polaroid-sharp-768",
+  "slug": "omni-ai-org-spatial-polaroid-sharp-768",
+  "author": "Omni-AI-org",
+  "url": "https://huggingface.co/Omni-AI-org/spatial-polaroid-sharp-768",
+  "created_at": "2026-12-03T14:17:48.000Z",
+  "updated_at": "2026-12-03T15:21:43.000Z",
+  "license": "apple-machine-learning-research-model-license",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 591652659,
+  "storage_human": "592 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

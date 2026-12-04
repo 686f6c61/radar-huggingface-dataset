@@ -1,0 +1,87 @@
+{
+  "schema": 2,
+  "id": "xxbubziexx/scanscribe-public-safety-radio-v1.0.0",
+  "slug": "xxbubziexx-scanscribe-public-safety-radio-v1-0-0",
+  "author": "xxbubziexx",
+  "url": "https://huggingface.co/xxbubziexx/scanscribe-public-safety-radio-v1.0.0",
+  "created_at": "2026-11-29T23:20:15.000Z",
+  "updated_at": "2026-11-29T23:23:11.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "audio",
+    "speech",
+    "asr",
+    "speech-to-text",
+    "whisper-small",
+    "whisper-small-en",
+    "public-safety",
+    "police-radio",
+    "police-scanner",
+    "dispatch",
+    "emergency-services",
+    "ems",
+    "fire-dispatch",
+    "first-responders",
+    "radio-communications",
+    "p25",
+    "scanscribe",
+    "en",
+    "base_model:sepiaapps/whisper-small.en-police-radio",
+    "base_model:finetune:sepiaapps/whisper-small.en-police-radio",
+    "license:mit",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 34,
+  "trending_score": 0,
+  "parameters": 241734144,
+  "parameters_human": "241.7M",
+  "storage_bytes": 966992008,
+  "storage_human": "967 MB",
+  "context_length": null,
+  "base_model": "sepiaapps/whisper-small.en-police-radio",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "ScanScribe Public-Safety Radio Validation Split",
+      "metric": "Raw WER",
+      "value": 32.49
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "ScanScribe Public-Safety Radio Validation Split",
+      "metric": "Normalized WER",
+      "value": 22.43
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "ScanScribe Public-Safety Radio Validation Split",
+      "metric": "Exact Sequence Match (%)",
+      "value": 18.24
+    }
+  ],
+  "sources": []
+}

@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/StreamingVLM-GGUF",
+  "slug": "mradermacher-streamingvlm-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/StreamingVLM-GGUF",
+  "created_at": "2026-12-03T14:55:49.000Z",
+  "updated_at": "2026-12-03T15:20:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:mit-han-lab/StreamingVLM",
+    "base_model:quantized:mit-han-lab/StreamingVLM",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 70357170688,
+  "storage_human": "70.4 GB",
+  "context_length": 128000,
+  "base_model": "mit-han-lab/StreamingVLM",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

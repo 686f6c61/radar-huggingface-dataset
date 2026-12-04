@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "viswamaicoe/vachik-anu-hindi-17K",
+  "slug": "viswamaicoe-vachik-anu-hindi-17k",
+  "author": "viswamaicoe",
+  "url": "https://huggingface.co/viswamaicoe/vachik-anu-hindi-17K",
+  "created_at": "2026-12-02T18:37:52.000Z",
+  "updated_at": "2026-12-02T18:37:57.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "hi"
+  ],
+  "tags": [
+    "safetensors",
+    "vachik-anu",
+    "text-to-speech",
+    "tts",
+    "vachik",
+    "cpu",
+    "tiny",
+    "hindi",
+    "pivo",
+    "hi",
+    "license:cc-by-4.0",
+    "model-index",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 1,
+  "trending_score": 0,
+  "parameters": 16536,
+  "parameters_human": "16536",
+  "storage_bytes": 17608,
+  "storage_human": "17608 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text-to-Speech",
+      "dataset": "Unseen call-centre sentences, Hindi (30)",
+      "metric": "CER % (IndicConformer-600M)",
+      "value": 1.39
+    },
+    {
+      "task": "Text-to-Speech",
+      "dataset": "Unseen call-centre sentences, Hindi (30)",
+      "metric": "Predicted MOS (UTMOS22)",
+      "value": 1.61
+    }
+  ],
+  "sources": []
+}

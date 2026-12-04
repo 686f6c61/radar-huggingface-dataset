@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "prabindersinghh/EDITH-Small",
+  "slug": "prabindersinghh-edith-small",
+  "author": "prabindersinghh",
+  "url": "https://huggingface.co/prabindersinghh/EDITH-Small",
+  "created_at": "2026-12-02T12:34:55.000Z",
+  "updated_at": "2026-12-02T12:35:02.000Z",
+  "license": "edith-small-pending",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "function-calling",
+    "tool-use",
+    "on-device",
+    "mobile-actions",
+    "voice-assistant",
+    "airpods",
+    "edith",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen3-0.6B",
+    "base_model:finetune:Qwen/Qwen3-0.6B",
+    "license:other",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 688457,
+  "storage_human": "688457 B",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-0.6B",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "On-device function calling",
+      "dataset": "Google Mobile Actions (eval split, 961 items)",
+      "metric": "Exact match (Google's scoring)",
+      "value": 94.2
+    },
+    {
+      "task": "Function calling",
+      "dataset": "Berkeley Function Calling Leaderboard, single-turn (13 categories)",
+      "metric": "Unweighted mean, same harness for every model",
+      "value": 71.5
+    },
+    {
+      "task": "Speech to function call",
+      "dataset": "EarBench-Voice (SLURP test headset audio, Whisper-small)",
+      "metric": "Function accuracy",
+      "value": 87.2
+    }
+  ],
+  "sources": []
+}

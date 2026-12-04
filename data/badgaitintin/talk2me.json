@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "badgaitintin/Talk2Me",
+  "slug": "badgaitintin-talk2me",
+  "author": "badgaitintin",
+  "url": "https://huggingface.co/badgaitintin/Talk2Me",
+  "created_at": "2026-12-03T08:45:46.000Z",
+  "updated_at": "2026-12-03T08:48:52.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "conversational",
+    "dialogue",
+    "int8",
+    "wasm",
+    "custom-architecture",
+    "hybrid-memory",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 52720578,
+  "storage_human": "53 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "oomlout/lego-brick-identification-dinov3-by-oomp",
+  "slug": "oomlout-lego-brick-identification-dinov3-by-oomp",
+  "author": "oomlout",
+  "url": "https://huggingface.co/oomlout/lego-brick-identification-dinov3-by-oomp",
+  "created_at": "2026-12-01T11:01:43.000Z",
+  "updated_at": "2026-12-01T12:06:00.000Z",
+  "license": "dinov3-license",
+  "license_family": "unknown",
+  "pipeline_tag": "image-classification",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "lego",
+    "synthetic-data",
+    "dinov3",
+    "oomp",
+    "image-classification",
+    "en",
+    "base_model:facebook/dinov3-vith16plus-pretrain-lvd1689m",
+    "base_model:finetune:facebook/dinov3-vith16plus-pretrain-lvd1689m",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3368259537,
+  "storage_human": "3.4 GB",
+  "context_length": null,
+  "base_model": "facebook/dinov3-vith16plus-pretrain-lvd1689m",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

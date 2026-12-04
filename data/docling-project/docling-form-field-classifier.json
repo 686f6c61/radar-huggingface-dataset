@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "docling-project/docling-form-field-classifier",
+  "slug": "docling-project-docling-form-field-classifier",
+  "author": "docling-project",
+  "url": "https://huggingface.co/docling-project/docling-form-field-classifier",
+  "created_at": "2026-12-02T18:50:23.000Z",
+  "updated_at": "2026-12-02T18:51:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "docling",
+  "languages": [],
+  "tags": [
+    "docling",
+    "document-understanding",
+    "forms",
+    "key-value",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 599283,
+  "storage_human": "599283 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Docling — Turn complex documents into structured data your AI can use",
+      "url": "https://docling.ai/",
+      "snippet": "Docling is open-source document intelligence. Preserve layout, reading order, tables, formulas, pictures and provenance in one …Read more"
+    },
+    {
+      "title": "GitHub - docling-project/docling: Get your documents ready for gen AI",
+      "url": "https://github.com/docling-project/docling",
+      "snippet": "What is Docling ? Docling simplifies document processing by parsing diverse formats — including advanced PDF understanding — …Read more"
+    },
+    {
+      "title": "Docling Guide: What It Is, Install, CLI, OCR & RAG (2026)",
+      "url": "https://docling.org/",
+      "snippet": "Nov 6, 2024 · Docling is the open-source toolkit from IBM Research that turns PDFs, Office files, scans and audio into clean …Read more"
+    },
+    {
+      "title": "Docling : Guide pour la création d'une application d'intelligence ...",
+      "url": "https://www.datacamp.com/fr/tutorial/docling",
+      "snippet": "Oct 15, 2025 · Docling est une boîte à outils open source développée par IBM Research qui utilise des modèles de vision par …Read more"
+    },
+    {
+      "title": "docling · PyPI",
+      "url": "https://pypi.org/project/docling/",
+      "snippet": "Jul 15, 2024 · What is Docling ? Docling simplifies document processing by parsing diverse formats — including advanced PDF …Read more"
+    }
+  ]
+}

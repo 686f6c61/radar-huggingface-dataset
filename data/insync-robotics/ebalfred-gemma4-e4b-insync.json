@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "insync-robotics/ebalfred-gemma4-e4b-insync",
+  "slug": "insync-robotics-ebalfred-gemma4-e4b-insync",
+  "author": "insync-robotics",
+  "url": "https://huggingface.co/insync-robotics/ebalfred-gemma4-e4b-insync",
+  "created_at": "2026-10-19T17:33:56.000Z",
+  "updated_at": "2026-12-04T04:40:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gemma4",
+    "image-text-to-text",
+    "insync",
+    "eb-alfred",
+    "embodiedbench",
+    "embodied-ai",
+    "planning",
+    "reinforcement-learning",
+    "conversational",
+    "dataset:insync-robotics/ebalfred-insync-data",
+    "arxiv:2612.04415",
+    "base_model:insync-robotics/ebalfred-gemma4-e4b-sft",
+    "base_model:finetune:insync-robotics/ebalfred-gemma4-e4b-sft",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 28,
+  "trending_score": 0,
+  "parameters": 7996156490,
+  "parameters_human": "8.00B",
+  "storage_bytes": 16024765510,
+  "storage_human": "16.0 GB",
+  "context_length": null,
+  "base_model": "insync-robotics/ebalfred-gemma4-e4b-sft",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Google Drive, OneDrive and Dropbox Syncing - Insync",
+      "url": "https://www.insynchq.com/",
+      "snippet": "Sync your cloud and manage your files across Linux, Windows and macOS. Insync supports Google Drive, OneDrive, Sharepoint …Read more"
+    },
+    {
+      "title": "InSYNC | Project Accelerator - Page d'accueil du site",
+      "url": "https://www.insync.fr/",
+      "snippet": "Depuis 1997, InSYNC dynamise les projets des entreprises en leur apportant sa force de management exécutif. Rompus aux …Read more"
+    },
+    {
+      "title": "Windows - Download Insync",
+      "url": "https://www.insynchq.com/downloads/windows",
+      "snippet": "Download for Windows Insync extends Google Drive, OneDrive, and Dropbox's web functionality to your desktop by integrating …Read more"
+    },
+    {
+      "title": "Druva Download",
+      "url": "https://downloads.druva.com/insync/",
+      "snippet": "While installing inSync Server, you are automatically guided through the supported inSync Client download and distribution process. …Read more"
+    },
+    {
+      "title": "InSync :: Login",
+      "url": "https://5.insynchcs.com/",
+      "snippet": "8:00 AM - 8:00 PM EST Monday - Friday"
+    }
+  ]
+}

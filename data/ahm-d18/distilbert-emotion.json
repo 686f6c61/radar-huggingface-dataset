@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Ahm-d18/distilbert-emotion",
+  "slug": "ahm-d18-distilbert-emotion",
+  "author": "Ahm-d18",
+  "url": "https://huggingface.co/Ahm-d18/distilbert-emotion",
+  "created_at": "2026-12-01T11:48:04.000Z",
+  "updated_at": "2026-12-01T11:48:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "distilbert",
+    "text-classification",
+    "emotion-recognition",
+    "explainability",
+    "en",
+    "dataset:dair-ai/emotion",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 25,
+  "trending_score": 0,
+  "parameters": 66958086,
+  "parameters_human": "67.0M",
+  "storage_bytes": 267844872,
+  "storage_human": "268 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

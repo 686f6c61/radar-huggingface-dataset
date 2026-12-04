@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "geodesic-research/vea-selection-adapters",
+  "slug": "geodesic-research-vea-selection-adapters",
+  "author": "geodesic-research",
+  "url": "https://huggingface.co/geodesic-research/vea-selection-adapters",
+  "created_at": "2026-11-27T16:23:05.000Z",
+  "updated_at": "2026-12-02T09:03:34.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "reinforcement-learning",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "reinforcement-learning",
+    "grpo",
+    "evaluation-awareness",
+    "en",
+    "dataset:allenai/Dolci-Think-RL-32B",
+    "arxiv:2612.02221",
+    "base_model:allenai/Olmo-3-32B-Think-DPO",
+    "base_model:adapter:allenai/Olmo-3-32B-Think-DPO",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 67675918464,
+  "storage_human": "67.7 GB",
+  "context_length": null,
+  "base_model": "allenai/Olmo-3-32B-Think-DPO",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

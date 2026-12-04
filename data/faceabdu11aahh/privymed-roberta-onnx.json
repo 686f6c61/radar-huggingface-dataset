@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "faceabdu11aahh/privymed-roberta-onnx",
+  "slug": "faceabdu11aahh-privymed-roberta-onnx",
+  "author": "faceabdu11aahh",
+  "url": "https://huggingface.co/faceabdu11aahh/privymed-roberta-onnx",
+  "created_at": "2026-11-29T21:04:01.000Z",
+  "updated_at": "2026-11-29T21:39:57.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "onnxruntime",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "roberta",
+    "de-identification",
+    "pii",
+    "ner",
+    "synthetic-data",
+    "token-classification",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 27,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 621390078,
+  "storage_human": "621 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

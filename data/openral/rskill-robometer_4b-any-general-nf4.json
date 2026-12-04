@@ -5,7 +5,7 @@
   "author": "OpenRAL",
   "url": "https://huggingface.co/OpenRAL/rskill-robometer_4b-any-general-nf4",
   "created_at": "2026-06-16T11:53:41.000Z",
-  "updated_at": "2026-11-07T12:03:45.000Z",
+  "updated_at": "2026-12-03T18:13:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -14,17 +14,15 @@
     "en"
   ],
   "tags": [
-    "safetensors",
-    "qwen2_5_vl",
     "OpenRAL",
     "rskill",
-    "nf4",
-    "4-bit",
     "any",
     "rskill-kind:reward",
     "rskill-role:s2",
     "embodiment:any",
     "rskill-license:apache-2.0",
+    "nf4",
+    "4-bit",
     "reward",
     "reward-model",
     "robot-learning",
@@ -37,7 +35,6 @@
     "base_model:robometer/Robometer-4B",
     "base_model:quantized:robometer/Robometer-4B",
     "license:apache-2.0",
-    "8-bit",
     "region:us"
   ],
   "likes": 1,
@@ -49,9 +46,7 @@
   "storage_human": "3.3 GB",
   "context_length": null,
   "base_model": "robometer/Robometer-4B",
-  "formats": [
-    "safetensors"
-  ],
+  "formats": [],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

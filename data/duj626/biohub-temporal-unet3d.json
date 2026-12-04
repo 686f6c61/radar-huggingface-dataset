@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "duj626/biohub-temporal-unet3d",
+  "slug": "duj626-biohub-temporal-unet3d",
+  "author": "duj626",
+  "url": "https://huggingface.co/duj626/biohub-temporal-unet3d",
+  "created_at": "2026-12-02T06:33:10.000Z",
+  "updated_at": "2026-12-02T06:46:11.000Z",
+  "license": "cc0-weights-bsd-source-mit-integration",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "cell-tracking",
+    "3d-microscopy",
+    "temporal-unet",
+    "reproducibility",
+    "en",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 16,
+  "trending_score": 0,
+  "parameters": 2077986,
+  "parameters_human": "2.1M",
+  "storage_bytes": 8797534,
+  "storage_human": "9 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

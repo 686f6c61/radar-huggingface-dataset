@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "gatilin/granite-vision-5.0-4b-visual",
+  "slug": "gatilin-granite-vision-5-0-4b-visual",
+  "author": "gatilin",
+  "url": "https://huggingface.co/gatilin/granite-vision-5.0-4b-visual",
+  "created_at": "2026-12-02T06:27:21.000Z",
+  "updated_at": "2026-12-02T07:09:28.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "vision",
+    "feature-extraction",
+    "en",
+    "base_model:ibm-granite/granite-vision-5.0-4b",
+    "base_model:finetune:ibm-granite/granite-vision-5.0-4b",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 594367424,
+  "parameters_human": "594.4M",
+  "storage_bytes": 1188838808,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "ibm-granite/granite-vision-5.0-4b",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

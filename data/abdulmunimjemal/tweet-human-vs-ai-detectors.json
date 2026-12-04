@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "abdulmunimjemal/tweet-human-vs-ai-detectors",
+  "slug": "abdulmunimjemal-tweet-human-vs-ai-detectors",
+  "author": "abdulmunimjemal",
+  "url": "https://huggingface.co/abdulmunimjemal/tweet-human-vs-ai-detectors",
+  "created_at": "2026-12-02T20:47:05.000Z",
+  "updated_at": "2026-12-02T20:50:23.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "ai-text-detection",
+    "human-vs-ai",
+    "tweets",
+    "ensemble",
+    "text-classification",
+    "en",
+    "dataset:poseljacob/tweet-human-vs-ai-v5",
+    "base_model:FacebookAI/roberta-base",
+    "base_model:finetune:FacebookAI/roberta-base",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2174389400,
+  "storage_human": "2.2 GB",
+  "context_length": null,
+  "base_model": "FacebookAI/roberta-base, answerdotai/ModernBERT-base, microsoft/deberta-v3-large",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

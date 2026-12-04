@@ -5,7 +5,7 @@
   "author": "sirfyyn",
   "url": "https://huggingface.co/sirfyyn/Kate-Qwen-27B-GGUF-SpedUp-Abliterated",
   "created_at": "2026-11-16T11:59:47.000Z",
-  "updated_at": "2026-12-01T16:39:22.000Z",
+  "updated_at": "2026-12-03T07:17:39.000Z",
   "license": "swift-open-license-1.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2534,
+  "downloads_30d": 2592,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",

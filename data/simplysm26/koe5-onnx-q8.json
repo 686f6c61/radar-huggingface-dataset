@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "simplysm26/KoE5-onnx-q8",
+  "slug": "simplysm26-koe5-onnx-q8",
+  "author": "simplysm26",
+  "url": "https://huggingface.co/simplysm26/KoE5-onnx-q8",
+  "created_at": "2026-11-29T08:33:44.000Z",
+  "updated_at": "2026-11-29T08:34:08.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "onnx",
+  "languages": [
+    "ko",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "sentence-embeddings",
+    "feature-extraction",
+    "ko",
+    "en",
+    "base_model:nlpai-lab/KoE5",
+    "base_model:quantized:nlpai-lab/KoE5",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 578979636,
+  "storage_human": "579 MB",
+  "context_length": null,
+  "base_model": "nlpai-lab/KoE5",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

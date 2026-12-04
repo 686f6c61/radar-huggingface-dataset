@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "dmvieira/parakeet-tdt-0.6b-v3-ptBR-TAGARELA-fp16-onnx",
+  "slug": "dmvieira-parakeet-tdt-0-6b-v3-ptbr-tagarela-fp16-onnx",
+  "author": "dmvieira",
+  "url": "https://huggingface.co/dmvieira/parakeet-tdt-0.6b-v3-ptBR-TAGARELA-fp16-onnx",
+  "created_at": "2026-11-30T12:37:50.000Z",
+  "updated_at": "2026-11-30T12:39:19.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "nemo-conformer-tdt",
+    "base_model:alefiury/parakeet-tdt-0.6b-v3-ptBR-TAGARELA-onnx",
+    "base_model:quantized:alefiury/parakeet-tdt-0.6b-v3-ptBR-TAGARELA-onnx",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 18,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1311735087,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": "alefiury/parakeet-tdt-0.6b-v3-ptBR-TAGARELA-onnx",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "dmvieira/parakeet-tdt-0.6b-v3-ptBR-TAGARELA-fp16-onnx · Hugging …",
+      "url": "https://huggingface.co/dmvieira/parakeet-tdt-0.6b-v3-ptBR-TAGARELA-fp16-onnx",
+      "snippet": "Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "parakeet-tdt-0.6b-v3-ptBR-TAGARELA-onnx - Hugging Face",
+      "url": "https://huggingface.co/alefiury/parakeet-tdt-0.6b-v3-ptBR-TAGARELA-onnx",
+      "snippet": "This repository provides an ONNX conversion of NVIDIA’s multilingual Parakeet TDT 0.6B V3 ASR model for use with onnx-asr. This …"
+    },
+    {
+      "title": "parakeet-tdt-0.6b-v3-ptBR-TAGARELA-onnx",
+      "url": "https://openmodelstats.com/models/alefiury/parakeet-tdt-0.6b-v3-ptbr-tagarela-onnx",
+      "snippet": "parakeet-tdt-0.6b-v3-ptBR-TAGARELA-onnx is a speech recognition model published by alefiury. OpenModelStats has tracked the …"
+    },
+    {
+      "title": "parakeet-tdt-0.6b-v3-ptBR-tagarela-onnx-int8 - GitHub",
+      "url": "https://github.com/bgeneto/parakeet-tdt-0.6b-v3-ptBR-tagarela-onnx-int8/blob/master/.env.example",
+      "snippet": "# Host directory with ONNX weights (bind-mounted at /opt/models/parakeet). # nvidia-smi index. One GPU. FP32 often needs 8 GB …"
+    },
+    {
+      "title": "parakeet-tdt-0.6b-v3-ptBR-tagarela-onnx-int8/download_model.py at ...",
+      "url": "https://github.com/bgeneto/parakeet-tdt-0.6b-v3-ptBR-tagarela-onnx-int8/blob/master/download_model.py",
+      "snippet": "Servidor de Speech-to-Text (STT) de alta performance e produção para pt-BR baseado no modelo NVIDIA Parakeet TDT 0.6B v3 - …"
+    }
+  ]
+}

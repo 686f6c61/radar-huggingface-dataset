@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "Aaryan39/vocab-distill",
+  "slug": "aaryan39-vocab-distill",
+  "author": "Aaryan39",
+  "url": "https://huggingface.co/Aaryan39/vocab-distill",
+  "created_at": "2026-11-30T18:38:56.000Z",
+  "updated_at": "2026-11-30T18:56:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "hi",
+    "en"
+  ],
+  "tags": [
+    "tokenizer-extension",
+    "distillation",
+    "lora",
+    "hindi",
+    "hi",
+    "en",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:adapter:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 548430864,
+  "storage_human": "548 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Parque provincial Aconcagua - Wikipedia, la enciclopedia libre",
+      "url": "https://es.m.wikipedia.org/wiki/Parque_provincial_Aconcagua",
+      "snippet": "El Aconcagua, Atalaya o Centinela de Piedra (vocablo quechua), muestra flancos imponentes, ventisqueros, agujas o penitentes de …Read more"
+    }
+  ]
+}

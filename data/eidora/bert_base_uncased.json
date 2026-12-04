@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "EIDORA/BERT_Base_Uncased",
+  "slug": "eidora-bert_base_uncased",
+  "author": "EIDORA",
+  "url": "https://huggingface.co/EIDORA/BERT_Base_Uncased",
+  "created_at": "2026-12-03T15:50:31.000Z",
+  "updated_at": "2026-12-03T21:50:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "eidora",
+    "text-embeddings",
+    "en",
+    "base_model:google-bert/bert-base-uncased",
+    "base_model:quantized:google-bert/bert-base-uncased",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 435804174,
+  "storage_human": "436 MB",
+  "context_length": null,
+  "base_model": "google-bert/bert-base-uncased",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

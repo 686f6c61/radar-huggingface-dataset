@@ -5,7 +5,7 @@
   "author": "you2who",
   "url": "https://huggingface.co/you2who/AMAM-robomme-vla",
   "created_at": "2026-11-26T07:25:32.000Z",
-  "updated_at": "2026-11-26T13:23:53.000Z",
+  "updated_at": "2026-12-03T05:40:39.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 25,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": 3353433872,
   "parameters_human": "3.35B",

@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "orqan137/Kanana-Korean-News-3B",
+  "slug": "orqan137-kanana-korean-news-3b",
+  "author": "orqan137",
+  "url": "https://huggingface.co/orqan137/Kanana-Korean-News-3B",
+  "created_at": "2026-12-03T05:53:17.000Z",
+  "updated_at": "2026-12-03T07:31:23.000Z",
+  "license": "kanana-open-license",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "pytorch",
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "pytorch",
+    "kanana",
+    "korean",
+    "classification-head",
+    "text-classification",
+    "ko",
+    "dataset:klue/klue",
+    "arxiv:2105.09680",
+    "base_model:kakaocorp/kanana-2-v-decide-3b-2611",
+    "base_model:finetune:kakaocorp/kanana-2-v-decide-3b-2611",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 398314,
+  "storage_human": "398314 B",
+  "context_length": null,
+  "base_model": "kakaocorp/kanana-2-v-decide-3b-2611",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "День города Екатеринбурга 2026: когда отмечается, программа …",
+      "url": "https://www.rbc.ru/life/news/6a689c8d9a79477b8d94e5cb",
+      "snippet": "Jul 28, 2026 · С 2026 года День города в Екатеринбурге отмечают в первую субботу августа. Ранее он проходил в третью …Read more"
+    }
+  ]
+}

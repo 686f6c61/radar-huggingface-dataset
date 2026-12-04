@@ -1,0 +1,92 @@
+{
+  "schema": 2,
+  "id": "sumankhadka/whisper-small-nepali-slr54-4shards",
+  "slug": "sumankhadka-whisper-small-nepali-slr54-4shards",
+  "author": "sumankhadka",
+  "url": "https://huggingface.co/sumankhadka/whisper-small-nepali-slr54-4shards",
+  "created_at": "2026-12-01T06:12:34.000Z",
+  "updated_at": "2026-12-01T15:32:52.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "ne"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "nepali",
+    "speech-recognition",
+    "openslr",
+    "ne",
+    "arxiv:2212.04356",
+    "base_model:openai/whisper-small",
+    "base_model:finetune:openai/whisper-small",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 26,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 17407809279,
+  "storage_human": "17.4 GB",
+  "context_length": null,
+  "base_model": "openai/whisper-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "OpenSLR SLR54 Nepali (shard 0, speaker-held-out test split, 703 utterances)",
+      "metric": "CER (normalized, %)",
+      "value": 6.47
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "OpenSLR SLR54 Nepali (shard 0, speaker-held-out test split, 703 utterances)",
+      "metric": "WER (normalized, %)",
+      "value": 24.04
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "OpenSLR SLR54 Nepali (shard 0, speaker-held-out test split, 703 utterances)",
+      "metric": "CER (strict, %)",
+      "value": 6.52
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "OpenSLR SLR54 Nepali (shard 0, speaker-held-out test split, 703 utterances)",
+      "metric": "WER (strict, %)",
+      "value": 24.23
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "OpenSLR SLR54 Nepali (shards 0-3, speaker-held-out test split, 2,791 utterances)",
+      "metric": "CER (normalized, %)",
+      "value": 6.44
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "OpenSLR SLR54 Nepali (shards 0-3, speaker-held-out test split, 2,791 utterances)",
+      "metric": "WER (normalized, %)",
+      "value": 25.03
+    }
+  ],
+  "sources": []
+}

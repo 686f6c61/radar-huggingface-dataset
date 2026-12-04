@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "vllm/Qwen3-0.6B-Meow-LoRA",
+  "renamed_at": "2026-12-03T22:51:18.070Z",
   "benchmarks": [],
   "sources": []
 }

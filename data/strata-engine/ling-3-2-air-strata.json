@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "strata-engine/Ling-3.2-Air-Strata",
+  "slug": "strata-engine-ling-3-2-air-strata",
+  "author": "strata-engine",
+  "url": "https://huggingface.co/strata-engine/Ling-3.2-Air-Strata",
+  "created_at": "2026-12-02T16:29:22.000Z",
+  "updated_at": "2026-12-03T19:09:51.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "strata",
+    "ling-3.2-air",
+    "moe",
+    "quantization",
+    "mtp",
+    "text-generation",
+    "base_model:inclusionAI/Ling-3.2-air",
+    "base_model:quantized:inclusionAI/Ling-3.2-air",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 88705531904,
+  "storage_human": "88.7 GB",
+  "context_length": null,
+  "base_model": "inclusionAI/Ling-3.2-air",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "GitHub - Niko1221/Strata: Qwen3.8-Flash-Next on any consumer …",
+      "url": "https://github.com/Niko1221/Strata",
+      "snippet": "Sponsors of Strata Support Strata Help keep local AI open to everyone. A GitHub sponsorship or a coffee helps fund development …Read more"
+    },
+    {
+      "title": "Strata LLM – Run 125B+ MoE Models on 12GB VRAM Consumer …",
+      "url": "https://stratallm.org/",
+      "snippet": "Strata is an open-source local inference engine by Niko1221 that runs massive Mixture-of-Experts (MoE) models like Qwen3.8-Flash …Read more"
+    },
+    {
+      "title": "Releases · Niko1221/Strata · GitHub",
+      "url": "https://github.com/Niko1221/Strata/releases",
+      "snippet": "All three engine families (strata-engine, strata-inkling, and strata-hy4) and Control are updated to 0.1.66 across every supported …Read more"
+    },
+    {
+      "title": "Local 125B AI · Strata",
+      "url": "https://www.stratat.com/en",
+      "snippet": "Install Strata, download models, and connect Cursor or Claude Code to http://127.0.0.1:8080/v1."
+    },
+    {
+      "title": "STRATA",
+      "url": "http://strata.fr/",
+      "snippet": "STRATA est une publication non périodique pour les Sciences de la vie et de la Terre crée en 1984 consacrée à la géologie …Read more"
+    }
+  ]
+}

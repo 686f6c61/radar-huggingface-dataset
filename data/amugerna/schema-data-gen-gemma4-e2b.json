@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "amugerna/schema-data-gen-gemma4-e2b",
+  "slug": "amugerna-schema-data-gen-gemma4-e2b",
+  "author": "amugerna",
+  "url": "https://huggingface.co/amugerna/schema-data-gen-gemma4-e2b",
+  "created_at": "2026-12-03T11:47:15.000Z",
+  "updated_at": "2026-12-03T11:47:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ko",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gguf",
+    "lora",
+    "synthetic-data",
+    "ko",
+    "en",
+    "base_model:google/gemma-4-E2B-it-qat-q4_0-unquantized",
+    "base_model:adapter:google/gemma-4-E2B-it-qat-q4_0-unquantized",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1339392,
+  "parameters_human": "1.3M",
+  "storage_bytes": 8058256,
+  "storage_human": "8 MB",
+  "context_length": null,
+  "base_model": "google/gemma-4-E2B-it-qat-q4_0-unquantized",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

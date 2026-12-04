@@ -1,0 +1,94 @@
+{
+  "schema": 2,
+  "id": "p-sahas/Qwen2.5-7B-Instruct-AlpaCare-MedInstruct-QLoRA-r16-5k-LoRA",
+  "slug": "p-sahas-qwen2-5-7b-instruct-alpacare-medinstruct-qlora-r16-5k-lora",
+  "author": "p-sahas",
+  "url": "https://huggingface.co/p-sahas/Qwen2.5-7B-Instruct-AlpaCare-MedInstruct-QLoRA-r16-5k-LoRA",
+  "created_at": "2026-11-29T17:06:36.000Z",
+  "updated_at": "2026-11-29T17:06:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "medical",
+    "healthcare",
+    "qlora",
+    "lora",
+    "unsloth",
+    "qwen2.5",
+    "alpacare",
+    "educational",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:lavita/AlpaCare-MedInstruct-52k",
+    "arxiv:2412.15115",
+    "arxiv:2310.14558",
+    "arxiv:2305.14314",
+    "arxiv:1910.09700",
+    "base_model:Qwen/Qwen2.5-7B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-7B-Instruct",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 23,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 172955358,
+  "storage_human": "173 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-7B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Medical Instruction Following",
+      "dataset": "lavita/AlpaCare-MedInstruct-52k",
+      "metric": "Validation Loss",
+      "value": 0.6944
+    },
+    {
+      "task": "Medical Instruction Following",
+      "dataset": "lavita/AlpaCare-MedInstruct-52k",
+      "metric": "Validation Perplexity",
+      "value": 2
+    },
+    {
+      "task": "Medical Instruction Following",
+      "dataset": "lavita/AlpaCare-MedInstruct-52k",
+      "metric": "ROUGE-L F1",
+      "value": 0.4134
+    },
+    {
+      "task": "Medical Instruction Following",
+      "dataset": "lavita/AlpaCare-MedInstruct-52k",
+      "metric": "Gemini Judge (gemini-3.5-flash-lite, 1-5)",
+      "value": 3.83
+    },
+    {
+      "task": "Medical Instruction Following",
+      "dataset": "lavita/AlpaCare-MedInstruct-52k",
+      "metric": "Blind A/B Win Rate vs Base (%)",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

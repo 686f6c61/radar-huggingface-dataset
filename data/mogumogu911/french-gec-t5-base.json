@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "MoguMogu911/french-gec-t5-base",
+  "slug": "mogumogu911-french-gec-t5-base",
+  "author": "MoguMogu911",
+  "url": "https://huggingface.co/MoguMogu911/french-gec-t5-base",
+  "created_at": "2026-12-04T03:40:20.000Z",
+  "updated_at": "2026-12-04T03:40:50.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "fr"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "t5",
+    "text2text-generation",
+    "fr",
+    "dataset:juancavallotti/multilingual-gec",
+    "base_model:PoloHuggingface/French_grammar_error_corrector",
+    "base_model:finetune:PoloHuggingface/French_grammar_error_corrector",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 222883584,
+  "parameters_human": "222.9M",
+  "storage_bytes": 891564840,
+  "storage_human": "892 MB",
+  "context_length": null,
+  "base_model": "PoloHuggingface/French_grammar_error_corrector",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

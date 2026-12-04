@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "SummarizationGenAI/balisum-gemma2-9b-it-qlora",
+  "slug": "summarizationgenai-balisum-gemma2-9b-it-qlora",
+  "author": "SummarizationGenAI",
+  "url": "https://huggingface.co/SummarizationGenAI/balisum-gemma2-9b-it-qlora",
+  "created_at": "2026-11-30T12:25:52.000Z",
+  "updated_at": "2026-11-30T12:30:30.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "summarization",
+  "library": "peft",
+  "languages": [
+    "ban",
+    "id"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "qlora",
+    "bitsandbytes",
+    "4-bit",
+    "summarization",
+    "abstractive-summarization",
+    "balinese",
+    "gemma2",
+    "causal-lm",
+    "ban",
+    "id",
+    "arxiv:2408.00118",
+    "base_model:google/gemma-2-9b-it",
+    "base_model:adapter:google/gemma-2-9b-it",
+    "license:gemma",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 27,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 254755132,
+  "storage_human": "255 MB",
+  "context_length": null,
+  "base_model": "google/gemma-2-9b-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Abstractive Summarization",
+      "dataset": "BaliSummarization Dataset (test, 29 dokumen x 3 referensi)",
+      "metric": "ROUGE-1 (F1)",
+      "value": 0.4384
+    },
+    {
+      "task": "Abstractive Summarization",
+      "dataset": "BaliSummarization Dataset (test, 29 dokumen x 3 referensi)",
+      "metric": "ROUGE-2 (F1)",
+      "value": 0.2326
+    },
+    {
+      "task": "Abstractive Summarization",
+      "dataset": "BaliSummarization Dataset (test, 29 dokumen x 3 referensi)",
+      "metric": "ROUGE-L (F1)",
+      "value": 0.35
+    }
+  ],
+  "sources": []
+}

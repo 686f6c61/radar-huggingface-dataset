@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "almoonysl/SdLIP-300M-256px-pretrain",
+  "slug": "almoonysl-sdlip-300m-256px-pretrain",
+  "author": "almoonysl",
+  "url": "https://huggingface.co/almoonysl/SdLIP-300M-256px-pretrain",
+  "created_at": "2026-12-02T06:31:01.000Z",
+  "updated_at": "2026-12-04T01:57:11.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "sdlip",
+    "arxiv:2612.02243",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 39,
+  "trending_score": 0,
+  "parameters": 303162368,
+  "parameters_human": "303.2M",
+  "storage_bytes": 607166707,
+  "storage_human": "607 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

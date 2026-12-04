@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "ed4mee/Text-to-SQL-t5small",
+  "slug": "ed4mee-text-to-sql-t5small",
+  "author": "ed4mee",
+  "url": "https://huggingface.co/ed4mee/Text-to-SQL-t5small",
+  "created_at": "2026-11-29T15:20:11.000Z",
+  "updated_at": "2026-11-29T15:25:29.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "t5",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 20,
+  "trending_score": 0,
+  "parameters": 60506624,
+  "parameters_human": "60.5M",
+  "storage_bytes": 242047289,
+  "storage_human": "242 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

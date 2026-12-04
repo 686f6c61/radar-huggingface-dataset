@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenRAL/rskill-sam2_1-any-grasped_object_mask",
+  "renamed_at": "2026-12-04T04:33:34.491Z",
   "benchmarks": [],
   "sources": [
     {

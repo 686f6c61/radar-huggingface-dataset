@@ -21,6 +21,7 @@
   "tags": [
     "litert",
     "tflite",
+    "coreai",
     "onnx",
     "text-to-speech",
     "tts",
@@ -40,8 +41,8 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 21,
-  "downloads_30d": 2400,
+  "likes": 22,
+  "downloads_30d": 2702,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

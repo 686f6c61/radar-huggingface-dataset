@@ -1,0 +1,103 @@
+{
+  "schema": 2,
+  "id": "OpenVINO/LFM2.5-2.6B-int4-ov",
+  "slug": "openvino-lfm2-5-2-6b-int4-ov",
+  "author": "OpenVINO",
+  "url": "https://huggingface.co/OpenVINO/LFM2.5-2.6B-int4-ov",
+  "created_at": "2026-12-02T19:09:17.000Z",
+  "updated_at": "2026-12-02T19:10:10.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "openvino",
+  "languages": [
+    "ar",
+    "zh",
+    "en",
+    "fr",
+    "de",
+    "hi",
+    "id",
+    "it",
+    "ja",
+    "ko",
+    "pl",
+    "pt",
+    "ru",
+    "es",
+    "th",
+    "vi"
+  ],
+  "tags": [
+    "openvino",
+    "lfm2",
+    "text-generation",
+    "conversational",
+    "ar",
+    "zh",
+    "en",
+    "fr",
+    "de",
+    "hi",
+    "id",
+    "it",
+    "ja",
+    "ko",
+    "pl",
+    "pt",
+    "ru",
+    "es",
+    "th",
+    "vi",
+    "base_model:LiquidAI/LFM2.5-2.6B",
+    "base_model:quantized:LiquidAI/LFM2.5-2.6B",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 15,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1556588518,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "LiquidAI/LFM2.5-2.6B",
+  "formats": [],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "OpenVINO 2026.5 — OpenVINO™ documentation — Version (2026)",
+      "url": "https://docs.openvino.ai/",
+      "snippet": "OpenVINO is an open-source toolkit for deploying high-performance AI solutions across cloud, AI PCs, edge devices, and Physical …Read more"
+    },
+    {
+      "title": "GitHub - openvinotoolkit/openvino: OpenVINO™ is an open source …",
+      "url": "https://github.com/openvinotoolkit/openvino",
+      "snippet": "OpenVINO supports the CPU, GPU, and NPU devices and works with models from PyTorch, TensorFlow, ONNX, TensorFlow Lite, …Read more"
+    },
+    {
+      "title": "Install OpenVINO™ 2026.5",
+      "url": "https://docs.openvino.ai/install",
+      "snippet": "Apr 1, 2025 · Download a version of the Intel® Distribution of OpenVINO™ toolkit for Linux, Windows, or macOS."
+    },
+    {
+      "title": "Intel® Distribution of OpenVINO™ Toolkit",
+      "url": "https://www.intel.com/content/www/us/en/developer/tools/openvino-toolkit/overview.html",
+      "snippet": "OpenVINO™ toolkit is an open source toolkit that accelerates AI inference with lower latency and higher throughput while …Read more"
+    },
+    {
+      "title": "OpenVINO - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/OpenVINO",
+      "snippet": "OpenVINO is an open-source software toolkit developed by Intel for optimizing and deploying deep learning models. It supports …Read more"
+    }
+  ]
+}

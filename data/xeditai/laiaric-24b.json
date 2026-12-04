@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "xeditai/laiaric-24b",
+  "slug": "xeditai-laiaric-24b",
+  "author": "xeditai",
+  "url": "https://huggingface.co/xeditai/laiaric-24b",
+  "created_at": "2026-12-02T04:54:05.000Z",
+  "updated_at": "2026-12-02T14:16:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "structured-extraction",
+    "text-to-json",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:mistralai/Mistral-Small-24B-Instruct-2501",
+    "base_model:adapter:mistralai/Mistral-Small-24B-Instruct-2501",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 28,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 56443050,
+  "storage_human": "56 MB",
+  "context_length": null,
+  "base_model": "mistralai/Mistral-Small-24B-Instruct-2501",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

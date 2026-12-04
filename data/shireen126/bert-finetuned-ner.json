@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "shireen126/bert-finetuned-ner",
+  "slug": "shireen126-bert-finetuned-ner",
+  "author": "shireen126",
+  "url": "https://huggingface.co/shireen126/bert-finetuned-ner",
+  "created_at": "2026-12-02T05:42:25.000Z",
+  "updated_at": "2026-12-02T05:43:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "ner",
+    "token-classification",
+    "en",
+    "dataset:tomaarsen/conll2003",
+    "base_model:google-bert/bert-base-cased",
+    "base_model:finetune:google-bert/bert-base-cased",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 22,
+  "trending_score": 0,
+  "parameters": 107726601,
+  "parameters_human": "107.7M",
+  "storage_bytes": 430929716,
+  "storage_human": "431 MB",
+  "context_length": null,
+  "base_model": "bert-base-cased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

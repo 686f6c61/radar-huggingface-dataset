@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/SweetNeptune-v1-GGUF",
+  "slug": "mradermacher-sweetneptune-v1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/SweetNeptune-v1-GGUF",
+  "created_at": "2026-12-03T10:48:09.000Z",
+  "updated_at": "2026-12-03T10:58:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "abliterated",
+    "granite",
+    "sweetneptune",
+    "en",
+    "base_model:KiwiHere/SweetNeptune-v1",
+    "base_model:quantized:KiwiHere/SweetNeptune-v1",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2533539840,
+  "parameters_human": "2.53B",
+  "storage_bytes": 22530550144,
+  "storage_human": "22.5 GB",
+  "context_length": 131072,
+  "base_model": "KiwiHere/SweetNeptune-v1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

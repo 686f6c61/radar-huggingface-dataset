@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "alicedunca/learn-matching",
+  "slug": "alicedunca-learn-matching",
+  "author": "alicedunca",
+  "url": "https://huggingface.co/alicedunca/learn-matching",
+  "created_at": "2026-11-30T08:40:25.000Z",
+  "updated_at": "2026-11-30T08:40:30.000Z",
+  "license": "bsd-3-clause",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "clip",
+    "pytorch",
+    "matching",
+    "license:bsd-3-clause",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 20,
+  "trending_score": 0,
+  "parameters": 24832,
+  "parameters_human": "24832",
+  "storage_bytes": 99800,
+  "storage_human": "99800 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Help Center",
+      "url": "https://help.instagram.com/345310197245685",
+      "snippet": "Find answers to common questions and learn how to use Instagram effectively on this help center page."
+    }
+  ]
+}

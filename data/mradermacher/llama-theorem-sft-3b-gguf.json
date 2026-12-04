@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Llama-Theorem-SFT-3B-GGUF",
+  "slug": "mradermacher-llama-theorem-sft-3b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Llama-Theorem-SFT-3B-GGUF",
+  "created_at": "2026-12-03T11:57:10.000Z",
+  "updated_at": "2026-12-03T12:10:01.000Z",
+  "license": "llama3.2",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "llama",
+    "merged",
+    "lora",
+    "en",
+    "base_model:Ivine111/Llama-Theorem-SFT-3B",
+    "base_model:adapter:Ivine111/Llama-Theorem-SFT-3B",
+    "license:llama3.2",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3212749888,
+  "parameters_human": "3.21B",
+  "storage_bytes": 29288890752,
+  "storage_human": "29.3 GB",
+  "context_length": 131072,
+  "base_model": "Ivine111/Llama-Theorem-SFT-3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

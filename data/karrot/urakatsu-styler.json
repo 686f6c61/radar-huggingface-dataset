@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "Karrot/urakatsu-styler",
+  "slug": "karrot-urakatsu-styler",
+  "author": "Karrot",
+  "url": "https://huggingface.co/Karrot/urakatsu-styler",
+  "created_at": "2026-12-02T16:17:07.000Z",
+  "updated_at": "2026-12-02T16:17:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-feature-extraction",
+  "library": "safetensors",
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "manga",
+    "manhwa",
+    "manhua",
+    "ocr",
+    "font-recognition",
+    "typography",
+    "koharu",
+    "urakatsu",
+    "image-feature-extraction",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 32225978,
+  "parameters_human": "32.2M",
+  "storage_bytes": 64635264,
+  "storage_human": "65 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Karrot | Buy and sell for free with locals",
+      "url": "https://karrotmarket.com/",
+      "snippet": "Karrot is the largest local community marketplace to buy, sell and trade new and used home decor, furniture, fashion and more. Join …Read more"
+    },
+    {
+      "title": "Karrot · Karrot",
+      "url": "https://karrot.world/",
+      "snippet": "Karrot is a free and open-source tool for grassroots initiatives and groups of people that want to coordinate face-to-face activities on …Read more"
+    },
+    {
+      "title": "Karrot",
+      "url": "https://karrot.ai/",
+      "snippet": "Create Personalized LinkedIn Ads + Landing Pages In Minutes, Not Weeks"
+    },
+    {
+      "title": "Karrot",
+      "url": "https://app.karrot.ai/sign-in",
+      "snippet": "\"Engagement Rate was 103.9% higher with personalized campaigns\" Nextiva"
+    },
+    {
+      "title": "Karrot - Your retail operation powered by AI",
+      "url": "https://www.karrot.co/en/us",
+      "snippet": "Karrot unifies POS, inventory, e-commerce, marketplaces, omnichannel loyalty, gift cards, self-checkout, and accounting in one …Read more"
+    }
+  ]
+}

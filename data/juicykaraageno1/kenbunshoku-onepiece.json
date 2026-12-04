@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ryangdev/kenbunshoku-onepiece",
+  "renamed_at": "2026-12-04T03:51:05.953Z",
   "benchmarks": [],
   "sources": []
 }
